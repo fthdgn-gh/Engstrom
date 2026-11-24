@@ -171,6 +171,8 @@ public:
         }
     }
     const ShowOff* showOff() const { return showOffMinutes_ > 0.0f ? &showOff_ : nullptr; }
+    // The car multiplier set for it (the run itself takes it at the go).
+    float showOffMultiplier() const { return showOffMultiplier_; }
     // Its bonus-move zones: the markers' shapes, the moves they ask for.
     struct ShowOffArea {
         MarkerShape area;

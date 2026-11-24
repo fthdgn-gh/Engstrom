@@ -126,7 +126,8 @@ void RaceHud::showOff(const RaceSession& session, float seconds) {
         showOffOpened_ = true;
         queue(text(kTextTargetScore) + " " + std::to_string(int(session.challengeTarget())), 8.0f);
         char mult[32];
-        std::snprintf(mult, sizeof mult, " x%.1f", double(so.carMultiplier()));
+        // (The run starts at the go; this is the multiplier it will take.)
+        std::snprintf(mult, sizeof mult, " x%.1f", double(session.showOffMultiplier()));
         queue(text(kTextCarMultiplier) + mult, 5.0f);
         for (const char* id : {"MPLAY1", "MPLAY2", "MPLAY3", "WR_TOPSCORE", "MENUPOINTS"}) {
             window_.setVisible(id, false);
