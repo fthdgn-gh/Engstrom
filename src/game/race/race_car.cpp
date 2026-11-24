@@ -72,6 +72,9 @@ std::vector<RaceEntry> arcadeEntries(const assets::ArcadeRace& race, const std::
             e.driverName = leader->name;
         }
         if (catalogue) e.parts = arcadeParts(*catalogue, c.modLevel, random, horn);
+        // The player's rims are the race's (CarWheel: a wheels.txt index),
+        // in its record's wheel slot as in the game (no effect on the physics).
+        if (e.player && race.wheel >= 0) e.parts.slot[size_t(assets::PartCategory::Wheel)] = race.wheel;
         entries.push_back(e);
     }
     return entries;

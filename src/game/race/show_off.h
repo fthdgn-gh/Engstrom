@@ -89,9 +89,9 @@ public:
     const std::vector<Zone>& zones() const { return zones_; }
     int zone() const { return zone_; }  // the one the car is in, -1 none
 
-    // The car's multiplier from its value (cardefs VALUE; GUESS that the
-    // game's is it): value x 0.00005 within 1..3 (the
-    // wear factor is not ported).
+    // The car's multiplier from its value (game::carValue: its VALUE plus
+    // its customisation): value x 0.00005 within 1..3 (the wear factor is
+    // not ported).
     static float carMultiplier(int value) { return std::clamp(float(value) * 0.00005f, 1.0f, 3.0f); }
     // `minutes` of play (3 in the arcade), the car's multiplier (1..3).
     void start(float minutes, float carMultiplier);

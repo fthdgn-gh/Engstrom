@@ -23,6 +23,7 @@
 #include "core/game_files.h"
 #include "core/log.h"
 #include "core/text.h"
+#include "game/race/car_value.h"
 #include "game/race/race_car.h"
 #include "game/race/race_session.h"
 #include "game/race/race_track.h"
@@ -98,10 +99,11 @@ std::unique_ptr<Race> setUp(const std::string& installDir, const assets::ArcadeR
     session.setExtremeNitro(race->extremeNitro);
     session.setChallenge(game::RaceSession::challengeOf(race->type), race->challenge);
     if (race->type == "ShowOff") {  // three minutes, the car's multiplier (game-modes.md, "Show Off")
-        const assets::ArcadeRaceCar* player = race->player();
         const game::PartsData data = game::loadPartsData(installDir);
-        const assets::CarDef* def = player ? data.carDefs.find(player->car) : nullptr;
-        session.setShowOff(3.0f, game::ShowOff::carMultiplier(def ? def->value : 0));
+        const std::vector<game::RaceEntry> dressed =
+            game::arcadeEntries(*race, game::loadCrews(installDir), &data.catalogue);
+        const int value = game::arcadePlayerValue(*race, dressed, data, installDir);
+        session.setShowOff(3.0f, game::ShowOff::carMultiplier(value));
     }
     session.setAiLevel(race->aiLevel);
     const game::PartsData parts = game::loadPartsData(installDir);

@@ -190,8 +190,11 @@ The HUD's colour is the car's: the garage offers the `[DialColour]` lines of
 `cardefs.txt` (11 in 1.1, `hudcolourmenu` previews them), each a panel colour
 and a text colour (`assets::CarDefs::dialColours`). The window files hold
 number 2, orange with black text; a car set to number 5 (counting from 0) shows blue panels
-with light blue digits (photos of 1.1). Which elements take which colour,
-and where the car's choice is kept, is still to be read from the code.
+with light blue digits (photos of 1.1). The choice is kept in the car's
+record, and a new record (every arcade car) holds number 5 with its panel
+colour at alpha 200, so arcade races show the blue HUD (read from the
+running game; [car-defs.md](car-defs.md#hud-colours)). The port's
+default is that; the viewer's `--hud-colour N` picks a garage entry.
 
 Not drawn: `3d` elements (the race map), movies, tickers, menus, other
 transitions, per-corner vertex colours.

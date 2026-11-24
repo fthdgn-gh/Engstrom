@@ -51,10 +51,11 @@ class RaceHud {
 public:
     struct Options {
         bool mph = true;  // speed in mph (the game's option); false: km/h
-        // The car's HUD colours ([DialColour] in cardefs.txt, 0..1): the
-        // panels' and the readouts'. Default: the HUD files' own orange.
-        float panel[3] = {250 / 255.0f, 167 / 255.0f, 12 / 255.0f};
-        float text[3] = {0, 0, 0};
+        // The car's HUD colours (0..1): the panels' and the readouts'.
+        // Default: a new car record's, [DialColour] 5, the blue
+        // (docs/formats/car-defs.md, "HUD colours").
+        float panel[3] = {38 / 255.0f, 39 / 255.0f, 194 / 255.0f};
+        float text[3] = {182 / 255.0f, 182 / 255.0f, 253 / 255.0f};
         // Circuit and point-to-point races fade the record panels out after
         // the start and back after each lap; other races keep them.
         bool fadeRecords = true;

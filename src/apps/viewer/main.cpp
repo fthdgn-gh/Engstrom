@@ -40,6 +40,7 @@
 #include "game/camera/chase_camera.h"
 #include "game/camera/tv_camera.h"
 #include "game/race/car_looks.h"
+#include "game/race/car_value.h"
 #include "game/race/race_track.h"
 #include "game/race/track_zones.h"
 #include "gfx/device.h"
@@ -256,8 +257,10 @@ int run(Options& opt, const char* argv0) {
             driver->setExtremeNitro(arcadeRace->extremeNitro);
             driver->setChallenge(game::RaceSession::challengeOf(arcadeRace->type), arcadeRace->challenge);
             if (arcadeRace->type == "ShowOff") {
-                const assets::CarDef* def = trackCar ? trackCar->definition() : nullptr;
-                driver->setShowOff(3.0f, game::ShowOff::carMultiplier(def ? def->value : 0));
+                const int value =
+                    game::arcadePlayerValue(*arcadeRace, entries, game::loadPartsData(opt.gameDir), opt.gameDir);
+                core::logInfo("show off: car value " + std::to_string(value));
+                driver->setShowOff(3.0f, game::ShowOff::carMultiplier(value));
                 // Its bonus-move zones: the markers named Move... in the .dlh,
                 // with the crowds hanging from them.
                 std::vector<game::RaceSession::ShowOffArea> areas;

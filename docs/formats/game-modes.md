@@ -231,7 +231,9 @@ is won by a score strictly above its `Challenge`.
 - **Specials**: nine sequences of the last four moves (Super Donut, Double
   360, Chain Drift, Max Speed 360...), worth 250–2500 and a combo bonus,
   halving each time.
-- **Car multiplier**: the car's value × 0.00005, 1 to 3.
+- **Car multiplier**: the car's value × 0.00005, 1 to 3. The value is the
+  car's own plus its customisation: body kit, vinyl, neon and performance
+  parts ([car-defs.md](car-defs.md#car-value)).
 - **HUD** `hud_cruise`: SCORE, MOVE POINTS (the pot), COMBO (blinking as it
   changes), the time left, the list of moves (names only: the window's points
   column `MENUPOINTS` is placed off the top of the screen, black on a clear
@@ -239,6 +241,12 @@ is won by a score strictly above its `Challenge`.
   (777) for 8 s and "CAR MULTIPLIER x1.0" (776) for 5 s. At time up "TIME
   UP" (83) with the score, then `hud_cruise_results`: FINAL SCORE, RETRY,
   REPLAY, CONTINUE.
+- **Sounds** (the race UI bank `ui/race/race`): `Count` as the score
+  changes and `Swoosh` as the move points rise, together no more than once
+  every 0.05 s; `click` when the combo goes up, and when it goes down (only a
+  crash lowers it) the bank's `Wipeout` (the decoding names only "another
+  sound": the bank's one fitting sample); `warning` once a second over the
+  last ten seconds. The crowd's shouts are under the zones above.
 
 - **Bonus-move zones**: the marker nodes named `Move…` in the route's
   cruise file. `CRUISE_MOVE` (MaxSpeed, Doughnut, UTurn, m360, m180, JTurn,

@@ -45,6 +45,7 @@ constexpr float kHornDmin = 2.0f * 1300.0f, kHornRolloff = 1.0f;
 constexpr int kCountPitch = 44000, kGoPitch = 55000;
 // Effect sounds (docs/formats/audio-banks.md, "Effect sounds"): the effect
 // definitions' settings. Their rolloff is SOUND_ROLLOFF x the default 5.
+constexpr float kTickCooldown = 0.05f;  // Show Off: s between its score and move-point ticks
 constexpr float kSkidDmin = 2.0f * 500.0f, kSkidRolloff = 1.0f * 5.0f;        // SkidSound*, set each frame
 constexpr float kScrapeDmin = 2.0f * 100.0f, kScrapeRolloff = 0.001f * 5.0f;  // chassis_sparks (SOUND_ROLOFF misspelt)
 constexpr float kCrashDmin = 2.0f * 800.0f, kCrashRolloff = 0.1f * 5.0f;      // chassis_flakes, set on the hit
@@ -577,16 +578,13 @@ void RaceAudio::update(const RaceSession& session, const Listener& listener, flo
         warnedSteering_ = d.steeringDamaged();
         warnedTurbo_ = d.turboBlown();
         warnedLeak_ = warnedLeak_ || d.nitroLeaking();
-        const Named warning = named("warning");
-        if (warn && warning.id) {
-            audio::VoiceParams p;
-            p.volume = effectsVolume_;
-            p.pitch = 1.0f;
-            mixer_.play(warning.id, p);
-        }
+        if (warn) playUi("warning");
     }
 
-    if (session.showOff()) crowdShouts(session, dt);
+    if (session.showOff()) {
+        crowdShouts(session, dt);
+        showOffSounds(session, dt);
+    }
 
     // The track's loops (aircraft): the effects group, the effect's own
     // distance settings (Dmin 2 x SOUND_MINDIST, R = SOUND_ROLLOFF x 5).
@@ -723,6 +721,46 @@ size_t RaceAudio::addTrackSound(const TrackSound& sound) {
     trackSounds_.push_back(t);
     if (!named(sound.sound).id) core::logWarning("track sound " + sound.sound + ": not in the race banks");
     return trackSounds_.size() - 1;
+}
+
+void RaceAudio::playUi(const char* name) {
+    // A race UI bank sound, once, at the effects volume.
+    const Named n = named(name);
+    if (!n.id) return;
+    audio::VoiceParams p;
+    p.volume = effectsVolume_;
+    p.pitch = 1.0f;
+    mixer_.play(n.id, p);
+}
+
+void RaceAudio::showOffSounds(const RaceSession& session, float dt) {
+    const ShowOff& so = *session.showOff();
+    if (!so.started()) return;
+    // The score and the move points tick ("Count" as the score changes,
+    // "Swoosh" as the move points rise), no more than once a 0.05 s.
+    tickCooldown_ = std::max(0.0f, tickCooldown_ - dt);
+    const float score = so.score(), points = so.movePoints();
+    if (tickCooldown_ == 0.0f) {
+        if (score != lastScore_) {
+            playUi("Count");
+            tickCooldown_ = kTickCooldown;
+        } else if (points > lastMovePoints_) {
+            playUi("Swoosh");
+            tickCooldown_ = kTickCooldown;
+        }
+    }
+    lastScore_ = score;
+    lastMovePoints_ = points;
+    // The combo: a click up, the wipeout sound down (only a crash lowers it).
+    if (so.combo() > lastCombo_) playUi("click");
+    if (so.combo() < lastCombo_) playUi("Wipeout");
+    lastCombo_ = so.combo();
+    // The last ten seconds: a warning beep each second.
+    const float left = so.timeLeft();
+    if (nextBeep_ > 0 && left > 0.0f && left <= float(nextBeep_)) {
+        playUi("warning");
+        nextBeep_ = int(std::ceil(left)) - 1;
+    }
 }
 
 } // namespace game

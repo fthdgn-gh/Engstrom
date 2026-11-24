@@ -194,6 +194,15 @@ private:
     std::array<float, 4> crowdSlots_{};  // at most 4 shouts start at a time
     std::minstd_rand crowdRandom_{20051};
     void crowdShouts(const RaceSession& session, float dt);
+    // Show Off's HUD sounds (docs/formats/game-modes.md, "Show Off"): the
+    // score ticking, the move points rising, the combo up or down, and the
+    // last ten seconds' beeps.
+    void showOffSounds(const RaceSession& session, float dt);
+    void playUi(const char* name);
+    float lastScore_ = 0, lastMovePoints_ = 0;
+    int lastCombo_ = 1;
+    float tickCooldown_ = 0;  // s before the next count or swoosh
+    int nextBeep_ = 10;       // the next second of the last ten to beep at
     bool warnedSteering_ = false, warnedTurbo_ = false, warnedLeak_ = false;  // the damage's warnings played
     std::vector<Pending> pending_;                                            // this frame's voices
     std::vector<Pending> oneShots_;                                           // one-shots still playing

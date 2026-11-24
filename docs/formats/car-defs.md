@@ -185,5 +185,36 @@ each line as a pair of colours. Parsed into
 | 9 | 91 120 89 | 5 232 0 |
 | 10 | 41 42 37 | 252 159 12 |
 
+A car's own colours live in its record; a new record (every car of an
+arcade race) has entry 5, the blue (read from the running game on the
+player's car of an arcade Show Off; the record keeps the panel colour at
+alpha 200, but the HUD draws it opaque). The garage's choice replaces them
+on a saved car (not ported). The panels coloured: the rev counter's and
+speedo's backgrounds, the map glow, and the digital readouts' boxes (time,
+best, record, world, and Show Off's score, move points, combo and bonus
+move); the text colour goes to the speed, gear, times and Show Off's
+readouts (score, move points, combo, the bonus move, top scores).
+
 `[NeonColour]`, `[DecalColour]` and `[WheelColour]` lines follow the same
 pattern for the other garage colour options (not read yet).
+
+## Car value
+
+What a car is worth, as the game reckons it for a Show Off's car
+multiplier (its value × 0.00005, kept within 1 to 3; [game-modes.md](game-modes.md),
+"Show Off"): the cardefs `VALUE`, plus
+
+- each visual slot (the nine body slots and neon) holding a custom part:
+  (its index in the slot's list + 3) × 500. The stock part (index 0, the
+  `STANDARD` mesh), an unset slot and "none" add nothing; fitted neon is
+  index 1, so 2000;
+- each performance part fitted: its `COST` (an index past the category's
+  list counts its first part); none fitted adds nothing.
+
+The sum, never below 199, rounded to a whole number. A worn car's
+multiplier is lowered by its wear (not ported; arcade cars are new).
+Arcade races dress their cars as above; a custom race offers a stock or a
+modified car, and in the career the player buys and fits the parts, the
+HUD colour and the window tint, so the same record gives their value.
+Checked against the running game's records (the slots and parts it holds).
+The port: `game::carValue`.

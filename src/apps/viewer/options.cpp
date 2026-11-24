@@ -208,7 +208,7 @@ const std::vector<OptionSpec>& specs() {
              o.kph = true;
              return std::string();
          }},
-        {"--hud-colour", "N", 5, kDriving, "the HUD colour, a [DialColour] of cardefs.txt (default 2)",
+        {"--hud-colour", "N", 5, kDriving, "the HUD colour, a [DialColour] of cardefs.txt (default: the car's own, the blue 5)",
          [](Options& o, const std::string& v) { return toInt(v, o.hudColour); }},
         {"--records", "FILE", 5, kDriving, "lap records, the game's SAVE/HS/USERDATA",
          [](Options& o, const std::string& v) { return text(o.records, v); }},

@@ -178,11 +178,16 @@ void RaceHud::open(const RaceSession& session, int player) {
     float panel[4], text[4];
     rgba(options_.panel, panel);
     rgba(options_.text, text);
+    // (The race HUD's and Show Off's elements alike; each window has its own.)
     for (const char* id :
-         {"REVSBG1", "MAPGLOW", "DIGITAL_BG_TIME1", "DIGITAL_BG_BEST", "DIGITAL_BG_RECORD1", "DIGITAL_BG_WORLD1"}) {
+         {"REVSBG1", "MAPGLOW", "DIGITAL_BG_TIME1", "DIGITAL_BG_BEST", "DIGITAL_BG_RECORD1", "DIGITAL_BG_WORLD1",
+          "DIGITAL_BG_SCORE1", "DIGITAL_BG_POINTS", "DIGITAL_BG_COMBO1", "DIGITAL_BG_BONUS"}) {
         window_.setColour(id, panel);
     }
-    for (const char* id : {"SPEED1", "GEAR1", "TIME1", "LR_TIME1", "WR_TIME1", "BEST"}) window_.setTextColour(id, text);
+    for (const char* id : {"SPEED1", "GEAR1", "TIME1", "LR_TIME1", "WR_TIME1", "BEST", "SCORE", "POINTS", "COMBO",
+                           "REGIONMESSAGE", "TOPSCORE", "WR_TOPSCORE", "SPEEDCHALLENGE"}) {
+        window_.setTextColour(id, text);
+    }
     const float* brighter = packed(options_.panel) > packed(options_.text) ? panel : text;
     window_.setNeedleColour("REVS1", brighter);
     window_.setTextColour("MSG1", brighter);

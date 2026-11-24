@@ -70,7 +70,7 @@ struct Options {
 
     // Driving and races.
     bool kph = false;       // --kph: the HUD's speed in km/h (default mph, as the game)
-    int hudColour = 2;      // --hud-colour n: a [DialColour] of cardefs.txt
+    int hudColour = -1;     // --hud-colour n: a [DialColour] of cardefs.txt; -1 the car record's own
     std::string records;    // --records FILE: lap records in the game's format (SAVE/HS/USERDATA)
     bool debugHud = false;  // --debug-hud: the viewer's own HUD instead of the game's
     bool intro = true;      // --no-intro: start on the chase camera
