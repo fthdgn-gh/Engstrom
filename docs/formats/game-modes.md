@@ -233,7 +233,9 @@ is won by a score strictly above its `Challenge`.
   halving each time.
 - **Car multiplier**: the car's value × 0.00005, 1 to 3.
 - **HUD** `hud_cruise`: SCORE, MOVE POINTS (the pot), COMBO (blinking as it
-  changes), the time left, the list of moves; at the start "TARGET SCORE"
+  changes), the time left, the list of moves (names only: the window's points
+  column `MENUPOINTS` is placed off the top of the screen, black on a clear
+  box, so a move's points are seen only in MOVE POINTS); at the start "TARGET SCORE"
   (777) for 8 s and "CAR MULTIPLIER x1.0" (776) for 5 s. At time up "TIME
   UP" (83) with the score, then `hud_cruise_results`: FINAL SCORE, RETRY,
   REPLAY, CONTINUE.

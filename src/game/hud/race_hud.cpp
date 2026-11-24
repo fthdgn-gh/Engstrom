@@ -153,13 +153,13 @@ void RaceHud::showOff(const RaceSession& session, float seconds) {
     window_.setVisible("COMBO", !so.comboFlash() || std::fmod(blink_, 0.5f) < 0.25f);
     window_.setText("TIME1", formatRaceTime(so.started() ? so.timeLeft() : 180.0f));
     // The moves, newest last: the name (or "Boring!!" when they count
-    // against), a special's count, and the points (one line here; the game
-    // has a points column, MENUPOINTS).
+    // against) and a special's count. Their points show only in MOVE POINTS:
+    // the window's points column (MENUPOINTS) sits off the top of the screen
+    // in black on a clear box, so the game never shows it.
     std::vector<std::string> lines;
     for (const ShowOff::Popup& p : so.popups()) {
         std::string line = text(size_t(p.boring ? kTextBoring : p.line));
         if (p.count > 1) line += " (" + std::to_string(p.count) + ")";
-        if (p.points != 0.0f) line += "  " + std::to_string(int(p.points));
         lines.push_back(line);
     }
     window_.setMenuItems("MENU", lines);
