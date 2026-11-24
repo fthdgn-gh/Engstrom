@@ -131,6 +131,7 @@ private:
     float splitLeft_ = 0, aheadLeft_ = 0, behindLeft_ = 0;
     void splitTexts(const RaceSession& session, int player, float seconds);
     bool brakeNow_ = false, aidFlash_ = false;
+    float aidFlashClock_ = 0;  // s into the current flash state
     void drivingAids(const RaceSession& session, int player, float seconds);
 };
 

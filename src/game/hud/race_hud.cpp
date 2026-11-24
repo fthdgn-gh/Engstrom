@@ -27,10 +27,13 @@ constexpr float kArrowAlpha = 0.5f;
 constexpr uint32_t kArrowColours[3] = {0xff159b02, 0xffe8e003, 0xffb90505};
 constexpr float kAidMinSpeed = 10.0f, kAidRange = 30.0f, kBrakeNow = 28.5f;
 constexpr float kAidFadeIn = 0.7f, kAidFadeOut = 2.5f;  // per second
+// "BRAKE NOW!" swaps red and white once a game frame (1/60 s): 30 flashes a
+// second whatever the display's rate (at 120 Hz a per-frame swap blends to pink).
+constexpr float kAidFlashStep = 1.0f / 60.0f;
 
 constexpr float kMphPerMs = 2.235f;
 constexpr float kKphPerMs = 3.6f;
-constexpr float kNitroTank = 15.0f;          // the meter shows nitro left x 1/15
+constexpr float kNitroTank = 15.0f;  // the meter shows nitro left x 1/15
 constexpr float kDriveFasterTime = 1.5f;
 constexpr float kDriveFasterMargin = 15.0f;  // mph over the target it warns within
 // The countdown image: grows by kCountGrowth screen fractions a second from
@@ -250,6 +253,7 @@ void RaceHud::open(const RaceSession& session, int player) {
     window_.setVisible("CURVEWARNING", false);
     arrowTimer_ = arrowAlpha_ = aidFade_ = 0;
     brakeNow_ = aidFlash_ = false;
+    aidFlashClock_ = 0;
 
     count_ = int(session.countdown());
     countDone_ = count_ == 0;
@@ -583,7 +587,8 @@ void RaceHud::drivingAids(const RaceSession& session, int player, float seconds)
 
     // "SLOW DOWN" over the speed the line ahead allows, shading from white
     // to red; "BRAKE NOW!" over 28.5 m/s too fast, flashing white every
-    // other frame, kept until the text has faded out.
+    // other game frame (on the game's 60 Hz clock), kept until the text has
+    // faded out.
     if (options_.aidText) {
         const float speed = session.car(player).vehicle->forwardSpeed();
         float over = speed - session.advisorySpeed();
@@ -600,7 +605,11 @@ void RaceHud::drivingAids(const RaceSession& session, int player, float seconds)
             const float g = 1.0f - std::round(over / kAidRange * 255.0f) / 255.0f;
             colour[1] = colour[2] = g;
             if (brakeNow_) {
-                aidFlash_ = !aidFlash_;
+                aidFlashClock_ += seconds;
+                while (aidFlashClock_ >= kAidFlashStep) {
+                    aidFlashClock_ -= kAidFlashStep;
+                    aidFlash_ = !aidFlash_;
+                }
                 if (aidFlash_) colour[1] = colour[2] = 1.0f;
             }
         } else {

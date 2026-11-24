@@ -158,7 +158,9 @@ MINCORNERSPEED) in m/s (the AI's corner speed, [opponents.md](opponents.md#speed
 `AiDriver::advisorySpeed`). Faster than 10 m/s and over it: "SLOW DOWN"
 (english.txt 1844), shaded from white to red over 0–30 m/s too fast; more
 than 28.5 m/s over: "BRAKE NOW!" (1845), kept until the text has faded out
-and flashing white every other frame. It fades in at 0.7/s and out at
+and flashing white every other frame (the game's frames: 30 flashes a second
+at its 60 fps; the port keeps that rate at any display rate, where a
+per-frame swap at 120 Hz blends into pink). It fades in at 0.7/s and out at
 2.5/s, plain white while fading out.
 
 ## Lap records
