@@ -1,0 +1,32 @@
+#pragma once
+
+// Small text helpers shared by the readers of the game's text formats.
+
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace core {
+
+// Removes leading and trailing spaces, tabs and line breaks.
+std::string trim(const std::string& s);
+
+// ASCII lower case (file names in the archives are case-insensitive).
+std::string toLower(std::string s);
+
+// ASCII upper case.
+std::string toUpper(std::string s);
+
+// Calls `onPair(key, value)` for every "key = value" line in `text`, with
+// both sides trimmed. Lines without '=' are skipped. Used by .pmd materials
+// and .boh light flares.
+void forEachKeyValue(const std::string& text,
+                     const std::function<void(const std::string&, const std::string&)>& onPair);
+
+// UTF-16LE text (an optional byte order mark first) as UTF-8 lines, split at
+// line feeds with carriage returns dropped. Used by UI captions and the
+// string tables.
+std::vector<std::string> utf16Lines(const std::vector<uint8_t>& data);
+
+} // namespace core

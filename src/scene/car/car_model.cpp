@@ -1,0 +1,533 @@
+#include "scene/car/car_model.h"
+
+#include "assets/graphics/d8m_mesh.h"
+#include "assets/graphics/ddt_texture.h"
+#include "assets/graphics/pmd_material.h"
+#include "core/log.h"
+#include "core/text.h"
+#include "scene/gpu_upload.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <stdexcept>
+
+namespace scene {
+
+namespace {
+
+// Guesses how a material blends from its program name and flags. The game
+// presumably maps its 36 programs to shaders in code we have not read yet;
+// this is close enough to judge the models (docs/formats/materials.md).
+gfx::BlendMode blendModeFor(const assets::PmdMaterial& m) {
+    const std::string program = core::toLower(m.program);
+    auto has = [&](const char* s) { return program.find(s) != std::string::npos; };
+    if (core::toLower(m.get("Additive")) == "true" || has("alpha-add") || has("additive")) {
+        return gfx::BlendMode::Additive;
+    }
+    if (has("ablend") || has("alpha blend") || has("glass")) return gfx::BlendMode::AlphaBlend;
+    if (has("alpha test") || has("atest") || has("tree") || has("sprite")) return gfx::BlendMode::AlphaTest;
+    if (!m.get("Alpha Test Texture").empty()) return gfx::BlendMode::AlphaTest;
+    if (!m.get("Alpha Texture").empty()) return gfx::BlendMode::AlphaBlend;
+    return gfx::BlendMode::Opaque;
+}
+
+} // namespace
+
+std::vector<assets::Paint> loadPaints(const std::string& installDir) {
+    try {
+        core::GameFiles files(installDir);
+        files.mount("scripts.dat");
+        if (auto data = files.read("cardefs.txt")) return assets::parseCarDefs(*data).paints;
+    } catch (const std::exception& e) {
+        core::logWarning(e.what());
+    }
+    return {};
+}
+
+CarModel::CarModel(gfx::Device& device, const std::string& installDir, const std::string& car,
+                   const assets::Paint* paint, const assets::CarLook* look)
+    : device_(device), files_(installDir), car_(core::toLower(car)), paint_(paint) {
+    // Later mounts are searched first: the car's own archive wins.
+    for (const char* archive : {"scripts.dat", "textures.dat", "cartextures.dat", "mesh.dat", "carmesh.dat"}) {
+        files_.mount(archive);
+    }
+    files_.mount("cars/" + car_ + ".dat");
+    if (look) look_ = *look;
+
+    if (auto defs = files_.read("cardefs.txt")) {
+        carDefs_ = assets::parseCarDefs(*defs);
+        definition_ = carDefs_.find(car_);
+    }
+    if (!definition_) core::logWarning("cardefs.txt has no entry for " + car_ + "; no stock parts");
+
+    const std::string modelName = "models\\" + car_ + "_stock.boh";
+    auto data = files_.read(modelName);
+    if (!data) throw std::runtime_error("cars/" + car_ + ".dat has no " + modelName);
+    const assets::BohNode root = assets::parseBoh(*data, modelName);
+    addNode(root, core::Mat4::identity());
+    addExhaustFlames();
+
+    std::stable_sort(drawCalls_.begin(), drawCalls_.end(), [](const gfx::DrawCall& a, const gfx::DrawCall& b) {
+        auto late = [](gfx::BlendMode m) { return m == gfx::BlendMode::AlphaBlend || m == gfx::BlendMode::Additive; };
+        return !late(a.blend) && late(b.blend);
+    });
+    // The wheels' draw calls, found by their meshes now the order is final.
+    for (WheelPart& wheel : wheels_) {
+        for (size_t i = 0; i < drawCalls_.size(); ++i) {
+            if (std::find(meshes_.begin() + std::ptrdiff_t(wheel.firstMesh),
+                          meshes_.begin() + std::ptrdiff_t(wheel.endMesh),
+                          drawCalls_[i].mesh) != meshes_.begin() + std::ptrdiff_t(wheel.endMesh)) {
+                wheel.calls.push_back(i);
+            }
+        }
+    }
+    for (int light = 0; light < 3; ++light) {
+        for (size_t i = 0; i < drawCalls_.size(); ++i) {
+            const auto& meshes = lightMeshes_[light];
+            if (std::find(meshes.begin(), meshes.end(), drawCalls_[i].mesh) != meshes.end())
+                lightCalls_[light].push_back(i);
+        }
+    }
+    setLights(false, false, false);  // as the game loads a car
+    setPlacement(core::Mat4::identity());
+    core::logInfo("car " + car_ + ": " + std::to_string(drawCalls_.size()) + " draw calls, " +
+                  std::to_string(materials_.size()) + " materials, " + std::to_string(textures_.size()) +
+                  " textures, " + std::to_string(lightCalls_[0].size()) + "/" + std::to_string(lightCalls_[1].size()) +
+                  "/" + std::to_string(lightCalls_[2].size()) + " brake/reverse/lights-on draw calls");
+}
+
+CarModel::~CarModel() {
+    for (gfx::MeshId mesh : meshes_) device_.destroyMesh(mesh);
+    for (auto& [name, tex] : textures_) {
+        if (tex.first) device_.destroyTexture(tex.first);
+    }
+}
+
+void CarModel::draw(gfx::Device& device) const {
+    for (size_t i = 0; i < drawCalls_.size(); ++i) {
+        if (i < hidden_.size() && hidden_[i]) continue;
+        gfx::DrawCall call = drawCalls_[i];
+        call.model = placement_ * call.model;
+        device.draw(call);
+    }
+}
+
+void CarModel::setLights(bool brake, bool reverse, bool headlights) {
+    hidden_.assign(drawCalls_.size(), false);
+    const bool on[3] = {brake, reverse, headlights};
+    for (int light = 0; light < 3; ++light) {
+        lightsOn_[light] = on[light];
+        for (size_t i : lightCalls_[light]) hidden_[i] = !on[light];
+    }
+}
+
+void CarModel::setWheelPose(int slot, float lift, float steer, float roll) {
+    if (slot < 0 || slot > 3) return;
+    const WheelPart& wheel = wheels_[slot];
+    const core::Vec3 centre = wheel.rest + core::Vec3{0, lift, 0};
+    // The right wheels are turned round, so their x axis runs backwards.
+    const core::Mat4 model = core::Mat4::translation(centre) * core::Mat4::rotationY(steer) * wheel.rotation *
+                             core::Mat4::rotationX(wheel.right ? -roll : roll);
+    for (size_t i : wheel.calls) drawCalls_[i].model = model;
+}
+
+void CarModel::setPlacement(const core::Mat4& placement) {
+    placement_ = placement;
+    placedMin_ = {1e30f, 1e30f, 1e30f};
+    placedMax_ = {-1e30f, -1e30f, -1e30f};
+    for (int i = 0; i < 8; ++i) {
+        const core::Vec3 corner = {i & 1 ? boundsMax_.x : boundsMin_.x, i & 2 ? boundsMax_.y : boundsMin_.y,
+                                   i & 4 ? boundsMax_.z : boundsMin_.z};
+        const core::Vec3 p = placement.transformPoint(corner);
+        placedMin_ = {std::min(placedMin_.x, p.x), std::min(placedMin_.y, p.y), std::min(placedMin_.z, p.z)};
+        placedMax_ = {std::max(placedMax_.x, p.x), std::max(placedMax_.y, p.y), std::max(placedMax_.z, p.z)};
+    }
+}
+
+void CarModel::addNode(const assets::BohNode& node, const core::Mat4& parent) {
+    core::Mat4 local = core::Mat4::fromArray(node.matrix);
+    // The ride height drops the chassis, and every part on it, by
+    // MAXDROPHEIGHT x the look's height (its translation set to (0, -drop,
+    // 0), each frame); the wheels hang from the root and stay.
+    const std::string lowerName = core::toLower(node.name);
+    if (look_ && definition_ && lowerName.size() > 6 && lowerName.compare(lowerName.size() - 6, 6, "_chass") == 0) {
+        local.m[3] = 0.0f;
+        local.m[7] = -definition_->maxDropHeight * look_->rideHeight;
+        local.m[11] = 0.0f;
+    }
+    const core::Mat4 transform = parent * local;
+    if (node.type == assets::BohNode::Type::Mesh) {
+        if (node.isAttachmentPoint()) {
+            addAttachment(node.name, transform);
+        } else {
+            const size_t first = meshes_.size();
+            addMesh(node.mesh, transform);
+            const std::string name = core::toLower(node.name);
+            const auto endsWith = [&](const std::string& tail) {
+                return name.size() >= tail.size() && name.compare(name.size() - tail.size(), tail.size(), tail) == 0;
+            };
+            const int light = endsWith("_brklight") ? 0 : endsWith("_revlight") ? 1 : endsWith("lightson") ? 2 : -1;
+            for (size_t i = first; light >= 0 && i < meshes_.size(); ++i) lightMeshes_[light].push_back(meshes_[i]);
+        }
+    } else if (node.type == assets::BohNode::Type::Light) {
+        addFlareNode(node, transform);
+    }
+    for (const assets::BohNode& child : node.children) addNode(child, transform);
+}
+
+void CarModel::addFlareNode(const assets::BohNode& node, const core::Mat4& transform) {
+    // The game finds a car's flares by name; every stock .boh has
+    // these four and no others.
+    const std::string name = core::toLower(node.name);
+    FlareNode flare;
+    if (name.find("_hlighton_") != std::string::npos) {
+        flare.light = Light::Headlights;
+    } else if (name.find("_rbrklighton_") != std::string::npos) {
+        flare.light = Light::Brake;
+    } else {
+        core::logWarning(car_ + ": light node " + node.name + " is not a head- or brake light; skipped");
+        return;
+    }
+    flare.keys = node.light;
+    flare.local = transform;
+    // Headlights (texture car_flare01) are turned -5 degrees about their own
+    // X axis, which tilts the beam:
+    // Y' = c Y - s Z, Z' = s Y + c Z.
+    const auto texture = node.light.find("LIGHTFLARE");
+    if (texture != node.light.end() && core::toLower(texture->second) == "car_flare01") {
+        const float a = -0.0872665f, c = std::cos(a), s = std::sin(a);
+        float* m = flare.local.m;
+        for (int row = 0; row < 3; ++row) {
+            const float y = m[row * 4 + 1], z = m[row * 4 + 2];
+            m[row * 4 + 1] = c * y - s * z;
+            m[row * 4 + 2] = s * y + c * z;
+        }
+    }
+    flareNodes_.push_back(std::move(flare));
+}
+
+void CarModel::addExhaustFlames() {
+    // The game loads exhaust_flame with the car's effects and puts an
+    // instance under each exhaust node. Kept out of the model's own draw
+    // calls and bounds.
+    for (int e = 0; e < 2; ++e) {
+        if (!exhausts_[e]) continue;
+        const size_t first = drawCalls_.size();
+        const core::Vec3 lo = boundsMin_, hi = boundsMax_;
+        addMesh("exhaust_flame", *exhausts_[e], false, MeshSource::SharedFirst);
+        boundsMin_ = lo, boundsMax_ = hi;
+        exhaustFlames_[e].assign(drawCalls_.begin() + std::ptrdiff_t(first), drawCalls_.end());
+        drawCalls_.resize(first);
+    }
+}
+
+// Mounts the stock part for an attachment point named in the .boh
+// (docs/formats/boh-model.md) using the car's cardefs.txt entry
+// (docs/formats/car-defs.md). Customised parts are not supported yet.
+void CarModel::addAttachment(const std::string& slot, const core::Mat4& transform) {
+    // The racer keeps the exhaust nodes for the nitro flames.
+    if (slot == "EXHAUST_S") exhausts_[0] = transform;
+    if (slot == "EXHAUST_O") exhausts_[1] = transform;
+    if (!definition_) return;
+    const assets::CarDef& def = *definition_;
+
+    // The visual slots: the look's choice,
+    // or the stock part; part meshes are painted with the body.
+    partMesh_ = true;
+    if (slot == "FBUMP" || slot == "RBUMP" || slot == "BONNET" || slot == "SPOILER") {
+        const int index = slot == "FBUMP" ? 0 : slot == "RBUMP" ? 1 : slot == "BONNET" ? 2 : 3;
+        const std::string part = partMesh(index);
+        if (!part.empty()) addMesh(part, transform, false);
+    } else if (slot == "SSKIRT_L" || slot == "SSKIRT_R") {
+        // One SKIRT entry names both sides: <part>_L and <part>_R.
+        const std::string part = partMesh(4);
+        if (!part.empty()) addMesh(part + slot.substr(6), transform, false);
+    } else if (slot == "DECAL") {
+        // A vinyl: a shell mesh on the DECAL node; its material is named
+        // from "DECAL" on (350Z_DECAL_TRIBAL_VS1: DECAL_TRIBAL_VS1).
+        const std::string part = partMesh(8);
+        if (!part.empty()) {
+            const std::string lower = core::toLower(part);
+            const size_t at = lower.find("decal");
+            decalMaterial_ = at == std::string::npos ? std::string() : lower.substr(at);
+            addMesh(part, transform, false);
+        }
+    }
+    partMesh_ = false;
+    if (slot == "EXHAUST_S" || slot == "EXHAUST_O") {
+        // One tailpipe per node, from the shared part meshes: some car
+        // archives hold stale copies with two tailpipes the game does not
+        // draw (the MR2's, 104 cm apart on a car whose nodes are 97 cm
+        // apart). The EXHAUST_O copy is mirrored, which keeps the pair
+        // symmetric where the tailpipe sits off its node's centre (RX-8,
+        // Camaro Z28). Inferred from the data; the game's part code is not
+        // decoded yet.
+        // The look's exhaust (exhausts.txt SHAPE), or the stock one.
+        const std::string exhaust = look_ && !look_->exhaust.empty() ? look_->exhaust : def.standardExhaust;
+        if (!exhaust.empty()) {
+            partMesh_ = true;
+            addMesh(exhaust, transform, true, MeshSource::SharedFirst, slot == "EXHAUST_O");
+            partMesh_ = false;
+        }
+    } else if (slot.rfind("WHEEL_", 0) == 0) {
+        // One wheel mesh, modelled for the left side (rim facing -x). Right
+        // wheels are turned 180 degrees about the vertical axis.
+        // The look's rim (wheels.txt SHAPE, carmesh.dat), else STANDARDWHEELS
+        // from the car's archive; every rim is a whole wheel of
+        // the same size.
+        const bool custom = look_ && !look_->rim.empty();
+        if (!custom && def.standardWheels.empty()) return;
+        core::Mat4 placed = transform;
+        const bool right = slot == "WHEEL_FR" || slot == "WHEEL_RR";
+        if (right) {
+            core::Mat4 turn = core::Mat4::identity();
+            turn.m[0] = -1.0f;
+            turn.m[10] = -1.0f;
+            placed = transform * turn;
+        }
+        const int index = slot == "WHEEL_FL" ? 0 : slot == "WHEEL_FR" ? 1 : slot == "WHEEL_RL" ? 2 : 3;
+        WheelPart& wheel = wheels_[index];
+        wheel.firstMesh = meshes_.size();
+        if (custom) {
+            rim_ = core::toLower(look_->rim);
+            addMesh(look_->rim, placed, true, MeshSource::SharedFirst);
+        } else {
+            addMesh(def.standardWheels, placed);
+        }
+        wheel.endMesh = meshes_.size();
+        wheel.rotation = placed;
+        wheel.rest = {placed.m[3], placed.m[7], placed.m[11]};
+        wheel.rotation.m[3] = wheel.rotation.m[7] = wheel.rotation.m[11] = 0.0f;
+        wheel.right = right;
+    }
+}
+
+std::string CarModel::partMesh(int slot) const {
+    // Stock is entry 0 when it is a
+    // real STANDARD; kNone or an index past the list, nothing.
+    if (!definition_) return {};
+    const assets::PartList list = assets::partList(*definition_, slot);
+    const int v = look_ ? look_->slots[size_t(slot)] : assets::CarLook::kStock;
+    if (v == assets::CarLook::kStock) return list.firstIsStandard ? list.meshes[0] : std::string();
+    if (v < 0 || v >= int(list.meshes.size())) return {};
+    return list.meshes[size_t(v)];
+}
+
+void CarModel::addMesh(const std::string& meshName, const core::Mat4& transform, bool required, MeshSource source,
+                       bool mirrorX) {
+    const std::string lower = core::toLower(meshName);
+    const std::string carPath = "mesh\\" + lower + ".d8m", sharedPath = lower + ".d8m";
+    std::string path = source == MeshSource::CarFirst ? carPath : sharedPath;
+    auto data = files_.read(path);
+    if (!data) {
+        path = source == MeshSource::CarFirst ? sharedPath : carPath;
+        data = files_.read(path);
+    }
+    if (!data || data->empty()) {
+        if (required) core::logWarning("mesh not found: " + meshName);
+        return;
+    }
+
+    assets::D8mMesh mesh;
+    try {
+        mesh = assets::parseD8m(*data, path);
+    } catch (const std::exception& e) {
+        core::logWarning(e.what());
+        return;
+    }
+
+    for (const assets::D8mGroup& g : mesh.groups) {
+        // Draw only the most detailed level: groups that start at distance 0.
+        if (g.hasLodRange && g.lodMinSq > 0.0f) continue;
+
+        std::vector<gfx::Vertex> vertices = convertVertices(g.elements, g.stride, g.vertexCount, g.vertices.data());
+        std::vector<uint16_t> indices = assets::triangleList(mesh, g);
+        if (indices.empty()) continue;
+        if (mirrorX) {
+            for (gfx::Vertex& v : vertices) {
+                v.position[0] = -v.position[0];
+                v.normal[0] = -v.normal[0];
+            }
+            // A mirror turns the triangles inside out: restore the winding.
+            for (size_t i = 0; i + 2 < indices.size(); i += 3) std::swap(indices[i + 1], indices[i + 2]);
+        }
+        for (const gfx::Vertex& v : vertices) {
+            const core::Vec3 p = transform.transformPoint({v.position[0], v.position[1], v.position[2]});
+            boundsMin_ = {std::min(boundsMin_.x, p.x), std::min(boundsMin_.y, p.y), std::min(boundsMin_.z, p.z)};
+            boundsMax_ = {std::max(boundsMax_.x, p.x), std::max(boundsMax_.y, p.y), std::max(boundsMax_.z, p.z)};
+        }
+        const gfx::MeshId id = device_.createMesh(vertices, indices);
+        meshes_.push_back(id);
+
+        const std::string lowerMaterial = core::toLower(g.material);
+        const Material& m = material(partMesh_ && lowerMaterial == car_ + "_primer" ? car_ + "_body" : g.material);
+        gfx::DrawCall call;
+        call.mesh = id;
+        call.indexCount = uint32_t(indices.size());
+        call.texture = m.texture;
+        call.sampler = m.sampler;
+        call.blend = m.blend;
+        call.shading = m.shading;
+        call.doubleSided = m.doubleSided;
+        call.model = transform;
+        std::memcpy(call.tint, m.tint, sizeof call.tint);
+        call.depthBias = m.depthBias;
+        call.glass = m.glass;
+        call.paint = m.paint;
+        drawCalls_.push_back(call);
+    }
+}
+
+const CarModel::Material& CarModel::material(const std::string& name) {
+    const std::string key = core::toLower(name);
+    auto it = materials_.find(key);
+    if (it != materials_.end()) return it->second;
+
+    Material m;
+    auto data = files_.read("mesh\\mats\\" + key + ".pmd");
+    if (!data) data = files_.read("mats\\" + key + ".pmd");
+    if (!data) {
+        // Car body paint materials have no file (docs/formats/d8m-mesh.md);
+        // show them in a neutral grey until paint is implemented.
+        const float grey[4] = {0.55f, 0.57f, 0.6f, 1.0f};
+        std::memcpy(m.tint, grey, sizeof grey);
+        core::logInfo("material without file (shown grey): " + name);
+        return materials_[key] = m;
+    }
+
+    const assets::PmdMaterial pmd = assets::parsePmd(*data);
+    const std::string program = core::toLower(pmd.program);
+    m.blend = blendModeFor(pmd);
+    m.doubleSided =
+        core::toLower(pmd.get("Double-sided")) == "true" || core::toLower(pmd.get("Single-sided")) == "false";
+    m.depthBias = std::strtof(pmd.get("Z-Bias", "0").c_str(), nullptr);
+    const float white[3] = {1, 1, 1};
+    pmd.colour("Colour", m.tint, white);
+
+    const char* textureSlots[] = {"Texture", "Opaque Texture", "Alpha Test Texture", "Alpha Texture", "Base Texture"};
+    if (program == "car body") {
+        // The Car Body program class (docs/formats/material-programs.md):
+        // metallic paint uses 80% of the car colour as its base and the
+        // metallic colour as its highlight. A palette paint replaces the
+        // material's colours; its 0-1 "shineyness" values are not used yet.
+        const float black[3] = {0, 0, 0};
+        float metallicColour[3];
+        pmd.colour("Car Colour", m.tint, white);
+        pmd.colour("Metallic Colour", metallicColour, black);
+        pmd.colour("Pearlescent Colour", m.paint.pearlescent, black);
+        // The look's paint on <id>_BODY,
+        // shininess from the record's 0..1 values.
+        const bool looked = look_ && key == car_ + "_body";
+        const assets::Paint* paint = looked ? &look_->paint : paint_;
+        if (paint) {
+            std::memcpy(m.tint, paint->base, sizeof paint->base);
+            std::memcpy(metallicColour, paint->metallic, sizeof metallicColour);
+            std::memcpy(m.paint.pearlescent, paint->pearlescent, sizeof m.paint.pearlescent);
+        }
+        if (!hasBodyColour_) {
+            std::memcpy(bodyColour_, m.tint, sizeof bodyColour_);
+            hasBodyColour_ = true;
+        }
+        if (core::toLower(pmd.get("Metallic")) == "true") {
+            for (int i = 0; i < 3; ++i) m.tint[i] *= 0.8f;
+            std::memcpy(m.paint.metallic, metallicColour, sizeof metallicColour);
+        }
+        m.paint.metallicShininess = std::strtof(pmd.get("Metallic Shininess", "0").c_str(), nullptr);
+        m.paint.pearlescentShininess = std::strtof(pmd.get("Pearlescent Shininess", "0").c_str(), nullptr);
+        if (looked) {
+            m.paint.metallicShininess = 30.0f - 25.0f * look_->paint.metallicShine;
+            m.paint.pearlescentShininess = 6.0f * look_->paint.pearlescentShine + 0.01f;
+        }
+        m.paint.frontFresnel = std::strtof(pmd.get("Front Fresnel", "0").c_str(), nullptr);
+        m.paint.sideFresnel = std::strtof(pmd.get("Side Fresnel", "0").c_str(), nullptr);
+        m.texture = texture(assets::textureBaseName(pmd.get("Paint Work")), m.sampler);
+        m.shading = gfx::Shading::Paint;
+        m.blend = gfx::BlendMode::Opaque;
+        return materials_[key] = m;
+    }
+    if (program == "car glass") {
+        // The Car Glass program class (docs/formats/material-programs.md):
+        // defaults grey colour, front and side fresnel 1.0, no fade.
+        auto number = [&](const char* k, const char* fallback) {
+            return std::strtof(pmd.get(k, fallback).c_str(), nullptr);
+        };
+        const float grey[3] = {0.5f, 0.5f, 0.5f};
+        pmd.colour("Colour", m.tint, grey);
+        m.blend = gfx::BlendMode::AlphaBlend;
+        m.shading = gfx::Shading::Glass;
+        m.glass.frontFresnel = number("Front Fresnel", "1");
+        m.glass.sideFresnel = number("Side Fresnel", "1");
+        m.glass.baseOpacity = number("Base Opacity", "0");
+        if (look_ && key == car_ + "_glass") {
+            // The window tint: black, its base opacity the tint.
+            m.tint[0] = m.tint[1] = m.tint[2] = 0.0f;
+            m.glass.baseOpacity = look_->tint;
+        }
+        m.glass.fadeStart = number("Start Fade", "0");
+        m.glass.fadeEnd = number("End Fade", "0");
+        m.texture = texture(assets::textureBaseName(pmd.get("Texture")), m.sampler);
+        return materials_[key] = m;
+    }
+    // A coloured custom rim and the vinyl's tint.
+    if (look_ && look_->rimColoured && !rim_.empty() &&
+        (key == rim_ || key == rim_ + "_bs" || key == rim_ + "_b" || key == rim_ + "_lod")) {
+        std::memcpy(m.tint, look_->rimColour, sizeof look_->rimColour);
+    }
+    if (look_ && !decalMaterial_.empty() && key == decalMaterial_ && program == "coloured spec ablend") {
+        std::memcpy(m.tint, look_->decalColour, sizeof look_->decalColour);
+    }
+    // A vinyl shell sits on the body with no Z-Bias of its own; the port's
+    // depth values for the two do not tie exactly, so from a grazing angle
+    // the body hid it. It gets the 0.4 the game's other decals carry
+    // (docs/formats/car-defs.md, "Visual parts").
+    if (!decalMaterial_.empty() && key == decalMaterial_ && m.depthBias == 0.0f) m.depthBias = 0.4f;
+    if (program == "chrome") {
+        // Chrome (the mirrors' glass, trim): the environment where the
+        // texture is clear (gfx::Shading::Chrome).
+        m.shading = gfx::Shading::Chrome;
+        m.blend = gfx::BlendMode::Opaque;
+    }
+    if (program.rfind("vert-col", 0) == 0) {
+        // Vert-Col programs (the nitro flame): texture x vertex colour,
+        // doubled, unlit (as scene::EffectMaterials).
+        m.shading = gfx::Shading::Prelit;
+        m.tint[0] = m.tint[1] = m.tint[2] = 2.0f;
+        m.doubleSided = true;
+    }
+    for (const char* slot : textureSlots) {
+        const std::string path = pmd.get(slot);
+        if (path.empty()) continue;
+        m.texture = texture(assets::textureBaseName(path), m.sampler);
+        if (m.texture) break;
+    }
+    return materials_[key] = m;
+}
+
+gfx::TextureId CarModel::texture(const std::string& baseName, gfx::Sampler& sampler) {
+    auto it = textures_.find(baseName);
+    if (it != textures_.end()) {
+        sampler = it->second.second;
+        return it->second.first;
+    }
+
+    auto data = files_.read("textures\\" + baseName + ".ddt");
+    if (!data) data = files_.read(baseName + ".ddt");
+    gfx::TextureId id = 0;
+    if (!data) {
+        core::logWarning("texture not found: " + baseName);
+    } else {
+        try {
+            const assets::DdtTexture t = assets::parseDdt(*data, baseName + ".ddt");
+            sampler = samplerFor(t);
+            id = uploadTexture(device_, t);
+        } catch (const std::exception& e) {
+            core::logWarning(e.what());
+        }
+    }
+    textures_[baseName] = {id, sampler};
+    return id;
+}
+
+} // namespace scene

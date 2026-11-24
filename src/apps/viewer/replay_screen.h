@@ -1,0 +1,52 @@
+#pragma once
+
+// The replay screen after a race (the results' REPLAY): hud_replay over the
+// race played back from its start (docs/formats/race-hud.md, "The replay").
+// Letterbox bars, the playback
+// state, a progress bar, and an icon menu: HIDE, CHANGE VIEW, RESTART,
+// SLOW-MO, PLAY, PAUSE, FAST FORWARD, EXIT; SELECT2 follows the next car,
+// BACK exits. The UI action map drives it.
+
+#include "input/actions.h"
+#include "options.h"
+#include "scene/ui/ui_screen.h"
+
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace viewer {
+
+class ReplayScreen {
+public:
+    ReplayScreen(gfx::Device& device, const Options& o, std::vector<std::string> strings, int carCount);
+
+    // What the player asked for this frame.
+    enum class Command { None, Restart, ChangeView, NextCar, Exit };
+    Command update(const input::Actions& ui);
+
+    // The race seconds to simulate for `seconds` of real time: x1 playing,
+    // x0.25 in slow motion, 0 paused; fast forward runs 0.25 s of race a
+    // frame (one of the game's keyframes).
+    float raceSeconds(float seconds) const;
+    bool fastForward() const { return fastForward_; }
+    // Sounds on only at normal speed.
+    bool soundOn() const { return !paused_ && !fastForward_ && speed_ == 1.0f; }
+    // Back to playing at normal speed (a restart).
+    void play();
+
+    // `progress`: the playback time over the recording's length, 0..1.
+    void draw(gfx::Device& device, float width, float height, float opened, float progress);
+
+private:
+    void showPanel(bool on);
+
+    std::unique_ptr<scene::UiScreen> window_;
+    std::vector<std::string> strings_;
+    int carCount_ = 1;
+    float speed_ = 1.0f;
+    bool paused_ = false, fastForward_ = false, hidden_ = false;
+    bool leftHeld_ = true, rightHeld_ = true, selectHeld_ = true, nextHeld_ = true, backHeld_ = true;
+};
+
+} // namespace viewer

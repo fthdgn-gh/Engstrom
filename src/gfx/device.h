@@ -1,0 +1,360 @@
+#pragma once
+
+// Graphics interface. Game and scene code draw only through gfx::Device;
+// each backend (gfx/sdl_gpu now, an OpenGL ES 2 / vitaGL backend later)
+// implements it. Deliberately small: anything here must be possible on an
+// OpenGL ES 2-class GPU. See docs/port/architecture.md.
+
+#include "core/math.h"
+
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+namespace platform {
+class Window;
+}
+
+namespace gfx {
+
+// One vertex layout for everything the device draws. The scene layer
+// converts each .d8m vertex declaration into it, so backends never deal with
+// the game's eight layouts.
+struct Vertex {
+    float position[3];
+    float normal[3];
+    uint8_t colour[4];  // R, G, B, A
+    float uv[2];
+    float uv2[2];  // second UV set: addresses a shadow map (DrawCall::secondTexture)
+};
+static_assert(sizeof(Vertex) == 44, "Vertex must stay tightly packed");
+
+enum class TextureFormat {
+    RGBA8,  // 4 bytes per pixel: R, G, B, A
+    BC1,    // DXT1
+    BC3,    // DXT5
+    BC2,    // DXT3
+};
+
+enum class Filter { Nearest, Linear };
+enum class AddressMode { Wrap, Clamp };
+
+struct Sampler {
+    Filter minFilter = Filter::Linear;
+    Filter magFilter = Filter::Linear;
+    Filter mipFilter = Filter::Linear;
+    AddressMode addressU = AddressMode::Wrap;
+    AddressMode addressV = AddressMode::Wrap;
+    float lodBias = 0.0f;
+};
+
+struct TextureLevel {
+    uint32_t width = 0;
+    uint32_t height = 0;
+    const void* data = nullptr;
+    size_t size = 0;
+};
+
+// How a draw combines with the target. As the game's Direct3D 9 states:
+// alpha-blended programs leave the target's alpha alone (COLORWRITEENABLE
+// 7), additive ones add their alpha x itself to it (SRCALPHA, ONE).
+enum class BlendMode {
+    Opaque,
+    AlphaTest,   // discard below 50% alpha, depth write on
+    AlphaBlend,  // depth write off; draw after opaque geometry; RGB only
+    Additive,    // depth write off
+    Sky,         // opaque, depth write off (the sky dome, Material_Sky)
+};
+
+// What an unblended draw writes to the target's alpha, which the puddles'
+// mirror and the cars' environment map are read with (docs/formats/
+// effects.md, "What the materials write to alpha").
+enum class WrittenAlpha {
+    Shaded,    // the shading's own alpha
+    Zero,      // 0: most opaque programs (rgb x BLENDFACTOR, alpha x 0)
+    Building,  // BuildingOpaque: its environment's alpha x (1 - texture alpha) / 2
+};
+
+// How the texture and tint combine.
+enum class Shading {
+    Textured,  // texture * tint
+    Paint,     // car paint: tint (paint colour) overlaid with texture.rgb by texture.a; opaque
+    Glass,     // car glass: colour as Paint; opacity from fresnel (DrawCall::fresnel) + texture.a
+    Prelit,    // texture * tint * vertex colour, no lighting (the track sky)
+    Unlit,     // texture * tint, no lighting
+    // Night buildings (Material_BuildingOpaqueNight): lit texture where its
+    // alpha is 1, the second texture (lit windows, unlit) where it is 0.
+    BuildingNight,
+    // Roads (Material_Tarmac, technique road3): the texture plus road noise
+    // (DrawCall::detailTexture at two world scales), lit by the vertex-style
+    // lights times the shadow map plus an unshadowed ambient, and a
+    // highlight from the first light whose exponent and strength come from
+    // the texture's alpha. docs/formats/effects.md, "Tarmac".
+    Tarmac,
+    // Trees (Material_TreeStandard): swaying in the wind (DrawCall::tree),
+    // lit per vertex as 2 x texture x (lights x diffuse factor + ambient x
+    // ambient factor), clamped to 1 before the texture; no shadow map.
+    // docs/formats/material-programs.md, "Tree-Standard".
+    Tree,
+    // Puddles (Material_Water, the SM2 techniques): the frame's mirrored
+    // scene (FrameParams::water) at the pixel's own screen place, rippled by
+    // DrawCall::detailTexture (world space, scrolling); opacity = the
+    // texture's alpha x DrawCall::secondTexture's blue (at uv x the water's
+    // tiling) x the road's wetness x between the water's side and front
+    // opacity by the viewing angle. No fog. docs/formats/effects.md, "Water".
+    Water,
+    // Night roads (Material_TarmacNight, road3): 2 x texture x shadow x
+    // (the lights + ambient twice), plus where the texture's alpha is below 1
+    // the frame's mirror (FrameParams::water.reflection, projective) moved by
+    // the camber function (DrawCall::detailTexture) x DrawCall::roadShine x 8.
+    // docs/formats/effects.md, "Tarmac".
+    TarmacNight,
+    // Crowds (Material_CrowdSprite, CrowdSpriteAnim): camera-facing quads
+    // grown from an anchor along the level right axis and world up by the
+    // second UV set; each spectator's cell of the sheet from its vertex
+    // colour (DrawCall::crowd); colour 2 x texture x saturate(ambient x
+    // tint.r, the Ambient-Multiplier), alpha-tested.
+    // docs/formats/material-programs.md, "Crowd Sprite".
+    Crowd,
+    // Chrome (Material_Chrome, ps_1_1): 2 x lerp(the environment map along
+    // the reflected view x tint, the texture x the light, the texture's
+    // alpha); alpha the texture's. The cars' mirrors and trim.
+    Chrome,
+};
+
+// Opaque handles. 0 is "none".
+using TextureId = uint32_t;
+using MeshId = uint32_t;
+
+struct DrawCall {
+    MeshId mesh = 0;
+    uint32_t firstIndex = 0;
+    uint32_t indexCount = 0;
+    TextureId texture = 0;  // 0 = plain white
+    // Lines: the mesh's indices are pairs (a line list), drawn one pixel wide,
+    // as Direct3D 9 draws line primitives (the tracks' overhead wires).
+    bool lines = false;
+    // Applied to the first UV set: uv * uvScale + uvOffset (scrolling,
+    // tiling, and cells of animated textures).
+    float uvScale[2] = {1, 1};
+    float uvOffset[2] = {0, 0};
+    // A second texture, used by Textured shading as a shadow map (multiplies
+    // the diffuse light; sampled with Vertex::uv2) and by BuildingNight as
+    // the night-light map (sampled with uv * secondUvScale). 0 = plain white.
+    TextureId secondTexture = 0;
+    Sampler secondSampler{Filter::Linear, Filter::Linear, Filter::Linear, AddressMode::Clamp, AddressMode::Clamp};
+    float secondUvScale[2] = {1, 1};
+    // A third 2D texture, sampled in world space (x, z) and wrapped: the road
+    // noise of Shading::Tarmac. 0 = plain white.
+    TextureId detailTexture = 0;
+    bool fog = true;  // fogged when the frame has an atmosphere ("Disable Fog" materials, the sky: false)
+    Sampler sampler;
+    BlendMode blend = BlendMode::Opaque;
+    Shading shading = Shading::Textured;
+    WrittenAlpha alpha = WrittenAlpha::Shaded;
+    // A cube map of the draw's own (BuildingOpaque's static environment) in
+    // place of the frame's; 0 = the frame's.
+    TextureId environment = 0;
+    bool doubleSided = false;
+    // false: drawn over everything (the game's light flares, their
+    // reflections and streaks, which leave occlusion to the query below).
+    bool depthTest = true;
+    // Shading::TarmacNight: NightRoadShininess.
+    float roadShine = 0.0f;
+    // The flares' occlusion test (docs/formats/effects.md, "Light flares"):
+    // per vertex, `normal` holds a world point and uv2.x a mode (1: the alpha
+    // x the share of a 32 x 32-pixel square at that point in front of the
+    // frame's depth; 2: all or nothing, the sun; 0: none). Main frame only;
+    // the draw has no depth test.
+    bool occlusion = false;
+    core::Mat4 model = core::Mat4::identity();
+    float tint[4] = {1, 1, 1, 1};
+    // Pulls the surface towards the camera to win depth ties with coplanar
+    // geometry (decals). Same scale as a material's "Z-Bias" (0..1).
+    float depthBias = 0.0f;
+    // Drawn over the frame (HUD, text): `model` maps straight to the screen
+    // (x and y -1..1, y up), no depth test, alpha blended, no fog, and the
+    // frame's debug view does not apply. Use Shading::Unlit.
+    // Overlays are culled like other triangles unless doubleSided.
+    bool overlay = false;
+    // Overlays only: draws only inside this rectangle (x, y, width, height
+    // as fractions of the frame, y down). A width of 0: the whole frame.
+    float scissor[4] = {0, 0, 0, 0};
+    // ...and only inside the ellipse inscribed in that rectangle, as a
+    // 32-sided polygon: the game's round 3D views (the race map), which it
+    // clips by filling the rectangle's corners into the stencil.
+    bool scissorEllipse = false;
+    // Shading::Paint parameters, as the Car Body program derives them
+    // (docs/formats/material-programs.md). `tint` holds the base colour.
+    struct Paint {
+        float metallic[3] = {0, 0, 0};      // highlight colour; 0 = not metallic
+        float metallicShininess = 0.0f;     // specular exponent
+        float pearlescent[3] = {0, 0, 0};   // colour at glancing angles
+        float pearlescentShininess = 0.0f;  // 0 = no pearlescent shift
+        float frontFresnel = 0.0f;          // reflection strength face-on ...
+        float sideFresnel = 0.0f;           // ... and edge-on
+    } paint;
+    // Shading::Glass parameters, as the Car Glass program uploads them
+    // (docs/formats/material-programs.md).
+    struct Glass {
+        float frontFresnel = 1.0f;  // opacity face-on
+        float sideFresnel = 1.0f;   // opacity edge-on
+        float fadeStart = 0.0f;     // distance (cm) where the fade begins ...
+        float fadeEnd = 0.0f;       // ... and ends; equal values disable it
+        float baseOpacity = 0.0f;   // opacity added at the start of the fade
+    } glass;
+    // Shading::Tree parameters, as the Tree-Standard program uploads them.
+    // Each vertex moves by its distance from the model's origin x its
+    // colour (r, g, b: a weight per axis) x the sum of `weights[i]` x
+    // `sway[i]` (model space). Tree-Sprite (`sprite`) weighs the sway by
+    // the vertex colour + `weights` - 1 instead, then pushes each vertex
+    // along the camera's sprite axes by its second UV set x the model's
+    // vertical scale: a camera-facing sprite.
+    struct Tree {
+        bool sprite = false;
+        float sway[4][3] = {};         // C_VSC_USER c56..c59, recomputed each frame
+        float weights[4] = {};         // C_VSC_RANDOM c40: per object
+        float diffuse[3] = {1, 1, 1};  // the lights' factor
+        float ambient[3] = {1, 1, 1};  // the ambient's factor
+    } tree;
+    // Shading::Crowd: the sheet's cells, which colour channel (Part: 0 R,
+    // 1 G, 2 B) holds each spectator's cell, and for the animated program
+    // the frame rates (the alpha picks each one's between Min and Max) and
+    // the scene's time.
+    struct Crowd {
+        int cells[2] = {1, 1};  // X-Cells, Y-Cells
+        int part = 0;
+        bool animated = false;
+        float minFps = 0, maxFps = 0;
+        float time = 0;  // seconds
+    } crowd;
+    // Shading::Water parameters, as the Water program uploads them.
+    struct Water {
+        float frontOpacity = 0.0f;  // seen from straight above or at a grazing angle
+        float sideOpacity = 0.0f;   // seen at about 60 degrees
+        float tile[2] = {1, 1};     // U-Tile, V-Tile: the noise texture's tiling
+    } water;
+};
+
+// What the pixel shader outputs. Anything but Shaded is for debugging.
+enum class DebugView {
+    Shaded = 0,
+    Normals = 1,    // world-space normal as colour
+    TexCoords = 2,  // first UV set as red/green
+    VertexColour = 3,
+    SecondTexture = 4,    // the second texture (shadow map) as sampled with the second UV set
+    SecondTexCoords = 5,  // second UV set as red/green
+};
+
+// Scene lighting and fog as the game's track shaders use them, filled from a
+// track's .atm file (docs/formats/track.md). Colours are 0..1; light colours
+// may be negative (the third light darkens).
+struct Atmosphere {
+    float ambient[3] = {};
+    struct Light {
+        core::Vec3 direction = {0, -1, 0};  // direction the light travels
+        float colour[3] = {};
+    } lights[3];
+    float fogColour[3] = {};
+    float fogNear = 0.0f, fogFar = 0.0f;  // cm; fogFar <= fogNear: no fog
+    float fogNearAmount = 0.0f;           // 0..1 at fogNear ...
+    float fogFarAmount = 0.0f;            // ... rising linearly to this at fogFar
+};
+
+struct FrameParams {
+    DebugView debugView = DebugView::Shaded;
+    core::Mat4 view = core::Mat4::identity();
+    core::Vec3 cameraPosition;  // world space; must match `view`
+    float fovY = 1.0f;          // radians
+    // Radians across; 0: from fovY and the target's aspect (square pixels).
+    // The game sets both angles (game::CameraLens).
+    float fovX = 0.0f;
+    float zNear = 10.0f, zFar = 100000.0f;
+    float clearColour[4] = {0.2f, 0.22f, 0.25f, 1.0f};
+    core::Vec3 lightDirection = {-0.4f, -1.0f, 0.3f};  // direction the light travels
+    // With an atmosphere, lit surfaces use its lights and draw calls are fogged.
+    bool hasAtmosphere = false;
+    Atmosphere atmosphere;
+    // Cube map reflected by car paint and glass (FrameParams-wide like the
+    // game's environment map); 0 = no reflection.
+    TextureId environmentMap = 0;
+    // The moving cloud shadows (cloudcast.dds; 0 = none): Shading::Tarmac
+    // samples it at (world . cloudU.xyz + cloudU.w, world . cloudV.xyz +
+    // cloudV.w) (cCloudProject, docs/formats/effects.md "Tarmac").
+    TextureId cloudTexture = 0;
+    float cloudU[4] = {0, 0, 0, 0}, cloudV[4] = {0, 0, 0, 0};
+    // What Shading::Water shows: `reflection`, a render texture holding the
+    // scene mirrored as this frame's camera sees it (0: black), faded in by
+    // the road's `wetness`; the ripple's two animations (`time` scrolls the
+    // noise, `phase` turns its strength).
+    struct Water {
+        TextureId reflection = 0;
+        float wetness = 0.0f;
+        float time = 0.0f;
+        float phase = 0.0f;
+    } water;
+    // The frame draws mirrored geometry (its models carry a reflection):
+    // the triangles' winding is reversed, so the other side is culled, and
+    // the tree sprites' up axis points down.
+    bool mirrored = false;
+    // Where the frame goes: the window (both 0), one face of a render cube
+    // (0..5: +X, -X, +Y, -Y, +Z, -Z), drawn with a square aspect, or a
+    // render texture (createRenderTexture), with its own aspect.
+    // A render texture marked `main` is the window's own frame drawn
+    // elsewhere first (a full-screen effect then shows it): it gets the
+    // window's depth buffer, which the flares' occlusion test reads.
+    struct Target {
+        TextureId cube = 0;
+        int face = 0;
+        TextureId texture = 0;
+        bool main = false;
+    } target;
+};
+
+// A frame read back from the GPU: RGBA8, rows top to bottom.
+struct Image {
+    uint32_t width = 0;
+    uint32_t height = 0;
+    std::vector<uint8_t> rgba;
+};
+
+class Device {
+public:
+    virtual ~Device() = default;
+
+    virtual TextureId createTexture(TextureFormat format, const std::vector<TextureLevel>& levels) = 0;
+    // A cube map: six faces in the order +X, -X, +Y, -Y, +Z, -Z (as in DDS
+    // files and Direct3D), each with the same levels.
+    virtual TextureId createCubeTexture(TextureFormat format, const std::vector<std::vector<TextureLevel>>& faces) = 0;
+    // A cube map that frames can render into (FrameParams::target), one face
+    // at a time, and that can be sampled like any cube texture (e.g. as
+    // FrameParams::environmentMap). RGBA8, size x size per face, no mips.
+    virtual TextureId createRenderCube(uint32_t size) = 0;
+    // A 2D texture that frames can render into (FrameParams::target) and
+    // that draws can then sample (e.g. a mirrored scene). RGBA8, no mips.
+    virtual TextureId createRenderTexture(uint32_t width, uint32_t height) = 0;
+    virtual void destroyTexture(TextureId texture) = 0;
+
+    // 16-bit indices, triangle lists, as in the game's meshes.
+    virtual MeshId createMesh(const std::vector<Vertex>& vertices, const std::vector<uint16_t>& indices) = 0;
+    virtual void destroyMesh(MeshId mesh) = 0;
+
+    // Returns false when there is nothing to draw into this frame (e.g. the
+    // window is minimised); skip draw() and endFrame() then.
+    virtual bool beginFrame(const FrameParams& params) = 0;
+    virtual void draw(const DrawCall& call) = 0;
+    virtual void endFrame() = 0;
+
+    // Width over height of the window frame last begun (for overlays).
+    virtual float frameAspect() const = 0;
+
+    // The most recently finished frame (waits for the GPU). For screenshots
+    // and automated visual checks.
+    virtual Image captureFrame() = 0;
+};
+
+// Creates the device for the backend this build was configured with.
+// Throws std::runtime_error on failure.
+std::unique_ptr<Device> createDevice(platform::Window& window);
+
+} // namespace gfx

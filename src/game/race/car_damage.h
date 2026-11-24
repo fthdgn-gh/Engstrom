@@ -1,0 +1,135 @@
+#pragma once
+
+// A car's damage (docs/formats/damage.md): hard knocks dent its body on a
+// grid of cells by angle round the car; the cells the bumpers and the
+// bonnet cover pass their dents on to those parts. Past fixed amounts of
+// front bumper (F), rear bumper (R) and bonnet (B) damage things fail, once
+// each: the lights break, the nitro tank leaks, the turbo blows, the
+// steering pulls to one side.
+//
+// Units: centimetres, the car's body frame (x right, y up, z forward).
+
+#include "core/math.h"
+
+#include <array>
+#include <cstdint>
+#include <vector>
+
+namespace game {
+
+// The car model's meshes the damage covers, as the model sets up its nodes:
+// each mesh's vertices plus its node's translation (no rotation), every LOD
+// group.
+struct DamageShape {
+    enum Part { Other = -1, FrontBumper, RearBumper, Bonnet };
+    struct Mesh {
+        int part = Other;  // the chassis, skirts and sponsor decal: cells only
+        std::vector<core::Vec3> points;
+    };
+    std::vector<Mesh> meshes;
+    // Which parts the model has (its FBUMP, RBUMP, BONNET nodes): a missing
+    // one's tests are skipped (docs: "What fails").
+    bool front = false, rear = false, bonnet = false;
+};
+
+// The dents: 16 x 16 cells by yaw and roll angle round the car's origin
+// (docs/formats/damage.md, "The deformer"). Only cells the model's vertices
+// fall in exist; each counts the parts' vertices in it.
+class DentGrid {
+public:
+    static constexpr int kParts = 3;  // front bumper, rear bumper, bonnet
+
+    void build(const DamageShape& shape);
+    // The cell a point (body frame, cm) falls in, -1 where there is none.
+    int cellAt(core::Vec3 point) const;
+    // The existing cells round one (wrapping round the car, not over the top).
+    const std::vector<int>& around(int cell) const { return around_[size_t(cell)]; }
+    // Dents a cell by `amount`, up to its cap; the parts it covers gain its
+    // new total, each in proportion to its vertices there.
+    void dent(int cell, float amount, std::array<float, kParts>& parts);
+
+    void clear();
+
+private:
+    static constexpr int kSide = 16;
+    struct Cell {
+        bool exists = false;
+        std::array<int, kParts> partVertices{};  // the parts' vertices in it
+        float dent = 0;                          // this race's (earlier races' not kept yet)
+    };
+    static int slot(core::Vec3 point);  // the cell a point bins to, existing or not
+
+    std::array<Cell, size_t(kSide* kSide)> cells_;
+    std::array<std::vector<int>, size_t(kSide* kSide)> around_;
+    std::array<int, kParts> partTotals_{};  // each part's vertices in all
+};
+
+class CarDamage {
+public:
+    using Part = DamageShape::Part;
+
+    // The model's meshes: the cells and each part's vertex count.
+    void setShape(const DamageShape& shape);
+
+    // A knock this step, as game::CarEffects measures it (2 x the change of
+    // velocity in cm/s, x4 against a car; 0: none), and where: a contact's
+    // point from the centre of gravity and the other surface's normal, both
+    // in the body frame. `ai`: an AI car takes 1.5 x the damage. `other`:
+    // the car hit, if any: it takes the same hits at (-point, -normal).
+    // The caller skips finished cars and the race's first 0.25 s.
+    struct Knock {
+        float impulse = 0;
+        bool upsideDown = false;
+        core::Vec3 point, normal;  // cm, unit
+    };
+    // Returns whether it dented (a knock past the threshold: a PerfectLap's crash).
+    bool knock(const Knock& k, bool ai, CarDamage* other);
+    // Which of a knock's `count` contacts it takes.
+    size_t pickContact(size_t count) { return size_t(random_.next()) % count; }
+
+    // Once a step, after the controls are chosen: the failures past their
+    // thresholds; `steering` gets the pull. `nitroLeft` is the tank (it
+    // leaks: the local player's only); `turbo` (the turbo's boost factor,
+    // 1 = none) is set to 1 when it blows. `player`: the local human.
+    void update(float& steering, float& nitroLeft, float& turbo, bool hasTurbo, bool hasNitro, bool player);
+
+    // A part's damage: 1 about crushed (not capped).
+    float part(Part p) const { return parts_[size_t(p)] * kPartScale; }
+
+    // The failures (latched until a repair).
+    bool headlightsBroken() const { return headlights_; }
+    bool brakeLightsBroken() const { return brakeLights_; }
+    bool reversingLightBroken() const { return reversing_; }
+    bool steeringDamaged() const { return steering_; }
+    bool pullsRight() const { return pullRight_; }
+    bool turboBlown() const { return turbo_; }
+    bool nitroLeaking() const { return leak_; }
+    // The reversing light breaks past this rear damage: 0.1 for some car
+    // types, else 0.5 (set when the car is made).
+    void setReversingThreshold(float r) { reversingAt_ = r; }
+
+private:
+    static constexpr float kPartScale = 0.05f;
+
+    // The C runtime's rand() sequence (15-bit, seed 1), which the damage's
+    // random picks follow.
+    struct Rand15 {
+        uint32_t state = 1;
+        int next() {
+            state = state * 214013u + 2531011u;
+            return int((state >> 16) & 0x7fff);
+        }
+    };
+    // One hit: its cell and the cells round it.
+    void hit(core::Vec3 point, float amount);
+
+    DentGrid grid_;
+    std::array<float, DentGrid::kParts> parts_{};
+    bool hasFront_ = false, hasRear_ = false, hasBonnet_ = false;
+    bool headlights_ = false, brakeLights_ = false, reversing_ = false;
+    bool steering_ = false, pullRight_ = false, turbo_ = false, leak_ = false;
+    float reversingAt_ = 0.5f;
+    Rand15 random_;
+};
+
+} // namespace game

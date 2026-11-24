@@ -1,0 +1,66 @@
+# Unit tests that need no game files. Run with: ctest --test-dir build
+
+add_executable(input_test input_test.cpp)
+target_link_libraries(input_test PRIVATE engstrom_input)
+target_compile_options(input_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME input COMMAND input_test)
+
+add_executable(tyre_test tyre_test.cpp)
+target_link_libraries(tyre_test PRIVATE engstrom_physics)
+target_compile_options(tyre_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME tyre COMMAND tyre_test)
+
+add_executable(collision_test collision_test.cpp)
+target_link_libraries(collision_test PRIVATE engstrom_physics)
+target_compile_options(collision_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME collision COMMAND collision_test)
+
+add_executable(body_collision_test body_collision_test.cpp)
+target_link_libraries(body_collision_test PRIVATE engstrom_physics)
+target_compile_options(body_collision_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME body_collision COMMAND body_collision_test)
+
+add_executable(vehicle_test vehicle_test.cpp)
+target_link_libraries(vehicle_test PRIVATE engstrom_game)
+target_compile_options(vehicle_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME vehicle COMMAND vehicle_test)
+
+add_executable(race_test race_test.cpp)
+target_link_libraries(race_test PRIVATE engstrom_game)
+target_compile_options(race_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME race COMMAND race_test)
+
+add_executable(track_files_test track_files_test.cpp)
+target_link_libraries(track_files_test PRIVATE engstrom_assets)
+target_compile_options(track_files_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME track_files COMMAND track_files_test)
+
+add_executable(audio_test audio_test.cpp)
+target_link_libraries(audio_test PRIVATE engstrom_audio engstrom_assets)
+target_compile_options(audio_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME audio COMMAND audio_test)
+
+add_executable(layers_test layers_test.cpp)
+target_link_libraries(layers_test PRIVATE engstrom_core)
+target_compile_options(layers_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME layers COMMAND layers_test)
+
+add_executable(effects_test effects_test.cpp)
+target_link_libraries(effects_test PRIVATE engstrom_game engstrom_scene)
+target_compile_options(effects_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME effects COMMAND effects_test)
+
+add_executable(byte_map_test byte_map_test.cpp)
+target_link_libraries(byte_map_test PRIVATE engstrom_assets)
+target_compile_options(byte_map_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME byte_map COMMAND byte_map_test)
+
+add_executable(damage_test damage_test.cpp)
+target_link_libraries(damage_test PRIVATE engstrom_game)
+target_compile_options(damage_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME damage COMMAND damage_test)
+
+add_executable(movers_test movers_test.cpp)
+target_link_libraries(movers_test PRIVATE engstrom_scene)
+target_compile_options(movers_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME movers COMMAND movers_test)

@@ -1,0 +1,144 @@
+# Roadmap
+
+What Juiced does, how far each part is understood in the original
+(**decoded**) and how far Engstrom does it (**ported**), and the order we
+work in. Update the tables in the same commit as the work.
+
+Status: **done**; **partial** (what is missing is in the notes); **—** not
+started. *Decoded* means documented in `docs/` with the game's own
+behaviour (formats, rules); *ported* means in `src/` and checked
+against the original (tests, replays, side-by-side runs).
+
+## Milestones
+
+The order we stick to. Each one ends with something you can run.
+
+| # | Milestone | What "done" means | Status |
+|---|---|---|---|
+| 1 | **Foundations** | The game's files and systems understood well enough to start porting | done |
+| 2 | **Viewers** | Cars and tracks render as in the game | done (first pass) |
+| 3 | **One race, as the game plays it** | An arcade race with the game's rules, start, opponents (its AI), HUD and sound, matching the original side by side | partial |
+| 4 | **Arcade mode** | All race types, the 75 races, unlocks and `ArcadeUnlock.sav`, reached from the menus | — |
+| 5 | **Front end** | The menus from `ui.dat`, options, all 8 languages | — |
+| 6 | **Garage** | Buying, selling and tuning cars: parts, upgrades and their effect on handling, paint, decals, wheels, neon, dyno | partial (looks only) |
+| 7 | **Career** | The crews, the calendar, races, bets, respect, crew members, money, and saves compatible with the game's | — |
+| 8 | **Audio and video** | Engine and world sounds, music, speech, movies | — |
+| 9 | **More players** | The hidden split screen; LAN in place of GameSpy | — |
+| 10 | **Platforms** | Linux, macOS, x86_64 and ARM, beside Windows; then PS Vita, iOS and Android, PS4 and PS5 (PSP a stretch goal) | partial (Windows) |
+| 11 | **Mods** | Cars, routes, parts, music and game modes added from a `mods/` folder without copying the game's files; Lua for mode rules; Time Trial as the first mode ([port/modding.md](port/modding.md)) | partial (mods/ folder and file layers) |
+
+Bugs and fidelity gaps found along the way go into the tables below, under
+the feature they belong to.
+
+## Files and assets
+
+| Feature | Decoded | Ported | Notes |
+|---|---|---|---|
+| Archives (`.dat`) | done | done | [formats/dat-archive.md](formats/dat-archive.md) |
+| Textures (`.ddt`, `.dds`) | done | done | [formats/ddt-texture.md](formats/ddt-texture.md) |
+| Materials (`.pmd`) and material programs | done | partial | Car body and glass ported; the other 51 not yet ([formats/material-programs.md](formats/material-programs.md)) |
+| Effects (`.fxo` shaders) | partial | — | [formats/effects.md](formats/effects.md) |
+| Meshes (`.d8m`), model hierarchies (`.boh`) | done | done | [formats/d8m-mesh.md](formats/d8m-mesh.md), [formats/boh-model.md](formats/boh-model.md) |
+| Tracks: worlds, layers, routes, collision, shadow maps, atmosphere | partial | partial | [formats/track.md](formats/track.md); the moving objects on splines (`scene::SplineMover`) with their lights and sounds, the spinning and nodding nodes (rotors, oil pumps, clouds), tunnels, the knock-over props' collision meshes read; the props' physics open |
+| Car definitions, parts, paints (`cardefs.txt`) | partial | partial | [formats/car-defs.md](formats/car-defs.md); upgrade catalogues open |
+| Car handling (`dynamic_*.txt`) | done | done | [formats/car-dynamics.md](formats/car-dynamics.md) |
+| UI windows (`.ui`), captions and fonts (`.d8f`) | done | partial | [formats/ui-windows.md](formats/ui-windows.md); drawn (boxes, text, dials, meters, 3D views), stretched or anchored; menus, tickers, movies not yet |
+| Text in 8 languages (1.1 adds Czech, Polish, Russian) | partial | — | |
+| Cameras (`.cam`) | done | done | Track intros: all 107 read; [formats/cameras.md](formats/cameras.md) |
+| Audio banks | done | done | [formats/audio-banks.md](formats/audio-banks.md); sampled banks read and playable (`soundcheck`), streamed (WMA) not decoded |
+| Movies (Bink 1) | external | — | FFmpeg |
+| Attract-mode replays, small loose files | — | — | [formats/README.md](formats/README.md) |
+
+## Rendering
+
+| Feature | Decoded | Ported | Notes |
+|---|---|---|---|
+| Cars: body, parts, wheels, paints, reflections | done | done | Exhausts on both nodes since 2509045 |
+| Cars: lights, brake and reverse lights, damage | partial | partial | Lights and their flares switched by the game's rule and the night headlight beam ([formats/boh-model.md](formats/boh-model.md#lights)); damage: the deformer, the failures (lights, nitrous leak, blown turbo, bent steering), their messages and warning ported ([formats/damage.md](formats/damage.md)); the dents drawn, repairs and career persistence open |
+| Tracks: static geometry, shadow maps, reflections | done | done | The wet roads' puddles mirror the track ([formats/effects.md](formats/effects.md#water-the-wet-races-puddles)); the mirror holds the track, the sky and the light streaks (no cars, as in the game). The view and the cars' reflection cube skip what they cannot show |
+| Track shaders, program by program | partial | partial | [port/rendering-audit.md](port/rendering-audit.md): every program the tracks use with its status; Tarmac (`road3`) with its cloud shadows and Water ported; the technique choice open |
+| Tracks: dynamic objects, lights, sky gradient | partial | partial | Sky dome gradient, fog front/back colour and the sun's and the lamps' flares and their reflections in the cars' environment map and the wet-road streaks done ([formats/effects.md](formats/effects.md)) |
+| Distance culling by the first LOD band | partial | partial | The main view keeps each object within its first distance pair while driving ([formats/track.md](formats/track.md)); to the bounding sphere's centre, as the game  |
+| Time of day, weather, fog | done | done | |
+| Effects: smoke, sparks, skid marks, nitro and exhaust flames, rain | partial | partial | Rain streaks and splashes, drain steam, leaves, skid marks, tyre smoke and spray, sparks, flakes, wheel sand, nitro sparks and flame meshes, the drops on the screen done (none in tunnels, `game::TrackZones`), the Xbox game's ground rush behind `--xbox-effects`; the rest listed in [port/rendering-audit.md](port/rendering-audit.md) |
+| Race HUD (gauges, positions, map) | partial | partial | [formats/race-hud.md](formats/race-hud.md): place, laps, times, speed, gear, gauges, countdown, wrong way, lap messages, map, HUD colours; "behind you" triangles, lap records, driving aids, splits and the gaps to the cars ahead and behind |
+| Cameras: chase, bumper, bonnet, replay | partial | partial | The chase camera with its wall test, the track intro and pre-start sweep, the field of view ([formats/cameras.md](formats/cameras.md)); the TV shots after the finish and in replays; in-car camera, the intro's cut transition open |
+
+## Driving and physics
+
+| Feature | Decoded | Ported | Notes |
+|---|---|---|---|
+| Vehicle model: suspension, tyres, engine, clutch, gearbox, aids | done | done | [formats/car-dynamics.md](formats/car-dynamics.md) |
+| Collisions with the track and other cars | done | partial | The "clipping" seen in `race45.jrp` was the viewer's camera passing through walls (fixed with the game's chase camera); hulls stay within about 25 cm of walls |
+| Surfaces (grip, soft ground) | done | done | |
+| Upgrades' effect on handling (turbo, tyres, ...) | done | partial | Every part and the turbo spool ([formats/car-dynamics.md](formats/car-dynamics.md#upgrades)); arcade cars get theirs by mod level; custom spoilers' and bumpers' downforce not ported; damage blows the turbo and leaks the nitro ([formats/damage.md](formats/damage.md)) |
+| Off-road drag and jolts | done | done | Sand and grass slow the car and jolt it ([formats/car-dynamics.md](formats/car-dynamics.md#off-road-drag)); the torque's lever a GUESS |
+| Nitro | partial | partial | Burn, rev limit and the torque factor from the nitro part ported ([formats/car-dynamics.md](formats/car-dynamics.md#upgrades)); the AI's nitro and `ExtremeNitro` races ported ([formats/opponents.md](formats/opponents.md#nitro)) |
+| Slipstream | done | done | [formats/car-dynamics.md](formats/car-dynamics.md); the position the game measures from (centre of gravity assumed) not checked |
+| Input: keyboard, gamepads, wheels, the game's actions and bindings | done | done | [formats/controls.md](formats/controls.md) |
+| Steering: stick curve, slider default, speed-sensitive option | done | partial | Defaults from the game's WHEEL OPTIONS (sensitivity 5/10, speed dependent on); the wheel and speed-dependent toggles not exposed in the port yet |
+| Force feedback | partial | — | Effects per channel decoded, see [port/architecture.md](port/architecture.md) |
+
+## Races
+
+| Feature | Decoded | Ported | Notes |
+|---|---|---|---|
+| Race session: grid, laps, positions, finish | partial | partial | Laps, finish, race distance and places as the game counts them ([formats/game-modes.md](formats/game-modes.md#race-progress)); grid order ported (the player starts on pole); race and lap times, best lap ported; splits and track records open |
+| Start: countdown and start hold | done | done | The track intro with its caption, the pre-start sweep, then 4 s to the go with 3-2-1 and the airhorn as the game ([formats/game-modes.md](formats/game-modes.md#race-progress)) |
+| Race types: Circuit, P2P | partial | partial | Run in the port |
+| Race types: Speed, PerfectLap, TimedLap | done | done | [formats/game-modes.md](formats/game-modes.md#challenges-timedlap-perfectlap-speed): the end rules, hud_solo's target, the finish texts |
+| Race type: Sprint (drag) | done | done | [formats/game-modes.md](formats/game-modes.md#sprint): manual gears, shift messages, three heats with points |
+| Race type: ShowOff | done | partial | [formats/game-modes.md](formats/game-modes.md#show-off): the moves, chain, combo, specials, HUD and finish; bonus zones and the crowd open |
+| Opponents (the game's AI) | partial | partial | Ported ([formats/opponents.md](formats/opponents.md)): line choice, steering, speed, traffic, the crew drivers' skills, driver mode 2, rubber band, mistakes, reversing, reset, nitro; the switch to mode 1 not decoded |
+| Respect points, bets, pink slips | — | — | |
+| Replays | partial | partial | The port records its own input replays (`tests/replays/`, on autopilot); the results' REPLAY plays the race under `hud_replay` with its controls and cameras ([formats/race-hud.md](formats/race-hud.md#the-replay)); saving replays and the attract demo open |
+
+## Modes
+
+| Feature | Decoded | Ported | Notes |
+|---|---|---|---|
+| Arcade | partial | partial | All 75 races parse and run; unlocks and `ArcadeUnlock.sav` open |
+| Career ("CMS"): crews, calendar, phone, grid walk, bets, crew members | partial | — | Data files listed in [formats/game-modes.md](formats/game-modes.md) |
+| Quick race | — | — | |
+| Cruise | — | — | |
+| Split screen (hidden on PC) | partial | — | [formats/startup.md](formats/startup.md#hidden-split-screen-mode) |
+| LAN (in place of GameSpy) | partial | — | Online services mapped; GameSpy is gone |
+
+## Garage and customisation
+
+| Feature | Decoded | Ported | Notes |
+|---|---|---|---|
+| Stock parts and the paint palette | done | done | Viewer |
+| Aftermarket parts, decals, neon, wheels | done | partial | [formats/car-defs.md](formats/car-defs.md#visual-parts): arcade races dress their cars (kits, vinyls, rims, paint, neon, tint, ride height); the garage, sponsor stickers and the save open |
+| Performance upgrades | partial | partial | Arcade mod levels; the garage's shop not decoded |
+| Dyno | — | — | |
+| Dealership: buying and selling | — | — | |
+
+## Front end and settings
+
+| Feature | Decoded | Ported | Notes |
+|---|---|---|---|
+| Window manager and menus | partial | — | [formats/ui-windows.md](formats/ui-windows.md) |
+| Options: graphics, sound, controls | partial | — | Registry settings mapped ([formats/startup.md](formats/startup.md#settings)) |
+| Profiles and saves (`juicey.dat`, `CMSGlobal.sav`, ...) | — | — | A first 1.1 save with known contents exists to start from |
+
+## Audio and video
+
+| Feature | Decoded | Ported | Notes |
+|---|---|---|---|
+| Engine and car sounds | partial | partial | [formats/audio-banks.md](formats/audio-banks.md): engines, transmission, turbo, nitro, gears, pops, road noise, horns, the start's airhorn, skids, scrapes, crashes, the crunch, the wet road and the rain (with the weather's bursts, its fade with the camera's height, silent in tunnels) ported (`game::EngineSound`, `game::CarSounds`, `game::CarEffects`, `game::RaceAudio`); Doppler (the game's own, factors read live); the aircraft's sounds on their moving objects; the tunnels' reverb send (EAX) open |
+| World sounds, 3D positioning | — | partial | DirectSound + EAX in the game; the port's software mixer (`audio::Mixer`) and SDL3 output |
+| Music (streamed WMA) | partial | — | Seeking via DirectShow decoded |
+| Speech (crew, announcer) | partial | — | Banks read |
+| Movies | — | — | |
+
+## Platforms
+
+| Feature | Decoded | Ported | Notes |
+|---|---|---|---|
+| Windows (x86_64) | — | done | [port/building.md](port/building.md) |
+| Linux, macOS (x86_64, ARM) | — | — | Floating-point differences: replays compare finish times and order there |
+| PS Vita | — | — | Later; the design floor. vitaGL, GXM or vkvita ([port/architecture.md](port/architecture.md)) |
+| iOS, Android | — | — | SDL3 and SDL GPU; an on-screen controller for the action layer; game files under the platforms' storage rules |
+| PS4, PS5 | — | — | Their own platform and graphics backends |
+| PSP | — | — | Stretch goal, if the Vita runs well: converted, reduced assets |

@@ -1,0 +1,9 @@
+# Normalise text files to LF in the repository and working tree on every platform.
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Recorded races (game::Replay): binary.
+*.jrp binary

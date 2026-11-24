@@ -1,0 +1,90 @@
+#pragma once
+
+// The action layer: game code asks for actions by the game's own names
+// (STEERING, THROTTLE, GEAR_UP, ...) and never sees devices. Each frame,
+// update() reads every device through the platform layer and evaluates the
+// bindings of the active action map. See docs/port/architecture.md, "Input".
+
+#include "input/controls.h"
+#include "platform/platform.h"
+
+#include <map>
+#include <string>
+#include <vector>
+
+namespace core {
+class GameFiles;
+}
+
+namespace input {
+
+// Which devices a player uses. The game has a hidden two-player split
+// screen (docs/formats/startup.md); each player gets their own Actions.
+struct Seat {
+    bool keyboard = true;   // the keyboard
+    int gamepad = 0;        // index of the gamepad in platform::Devices; -1: none
+    bool joysticks = true;  // wheels, pedals and other joysticks
+
+    static Seat player(int index) {
+        // Player 1: keyboard, wheels, first gamepad. Player 2: second gamepad.
+        return index == 0 ? Seat{} : Seat{false, index, false};
+    }
+};
+
+class Actions {
+public:
+    // Binds `mapName` (e.g. "DRIVER1", "UI") from parsed controls files; maps
+    // of that name from several files are combined (keyboard and joysticks
+    // from controls_dx9_e.txt, gamepads from controls_xbox.txt).
+    Actions(const std::vector<ActionMap>& maps, const std::string& mapName, Seat seat = Seat{});
+
+    // Reads the devices and advances keyboard ramps by `seconds`.
+    void update(const platform::Devices& devices, double seconds);
+
+    // Analogue actions: the strongest binding's value; -1..1 for steering,
+    // 0..1 for pedals. Digital actions: 1 while held.
+    float value(const std::string& action) const;
+    // Digital actions: held now. One-shot actions: true only on the frame
+    // the press starts.
+    bool active(const std::string& action) const;
+
+    // Every action name of the map, sorted.
+    std::vector<std::string> names() const;
+    size_t bindingCount() const { return bindings_.size(); }
+
+private:
+    struct State {
+        float value = 0.0f;
+        bool held = false, wasHeld = false, oneShot = false;
+    };
+    struct Bound {
+        Binding binding;
+        float ramp = 0.0f;  // smoothed value for bindings with attack / decay
+    };
+
+    Seat seat_;
+    std::vector<Bound> bindings_;
+    std::map<std::string, State> states_;
+};
+
+// Loads the game's controls from the install's scripts.dat:
+// controls_dx9_<language>.txt (keyboard, game devices) and controls_xbox.txt
+// (gamepads). Language: "e", "f", "g", "i" or "s".
+std::vector<ActionMap> loadGameControls(core::GameFiles& files, const std::string& language = "e");
+
+// Applies a user's bindings, written in the same syntax: for every action a
+// user map lists, its bindings replace the game's bindings of that action in
+// the map of the same name (other actions keep the game's). New maps are added.
+void applyUserControls(std::vector<ActionMap>& maps, const std::vector<ActionMap>& user);
+
+// The game's controls with the user's file applied (`userFile` may be empty;
+// a missing file is reported and ignored).
+//
+// Where to look for the user's file: `explicitFile` if given, else
+// controls.txt in `settingsFolder` if it exists, else none.
+std::string userControlsFile(const std::string& explicitFile, const std::string& settingsFolder);
+
+std::vector<ActionMap> loadControls(core::GameFiles& files, const std::string& userFile,
+                                    const std::string& language = "e");
+
+} // namespace input

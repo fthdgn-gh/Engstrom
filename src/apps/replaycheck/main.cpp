@@ -1,0 +1,422 @@
+// replaycheck: runs recorded races (game::Replay, .jrp) again without
+// graphics and compares them with their baselines, to see what a change to
+// the physics, the AI or the race code did to the same drive.
+//
+//   replaycheck <juiced-folder> <replay.jrp or folder>... [--update]
+//   replaycheck <juiced-folder> --autopilot <race> <out.jrp>
+//
+// --autopilot records a replay without anyone driving: the AI drives the
+// player's car too (RaceSession::setAutopilot), from the go to a few seconds
+// after every car has finished (or a generous time limit), the way the
+// viewer starts a race after its track intro (4 s to the go).
+//
+// A replay's baseline is <name>.baseline.txt beside it: where every car was
+// every 5 s, when each car completed each lap, finish times and order, and
+// contact counts (so a recording that stops after a lap still compares times). --update writes it
+// (after a change you mean). Otherwise the run is compared with it and the
+// first drift is reported ("car 2 is 31 cm off at 45 s"). On the build and
+// machine that recorded a baseline a replay matches it exactly; elsewhere
+// (another compiler or CPU) small float differences grow, so expect drift
+// late in a race there.
+
+#include "assets/frontend/arcade_races.h"
+#include "core/game_files.h"
+#include "core/log.h"
+#include "core/text.h"
+#include "game/race/race_car.h"
+#include "game/race/race_session.h"
+#include "game/race/race_track.h"
+#include "game/race/replay.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <map>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <vector>
+
+namespace {
+
+namespace fs = std::filesystem;
+
+constexpr float kCheckEvery = 5.0f;     // seconds between position checkpoints
+constexpr float kRunOn = 10.0f;         // seconds simulated after the input ends
+constexpr float kPositionSlack = 1.0f;  // cm a car may differ by before it counts as drift
+constexpr float kTimeSlack = 0.01f;     // seconds
+
+struct CarResult {
+    std::string name;
+    bool finished = false;
+    float finishTime = 0;
+    int trackContactSteps = 0, carContactSteps = 0;
+    float topSpeed = 0;       // km/h
+    std::vector<float> laps;  // race time at the end of each lap completed (s)
+};
+
+struct Checkpoint {
+    float time = 0;
+    std::vector<std::array<float, 4>> cars;  // x, y, z (cm), distance along the race (m)
+};
+
+struct Run {
+    int race = 0;
+    float seconds = 0;
+    std::vector<CarResult> cars;
+    std::vector<int> order;
+    std::vector<Checkpoint> checkpoints;
+};
+
+core::Vec3 positionOf(const physics::Vehicle& v) {
+    const core::Mat4 m = v.placement();
+    return {m.m[3], m.m[7], m.m[11]};
+}
+
+// An arcade race set up as the viewer sets it up (see game::arcadeEntries).
+struct Race {
+    game::RaceTrack track;
+    std::unique_ptr<physics::CollisionMesh> ground;
+    std::unique_ptr<game::RaceSession> session;
+};
+
+std::unique_ptr<Race> setUp(const std::string& installDir, const assets::ArcadeRaces& races, int number,
+                            float startHold) {
+    const assets::ArcadeRace* race = races.find(number);
+    if (!race) throw std::runtime_error("no arcade race " + std::to_string(number));
+    auto r = std::make_unique<Race>();
+    r->track = game::loadRaceTrack(installDir, race->location);
+    r->ground = std::make_unique<physics::CollisionMesh>(r->track.collision);
+    r->session = std::make_unique<game::RaceSession>(r->track.route, r->ground.get(), race->laps);
+    game::RaceSession& session = *r->session;
+    session.startCountdown(startHold);
+    session.setSprint(race->type == "Sprint");
+    session.setWet(core::toLower(race->weather) == "wet");
+    session.setExtremeNitro(race->extremeNitro);
+    session.setChallenge(game::RaceSession::challengeOf(race->type), race->challenge);
+    if (race->type == "ShowOff") {  // three minutes, the car's multiplier (game-modes.md, "Show Off")
+        const assets::ArcadeRaceCar* player = race->player();
+        const game::PartsData data = game::loadPartsData(installDir);
+        const assets::CarDef* def = player ? data.carDefs.find(player->car) : nullptr;
+        session.setShowOff(3.0f, game::ShowOff::carMultiplier(def ? def->value : 0));
+    }
+    session.setAiLevel(race->aiLevel);
+    const game::PartsData parts = game::loadPartsData(installDir);
+    for (const game::RaceEntry& e : game::arcadeEntries(*race, game::loadCrews(installDir), &parts.catalogue)) {
+        game::RaceCar car = game::loadRaceCar(installDir, e.car, e.parts, &parts);
+        session.addCar(e.car + (e.player ? "*" : ""), car.dynamics, e.player, std::move(car.shapes), e.skill,
+                       e.driver != 0, car.upgrades, e.parts);
+        session.setDamageShape(session.carCount() - 1, car.damage);
+    }
+    return r;
+}
+
+// A replay of race `number` with the AI at the player's wheel.
+game::Replay recordAutopilot(const std::string& installDir, const assets::ArcadeRaces& races, int number) {
+    constexpr float kHold = 4.0f;   // the go 4 s after the chase camera takes over (replay version 2+)
+    constexpr float kAfter = 5.0f;  // seconds kept after the last car finishes
+    const std::unique_ptr<Race> race = setUp(installDir, races, number, kHold);
+    game::RaceSession& session = *race->session;
+    game::Replay replay;
+    replay.race = number;
+    replay.startHold = kHold;
+    session.setAutopilot(true);
+    session.record(&replay);
+    const float limit = session.raceDistance() / 100.0f / 8.0f + 60.0f;  // every lap at 8 m/s plus a minute
+    float allDone = -1.0f;
+    while (session.raceTime() < limit) {
+        session.update(game::RaceSession::kStep, {});
+        if (allDone < 0.0f) {
+            bool all = true;
+            for (int i = 0; i < session.carCount(); ++i) all = all && session.car(i).finished;
+            if (all) allDone = session.raceTime();
+        } else if (session.raceTime() >= allDone + kAfter) {
+            break;
+        }
+    }
+    return replay;
+}
+
+Run run(const std::string& installDir, const assets::ArcadeRaces& races, const game::Replay& replay) {
+    const std::unique_ptr<Race> race = setUp(installDir, races, replay.race, replay.startHold);
+    game::RaceSession& session = *race->session;
+    session.play(&replay);
+
+    Run r;
+    r.race = replay.race;
+    r.cars.resize(size_t(session.carCount()));
+    for (int i = 0; i < session.carCount(); ++i) r.cars[size_t(i)].name = session.car(i).name;
+    float nextCheck = 0.0f;
+    while (!session.replayEnded(kRunOn)) {
+        session.update(game::RaceSession::kStep, {});
+        const float t = float(session.steps()) * game::RaceSession::kStep;
+        for (int i = 0; i < session.carCount(); ++i) {
+            // A lap ends at the step the car's lap count goes up.
+            std::vector<float>& laps = r.cars[size_t(i)].laps;
+            while (int(laps.size()) < session.car(i).lap) laps.push_back(session.raceTime());
+            const physics::Vehicle& v = *session.car(i).vehicle;
+            const auto contacts = v.bodyContacts();
+            CarResult& c = r.cars[size_t(i)];
+            if (contacts.rigid + contacts.spring > contacts.withCars) ++c.trackContactSteps;
+            if (contacts.withCars > 0) ++c.carContactSteps;
+            c.topSpeed = std::max(c.topSpeed, std::fabs(v.forwardSpeed()) * 3.6f);
+        }
+        if (t + 1e-4f >= nextCheck) {
+            Checkpoint cp;
+            cp.time = nextCheck;
+            for (int i = 0; i < session.carCount(); ++i) {
+                const core::Vec3 p = positionOf(*session.car(i).vehicle);
+                cp.cars.push_back({p.x, p.y, p.z, session.car(i).race.distanceFromStart() / 100.0f});
+            }
+            r.checkpoints.push_back(cp);
+            nextCheck += kCheckEvery;
+        }
+    }
+    r.seconds = float(session.steps()) * game::RaceSession::kStep;
+    for (int i = 0; i < session.carCount(); ++i) {
+        r.cars[size_t(i)].finished = session.car(i).finished;
+        r.cars[size_t(i)].finishTime = session.car(i).finishTime;
+    }
+    r.order = session.order();
+    return r;
+}
+
+std::string format(const Run& r) {
+    std::ostringstream out;
+    char buf[256];
+    out << "# replaycheck baseline: race " << r.race << ", " << r.seconds << " s simulated\n";
+    out << "# car: finish time (s, or dnf), track-contact steps, car-contact steps, top speed (km/h)\n";
+    for (size_t i = 0; i < r.cars.size(); ++i) {
+        const CarResult& c = r.cars[i];
+        std::snprintf(buf, sizeof buf, "car %zu %s %s %d %d %.1f\n", i, c.name.c_str(),
+                      c.finished ? std::to_string(c.finishTime).c_str() : "dnf", c.trackContactSteps, c.carContactSteps,
+                      c.topSpeed);
+        out << buf;
+    }
+    out << "# laps: per car, the race time at the end of each lap completed (s)\n";
+    for (size_t i = 0; i < r.cars.size(); ++i) {
+        out << "laps " << i;
+        for (float t : r.cars[i].laps) {
+            std::snprintf(buf, sizeof buf, " %.6f", t);
+            out << buf;
+        }
+        out << '\n';
+    }
+    out << "order";
+    for (int i : r.order) out << ' ' << i;
+    out << "\n# checkpoint: time (s), then per car x y z (cm) and distance (m)\n";
+    for (const Checkpoint& cp : r.checkpoints) {
+        std::snprintf(buf, sizeof buf, "at %.1f", cp.time);
+        out << buf;
+        for (const auto& c : cp.cars) {
+            std::snprintf(buf, sizeof buf, "  %.1f %.1f %.1f %.2f", c[0], c[1], c[2], c[3]);
+            out << buf;
+        }
+        out << '\n';
+    }
+    return out.str();
+}
+
+bool parse(const std::string& text, Run& r) {
+    std::istringstream in(text);
+    std::string line;
+    while (std::getline(in, line)) {
+        std::istringstream l(line);
+        std::string key;
+        l >> key;
+        if (key == "car") {
+            size_t i;
+            CarResult c;
+            std::string finish;
+            l >> i >> c.name >> finish >> c.trackContactSteps >> c.carContactSteps >> c.topSpeed;
+            c.finished = finish != "dnf";
+            if (c.finished) c.finishTime = std::strtof(finish.c_str(), nullptr);
+            r.cars.push_back(c);
+        } else if (key == "laps") {
+            size_t i;
+            l >> i;
+            if (i < r.cars.size()) {
+                for (float t; l >> t;) r.cars[i].laps.push_back(t);
+            }
+        } else if (key == "order") {
+            for (int i; l >> i;) r.order.push_back(i);
+        } else if (key == "at") {
+            Checkpoint cp;
+            l >> cp.time;
+            for (std::array<float, 4> c; l >> c[0] >> c[1] >> c[2] >> c[3];) cp.cars.push_back(c);
+            r.checkpoints.push_back(cp);
+        }
+    }
+    return !r.cars.empty();
+}
+
+// Prints how `now` differs from `base`; returns whether it matches.
+bool compare(const Run& base, const Run& now) {
+    bool same = true;
+    if (base.cars.size() != now.cars.size()) {
+        std::printf("  %zu cars, the baseline has %zu\n", now.cars.size(), base.cars.size());
+        return false;
+    }
+    // The first checkpoint where any car is off, and the worst drift.
+    float worst = 0, worstAt = 0;
+    int worstCar = -1;
+    bool reported = false;
+    for (size_t k = 0; k < std::min(base.checkpoints.size(), now.checkpoints.size()); ++k) {
+        for (size_t i = 0; i < now.cars.size() && i < base.checkpoints[k].cars.size(); ++i) {
+            const auto &a = base.checkpoints[k].cars[i], &b = now.checkpoints[k].cars[i];
+            const float d = std::sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) +
+                                      (a[2] - b[2]) * (a[2] - b[2]));
+            if (d > kPositionSlack && !reported) {
+                std::printf("  first drift: car %zu (%s) %.0f cm off at %.0f s\n", i, now.cars[i].name.c_str(), d,
+                            now.checkpoints[k].time);
+                reported = true;
+                same = false;
+            }
+            if (d > worst) {
+                worst = d;
+                worstAt = now.checkpoints[k].time;
+                worstCar = int(i);
+            }
+        }
+    }
+    if (worstCar >= 0 && worst > kPositionSlack) {
+        std::printf("  most drift: car %d %.1f m off at %.0f s\n", worstCar, worst / 100.0f, worstAt);
+    }
+    for (size_t i = 0; i < now.cars.size(); ++i) {
+        const CarResult &a = base.cars[i], &b = now.cars[i];
+        if (a.finished != b.finished || (a.finished && std::fabs(a.finishTime - b.finishTime) > kTimeSlack)) {
+            std::printf("  car %zu (%s): finished %s, was %s\n", i, b.name.c_str(),
+                        b.finished ? (std::to_string(b.finishTime) + " s").c_str() : "no",
+                        a.finished ? (std::to_string(a.finishTime) + " s").c_str() : "no");
+            same = false;
+        }
+        if (a.trackContactSteps != b.trackContactSteps || a.carContactSteps != b.carContactSteps) {
+            std::printf("  car %zu (%s): contact steps track %d car %d, were %d %d\n", i, b.name.c_str(),
+                        b.trackContactSteps, b.carContactSteps, a.trackContactSteps, a.carContactSteps);
+            same = false;
+        }
+    }
+    // Laps: the first that ends at a different time, and any missing or extra.
+    for (size_t i = 0; i < now.cars.size(); ++i) {
+        const std::vector<float>&a = base.cars[i].laps, &b = now.cars[i].laps;
+        for (size_t k = 0; k < std::min(a.size(), b.size()); ++k) {
+            if (std::fabs(a[k] - b[k]) > kTimeSlack) {
+                const float was = a[k] - (k ? a[k - 1] : 0.0f), is = b[k] - (k ? b[k - 1] : 0.0f);
+                std::printf("  car %zu (%s): lap %zu took %.3f s, was %.3f s (%+.3f)\n", i, now.cars[i].name.c_str(),
+                            k + 1, is, was, is - was);
+                same = false;
+                break;
+            }
+        }
+        if (a.size() != b.size()) {
+            std::printf("  car %zu (%s): %zu laps completed, was %zu\n", i, now.cars[i].name.c_str(), b.size(),
+                        a.size());
+            same = false;
+        }
+    }
+    if (base.order != now.order) {
+        std::printf("  the finishing order changed\n");
+        same = false;
+    }
+    return same;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc < 3) {
+        std::fprintf(stderr,
+                     "usage: replaycheck <juiced-folder> <replay.jrp or folder>... [--update]\n"
+                     "       replaycheck <juiced-folder> --autopilot <race> <out.jrp>\n");
+        return 2;
+    }
+    const std::string installDir = argv[1];
+    if (argc == 5 && std::string(argv[2]) == "--autopilot") {
+        try {
+            core::GameFiles scripts(installDir);
+            scripts.mount("scripts.dat");
+            auto text = scripts.read("arcaderaces.txt");
+            if (!text) throw std::runtime_error("no arcaderaces.txt in scripts.dat");
+            const assets::ArcadeRaces races =
+                assets::parseArcadeRaces(std::string(text->begin(), text->end()), "arcaderaces.txt");
+            const game::Replay replay = recordAutopilot(installDir, races, std::atoi(argv[3]));
+            if (!replay.save(argv[4])) throw std::runtime_error(std::string("cannot write ") + argv[4]);
+            std::printf("%s: race %d on autopilot, %.0f s\n", argv[4], replay.race, double(replay.seconds()));
+            return 0;
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "replaycheck: %s\n", e.what());
+            return 1;
+        }
+    }
+    bool update = false;
+    std::vector<fs::path> files;
+    for (int i = 2; i < argc; ++i) {
+        const std::string a = argv[i];
+        if (a == "--update") {
+            update = true;
+        } else if (fs::is_directory(a)) {
+            for (const auto& e : fs::directory_iterator(a)) {
+                if (e.path().extension() == ".jrp") files.push_back(e.path());
+            }
+        } else {
+            files.push_back(a);
+        }
+    }
+    std::sort(files.begin(), files.end());
+    try {
+        core::GameFiles scripts(installDir);
+        scripts.mount("scripts.dat");
+        auto text = scripts.read("arcaderaces.txt");
+        if (!text) throw std::runtime_error("no arcaderaces.txt in scripts.dat");
+        const assets::ArcadeRaces races =
+            assets::parseArcadeRaces(std::string(text->begin(), text->end()), "arcaderaces.txt");
+
+        int matched = 0, changed = 0, failed = 0;
+        for (const fs::path& file : files) {
+            std::string error;
+            const auto replay = game::Replay::load(file.string(), &error);
+            if (!replay) {
+                std::printf("%s: %s\n", file.filename().string().c_str(), error.c_str());
+                ++failed;
+                continue;
+            }
+            const Run now = run(installDir, races, *replay);
+            const fs::path baselinePath = fs::path(file).replace_extension(".baseline.txt");
+            std::string line;
+            for (int i : now.order) {
+                const CarResult& c = now.cars[size_t(i)];
+                line += " " + c.name + (c.finished ? " " + std::to_string(int(c.finishTime)) + "s" : " dnf");
+            }
+            std::printf("%s: race %d, %.0f s;%s\n", file.filename().string().c_str(), now.race, now.seconds,
+                        line.c_str());
+            if (update) {
+                std::ofstream(baselinePath, std::ios::binary) << format(now);  // LF on every platform
+                std::printf("  baseline written: %s\n", baselinePath.string().c_str());
+                ++matched;
+                continue;
+            }
+            std::ifstream in(baselinePath);
+            Run base;
+            if (!in || !parse(std::string(std::istreambuf_iterator<char>(in), {}), base)) {
+                std::printf("  no baseline (run with --update to write %s)\n",
+                            baselinePath.filename().string().c_str());
+                ++failed;
+                continue;
+            }
+            if (compare(base, now)) {
+                std::printf("  matches its baseline\n");
+                ++matched;
+            } else {
+                ++changed;
+            }
+        }
+        std::printf("%d matched, %d changed, %d failed\n", matched, changed, failed);
+        return changed || failed ? EXIT_FAILURE : EXIT_SUCCESS;
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "error: %s\n", e.what());
+        return 1;
+    }
+}

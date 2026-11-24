@@ -1,0 +1,633 @@
+#include "game/hud/race_hud.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+
+namespace game {
+
+namespace {
+
+// english.txt lines the HUD prints.
+constexpr size_t kTextNewBestLap = 30, kTextFastestLap = 31, kTextNewLapRecord = 32, kTextLapComplete = 33,
+                 kTextSt = 37, kTextNitroLow = 87, kTextNitroEmpty = 88, kTextSteeringDamaged = 761,
+                 kTextTurboDamaged = 762, kTextNitroLeak = 763, kTextMph = 1494, kTextKph = 1495, kTextFinalLap = 1771,
+                 kTextSlowDown = 1844, kTextBrakeNow = 1845, kTextCarAhead = 35, kTextCarBehind = 36, kTextSplit = 1773,
+                 kTextFirstPlace = 1776, kTextHasFinished = 1774, kTextCrewNames = 108, kTextTarget = 43,
+                 kTextSpeedAchieved = 45, kTextAchieveTargetSpeed = 46, kTextDriveFaster = 47, kTextOptimumChange = 78,
+                 kTextEarlyChange = 79, kTextLateChange = 80, kTextHeat = 554, kTextBoring = 371,
+                 kTextCarMultiplier = 776, kTextTargetScore = 777;
+constexpr float kSplitTime = 2.0f, kGapTime = 3.0f;  // seconds shown
+// The curve arrow, made when the HUD opens, and its colours by bend
+// size; the text's thresholds (m/s over the advisory speed).
+constexpr float kArrowX = 0.45f, kArrowY = 0.185f, kArrowWidth = 0.1f, kArrowHeight = 0.1333f;
+constexpr float kArrowAlpha = 0.5f;
+constexpr uint32_t kArrowColours[3] = {0xff159b02, 0xffe8e003, 0xffb90505};
+constexpr float kAidMinSpeed = 10.0f, kAidRange = 30.0f, kBrakeNow = 28.5f;
+constexpr float kAidFadeIn = 0.7f, kAidFadeOut = 2.5f;  // per second
+
+constexpr float kMphPerMs = 2.235f;
+constexpr float kKphPerMs = 3.6f;
+constexpr float kNitroTank = 15.0f;          // the meter shows nitro left x 1/15
+constexpr float kDriveFasterTime = 1.5f;
+constexpr float kDriveFasterMargin = 15.0f;  // mph over the target it warns within
+// The countdown image: grows by kCountGrowth screen fractions a second from
+// a point at (0.5, 0.25), fades once it is kCountFade wide and goes at kCountGone.
+constexpr float kCountGrowth = 0.5f, kCountFade = 0.125f, kCountGone = 0.375f;
+// The "behind you" triangles: kRivals boxes made when the HUD opens,
+// one per entry of the player's nearby-car list. A car shows when it is
+// within kRivalRange to the side and between kRivalNear and kRivalRange
+// behind (cm), and behind in the race too; its triangle sits
+// kRivalSpread x (side / kRivalSide, at most 1) from the screen's middle,
+// its alpha kRivalAlpha less its distance behind / kRivalRange.
+constexpr int kRivals = 5;
+constexpr float kRivalY = 0.881f, kRivalWidth = 0.094f, kRivalHeight = 0.135f;
+constexpr float kRivalRange = 4000.0f, kRivalNear = 200.0f, kRivalSide = 600.0f, kRivalSpread = 0.4f;
+constexpr float kRivalAlpha = 0.8f;
+// A lap record the game has none of (300 s) prints as this.
+const char* const kNoRecord = "--:--:--";
+constexpr float kNoRecordTime = 300.0f;
+
+void rgba(const float rgb[3], float out[4]) {
+    out[0] = rgb[0];
+    out[1] = rgb[1];
+    out[2] = rgb[2];
+    out[3] = 1.0f;
+}
+
+// The game compares the two colours as 0xAARRGGBB numbers and takes the larger.
+uint32_t packed(const float rgb[3]) {
+    const auto byte = [](float v) { return uint32_t(std::lround(std::clamp(v, 0.0f, 1.0f) * 255.0f)); };
+    return 0xff000000u | byte(rgb[0]) << 16 | byte(rgb[1]) << 8 | byte(rgb[2]);
+}
+
+std::string number(const char* format, int value) {
+    char buffer[32];
+    std::snprintf(buffer, sizeof buffer, format, value);
+    return buffer;
+}
+
+// The record panels' alpha for `t` seconds left: fading in over
+// the first second of a 4 s showing, out over the last.
+float recordAlpha(float t) {
+    if (t > 3.0f && t < 4.0f) return 4.0f - t;
+    if (t < 1.0f) return std::max(t, 0.0f);
+    return 1.0f;
+}
+
+} // namespace
+
+std::string formatRaceTime(float seconds) {
+    if (!(seconds > 0.0f)) seconds = 0.0f;
+    const int minutes = int(seconds) / 60;
+    const float s = std::max(seconds - 60.0f * float(minutes), 0.0f);
+    const int whole = int(s);
+    const int hundredths = int((s - float(whole)) * 99.0f);
+    char buffer[32];
+    std::snprintf(buffer, sizeof buffer, "%02d:%02d:%02d", minutes, whole, hundredths);
+    return buffer;
+}
+
+RaceHud::RaceHud(HudWindow& window, std::vector<std::string> strings, const Options& options)
+    : window_(window), strings_(std::move(strings)), options_(options) {}
+
+std::string RaceHud::text(size_t line) const {
+    return line < strings_.size() ? strings_[line] : std::string();
+}
+
+void RaceHud::message(const std::string& text, float seconds) {
+    message_ = text;
+    messageLeft_ = seconds;
+    window_.setText("MSG1", text);
+    window_.setVisible("MSG1", true);
+}
+
+void RaceHud::queue(const std::string& text, float seconds) {
+    if (messageLeft_ <= 0.0f) {
+        message(text, seconds);
+    } else {
+        queued_.push_back({text, seconds});
+    }
+}
+
+void RaceHud::showOff(const RaceSession& session, float seconds) {
+    // hud_cruise (docs/formats/game-modes.md
+    // "Show Off"): the score, the combo, the points at stake, the time left
+    // and the list of moves.
+    const ShowOff& so = *session.showOff();
+    if (!showOffOpened_) {
+        // The first frame: the target and the car's multiplier (8 s, 5 s).
+        showOffOpened_ = true;
+        queue(text(kTextTargetScore) + " " + std::to_string(int(session.challengeTarget())), 8.0f);
+        char mult[32];
+        std::snprintf(mult, sizeof mult, " x%.1f", double(so.carMultiplier()));
+        queue(text(kTextCarMultiplier) + mult, 5.0f);
+        for (const char* id : {"MPLAY1", "MPLAY2", "MPLAY3", "WR_TOPSCORE", "MENUPOINTS"}) {
+            window_.setVisible(id, false);
+        }
+    }
+    // The bonus-move panel is always there; the zone's move name flashes in
+    // it (a quarter second on, a quarter off) while the car is in a zone not
+    // yet done.
+    const int zone = so.zone();
+    const int label = zone >= 0 && zone < int(so.zones().size()) ? so.zones()[size_t(zone)].label : 0;
+    if (label == 0) {
+        zoneBlink_ = 0.5f;
+        window_.setText("REGIONMESSAGE", "");
+    } else {
+        zoneBlink_ -= seconds;
+        if (zoneBlink_ <= 0.0f) zoneBlink_ = 0.5f;
+        window_.setText("REGIONMESSAGE", zoneBlink_ > 0.25f ? text(size_t(label)) : std::string());
+    }
+    window_.setText("SCORE", std::to_string(int(so.score())));
+    window_.setText("POINTS", std::to_string(int(so.movePoints())));
+    // The combo blinks (a quarter second on, a quarter off) while it changes.
+    blink_ += seconds;
+    window_.setText("COMBO", "x" + std::to_string(so.combo()));
+    window_.setVisible("COMBO", !so.comboFlash() || std::fmod(blink_, 0.5f) < 0.25f);
+    window_.setText("TIME1", formatRaceTime(so.started() ? so.timeLeft() : 180.0f));
+    // The moves, newest last: the name (or "Boring!!" when they count
+    // against), a special's count, and the points (one line here; the game
+    // has a points column, MENUPOINTS).
+    std::vector<std::string> lines;
+    for (const ShowOff::Popup& p : so.popups()) {
+        std::string line = text(size_t(p.boring ? kTextBoring : p.line));
+        if (p.count > 1) line += " (" + std::to_string(p.count) + ")";
+        if (p.points != 0.0f) line += "  " + std::to_string(int(p.points));
+        lines.push_back(line);
+    }
+    window_.setMenuItems("MENU", lines);
+    window_.setSelected("MENU", int(lines.size()) - 1);
+}
+
+void RaceHud::setCarColour(int car, const float rgb[3]) {
+    if (car < 0) return;
+    if (size_t(car) >= carColours_.size()) carColours_.resize(size_t(car) + 1, {1, 1, 1});
+    carColours_[size_t(car)] = {rgb[0], rgb[1], rgb[2]};
+}
+
+void RaceHud::open(const RaceSession& session, int player) {
+    // Colours: the panels take the car's panel colour, the readouts its
+    // text colour, the needle and messages the larger of the two.
+    float panel[4], text[4];
+    rgba(options_.panel, panel);
+    rgba(options_.text, text);
+    for (const char* id :
+         {"REVSBG1", "MAPGLOW", "DIGITAL_BG_TIME1", "DIGITAL_BG_BEST", "DIGITAL_BG_RECORD1", "DIGITAL_BG_WORLD1"}) {
+        window_.setColour(id, panel);
+    }
+    for (const char* id : {"SPEED1", "GEAR1", "TIME1", "LR_TIME1", "WR_TIME1", "BEST"}) window_.setTextColour(id, text);
+    const float* brighter = packed(options_.panel) > packed(options_.text) ? panel : text;
+    window_.setNeedleColour("REVS1", brighter);
+    window_.setTextColour("MSG1", brighter);
+    window_.setText("MPH1", this->text(options_.mph ? kTextMph : kTextKph));
+    // The digital readouts' font advances 12 units (at 640 wide) for every
+    // character (read from the running game: 36 px at 1920).
+    for (const char* id : {"TIME1", "LR_TIME1", "WR_TIME1", "BEST"}) window_.setFixedWidth(id, 12.0f);
+
+    // Hidden: the world record (no online stats), the countdown until it
+    // counts, career respect, the gear light (never shown), and what other
+    // handlers own (replay, crew orders).
+    for (const char* id : {"DIGITAL_BG_WORLD1", "WR_TIME1", "WR_LAPTIME1", "COUNTDOWN1", "RESPECT", "RESPECT_ICON",
+                           "RESPECT_TEXT", "GEARLIGHT1", "RP_NEXTCARTEXT", "RP_NEXTCAR", "RP_PREVCARTEXT", "RP_PREVCAR",
+                           "DPAD1", "DPAD2", "DPAD3", "DPADCONTROL01", "DPADCONTROL02", "DPADCONTROL03"}) {
+        window_.setVisible(id, false);
+    }
+    // Texts set later, empty until then.
+    for (const char* id : {"MSG1", "CARAHEAD", "CARBEHIND", "SPLIT1", "DRIVERAID1"}) window_.setText(id, "");
+    lapRecord_ = options_.lapRecord;
+    window_.setText("LR_TIME1", lapRecord_ >= kNoRecordTime ? kNoRecord : formatRaceTime(lapRecord_));
+    // A challenge's record panel shows its target instead, always: "TARGET"
+    // over the lap time, or the speed and its unit.
+    challenge_ = session.challenge();
+    if (challenge_ != RaceSession::Challenge::None) {
+        window_.setText("LR_LAPTIME1", this->text(kTextTarget));
+        const float target = session.challengeTarget();
+        if (challenge_ == RaceSession::Challenge::Speed) {
+            const int shown = int(std::lround(options_.mph ? target : target * 1.609f));
+            window_.setText("LR_TIME1", std::to_string(shown) + " " + this->text(options_.mph ? kTextMph : kTextKph));
+        } else {
+            window_.setText("LR_TIME1", formatRaceTime(target));
+        }
+    }
+    // hud_solo's speed box is the Speed challenge's (filled for type 2 only,
+    //): hidden in the others (GUESS: how the game hides it).
+    if (challenge_ != RaceSession::Challenge::Speed) {
+        for (const char* id : {"SPEEDCHALLENGEBG", "SPEEDCHALLENGE", "SPEEDCHALLENGE_TITLE"})
+            window_.setVisible(id, false);
+    }
+    speedReachedSeen_ = false;
+    lastGear_ = -1;
+    // A sprint heat's start: "HEAT n / N" for 4 s.
+    if (options_.sprint) {
+        message(
+            this->text(kTextHeat) + " " + std::to_string(options_.heat + 1) + " / " + std::to_string(options_.heats),
+            4.0f);
+    }
+
+    // Parts: the turbo needle without a turbo, the nitro meter without nitrous.
+    const physics::Vehicle& car = *session.car(player).vehicle;
+    if (car.upgrades().turbo == 1.0f) window_.setVisible("TURBO1", false);
+    if (car.upgrades().nitroAmount <= 0.0f) {
+        window_.setVisible("NOSBG", false);
+        window_.setVisible("NOSMETER1", false);
+    }
+
+    for (int i = 0; i < kRivals; ++i) {
+        const std::string id = "RIVAL" + std::to_string(i);
+        window_.addBox(id, 0, kRivalY, kRivalWidth, kRivalHeight, "ui_behindyou");
+        window_.setVisible(id, false);
+    }
+
+    splitsSeen_ = session.car(player).splits;
+    aheadSeen_ = session.car(player).gapsAhead;
+    behindSeen_ = session.car(player).gapsBehind;
+    splitLeft_ = aheadLeft_ = behindLeft_ = 0;
+
+    window_.addBox("CURVEWARNING", kArrowX, kArrowY, kArrowWidth, kArrowHeight, "ui_arrow01");
+    window_.setVisible("CURVEWARNING", false);
+    arrowTimer_ = arrowAlpha_ = aidFade_ = 0;
+    brakeNow_ = aidFlash_ = false;
+
+    count_ = int(session.countdown());
+    countDone_ = count_ == 0;
+    countShown_ = false;
+    wrongWay_ = 0;
+    // (Opened mid-race, e.g. a replay started part way: as if open from the start.)
+    recordFade_ = options_.fadeRecords && challenge_ == RaceSession::Challenge::None ? 3.0f - session.raceTime() : 1e7f;
+    lapsSeen_ = session.car(player).race.laps();
+    leadChangesSeen_ = session.leadChanges();
+    finishersSeen_ = session.finishers();
+    limiterHigh_ = false;
+    nitroLow_ = nitroEmpty_ = false;
+    messageLeft_ = 0;
+}
+
+void RaceHud::update(const RaceSession& session, int player, float seconds) {
+    const RaceSession::Car& me = session.car(player);
+    const RaceProgress& race = me.race;
+    const physics::Vehicle& car = *me.vehicle;
+
+    // Place: "-" until the car first crosses the start, then n + "st".."th"
+    // (the suffix only for 1st to 6th), out of the field.
+    if (race.laps() < 1) {
+        window_.setText("POS1", "-");
+        window_.setText("POSTH1", "");
+    } else {
+        const int place = std::max(1, session.position(player));
+        window_.setText("POS1", number("%d", place));
+        window_.setText("POSTH1", place <= 6 ? text(kTextSt + size_t(std::min(place, 4) - 1)) : "");
+    }
+    window_.setText("POSNUM1", number("/%d", session.carCount()));
+
+    // Lap: the one being driven (capped at the race's), out of the race's.
+    const int lap = std::min(race.laps(), session.laps());
+    window_.setText("LAP1", lap < 1 ? "-" : number("%d", lap));
+    window_.setText("LAPNUM1", number("/%d", session.laps()));
+
+    // Times: this lap, and the best lap (00:00:00 until there is one).
+    window_.setText("TIME1", formatRaceTime(race.lapTime()));
+    if (session.showOff()) showOff(session, seconds);
+    window_.setText("BEST", formatRaceTime(race.bestLap()));
+
+    // A completed lap: the record panels show again, and a message.
+    if (race.laps() > lapsSeen_ && lapsSeen_ >= 1) {
+        if (options_.fadeRecords && challenge_ == RaceSession::Challenge::None) recordFade_ = 4.0f;
+        // The best lap against the record (the world record's line first in
+        // the game; no online stats here): beaten, it becomes the record.
+        if (challenge_ != RaceSession::Challenge::None) {
+            // (the panel holds the target)
+        } else if (race.bestLap() > 0.0f && race.bestLap() < lapRecord_) {
+            lapRecord_ = race.bestLap();
+            window_.setText("LR_TIME1", formatRaceTime(lapRecord_));
+            message(text(kTextNewLapRecord));
+        } else if (race.laps() == session.laps()) {
+            message(text(kTextFinalLap));
+        } else if (me.lastLapFastest) {
+            message(text(kTextFastestLap));  // the fastest of anyone in the race so far
+        } else if (race.lastLapBest()) {
+            message(text(kTextNewBestLap));
+        } else {
+            message(text(kTextLapComplete));
+        }
+    }
+    lapsSeen_ = race.laps();
+    // The race feed (after 5 s of racing), the first of: a car
+    // has finished, "<driver> <crew> HAS FINISHED" (the crews' names are
+    // english.txt 108 + crew; the player's own names live in the save, not
+    // read: no line for it); a new leader, "1ST PLACE" when it is this car.
+    // Not ported: the other leaders' line (its first words not read yet) and
+    // "HAS WIPED OUT" (what sets it is not decoded).
+    const bool finisher = session.finishers() != finishersSeen_;
+    const bool newLeader = session.leadChanges() != leadChangesSeen_;
+    finishersSeen_ = session.finishers();
+    leadChangesSeen_ = session.leadChanges();
+    if (session.raceTime() >= 5.0f) {
+        if (finisher) {
+            const int who = session.lastFinisher();
+            if (who >= 0 && who != player) {
+                const RaceSession::Car& c = session.car(who);
+                if (c.crew > 0 && !c.driverName.empty()) {
+                    message(c.driverName + " " + text(kTextCrewNames + size_t(c.crew)) + " " + text(kTextHasFinished));
+                }
+            }
+        } else if (newLeader && session.leader() == player) {
+            message(text(kTextFirstPlace));
+        }
+    }
+    if (session.raceTime() > 0.0f) recordFade_ -= seconds;
+    const float records = recordAlpha(recordFade_);
+    for (const char* id : {"DIGITAL_BG_RECORD1", "LR_TIME1", "LR_LAPTIME1", "TOPSCORE"}) window_.setAlpha(id, records);
+
+    // Speed, three digits, in the chosen units.
+    const float speed = std::fabs(car.forwardSpeed()) * (options_.mph ? kMphPerMs : kKphPerMs);
+    window_.setText("SPEED1", number("%03d", int(speed)));
+    if (challenge_ == RaceSession::Challenge::Speed) {
+        window_.setText("SPEEDCHALLENGE", number("%03d", int(speed)));
+        // : SPEED ACHIEVED as the target is reached; before it,
+        // ACHIEVE TARGET SPEED in the race's 6th, 8th and 10th second; after
+        // it, DRIVE FASTER within 15 mph of the target when no other message shows.
+        const float t = race.raceTime();
+        if (session.speedReached() && !speedReachedSeen_) {
+            message(text(kTextSpeedAchieved));
+        } else if (!session.speedReached() && messageLeft_ <= 0.0f &&
+                   ((t >= 5.0f && t < 6.0f) || (t >= 7.0f && t < 8.0f) || (t >= 9.0f && t < 10.0f))) {
+            message(text(kTextAchieveTargetSpeed));
+        } else if (session.speedReached() && messageLeft_ <= 0.0f && !me.finished) {
+            const core::Vec3 v = car.velocity();
+            const float mph = std::sqrt(core::dot(v, v)) * kMphPerMs;
+            if (mph < session.challengeTarget() + kDriveFasterMargin) message(text(kTextDriveFaster), kDriveFasterTime);
+        }
+        speedReachedSeen_ = session.speedReached();
+    }
+
+    // Gear: R, N, 1..6.
+    const int gear = car.gear();
+    if (gear == 0) {
+        window_.setText("GEAR1", "R");
+    } else if (gear == 1) {
+        window_.setText("GEAR1", "N");
+    } else if (gear <= 7) {
+        window_.setText("GEAR1", number("%d", gear - 1));
+    }
+    window_.setVisible("GEARLIGHT1", false);
+
+    // Revs: the share of PowerRangeMax (up to 1.2); past 97.5% of the
+    // torque curve's top the needle flickers between 1.1 and 1.15.
+    const float rpm = car.rpm();
+    float revs;
+    if (rpm <= 0.975f * car.curveTopRpm()) {
+        revs = car.powerRangeMax() > 0.0f ? std::clamp(rpm / car.powerRangeMax(), 0.0f, 1.2f) : 0.0f;
+    } else {
+        limiterHigh_ = !limiterHigh_;
+        revs = limiterHigh_ ? 1.15f : 1.1f;
+    }
+    window_.setValue("REVS1", revs);
+
+    // Turbo: the engine's spool, none in neutral.
+    if (car.upgrades().turbo != 1.0f) window_.setValue("TURBO1", gear == 1 ? 0.0f : car.turboSpool());
+
+    // Nitro left, and its warnings.
+    if (car.upgrades().nitroAmount > 0.0f) {
+        window_.setValue("NOSMETER1", car.nitroLeft() / kNitroTank);
+        if (car.nitroLeft() < 2.0f && !nitroLow_) {
+            nitroLow_ = true;
+            message(text(kTextNitroLow));
+        }
+        if (car.nitroLeft() < 0.01f && !nitroEmpty_) {
+            nitroEmpty_ = true;
+            message(text(kTextNitroEmpty));
+        }
+    }
+
+    // A sprint judges every gear change: the revs at the change
+    // against the power band's top, within 150 rpm "OPTIMUM CHANGE".
+    if (options_.sprint) {
+        if (lastGear_ >= 0 && car.gear() != lastGear_ && car.gear() > 1 && lastGear_ > 1) {
+            const float off = lastRpm_ - car.powerRangeMax();
+            message(text(off < -150.0f ? kTextEarlyChange : off > 150.0f ? kTextLateChange : kTextOptimumChange));
+        }
+        lastGear_ = car.gear();
+        lastRpm_ = car.rpm();
+    }
+
+    // The damage's failures, each once: a 2 s message (and the
+    // race audio's `warning`); the leak's only while there is nitro left.
+    const CarDamage& damage = me.damage;
+    if (damage.steeringDamaged() && !steeringSeen_) message(text(kTextSteeringDamaged));
+    if (damage.turboBlown() && !turboSeen_) message(text(kTextTurboDamaged));
+    if (damage.nitroLeaking() && !leakSeen_ && car.nitroLeft() > 0.0f) message(text(kTextNitroLeak));
+    steeringSeen_ = damage.steeringDamaged();
+    turboSeen_ = damage.turboBlown();
+    leakSeen_ = damage.nitroLeaking();
+
+    // The countdown: 3, 2, 1 as the start timer drops below each, GO at 0.
+    // Each image grows from a point and fades.
+    if (!countDone_) {
+        const float t = session.countdown();
+        const char* image = nullptr;
+        if (t < float(count_)) {
+            if (count_ == 3) image = "ui_start_03";
+            if (count_ == 2) image = "ui_start_02";
+            if (count_ == 1) image = "ui_start_01";
+            --count_;
+        }
+        if (count_ <= 0 && t == 0.0f && !image) {
+            image = "ui_start_go";
+            countDone_ = true;
+        }
+        if (image) {
+            window_.setTexture("COUNTDOWN1", image);
+            countSize_ = 0;
+            countShown_ = true;
+        }
+    }
+    if (countShown_) {
+        countSize_ += kCountGrowth * seconds;
+        const float white[4] = {1, 1, 1, std::clamp(1.0f - 2.0f * (countSize_ - kCountFade), 0.0f, 1.0f)};
+        window_.setColour("COUNTDOWN1", white);
+        window_.setRect("COUNTDOWN1", 0.5f - countSize_ / 2, 0.25f - countSize_ / 2, countSize_, countSize_);
+        if (countSize_ > kCountGone) countShown_ = false;
+    }
+    window_.setVisible("COUNTDOWN1", countShown_);
+
+    // Wrong way: fades in and out over a second.
+    wrongWay_ = std::clamp(wrongWay_ + (race.wrongWay() ? seconds : -seconds), 0.0f, 1.0f);
+    window_.setAlpha("WRONGWAY1", wrongWay_);
+    window_.setVisible("WRONGWAY1", wrongWay_ > 0.0f);
+
+    // "Behind you": a triangle for each car close behind, in its colour.
+    // (Hidden in cruise races, which have no such window.)
+    const std::vector<AiDriver::Neighbour> around = session.neighbours(player);
+    const auto raceDistance = [&](int index) {
+        // : on a point-to-point route, a car before the start or
+        // past the finish counts as at 0.
+        const RaceProgress& r = session.car(index).race;
+        const ProgressLine& line = session.progressLine();
+        if (line.pointToPoint() && (r.next() == 0 || r.next() > line.finish() || r.laps() == 0)) return 0.0f;
+        return r.raceDistance();
+    };
+    for (int i = 0; i < kRivals; ++i) {
+        const std::string id = "RIVAL" + std::to_string(i);
+        bool shown = false;
+        if (size_t(i) < around.size()) {
+            const AiDriver::Neighbour& n = around[size_t(i)];
+            const float side = n.local.x, along = n.local.z;
+            if (std::fabs(side) < kRivalRange && along < -kRivalNear && along > -kRivalRange &&
+                raceDistance(n.car) < raceDistance(player)) {
+                shown = true;
+                const float offset = std::min(std::fabs(side), kRivalSide) / kRivalSide * kRivalSpread;
+                const float x = (side <= 0.0f ? 0.5f - offset : 0.5f + offset) - kRivalWidth * 0.5f;
+                window_.setRect(id, x, kRivalY, kRivalWidth, kRivalHeight);
+                float colour[4] = {1, 1, 1, 1};
+                if (size_t(n.car) < carColours_.size()) {
+                    std::copy(carColours_[size_t(n.car)].begin(), carColours_[size_t(n.car)].end(), colour);
+                }
+                window_.setColour(id, colour);
+                window_.setAlpha(id, std::clamp(kRivalAlpha + along / kRivalRange, 0.0f, 1.0f));
+            }
+        }
+        window_.setVisible(id, shown);
+    }
+
+    // Messages last their time (2 s for most).
+    if (messageLeft_ > 0.0f) {
+        messageLeft_ -= seconds;
+        if (messageLeft_ <= 0.0f) window_.setText("MSG1", "");
+    }
+    if (messageLeft_ <= 0.0f && !queued_.empty()) {
+        message(queued_.front().first, queued_.front().second);
+        queued_.erase(queued_.begin());
+    }
+
+    splitTexts(session, player, seconds);
+    drivingAids(session, player, seconds);
+}
+
+void RaceHud::splitTexts(const RaceSession& session, int player, float seconds) {
+    // At a split, or a timed lap: the time against the best there, red when
+    // slower, green when faster, for 2 s; at a split, the gap to the car
+    // ahead, and when a car behind comes through, its gap, for 3 s each.
+    const RaceSession::Car& me = session.car(player);
+    const auto show = [&](const char* id, const std::string& s, const float rgba[4], float& left, float time) {
+        window_.setText(id, s);
+        window_.setTextColour(id, rgba);
+        window_.setAlpha(id, 1.0f);
+        left = time;
+    };
+    const float white[4] = {1, 1, 1, 1};
+    if (me.splits != splitsSeen_) {
+        splitsSeen_ = me.splits;
+        if (options_.splits && me.splitDelta != 0.0f) {
+            const float slower[4] = {1, 0x50 / 255.0f, 0x50 / 255.0f, 1};
+            const float faster[4] = {0x50 / 255.0f, 1, 0x50 / 255.0f, 1};
+            show("SPLIT1",
+                 text(kTextSplit) + " " + (me.splitDelta < 0.0f ? "-" : "+") + formatRaceTime(std::fabs(me.splitDelta)),
+                 me.splitDelta > 0.0f ? slower : faster, splitLeft_, kSplitTime);
+        }
+    }
+    if (me.gapsAhead != aheadSeen_) {
+        aheadSeen_ = me.gapsAhead;
+        if (me.gapAhead > 0.0f) {
+            show("CARAHEAD", text(kTextCarAhead) + " " + formatRaceTime(me.gapAhead), white, aheadLeft_, kGapTime);
+        }
+    }
+    if (me.gapsBehind != behindSeen_) {
+        behindSeen_ = me.gapsBehind;
+        if (me.gapBehind != 0.0f) {
+            show("CARBEHIND", text(kTextCarBehind) + " " + formatRaceTime(me.gapBehind), white, behindLeft_, kGapTime);
+        }
+    }
+    // Each fades over its last second, then goes.
+    const std::pair<const char*, float*> texts[] = {
+        {"SPLIT1", &splitLeft_}, {"CARAHEAD", &aheadLeft_}, {"CARBEHIND", &behindLeft_}};
+    for (const auto& [id, left] : texts) {
+        if (*left <= 0.0f) continue;
+        *left -= seconds;
+        if (*left <= 0.0f) {
+            window_.setText(id, "");
+        } else if (*left < 1.0f) {
+            window_.setAlpha(id, *left);
+        }
+    }
+}
+
+void RaceHud::drivingAids(const RaceSession& session, int player, float seconds) {
+    // docs/formats/race-hud.md, "Driving aids". Off: no text, no arrow.
+    if (!options_.aids) {
+        window_.setText("DRIVERAID1", "");
+        window_.setVisible("CURVEWARNING", false);
+        return;
+    }
+    if (!options_.aidArrow) return;  // sprints: neither
+
+    // The arrow fades out over its last half second.
+    if (arrowTimer_ > 0.0f) {
+        arrowTimer_ -= seconds;
+        if (arrowTimer_ < kArrowAlpha) arrowAlpha_ = arrowTimer_;
+        if (arrowTimer_ < 0.0f) {
+            window_.setVisible("CURVEWARNING", false);
+            arrowTimer_ = arrowAlpha_ = 0.0f;
+        }
+    }
+    arrowAlpha_ = std::clamp(arrowAlpha_, 0.0f, kArrowAlpha);
+    window_.setAlpha("CURVEWARNING", arrowAlpha_);
+
+    const RaceProgress& race = session.car(player).race;
+    if (race.wrongWay()) {  // no text, no new arrow
+        window_.setAlpha("DRIVERAID1", 0.0f);
+        return;
+    }
+
+    // "SLOW DOWN" over the speed the line ahead allows, shading from white
+    // to red; "BRAKE NOW!" over 28.5 m/s too fast, flashing white every
+    // other frame, kept until the text has faded out.
+    if (options_.aidText) {
+        const float speed = session.car(player).vehicle->forwardSpeed();
+        float over = speed - session.advisorySpeed();
+        float colour[4] = {1, 1, 1, 1};
+        if (speed > kAidMinSpeed && over > 0.0f) {
+            over = std::min(over, kAidRange);
+            aidFade_ += kAidFadeIn * seconds;
+            if (over > kBrakeNow) {
+                window_.setText("DRIVERAID1", text(kTextBrakeNow));
+                brakeNow_ = true;
+            } else if (!brakeNow_) {
+                window_.setText("DRIVERAID1", text(kTextSlowDown));
+            }
+            const float g = 1.0f - std::round(over / kAidRange * 255.0f) / 255.0f;
+            colour[1] = colour[2] = g;
+            if (brakeNow_) {
+                aidFlash_ = !aidFlash_;
+                if (aidFlash_) colour[1] = colour[2] = 1.0f;
+            }
+        } else {
+            aidFade_ -= kAidFadeOut * seconds;
+        }
+        aidFade_ = std::clamp(aidFade_, 0.0f, 1.0f);
+        if (aidFade_ == 0.0f) brakeNow_ = false;
+        window_.setTextColour("DRIVERAID1", colour);
+        window_.setAlpha("DRIVERAID1", aidFade_);
+    }
+
+    // The arrow: green, yellow or red by the bend's size, pointing its way
+    // (the textures point right; left turns mirror them), at half alpha.
+    const int type = session.cornerWarning();
+    if (type != 0) {
+        const int size = (type - 1) % 3;
+        const bool left = type > 3;
+        window_.setTexture("CURVEWARNING", size == 0 ? "ui_arrow01" : "ui_arrow02");
+        const uint32_t c = kArrowColours[size];
+        const float rgba[4] = {float((c >> 16) & 0xff) / 255.0f, float((c >> 8) & 0xff) / 255.0f,
+                               float(c & 0xff) / 255.0f, 1.0f};
+        window_.setColour("CURVEWARNING", rgba);
+        window_.setUVs("CURVEWARNING", left ? 1.0f : 0.0f, left ? 0.0f : 1.0f, 0.0f, 1.0f);
+        arrowTimer_ = arrowAlpha_ = kArrowAlpha;
+        window_.setAlpha("CURVEWARNING", arrowAlpha_);
+        window_.setVisible("CURVEWARNING", true);
+    }
+}
+
+} // namespace game

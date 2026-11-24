@@ -1,0 +1,667 @@
+#include "scene/ui/ui_screen.h"
+
+#include "assets/graphics/ddt_texture.h"
+#include "core/log.h"
+#include "core/text.h"
+#include "scene/gpu_upload.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <set>
+#include <stdexcept>
+
+namespace scene {
+
+namespace {
+
+float number(const assets::UiProperty* p, size_t i, float fallback = 0.0f) {
+    return p && i < p->values.size() ? std::strtof(p->values[i].c_str(), nullptr) : fallback;
+}
+
+// "A R G B" (0..255) from values[first..first+3] as r, g, b, a (0..1).
+void colourOf(const assets::UiProperty* p, size_t first, float out[4]) {
+    out[0] = number(p, first + 1, 255.0f) / 255.0f;
+    out[1] = number(p, first + 2, 255.0f) / 255.0f;
+    out[2] = number(p, first + 3, 255.0f) / 255.0f;
+    out[3] = number(p, first, 255.0f) / 255.0f;
+}
+
+// UTF-8 to code points.
+std::vector<uint32_t> codePoints(const std::string& s) {
+    std::vector<uint32_t> out;
+    for (size_t i = 0; i < s.size();) {
+        const unsigned char c = static_cast<unsigned char>(s[i]);
+        int extra = c >= 0xf0 ? 3 : c >= 0xe0 ? 2 : c >= 0xc0 ? 1 : 0;
+        uint32_t cp = extra == 0 ? c : c & (0x3f >> extra);
+        ++i;
+        for (; extra > 0 && i < s.size(); --extra, ++i) cp = (cp << 6) | (static_cast<unsigned char>(s[i]) & 0x3f);
+        out.push_back(cp);
+    }
+    return out;
+}
+
+// FADEIN duration delay: how far it has faded in after `seconds` (others: in).
+float fadeIn(const assets::UiElement& e, float seconds) {
+    const assets::UiProperty* t = e.find("Transition");
+    if (!t || t->values.empty() || core::toLower(t->values[0]) != "fadein") return 1.0f;
+    const float duration = number(t, 1), delay = number(t, 2);
+    if (duration <= 0.0f) return seconds >= delay ? 1.0f : 0.0f;
+    return std::clamp((seconds - delay) / duration, 0.0f, 1.0f);
+}
+
+// The font files' screen sizes (the game picks the largest the screen
+// holds in both directions).
+constexpr int kFontSizes[][2] = {{640, 480}, {800, 600}, {1024, 768}, {1280, 960}, {1600, 1200}};
+
+} // namespace
+
+UiScreen::UiScreen(gfx::Device& device, const std::string& installDir, const std::string& name,
+                   const std::string& language)
+    : device_(device), files_(installDir) {
+    files_.mount("ui.dat");
+    const std::string lower = core::toLower(name);
+    auto text = files_.read("windows\\" + lower + ".ui");
+    if (!text) throw std::runtime_error("no window " + name + " in ui.dat");
+    window_ = assets::parseUiWindow(std::string(text->begin(), text->end()), name);
+    static const std::map<std::string, std::string> extensions = {
+        {"english", "eng"}, {"french", "fre"}, {"german", "ger"}, {"italian", "ita"}, {"spanish", "spa"}};
+    const auto ext = extensions.find(core::toLower(language));
+    if (ext != extensions.end()) {
+        if (auto captions = files_.read("windows\\" + ext->first + "\\" + lower + "." + ext->second))
+            captions_ = assets::parseUiCaptions(*captions);
+    }
+    // A unit quad; each draw places it with its model matrix.
+    std::vector<gfx::Vertex> v(4);
+    const float corners[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+    for (int i = 0; i < 4; ++i) {
+        v[size_t(i)] = gfx::Vertex{};
+        v[size_t(i)].position[0] = corners[i][0];
+        v[size_t(i)].position[1] = corners[i][1];
+        v[size_t(i)].uv[0] = corners[i][0];
+        v[size_t(i)].uv[1] = corners[i][1];
+        std::memset(v[size_t(i)].colour, 255, sizeof v[size_t(i)].colour);
+    }
+    quad_ = device_.createMesh(v, {0, 1, 2, 0, 2, 3});
+}
+
+UiScreen::~UiScreen() {
+    device_.destroyMesh(quad_);
+    for (auto& [name, tex] : textures_) {
+        if (tex) device_.destroyTexture(tex);
+    }
+    for (auto& [name, font] : fonts_) {
+        if (!font) continue;
+        for (gfx::TextureId page : font->pages) device_.destroyTexture(page);
+    }
+}
+
+UiScreen::State& UiScreen::state(const std::string& id) {
+    return states_[core::toLower(id)];
+}
+
+void UiScreen::setText(const std::string& id, const std::string& text) {
+    State& s = state(id);
+    s.hasText = true;
+    s.text = text;
+}
+
+void UiScreen::setVisible(const std::string& id, bool visible) {
+    state(id).visible = visible;
+}
+
+void UiScreen::setSelected(const std::string& id, int item) {
+    state(id).selected = item;
+}
+
+std::vector<std::string> UiScreen::menuActions(const std::string& id) const {
+    std::vector<std::string> out;
+    const assets::UiElement* e = window_.find(id);
+    if (!e) return out;
+    for (const assets::UiProperty& p : e->properties) {
+        // AddItem <caption> <n> <action> ..., AddTexturedItem <tex> <tex> <n> <n> <action> ...
+        const std::string key = core::toLower(p.key);
+        const size_t at = key == "additem" ? 2 : key == "addtextureditem" ? 4 : 0;
+        if (at == 0 || p.values.empty()) continue;
+        out.push_back(p.values.size() > at ? core::toLower(p.values[at]) : std::string());
+    }
+    return out;
+}
+
+bool UiScreen::verticalMenu(const std::string& id) const {
+    const assets::UiElement* e = window_.find(id);
+    const assets::UiProperty* type = e ? e->find("MenuType") : nullptr;
+    return !(type && !type->values.empty() && core::toLower(type->values[0]) == "horizontal");
+}
+
+void UiScreen::setValue(const std::string& id, float value) {
+    state(id).value = value;
+}
+
+void UiScreen::setTexture(const std::string& id, const std::string& texture) {
+    state(id).texture = texture;
+}
+
+void UiScreen::setColour(const std::string& id, const float rgba[4]) {
+    State& s = state(id);
+    s.hasColour = true;
+    std::copy(rgba, rgba + 4, s.colour);
+}
+
+void UiScreen::setTextColour(const std::string& id, const float rgba[4]) {
+    State& s = state(id);
+    s.hasTextColour = true;
+    std::copy(rgba, rgba + 4, s.textColour);
+}
+
+void UiScreen::setNeedleColour(const std::string& id, const float rgba[4]) {
+    State& s = state(id);
+    s.hasNeedleColour = true;
+    std::copy(rgba, rgba + 4, s.needleColour);
+}
+
+void UiScreen::setAlpha(const std::string& id, float alpha) {
+    state(id).alpha = alpha;
+}
+
+void UiScreen::setUVs(const std::string& id, float u0, float u1, float v0, float v1) {
+    State& s = state(id);
+    s.hasUVs = true;
+    s.uvs[0] = u0;
+    s.uvs[1] = u1;
+    s.uvs[2] = v0;
+    s.uvs[3] = v1;
+}
+
+void UiScreen::setRect(const std::string& id, float x, float y, float width, float height) {
+    State& s = state(id);
+    s.hasRect = true;
+    s.rect[0] = x;
+    s.rect[1] = y;
+    s.rect[2] = width;
+    s.rect[3] = height;
+}
+
+void UiScreen::setFixedWidth(const std::string& id, float units) {
+    const assets::UiElement* e = window_.find(id);
+    if (!e) return;
+    for (const char* key : {"Font", "HighFont"}) {
+        const assets::UiProperty* p = e->find(key);
+        if (p && !p->values.empty()) fixedWidths_[core::toLower(p->values[0])] = units;
+    }
+}
+
+void UiScreen::setView(const std::string& id, View view) {
+    views_[core::toLower(id)] = std::move(view);
+}
+
+gfx::TextureId UiScreen::texture(const std::string& name) {
+    const std::string lower = core::toLower(name);
+    auto it = textures_.find(lower);
+    if (it != textures_.end()) return it->second;
+    gfx::TextureId id = 0;
+    // The controller prompts (ui_selecta, ui_back...) exist only per language,
+    // ui_selecta_e.ddt for English: tried when the plain name is missing
+    // (GUESS: how the game picks the language's copy is not decoded).
+    auto data = files_.read("textures\\" + lower + ".ddt");
+    if (!data) data = files_.read("textures\\" + lower + "_e.ddt");
+    if (data) {
+        try {
+            const assets::DdtTexture ddt = assets::parseDdt(*data, lower);
+            id = uploadTexture(device_, ddt);
+            gfx::Sampler sampler = samplerFor(ddt);
+            sampler.addressU = sampler.addressV = gfx::AddressMode::Clamp;  // (as drawn before; scrolls are split)
+            samplers_[id] = sampler;
+        } catch (const std::exception& e) {
+            core::logWarning(e.what());
+        }
+    } else {
+        core::logWarning("ui texture not found: " + name);
+    }
+    textures_[lower] = id;
+    return id;
+}
+
+int UiScreen::fontWidth(float width, float height) const {
+    int file = kFontSizes[0][0];
+    for (const auto& size : kFontSizes) {
+        if (width >= float(size[0]) && height >= float(size[1])) file = size[0];
+    }
+    return file;
+}
+
+const UiScreen::Font* UiScreen::font(const std::string& name, int width) {
+    const std::string key = core::toLower(name) + "_" + std::to_string(width);
+    auto it = fonts_.find(key);
+    if (it != fonts_.end()) return it->second.get();
+    std::unique_ptr<Font> f;
+    if (auto data = files_.read("fonts\\" + key + ".d8f")) {
+        try {
+            f = std::make_unique<Font>();
+            f->data = assets::parseD8f(*data, key);
+            f->screenWidth = width;
+            for (const assets::D8fPage& p : f->data.pages) {
+                // Through the font's palette: outlined fonts keep their
+                // black ring, which the text colour does not tint.
+                const std::vector<uint8_t> rgba = f->data.rgba(p);
+                f->pages.push_back(
+                    device_.createTexture(gfx::TextureFormat::RGBA8, {{p.width, p.height, rgba.data(), rgba.size()}}));
+            }
+        } catch (const std::exception& e) {
+            core::logWarning(e.what());
+            f.reset();
+        }
+    } else {
+        core::logWarning("ui font not found: " + key);
+    }
+    return (fonts_[key] = std::move(f)).get();
+}
+
+void UiScreen::quad(gfx::Device& device, const float c[4][2], gfx::TextureId tex, const float uv[4],
+                    const float colour[4], bool additive) const {
+    // Screen pixels (y down) to clip space (-1..1, y up): the unit quad's
+    // (0, 0), (1, 0) and (0, 1) corners go to c[0], c[1] and c[3].
+    const auto clip = [&](const float p[2], float out[2]) {
+        out[0] = p[0] / width_ * 2.0f - 1.0f;
+        out[1] = 1.0f - p[1] / height_ * 2.0f;
+    };
+    float o[2], x[2], y[2];
+    clip(c[0], o);
+    clip(c[1], x);
+    clip(c[3], y);
+    gfx::DrawCall call;
+    call.mesh = quad_;
+    call.indexCount = 6;
+    call.texture = tex;
+    call.sampler = {gfx::Filter::Linear, gfx::Filter::Linear, gfx::Filter::Linear, gfx::AddressMode::Clamp,
+                    gfx::AddressMode::Clamp};
+    if (const auto it = samplers_.find(tex); it != samplers_.end()) call.sampler = it->second;
+    call.shading = gfx::Shading::Unlit;
+    call.blend = additive ? gfx::BlendMode::Additive : gfx::BlendMode::AlphaBlend;
+    call.overlay = true;
+    call.fog = false;
+    call.uvOffset[0] = uv[0];
+    call.uvOffset[1] = uv[1];
+    call.uvScale[0] = uv[2] - uv[0];
+    call.uvScale[1] = uv[3] - uv[1];
+    std::memcpy(call.tint, colour, sizeof call.tint);
+    call.model = core::Mat4::identity();
+    call.model.m[0] = x[0] - o[0];
+    call.model.m[1] = y[0] - o[0];
+    call.model.m[3] = o[0];
+    call.model.m[4] = x[1] - o[1];
+    call.model.m[5] = y[1] - o[1];
+    call.model.m[7] = o[1];
+    device.draw(call);
+}
+
+void UiScreen::rect(gfx::Device& device, float x, float y, float w, float h, gfx::TextureId tex, const float uv[4],
+                    const float colour[4], bool additive) const {
+    const float c[4][2] = {{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}};
+    quad(device, c, tex, uv, colour, additive);
+}
+
+UiScreen::Span UiScreen::span(float x, float width) const {
+    // Anchored: a 4:3 area as high as the screen, placed by the element's
+    // centre. The left-hand group's centres reach 0.24 and the right-hand
+    // group's start at 0.80 (hud_race), so 0.3 and 0.7 part them.
+    const float base = std::min(width_, height_ * 4.0f / 3.0f);
+    if (layout_ == Layout::Stretched || width >= 0.9f || base >= width_) return {x * width_, width * width_, width_};
+    const float centre = x + width / 2;
+    const float offset = centre < 0.3f ? 0.0f : centre > 0.7f ? width_ - base : (width_ - base) / 2;
+    return {offset + x * base, width * base, base};
+}
+
+void UiScreen::text(gfx::Device& device, const assets::UiElement& e, const State& state, const Span& sp, float top,
+                    float height, const std::string& s, float alpha) {
+    const assets::UiProperty* fp = e.find("Font");
+    if (!fp || fp->values.empty() || s.empty()) return;
+    // Native: the screen's font files at their size. Scaled: the files for
+    // the layout's width, stretched to it.
+    const bool native = textSize_ == TextSize::Native;
+    const Font* f = font(fp->values[0], native ? fontWidth(width_, height_) : fontWidth(sp.scale, sp.scale * 0.75f));
+    if (!f) return;
+    float colour[4];
+    colourOf(fp, 1, colour);
+    if (state.hasTextColour) std::copy(state.textColour, state.textColour + 4, colour);
+    colour[3] *= alpha;
+    const float scale = native ? 1.0f : sp.scale / float(f->screenWidth);
+    const std::vector<uint32_t> cps = codePoints(s);
+    // A fixed-width font: every character but a space and '_' takes the
+    // same advance (pixels on this screen, in the font's units here).
+    const auto fixed = fixedWidths_.find(core::toLower(fp->values[0]));
+    const float fixedAdvance =
+        fixed == fixedWidths_.end() ? 0.0f : fixed->second * (native ? width_ : sp.scale) / 640.0f / scale;
+    const auto advanceOf = [&](uint32_t cp) {
+        if (fixedAdvance > 0.0f && cp != ' ' && cp != '_') return fixedAdvance;
+        return float(f->data.advance(cp));
+    };
+    float advance = 0.0f;
+    for (uint32_t cp : cps) advance += advanceOf(cp);
+    advance *= scale;
+    // Left and right aligned text keeps kTextInset pixels from its edge
+    // ; centred text is centred on the rectangle.
+    constexpr float kTextInset = 2.0f;
+    const float left = sp.x, w = sp.width;
+    const assets::UiProperty* align = e.find("Align");
+    const std::string a = align && !align->values.empty() ? core::toLower(align->values[0]) : "left";
+    float pen = a == "right"                     ? left + w - advance - kTextInset
+                : a == "centre" || a == "center" ? left + (w - advance) / 2
+                                                 : left + kTextInset;
+    // The baseline: by default the rectangle's middle plus
+    // 0.325 of the font's line height (its glyphs' largest ascent plus
+    // largest descent); AlignedTop text a line height below
+    // the top.
+    const float lineHeight = float(f->data.lineHeight()) * scale;
+    const float baseline = e.find("AlignedTop") ? top + lineHeight : top + height * 0.5f + lineHeight * 0.325f;
+    glyphs(device, *f, scale, pen, baseline, cps, colour, fixedAdvance);
+}
+
+void UiScreen::glyphs(gfx::Device& device, const Font& f, float scale, float pen, float baseline,
+                      const std::vector<uint32_t>& cps, const float colour[4], float fixedAdvance) {
+    for (uint32_t cp : cps) {
+        // A space moves the pen by the font's space width and draws nothing.
+        if (cp != ' ') {
+            const assets::D8fGlyph* g = f.data.find(cp);
+            if (g && g->width > 0 && g->height > 0 && g->page < f.pages.size()) {
+                const float uv[4] = {g->u0, g->v0, g->u1, g->v1};
+                rect(device, pen + float(g->xOffset) * scale, baseline + float(g->yOffset) * scale,
+                     float(g->width) * scale, float(g->height) * scale, f.pages[g->page], uv, colour, false);
+            }
+        }
+        const float advance = fixedAdvance > 0.0f && cp != ' ' && cp != '_' ? fixedAdvance : float(f.data.advance(cp));
+        pen += advance * scale;
+    }
+}
+
+void UiScreen::drawText(gfx::Device& device, float width, float height, const std::string& fontName, float x,
+                        float baseline, const std::string& s, const float rgba[4]) {
+    width_ = std::max(width, 1.0f);
+    height_ = std::max(height, 1.0f);
+    const Font* f = font(fontName, fontWidth(width_, height_));
+    if (f) glyphs(device, *f, 1.0f, x, baseline, codePoints(s), rgba, 0.0f);
+}
+
+void UiScreen::draw(gfx::Device& device, float width, float height, float seconds) {
+    frameTime_ = lastDraw_ < 0.0f ? 0.0f : std::clamp(seconds - lastDraw_, 0.0f, 0.1f);
+    lastDraw_ = seconds;
+    width_ = std::max(width, 1.0f);
+    height_ = std::max(height, 1.0f);
+    const float full[4] = {0, 0, 1, 1};
+    // Text set by code goes to the first element of an id only, as the
+    // game's lookup by name finds (hud_cruise has two SCORE elements: the
+    // readout and the MOVE POINTS label).
+    std::set<std::string> named;
+    for (const assets::UiElement& e : window_.elements) {
+        State& s = state(e.id);
+        const bool firstOfId = named.insert(core::toLower(e.id)).second;
+        if (!s.visible) continue;
+        const float alpha = fadeIn(e, seconds) * s.alpha;
+        if (alpha <= 0.0f) continue;
+        const std::string type = core::toLower(e.type);
+        const float ex = s.hasRect ? s.rect[0] : e.x, ey = s.hasRect ? s.rect[1] : e.y;
+        const float ew = s.hasRect ? s.rect[2] : e.width, eh = s.hasRect ? s.rect[3] : e.height;
+        const Span sp = span(ex, ew);
+        const float x = sp.x, y = ey * height_, w = sp.width, h = eh * height_;
+        const bool additive = e.find("Additive") != nullptr;
+
+        if (type == "3d") {
+            auto view = views_.find(core::toLower(e.id));
+            if (view != views_.end() && view->second) {
+                ViewRect r;
+                r.rect[0] = x;
+                r.rect[1] = y;
+                r.rect[2] = w;
+                r.rect[3] = h;
+                r.screenWidth = width_;
+                r.screenHeight = height_;
+                r.aspect = eh > 0 ? ew * 4.0f / (eh * 3.0f) : 1.0f;
+                view->second(device, r);
+            }
+            continue;
+        }
+
+        // The element's own box: its colour, and its texture (UVs: u0 u1 v0 v1).
+        float colour[4];
+        colourOf(e.find("Colour"), 0, colour);
+        if (s.hasColour) std::copy(s.colour, s.colour + 4, colour);
+        colour[3] *= alpha;
+        const assets::UiProperty* tp = e.find("Texture");
+        const std::string texName = !s.texture.empty() ? s.texture : tp && !tp->values.empty() ? tp->values[0] : "";
+        const assets::UiProperty* uvs = e.find("UVs");
+        float uv[4] = {number(uvs, 0, 0.0f), number(uvs, 2, 0.0f), number(uvs, 1, 1.0f), number(uvs, 3, 1.0f)};
+        if (s.hasUVs) {  // (u0, v0, u1, v1) from u0 u1 v0 v1
+            uv[0] = s.uvs[0];
+            uv[1] = s.uvs[2];
+            uv[2] = s.uvs[1];
+            uv[3] = s.uvs[3];
+        }
+        const bool drawsBox = type == "box" || type == "text" || type == "meter" || type == "dial" || type == "button";
+        // VertexColour (its corners, A R G B) and UVScroll (the texture's
+        // drift, its width a second): drawn in slices, the left and right
+        // corners blended across, the scrolled texture split where it wraps
+        // (the footer's animated stripe, don_ui_ani).
+        const assets::UiProperty* scroll = e.find("UVScroll");
+        bool cornered = false;
+        float left[4], right[4];
+        std::copy(colour, colour + 4, left);
+        std::copy(colour, colour + 4, right);
+        for (const assets::UiProperty& p : e.properties) {
+            if (core::toLower(p.key) != "vertexcolour" || p.values.empty()) continue;
+            const std::string corner = core::toLower(p.values[0]);
+            float c[4];
+            colourOf(&p, 1, c);
+            c[3] *= alpha;
+            if (corner == "topleft") std::copy(c, c + 4, left);
+            if (corner == "topright") std::copy(c, c + 4, right);
+            cornered = true;
+        }
+        if (drawsBox && (cornered || scroll) && !texName.empty()) {
+            constexpr int kSlices = 16;
+            const float drift = scroll ? number(scroll, 0, 0.0f) * seconds : 0.0f;
+            for (int k = 0; k < kSlices; ++k) {
+                const float t0 = float(k) / kSlices, t1 = float(k + 1) / kSlices, tm = (t0 + t1) * 0.5f;
+                float c[4];
+                for (int i = 0; i < 4; ++i) c[i] = left[i] + (right[i] - left[i]) * tm;
+                if (c[3] <= 0.0f) continue;
+                // This slice's u range, shifted and brought into 0..1, split at 1.
+                float u0 = uv[0] + (uv[2] - uv[0]) * t0 - drift, u1 = uv[0] + (uv[2] - uv[0]) * t1 - drift;
+                const float base = std::floor(u0);
+                u0 -= base;
+                u1 -= base;
+                if (u1 <= 1.0f) {
+                    const float suv[4] = {u0, uv[1], u1, uv[3]};
+                    rect(device, x + w * t0, y, w * (t1 - t0), h, texture(texName), suv, c, additive);
+                } else {
+                    const float split = t0 + (t1 - t0) * (1.0f - u0) / (u1 - u0);
+                    const float a[4] = {u0, uv[1], 1.0f, uv[3]}, b[4] = {0.0f, uv[1], u1 - 1.0f, uv[3]};
+                    rect(device, x + w * t0, y, w * (split - t0), h, texture(texName), a, c, additive);
+                    rect(device, x + w * split, y, w * (t1 - split), h, texture(texName), b, c, additive);
+                }
+            }
+        } else if (drawsBox && colour[3] > 0.0f) {
+            rect(device, x, y, w, h, texName.empty() ? 0 : texture(texName), texName.empty() ? full : uv, colour,
+                 additive);
+        }
+
+        if (type == "text" || type == "button") {
+            std::string str = s.text;
+            if (!s.hasText || !firstOfId) {
+                const assets::UiProperty* cap = e.find("Caption");
+                const int line = cap && !cap->values.empty() ? std::atoi(cap->values[0].c_str()) : -1;
+                str = line >= 0 && size_t(line) < captions_.size() ? captions_[size_t(line)] : "";
+            }
+            text(device, e, s, sp, y, h, str, alpha);
+        } else if (type == "menu") {
+            // A menu (its AddItem captions), the selected item in HighFont.
+            // Horizontal: with OptionCentered the selected one sits mid-box
+            // and the others step ItemHeight (a fraction of the screen's
+            // width, GUESS: hud_race_results' 0.25 across its full-width box
+            // and hud_challenge_results' 0.3 across a 0.35 box both fit it)
+            // either side; ClipMenu drops the items outside the box (by
+            // their centre; the game clips GUESS).
+            // Vertical: the items down the box, an equal share of its height
+            // each (GUESS: the game's row height is not decoded).
+            // AddTexturedItem <texture> <highlighted> ...: an icon, square,
+            // as high as the box, its highlighted texture when selected; a
+            // row of them without OptionCentered sits mid-box with Align
+            // Centre (GUESS on the icon's size).
+            struct Item {
+                int caption = -1;  // the captions' line; -1 a textured item
+                std::string texture, highlighted;
+                std::string text;  // set by code (setMenuItems)
+            };
+            std::vector<Item> items;
+            for (const std::string& text : s.items) items.push_back({-1, {}, {}, text});
+            for (const assets::UiProperty& p : e.properties) {
+                if (s.hasItems) break;
+                const std::string key = core::toLower(p.key);
+                if (key == "additem" && !p.values.empty())
+                    items.push_back({std::atoi(p.values[0].c_str()), {}, {}, {}});
+                if (key == "addtextureditem" && p.values.size() >= 2)
+                    items.push_back({-1, p.values[0], p.values[1], {}});
+            }
+            const assets::UiProperty* typeProp = e.find("MenuType");
+            const bool horizontal =
+                typeProp && !typeProp->values.empty() && core::toLower(typeProp->values[0]) == "horizontal";
+            if (items.empty()) continue;
+            const int selected = std::clamp(s.selected, 0, int(items.size()) - 1);
+            // The row eases to the selection (pos += (selected -
+            // pos) x frame time x 10): a slide of about a third of a second.
+            State& moving = state(e.id);
+            if (moving.scroll < 0.0f) moving.scroll = float(selected);
+            moving.scroll += (float(selected) - moving.scroll) * std::min(1.0f, frameTime_ * 10.0f);
+            const float step = number(e.find("ItemHeight"), 0, 0.25f) * sp.scale;
+            const bool clip = e.find("ClipMenu") != nullptr;
+            // Vertical rows: ItemHeight of the screen's height, else the box shared out.
+            const assets::UiProperty* itemHeight = e.find("ItemHeight");
+            const float row = itemHeight ? number(itemHeight, 0, 0.0f) * height_ : h / float(items.size());
+            const bool centred = e.find("OptionCentered") != nullptr;
+            const assets::UiProperty* align = e.find("Align");
+            const float lead =
+                !centred && align && !align->values.empty() && core::toLower(align->values[0]) == "centre"
+                    ? std::max(0.0f, (sp.width - step * float(items.size())) * 0.5f)
+                    : 0.0f;
+            assets::UiElement item = e;
+            for (size_t k = 0; k < items.size(); ++k) {
+                const int line = items[k].caption;
+                const std::string caption = !items[k].text.empty()                         ? items[k].text
+                                            : line >= 0 && size_t(line) < captions_.size() ? captions_[size_t(line)]
+                                                                                           : "";
+                Span itemSpan = sp;
+                float itemY = y, itemH = h;
+                if (horizontal) {
+                    const float centre = centred ? sp.x + sp.width * 0.5f + (float(k) - moving.scroll) * step
+                                                 : sp.x + lead + (float(k) + 0.5f) * step;
+                    if (clip && (centre < sp.x || centre > sp.x + sp.width)) continue;
+                    itemSpan.x = centre - step * 0.5f;
+                    itemSpan.width = step;
+                } else {
+                    itemY = y + row * float(k);
+                    itemH = row;
+                }
+                if (!items[k].texture.empty()) {
+                    const float size = std::min(itemSpan.width, itemH);
+                    const float white[4] = {1, 1, 1, alpha};
+                    const std::string& name = int(k) == selected ? items[k].highlighted : items[k].texture;
+                    rect(device, itemSpan.x + (itemSpan.width - size) * 0.5f, itemY + (itemH - size) * 0.5f, size, size,
+                         texture(name), full, white, false);
+                    continue;
+                }
+                if (int(k) == selected) {
+                    // The highlighted item in the HighFont.
+                    for (assets::UiProperty& p : item.properties) {
+                        if (core::toLower(p.key) == "font") {
+                            if (const assets::UiProperty* high = e.find("HighFont")) p.values = high->values;
+                        }
+                    }
+                } else {
+                    item.properties = e.properties;
+                }
+                text(device, item, s, itemSpan, itemY, itemH, caption, alpha);
+                item.properties = e.properties;
+            }
+        } else if (type == "meter") {
+            // The fill: MeterTexture over the value's share of the width
+            // (HORIZONTAL) or height (from the bottom), shaded from the
+            // MeterVertexColour of one end to the other's. Drawn in slices
+            // of one colour each (a corner not given takes its neighbour
+            // across the bar's width, then white).
+            const assets::UiProperty* mt = e.find("MeterTexture");
+            const assets::UiProperty* kind = e.find("MeterType");
+            const bool vertical = kind && !kind->values.empty() && core::toLower(kind->values[0]) == "vertical";
+            float corners[4][4];  // top left, top right, bottom left, bottom right
+            bool given[4] = {false, false, false, false};
+            static const char* const kCorners[4] = {"topleft", "topright", "botleft", "botright"};
+            for (const assets::UiProperty& p : e.properties) {
+                if (core::toLower(p.key) != "metervertexcolour" || p.values.empty()) continue;
+                for (int k = 0; k < 4; ++k) {
+                    if (core::toLower(p.values[0]) == kCorners[k]) {
+                        colourOf(&p, 1, corners[k]);
+                        given[k] = true;
+                    }
+                }
+            }
+            // The neighbour across the width: TL-BL, TR-BR (horizontal);
+            // TL-TR, BL-BR (vertical).
+            const int across[4] = {vertical ? 1 : 2, vertical ? 0 : 3, vertical ? 3 : 0, vertical ? 2 : 1};
+            for (int k = 0; k < 4; ++k) {
+                if (given[k]) continue;
+                for (int i = 0; i < 4; ++i) corners[k][i] = given[across[k]] ? corners[across[k]][i] : 1.0f;
+            }
+            // Start and end colours: the mean of the two corners at each end
+            // (left/right, or bottom/top for a vertical meter).
+            float from[4], to[4];
+            for (int i = 0; i < 4; ++i) {
+                from[i] = vertical ? (corners[2][i] + corners[3][i]) / 2 : (corners[0][i] + corners[2][i]) / 2;
+                to[i] = vertical ? (corners[0][i] + corners[1][i]) / 2 : (corners[1][i] + corners[3][i]) / 2;
+            }
+            const gfx::TextureId mtex = mt && !mt->values.empty() ? texture(mt->values[0]) : 0;
+            constexpr int kSlices = 32;
+            const float level = std::clamp(s.value, 0.0f, 1.0f);
+            const int slices = int(std::ceil(level * kSlices));
+            for (int k = 0; k < slices; ++k) {
+                const float t0 = float(k) / kSlices, t1 = std::min(float(k + 1) / kSlices, level);
+                const float mid = (t0 + t1) / 2;
+                float fill[4];
+                for (int i = 0; i < 4; ++i) fill[i] = from[i] + (to[i] - from[i]) * mid;
+                fill[3] *= alpha;
+                if (vertical) {
+                    const float fuv[4] = {uv[0], uv[3] - (uv[3] - uv[1]) * t1, uv[2], uv[3] - (uv[3] - uv[1]) * t0};
+                    rect(device, x, y + h * (1.0f - t1), w, h * (t1 - t0), mtex, fuv, fill, additive);
+                } else {
+                    const float fuv[4] = {uv[0] + (uv[2] - uv[0]) * t0, uv[1], uv[0] + (uv[2] - uv[0]) * t1, uv[3]};
+                    rect(device, x + w * t0, y, w * (t1 - t0), h, mtex, fuv, fill, additive);
+                }
+            }
+        } else if (type == "dial") {
+            // NeedleData: start and end angle (radians, 0 up, clockwise),
+            // pivot x and y in the dial, length, width and the tail behind
+            // the pivot, in the dial's height (reading, not checked).
+            const assets::UiProperty* nd = e.find("NeedleData");
+            const assets::UiProperty* nt = e.find("NeedleTexture");
+            if (!nd || !nt || nt->values.empty()) continue;
+            float needle[4];
+            colourOf(nt, 1, needle);
+            if (s.hasNeedleColour) std::copy(s.needleColour, s.needleColour + 4, needle);
+            needle[3] *= alpha;
+            const float angle = number(nd, 0) + (number(nd, 1) - number(nd, 0)) * s.value;
+            const float px = x + w * number(nd, 2, 0.5f), py = y + h * number(nd, 3, 0.5f);
+            const float length = h * number(nd, 4, 0.5f), half = h * number(nd, 5, 0.05f) / 2,
+                        tail = h * number(nd, 6, 0.0f);
+            // Across in 4:3 proportions, widened as the dial is (stretched).
+            const float wide = sp.scale / (height_ * 4.0f / 3.0f);
+            const float dx = std::sin(angle) * wide, dy = -std::cos(angle);  // along the needle (y down)
+            const float sx = std::cos(angle) * wide, sy = std::sin(angle);   // across it
+            // Corners: the texture's top (v = 0) at the tip.
+            const float c[4][2] = {{px + dx * length - sx * half, py + dy * length - sy * half},
+                                   {px + dx * length + sx * half, py + dy * length + sy * half},
+                                   {px - dx * tail + sx * half, py - dy * tail + sy * half},
+                                   {px - dx * tail - sx * half, py - dy * tail - sy * half}};
+            quad(device, c, texture(nt->values[0]), full, needle, additive);
+        }
+    }
+}
+
+} // namespace scene

@@ -1,0 +1,110 @@
+#include "core/game_files.h"
+
+#include "core/layers.h"
+#include "core/text.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+
+namespace core {
+
+GameFiles::GameFiles(std::string installDir) : installDir_(std::move(installDir)) {
+    if (!installDir_.empty() && installDir_.back() != '/' && installDir_.back() != '\\') {
+        installDir_ += '/';
+    }
+}
+
+std::optional<std::vector<uint8_t>> GameFiles::readFile(const std::string& path) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file) return std::nullopt;
+    return std::vector<uint8_t>(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+}
+
+std::vector<GameFiles::ModFile> GameFiles::modFiles(const std::string& folder) {
+    namespace fs = std::filesystem;
+    std::vector<ModFile> out;
+    for (const Mod& mod : layers().mods) {
+        const std::string dir = findIgnoringCase(mod.folder, folder);
+        std::error_code ec;
+        if (dir.empty() || !fs::is_directory(dir, ec)) continue;
+        std::vector<ModFile> files;
+        for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+            if (it->is_regular_file(ec)) files.push_back({mod.id, it->path().filename().string(), it->path().string()});
+        }
+        std::sort(files.begin(), files.end(),
+                  [](const ModFile& a, const ModFile& b) { return toLower(a.name) < toLower(b.name); });
+        out.insert(out.end(), files.begin(), files.end());
+    }
+    return out;
+}
+
+void GameFiles::mount(const std::string& archive) {
+    const auto path = findLoose(archive);
+    archives_.push_back(std::make_unique<DatArchive>(path ? *path : installDir_ + archive));
+    std::string folder = archive;
+    if (folder.size() > 4 && toLower(folder.substr(folder.size() - 4)) == ".dat") folder.resize(folder.size() - 4);
+    archiveFolders_.push_back(folder);
+}
+
+std::optional<std::vector<uint8_t>> GameFiles::modFile(const std::string& name, bool fromArchive) const {
+    const auto& mods = layers().mods;
+    for (auto mod = mods.rbegin(); mod != mods.rend(); ++mod) {
+        if (!fromArchive) {
+            const std::string path = findIgnoringCase(mod->folder, name);
+            if (!path.empty() && std::filesystem::is_regular_file(path)) return readFile(path);
+            continue;
+        }
+        for (auto folder = archiveFolders_.rbegin(); folder != archiveFolders_.rend(); ++folder) {
+            const std::string path = findIgnoringCase(mod->folder, *folder + "/" + name);
+            if (!path.empty() && std::filesystem::is_regular_file(path)) return readFile(path);
+        }
+    }
+    return std::nullopt;
+}
+
+bool GameFiles::contains(const std::string& name) const {
+    if (!layers().mods.empty() && modFile(name, true)) return true;
+    for (const auto& archive : archives_) {
+        if (archive->contains(name)) return true;
+    }
+    return false;
+}
+
+std::optional<std::vector<uint8_t>> GameFiles::readConfig(const std::string& name) {
+    const auto& l = layers();
+    for (auto mod = l.mods.rbegin(); mod != l.mods.rend(); ++mod) {
+        const std::string path = findIgnoringCase(mod->folder, "config/" + name);
+        if (!path.empty()) return readFile(path);
+    }
+    const std::string path = findIgnoringCase(l.portDir.empty() ? "." : l.portDir, "config/" + name);
+    return path.empty() ? std::nullopt : readFile(path);
+}
+
+std::optional<std::vector<uint8_t>> GameFiles::read(const std::string& name) {
+    if (!layers().mods.empty()) {
+        if (auto data = modFile(name, true)) return data;
+    }
+    for (auto it = archives_.rbegin(); it != archives_.rend(); ++it) {
+        if (auto data = (*it)->read(name)) {
+            return data;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<std::string> GameFiles::findLoose(const std::string& relativePath) const {
+    const std::string path = findIgnoringCase(installDir_, relativePath);
+    return path.empty() ? std::nullopt : std::optional<std::string>(path);
+}
+
+std::optional<std::vector<uint8_t>> GameFiles::readLoose(const std::string& relativePath) const {
+    if (!layers().mods.empty()) {
+        if (auto data = modFile(relativePath, false)) return data;
+    }
+    const auto path = findLoose(relativePath);
+    return path ? readFile(*path) : std::nullopt;
+}
+
+} // namespace core

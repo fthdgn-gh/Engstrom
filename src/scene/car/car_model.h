@@ -1,0 +1,172 @@
+#pragma once
+
+// A car loaded from the user's install and turned into draw calls:
+// cardefs.txt (stock parts) -> .boh hierarchy -> .d8m meshes -> .pmd
+// materials -> .ddt textures. Formats: docs/formats/.
+
+#include "assets/car/boh_model.h"
+#include "assets/car/car_defs.h"
+#include "assets/car/car_look.h"
+#include "core/game_files.h"
+#include "core/math.h"
+#include "gfx/device.h"
+#include "scene/model.h"
+
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace scene {
+
+class CarModel : public Model {
+public:
+    // Loads cars/<car>.dat (e.g. "350z") with its stock parts, using the
+    // shared mesh, material and texture archives. `paint` overrides the body
+    // colour stored in the car's materials. `look` dresses it as a car record
+    // does (its parts, rims, paint...; docs/formats/car-defs.md "Visual
+    // parts"); it replaces `paint`. Throws on a missing car or model.
+    CarModel(gfx::Device& device, const std::string& installDir, const std::string& car,
+             const assets::Paint* paint = nullptr, const assets::CarLook* look = nullptr);
+    ~CarModel() override;
+
+    CarModel(const CarModel&) = delete;
+    CarModel& operator=(const CarModel&) = delete;
+
+    void draw(gfx::Device& device) const override;
+    // Bounds as placed (see setPlacement).
+    core::Vec3 boundsMin() const override { return placedMin_; }
+    core::Vec3 boundsMax() const override { return placedMax_; }
+    // Bounds in the car's own space (the game's GetBounds: the shadow's box).
+    core::Vec3 modelBoundsMin() const { return boundsMin_; }
+    core::Vec3 modelBoundsMax() const { return boundsMax_; }
+
+    // Places the car in the world; by default it stands at the origin.
+    void setPlacement(const core::Mat4& placement);
+    const core::Mat4& placement() const { return placement_; }
+
+    // The body's colour (0-1): the paint's base, or the car's own body
+    // colour; white for a car without a body material.
+    const float* bodyColour() const { return bodyColour_; }
+
+    // How it is dressed, if a look was given (its neon is drawn by the race).
+    const assets::CarLook* look() const { return look_ ? &*look_ : nullptr; }
+
+    // The car's definition from cardefs.txt, or nullptr if it has none.
+    const assets::CarDef* definition() const { return definition_; }
+
+    // Poses wheel `slot` (0 front left, 1 front right, 2 rear left, 3 rear
+    // right, as the physics' wheel ids): `lift` cm above its .boh node (the
+    // suspension, physics::Vehicle::WheelInfo::lift), steer angle and
+    // rolling angle (radians). Wheels start at their .boh nodes.
+    void setWheelPose(int slot, float lift, float steer, float roll);
+
+    // The car's lights, each a lit mesh the .boh carries over the unlit
+    // lights, and for brake and headlights two flare nodes:
+    //   Brake       <car>_BRKLIGHT, <car>_RBRKLIGHTON_L/_R (car_flare_brk)
+    //   Reverse     <car>_REVLIGHT
+    //   Headlights  <car>_LIGHTSON (head- and tail-lights), <car>_HLIGHTON_L/_R (car_flare01)
+    // The game hides them when it loads a car and
+    // switches them by its own rule (docs/formats/boh-model.md "Lights"); the
+    // caller applies it. All off at first.
+    enum class Light { Brake, Reverse, Headlights };
+    void setLights(bool brake, bool reverse, bool headlights);
+    bool lightOn(Light light) const { return lightsOn_[int(light)]; }
+
+    // A light's flare node: its LIGHTFLARE_* keys and its matrix in the car's
+    // space (car_flare01's tilted 5 degrees about its X axis, as the game
+    // does). scene::LightFlares draws them.
+    struct FlareNode {
+        std::map<std::string, std::string> keys;
+        core::Mat4 local;
+        Light light = Light::Brake;
+    };
+    const std::vector<FlareNode>& flareNodes() const { return flareNodes_; }
+
+    // A wheel's node position in the car's space (cm), as modelled (slot as
+    // setWheelPose's).
+    core::Vec3 wheelRest(int slot) const { return wheels_[slot].rest; }
+    // The exhaust nodes (EXHAUST_S, then EXHAUST_O on twin-exhaust cars) in
+    // the car's space; nullopt where the car has none.
+    const std::optional<core::Mat4>& exhaust(int i) const { return exhausts_[i]; }
+    // The nitro flame mesh (exhaust_flame) at exhaust `i`: draw calls not
+    // drawn by the model, in the car's space at the exhaust node; the caller
+    // scales them and draws them while the nitro fires.
+    const std::vector<gfx::DrawCall>& exhaustFlame(int i) const { return exhaustFlames_[i]; }
+
+private:
+    struct Material {
+        gfx::TextureId texture = 0;
+        gfx::Sampler sampler;
+        gfx::BlendMode blend = gfx::BlendMode::Opaque;
+        gfx::Shading shading = gfx::Shading::Textured;
+        bool doubleSided = false;
+        float tint[4] = {1, 1, 1, 1};
+        float depthBias = 0.0f;
+        gfx::DrawCall::Glass glass;
+        gfx::DrawCall::Paint paint;
+    };
+
+    void addNode(const assets::BohNode& node, const core::Mat4& parent);
+    void addAttachment(const std::string& slot, const core::Mat4& transform);
+    void addFlareNode(const assets::BohNode& node, const core::Mat4& transform);
+
+    // Where a mesh name is looked up first: the car's archive
+    // (mesh\<name>.d8m) or the shared part meshes (<name>.d8m, carmesh.dat).
+    enum class MeshSource { CarFirst, SharedFirst };
+
+    // `required`: warn if the mesh is missing. Stock parts are optional: many
+    // cars have the part built into the body mesh instead. `mirrorX`: the
+    // mesh is mirrored left to right in its own space.
+    void addMesh(const std::string& meshName, const core::Mat4& transform, bool required = true,
+                 MeshSource source = MeshSource::CarFirst, bool mirrorX = false);
+
+    struct WheelPart {
+        size_t firstMesh = 0, endMesh = 0;  // its meshes in meshes_
+        std::vector<size_t> calls;          // its draw calls
+        core::Mat4 rotation;                // the node's, with the right side's turn
+        core::Vec3 rest;                    // the node's position, model space (cm)
+        bool right = false;
+    };
+    WheelPart wheels_[4];  // front left, front right, rear left, rear right
+    const Material& material(const std::string& name);
+    gfx::TextureId texture(const std::string& baseName, gfx::Sampler& sampler);
+
+    gfx::Device& device_;
+    core::GameFiles files_;
+    std::string car_;
+    assets::CarDefs carDefs_;
+    const assets::CarDef* definition_ = nullptr;
+    const assets::Paint* paint_ = nullptr;
+    std::optional<assets::CarLook> look_;
+    // While adding a part node's mesh: its <id>_PRIMER material becomes the
+    // body's, as the game swaps it.
+    bool partMesh_ = false;
+    std::string decalMaterial_;  // the fitted vinyl's material (DECAL_<NAME>), lower case
+    std::string rim_;            // a custom rim's mesh, lower case ("" stock)
+    // A visual slot's mesh by the look (or the stock part), "" for none.
+    std::string partMesh(int slot) const;
+    float bodyColour_[3] = {1, 1, 1};
+    bool hasBodyColour_ = false;
+    std::vector<gfx::DrawCall> drawCalls_;
+    std::vector<gfx::MeshId> lightMeshes_[3];  // brake, reverse, headlights: their meshes ...
+    std::vector<size_t> lightCalls_[3];        // ... and draw calls
+    bool lightsOn_[3] = {false, false, false};
+    std::vector<FlareNode> flareNodes_;
+    std::optional<core::Mat4> exhausts_[2];
+    std::vector<gfx::DrawCall> exhaustFlames_[2];
+    void addExhaustFlames();
+    std::vector<bool> hidden_;  // per draw call
+    std::vector<gfx::MeshId> meshes_;
+    std::map<std::string, Material> materials_;
+    std::map<std::string, std::pair<gfx::TextureId, gfx::Sampler>> textures_;
+    core::Vec3 boundsMin_{1e30f, 1e30f, 1e30f};  // model space
+    core::Vec3 boundsMax_{-1e30f, -1e30f, -1e30f};
+    core::Mat4 placement_ = core::Mat4::identity();
+    core::Vec3 placedMin_, placedMax_;
+};
+
+// The paint palette from cardefs.txt (empty if it cannot be read).
+std::vector<assets::Paint> loadPaints(const std::string& installDir);
+
+} // namespace scene

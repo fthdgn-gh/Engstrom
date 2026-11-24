@@ -1,0 +1,125 @@
+#include "game/race/car_looks.h"
+
+#include "core/game_files.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <random>
+
+namespace game {
+
+namespace {
+
+using assets::CarLook;
+using assets::PartCategory;
+
+void rgb(const std::array<float, 3>& c, float out[3]) {
+    for (int i = 0; i < 3; ++i) out[i] = c[size_t(i)] / 255.0f;
+}
+
+// A colour given as 1, 1, x in the race file means "none".
+bool unset(const float c[3]) {
+    return std::abs(c[0] * 255.0f - 1.0f) < 0.01f && std::abs(c[1] * 255.0f - 1.0f) < 0.01f;
+}
+
+std::string shape(const assets::PartCatalogue& catalogue, PartCategory category, int index) {
+    const assets::PerformancePart* p = index >= 0 ? catalogue.find(category, index) : nullptr;
+    return p ? p->shape : std::string();
+}
+
+// The game's part randomiser, its visual half: `best` is the
+// prototype level (mod level 4).
+void randomise(CarLook& look, const assets::CarDef& def, bool best, const LookTables& tables,
+               std::minstd_rand& random) {
+    for (int slot = 0; slot < 8; ++slot) {
+        const int n = int(assets::partList(def, slot).meshes.size());
+        if (n == 1) look.slots[size_t(slot)] = 0;
+        if (n > 1) look.slots[size_t(slot)] = 1 + int(random() % uint32_t(n - 1));  // never the stock part
+    }
+    // The vinyl: the prototype's PROTO decal, else any but PROTO and the
+    // last eight (the crews' and FANDF_VS10).
+    const int decals = int(assets::partList(def, 8).meshes.size());
+    if (best) {
+        if (decals > 0) look.slots[8] = 0;
+    } else if (decals > 9) {
+        look.slots[8] = 1 + int(random() % uint32_t(decals - 1 - 8));
+    }
+    look.neon = true;
+    if (!tables.neon.empty()) rgb(tables.neon[random() % tables.neon.size()], look.neonColour);
+    if (!tables.decal.empty()) rgb(tables.decal[random() % tables.decal.size()], look.decalColour);
+    look.tint = best ? 0.8f : 0.5f;
+    look.rideHeight = best ? 1.0f : 0.8f;
+}
+
+} // namespace
+
+LookTables loadLookTables(const std::string& installDir) {
+    core::GameFiles files(installDir);
+    files.mount("scripts.dat");
+    LookTables t;
+    if (auto text = files.read("cardefs.txt")) {
+        t.neon = assets::parseNeonColours(*text);
+        t.decal = assets::parseColourList(*text, "[decalColour]");
+    }
+    return t;
+}
+
+std::vector<CarLook> arcadeLooks(const assets::ArcadeRace& race, const std::vector<RaceEntry>& entries,
+                                 const assets::CarDefs& defs, const assets::PartCatalogue& catalogue,
+                                 const LookTables& tables) {
+    // The race's place in the file as the game indexes it: entry raceA x 5 +
+    // raceB (GUESS: arcade race n is entry n - 1).
+    const int raceA = (race.number - 1) / 5, raceB = (race.number - 1) % 5;
+    // The draws: a generator of their own, after the parts' (the game's
+    // rand() sequence is not reproduced).
+    std::minstd_rand random(uint32_t(race.number) * 2246822519u + 7u);
+    std::vector<CarLook> looks;
+    int opponent = 0;
+    for (const RaceEntry& e : entries) {
+        CarLook look;
+        const assets::CarDef* def = defs.find(e.car);
+        if (!def) {
+            looks.push_back(look);
+            continue;
+        }
+        // Mod level 1..4 dresses the car.
+        const assets::ArcadeRaceCar* line = nullptr;
+        for (const assets::ArcadeRaceCar& c : race.cars) {
+            if (c.driver == e.driver && c.car == e.car) line = &c;
+        }
+        const int level = line ? line->modLevel : 0;
+        if (level > 0) randomise(look, *def, level >= 4, tables, random);
+        // Rims and exhaust: the fitted parts' (wheels.txt, exhausts.txt SHAPE).
+        look.rim = shape(catalogue, PartCategory::Wheel, e.parts.slot[size_t(PartCategory::Wheel)]);
+        look.exhaust = shape(catalogue, PartCategory::Exhaust, e.parts.slot[size_t(PartCategory::Exhaust)]);
+
+        if (e.player) {
+            // The race's livery and a bonnet by its number.
+            if (race.hasPaint) look.paint = race.paint;
+            if (race.decal >= 0) {
+                look.slots[8] = race.decal;
+                std::copy(race.decalColour, race.decalColour + 3, look.decalColour);
+            }
+            const std::string rim = shape(catalogue, PartCategory::Wheel, race.wheel);
+            if (!rim.empty()) look.rim = rim;
+            if (!unset(race.wheelColour)) {
+                look.rimColoured = true;
+                std::copy(race.wheelColour, race.wheelColour + 3, look.rimColour);
+            }
+            look.neon = !unset(race.neonColour);
+            if (look.neon) std::copy(race.neonColour, race.neonColour + 3, look.neonColour);
+            const int bonnets = int(assets::partList(*def, 2).meshes.size());
+            if (bonnets > 0) look.slots[2] = ((raceA + 1) * (raceB + 1)) % bonnets;
+        } else if (!defs.paints.empty()) {
+            // A palette colour by the race and the car (GUESS:
+            // the counter is the opponent's place in the race's list).
+            const int i = opponent++;
+            look.paint = defs.paints[size_t(((raceA + i) * 5 + raceB) % 30 % int(defs.paints.size()))];
+        }
+        looks.push_back(look);
+    }
+    return looks;
+}
+
+} // namespace game

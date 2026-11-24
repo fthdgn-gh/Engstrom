@@ -1,0 +1,146 @@
+#pragma once
+
+// Platform interface: a window, input devices and time. Implemented once per
+// target (platform/sdl3 now; a Vita backend later). Game code uses only this
+// file. See docs/port/architecture.md.
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace platform {
+
+// Viewer-level input gathered since the previous pollEvents() call: mouse
+// gestures and a few keys. Game input goes through Devices and the action
+// layer (src/input/).
+struct InputState {
+    bool quitRequested = false;
+    // Mouse movement in pixels while the left / right button is held.
+    float dragX = 0, dragY = 0;
+    float panX = 0, panY = 0;
+    float wheel = 0;  // positive = away from the user
+    // Keys pressed this frame (edge-triggered), for simple viewer controls.
+    bool keyNext = false, keyPrevious = false, keyReset = false, keyPaint = false;
+    bool keyScreenshot = false;  // F12 (not bound by the game's racing controls)
+    bool keyHud = false;         // H: show or hide the race HUD
+    bool keyCamera = false;      // C: the game's chase camera or the viewer's orbiting one
+};
+
+// Keys the game's controls files can name (the action layer maps their
+// DirectInput names, e.g. KEY_NEXT, onto these).
+enum class Key : uint8_t {
+    // clang-format off
+    A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
+    Num0, Num1, Num2, Num3, Num4, Num5, Num6, Num7, Num8, Num9,
+    F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,
+    Up, Down, Left, Right, Space, Return, Escape, Tab, Backspace,
+    Insert, Delete, Home, End, PageUp, PageDown,
+    LeftControl, RightControl, LeftShift, RightShift, LeftAlt, RightAlt,
+    Comma, Period, Minus, Equals,
+    Numpad0, Numpad1, Numpad2, Numpad3, Numpad4, Numpad5, Numpad6, Numpad7, Numpad8, Numpad9,
+    Count
+    // clang-format on
+};
+
+// A standard gamepad (Xbox layout; SDL maps PlayStation, Switch and other
+// pads onto it). Sticks -1..1 with +y up; triggers 0..1.
+enum class GamepadAxis : uint8_t { LeftX, LeftY, RightX, RightY, LeftTrigger, RightTrigger, Count };
+enum class GamepadButton : uint8_t {
+    South,
+    East,
+    West,
+    North,  // A, B, X, Y on an Xbox pad
+    Back,
+    Guide,
+    Start,
+    LeftStick,
+    RightStick,  // stick clicks
+    LeftShoulder,
+    RightShoulder,
+    DpadUp,
+    DpadDown,
+    DpadLeft,
+    DpadRight,
+    Count
+};
+
+struct Gamepad {
+    std::string name;
+    std::array<float, size_t(GamepadAxis::Count)> axes{};
+    std::array<bool, size_t(GamepadButton::Count)> buttons{};
+};
+
+// Any other game controller: wheels, pedals, flight sticks. Raw axes (-1..1)
+// and buttons in the device's own order.
+struct Joystick {
+    std::string name;
+    std::vector<float> axes;
+    std::vector<bool> buttons;
+};
+
+// The current state of every input device.
+struct Devices {
+    std::array<bool, size_t(Key::Count)> keys{};
+    std::vector<Gamepad> gamepads;
+    std::vector<Joystick> joysticks;
+};
+
+// Force feedback on a wheel, in the game's own vocabulary: effects play on
+// numbered channels (the game uses a few, e.g. channel 0 for the centring
+// spring) and are updated in place while they run. Forces are -1..1, positive
+// to the right. See docs/port/architecture.md, "Input".
+class ForceFeedback {
+public:
+    virtual ~ForceFeedback() = default;
+    virtual std::string deviceName() const = 0;
+    virtual void setGain(float gain) = 0;  // overall strength 0..1
+    // A steady push (the game: aligning torque, impacts).
+    virtual void constant(int channel, float force) = 0;
+    // A spring pulling towards `centre` with `strength` 0..1 (centring).
+    virtual void spring(int channel, float strength, float centre = 0.0f) = 0;
+    // A vibration of `magnitude` 0..1 with a period in milliseconds (road surface).
+    virtual void vibration(int channel, float magnitude, float periodMs) = 0;
+    virtual void stop(int channel) = 0;
+    virtual void stopAll() = 0;
+};
+
+class Window {
+public:
+    virtual ~Window() = default;
+
+    // Processes pending OS events, fills `input` and refreshes devices().
+    virtual void pollEvents(InputState& input) = 0;
+
+    // Device state as of the last pollEvents().
+    virtual const Devices& devices() const = 0;
+
+    // Rumbles gamepad `index` (as in devices().gamepads): low- and
+    // high-frequency motors 0..1, for `milliseconds`. Ignored when the pad
+    // has no motors.
+    virtual void rumble(size_t index, float low, float high, uint32_t milliseconds) = 0;
+
+    // The first force-feedback wheel or joystick, or nullptr if there is none.
+    virtual ForceFeedback* forceFeedback() = 0;
+
+    // A folder for the user's settings (e.g. their controls file), created on
+    // demand; ends with a path separator. Empty if the system offers none.
+    virtual std::string settingsFolder() const = 0;
+
+    // Seconds since the window was created.
+    virtual double timeSeconds() const = 0;
+
+    // Backend-specific handle for the graphics backend (SDL_Window* for sdl3).
+    virtual void* nativeHandle() const = 0;
+};
+
+// Creates the application window. Throws std::runtime_error on failure.
+std::unique_ptr<Window> createWindow(const std::string& title, int width, int height);
+
+// The user's settings folder (as Window::settingsFolder), usable before a
+// window exists.
+std::string settingsFolder();
+
+} // namespace platform

@@ -1,0 +1,316 @@
+#pragma once
+
+// One race: cars on a route's starting grid, a countdown, laps, positions
+// and the finish as the game counts them (game::RaceProgress). Every car runs
+// the game's physics (physics::Vehicle) at a fixed 60 Hz, against the track's
+// ground and walls and each other; the player's from their controls, the
+// others from the game's opponent driver (game::AiDriver).
+
+#include "assets/car/car_dynamics.h"
+#include "assets/track/route_spline.h"
+#include "game/ai/ai_driver.h"
+#include "game/audio/car_effects.h"
+#include "game/race/car_damage.h"
+#include "game/race/fitted_parts.h"
+#include "game/race/race_progress.h"
+#include "game/race/replay.h"
+#include "game/race/route_line.h"
+#include "game/race/show_off.h"
+#include "game/race/track_zones.h"
+#include "physics/collision_mesh.h"
+#include "physics/vehicle.h"
+
+#include <array>
+#include <cmath>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace game {
+
+class RaceSession {
+public:
+    static constexpr float kStep = 1.0f / 60.0f;
+    // The hold on the grid: the game sets 6 s when the track intro ends,
+    // turns to the race camera at 4 s and sounds 3, 2, 1 and go. The intro
+    // and its pre-start camera are not ported.
+    static constexpr float kCountdown = 6.0f;  // seconds
+    static constexpr int kCounts = 3;          // the airhorn at 3, 2 and 1 s left
+
+    enum class Phase { Countdown, Racing, Finished };
+
+    struct Car {
+        std::string name;  // car id
+        bool player = false;
+        std::unique_ptr<physics::Vehicle> vehicle;
+        RaceProgress race;       // laps, place and finish, as the game counts them
+        RouteProgress progress;  // where on the smoothed line (for the reset onto it)
+        AiDriver ai;
+        int lap = 0;  // laps completed
+        bool finished = false;
+        float finishTime = 0;  // seconds after the start
+        int place = 1;         // 1 = leading; kept from the finish on
+        bool horn = false;     // sounding its horn (the player's: setPlayerHorn)
+        // Split events for the HUD, each with a count that goes up when it
+        // happens (a frame may hold several steps): the split or lap delta
+        // (RaceProgress::splitDelta), and the player's gaps at a split to
+        // the car ahead and to the car behind, seconds.
+        int splits = 0, gapsAhead = 0, gapsBehind = 0;
+        float splitDelta = 0, gapAhead = 0, gapBehind = 0;
+        // The last lap it completed was the fastest of the race so far, by
+        // any car (the race's fastest lap).
+        bool lastLapFastest = false;
+        // Who drives it (the race feed's names): its crew (1..8; 0 the
+        // player's) and the driver's name.
+        int crew = 0;
+        std::string driverName;
+        FittedParts parts;       // its performance parts (for its sounds)
+        CarEffects effects;      // skids, scrapes, crashes (game::CarEffects)
+        CarDamage damage;        // dents and what fails (game::CarDamage)
+        float topTorqueRpm = 0;  // the torque curve's last point (Show Off's High Speed)
+        OffroadDrag offroad;     // sand and grass (game::OffroadDrag)
+        // The car whose slipstream this one is in (-1: none) and how far from
+        // its slipstream point, 0 (on it) .. 1 (447 cm).
+        int slipstreamOf = -1;
+        float slipstreamDistance = 0;
+        // Where the car was before the last step, for drawing between steps.
+        core::Mat4 lastPlacement = core::Mat4::identity();
+        std::array<float, 4> lastLift{}, lastSteer{};
+    };
+    // After an AI car is put back on its line, none is for this long (the
+    // race manager's shared cooldown).
+    static constexpr float kResetCooldown = 5.0f;  // seconds
+
+    // `laps` of the route's loop; on a route with a ROUTETYPE POINT2POINT
+    // finish, one run out to that finish whatever `laps` says, as the game
+    // does. `countdown`: seconds before the start (0 for none).
+    RaceSession(const assets::RouteSpline& route, const physics::CollisionMesh* ground, int laps,
+                float countdown = kCountdown);
+
+    // Adds a car on the next grid slot (pole first). Returns its index.
+    // Without `shapes` the car touches the world with its wheels only.
+    // `skill`: an AI driver's base skill (0..1); `named`: one of the game's
+    // named drivers (a crew's), not a generic one.
+    // `dynamics` carry its parts already (game::applyParts); `upgrades` and
+    // `parts` are the rest of them.
+    // The meshes car `car`'s damage bins its hits by (game::loadDamageShape);
+    // without, it takes none.
+    void setDamageShape(int car, const DamageShape& shape) { cars_[size_t(car)].damage.setShape(shape); }
+    int addCar(const std::string& name, const assets::CarDynamics& dynamics, bool player,
+               physics::VehicleShapes shapes = {}, float skill = AiDriver::kDefaultSkill, bool named = false,
+               const physics::VehicleUpgrades& upgrades = {}, const FittedParts& parts = {});
+
+    // The player's horn (DRIVER_HORN held); the AI's come from their drivers.
+    void setPlayerHorn(bool on) {
+        if (playerIndex() >= 0) cars_[size_t(playerIndex())].horn = on;
+    }
+
+    // Advances by `seconds`: the player's car takes `playerControls`.
+    void update(float seconds, const physics::VehicleControls& playerControls);
+
+    // Sets the seconds left before the start (before the first update):
+    // the game holds the start while the track intro plays, then sets 6 s,
+    // or 4 s when the intro is skipped.
+    void startCountdown(float seconds) {
+        clock_ = -seconds;
+        phase_ = seconds > 0.0f ? Phase::Countdown : Phase::Racing;
+    }
+    static constexpr float kSkippedIntro = 4.0f;
+
+    Phase phase() const { return phase_; }
+    float countdown() const { return std::max(0.0f, -clock_); }  // seconds to the start
+    // The count the game shows and sounds: 3, 2, 1 in the last 3 s, else 0.
+    const std::vector<assets::GridPoint>& grid() const { return grid_; }  // pole first
+    int countLeft() const {
+        const float left = countdown();
+        return left > 0.0f && left < float(kCounts) ? int(std::ceil(left)) : 0;
+    }
+    float raceTime() const { return std::max(0.0f, clock_); }
+    int laps() const { return laps_; }
+    // The race's lead changes as the HUD hears of them: a car
+    // that holds first place for 2 s is announced, with at least 2 s
+    // between announcements. The count goes up with each one.
+    int leadChanges() const { return leadChanges_; }
+    // The AI drives the player's car from the start (a viewer's test aid;
+    // the game hands it over only at the finish).
+    // A replay recorded on autopilot keeps it on.
+    void setAutopilot(bool on) { autopilot_ = on || (playing_ && playing_->autopilot); }
+    // How many cars have finished; the one that finished last, -1 if none.
+    int finishers() const { return finishers_; }
+    int lastFinisher() const;
+    // Names a car's driver and crew (see Car::crew).
+    void setDriver(int index, int crew, const std::string& name);
+    int leader() const { return leader_; }          // the car last announced, -1 if none
+    float raceDistance() const { return finish_; }  // cm, from the start line to the finish
+    const RouteLine& line() const { return line_; }
+    const ProgressLine& progressLine() const { return progressLines_[0]; }  // FAST: what distances count on
+    // The driving aids for the player's car: the curve arrow's bend type
+    // (0 none; game::CornerWarning) and the speed the line ahead allows (m/s).
+    int cornerWarning() const { return cornerWarning_.type(); }
+    float advisorySpeed() const { return advisorySpeed_; }
+
+    // A Sprint (drag) race, the game's mode 6: the AI steers round the car
+    // ahead there and does not back off.
+    void setSprint(bool sprint) { sprint_ = sprint; }
+    bool sprint() const { return sprint_; }
+    void setWet(bool wet) { wet_ = wet; }                  // the race's weather: wet sand drags less
+    void setExtremeNitro(bool on) { extremeNitro_ = on; }  // the arcade race's ExtremeNitro
+    // The race's AILevel (the arcade file's, in hundredths of skill).
+    void setAiLevel(float level) { aiLevel_ = level; }
+
+    // Show Off (game::ShowOff, the game's race type 4): `minutes` of play
+    // for the player's car alone; laps end nothing, time up ends the run.
+    void setShowOff(float minutes, float carMultiplier) {
+        showOffMinutes_ = minutes;
+        showOffMultiplier_ = carMultiplier;
+        // 9999 laps, as the game sets up a Show Off race: the lap count ends
+        // nothing (a point-to-point route keeps its one run).
+        if (!progressLines_[0].pointToPoint()) {
+            laps_ = 9999;
+            finish_ = progressLines_[0].lapLength() * float(laps_);
+        }
+    }
+    const ShowOff* showOff() const { return showOffMinutes_ > 0.0f ? &showOff_ : nullptr; }
+    // Its bonus-move zones: the markers' shapes, the moves they ask for.
+    struct ShowOffArea {
+        MarkerShape area;
+        ShowOff::Zone zone;
+        core::Vec3 position;  // the zone marker's (cm): where its crowd shouts from
+        int crowds = 0;       // its GROUP_CROWD_* markers: one shouting crowd each
+    };
+    const std::vector<ShowOffArea>& showOffAreas() const { return showOffAreas_; }
+    void setShowOffZones(std::vector<ShowOffArea> areas) {
+        std::vector<ShowOff::Zone> zones;
+        for (const ShowOffArea& a : areas) zones.push_back(a.zone);
+        showOff_.setZones(std::move(zones));
+        showOffAreas_ = std::move(areas);
+    }
+
+    // The challenge races (docs/formats/game-modes.md, "Challenges: TimedLap,
+    // PerfectLap, Speed"): TimedLap and PerfectLap fail once the
+    // lap time passes `target` seconds, PerfectLap also on a crash; Speed
+    // fails unless the car passes `target` mph within 10 s and then stays
+    // above it to the end of the lap.
+    enum class Challenge { None, TimedLap, PerfectLap, Speed };
+    void setChallenge(Challenge type, float target) {
+        challenge_ = type;
+        challengeTarget_ = target;
+    }
+    // The challenge from an arcade race's Type ("TimedLap"...; None for the rest).
+    static Challenge challengeOf(const std::string& raceType);
+    Challenge challenge() const { return challenge_; }
+    float challengeTarget() const { return challengeTarget_; }
+    // Why the player's car finished: 0 it completed the
+    // race, 2 out of time, 3 crashed, 4 dropped below the target speed, 5
+    // did not reach it in time.
+    enum FinishReason { Completed = 0, OutOfTime = 2, Crashed = 3, TooSlow = 4, SpeedNotReached = 5 };
+    int finishReason() const { return finishReason_; }
+    bool challengeFailed() const { return finishReason_ >= OutOfTime && finishReason_ <= SpeedNotReached; }
+    // Speed: whether the car has reached the target speed, and a
+    // count that goes up when it does (the HUD's "SPEED ACHIEVED").
+    bool speedReached() const { return speedReached_; }
+
+    int carCount() const { return int(cars_.size()); }
+    const Car& car(int i) const { return cars_[size_t(i)]; }
+
+    // Drawing between steps: the physics steps at a fixed 60 Hz, frames come
+    // at the display's pace, so a frame shows the cars `stepBlend` (0..1) of
+    // the way from where the last step started to where it ended. The
+    // physics and replays do not depend on it.
+    float stepBlend() const { return accumulator_ / kStep; }
+    core::Mat4 drawnPlacement(int i) const;
+    float drawnLift(int car, int wheel) const;
+    float drawnSteer(int car, int wheel) const;
+    physics::Vehicle& vehicle(int i) { return *cars_[size_t(i)].vehicle; }
+    int playerIndex() const;
+    // Car indices by place, first to last.
+    std::vector<int> order() const;
+    int position(int car) const { return cars_[size_t(car)].place; }  // 1 = leading
+
+    // Puts a car back on the racing line where it is, facing along it: at
+    // the first point from there with ground under it (up to 200 m on).
+    void recover(int car);
+    // The player's reset: done at the start of the next step, where a
+    // recording notes it and a replay repeats it.
+    void requestRecover() { recoverRequested_ = true; }
+
+    // Records the player's input of every step into `replay` (kept by the
+    // caller), or, with play(), takes it from `replay` instead of update()'s
+    // controls; past its end the car gets no input. Set before the first update.
+    void record(Replay* replay) { recording_ = replay; }
+    void play(const Replay* replay) {
+        playing_ = replay;
+        if (replay && replay->autopilot) autopilot_ = true;
+    }
+    // Whether the replay's input ran out at least `after` seconds ago.
+    bool replayEnded(float after = 0) const {
+        return playing_ && stepIndex_ >= playing_->steps.size() + size_t(after / kStep);
+    }
+    size_t steps() const { return stepIndex_; }
+
+    // How car `index` sees the others, in the game's order:
+    // the AI's traffic and the HUD's "behind you" triangles.
+    std::vector<AiDriver::Neighbour> neighbours(int index) const;
+
+private:
+    void step();
+    void slipstreams();  // every car's drag factor behind the others, for this step
+    void places();       // every racing car's place, after the step
+    void playerStep();   // the player's input for this step: live, recorded or replayed
+
+    RouteLine line_;
+    ProgressLine progressLines_[3];  // FAST, ATTACK, CENTRE, as the race code numbers them
+    std::vector<Bend> bends_;        // of FAST, for the curve arrow
+    // Each split's last stamp: the race time and the car
+    // (-1 none) that went through it, the player's car or a car ahead of it.
+    struct SplitStamp {
+        float time = 0;
+        int car = -1;
+    };
+    SplitStamp splitStamps_[RaceProgress::kSplits];
+    void stampSplit(int car);
+    void knock(Car& car, bool human);  // the damage of this step's knock
+    CornerWarning cornerWarning_;
+    float advisorySpeed_ = 500.0f;
+    bool sprint_ = false;
+    bool wet_ = false;
+    bool extremeNitro_ = false;
+    Challenge challenge_ = Challenge::None;
+    float showOffMinutes_ = 0, showOffMultiplier_ = 1;
+    ShowOff showOff_;
+    std::vector<ShowOffArea> showOffAreas_;
+    void showOffStep(Car& car, const physics::VehicleControls& c);
+    float challengeTarget_ = 0;
+    int finishReason_ = Completed;
+    bool speedReached_ = false;
+    void challengeStep(Car& car);          // a challenge's end rules, the player's car
+    void finishCar(Car& car, int reason);  // ends the car's race
+    float resetCooldown_ = 0;
+    float aiLevel_ = 0;
+    std::vector<assets::GridPoint> grid_;
+    const physics::CollisionMesh* ground_;
+    int laps_;
+    float finish_ = 0;  // race distance along the line, cm
+    int finishers_ = 0;
+    bool autopilot_ = false;
+    float fastestLap_ = 0;  // the race's fastest lap by any car, 0 if none
+    // The lead tracker: the car in first place being timed, how long it has
+    // still to hold it, whether it is being timed, the pause between
+    // announcements.
+    int leading_ = -1, leader_ = -1, leadChanges_ = 0;
+    float leadHold_ = 0, leadPause_ = 0;
+    bool leadTiming_ = false;
+    void trackLeader();
+    std::vector<Car> cars_;
+    Phase phase_ = Phase::Countdown;
+    float clock_;  // race time; negative during the countdown
+    float accumulator_ = 0;
+    physics::VehicleControls playerControls_;
+    bool recoverRequested_ = false;
+    bool launched_ = false;  // first gear went in at the start
+    Replay* recording_ = nullptr;
+    const Replay* playing_ = nullptr;
+    size_t stepIndex_ = 0;
+};
+
+} // namespace game

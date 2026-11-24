@@ -1,0 +1,1364 @@
+#include "scene/track/track_model.h"
+
+#include "assets/graphics/dds_texture.h"
+#include "assets/graphics/ddt_texture.h"
+#include "assets/track/atmosphere.h"
+#include "core/log.h"
+#include "core/text.h"
+#include "scene/environment.h"
+#include "scene/gpu_upload.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <iterator>
+#include <sstream>
+#include <stdexcept>
+
+namespace scene {
+
+namespace {
+
+// Material program ids used by tracks (docs/formats/material-programs.md).
+namespace program {
+constexpr uint32_t ConstantColour = 0x02;
+constexpr uint32_t StandardOpaque = 0x03;
+constexpr uint32_t Tarmac = 0x0b;
+constexpr uint32_t StandardAlphaBlend = 0x04;
+constexpr uint32_t StandardAlphaTest = 0x05;
+constexpr uint32_t SpecularOpaque = 0x06;
+constexpr uint32_t UnlitOpaque = 0x0e;
+constexpr uint32_t UnlitABlend = 0x0f;
+constexpr uint32_t UnlitSignScroll = 0x12;
+constexpr uint32_t UnlitSignAnim = 0x13;
+constexpr uint32_t ShinyOpaque = 0x18;
+constexpr uint32_t Chrome = 0x1a;
+constexpr uint32_t UnlitATest = 0x1d;
+constexpr uint32_t TreeStandard = 0x1e;
+constexpr uint32_t TreeSprite = 0x1f;
+constexpr uint32_t StandardFadeOut = 0x20;
+constexpr uint32_t AnimAlphaAdd = 0x21;
+constexpr uint32_t CrowdSprite = 0x23;
+constexpr uint32_t AmbientLit = 0x26;
+constexpr uint32_t ShinyUnlitOpaque = 0x27;
+constexpr uint32_t ShinyUnlitATest = 0x28;
+constexpr uint32_t Sky = 0x29;
+constexpr uint32_t BuildingOpaque = 0x2a;
+constexpr uint32_t Sea = 0x30;
+constexpr uint32_t Water = 0x2e;
+constexpr uint32_t CrowdSpriteAnim = 0x2f;
+} // namespace program
+
+// Property values are stored as 4 bytes: bool as 0/1, number and fraction
+// as float, colour as D3DCOLOR (B, G, R, A).
+bool boolProperty(const assets::TrackMaterial& m, size_t slot, bool fallback = false) {
+    if (slot >= m.properties.size() || m.properties[slot].size() != 4) return fallback;
+    uint32_t v;
+    std::memcpy(&v, m.properties[slot].data(), 4);
+    return v != 0;
+}
+
+float floatProperty(const assets::TrackMaterial& m, size_t slot, float fallback = 0.0f) {
+    if (slot >= m.properties.size() || m.properties[slot].size() != 4) return fallback;
+    float v;
+    std::memcpy(&v, m.properties[slot].data(), 4);
+    return v;
+}
+
+void colourProperty(const assets::TrackMaterial& m, size_t slot, float out[4]) {
+    if (slot >= m.properties.size() || m.properties[slot].size() != 4) return;
+    const uint8_t* c = m.properties[slot].data();
+    out[0] = c[2] / 255.0f;
+    out[1] = c[1] / 255.0f;
+    out[2] = c[0] / 255.0f;
+    out[3] = c[3] / 255.0f;
+}
+
+// Objects larger than this (cm) are scenery: left out of the framing bounds.
+constexpr float kMaxFramedRadius = 10000.0f;
+
+// A pooled texture: the directory holds the .ddt header, the pool the level
+// data. Returns 0 if it is out of range or unreadable.
+gfx::TextureId uploadPooled(gfx::Device& device, const assets::TrackTexture& t, const std::vector<uint8_t>& pool,
+                            const std::string& label, gfx::Sampler* sampler) {
+    if (size_t(t.offset) + t.size > pool.size()) return 0;
+    std::vector<uint8_t> ddt(t.header.begin(), t.header.end());
+    ddt.insert(ddt.end(), pool.begin() + t.offset, pool.begin() + t.offset + t.size);
+    try {
+        const assets::DdtTexture parsed = assets::parseDdt(ddt, label);
+        if (sampler) *sampler = samplerFor(parsed);
+        return uploadTexture(device, parsed);
+    } catch (const std::exception& e) {
+        core::logWarning(e.what());
+        return 0;
+    }
+}
+
+// Unlit Sign Anim and Anim Alpha-Add: X-Cells, Y-Cells, FPS, Playlist (the
+// cells to show, 1-based, separated by spaces).
+template <typename Material>
+void cellAnimation(const assets::TrackMaterial& m, Material& out) {
+    out.cells[0] = int(floatProperty(m, 0, 1.0f));
+    out.cells[1] = int(floatProperty(m, 1, 1.0f));
+    out.cellsPerSecond = floatProperty(m, 2, 0.0f);
+    if (m.properties.size() > 3) {
+        const std::vector<uint8_t>& text = m.properties[3];
+        std::istringstream in(std::string(text.begin(), std::find(text.begin(), text.end(), uint8_t(0))));
+        for (int cell; in >> cell;) {
+            if (cell > 0) out.playlist.push_back(cell - 1);
+        }
+    }
+}
+
+template <typename Material>
+bool animates(const Material& m) {
+    return m.uvTile[0] != 1.0f || m.uvTile[1] != 1.0f || m.uvScroll[0] != 0.0f || m.uvScroll[1] != 0.0f ||
+           m.cells[0] > 0 || (m.crowd && m.crowd->animated);
+}
+
+// Room around an object's bounding sphere before the view culls it: trees
+// sway and their sprites reach out past it.
+constexpr float kCullMargin = 200.0f;  // cm
+
+// The longest of a placement's axes: how much it scales a radius.
+float largestScale(const core::Mat4& m) {
+    float largest = 0.0f;
+    for (int col = 0; col < 3; ++col) {
+        const float x = m.m[col], y = m.m[4 + col], z = m.m[8 + col];
+        largest = std::max(largest, std::sqrt(x * x + y * y + z * z));
+    }
+    return largest;
+}
+
+bool isLate(gfx::BlendMode m) {
+    return m == gfx::BlendMode::AlphaBlend || m == gfx::BlendMode::Additive;
+}
+
+} // namespace
+
+std::vector<std::string> listTracks(const std::string& installDir) {
+    namespace fs = std::filesystem;
+    std::vector<std::string> tracks;
+    const auto folder = core::GameFiles(installDir).findLoose("tracks");
+    if (!folder) return tracks;
+    for (const auto& entry : fs::directory_iterator(*folder)) {
+        if (core::toLower(entry.path().extension().string()) == ".dat") tracks.push_back(entry.path().stem().string());
+    }
+    std::sort(tracks.begin(), tracks.end());
+    return tracks;
+}
+
+TrackModel::TrackModel(gfx::Device& device, const std::string& installDir, const std::string& track, size_t route,
+                       const std::string& timeOfDay, bool wet, const std::string& atmosphere)
+    : device_(device), files_(installDir), track_(track), folder_("tracks/" + track + "/") {
+    files_.mount("tracks/" + track + ".dat");
+    const std::string lower = core::toLower(track);
+    auto tdf = files_.read(lower + ".tdf");
+    if (!tdf) throw std::runtime_error("tracks/" + track + ".dat has no " + lower + ".tdf");
+    definition_ = assets::parseTdf(*tdf, lower + ".tdf");
+    if (route >= definition_.routes.size()) {
+        throw std::runtime_error(track + " has " + std::to_string(definition_.routes.size()) + " routes, not " +
+                                 std::to_string(route + 1));
+    }
+    const assets::TrackRoute& r = definition_.routes[route];
+    world_ = r.world.substr(0, r.world.rfind('.'));
+
+    // Route files are named after the world: <track>_<world without .wld>.
+    const std::string world = core::toLower(r.world);
+    const std::string base = lower + "_" + world.substr(0, world.rfind('.'));
+    routeBase_ = base;
+    auto d8w = files_.read(base + ".d8w");
+    auto d8m = files_.read(base + ".d8m");
+    if (!d8w || !d8m) throw std::runtime_error(track + ": route files missing for " + r.world);
+    textureDirectory_ = assets::parseTrackTextures(*d8w, base + ".d8w");
+    trackMaterials_ = assets::parseTrackMaterials(*d8m, base + ".d8m");
+    if (auto pool = files_.readLoose(folder_ + lower + ".d8t")) {
+        texturePool_ = std::move(*pool);
+    } else {
+        core::logWarning(track + ": texture pool " + lower + ".d8t not found; drawing untextured");
+    }
+
+    // The weather/time state as the game encodes it: 1 dry day, 2 wet day,
+    // 4 dry night, 8 wet night.
+    const bool night = timeOfDay == "night";
+    night_ = night;
+    const uint32_t state = wet ? (night ? 8u : 2u) : (night ? 4u : 1u);
+    wet_ = wet;
+    // The static environment (`Envmap` of the atmosphere,
+    // set by no shipped file: arcade_env), which BuildingOpaque reflects by
+    // day; the game binds it only on wet routes (before the puddles' pass).
+    if (wet) staticEnvironment_ = loadEnvironmentMap(device, installDir, "arcade_env");
+    {
+        static const char* const kTimes[] = {"morn", "noon", "eve", "night"};
+        const auto time = std::find(std::begin(kTimes), std::end(kTimes), timeOfDay);
+        const std::string name = core::toLower(track) + "_" +
+                                 std::to_string(time == std::end(kTimes) ? 1 : time - std::begin(kTimes)) + ".sqh";
+        if (auto data = files_.read(name)) {
+            try {
+                lightMap_.emplace(*data, name);
+            } catch (const std::exception& e) {
+                core::logWarning(e.what());
+            }
+        }
+    }
+    if (wet) {
+        const std::string name = core::toLower(track) + "_0.pqh";
+        if (auto data = files_.read(name)) {
+            try {
+                puddles_.emplace(*data, name);
+            } catch (const std::exception& e) {
+                core::logWarning(e.what());
+            }
+        }
+    }
+
+    // Atmosphere: <track>_<time>_<dry|wet>.atm. Its ShadowSet (0-3) overrides
+    // the time of day's shadow maps; overcast (wet) skies use set 3.
+    static const char* const kShadowSets[] = {"shad_morn", "shad_noon", "shad_eve", "shad_night"};
+    std::string shadowSet = "shad_" + timeOfDay;
+    // The weather preset may name another file (a mod's: <track>_<time>_<name>.atm).
+    const std::string atmName =
+        lower + "_" + timeOfDay + "_" + (atmosphere.empty() ? std::string(wet ? "wet" : "dry") : atmosphere) + ".atm";
+    if (auto text = files_.read(atmName)) {
+        atmosphereText_.assign(text->begin(), text->end());
+        const assets::AtmosphereFile atm(atmosphereText_);
+        loadAtmosphere(atm);
+        const int set = int(atm.number("ShadowSet", -1.0f));
+        if (set >= 0 && set < 4) shadowSet = kShadowSets[set];
+    } else {
+        core::logWarning(track + ": no atmosphere " + atmName);
+    }
+
+    // Read every layer the route lists, also those this state skips: the
+    // shadow tables count instances through all of them.
+    std::vector<Layer> layers;
+    size_t instanceCount = 0;
+    for (const assets::TrackFileEntry& e : r.files) {
+        const std::string name = core::toLower(e.name);
+        if (name.size() < 4 || name.substr(name.size() - 4) != ".lyr") continue;  // .dlh: lights, not yet
+        Layer layer;
+        layer.name = e.name.substr(0, e.name.size() - 4);
+        // The game loads every layer but keeps an object's main-view
+        // distance range only when the state is not in `conditions`
+        // (docs/formats/track.md, "`.d8g`: geometry layers").
+        layer.drawn = (e.conditions & state) == 0;
+        // The third pair stays only when the state is in `mask2`: the wet
+        // states, for the puddles.
+        layer.reflected = (e.mask2 & state) != 0;
+        layer.firstInstance = instanceCount;
+        const std::string fileName = track_ + "_" + layer.name + ".d8g";
+        if (auto data = files_.readLoose(folder_ + fileName)) {
+            try {
+                layer.objects = assets::parseD8g(*data, fileName);
+            } catch (const std::exception& ex) {
+                core::logWarning(ex.what());
+            }
+        } else {
+            core::logWarning("layer not found: " + fileName);
+        }
+        for (const assets::LayerObject& o : layer.objects) instanceCount += o.instances.size();
+        layers.push_back(std::move(layer));
+    }
+
+    // Shadow maps for the time of day: the route's table, the track's .shd
+    // directory and the _shadowMaps.txb pool. Without them, nothing is shadowed.
+    std::vector<int32_t> shadows;
+    try {
+        for (assets::ShadowSet& set : assets::parseShadowSets(*d8w, instanceCount, base + ".d8w")) {
+            if (core::toLower(set.name) == shadowSet) shadows = std::move(set.shadowMaps);
+        }
+        auto shd = files_.read(lower + "_" + shadowSet + ".shd");
+        auto pool = files_.readLoose(folder_ + lower + "_shadowMaps.txb");
+        if (shd && pool) {
+            shadowDirectory_ = assets::parseTrackTextures(*shd, lower + "_" + shadowSet + ".shd");
+            shadowPool_ = std::move(*pool);
+        }
+    } catch (const std::exception& ex) {
+        core::logWarning(ex.what());
+    }
+    if (shadows.empty() || shadowDirectory_.empty()) core::logWarning(track + ": no shadow maps " + shadowSet);
+
+    for (const Layer& layer : layers) {
+        if (layer.drawn) addLayer(layer, shadows);
+    }
+    reflectionDistance_ = std::sqrt(reflectionDistance_);  // added up squared
+
+    // Node hierarchies (.dlh) load under the same test.
+    for (const assets::TrackFileEntry& e : r.files) {
+        const std::string name = core::toLower(e.name);
+        if (name.size() < 4 || name.substr(name.size() - 4) != ".dlh" || (e.conditions & state) != 0) continue;
+        addNodes(track_ + "_" + e.name, timeOfDay);
+    }
+
+    // Opaque draws first, blended ones last; the moving objects' draw-call
+    // indices follow the new order.
+    std::vector<size_t> order(drawCalls_.size());
+    for (size_t i = 0; i < order.size(); ++i) order[i] = i;
+    std::stable_sort(order.begin(), order.end(), [this](size_t a, size_t b) {
+        return !isLate(drawCalls_[a].call.blend) && isLate(drawCalls_[b].call.blend);
+    });
+    std::vector<TrackDraw> sorted;
+    sorted.reserve(drawCalls_.size());
+    std::vector<size_t> moved(drawCalls_.size());
+    for (size_t k = 0; k < order.size(); ++k) {
+        moved[order[k]] = k;
+        sorted.push_back(std::move(drawCalls_[order[k]]));
+    }
+    drawCalls_ = std::move(sorted);
+    for (Moving& m : moving_) {
+        for (Rider& rider : m.riders) {
+            for (MovingDraw& d : rider.draws) d.index = moved[d.index];
+        }
+    }
+    for (Spinner& sp : spinners_) {
+        for (SpinDraw& d : sp.draws) d.index = moved[d.index];
+    }
+
+    if (auto spl = files_.read(base + ".spl")) {
+        route_ = assets::parseRouteSpline(std::string(spl->begin(), spl->end()));
+    } else {
+        core::logWarning(track + ": no route spline " + base + ".spl");
+    }
+    core::logInfo("track " + track + " route " + r.world + ": " + std::to_string(drawCalls_.size()) + " draw calls, " +
+                  std::to_string(meshes_.size()) + " meshes, " + std::to_string(textures_.size()) + " textures, " +
+                  std::to_string(placedEffects_.size()) + " placed effects, " + std::to_string(lightFlares_.size()) +
+                  " light flares, " + std::to_string(moving_.size()) + " moving paths, " +
+                  std::to_string(spinners_.size()) + " spinning nodes");
+}
+
+TrackModel::~TrackModel() {
+    for (gfx::MeshId mesh : meshes_) device_.destroyMesh(mesh);
+    for (auto& [index, tex] : textures_) {
+        if (tex.first) device_.destroyTexture(tex.first);
+    }
+    for (auto& [index, tex] : shadowMaps_) {
+        if (tex) device_.destroyTexture(tex);
+    }
+    for (auto& [name, tex] : effectsTextures_) {
+        if (tex) device_.destroyTexture(tex);
+    }
+    if (staticEnvironment_) device_.destroyTexture(staticEnvironment_);
+}
+
+gfx::TextureId TrackModel::effectsTexture(const std::string& name) {
+    auto it = effectsTextures_.find(name);
+    if (it != effectsTextures_.end()) return it->second;
+    gfx::TextureId& id = effectsTextures_[name];
+    try {
+        files_.mount("effects.dat");
+        auto data = files_.read(name);
+        if (!data) {
+            core::logWarning("effects.dat has no " + name);
+            return 0;
+        }
+        const assets::DdsTexture t = assets::parseDds(*data, name);
+        const bool block = t.format == assets::DdtFormat::Dxt1 || t.format == assets::DdtFormat::Dxt3 ||
+                           t.format == assets::DdtFormat::Dxt5;
+        const bool argb = t.format == assets::DdtFormat::A8R8G8B8 || t.format == assets::DdtFormat::X8R8G8B8;
+        if (t.faces.size() != 1 || (!block && !argb)) {
+            core::logWarning(name + ": not a DXT1/3/5 or 32-bit 2D texture");
+            return 0;
+        }
+        if (argb) {
+            // B, G, R, A bytes to R, G, B, A (the procedural textures).
+            std::vector<std::vector<uint8_t>> rgba;
+            std::vector<gfx::TextureLevel> levels;
+            for (const assets::DdtLevel& l : t.faces[0]) {
+                std::vector<uint8_t> px(l.data.begin(), l.data.end());
+                for (size_t k = 0; k + 3 < px.size(); k += 4) {
+                    std::swap(px[k], px[k + 2]);
+                    if (t.format == assets::DdtFormat::X8R8G8B8) px[k + 3] = 255;
+                }
+                rgba.push_back(std::move(px));
+                levels.push_back({l.width, l.height, rgba.back().data(), rgba.back().size()});
+            }
+            id = device_.createTexture(gfx::TextureFormat::RGBA8, levels);
+            return id;
+        }
+        std::vector<gfx::TextureLevel> levels;
+        for (const assets::DdtLevel& l : t.faces[0])
+            levels.push_back({l.width, l.height, l.data.data(), l.data.size()});
+        id = device_.createTexture(t.format == assets::DdtFormat::Dxt1   ? gfx::TextureFormat::BC1
+                                   : t.format == assets::DdtFormat::Dxt3 ? gfx::TextureFormat::BC2
+                                                                         : gfx::TextureFormat::BC3,
+                                   levels);
+    } catch (const std::exception& e) {
+        core::logWarning(e.what());
+    }
+    return id;
+}
+
+std::optional<std::vector<uint8_t>> TrackModel::readRouteFile(const std::string& extension) {
+    return files_.read(routeBase_ + extension);
+}
+
+void TrackModel::drawSkyDome(gfx::Device& device, const core::Vec3& centre) const {
+    // Round the eye, lowered by SkyHeightManual (the mirror's flipped dome
+    // sits 50 above the eye instead).
+    core::Mat4 m = core::Mat4::translation({centre.x, centre.y - skyHeight_, centre.z});
+    m.m[0] = m.m[5] = m.m[10] = kSkyScale;
+    drawSkyDome(device, m);
+}
+
+void TrackModel::drawSkyDome(gfx::Device& device, const core::Mat4& model) const {
+    if (!skyDome_) return;
+    gfx::DrawCall sky;
+    sky.mesh = skyDome_;
+    sky.indexCount = skyDomeIndices_;
+    sky.shading = gfx::Shading::Prelit;
+    sky.blend = gfx::BlendMode::Sky;  // opaque, no depth writes; its alpha is SkyLuminosity
+    sky.fog = false;
+    sky.doubleSided = true;
+    sky.model = model;
+    device.draw(sky);
+}
+
+void TrackModel::draw(gfx::Device& device) const {
+    // The sky dome first, round the camera: vertex colours, no fog, no
+    // depth writes (Material_Sky). Its size in the game (the shader's scale)
+    // is not decoded; any size inside the far plane looks the same.
+    drawSkyDome(device, camera_);
+    for (const TrackDraw& d : drawCalls_) {
+        if (!d.mainView || !frustum_.mayShow(d.centre, d.viewRadius)) continue;
+        if (culling_ && d.farSq >= 0.0f) {
+            // To the bounding sphere's centre, as the game measures (times
+            // the camera's LOD factor, taken as 1).
+            const core::Vec3 v = d.centre - camera_;
+            const float sq = core::dot(v, v);
+            if (sq < d.nearSq || sq > d.farSq) continue;
+        }
+        device.draw(d.call);
+    }
+}
+
+void TrackModel::drawEnvironment(gfx::Device& device, const core::Vec3& centre, const CubeFace& face) const {
+    drawSkyDome(device, centre);  // reflected too (GUESS: the game's environment pass draws its sky object)
+    for (const TrackDraw& d : drawCalls_) {
+        if (d.environmentFarSq < 0.0f) {
+            device.draw(d.call);
+            continue;
+        }
+        const core::Vec3 v = d.centre - centre;
+        const float distance = std::max(0.0f, std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z) - d.radius);
+        if (distance * distance <= d.environmentFarSq && face.mayShow(v, d.viewRadius)) device.draw(d.call);
+    }
+    // The sun's reflection (docs/formats/effects.md, "The sun").
+    if (sun_) sun_->drawReflection(device, centre);
+}
+
+void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadowMaps) {
+    size_t skipped = 0;
+    size_t instance = layer.firstInstance;
+    // The puddles' far plane (squared until the route is loaded): the
+    // layer's farthest third pair, but no farther than sqrt(5000) x its
+    // largest radius.
+    if (layer.reflected) {
+        float far = 0.0f, radius = 0.0f;
+        for (const assets::LayerObject& o : layer.objects) {
+            far = std::max(far, o.ranges[5]);
+            radius = std::max(radius, o.sphere[4]);
+        }
+        reflectionDistance_ = std::max(reflectionDistance_, std::min(far, 5000.0f * radius * radius));
+    }
+    for (const assets::LayerObject& o : layer.objects) {
+        const size_t firstInstance = instance;
+        instance += o.instances.size();
+        if (o.instances.empty()) continue;
+        const Material& m = material(o.material);
+        if (m.hidden) {
+            ++skipped;
+            continue;
+        }
+        // Unindexed objects (section kind 3) are all Constant Colour wires:
+        // line strips, drawn here as line lists.
+        std::vector<uint16_t> indices;
+        if (o.indexed) {
+            indices = assets::triangleList(o.indices.data(), uint32_t(o.indices.size()), o.primitive);
+        } else {
+            for (uint32_t v = 0; v + 1 < o.vertexCount; ++v)
+                indices.insert(indices.end(), {uint16_t(v), uint16_t(v + 1)});
+        }
+        if (indices.empty()) continue;
+        const gfx::MeshId mesh =
+            device_.createMesh(convertVertices(o.elements, o.stride, o.vertexCount, o.vertices.data()), indices);
+        meshes_.push_back(mesh);
+
+        for (size_t i = 0; i < o.instances.size(); ++i) {
+            const auto& placement = o.instances[i];
+            gfx::DrawCall call;
+            call.mesh = mesh;
+            call.indexCount = uint32_t(indices.size());
+            call.lines = !o.indexed;
+            call.texture = m.texture;
+            if (m.secondTexture) {
+                call.secondTexture = m.secondTexture;
+                call.secondSampler = gfx::Sampler{};  // tiled: wrap
+                std::memcpy(call.secondUvScale, m.secondUvScale, sizeof call.secondUvScale);
+            }
+            call.detailTexture = m.detailTexture;
+            call.water = m.water;
+            if ((m.shading == gfx::Shading::Textured || m.shading == gfx::Shading::Tarmac ||
+                 m.shading == gfx::Shading::TarmacNight) &&
+                firstInstance + i < shadowMaps.size()) {
+                call.secondTexture = shadowMap(shadowMaps[firstInstance + i]);
+            }
+            call.sampler = m.sampler;
+            call.blend = m.blend;
+            call.shading = m.shading;
+            call.alpha = m.alpha;
+            call.environment = m.environment;
+            call.roadShine = m.roadShine;
+            call.doubleSided = m.doubleSided;
+            call.model = core::Mat4::fromArray(placement.data());
+            setUpTree(call, m);
+            std::memcpy(call.tint, m.tint, sizeof call.tint);
+            call.depthBias = m.depthBias;
+            call.fog = m.fog;
+            const float radius = o.sphere[4];
+            const core::Vec3 c = call.model.transformPoint({o.sphere[0], o.sphere[1], o.sphere[2]});
+            // An object with no first (main view) distance pair is reflection
+            // geometry: drawn only into the environment map. Only the *_reflect
+            // layers have such objects (sky_reflect on every track, and
+            // DAC_Tun_reflect, which lies on Downtown's tunnel walls and
+            // z-fought with them).
+            const bool mainView = o.ranges[1] > 0.0f;
+            drawCalls_.push_back({call, c, radius, o.ranges[3], animates(m) ? &m : nullptr, mainView, o.ranges[0],
+                                  o.ranges[1], m.wind && m.wind->moves() ? &m : nullptr,
+                                  layer.reflected ? o.ranges[4] : 0.0f, layer.reflected ? o.ranges[5] : 0.0f,
+                                  radius * largestScale(call.model) + kCullMargin});
+
+            if (!mainView || radius > kMaxFramedRadius) continue;
+            boundsMin_ = {std::min(boundsMin_.x, c.x - radius), std::min(boundsMin_.y, c.y - radius),
+                          std::min(boundsMin_.z, c.z - radius)};
+            boundsMax_ = {std::max(boundsMax_.x, c.x + radius), std::max(boundsMax_.y, c.y + radius),
+                          std::max(boundsMax_.z, c.z + radius)};
+        }
+    }
+    if (skipped) core::logInfo(layer.name + ": " + std::to_string(skipped) + " objects with unused materials");
+}
+
+void TrackModel::setUpTree(gfx::DrawCall& call, const Material& m) {
+    if (m.crowd) call.crowd = *m.crowd;
+    if (!m.wind) return;
+    // The object's weights (C_VSC_RANDOM) pick its light; the sway follows
+    // in update().
+    const std::array<float, 4> w = treeWeights(call.model.transformPoint({0, 0, 0}));
+    std::copy(w.begin(), w.end(), call.tree.weights);
+    call.tree.sprite = m.sprite;
+    m.wind->light(call.tree.weights, call.tree.diffuse, call.tree.ambient);
+}
+
+void TrackModel::setCloudShadows(gfx::FrameParams& frame) const {
+    // cCloudProject, as the game sets it: two axes at right angles to the sun's
+    // direction L (LightDirection1): X = normalize((L x (1,0,0)) x L), Y =
+    // normalize(L x X); u = world . X s + t 0.015, v = world . Y s. In a
+    // race (the renderer drawn with mode 1, GUESS) s = 1/20000 and t is the
+    // clock: a 200 m texture drifting 3 m/s. Mode 0 (s = 1/300000, t x 2.25)
+    // and 2 (no drift) are the other screens'.
+    constexpr float kScale = 5.0e-5f;  // 0x3851b717
+    constexpr float kDrift = 0.015f;
+    const core::Vec3 l = atmosphere_.lights[0].direction;
+    const core::Vec3 a = core::cross(l, {1, 0, 0});
+    const core::Vec3 x = core::normalize(core::cross(a, l));
+    const core::Vec3 y = core::normalize(core::cross(l, x));
+    frame.cloudTexture = cloudShadows_;
+    frame.cloudU[0] = x.x * kScale, frame.cloudU[1] = x.y * kScale, frame.cloudU[2] = x.z * kScale;
+    frame.cloudU[3] = float(time_) * kDrift;
+    frame.cloudV[0] = y.x * kScale, frame.cloudV[1] = y.y * kScale, frame.cloudV[2] = y.z * kScale;
+    frame.cloudV[3] = 0.0f;
+}
+
+void TrackModel::update(double seconds) {
+    time_ = seconds;
+    for (TrackDraw& d : drawCalls_) {
+        if (d.tree) d.tree->wind->sway(seconds, d.call.tree.sway);
+    }
+    for (TrackDraw& d : drawCalls_) {
+        const Material* m = d.animation;
+        if (!m) continue;
+        gfx::DrawCall& call = d.call;
+        if (m->crowd) {
+            call.crowd.time = float(seconds);  // the cheering crowds' clock
+            continue;
+        }
+        call.uvScale[0] = m->uvTile[0];
+        call.uvScale[1] = m->uvTile[1];
+        call.uvOffset[0] = float(std::fmod(seconds * m->uvScroll[0], 1.0));
+        call.uvOffset[1] = float(std::fmod(seconds * m->uvScroll[1], 1.0));
+        if (m->cells[0] > 0 && m->cells[1] > 0) {
+            const int count = m->cells[0] * m->cells[1];
+            int cell = m->cell;
+            if (m->cellsPerSecond > 0.0f) {
+                const long step = long(seconds * m->cellsPerSecond);
+                cell = m->playlist.empty() ? int(step % count) : m->playlist[size_t(step % long(m->playlist.size()))];
+            }
+            cell = std::clamp(cell, 0, count - 1);
+            call.uvScale[0] = 1.0f / float(m->cells[0]);
+            call.uvScale[1] = 1.0f / float(m->cells[1]);
+            call.uvOffset[0] = float(cell % m->cells[0]) * call.uvScale[0];
+            call.uvOffset[1] = float(cell / m->cells[0]) * call.uvScale[1];
+        }
+    }
+}
+
+void TrackModel::loadAtmosphere(const assets::AtmosphereFile& atm) {
+    hasAtmosphere_ = true;
+    gfx::Atmosphere& a = atmosphere_;
+    // The game uploads light colours as value / 511, which the shaders
+    // double: 255 is full intensity; the ambient likewise (c25, seen
+    // at run time).
+    constexpr float kLightScale = 255.0f / 511.0f;
+    atm.colour("AmbientColour", a.ambient);
+    for (float& c : a.ambient) c *= kLightScale;
+    for (int i = 0; i < 3; ++i) {
+        const std::string n = std::to_string(i + 1);
+        atm.colour("LightColour" + n, a.lights[i].colour);
+        for (float& c : a.lights[i].colour) c *= kLightScale;
+        // "elevation azimuth" in degrees, turned into the direction the light
+        // travels as the game does:
+        // (cos e * sin a, -sin e, cos e * cos a).
+        float elevation = 90.0f, azimuth = 0.0f;
+        atm.angles("LightDirection" + n, elevation, azimuth);
+        const float e = elevation * 0.017452778f, z = azimuth * 0.017452778f;
+        a.lights[i].direction = {std::cos(e) * std::sin(z), -std::sin(e), std::cos(e) * std::cos(z)};
+    }
+    // What the track's shaders get (seen at run time; docs/formats/track.md,
+    // "`.atm`: atmosphere"): the three colours sorted by r + g + b, brightest
+    // first, written to c26, c27, c28; then c27 is overwritten by light 1's
+    // direction and c29, c31 take directions 2 and 3. So light 1's direction
+    // carries the brightest colour, light 2's the dimmest, the middle one is
+    // lost, and light 3 has none (nothing writes c30). With the files' dark
+    // third lights that darkens surfaces facing light 2 by day; at night
+    // (light 1 -100, light 3 +70) it lights from above where the files'
+    // order would darken.
+    {
+        std::array<std::array<float, 3>, 3> c{};
+        for (int i = 0; i < 3; ++i) std::copy(a.lights[i].colour, a.lights[i].colour + 3, c[size_t(i)].begin());
+        auto sum = [](const std::array<float, 3>& v) { return v[0] + v[1] + v[2]; };
+        std::stable_sort(c.begin(), c.end(), [&](const auto& x, const auto& y) { return sum(x) > sum(y); });
+        std::copy(c[0].begin(), c[0].end(), a.lights[0].colour);
+        std::copy(c[2].begin(), c[2].end(), a.lights[1].colour);
+        std::fill(a.lights[2].colour, a.lights[2].colour + 3, 0.0f);
+    }
+    // The rain's colour, the colour the game gives its effects, from the
+    // atmosphere's values in 0..255. The game rounds it to a byte
+    // without clamping; clamped here.
+    {
+        float ambient[3], light[3];
+        atm.colour("AmbientColour", ambient);
+        atm.colour("LightColour1", light);
+        const float height = -a.lights[0].direction.y;
+        const bool night = atm.has("Night");
+        for (int c = 0; c < 3; ++c) {
+            // The effects' colour from (ambient, sun x height) by day and
+            // (ambient / 2, ambient) at night: lit = 0.6 (a + b), shade = 0.6 a.
+            const float v = night ? 0.6f * 1.5f * ambient[c] : 0.6f * (ambient[c] + light[c] * height);
+            rainColour_[c] = uint8_t(std::clamp(std::lround(v * 255.0f), 0L, 255L));
+            effectLit_[c] = v * 255.0f;
+            effectShade_[c] = (night ? 0.3f : 0.6f) * ambient[c] * 255.0f;
+        }
+    }
+    // Fog: from FogNear to FogFar (cm) the amount rises from
+    // FogMin to FogMax (both / 255). The game also has a back fog colour.
+    atm.colour("FogColourFront", a.fogColour);
+    a.fogNear = atm.number("FogNear");
+    a.fogFar = atm.number("FogFar");
+    a.fogNearAmount = atm.number("FogMin") / 255.0f;
+    a.fogFarAmount = atm.number("FogMax") / 255.0f;
+    // The sky behind the clouds: the clear colour where nothing else is
+    // drawn (below the dome's rim), and the dome itself (buildSkyDome).
+    if (atm.has("SkyColourFront")) {
+        atm.colour("SkyColourFront", skyColour_);
+    } else {
+        atm.colour("ZenithColour", skyColour_);
+    }
+    // The fog's colour towards the sun and away from it,
+    // blended by the camera's heading (setupFrame); the sky's turn.
+    atm.colour("FogColourFront", fogFront_);
+    if (atm.has("FogColourBack")) {
+        atm.colour("FogColourBack", fogBack_);
+    } else {
+        std::memcpy(fogBack_, fogFront_, sizeof fogBack_);
+    }
+    skyAngle_ = atm.number("SkyAngle") * 0.017453292f;
+    cloudShadows_ = effectsTexture("cloudcast.dds");
+    skyHeight_ = atm.number("SkyHeightManual", 500.0f);        // the default; 150 in some files
+    nightRoadShine_ = atm.number("NightRoadShininess", 0.0f);  // night files only (0.04-0.15)
+    buildSkyDome(atm);
+    sun_ = std::make_unique<Sun>(device_, files_, atm, atmosphere_.lights[0].direction);
+}
+
+void TrackModel::drawSun(gfx::Device& device) const {
+    if (sun_) sun_->drawFlare(device, camera_, cameraRight_, cameraUp_);
+}
+
+void TrackModel::buildSkyDome(const assets::AtmosphereFile& atm) {
+    // The sky dome, as the game builds it: 9 rings from the horizon
+    // (100 below the eye) to the top, 33 points round each, radius 5000;
+    // round the dome the colours go from the front (towards SkyAngle + pi)
+    // to the back and front again, t = 1 - |2a - 1|; up it they go from the
+    // horizon colour to the sky colour at e = 1/2 and the zenith at e = 1,
+    // e = 1 - (1 - i/8)^SkyHeightFactor on ring i. Without SkyColourFront the
+    // sky colours are halfway between the horizon's and the zenith
+
+    float hf[3], hb[3], sf[3], sb[3], zenith[3];
+    atm.colour("HorizonColourFront", hf);
+    atm.colour("HorizonColourBack", hb);
+    atm.colour("ZenithColour", zenith);
+    atm.colour("SkyColourFront", sf);
+    atm.colour("SkyColourBack", sb);
+    for (int c = 0; c < 3; ++c) {
+        if (!atm.has("SkyColourFront")) sf[c] = 0.5f * (hf[c] + zenith[c]);
+        if (!atm.has("SkyColourBack")) sb[c] = 0.5f * (hb[c] + zenith[c]);
+    }
+    const float height = atm.number("SkyHeightFactor", 4.0f);  // the game's default
+    // The vertices' alpha: SkyLuminosity x 255 (default 0.25),
+    // which the Sky program writes to the target (the puddles brighten the
+    // mirrored sky by 1 + 4 x it).
+    const uint8_t luminosity = uint8_t(std::clamp(std::lround(atm.number("SkyLuminosity", 0.25f) * 255.0f), 0L, 255L));
+    constexpr float kRadius = kSkyRadius, kDrop = 100.0f;
+    constexpr int kRings = 8, kSteps = 32;
+
+    const auto colourAt = [&](float a, float e, uint8_t out[4]) {
+        const float t = 1.0f - std::fabs(2.0f * a - 1.0f);
+        for (int c = 0; c < 3; ++c) {
+            const float horizon = hf[c] + (hb[c] - hf[c]) * t;
+            const float sky = sf[c] + (sb[c] - sf[c]) * t;
+            const float v =
+                e >= 0.5f ? sky + (zenith[c] - sky) * (2.0f * (e - 0.5f)) : horizon + (sky - horizon) * (2.0f * e);
+            out[c] = uint8_t(std::clamp(std::lround(v * 255.0f), 0L, 255L));
+        }
+        out[3] = luminosity;
+    };
+    std::vector<gfx::Vertex> vertices;
+    std::vector<uint16_t> indices;
+    for (int ring = 0; ring < kRings; ++ring) {
+        for (int j = 0; j <= kSteps; ++j) {
+            const float a = float(j) / float(kSteps);
+            const float turn = a * 6.2831853f + skyAngle_ + 3.14159265f;
+            for (int r : {ring, ring + 1}) {
+                const float f = float(r) / float(kRings);
+                const float up = 1.5707963f * f;
+                const float e = 1.0f - f >= 1.0f ? 0.0f : (1.0f - f == 0.0f ? 1.0f : 1.0f - std::pow(1.0f - f, height));
+                gfx::Vertex v{};
+                const float across = kRadius * std::cos(up);
+                v.position[0] = across * std::sin(turn);
+                v.position[1] = kRadius * std::sin(up) - kDrop;
+                v.position[2] = across * std::cos(turn);
+                v.normal[1] = 1;
+                colourAt(a, e, v.colour);
+                vertices.push_back(v);
+            }
+            if (j > 0) {
+                const uint16_t n = uint16_t(vertices.size());
+                indices.insert(indices.end(), {uint16_t(n - 4), uint16_t(n - 3), uint16_t(n - 2), uint16_t(n - 2),
+                                               uint16_t(n - 3), uint16_t(n - 1)});
+            }
+        }
+    }
+    skyDome_ = device_.createMesh(vertices, indices);
+    meshes_.push_back(skyDome_);
+    skyDomeIndices_ = uint32_t(indices.size());
+}
+
+void TrackModel::setupFrame(gfx::FrameParams& frame) const {
+    camera_ = frame.cameraPosition;
+    // The view's sides, to skip what is behind or beside the camera. Without
+    // an explicit horizontal angle, the window's (last frame's), at least a
+    // wide one.
+    const float aspect = frame.fovX > 0.0f ? std::tan(frame.fovX * 0.5f) / std::tan(frame.fovY * 0.5f)
+                                           : std::max(2.5f, device_.frameAspect());
+    frustum_ = Frustum(core::Mat4::perspective(frame.fovY, aspect, frame.zNear, frame.zFar) * frame.view);
+    cameraRight_ = {frame.view.m[0], frame.view.m[1], frame.view.m[2]};
+    cameraUp_ = {frame.view.m[4], frame.view.m[5], frame.view.m[6]};
+    // The puddles' ripple: the game moves it per Apply call (t += 0.0005,
+    // the phase += 0.0348889), taken here as 60 a second.
+    frame.water.time = float(std::fmod(time_ * 60.0 * 0.0005, 1.0));
+    frame.water.phase = float(std::fmod(time_ * 60.0 * 0.0348889, 6.283185307));
+    if (!hasAtmosphere_) return;
+    frame.hasAtmosphere = true;
+    frame.atmosphere = atmosphere_;
+    setCloudShadows(frame);
+    for (int i = 0; i < 3; ++i) frame.clearColour[i] = skyColour_[i];
+    // The fog's colour by the camera's heading: t =
+    // |wrap(heading + SkyAngle)| / pi, front at 0, back at 1.
+    const float heading = std::atan2(frame.view.m[8], frame.view.m[10]);
+    const float t = std::fabs(std::remainder(heading + skyAngle_, 6.2831853f)) / 3.14159265f;
+    for (int i = 0; i < 3; ++i) frame.atmosphere.fogColour[i] = fogFront_[i] + (fogBack_[i] - fogFront_[i]) * t;
+}
+
+void TrackModel::drawMirrored(gfx::Device& device, float h, bool drawTrack) const {
+    // In the puddles' mirror an object shows when the camera
+    // is within its third pair of its mirrored centre (to the centre, not
+    // the surface). The game flips each instance's local y axis instead of
+    // reflecting it: the same for upright instances, wrong for tilted ones.
+    core::Mat4 mirror = core::Mat4::identity();
+    mirror.m[5] = -1.0f;
+    mirror.m[7] = 2.0f * h;
+    const auto shown = [&](const TrackDraw& d) {
+        if (d.mirrorFarSq <= 0.0f) return false;
+        const core::Vec3 mirrored = {d.centre.x, 2.0f * h - d.centre.y, d.centre.z};
+        const core::Vec3 v = mirrored - camera_;
+        const float sq = core::dot(v, v);
+        return sq > d.mirrorNearSq && sq <= d.mirrorFarSq && frustum_.mayShow(mirrored, d.viewRadius);
+    };
+    const auto draw = [&](const TrackDraw& d) {
+        gfx::DrawCall call = d.call;
+        call.model = mirror * call.model;
+        device.draw(call);
+    };
+    // The sky: the dome flipped about a
+    // point 50 cm above the eye, whatever `h` (for a sky at infinity, the
+    // same thing). The game draws it after the opaque objects; with no
+    // depth writes and sized to sit behind them all (inside the far
+    // plane), first is the same picture.
+    const float scale = 0.5f * reflectionDistance_ / kSkyRadius;
+    core::Mat4 sky = core::Mat4::translation(camera_ + core::Vec3{0, 50, 0});
+    sky.m[0] = sky.m[10] = scale;
+    sky.m[5] = -scale;
+    drawSkyDome(device, sky);
+    if (!drawTrack) return;
+    for (const TrackDraw& d : drawCalls_) {
+        if (!isLate(d.call.blend) && shown(d)) draw(d);
+    }
+    for (auto it = drawCalls_.rbegin(); it != drawCalls_.rend(); ++it) {
+        if (isLate(it->call.blend) && shown(*it)) draw(*it);
+    }
+}
+
+void TrackModel::addNodes(const std::string& fileName, const std::string& timeOfDay) {
+    auto data = files_.readLoose(folder_ + fileName);
+    if (!data) {
+        core::logWarning("not found: " + fileName);
+        return;
+    }
+    try {
+        const assets::DlhFile file = assets::parseDlh(*data, fileName);
+        for (const assets::DlhPlacement& root : file.roots) {
+            // Every root spline but the racing line's carries moving objects
+            // (docs/formats/track.md, "Moving objects").
+            const assets::DlhNode& node = file.nodes[root.node];
+            if (node.type == assets::DlhNode::Spline && core::toLower(node.name.substr(0, 13)) != "centre_spline") {
+                addMover(file, root, timeOfDay);
+            } else {
+                addPlacement(file, root, timeOfDay);
+            }
+        }
+    } catch (const std::exception& e) {
+        // A malformed file: logged, the rest of the track still loads.
+        core::logInfo(std::string("skipped: ") + e.what());
+    }
+}
+
+void TrackModel::addMover(const assets::DlhFile& file, const assets::DlhPlacement& p, const std::string& timeOfDay) {
+    const assets::DlhNode& node = file.nodes[p.node];
+    SplineMover::Settings settings;
+    core::forEachKeyValue(node.properties, [&](const std::string& k, const std::string& v) {
+        const std::string key = core::toLower(k);
+        if (key == "speed_min") settings.speedMin = std::strtof(v.c_str(), nullptr);
+        if (key == "speed_max") settings.speedMax = std::strtof(v.c_str(), nullptr);
+        if (key == "even_spacing") settings.evenSpacing = true;  // present: on, whatever its value
+    });
+    // Each direct child is a rider; its subtree's draw calls follow it.
+    std::vector<std::string> names;
+    std::vector<Rider> riders;
+    for (const assets::DlhPlacement& child : p.children) {
+        names.push_back(file.nodes[child.node].name);
+        const size_t first = drawCalls_.size();
+        const size_t flares = lightFlares_.size(), effects = placedEffects_.size(), markers = markers_.size();
+        const size_t spinners = spinners_.size();
+        addPlacement(file, child, timeOfDay);
+        // Its meshes, lights and sounds ride with it (the markers on the
+        // camera splines are the trackside cameras': not used).
+        markers_.resize(markers);
+        const core::Mat4 toRider = core::affineInverse(core::Mat4::fromArray(child.matrix.data()));
+        // Its spinning parts (propellers, rotors) turn in the rider's frame.
+        std::map<size_t, int> spunDraws, spunFlares;
+        for (size_t k = spinners; k < spinners_.size(); ++k) {
+            Spinner& sp = spinners_[k];
+            sp.onRider = true;
+            sp.toRider = toRider;
+            sp.fromRider = core::affineInverse(toRider);
+            for (const SpinDraw& d : sp.draws) spunDraws[d.index] = int(k);
+            for (const SpinDraw& f : sp.flares) spunFlares[f.index] = int(k);
+            sp.draws.clear();
+            sp.flares.clear();
+        }
+        Rider rider;
+        for (size_t i = first; i < drawCalls_.size(); ++i) {
+            const auto spun = spunDraws.find(i);
+            rider.draws.push_back({i, toRider * drawCalls_[i].call.model, toRider.transformPoint(drawCalls_[i].centre),
+                                   spun == spunDraws.end() ? -1 : spun->second});
+        }
+        for (size_t i = flares; i < lightFlares_.size(); ++i) {
+            lightFlares_[i].moving = true;
+            const auto spun = spunFlares.find(i);
+            rider.flares.push_back(
+                {i, toRider * lightFlares_[i].transform, spun == spunFlares.end() ? -1 : spun->second});
+        }
+        for (size_t i = effects; i < placedEffects_.size(); ++i) {
+            placedEffects_[i].moving = true;
+            rider.effects.push_back({i, toRider * placedEffects_[i].transform});
+        }
+        riders.push_back(std::move(rider));
+    }
+    moving_.push_back({SplineMover(SplinePath(node.knots, node.closed), settings, names, random_),
+                       core::Mat4::fromArray(p.matrix.data()), std::move(riders)});
+    placeRiders(moving_.back());
+}
+
+void TrackModel::placeRiders(Moving& m) {
+    for (size_t r = 0; r < m.riders.size() && r < m.mover.riderCount(); ++r) {
+        const core::Mat4 rider = m.spline * m.mover.placement(r);
+        for (const MovingDraw& d : m.riders[r].draws) {
+            TrackDraw& draw = drawCalls_[d.index];
+            const core::Mat4 at = d.spinner >= 0 ? rider * spinners_[size_t(d.spinner)].inRider : rider;
+            draw.call.model = at * d.model;
+            draw.centre = at.transformPoint(d.centre);
+        }
+        for (const MovingNode& f : m.riders[r].flares) {
+            const core::Mat4 at = f.spinner >= 0 ? rider * spinners_[size_t(f.spinner)].inRider : rider;
+            lightFlares_[f.index].transform = at * f.local;
+        }
+        for (const MovingNode& e : m.riders[r].effects) placedEffects_[e.index].transform = rider * e.local;
+    }
+}
+
+void TrackModel::animate(float seconds) {
+    spin(seconds);
+    for (Moving& m : moving_) {
+        m.mover.update(seconds);
+        placeRiders(m);
+    }
+}
+
+void TrackModel::addPlacement(const assets::DlhFile& file, const assets::DlhPlacement& p, const std::string& timeOfDay,
+                              int spinner) {
+    // A placement's matrix is its world placement, whatever its parent's
+    // (the game keeps inverse(parent) x matrix as the local one).
+    const core::Mat4 transform = core::Mat4::fromArray(p.matrix.data());
+    const assets::DlhNode& node = file.nodes[p.node];
+    if (node.type == assets::DlhNode::EffectRef) {
+        const std::string lower = core::toLower(node.name);
+        if (lower.rfind("effect_", 0) == 0) placedEffects_.push_back({node.name.substr(7), transform});
+    }
+    const int parentMarker = markerParent_;
+    if (node.type == assets::DlhNode::Marker) {
+        markers_.push_back({node.name, node.marker, transform, node.properties, parentMarker});
+        markerParent_ = int(markers_.size()) - 1;
+    }
+    // Sky nodes carry TIME_OF_DAY (MORN, NOON, EVE, NIGHT); nodes without one always show.
+    bool shown = true;
+    if (node.mesh) {
+        std::string when;
+        core::forEachKeyValue(node.properties, [&](const std::string& k, const std::string& v) {
+            if (core::toLower(k) == "time_of_day") when = core::toLower(v);
+        });
+        shown = when.empty() || when == timeOfDay;
+        // A shown mesh node becomes a game object: it may spin.
+        if (shown) spinner = addSpinner(node, transform, spinner);
+    }
+    // Any node whose text has a LIGHTFLARE key gets a flare.
+    if (auto flare = assets::parseLightFlare(node.properties, wet_)) {
+        if (spinner >= 0) spinners_[size_t(spinner)].flares.push_back({lightFlares_.size(), transform, {}});
+        lightFlares_.push_back({*flare, transform});
+    }
+    if (node.mesh && shown) {
+        const size_t first = drawCalls_.size();
+        addDrawCalls(*node.mesh, transform);
+        for (size_t i = first; spinner >= 0 && i < drawCalls_.size(); ++i) {
+            spinners_[size_t(spinner)].draws.push_back({i, drawCalls_[i].call.model, drawCalls_[i].centre});
+        }
+    }
+    for (const assets::DlhPlacement& child : p.children) addPlacement(file, child, timeOfDay, spinner);
+    markerParent_ = parentMarker;
+}
+
+int TrackModel::addSpinner(const assets::DlhNode& node, const core::Mat4& world, int parent) {
+    // docs/formats/track.md, "Spinning and nodding nodes": x10 each; MIN alone is the rate,
+    // with MAX a rand() between them (MAX alone: between 0 and it).
+    float min[3] = {}, max[3] = {}, nod = 0;
+    bool hasMin[3] = {}, hasMax[3] = {}, hasNod = false;
+    core::forEachKeyValue(node.properties, [&](const std::string& k, const std::string& v) {
+        const std::string key = core::toLower(k);
+        const float value = std::strtof(v.c_str(), nullptr);
+        for (int a = 0; a < 3; ++a) {
+            const std::string axis = std::string("rot") + char('x' + a);
+            if (key == axis + "_min") {
+                hasMin[a] = true;
+                min[a] = value;
+            }
+            if (key == axis + "_max") {
+                hasMax[a] = true;
+                max[a] = value;
+            }
+        }
+        if (key == "nod_ang") {
+            hasNod = true;
+            nod = value;
+        }
+    });
+    Spinner sp;
+    for (int a = 0; a < 3; ++a) {
+        if (hasMin[a]) {
+            sp.rate[a] = 10.0f * min[a];
+            sp.flags |= 1 << a;
+        }
+        if (hasMax[a]) {
+            const float r = float(random_.next()) / 32767.0f;
+            sp.rate[a] += (10.0f * max[a] - sp.rate[a]) * r;
+            sp.flags |= 1 << a;
+        }
+    }
+    if (hasNod) {
+        sp.nod = 200.0f * nod;
+        sp.flags |= 8;
+    }
+    if ((sp.flags & 7) == 0) return parent;  // no axis: nothing turns
+    sp.pivot = world;
+    sp.fromPivot = core::affineInverse(world);
+    sp.parent = parent;
+    spinners_.push_back(std::move(sp));
+    return int(spinners_.size() - 1);
+}
+
+void TrackModel::spin(float seconds) {
+    constexpr float kPi = 3.14159265f;
+    const auto wrapPi = [](float a) {
+        while (a > kPi) a -= 2.0f * kPi;
+        while (a < -kPi) a += 2.0f * kPi;
+        return a;
+    };
+    for (Spinner& s : spinners_) {  // parents come before their children
+        // Each frame: base x RotX x RotY x RotZ, the
+        // standard right-handed rotations; with NOD_ANG a swing.
+        core::Mat4 m = core::Mat4::identity();
+        for (int a = 0; a < 3; ++a) {
+            if (!(s.flags & (1 << a))) continue;
+            s.phase[a] = wrapPi(s.phase[a] + seconds * s.rate[a]);
+            const float angle = (s.flags & 8) ? wrapPi(std::sin(s.phase[a]) * s.nod * 0.02f) : s.phase[a];
+            const float c = std::cos(angle), n = std::sin(angle);
+            core::Mat4 r = core::Mat4::identity();
+            if (a == 0) r = {{1, 0, 0, 0, 0, c, -n, 0, 0, n, c, 0, 0, 0, 0, 1}};
+            if (a == 1) r = {{c, 0, n, 0, 0, 1, 0, 0, -n, 0, c, 0, 0, 0, 0, 1}};
+            if (a == 2) r = {{c, -n, 0, 0, n, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}};
+            m = m * r;
+        }
+        const core::Mat4 turn = s.pivot * m * s.fromPivot;
+        s.frame = s.parent >= 0 ? spinners_[size_t(s.parent)].frame * turn : turn;
+        if (s.onRider) s.inRider = s.toRider * s.frame * s.fromRider;
+        for (const SpinDraw& d : s.draws) {
+            TrackDraw& draw = drawCalls_[d.index];
+            draw.call.model = s.frame * d.rest;
+            draw.centre = s.frame.transformPoint(d.centre);
+        }
+        for (const SpinDraw& f : s.flares) lightFlares_[f.index].transform = s.frame * f.rest;
+    }
+}
+
+void TrackModel::addDrawCalls(const assets::D8mMesh& mesh, const core::Mat4& transform) {
+    for (const assets::D8mGroup& g : mesh.groups) {
+        const Material& m = material(g.materialIndex);
+        if (m.hidden) continue;
+        const std::vector<uint16_t> indices = assets::triangleList(mesh, g);
+        if (indices.empty()) continue;
+        const std::vector<gfx::Vertex> vertices =
+            convertVertices(g.elements, g.stride, g.vertexCount, g.vertices.data());
+        const gfx::MeshId id = device_.createMesh(vertices, indices);
+        meshes_.push_back(id);
+        // Node meshes carry no bounding sphere: one round their vertices, for
+        // the view's culling (the blimp, a cloud layer: their origin is not
+        // where they are drawn).
+        core::Vec3 lo{1e30f, 1e30f, 1e30f}, hi{-1e30f, -1e30f, -1e30f};
+        for (const gfx::Vertex& v : vertices) {
+            lo = {std::min(lo.x, v.position[0]), std::min(lo.y, v.position[1]), std::min(lo.z, v.position[2])};
+            hi = {std::max(hi.x, v.position[0]), std::max(hi.y, v.position[1]), std::max(hi.z, v.position[2])};
+        }
+        const core::Vec3 middle = (lo + hi) * 0.5f;
+        float reach = 0.0f;
+        for (const gfx::Vertex& v : vertices) {
+            const core::Vec3 d = core::Vec3{v.position[0], v.position[1], v.position[2]} - middle;
+            reach = std::max(reach, core::dot(d, d));
+        }
+        gfx::DrawCall call;
+        call.mesh = id;
+        call.indexCount = uint32_t(indices.size());
+        call.texture = m.texture;
+        call.detailTexture = m.detailTexture;
+        if (m.secondTexture) {
+            call.secondTexture = m.secondTexture;
+            call.secondSampler = gfx::Sampler{};
+            std::memcpy(call.secondUvScale, m.secondUvScale, sizeof call.secondUvScale);
+        }
+        call.sampler = m.sampler;
+        call.blend = m.blend;
+        call.shading = m.shading;
+        call.alpha = m.alpha;
+        call.environment = m.environment;
+        call.roadShine = m.roadShine;
+        call.doubleSided = m.doubleSided;
+        call.model = transform;
+        setUpTree(call, m);
+        std::memcpy(call.tint, m.tint, sizeof call.tint);
+        call.depthBias = m.depthBias;
+        call.fog = m.fog;
+        // Node meshes (the sky) always go into the environment map.
+        drawCalls_.push_back({call, transform.transformPoint(middle), 0.0f, -1.0f, animates(m) ? &m : nullptr, true,
+                              0.0f, -1.0f, m.wind && m.wind->moves() ? &m : nullptr, 0.0f, 0.0f,
+                              std::sqrt(reach) * largestScale(transform) + kCullMargin});
+    }
+}
+
+const TrackModel::Material& TrackModel::material(uint32_t remapIndex) {
+    auto it = materials_.find(int32_t(remapIndex));
+    if (it != materials_.end()) return it->second;
+
+    Material out;
+    const int32_t index = remapIndex < trackMaterials_.remap.size() ? trackMaterials_.remap[remapIndex] : -1;
+    if (index < 0 || size_t(index) >= trackMaterials_.materials.size()) {
+        out.hidden = true;
+        return materials_[int32_t(remapIndex)] = out;
+    }
+    const assets::TrackMaterial& m = trackMaterials_.materials[size_t(index)];
+    if (!m.textures.empty()) out.texture = texture(m.textures[0], out.sampler);
+
+    // Blending and the few properties the viewer can show, per program
+    // (property slots: docs/formats/material-programs.md). Lit programs are
+    // lit from their normals by the atmosphere's lights, times the shadow
+    // map where they have one; their vertex colour is not lighting (Standard
+    // Opaque's shaders do not read it). Not implemented: the programs' own
+    // effects (fresnel, reflections, animation, wind).
+    using gfx::BlendMode;
+    using gfx::Shading;
+    switch (m.program) {
+        case program::Sea:
+            // Two scrolling layers in the game; the first one here.
+            out.uvScroll[0] = floatProperty(m, 0);
+            out.uvScroll[1] = floatProperty(m, 1);
+            out.uvTile[0] = floatProperty(m, 4, 1.0f);
+            out.uvTile[1] = floatProperty(m, 5, 1.0f);
+            break;
+        case program::BuildingOpaque:
+            // At night the windows light up: the Night-Light texture shows
+            // where the building texture's alpha is 0, tiled by Light-Tile-X/Y.
+            if (night_ && m.textures.size() > 1) {
+                out.shading = Shading::BuildingNight;
+                gfx::Sampler unused;
+                out.secondTexture = texture(m.textures[1], unused);
+                out.secondUvScale[0] = floatProperty(m, 2, 1.0f);
+                out.secondUvScale[1] = floatProperty(m, 3, 1.0f);
+            }
+            break;
+        case program::ConstantColour:
+            colourProperty(m, 0, out.tint);
+            out.shading = Shading::Unlit;
+            break;
+        case program::Tarmac:
+            // Material_Tarmac (road3); at night Material_TarmacNight (the
+            // class picks the effect), its camber function a
+            // procedural texture shipped in effects.dat. Their properties
+            // (Shininess, Specular Colour, Specular Highlight, Mask Alpha
+            // PS2) are not read by the PC shaders.
+            if (night_) {
+                out.shading = Shading::TarmacNight;
+                out.detailTexture = effectsTexture("proc_material_tarmacnight_camber_function.dds");
+                out.roadShine = nightRoadShine_;
+            } else {
+                out.shading = Shading::Tarmac;
+                out.detailTexture = roadNoise();
+            }
+            break;
+        case program::StandardOpaque:
+            out.doubleSided = boolProperty(m, 0);
+            out.depthBias = floatProperty(m, 1);
+            break;
+        case program::UnlitOpaque:
+            out.doubleSided = boolProperty(m, 0);
+            out.shading = Shading::Unlit;
+            break;
+        case program::StandardAlphaBlend:
+            out.blend = BlendMode::AlphaBlend;
+            out.fog = !boolProperty(m, 1);  // "Disable Fog"
+            out.depthBias = floatProperty(m, 2);
+            break;
+        case program::StandardAlphaTest:
+            out.blend = BlendMode::AlphaTest;
+            out.doubleSided = !boolProperty(m, 0);  // "Single-sided"
+            out.depthBias = floatProperty(m, 1);
+            break;
+        case program::SpecularOpaque:
+            out.doubleSided = boolProperty(m, 3);
+            out.depthBias = floatProperty(m, 4);
+            break;
+        case program::ShinyOpaque:
+            out.depthBias = floatProperty(m, 2);
+            break;
+        case program::Chrome:
+            colourProperty(m, 0, out.tint);
+            out.depthBias = floatProperty(m, 1);
+            break;
+        case program::StandardFadeOut:
+            out.blend = BlendMode::AlphaTest;
+            out.doubleSided = boolProperty(m, 0);
+            break;
+        case program::Water:
+            // Material_Water (docs/formats/effects.md, "`Water` (the wet races'
+            // puddles)"): the texture's alpha masks the puddle, the Noise
+            // texture's blue breaks it up (tiled by U-/V-Tile), and the
+            // frame's mirror shows through it, rippled by effects.dat's
+            // noise2_64_DXT3 (gfx::Shading::Water).
+            out.blend = BlendMode::AlphaBlend;
+            out.shading = Shading::Water;
+            out.doubleSided = true;
+            out.fog = false;  // the SM2 vertex shader has no fog
+            out.water.frontOpacity = floatProperty(m, 0);
+            out.water.sideOpacity = floatProperty(m, 1);
+            out.water.tile[0] = floatProperty(m, 2, 1.0f);
+            out.water.tile[1] = floatProperty(m, 3, 1.0f);
+            if (m.textures.size() > 1) {
+                gfx::Sampler unused;
+                out.secondTexture = texture(m.textures[1], unused);
+            }
+            out.detailTexture = effectsTexture("noise2_64_DXT3.dds");
+            break;
+        case program::UnlitABlend:
+            out.blend = BlendMode::AlphaBlend;
+            out.shading = Shading::Unlit;
+            out.fog = !boolProperty(m, 0);  // "Disable Fog"
+            break;
+        case program::AnimAlphaAdd:
+            out.blend = BlendMode::Additive;
+            out.shading = Shading::Unlit;
+            cellAnimation(m, out);
+            break;
+        case program::TreeStandard:
+        case program::TreeSprite: {
+            // Swaying, lit by its own factors (scene::TreeWind); Tree-Sprite
+            // faces the camera.
+            out.blend = BlendMode::AlphaTest;
+            out.doubleSided = true;
+            out.shading = Shading::Tree;
+            TreeWind::Properties p{};
+            float c[4] = {1, 1, 1, 1};
+            float* colours[4] = {p.diffuseMin, p.diffuseMax, p.ambientMin, p.ambientMax};
+            for (size_t slot = 0; slot < 4; ++slot) {
+                c[0] = c[1] = c[2] = 128.0f / 255.0f;
+                colourProperty(m, slot, c);
+                std::copy(c, c + 3, colours[slot]);
+            }
+            p.minXZ = floatProperty(m, 4);
+            p.maxXZ = floatProperty(m, 5);
+            p.minY = floatProperty(m, 6);
+            p.maxY = floatProperty(m, 7);
+            p.minSpeed = floatProperty(m, 8);
+            p.maxSpeed = floatProperty(m, 9);
+            out.wind = TreeWind::make(p, uint32_t(index) + 1u);
+            out.sprite = m.program == program::TreeSprite;
+            break;
+        }
+        case program::CrowdSprite:
+        case program::CrowdSpriteAnim: {
+            // A sheet of spectators (Crowd Sprite, Crowd Sprite Anim programs): X-Cells,
+            // Y-Cells, Part (which colour channel of each spectator holds its
+            // cell), the anim program's Min-FPS and Max-FPS, then the
+            // Ambient-Multiplier (0: 1), carried in the tint.
+            gfx::DrawCall::Crowd c;
+            c.cells[0] = std::max(1, int(std::lround(floatProperty(m, 0, 1.0f))));
+            c.cells[1] = std::max(1, int(std::lround(floatProperty(m, 1, 1.0f))));
+            c.part = std::clamp(int(std::lround(floatProperty(m, 2, 0.0f))), 0, 2);
+            c.animated = m.program == program::CrowdSpriteAnim;
+            if (c.animated) {
+                c.minFps = floatProperty(m, 3);
+                c.maxFps = floatProperty(m, 4);
+            }
+            const float multiplier = floatProperty(m, c.animated ? 5 : 3);
+            out.tint[0] = multiplier == 0.0f ? 1.0f : multiplier;
+            out.crowd = c;
+            out.blend = BlendMode::AlphaTest;
+            out.doubleSided = true;
+            out.shading = Shading::Crowd;
+            break;
+        }
+        case program::UnlitATest:
+        case program::AmbientLit:
+        case program::ShinyUnlitATest:
+            out.blend = BlendMode::AlphaTest;
+            out.doubleSided = true;
+            out.shading = Shading::Unlit;
+            break;
+        case program::UnlitSignScroll:
+            out.uvScroll[0] = floatProperty(m, 0);
+            out.uvScroll[1] = floatProperty(m, 1);
+            out.shading = Shading::Unlit;
+            break;
+        case program::UnlitSignAnim:
+            cellAnimation(m, out);
+            out.shading = Shading::Unlit;
+            break;
+        case program::ShinyUnlitOpaque:
+            out.shading = Shading::Unlit;
+            break;
+        case program::Sky:
+            // Vertex = position + colour: the sky's colour is in its vertices.
+            out.doubleSided = true;
+            out.shading = Shading::Prelit;
+            out.fog = false;
+            break;
+        default:
+            break;
+    }
+    // What it writes to the target's alpha (fx states: docs/formats/
+    // effects.md): most opaque programs 0 (rgb x BLENDFACTOR 0x00FFFFFF,
+    // alpha x 0, or alpha from the empty TEMP register); these their own.
+    switch (m.program) {
+        case program::ConstantColour:  // TFACTOR's alpha
+        case program::Chrome:          // stage 1's alpha (GUESS: as shaded)
+        case program::Tarmac:          // 2 x texture alpha x lit blue (x 4 at night)
+        case program::Sky:             // the vertex alpha
+            out.alpha = gfx::WrittenAlpha::Shaded;
+            break;
+        case program::BuildingOpaque:
+            if (out.shading == Shading::BuildingNight) {
+                out.alpha = gfx::WrittenAlpha::Shaded;  // the lit windows
+            } else {
+                out.alpha = gfx::WrittenAlpha::Building;
+                out.environment = staticEnvironment_;
+            }
+            break;
+        default:
+            out.alpha = gfx::WrittenAlpha::Zero;
+            break;
+    }
+    return materials_[int32_t(remapIndex)] = out;
+}
+
+gfx::TextureId TrackModel::texture(int32_t index, gfx::Sampler& sampler) {
+    auto it = textures_.find(index);
+    if (it != textures_.end()) {
+        sampler = it->second.second;
+        return it->second.first;
+    }
+    gfx::TextureId id = 0;
+    if (index >= 0 && size_t(index) < textureDirectory_.size()) {
+        id = uploadPooled(device_, textureDirectory_[size_t(index)], texturePool_,
+                          track_ + " texture " + std::to_string(index), &sampler);
+    }
+    textures_[index] = {id, sampler};
+    return id;
+}
+
+gfx::TextureId TrackModel::shadowMap(int32_t index) {
+    auto it = shadowMaps_.find(index);
+    if (it != shadowMaps_.end()) return it->second;
+    gfx::TextureId id = 0;
+    if (index >= 0 && size_t(index) < shadowDirectory_.size()) {
+        id = uploadPooled(device_, shadowDirectory_[size_t(index)], shadowPool_,
+                          track_ + " shadow map " + std::to_string(index), nullptr);
+    }
+    return shadowMaps_[index] = id;
+}
+
+} // namespace scene

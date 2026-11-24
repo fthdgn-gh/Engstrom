@@ -1,0 +1,186 @@
+// Tests for the action layer (src/input) with simulated devices. No game
+// files needed: the bindings are written here in the controls-file syntax.
+//
+//   ctest --test-dir build      (or run build/tests/input_test directly)
+
+#include "input/actions.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+
+namespace {
+
+int failures = 0;
+
+void check(bool ok, const char* what) {
+    if (!ok) {
+        std::printf("FAIL: %s\n", what);
+        ++failures;
+    }
+}
+
+bool near(float a, float b) {
+    return std::fabs(a - b) < 1e-3f;
+}
+
+const char* kControls = R"(
+; keyboard, as in controls_dx9_e.txt
+[BeginActionMap]
+Name DRIVER1
+Device KEYBOARD_MOUSE
+[BeginAction]
+Name STEERING
+Type ANALOGUE
+Control KEY_LEFT
+Control2 KEY_RIGHT
+Attack 1.5
+Decay 3.0
+[EndAction]
+[BeginAction]
+Name GEAR_UP
+Type DIGITAL
+Control KEY_NEXT
+OneShot
+[EndAction]
+[EndActionMap]
+
+; DirectInput semantics are skipped
+[BeginActionMap]
+Name DRIVER1
+Device ACTION_MAP
+[BeginAction]
+Name STEERING
+Type ANALOGUE
+Control "DIAXIS_DRIVINGR_STEER 'Steering'"
+[EndAction]
+[EndActionMap]
+
+; a wheel, as the GAME_DEVICE sections
+[BeginActionMap]
+Name DRIVER1
+Device GAME_DEVICE
+[BeginAction]
+Name STEERING
+Type ANALOGUE
+Control AXIS_X
+Deadzone 0.1
+[EndAction]
+[EndActionMap]
+
+; a gamepad, as in controls_xbox.txt
+[BeginActionMap]
+Name DRIVER1
+[BeginAction]
+Name THROTTLE
+Type ANALOGUE
+Control GAMEPAD_RIGHT_TRIGGER
+[EndAction]
+[BeginAction]
+Name REAR_VIEW
+Type DIGITAL
+Control GAMEPAD_RIGHT_THUMB_Y
+Sign NEGATIVE
+[EndAction]
+[EndActionMap]
+)";
+
+} // namespace
+
+int main() {
+    using platform::GamepadAxis;
+    using platform::Key;
+
+    std::vector<std::string> unknown;
+    const auto maps = input::parseControls(kControls, &unknown);
+    check(maps.size() == 4, "four maps parsed");
+    check(unknown.empty(), "no unsupported controls (ACTION_MAP sections are skipped, not reported)");
+
+    input::Actions actions(maps, "DRIVER1");
+    check(actions.bindingCount() == 5, "five bindings in DRIVER1");
+
+    platform::Devices d;
+    // Keyboard steering ramps up at Attack per second and back at Decay.
+    d.keys[size_t(Key::Right)] = true;
+    actions.update(d, 0.2);
+    check(near(actions.value("STEERING"), 0.3f), "right key: 1.5/s for 0.2 s = 0.3");
+    actions.update(d, 1.0);
+    check(near(actions.value("STEERING"), 1.0f), "right key held: full right");
+    d.keys[size_t(Key::Right)] = false;
+    actions.update(d, 0.1);
+    check(near(actions.value("STEERING"), 0.7f), "released: falls at 3/s");
+    actions.update(d, 1.0);
+    check(near(actions.value("STEERING"), 0.0f), "released: back to centre");
+
+    // A wheel axis with a 0.1 deadzone, rescaled to the full range.
+    d.joysticks.push_back({"wheel", {-0.55f}, {}});
+    actions.update(d, 0.016);
+    check(near(actions.value("STEERING"), -0.5f), "wheel at -0.55: -0.5 after the deadzone");
+    d.joysticks[0].axes[0] = 0.05f;
+    actions.update(d, 0.016);
+    check(near(actions.value("STEERING"), 0.0f), "wheel inside the deadzone: 0");
+
+    // Gamepad trigger and a half-axis digital action.
+    platform::Gamepad pad;
+    pad.axes[size_t(GamepadAxis::RightTrigger)] = 0.75f;
+    pad.axes[size_t(GamepadAxis::RightY)] = -0.9f;
+    d.gamepads.push_back(pad);
+    actions.update(d, 0.016);
+    check(near(actions.value("THROTTLE"), 0.75f), "right trigger drives throttle");
+    check(actions.active("REAR_VIEW"), "right stick down: rear view");
+
+    // One-shot: active on the frame the press starts only.
+    d.keys[size_t(Key::PageDown)] = true;
+    actions.update(d, 0.016);
+    check(actions.active("GEAR_UP"), "page down: gear up fires");
+    actions.update(d, 0.016);
+    check(!actions.active("GEAR_UP"), "held: gear up does not repeat");
+    d.keys[size_t(Key::PageDown)] = false;
+    actions.update(d, 0.016);
+    d.keys[size_t(Key::PageDown)] = true;
+    actions.update(d, 0.016);
+    check(actions.active("GEAR_UP"), "pressed again: fires again");
+
+    // Seats: player 2 reads only the second gamepad.
+    {
+        input::Actions player2(maps, "DRIVER1", input::Seat::player(1));
+        platform::Devices two;
+        two.keys[size_t(Key::Right)] = true;  // player 1's keyboard
+        platform::Gamepad first, second;
+        first.axes[size_t(GamepadAxis::RightTrigger)] = 1.0f;
+        second.axes[size_t(GamepadAxis::RightTrigger)] = 0.25f;
+        two.gamepads = {first, second};
+        player2.update(two, 1.0);
+        check(near(player2.value("THROTTLE"), 0.25f), "player 2: second gamepad's trigger");
+        check(near(player2.value("STEERING"), 0.0f), "player 2: not the keyboard");
+    }
+
+    // User bindings replace the game's for the actions they list.
+    {
+        auto withUser = maps;
+        input::applyUserControls(withUser, input::parseControls(R"(
+[BeginActionMap]
+Name DRIVER1
+[BeginAction]
+Name THROTTLE
+Type ANALOGUE
+Control KEY_W
+[EndAction]
+[EndActionMap]
+)"));
+        input::Actions user(withUser, "DRIVER1");
+        platform::Devices u;
+        platform::Gamepad p;
+        p.axes[size_t(GamepadAxis::RightTrigger)] = 1.0f;
+        u.gamepads = {p};
+        user.update(u, 0.016);
+        check(near(user.value("THROTTLE"), 0.0f), "user file: the trigger no longer drives throttle");
+        u.keys[size_t(Key::W)] = true;
+        user.update(u, 0.016);
+        check(near(user.value("THROTTLE"), 1.0f), "user file: W does");
+        check(user.bindingCount() == 5, "user file: other actions keep their bindings");
+    }
+
+    std::printf("%s (%d failure(s))\n", failures ? "FAILED" : "passed", failures);
+    return failures ? EXIT_FAILURE : EXIT_SUCCESS;
+}

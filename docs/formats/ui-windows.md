@@ -1,0 +1,249 @@
+# UI windows (`.ui`) and their text
+
+What the race HUD writes into its window: [race-hud.md](race-hud.md).
+
+Every menu, HUD and loading screen is a plain-text **Jet UI Window File**
+(Jet appears to be the name of Juice Games' engine). They live in `ui.dat`:
+
+| Path in `ui.dat` | Contents |
+|---|---|
+| `windows\<name>.ui` | Window layouts (208 files) |
+| `windows\<language>\<name>.<ext>` | Captions: `english\*.eng`, `french\*.fre`, `german\*.ger`, `italian\*.ita`, `spanish\*.spa` |
+| `textures\*.ddt` | UI textures |
+| `fonts\*.d8f` | Bitmap fonts, one file per screen width (below) |
+| `atmospheres\*.atm` | Lighting and fog for 3D UI elements (text, `[BeginAtmosphere]`) |
+
+The game's window manager opens these folders at startup and
+opens a window by name (e.g. `"startup"` at boot, `"disclaimer"` from the front end).
+
+## Syntax
+
+Lines starting with `;;` are comments. A window has a header, then UI
+elements between `[BeginUI]` and `[EndUI]` (five windows, such as `blank`,
+have none):
+
+```
+;; Jet UI Window File
+NextStringID 7
+[BeginUI]
+
+	BeginBox FRAME_BG 0.000 0.000 1.000 1.000
+		 Colour 255 0 0 0
+		 Transition FADEIN 0.50 0.00
+	EndBox
+
+	BeginText TITLE 0.094 0.129 0.813 0.079
+		 Colour 0 0 0 0
+		 Caption 000000
+		 Font concielian14 255 255 255 255
+		 HighFont concielian14 255 164 84 0
+		 Align Centre
+		 Transition FADEIN 0.50 0.00
+	EndText
+```
+
+Each element is `Begin<Type> <ID> <x> <y> <width> <height>` … `End<Type>`.
+Positions and sizes are fractions of the screen (0–1; values above 1 place
+an element off screen, e.g. for slide-in transitions).
+
+`NextStringID` is one past the highest caption number the window's author
+allocated.
+
+### Element types
+
+Counts over all 208 windows.
+
+| Element | Count | What |
+|---|---|---|
+| `Box` | 2,800 | Coloured or textured rectangle |
+| `Text` | 1,591 | Text with a caption |
+| `Button` | 249 | Selectable item; neighbours via `UpButton`/`DownButton`/`LeftButton`/`RightButton` |
+| `Menu` | 138 | List of items (`AddItem <caption> <number> <action> <number>`, e.g. `AddItem 6 0.00 RESTART -1`: the caption line, the action the window's handler acts on; the numbers' meaning not decoded; `AddTexturedItem`, `MenuType VERTICAL`, ...). A horizontal `OptionCentered` menu centres the selected item and steps `ItemHeight` (GUESS: a fraction of the screen's width) between items; `ClipMenu` keeps it inside its box; the row eases to a new selection, `pos += (selected − pos) × dt × 10`, and its items come in one after another, 8 a second (not ported) |
+| `Meter` | 80 | Bar gauge (`MeterType`, `MeterTexture`) |
+| `Ticker` | 64 | Scrolling text (`TickerSpeed`) |
+| `3d` | 45 | 3D model or map view (`SetModel`, `CameraPosition`, `CameraLookAt`, `Atmosphere`, `MoveMode`) |
+| `Movie` | 40 | Bink movie (`Movie <name>`, `Looped`, `PlayFast`) |
+| `Dial` | 10 | Needle gauge, e.g. rev counter (`NeedleTexture`, `NeedleData`) |
+| `Slider` | 5 | Slider |
+| `ColourChart` | 2 | Colour picker |
+
+Boxes with `VertexColour TOPLEFT|TOPRIGHT|BOTLEFT|BOTRIGHT a r g b` shade
+across their corners, and `UVScroll du dv` drifts their texture (screen
+widths of texture a second): the footers' animated stripe (`don_ui_ani`)
+fades from transparent on the left. The port blends the left and right
+corners across slices and scrolls u (the vertical shading and v not yet).
+Language-specific textures (`ui_selecta_e`, the PC key prompts) are found
+from the plain name. Each texture is sampled as its `.ddt` says: the HUD panels
+(`ui_hud_pan`) are point sampled, so their borders stay crisp when stretched.
+
+### Properties
+
+Most common, with an example value:
+
+| Property | Example | Meaning |
+|---|---|---|
+| `Colour` | `255 255 255 255` | A R G B (alpha first) |
+| `Transition` | `FADEIN 0.40 0.20` | Effect, duration, delay. Effects: `FADEIN`, `SLIDE_RL`, `SLIDE_LR`, `SLIDE_TB`, `GROW`, `GROW_LEFT`, `GROW_RIGHT`, `GROW_UP`, `GROW_VERT` |
+| `Texture` | `ui_background_01` | UI texture name |
+| `UVs` | `0.00 1.00 0.00 1.00` | Texture coordinates (**Open:** order) |
+| `UVScroll` | `2.000 0.000` | Scrolling texture speed |
+| `VertexColour` | `TOPLEFT 50 0 0 255` | Per-corner colour |
+| `Font`, `HighFont` | `GOODTIME10 255 0 0 0` | Font name and A R G B; `HighFont` when highlighted |
+| `Align` | `Left`, `Centre` | Text alignment |
+| `Caption` | `000001` | Line number in the window's language file (below) |
+| `Additive` | | Additive blending |
+| `Animated` | `4 2 12` | Texture animation (**Open:** fields) |
+| `HelpText` | `0.000 1.250 1.000 0.050 concielian14 ...` | Help line position and font |
+
+## Captions
+
+`Caption N` is line *N* (counting from 0) of
+`windows\<language>\<window>.<ext>`. Those files are UTF-16LE text with
+CRLF line endings, ending with a line `END`. For `disclaimer`:
+
+```
+ WARNING
+The vehicle driving depicted in this game may not be entirely realistic, ...
+Do not imitate the driving moves shown in this game.
+When driving, avoid excessive speeds and always obey local traffic laws.
+END
+```
+
+This holds for 160 of the 208 windows; the rest have no captions, or (a few
+HUD windows such as `hud_sprint`) use caption numbers past the end of the
+file. **Open:** how those are filled, presumably at runtime.
+
+## Fonts (`.d8f`)
+
+`fonts\<name>_<width>.d8f`: each font is pre-rendered for screen widths
+640, 800, 1024, 1280 and 1600 (26 fonts, 130 files; all parse to the last
+byte with `src/assets/d8f_font.*`, checked by `assetcheck`). Little-endian:
+
+| Field | Type | Meaning |
+|---|---|---|
+| palette | 256 × 4 bytes | B, G, R, A. Two occur: white with alpha i (plain fonts such as `ds_digital`), and black with alpha 2i for i < 128, then opaque grey (2(i − 128)) up to white. The second is used by the fonts drawn with a dark contour (`goodtime11`, `goodtime14_outline`, …): their glyphs are a 255 fill inside a 2-pixel ring of 127, which comes out black. The game builds its font textures through the palette, and the text colour tints only the fill |
+| glyph count | uint32 | 9 (`impact_20`) to 162 |
+| fallback glyph | uint32 | Index of the glyph drawn for a missing character (the last one, code 65535, in every file) |
+| space width | int32 | Pixels a space advances (no glyph is drawn); grows with the size and the screen width (3 for `bitcheese10_640`, 57 for `ds_digital72_1600`) |
+| per glyph | 48 bytes | uint16 character (UTF-16; 65535 the fallback glyph), uint16 36 or 65535 (meaning open), int32 width, height, x offset, y offset (negative: above the baseline), advance, 0, float u0, v0, u1, v1 (on its page), uint32 page |
+| page count | uint32 | |
+| per page | uint32 width, height, then width × height bytes | Palette indices; every page is 128 × 128 |
+
+Character sets: letters, digits and punctuation in a font-specific order,
+then accented letters (including Œ, œ and „, past 255); the digital fonts
+(`ds_digital48`, `ds_digital72`) have digits only.
+
+## Drawing a window (the port)
+
+`scene::UiScreen` draws a window over the frame: boxes (colour, texture
+`textures\<name>.ddt`), text in the bitmap fonts (as the game picks and
+sizes them, below), dials and meters,
+with `FADEIN` transitions. The viewer's `ui <window>` mode shows any window over
+a car or a track. Readings not yet checked against the game:
+
+- `UVs u0 u1 v0 v1` (that order);
+- text is aligned left, right or centred in the rectangle's width; its
+  baseline is the rectangle's middle plus 0.325
+  of the font's line height, or, with `AlignedTop`, a
+  line height below the top. The line height is the font's largest glyph
+  ascent plus its largest descent. This matches photos of
+  the game at 1920×1080. `AlignedTop` text also wraps at the rectangle's
+  width in the game, which the port does not do yet;
+- the game's text code (measuring and drawing): glyphs are
+  looked up by code in a map (Œ/œ also under their Windows-1252 bytes
+  0x8C/0x9C: game text is single-byte), a space advances by the header's
+  space width and draws nothing, '_' takes no width when measured, and a
+  font can be switched to one fixed advance for every character but spaces
+  (a per-font setting). The race HUD,
+  when its window opens, does that for its digital readouts' font: an advance
+  of 12 × the screen width / 640 (the game keeps the screen
+  width; read from the running game at 1920×1080: flag 1, advance 36 px).
+  Every element using that font shares the one font object, so the speed
+  readout is spaced the same. Left
+  and right aligned text is inset 2 px from its edge;
+- `NeedleData`: start angle and end angle (radians, 0 up, clockwise), the
+  pivot's x and y in the dial, the needle's length, width and tail behind
+  the pivot, as fractions of the dial's height (the rev counter's: −2.36 to
+  0.52, the turbo's −2.36 to 0.79);
+- a meter fills its share of the width (`HORIZONTAL`) or height from the
+  bottom, shaded from one end's `MeterVertexColour`s to the other's (the
+  nitro bar: red to green along its length, as in the game).
+
+The layout is made for 4:3. The game stretches it to wider screens (photos
+of 1.1 at 16:9: the round map and rev counter come out oval), and the port
+does the same by default. `UiScreen::Layout::Anchored` (viewer:
+`--ui-anchored`) keeps the 4:3 proportions instead: elements centred left
+of 0.3 keep to the left edge, right of 0.7 to the right edge, the rest stay
+centred, and elements wider than 0.9 still stretch. Text keeps its size either way (below).
+
+**Text size.** The game picks one set of font files for the screen
+when it creates the device: the largest of 640, 800, 1024, 1280
+and 1600 whose 4:3 size the screen holds in both directions (800 needs
+800×600, 1024 1024×768, 1280 1280×960, 1600 1600×1200; else 640), and
+draws them at their own pixel size: the boxes scale with the screen, the
+text does not. At 1920×1080 that is the 1280 files, text at 1280/1920 of
+the stretched size, which matches photos of the game at 1920×1080. The
+port does the same (`UiScreen::TextSize::Native`); `Scaled` (viewer
+`--ui-scaled-text`) stretches the files with the layout instead.
+
+The HUD's colour is the car's: the garage offers the `[DialColour]` lines of
+`cardefs.txt` (11 in 1.1, `hudcolourmenu` previews them), each a panel colour
+and a text colour (`assets::CarDefs::dialColours`). The window files hold
+number 2, orange with black text; a car set to number 5 (counting from 0) shows blue panels
+with light blue digits (photos of 1.1). Which elements take which colour,
+and where the car's choice is kept, is still to be read from the code.
+
+Not drawn: `3d` elements (the race map), movies, tickers, menus, other
+transitions, per-corner vertex colours.
+
+## The race map
+
+hud_race's `MAP3D` is a 3D view. When the window opens the
+game loads the route's map model `ui_<world>_map` (models.dat, e.g.
+`ui_campbell_r1_map.boh`, naming a mesh in mesh.dat such as
+`ui_campbell_map01`: routes share map meshes) and one `ui_map_car` model per
+car. An option turns the map off. Every route has a map
+model except the three cruise routes.
+
+- **Map model:** a ribbon of the road in track space (cm), at y between
+  −50 and 0, material `ui_map_white` (alpha blended; its `Disable Fog` is
+  FALSE, and whether the view's `default` atmosphere fogs it is not checked). Its vertices
+  lie on the racing lines (10 m on average from Campbell R1's FAST points).
+- **Markers:** `ui_map_car` is a ball of radius 599 cm whose node scales it
+  by 2.65, material colour red, which the game replaces with the car's
+  colour (probably the paint). Each frame
+  they are placed at the cars' positions, 10 cm up, the player's last. The
+  game also writes 3.0 into each marker; as an extra scale the
+  markers come out twice the size of those in photos of the game, so the
+  port leaves it out.
+  Their material, `ui_map_car`, is Coloured Spec ABlend, a lit program:
+  the vertex shader sums the ambient and the three lights' diffuse terms
+  (saturated), the pixel shader multiplies texture × that × the colour × 2
+  (the specular term is 0: Shininess and Specular Highlight are 0). The
+  texture is near-blank, so the shading is the ball's lighting. The port
+  bakes the track's lights into the markers' vertex colours
+  (`RaceMap::setLights`); that the map view uses the track's lights is a
+  GUESS.
+- **Camera** (same function): a global height H = 12000 cm, clamped to
+  8000..200000; the eye 1.75 H behind the player and H up, at
+  (px − 1.75 H sin a, H, pz − 1.75 H cos a) where (sin a, cos a) is the
+  player's heading; pitched 0.5 rad down (atan(1/1.75) = 0.52: it looks at
+  the player) and turned to −a. The 3D element's view is
+  0.35 π × zoom wide (zoom eased towards a target, 0.4..1; 1 here: 63°).
+  The map code writes the smoothed angles too, so the view turns with the
+  car without lag.
+
+- **Round clip:** the view is clipped to the ellipse inscribed in the
+  element's rectangle, which is the inside of `ui_map_frame`'s ring. Before
+  drawing, the game fills the rectangle's four corners into the stencil
+  buffer (for views with flag 0x10; colour
+  writes off, stencil pass REPLACE, ref 1). Each corner is a triangle fan
+  from the corner to 9 points on a quarter of the ellipse, π/16 apart, so
+  the clip is a 32-sided polygon. When the view ends, the game turns the
+  stencil off again.
+
+`scene::RaceMap` draws it into the element's rectangle, clipped to that
+polygon (`gfx::DrawCall::scissor` and `scissorEllipse`: the port discards
+the pixels in the fragment shader instead of using a stencil);
+`UiScreen::setView` hands it the rectangle.
+

@@ -1,0 +1,340 @@
+// SDL3 implementation of platform::Window.
+//
+// Input devices: SDL's gamepad API covers XInput, DirectInput, RawInput,
+// Windows.Gaming.Input and HIDAPI pads on Windows, evdev on Linux and
+// GameController on macOS, all with one standard layout. Controllers SDL
+// does not recognise as gamepads (wheels, pedals) are read as joysticks.
+
+#include "platform/platform.h"
+
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <map>
+#include <stdexcept>
+#include <vector>
+
+namespace platform {
+
+namespace {
+
+// SDL scancodes for platform::Key, in enum order.
+constexpr SDL_Scancode kScancodes[] = {
+    SDL_SCANCODE_A,      SDL_SCANCODE_B,         SDL_SCANCODE_C,        SDL_SCANCODE_D,      SDL_SCANCODE_E,
+    SDL_SCANCODE_F,      SDL_SCANCODE_G,         SDL_SCANCODE_H,        SDL_SCANCODE_I,      SDL_SCANCODE_J,
+    SDL_SCANCODE_K,      SDL_SCANCODE_L,         SDL_SCANCODE_M,        SDL_SCANCODE_N,      SDL_SCANCODE_O,
+    SDL_SCANCODE_P,      SDL_SCANCODE_Q,         SDL_SCANCODE_R,        SDL_SCANCODE_S,      SDL_SCANCODE_T,
+    SDL_SCANCODE_U,      SDL_SCANCODE_V,         SDL_SCANCODE_W,        SDL_SCANCODE_X,      SDL_SCANCODE_Y,
+    SDL_SCANCODE_Z,      SDL_SCANCODE_0,         SDL_SCANCODE_1,        SDL_SCANCODE_2,      SDL_SCANCODE_3,
+    SDL_SCANCODE_4,      SDL_SCANCODE_5,         SDL_SCANCODE_6,        SDL_SCANCODE_7,      SDL_SCANCODE_8,
+    SDL_SCANCODE_9,      SDL_SCANCODE_F1,        SDL_SCANCODE_F2,       SDL_SCANCODE_F3,     SDL_SCANCODE_F4,
+    SDL_SCANCODE_F5,     SDL_SCANCODE_F6,        SDL_SCANCODE_F7,       SDL_SCANCODE_F8,     SDL_SCANCODE_F9,
+    SDL_SCANCODE_F10,    SDL_SCANCODE_F11,       SDL_SCANCODE_F12,      SDL_SCANCODE_UP,     SDL_SCANCODE_DOWN,
+    SDL_SCANCODE_LEFT,   SDL_SCANCODE_RIGHT,     SDL_SCANCODE_SPACE,    SDL_SCANCODE_RETURN, SDL_SCANCODE_ESCAPE,
+    SDL_SCANCODE_TAB,    SDL_SCANCODE_BACKSPACE, SDL_SCANCODE_INSERT,   SDL_SCANCODE_DELETE, SDL_SCANCODE_HOME,
+    SDL_SCANCODE_END,    SDL_SCANCODE_PAGEUP,    SDL_SCANCODE_PAGEDOWN, SDL_SCANCODE_LCTRL,  SDL_SCANCODE_RCTRL,
+    SDL_SCANCODE_LSHIFT, SDL_SCANCODE_RSHIFT,    SDL_SCANCODE_LALT,     SDL_SCANCODE_RALT,   SDL_SCANCODE_COMMA,
+    SDL_SCANCODE_PERIOD, SDL_SCANCODE_MINUS,     SDL_SCANCODE_EQUALS,   SDL_SCANCODE_KP_0,   SDL_SCANCODE_KP_1,
+    SDL_SCANCODE_KP_2,   SDL_SCANCODE_KP_3,      SDL_SCANCODE_KP_4,     SDL_SCANCODE_KP_5,   SDL_SCANCODE_KP_6,
+    SDL_SCANCODE_KP_7,   SDL_SCANCODE_KP_8,      SDL_SCANCODE_KP_9,
+};
+static_assert(sizeof kScancodes / sizeof kScancodes[0] == size_t(Key::Count), "one scancode per platform::Key");
+
+// SDL gamepad axes and buttons for platform::GamepadAxis / GamepadButton.
+constexpr SDL_GamepadAxis kGamepadAxes[] = {
+    SDL_GAMEPAD_AXIS_LEFTX,  SDL_GAMEPAD_AXIS_LEFTY,        SDL_GAMEPAD_AXIS_RIGHTX,
+    SDL_GAMEPAD_AXIS_RIGHTY, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER,
+};
+constexpr SDL_GamepadButton kGamepadButtons[] = {
+    SDL_GAMEPAD_BUTTON_SOUTH,         SDL_GAMEPAD_BUTTON_EAST,           SDL_GAMEPAD_BUTTON_WEST,
+    SDL_GAMEPAD_BUTTON_NORTH,         SDL_GAMEPAD_BUTTON_BACK,           SDL_GAMEPAD_BUTTON_GUIDE,
+    SDL_GAMEPAD_BUTTON_START,         SDL_GAMEPAD_BUTTON_LEFT_STICK,     SDL_GAMEPAD_BUTTON_RIGHT_STICK,
+    SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, SDL_GAMEPAD_BUTTON_DPAD_UP,
+    SDL_GAMEPAD_BUTTON_DPAD_DOWN,     SDL_GAMEPAD_BUTTON_DPAD_LEFT,      SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
+};
+static_assert(sizeof kGamepadAxes / sizeof kGamepadAxes[0] == size_t(GamepadAxis::Count), "axis table");
+static_assert(sizeof kGamepadButtons / sizeof kGamepadButtons[0] == size_t(GamepadButton::Count), "button table");
+
+float normalise(Sint16 v) {
+    return std::max(-1.0f, float(v) / 32767.0f);
+}
+
+Sint16 level(float v) {
+    return Sint16(std::clamp(v, -1.0f, 1.0f) * 32767.0f);
+}
+
+// Force feedback through SDL's haptic API (DirectInput force feedback on
+// Windows, evdev on Linux, IOKit on macOS).
+class SdlForceFeedback final : public ForceFeedback {
+public:
+    SdlForceFeedback(SDL_Haptic* haptic, std::string name) : haptic_(haptic), name_(std::move(name)) {
+        features_ = SDL_GetHapticFeatures(haptic_);
+        if (features_ & SDL_HAPTIC_AUTOCENTER) SDL_SetHapticAutocenter(haptic_, 0);  // the game centres itself
+        setGain(1.0f);
+    }
+    ~SdlForceFeedback() override {
+        stopAll();
+        for (auto& [channel, e] : effects_) SDL_DestroyHapticEffect(haptic_, e.id);
+        SDL_CloseHaptic(haptic_);
+    }
+
+    std::string deviceName() const override { return name_; }
+
+    void setGain(float gain) override {
+        if (features_ & SDL_HAPTIC_GAIN) SDL_SetHapticGain(haptic_, int(std::clamp(gain, 0.0f, 1.0f) * 100.0f));
+    }
+
+    void constant(int channel, float force) override {
+        if (!(features_ & SDL_HAPTIC_CONSTANT)) return;
+        SDL_HapticEffect e{};
+        e.constant.type = SDL_HAPTIC_CONSTANT;
+        e.constant.direction = steering();
+        e.constant.length = SDL_HAPTIC_INFINITY;
+        e.constant.level = level(force);
+        play(channel, e);
+    }
+
+    void spring(int channel, float strength, float centre) override {
+        if (!(features_ & SDL_HAPTIC_SPRING)) return;
+        SDL_HapticEffect e{};
+        e.condition.type = SDL_HAPTIC_SPRING;
+        e.condition.direction = steering();
+        e.condition.length = SDL_HAPTIC_INFINITY;
+        const Sint16 coefficient = level(std::clamp(strength, 0.0f, 1.0f));
+        e.condition.right_sat[0] = e.condition.left_sat[0] = 0xFFFF;
+        e.condition.right_coeff[0] = e.condition.left_coeff[0] = coefficient;
+        e.condition.center[0] = level(centre);
+        play(channel, e);
+    }
+
+    void vibration(int channel, float magnitude, float periodMs) override {
+        if (!(features_ & SDL_HAPTIC_SINE)) return;
+        SDL_HapticEffect e{};
+        e.periodic.type = SDL_HAPTIC_SINE;
+        e.periodic.direction = steering();
+        e.periodic.length = SDL_HAPTIC_INFINITY;
+        e.periodic.period = Uint16(std::clamp(periodMs, 1.0f, 65535.0f));
+        e.periodic.magnitude = level(std::clamp(magnitude, 0.0f, 1.0f));
+        play(channel, e);
+    }
+
+    void stop(int channel) override {
+        if (auto it = effects_.find(channel); it != effects_.end()) SDL_StopHapticEffect(haptic_, it->second.id);
+    }
+
+    void stopAll() override { SDL_StopHapticEffects(haptic_); }
+
+private:
+    struct Effect {
+        int id = -1;
+        Uint16 type = 0;
+    };
+
+    static SDL_HapticDirection steering() {
+        SDL_HapticDirection d{};
+        d.type = SDL_HAPTIC_STEERING_AXIS;
+        return d;
+    }
+
+    // Creates the channel's effect, or updates it in place if it has the same
+    // type (as the game does every frame), and keeps it running.
+    void play(int channel, const SDL_HapticEffect& e) {
+        auto it = effects_.find(channel);
+        if (it != effects_.end() && it->second.type == e.type) {
+            SDL_UpdateHapticEffect(haptic_, it->second.id, &e);
+            return;
+        }
+        if (it != effects_.end()) {
+            SDL_DestroyHapticEffect(haptic_, it->second.id);
+            effects_.erase(it);
+        }
+        const int id = SDL_CreateHapticEffect(haptic_, &e);
+        if (id < 0) {
+            SDL_Log("input: force effect on channel %d failed: %s", channel, SDL_GetError());
+            return;
+        }
+        effects_[channel] = {id, e.type};
+        SDL_RunHapticEffect(haptic_, id, 1);
+    }
+
+    SDL_Haptic* haptic_;
+    std::string name_;
+    Uint32 features_ = 0;
+    std::map<int, Effect> effects_;
+};
+
+class Sdl3Window final : public Window {
+public:
+    Sdl3Window(const std::string& title, int width, int height) {
+        if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_JOYSTICK | SDL_INIT_HAPTIC)) {
+            throw std::runtime_error(std::string("SDL_Init failed: ") + SDL_GetError());
+        }
+        window_ = SDL_CreateWindow(title.c_str(), width, height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+        if (!window_) {
+            throw std::runtime_error(std::string("SDL_CreateWindow failed: ") + SDL_GetError());
+        }
+        startTicks_ = SDL_GetTicksNS();
+    }
+
+    ~Sdl3Window() override {
+        forceFeedback_.reset();
+        for (auto& [id, pad] : gamepads_) SDL_CloseGamepad(pad);
+        for (auto& [id, stick] : joysticks_) SDL_CloseJoystick(stick);
+        SDL_DestroyWindow(window_);
+        SDL_Quit();
+    }
+
+    void pollEvents(InputState& input) override {
+        input = InputState{};
+        SDL_Event e;
+        while (SDL_PollEvent(&e)) {
+            switch (e.type) {
+                case SDL_EVENT_QUIT:
+                    input.quitRequested = true;
+                    break;
+                case SDL_EVENT_MOUSE_MOTION:
+                    if (e.motion.state & SDL_BUTTON_LMASK) {
+                        input.dragX += e.motion.xrel;
+                        input.dragY += e.motion.yrel;
+                    }
+                    if (e.motion.state & SDL_BUTTON_RMASK) {
+                        input.panX += e.motion.xrel;
+                        input.panY += e.motion.yrel;
+                    }
+                    break;
+                case SDL_EVENT_MOUSE_WHEEL:
+                    input.wheel += e.wheel.y;
+                    break;
+                case SDL_EVENT_KEY_DOWN:
+                    if (e.key.repeat) break;
+                    if (e.key.key == SDLK_ESCAPE) input.quitRequested = true;
+                    if (e.key.key == SDLK_RIGHT || e.key.key == SDLK_PAGEDOWN) input.keyNext = true;
+                    if (e.key.key == SDLK_LEFT || e.key.key == SDLK_PAGEUP) input.keyPrevious = true;
+                    if (e.key.key == SDLK_R) input.keyReset = true;
+                    if (e.key.key == SDLK_P) input.keyPaint = true;
+                    if (e.key.key == SDLK_F12) input.keyScreenshot = true;
+                    if (e.key.key == SDLK_H) input.keyHud = true;
+                    if (e.key.key == SDLK_C) input.keyCamera = true;
+                    break;
+                case SDL_EVENT_GAMEPAD_ADDED:
+                    if (SDL_Gamepad* pad = SDL_OpenGamepad(e.gdevice.which)) {
+                        gamepads_[e.gdevice.which] = pad;
+                        SDL_Log("input: gamepad '%s'", SDL_GetGamepadName(pad));
+                    }
+                    break;
+                case SDL_EVENT_GAMEPAD_REMOVED:
+                    if (auto it = gamepads_.find(e.gdevice.which); it != gamepads_.end()) {
+                        SDL_CloseGamepad(it->second);
+                        gamepads_.erase(it);
+                    }
+                    break;
+                case SDL_EVENT_JOYSTICK_ADDED:
+                    // Gamepads also arrive as joysticks; read those as gamepads only.
+                    if (!SDL_IsGamepad(e.jdevice.which)) {
+                        if (SDL_Joystick* stick = SDL_OpenJoystick(e.jdevice.which)) {
+                            joysticks_[e.jdevice.which] = stick;
+                            if (!forceFeedback_ && SDL_IsJoystickHaptic(stick)) {
+                                if (SDL_Haptic* haptic = SDL_OpenHapticFromJoystick(stick)) {
+                                    forceFeedback_ =
+                                        std::make_unique<SdlForceFeedback>(haptic, SDL_GetJoystickName(stick));
+                                    forceFeedbackOwner_ = e.jdevice.which;
+                                    SDL_Log("input: force feedback on '%s'", SDL_GetJoystickName(stick));
+                                }
+                            }
+                            SDL_Log("input: joystick '%s' (%d axes, %d buttons)", SDL_GetJoystickName(stick),
+                                    SDL_GetNumJoystickAxes(stick), SDL_GetNumJoystickButtons(stick));
+                        }
+                    }
+                    break;
+                case SDL_EVENT_JOYSTICK_REMOVED:
+                    if (auto it = joysticks_.find(e.jdevice.which); it != joysticks_.end()) {
+                        if (forceFeedback_ && forceFeedbackOwner_ == e.jdevice.which) forceFeedback_.reset();
+                        SDL_CloseJoystick(it->second);
+                        joysticks_.erase(it);
+                    }
+                    break;
+                default:
+                    break;
+            }
+        }
+        refreshDevices();
+    }
+
+    const Devices& devices() const override { return devices_; }
+
+    ForceFeedback* forceFeedback() override { return forceFeedback_.get(); }
+
+    std::string settingsFolder() const override { return platform::settingsFolder(); }
+
+    void rumble(size_t index, float low, float high, uint32_t milliseconds) override {
+        if (index >= padOrder_.size()) return;
+        auto motor = [](float v) { return Uint16(std::clamp(v, 0.0f, 1.0f) * 65535.0f); };
+        SDL_RumbleGamepad(padOrder_[index], motor(low), motor(high), milliseconds);
+    }
+
+    double timeSeconds() const override { return double(SDL_GetTicksNS() - startTicks_) / 1e9; }
+
+    void* nativeHandle() const override { return window_; }
+
+private:
+    void refreshDevices() {
+        const bool* keys = SDL_GetKeyboardState(nullptr);
+        for (size_t k = 0; k < size_t(Key::Count); ++k) devices_.keys[k] = keys[kScancodes[k]];
+
+        devices_.gamepads.clear();
+        padOrder_.clear();
+        for (auto& [id, pad] : gamepads_) {
+            padOrder_.push_back(pad);
+            Gamepad g;
+            const char* name = SDL_GetGamepadName(pad);
+            g.name = name ? name : "";
+            for (size_t a = 0; a < size_t(GamepadAxis::Count); ++a) {
+                float v = normalise(SDL_GetGamepadAxis(pad, kGamepadAxes[a]));
+                // SDL's stick y grows downwards; the game's grows upwards.
+                if (a == size_t(GamepadAxis::LeftY) || a == size_t(GamepadAxis::RightY)) v = -v;
+                g.axes[a] = v;
+            }
+            for (size_t b = 0; b < size_t(GamepadButton::Count); ++b) {
+                g.buttons[b] = SDL_GetGamepadButton(pad, kGamepadButtons[b]);
+            }
+            devices_.gamepads.push_back(std::move(g));
+        }
+
+        devices_.joysticks.clear();
+        for (auto& [id, stick] : joysticks_) {
+            Joystick j;
+            const char* name = SDL_GetJoystickName(stick);
+            j.name = name ? name : "";
+            for (int a = 0; a < SDL_GetNumJoystickAxes(stick); ++a)
+                j.axes.push_back(normalise(SDL_GetJoystickAxis(stick, a)));
+            for (int b = 0; b < SDL_GetNumJoystickButtons(stick); ++b)
+                j.buttons.push_back(SDL_GetJoystickButton(stick, b));
+            devices_.joysticks.push_back(std::move(j));
+        }
+    }
+
+    SDL_Window* window_ = nullptr;
+    Uint64 startTicks_ = 0;
+    std::map<SDL_JoystickID, SDL_Gamepad*> gamepads_;
+    std::vector<SDL_Gamepad*> padOrder_;  // gamepads in devices_.gamepads order
+    std::unique_ptr<SdlForceFeedback> forceFeedback_;
+    SDL_JoystickID forceFeedbackOwner_ = 0;
+    std::map<SDL_JoystickID, SDL_Joystick*> joysticks_;
+    Devices devices_;
+};
+
+} // namespace
+
+std::string settingsFolder() {
+    char* path = SDL_GetPrefPath("Engstrom", "Engstrom");
+    if (!path) return {};
+    std::string folder = path;
+    SDL_free(path);
+    return folder;
+}
+
+std::unique_ptr<Window> createWindow(const std::string& title, int width, int height) {
+    return std::make_unique<Sdl3Window>(title, width, height);
+}
+
+} // namespace platform

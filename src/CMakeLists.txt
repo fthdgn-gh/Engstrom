@@ -1,0 +1,20 @@
+# Libraries follow the layers in docs/port/architecture.md:
+#   core -> assets -> scene -> apps, with gfx and platform as swappable backends;
+#   input (the game's actions) sits on core and platform.
+
+add_subdirectory(core)
+add_subdirectory(assets)
+add_subdirectory(platform)
+add_subdirectory(gfx)
+add_subdirectory(audio)
+add_subdirectory(scene)
+add_subdirectory(physics)
+add_subdirectory(game)
+add_subdirectory(input)
+
+add_subdirectory(apps/assetcheck)
+add_subdirectory(apps/inputcheck)
+add_subdirectory(apps/racecheck)
+add_subdirectory(apps/replaycheck)
+add_subdirectory(apps/soundcheck)
+add_subdirectory(apps/viewer)

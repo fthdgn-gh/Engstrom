@@ -1,0 +1,360 @@
+#pragma once
+
+// The viewer's --drive and --arcade modes: a game::RaceSession on the
+// track, the player's car from the game's DRIVER1 actions, the opponents'
+// cars drawn alongside. Free driving is a race with one car and no
+// countdown.
+
+#include "assets/car/car_defs.h"
+#include "core/log.h"
+#include "game/race/player_input.h"
+#include "game/race/race_car.h"
+#include "game/race/race_session.h"
+#include "input/actions.h"
+#include "scene/car/car_model.h"
+#include "scene/ui/race_map.h"
+
+#include <array>
+#include <cmath>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace viewer {
+
+class RaceDriver {
+public:
+    // `playerModel` is drawn by the caller; the opponents' models are made
+    // and drawn here.
+    RaceDriver(gfx::Device& device, const std::string& installDir, const assets::RouteSpline& route,
+               const physics::CollisionMesh* ground, const std::vector<game::RaceEntry>& entries, int laps,
+               bool countdown, scene::CarModel* playerModel, const std::vector<assets::CarLook>* looks = nullptr)
+        : route_(route),
+          ground_(ground),
+          laps_(laps),
+          countdown_(countdown),
+          session_(route, ground, laps, countdown ? game::RaceSession::kCountdown : 0.0f),
+          playerModel_(playerModel) {
+        const game::PartsData parts = game::loadPartsData(installDir);
+        for (size_t i = 0; i < entries.size(); ++i) {
+            const game::RaceEntry& e = entries[i];
+            cars_.push_back({e, game::loadRaceCar(installDir, e.car, e.parts, &parts)});
+            if (e.player) {
+                steeringFactor_ = cars_.back().car.dynamics.steeringFactor;
+                models_.push_back(nullptr);
+            } else {
+                // Dressed as the race dresses it (game::arcadeLooks), if given.
+                const assets::CarLook* look = looks && i < looks->size() ? &(*looks)[i] : nullptr;
+                models_.push_back(std::make_unique<scene::CarModel>(device, installDir, e.car, nullptr, look));
+            }
+        }
+        addCars();
+        input_ = std::make_unique<game::PlayerInput>(steeringFactor_);
+        place();
+    }
+
+    // The same race from its start again (the results menu's RETRY, the
+    // game's restart_race), `startHold` seconds to the go; with `replay`,
+    // playing that back instead (REPLAY). Everything is repaired. The cars'
+    // models stay, so what draws them (effects, sound) stays valid.
+    void restart(float startHold, const game::Replay* replay = nullptr) {
+        const bool autopilot = autopilot_;
+        session_ = game::RaceSession(route_, ground_, laps_, countdown_ ? game::RaceSession::kCountdown : 0.0f);
+        addCars();
+        session_.setSprint(sprint_);
+        session_.setWet(wet_);
+        session_.setExtremeNitro(extremeNitro_);
+        session_.setChallenge(challenge_, challengeTarget_);
+        if (showOffMinutes_ > 0.0f) {
+            session_.setShowOff(showOffMinutes_, showOffMultiplier_);
+            session_.setShowOffZones(showOffAreas_);
+        }
+        session_.setAiLevel(aiLevel_);
+        session_.startCountdown(startHold);
+        replaying_ = replay != nullptr;
+        recording_ = false;
+        if (replay) session_.play(replay);
+        setAutopilot(autopilot);
+        input_ = std::make_unique<game::PlayerInput>(steeringFactor_, stickSensitivity_);
+        lastCount_ = -1;
+        reportedFinish_ = false;
+        reportTimer_ = 0.0f;
+        place();
+    }
+
+    void update(const input::Actions& a, float seconds) {
+        const int player = session_.playerIndex();
+        physics::VehicleControls controls;
+        if (player >= 0 && !replaying_) {  // a replay drives the player's car itself
+            if (a.active("RESET")) session_.requestRecover();
+            game::PlayerInput::Raw raw;
+            raw.throttle = a.value("THROTTLE");
+            raw.brake = a.value("BRAKE");
+            raw.reverse = a.value("REVERSE");
+            raw.handbrake = a.value("HANDBRAKE");
+            raw.steering = a.value("STEERING");
+            raw.nitro = a.value("NITRO") > 0.5f;
+            raw.gearUp = a.active("GEAR_UP");
+            raw.gearDown = a.active("GEAR_DOWN");
+            controls = input_->update(raw, session_.vehicle(player), seconds);
+        }
+        session_.update(seconds, controls);
+        for (int i = 0; i < session_.carCount(); ++i) {
+            const physics::Vehicle& v = *session_.car(i).vehicle;
+            for (int w = 0; w < v.wheelCount() && w < 4; ++w) {
+                // A bent wheel (steering damage) turns at 5 % (docs/formats/damage.md).
+                const float spin = w == bentWheel(i) ? 0.05f : 1.0f;
+                roll_[size_t(i)][size_t(w)] =
+                    std::remainder(roll_[size_t(i)][size_t(w)] + v.wheelInfo(w).spin * spin * seconds, 6.2831853f);
+            }
+        }
+        place();
+        report(seconds);
+    }
+
+    // Car i's model (the player's is the viewer's).
+    const scene::CarModel* model(int i) const { return models_[size_t(i)] ? models_[size_t(i)].get() : playerModel_; }
+
+    void drawOpponents(gfx::Device& device) const {
+        for (const auto& m : models_) {
+            if (m) m->draw(device);
+        }
+    }
+
+    // Input recording and replay (game::Replay); before the first update.
+    void record(game::Replay* replay) {
+        session_.record(replay);
+        recording_ = replay != nullptr;
+    }
+    void play(const game::Replay* replay) {
+        session_.play(replay);
+        replaying_ = true;
+    }
+    bool replayEnded(float after = 0) const { return session_.replayEnded(after); }
+    // The seconds left before the start; before the first update.
+    void startCountdown(float seconds) { session_.startCountdown(seconds); }
+    void setPlayerHorn(bool on) { session_.setPlayerHorn(on); }
+    // Seconds simulated since the race was set up (the countdown included):
+    // the time --from and --to count, as replaycheck's checkpoints do.
+    float time() const { return float(session_.steps()) * game::RaceSession::kStep; }
+    // Simulates up to `seconds` without drawing (--from), as fast as it can.
+    void skipTo(float seconds) {
+        while (time() + 0.5f * game::RaceSession::kStep < seconds && !replayEnded(2.0f)) {
+            session_.update(game::RaceSession::kStep, {});
+        }
+        place();
+    }
+    bool recording() const { return recording_; }
+    // Every car's headlights (and tail-lights): the game sets them when it
+    // loads the race, on at night or in the wet.
+    void setHeadlights(bool on) { headlights_ = on; }
+    void setAutopilot(bool on) {
+        autopilot_ = on;
+        session_.setAutopilot(on);
+    }
+    void setSprint(bool sprint) {
+        sprint_ = sprint;
+        session_.setSprint(sprint);
+    }
+    void setWet(bool wet) {
+        wet_ = wet;
+        session_.setWet(wet);
+    }
+    void setExtremeNitro(bool on) {
+        extremeNitro_ = on;
+        session_.setExtremeNitro(on);
+    }
+    void setChallenge(game::RaceSession::Challenge type, float target) {
+        challenge_ = type;
+        challengeTarget_ = target;
+        session_.setChallenge(type, target);
+    }
+    void setShowOff(float minutes, float carMultiplier) {
+        showOffMinutes_ = minutes;
+        showOffMultiplier_ = carMultiplier;
+        session_.setShowOff(minutes, carMultiplier);
+    }
+    void setShowOffZones(std::vector<game::RaceSession::ShowOffArea> areas) {
+        showOffAreas_ = areas;
+        session_.setShowOffZones(std::move(areas));
+    }
+    void setAiLevel(float level) {
+        aiLevel_ = level;
+        session_.setAiLevel(level);
+    }
+    void setStickSensitivity(float s) {
+        stickSensitivity_ = s;
+        input_->setStickSensitivity(s);
+    }
+    bool replaying() const { return replaying_; }
+    const game::RaceSession& session() const { return session_; }
+    game::RaceSession::Phase phase() const { return session_.phase(); }
+
+    const physics::Vehicle& player() const { return *session_.car(std::max(0, session_.playerIndex())).vehicle; }
+    // Car i where it is drawn this frame, between physics steps
+    // (RaceSession::drawnPlacement); the camera, models and effects use it.
+    core::Mat4 placement(int i) const { return session_.drawnPlacement(i); }
+    core::Mat4 playerPlacement() const { return placement(std::max(0, session_.playerIndex())); }
+    core::Vec3 position() const {
+        const core::Mat4 m = playerPlacement();
+        return {m.m[3], m.m[7], m.m[11]};
+    }
+    float heading() const {
+        const core::Mat4 m = playerPlacement();
+        return std::atan2(m.m[2], m.m[10]);
+    }
+    core::Vec3 forward() const {  // the player car's nose direction
+        const core::Mat4 m = playerPlacement();
+        return {m.m[2], m.m[6], m.m[10]};
+    }
+
+    // A car's body colour (white if it has no model).
+    const float* carColour(int i) const {
+        static const float white[3] = {1, 1, 1};
+        const scene::CarModel* model = models_[size_t(i)] ? models_[size_t(i)].get() : playerModel_;
+        return model ? model->bodyColour() : white;
+    }
+
+    // The race map's markers (scene::RaceMap): every car in its body colour,
+    // the player's last.
+    std::vector<scene::RaceMap::Marker> mapMarkers() const {
+        std::vector<scene::RaceMap::Marker> out;
+        const int player = session_.playerIndex();
+        for (int pass = 0; pass < 2; ++pass) {
+            for (int i = 0; i < session_.carCount(); ++i) {
+                if ((i == player) != (pass == 1)) continue;
+                scene::RaceMap::Marker m;
+                const core::Mat4 p = placement(i);
+                m.position = {p.m[3], p.m[7], p.m[11]};
+                const scene::CarModel* model = models_[size_t(i)] ? models_[size_t(i)].get() : playerModel_;
+                if (model) std::copy(model->bodyColour(), model->bodyColour() + 3, m.colour);
+                out.push_back(m);
+            }
+        }
+        return out;
+    }
+
+private:
+    // The front wheel steering damage bends: the left one when it pulls
+    // left, else the right; -1 if none.
+    int bentWheel(int car) const {
+        const game::CarDamage& d = session_.car(car).damage;
+        return d.steeringDamaged() ? (d.pullsRight() ? 1 : 0) : -1;
+    }
+    void place() {
+        for (int i = 0; i < session_.carCount(); ++i) {
+            scene::CarModel* model = models_[size_t(i)] ? models_[size_t(i)].get() : playerModel_;
+            if (!model) continue;
+            const physics::Vehicle& v = *session_.car(i).vehicle;
+            model->setPlacement(placement(i));
+            // The car's lights each frame (boh-model.md, "Lights"): brake lights while the
+            // brake is not 0, the reversing light in reverse; the
+            // headlights as set when the race was loaded. Broken ones stay
+            // off (docs/formats/damage.md).
+            const game::CarDamage& damage = session_.car(i).damage;
+            model->setLights(v.brakePedal() != 0.0f && !damage.brakeLightsBroken(),
+                             v.gear() == 0 && !damage.reversingLightBroken(),
+                             headlights_ && !damage.headlightsBroken());
+            for (int w = 0; w < v.wheelCount() && w < 4; ++w) {
+                // The bent wheel is drawn steered 0.5 more, out.
+                const float bent = w != bentWheel(i) ? 0.0f : w == 0 ? -0.5f : 0.5f;
+                model->setWheelPose(w, session_.drawnLift(i, w), session_.drawnSteer(i, w) + bent,
+                                    roll_[size_t(i)][size_t(w)]);
+            }
+        }
+    }
+
+    // Race progress on the log, until there is a HUD.
+    void report(float seconds) {
+        const int player = session_.playerIndex();
+        if (player < 0 || (session_.carCount() < 2 && session_.laps() > 100)) return;
+        const game::RaceSession::Phase phase = session_.phase();
+        if (phase == game::RaceSession::Phase::Countdown) {
+            const int count = session_.countLeft();
+            if (count != lastCount_ && count > 0) core::logInfo(std::to_string(count) + "...");
+            lastCount_ = count;
+            return;
+        }
+        if (lastCount_ != 0) {
+            core::logInfo("GO!");
+            lastCount_ = 0;
+        }
+        if (phase == game::RaceSession::Phase::Finished && !reportedFinish_) {
+            reportedFinish_ = true;
+            core::logInfo("finished: position " + std::to_string(session_.position(player)) + " of " +
+                          std::to_string(session_.carCount()) + ", " + std::to_string(session_.car(player).finishTime) +
+                          " s");
+            for (int i : session_.order()) {
+                const auto& c = session_.car(i);
+                core::logInfo("  " + std::to_string(session_.position(i)) + ". " + c.name + (c.player ? " (you)" : "") +
+                              (c.finished ? " " + std::to_string(c.finishTime) + " s" : " -"));
+            }
+        }
+        reportTimer_ += seconds;
+        if (reportTimer_ < 2.0f || phase != game::RaceSession::Phase::Racing) return;
+        reportTimer_ = 0.0f;
+        const auto& me = session_.car(player);
+        core::logInfo("lap " + std::to_string(std::min(me.lap + 1, session_.laps())) + "/" +
+                      std::to_string(session_.laps()) + ", position " + std::to_string(session_.position(player)) +
+                      "/" + std::to_string(session_.carCount()) + ", " +
+                      std::to_string(int(std::fabs(me.vehicle->forwardSpeed()) * 3.6f)) + " km/h, " +
+                      std::to_string(int(session_.raceTime())) + " s" + damageReport(me.damage));
+    }
+    // The damage so far, if any: each part's value (1 about crushed) and what failed.
+    static std::string damageReport(const game::CarDamage& d) {
+        const float f = d.part(game::DamageShape::FrontBumper), r = d.part(game::DamageShape::RearBumper),
+                    b = d.part(game::DamageShape::Bonnet);
+        if (f + r + b == 0.0f) return "";
+        char text[96];
+        std::snprintf(text, sizeof text, ", damage front %.2f rear %.2f bonnet %.2f", double(f), double(r), double(b));
+        std::string out = text;
+        if (d.nitroLeaking()) out += ", nitrous leak";
+        if (d.turboBlown()) out += ", turbo blown";
+        if (d.steeringDamaged()) out += ", steering damaged";
+        return out;
+    }
+
+    // The session's cars from the race's entries (again on a restart).
+    void addCars() {
+        roll_.clear();
+        for (const Car& c : cars_) {
+            const game::RaceEntry& e = c.entry;
+            const int index = session_.addCar(e.car, c.car.dynamics, e.player, c.car.shapes, e.skill, e.driver != 0,
+                                              c.car.upgrades, e.parts);
+            session_.setDamageShape(index, c.car.damage);
+            session_.setDriver(index, e.driver, e.driverName);
+            roll_.push_back({});
+        }
+    }
+
+    // What the race was made from, for a restart.
+    struct Car {
+        game::RaceEntry entry;
+        game::RaceCar car;
+    };
+    const assets::RouteSpline& route_;
+    const physics::CollisionMesh* ground_;
+    int laps_;
+    bool countdown_;
+    std::vector<Car> cars_;
+    float steeringFactor_ = 1.0f;
+    float stickSensitivity_ = game::PlayerInput::kDefaultStickSensitivity;
+    bool autopilot_ = false, sprint_ = false, wet_ = false, extremeNitro_ = false;
+    float aiLevel_ = 0.0f;
+    game::RaceSession::Challenge challenge_ = game::RaceSession::Challenge::None;
+    float challengeTarget_ = 0.0f;
+    float showOffMinutes_ = 0.0f, showOffMultiplier_ = 1.0f;
+    std::vector<game::RaceSession::ShowOffArea> showOffAreas_;
+
+    game::RaceSession session_;
+    bool replaying_ = false, recording_ = false, headlights_ = false;
+    std::unique_ptr<game::PlayerInput> input_;
+    scene::CarModel* playerModel_;
+    std::vector<std::unique_ptr<scene::CarModel>> models_;  // null for the player's
+    std::vector<std::array<float, 4>> roll_;                // wheel rolling angles, for drawing
+    int lastCount_ = -1;
+    bool reportedFinish_ = false;
+    float reportTimer_ = 0.0f;
+};
+
+} // namespace viewer

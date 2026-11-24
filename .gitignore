@@ -1,0 +1,13 @@
+# Build trees
+build/
+build-*/
+
+# Local output from the tools (extracted files, screenshots)
+out/
+
+# Editor and language-server caches
+.cache/
+
+# Python
+__pycache__/
+*.pyc

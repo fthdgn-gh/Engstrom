@@ -1,0 +1,35 @@
+# Races and game modes: sessions, opponents, cameras, race audio and the HUD.
+
+add_library(engstrom_game STATIC
+    ai/ai_controls.cpp
+    ai/ai_driver.cpp
+    ai/ai_recovery.cpp
+    ai/ai_temperament.cpp
+    ai/ai_traffic.cpp
+    ai/race_line_geometry.cpp
+    audio/car_effects.cpp
+    audio/car_sounds.cpp
+    audio/engine_sound.cpp
+    audio/race_audio.cpp
+    camera/camera_shake.cpp
+    camera/chase_camera.cpp
+    camera/track_intro.cpp
+    camera/tv_camera.cpp
+    hud/race_hud.cpp
+    race/car_damage.cpp
+    race/car_looks.cpp
+    race/damage_shape.cpp
+    race/fitted_parts.cpp
+    race/player_input.cpp
+    race/race_car.cpp
+    race/race_progress.cpp
+    race/race_session.cpp
+    race/show_off.cpp
+    race/race_track.cpp
+    race/replay.cpp
+    race/route_line.cpp
+    race/track_zones.cpp
+    race/weather.cpp
+)
+target_link_libraries(engstrom_game PUBLIC engstrom_physics engstrom_audio)
+target_compile_options(engstrom_game PRIVATE ${ENGSTROM_WARNINGS})

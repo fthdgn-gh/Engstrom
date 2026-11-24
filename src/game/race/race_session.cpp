@@ -1,0 +1,588 @@
+#include "game/race/race_session.h"
+
+#include "core/text.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace game {
+
+namespace {
+
+core::Vec3 positionOf(const physics::Vehicle& v) {
+    const core::Mat4 m = v.placement();
+    return {m.m[3], m.m[7], m.m[11]};
+}
+
+// The ground's height under (x, z) near `y`, or `y` if there is none.
+float groundAt(const physics::CollisionMesh* ground, float x, float z, float y) {
+    float h = y;
+    if (ground) ground->groundHeight(x, z, y + 300.0f, h);
+    return h;
+}
+
+} // namespace
+
+RaceSession::RaceSession(const assets::RouteSpline& route, const physics::CollisionMesh* ground, int laps,
+                         float countdown)
+    : line_(route, "FAST"), grid_(route.grid), ground_(ground), laps_(std::max(1, laps)), clock_(-countdown) {
+    if (countdown <= 0.0f) phase_ = Phase::Racing;
+    // The race code's lines: FAST (0; distances count on it), ATTACK (1),
+    // CENTRE (2), numbered as the route file's splines. A point-to-point route
+    // is one run to its finish, whatever the race's laps (as the game sets the race up).
+    const bool toFinish = route.pointToPointFinish > 0;
+    const char* names[3] = {"FAST", "ATTACK", "CENTRE"};
+    for (int l = 0; l < 3; ++l) {
+        auto spline = route.splines.find(names[l]);
+        if (spline == route.splines.end() && l == 0) spline = route.splines.begin();
+        if (spline != route.splines.end())
+            progressLines_[l] = ProgressLine(spline->second, toFinish ? route.pointToPointFinish : -1);
+    }
+    const ProgressLine& fast = progressLines_[0];
+    bends_ = findBends(fast);
+    if (toFinish) {
+        laps_ = 1;
+        finish_ = fast.empty() ? 0.0f : fast.points()[size_t(route.pointToPointFinish)].distance;
+    } else {
+        finish_ = fast.lapLength() * float(laps_);
+    }
+}
+
+int RaceSession::addCar(const std::string& name, const assets::CarDynamics& dynamics, bool player,
+                        physics::VehicleShapes shapes, float skill, bool named,
+                        const physics::VehicleUpgrades& upgrades, const FittedParts& parts) {
+    Car car;
+    car.name = name;
+    car.player = player;
+    car.vehicle = std::make_unique<physics::Vehicle>(dynamics, upgrades, std::move(shapes));
+    car.topTorqueRpm = dynamics.torqueCurveRpm.empty() ? 0.0f : dynamics.torqueCurveRpm.back();
+    car.parts = parts;
+    car.effects = CarEffects(uint32_t(cars_.size() + 1) * 40503u);
+    car.offroad = OffroadDrag(uint32_t(cars_.size() + 1) * 69069u);
+    car.ai = AiDriver(dynamics.steeringFactor, uint32_t(cars_.size() + 1) * 2654435761u);
+    car.ai.baseSkill = skill;
+    car.ai.named = named;
+    const size_t slot = cars_.size();
+    core::Vec3 p{0, 0, 0};
+    float heading = 0.0f;
+    if (slot < grid_.size()) {
+        p = {grid_[slot].position[0], grid_[slot].position[1], grid_[slot].position[2]};
+        heading = grid_[slot].heading;
+    } else if (!line_.empty()) {  // more cars than grid slots: queue behind along the line
+        const float back = -800.0f * float(slot - grid_.size() + 1);
+        p = line_.pointAt(back);
+        const core::Vec3 d = line_.directionAt(back);
+        heading = std::atan2(d.x, d.z);
+    }
+    car.vehicle->place({p.x, groundAt(ground_, p.x, p.z, p.y) + 5.0f, p.z}, heading);
+    car.progress.reset(line_, positionOf(*car.vehicle), {std::sin(heading), 0.0f, std::cos(heading)});
+    car.lastPlacement = car.vehicle->placement();
+    cars_.push_back(std::move(car));
+    return int(slot);
+}
+
+int RaceSession::playerIndex() const {
+    for (size_t i = 0; i < cars_.size(); ++i) {
+        if (cars_[i].player) return int(i);
+    }
+    return -1;
+}
+
+void RaceSession::update(float seconds, const physics::VehicleControls& playerControls) {
+    playerControls_ = playerControls;
+    accumulator_ = std::min(accumulator_ + seconds, 0.25f);
+    while (accumulator_ >= kStep) {
+        for (Car& car : cars_) {
+            car.lastPlacement = car.vehicle->placement();
+            for (int w = 0; w < car.vehicle->wheelCount() && w < 4; ++w) {
+                car.lastLift[size_t(w)] = car.vehicle->wheelInfo(w).lift;
+                car.lastSteer[size_t(w)] = car.vehicle->wheelInfo(w).steer;
+            }
+        }
+        step();
+        accumulator_ -= kStep;
+    }
+}
+
+core::Mat4 RaceSession::drawnPlacement(int i) const {
+    const Car& car = cars_[size_t(i)];
+    const core::Mat4 now = car.vehicle->placement();
+    // Not across a jump (put back on the road): 10 m in a step is 600 m/s.
+    const core::Vec3 moved = {now.m[3] - car.lastPlacement.m[3], now.m[7] - car.lastPlacement.m[7],
+                              now.m[11] - car.lastPlacement.m[11]};
+    if (core::dot(moved, moved) > 1000.0f * 1000.0f) return now;
+    return core::blendPlacement(car.lastPlacement, now, stepBlend());
+}
+
+float RaceSession::drawnLift(int i, int wheel) const {
+    const Car& car = cars_[size_t(i)];
+    const float now = car.vehicle->wheelInfo(wheel).lift;
+    return car.lastLift[size_t(wheel)] + (now - car.lastLift[size_t(wheel)]) * stepBlend();
+}
+
+float RaceSession::drawnSteer(int i, int wheel) const {
+    const Car& car = cars_[size_t(i)];
+    const float now = car.vehicle->wheelInfo(wheel).steer;
+    return car.lastSteer[size_t(wheel)] + (now - car.lastSteer[size_t(wheel)]) * stepBlend();
+}
+
+void RaceSession::playerStep() {
+    const int player = playerIndex();
+    if (player < 0) return;
+    physics::Vehicle& car = *cars_[size_t(player)].vehicle;
+    ReplayStep s;
+    if (autopilot_) {
+        // The AI drives it (step()): nothing to feed, nothing to put back on
+        // the line; a recording keeps the count of steps and the flag.
+        recoverRequested_ = false;
+        playerControls_ = s.controls();  // none (the grid's revving included)
+        if (recording_) {
+            recording_->autopilot = true;
+            recording_->steps.push_back(s);
+        }
+        ++stepIndex_;
+        return;
+    }
+    if (playing_) {
+        if (stepIndex_ < playing_->steps.size()) {
+            s = playing_->steps[stepIndex_];
+        } else {  // past the end: no input
+            s.gear = int8_t(car.gear());
+            if (car.automatic) s.flags |= ReplayStep::kAutomatic;
+        }
+        if (s.flags & ReplayStep::kRecover) recover(player);
+        car.automatic = (s.flags & ReplayStep::kAutomatic) != 0;
+        car.setGear(s.gear);
+    } else {
+        // Live: the controls quantized as a recording stores them, so a
+        // replay feeds the car exactly what this run did. A sprint is manual
+        // gears only (the game turns automatic off in race type 6; english
+        // 73 "Manual gears only in sprint mode").
+        if (sprint_) car.automatic = false;
+        s = ReplayStep::from(playerControls_);
+        if (recoverRequested_) {
+            s.flags |= ReplayStep::kRecover;
+            recover(player);
+        }
+        s.gear = int8_t(car.gear());
+        if (car.automatic) s.flags |= ReplayStep::kAutomatic;
+        if (recording_) recording_->steps.push_back(s);
+    }
+    recoverRequested_ = false;
+    playerControls_ = s.controls();
+    ++stepIndex_;
+}
+
+void RaceSession::slipstreams() {
+    // Slipstreams, every car before the physics moves any: a car within 447 cm
+    // of the point 600 cm behind another (along that car's velocity) has its
+    // drag cut by |v|^2 x 7e-5 of the other's speed, by half at most. The
+    // first such car in the race's order counts.
+    constexpr float kBehind = 600.0f, kReach = 447.0f, kPerSpeedSq = 7e-5f, kMaxCut = 0.5f;
+    for (Car& car : cars_) {
+        float factor = 1.0f;
+        car.slipstreamOf = -1;
+        const core::Vec3 me = car.vehicle->centre();
+        for (const Car& other : cars_) {
+            if (&other == &car) continue;
+            const core::Vec3 v = other.vehicle->velocity();
+            const float speedSq = core::dot(v, v);
+            if (speedSq <= 0.0f) continue;  // the game divides by the speed: never in reach
+            const core::Vec3 d = other.vehicle->centre() - v * (kBehind / std::sqrt(speedSq)) - me;
+            if (core::dot(d, d) >= kReach * kReach) continue;
+            factor = 1.0f - std::clamp(speedSq * kPerSpeedSq, 0.0f, kMaxCut);
+            car.slipstreamOf = int(&other - cars_.data());
+            car.slipstreamDistance = std::sqrt(core::dot(d, d)) / kReach;
+            break;
+        }
+        car.vehicle->setSlipstream(factor);
+    }
+}
+
+void RaceSession::step() {
+    clock_ += kStep;
+    if (phase_ == Phase::Countdown && clock_ >= 0.0f) phase_ = Phase::Racing;
+    playerStep();
+
+    // On the grid every car waits in neutral: the engine revs, the car stays.
+    // First gear goes in at the start. (A stand-in: how the game holds cars
+    // at the start is not decoded.)
+    for (Car& car : cars_) {
+        physics::Vehicle& v = *car.vehicle;
+        if (phase_ == Phase::Countdown) {
+            v.setGear(1);
+        } else if (!launched_ && v.gear() == 1) {
+            v.setGear(2);
+        }
+    }
+    if (phase_ == Phase::Racing) launched_ = true;
+
+    resetCooldown_ = std::max(0.0f, resetCooldown_ - kStep);
+    slipstreams();
+
+    // Each car steps in turn against the others as they are (as the game
+    // does): a collision impulse also pushes the car it hits.
+    std::vector<physics::Vehicle*> vehicles;
+    for (Car& car : cars_) vehicles.push_back(car.vehicle.get());
+
+    for (Car& car : cars_) {
+        const int index = int(&car - cars_.data());
+        const std::vector<AiDriver::Neighbour> around = neighbours(index);
+        AiDriver::Situation s;
+        s.lines[AiDriver::Fast] = &progressLines_[0];
+        s.lines[AiDriver::Attack] = &progressLines_[1];
+        s.progress = &car.race;
+        s.neighbours = &around;
+        s.racing = phase_ != Phase::Countdown;
+        s.sprint = sprint_;
+        s.place = car.place;
+        const int player = playerIndex();
+        s.playerPlace = player >= 0 ? cars_[size_t(player)].place : 0;
+        s.aiLevel = aiLevel_;
+        s.done = car.finished && progressLines_[0].pointToPoint();
+        s.averageSlide = car.effects.averageSlide();
+        s.raceLaps = laps_;
+        s.extremeNitro = extremeNitro_;
+
+        physics::VehicleControls c;
+        if (car.player) {
+            car.ai.chooseLine(*car.vehicle, s, true);  // its line still shapes its progress
+            advisorySpeed_ = car.ai.advisorySpeed(*car.vehicle, s);
+            cornerWarning_.update(bends_, progressLines_[0], car.race.next(), car.race.lapDistance(),
+                                  car.vehicle->forwardSpeed());
+        }
+        if (phase_ == Phase::Countdown) {
+            c.brake = 1.0f;  // held on the line
+            if (car.player) c.throttle = playerControls_.throttle;
+            c.steering = car.player ? playerControls_.steering : 0.0f;
+        } else if (car.player && !car.finished && !autopilot_) {
+            c = playerControls_;
+        } else {
+            // The AI drives the rest, and the player's car once it has
+            // finished (the game then ignores its input; at most 50 m/s, no
+            // nitro).
+            c = car.ai.drive(*car.vehicle, s, kStep);
+            car.horn = car.ai.horn(kStep);
+            // Reverse while backing out, else first gear from reverse or
+            // neutral, as the game shifts for the AI.
+            physics::Vehicle& v = *car.vehicle;
+            if (car.ai.reversing()) {
+                if (v.gear() != 0) v.setGear(0);
+            } else if (v.gear() < 2) {
+                v.setGear(2);
+            }
+        }
+        // The damage's failures (docs/formats/damage.md, "What fails"): the
+        // pull, the leak, the blown turbo. A human at the wheel: the player's
+        // car until it finishes (then the AI drives it).
+        const bool human = car.player && !car.finished && !autopilot_;
+        {
+            physics::Vehicle& v = *car.vehicle;
+            float nitro = v.nitroLeft(), turbo = v.upgrades().turbo;
+            const bool hasTurbo = turbo != 1.0f, hasNitro = v.upgrades().nitroAmount > 0.0f;
+            car.damage.update(c.steering, nitro, turbo, hasTurbo, hasNitro, human);
+            if (nitro != v.nitroLeft()) v.setNitroLeft(nitro);
+            if (turbo != v.upgrades().turbo) v.setTurbo(turbo);
+        }
+        car.offroad.apply(*car.vehicle, kStep, wet_);
+        car.vehicle->step(kStep, c, ground_, vehicles);
+        car.effects.update(*car.vehicle, kStep, car.player);
+        knock(car, human);
+        car.progress.update(line_, positionOf(*car.vehicle));
+
+        // The game's count (docs/formats/game-modes.md, "Race progress"): laps
+        // over the start, the finish; its clock runs from the start.
+        const ProgressLine& driven = progressLines_[car.ai.line()];
+        const float clock = phase_ != Phase::Countdown ? kStep : 0.0f;
+        if (car.race.update(progressLines_[0], driven.empty() ? progressLines_[0] : driven, positionOf(*car.vehicle),
+                            laps_, clock) &&
+            !car.finished && showOffMinutes_ <= 0.0f) {
+            finishCar(car, Completed);
+        }
+        if (car.player && showOffMinutes_ > 0.0f) showOffStep(car, c);
+        if (car.player && !car.finished && phase_ != Phase::Countdown) challengeStep(car);
+        if (!car.finished) car.lap = car.race.lapsDone();
+        // A timed lap against the race's fastest: faster, or
+        // the first anyone completes, and it is the new fastest.
+        if (car.race.lapTimed()) {
+            const float lap = car.race.lastLap();
+            car.lastLapFastest = fastestLap_ == 0.0f || lap < fastestLap_;
+            if (car.lastLapFastest) fastestLap_ = lap;
+        }
+        if (car.race.passedSplit() >= 0) stampSplit(index);
+        if (car.race.splitShown()) {
+            car.splitDelta = car.race.splitDelta();
+            ++car.splits;
+        }
+        // Fell off the world: back onto the line.
+        if (positionOf(*car.vehicle).y < -100000.0f) recover(int(&car - cars_.data()));
+        // The game's timers and recovery (docs/formats/opponents.md, "Recovery"): an AI car stuck, or
+        // fallen under its line, goes back onto it (the player's on autopilot too).
+        if (car.ai.tick(*car.vehicle, s, kStep) && (!car.player || autopilot_) && resetCooldown_ <= 0.0f) {
+            recover(index);
+            resetCooldown_ = kResetCooldown;
+        }
+    }
+    places();
+    const int player = playerIndex();
+    if (player >= 0 && cars_[size_t(player)].finished) phase_ = Phase::Finished;
+}
+
+void RaceSession::showOffStep(Car& car, const physics::VehicleControls& c) {
+    // Show Off's frame, from the go; time up finishes the car and the finish
+    // follows as in any race (docs/formats/game-modes.md, "Show Off").
+    if (phase_ == Phase::Countdown || car.finished) return;
+    if (!showOff_.started()) showOff_.start(showOffMinutes_, showOffMultiplier_);
+    const physics::Vehicle& v = *car.vehicle;
+    ShowOff::Input in;
+    in.localVelocity = v.localVelocity();
+    in.worldVelocity = v.velocity();
+    const core::Mat4 p = v.placement();
+    in.forward = {p.m[2], p.m[6], p.m[10]};
+    in.yawRate = v.localAngularVelocity().y;
+    in.steering = c.steering;
+    in.throttle = c.throttle;
+    in.handbrake = c.handbrake > 0.5f;
+    in.nitro = v.nitroOn();
+    in.gear = v.gear();
+    in.topGear = v.gear() == v.gearCount() - 1;
+    in.rpm = v.rpm();
+    in.topTorqueRpm = car.topTorqueRpm;
+    // Tyre smoke, as the game's wheel effects decide it: a wheel and its
+    // axle's average both skidding past 0.5.
+    const auto& w = car.effects.wheels();
+    const auto skid = [&](size_t i) { return std::clamp(w[i].slide + w[i].spin, 0.0f, 1.0f); };
+    for (size_t axle = 0; axle < 2; ++axle) {
+        const float a = skid(axle * 2), b = skid(axle * 2 + 1);
+        if ((a > 0.5f || b > 0.5f) && (a + b) * 0.5f > 0.5f) in.smoking = true;
+    }
+    in.raceTime = car.race.raceTime();
+    // The zone the car is in (the manager's frame records it).
+    const core::Vec3 at = positionOf(v);
+    // (The game's: the last unfinished zone the car is in; its crowd: the
+    // first zone it is in, finished or not.)
+    for (size_t i = 0; i < showOffAreas_.size(); ++i) {
+        if (!showOffAreas_[i].area.contains(at)) continue;
+        if (in.crowdZone < 0) in.crowdZone = int(i);
+        if (i < showOff_.zones().size() && !showOff_.zones()[i].done) in.zone = int(i);
+    }
+    showOff_.step(in, kStep);
+    if (showOff_.timeUp()) finishCar(car, Completed);
+}
+
+RaceSession::Challenge RaceSession::challengeOf(const std::string& raceType) {
+    const std::string t = core::toLower(raceType);
+    if (t == "timedlap") return Challenge::TimedLap;
+    if (t == "perfectlap") return Challenge::PerfectLap;
+    if (t == "speed") return Challenge::Speed;
+    return Challenge::None;
+}
+
+void RaceSession::finishCar(Car& car, int reason) {
+    car.finished = true;
+    car.finishTime = clock_;
+    car.place = ++finishers_;  // its place in the finishing order
+    if (car.player) finishReason_ = reason;
+}
+
+void RaceSession::challengeStep(Car& car) {
+    // The challenge's checks, at the end of the game's race clock tick
+    // (docs/formats/game-modes.md, "Challenges: TimedLap, PerfectLap, Speed").
+    switch (challenge_) {
+        case Challenge::TimedLap:
+        case Challenge::PerfectLap:
+            if (car.race.lapTime() > challengeTarget_) finishCar(car, OutOfTime);
+            break;
+        case Challenge::Speed: {
+            const float mph = car.vehicle->forwardSpeed() * 2.235f;
+            if (!speedReached_) {
+                if (mph > challengeTarget_) {
+                    speedReached_ = true;
+                } else if (car.race.raceTime() > 10.0f) {
+                    finishCar(car, SpeedNotReached);
+                }
+            } else if (mph < challengeTarget_) {
+                finishCar(car, TooSlow);
+            }
+            break;
+        }
+        case Challenge::None:
+            break;
+    }
+}
+
+void RaceSession::knock(Car& car, bool human) {
+    // A hard knock dents the car and the one it hit (docs/formats/damage.md, "Knocks"): not before
+    // 0.25 s of racing, not once finished.
+    const physics::Vehicle& v = *car.vehicle;
+    const float impulse = car.effects.knockImpulse();
+    if (impulse <= 0.0f || phase_ == Phase::Countdown || clock_ <= 0.25f || car.finished) return;
+    if (v.contactCount() == 0) return;
+    const physics::Vehicle::BodyContactDetail contact = v.contactDetail(car.damage.pickContact(v.contactCount()));
+    CarDamage::Knock k;
+    k.impulse = impulse;
+    k.point = contact.point;
+    k.normal = contact.normal;
+    k.upsideDown = v.placement().m[5] < 0.0f;  // its up points down (GUESS on the game's test)
+    CarDamage* other = nullptr;
+    for (Car& o : cars_) {
+        if (o.vehicle.get() == contact.other) other = &o.damage;
+    }
+    // A PerfectLap ends on the player's first such crash.
+    if (car.damage.knock(k, !human, other) && car.player && challenge_ == Challenge::PerfectLap) {
+        finishCar(car, Crashed);
+    }
+}
+
+void RaceSession::stampSplit(int index) {
+    // Splits, as the game's race progress stamps them: the player's car stamps every split
+    // and learns how far behind the car ahead it is; another car tells the
+    // player's car how far behind it is, and stamps the split only when it
+    // is ahead of the player's car.
+    Car& car = cars_[size_t(index)];
+    SplitStamp& stamp = splitStamps_[car.race.passedSplit()];
+    const float now = car.race.raceTime();
+    const bool known = stamp.car >= 0 && stamp.car < int(cars_.size()) && stamp.time != 0.0f;
+    if (car.player) {
+        // (The HUD shows it at a split after the start line.)
+        if (known && cars_[size_t(stamp.car)].place < car.place && car.race.passedSplit() != 0) {
+            car.gapAhead = now - stamp.time;
+            ++car.gapsAhead;
+        }
+        stamp = {now, index};
+        return;
+    }
+    if (known) {
+        Car& other = cars_[size_t(stamp.car)];
+        if (other.player && other.place < car.place) {
+            other.gapBehind = now - stamp.time;
+            ++other.gapsBehind;
+        }
+    }
+    stamp = {};
+    const int player = playerIndex();
+    if (player >= 0 && car.place < cars_[size_t(player)].place) stamp = {now, index};
+}
+
+std::vector<AiDriver::Neighbour> RaceSession::neighbours(int index) const {
+    // How an AI driver sees the others: each other car in this car's frame, the race
+    // gap between them, and how soon they meet.
+    const Car& me = cars_[size_t(index)];
+    const ProgressLine& fast = progressLines_[0];
+    const float lap = fast.lapLength();
+    // On a point-to-point route a car before the start or past the finish
+    // counts as at 0.
+    const auto lapDistance = [&](const Car& c) {
+        const RaceProgress& r = c.race;
+        if (fast.pointToPoint() && (r.next() == 0 || r.next() > fast.finish() || r.laps() == 0)) return 0.0f;
+        return r.lapDistance();
+    };
+    const core::Mat4 m = me.vehicle->placement();
+    const core::Vec3 here{m.m[3], m.m[7], m.m[11]};
+    const core::Vec3 right{m.m[0], m.m[4], m.m[8]}, up{m.m[1], m.m[5], m.m[9]}, ahead{m.m[2], m.m[6], m.m[10]};
+    const core::Vec3 myVelocity = me.vehicle->velocity();
+    const float mine = lapDistance(me);
+
+    std::vector<std::pair<float, AiDriver::Neighbour>> sorted;
+    for (size_t j = 0; j < cars_.size(); ++j) {
+        if (int(j) == index) continue;
+        const Car& other = cars_[j];
+        const core::Mat4 o = other.vehicle->placement();
+        const core::Vec3 d{o.m[3] - here.x, o.m[7] - here.y, o.m[11] - here.z};
+        AiDriver::Neighbour n;
+        n.local = {core::dot(d, right), core::dot(d, up), core::dot(d, ahead)};
+        const core::Vec3 dm = d * 0.01f;  // m
+        const float closing = core::dot(myVelocity - other.vehicle->velocity(), dm);
+        n.timeToContact = closing > 0.0f ? core::dot(dm, dm) / closing : 100000.0f;
+        n.forwardSpeed = other.vehicle->forwardSpeed();
+        const float theirs = lapDistance(other);
+        n.gap = theirs - mine;
+        if (std::fabs(n.gap) > 0.5f * lap) n.gap += mine <= 0.5f * lap ? -lap : lap;  // the nearer way round
+        n.aheadOnLap = theirs > mine;
+        n.line = other.ai.line();
+        n.player = other.player;
+        n.car = int(j);
+        // Cars up to 10 m behind first, then ahead by distance, then the rest.
+        sorted.push_back({n.gap < -1000.0f ? n.gap + 999999.0f : n.gap, n});
+    }
+    std::stable_sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    std::vector<AiDriver::Neighbour> out;
+    for (const auto& e : sorted) out.push_back(e.second);
+    return out;
+}
+
+void RaceSession::places() {
+    // As the game places them: every car by race distance, furthest first
+    // (finished cars count too), and each car still racing takes
+    // its place in that order. Finished cars keep their finishing place.
+    std::vector<int> byDistance(cars_.size());
+    for (size_t i = 0; i < byDistance.size(); ++i) byDistance[i] = int(i);
+    std::stable_sort(byDistance.begin(), byDistance.end(), [&](int a, int b) {
+        return cars_[size_t(a)].race.raceDistance() > cars_[size_t(b)].race.raceDistance();
+    });
+    for (size_t rank = 0; rank < byDistance.size(); ++rank) {
+        Car& car = cars_[size_t(byDistance[rank])];
+        if (!car.finished) car.place = int(rank) + 1;
+    }
+    trackLeader();
+}
+
+int RaceSession::lastFinisher() const {
+    for (size_t i = 0; i < cars_.size(); ++i) {
+        if (cars_[i].finished && cars_[i].place == finishers_) return int(i);
+    }
+    return -1;
+}
+
+void RaceSession::setDriver(int index, int crew, const std::string& name) {
+    Car& car = cars_[size_t(index)];
+    car.crew = crew;
+    car.driverName = name;
+}
+
+void RaceSession::trackLeader() {
+    // The lead tracker, once a race update: the pause counts down 0.02 a call
+    // (not by time), the hold by the frame's time.
+    if (leadPause_ != 0.0f) leadPause_ = std::clamp(leadPause_ - 0.02f, 0.0f, 5.0f);
+    if (leadTiming_) {
+        leadHold_ -= kStep;
+        if (leadHold_ < 0.0f) {
+            leader_ = leading_;
+            ++leadChanges_;
+            leadPause_ = 2.0f;
+            leadTiming_ = false;
+        }
+    }
+    if (leadPause_ != 0.0f || cars_.empty()) return;
+    const std::vector<int> byPlace = order();
+    if (byPlace[0] != leading_) {
+        leading_ = byPlace[0];
+        leadHold_ = 2.0f;
+        leadTiming_ = true;
+    }
+}
+
+std::vector<int> RaceSession::order() const {
+    std::vector<int> o(cars_.size());
+    for (size_t i = 0; i < o.size(); ++i) o[i] = int(i);
+    std::stable_sort(o.begin(), o.end(), [&](int a, int b) { return cars_[size_t(a)].place < cars_[size_t(b)].place; });
+    return o;
+}
+
+void RaceSession::recover(int index) {
+    // The first point from here along the line with ground under it (the
+    // racing line can leave the track's collision at tight corners).
+    Car& car = cars_[size_t(index)];
+    for (int step = 0; step <= 40; ++step) {
+        const float d = car.progress.lineDistance() + float(step) * 500.0f;
+        const core::Vec3 p = line_.pointAt(d);
+        float y = p.y;
+        if (ground_ && (!ground_->groundHeight(p.x, p.z, p.y + 300.0f, y) || std::fabs(y - p.y) > 500.0f)) continue;
+        const core::Vec3 dir = line_.directionAt(d);
+        car.vehicle->place({p.x, y + 5.0f, p.z}, std::atan2(dir.x, dir.z));
+        car.progress.update(line_, positionOf(*car.vehicle));
+        return;  // the race count catches up over the points it passed, one a step
+    }
+}
+
+} // namespace game

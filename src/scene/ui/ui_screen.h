@@ -1,0 +1,177 @@
+#pragma once
+
+// One of the game's UI windows (ui.dat windows\<name>.ui) drawn over the
+// frame: boxes with their textures, text in the game's bitmap fonts,
+// dials and meters. The game code that owns the window fills it through the
+// element ids (setText, setValue, ...), as the game's own screens do.
+// Formats: docs/formats/ui-windows.md.
+//
+// Not drawn yet: 3D views (the race map), movies, tickers, menus and their
+// navigation, transitions other than FADEIN, and per-corner vertex colours
+// on boxes (meters blend theirs along the bar).
+
+#include "assets/frontend/ui_window.h"
+#include "assets/graphics/d8f_font.h"
+#include "core/game_files.h"
+#include "gfx/device.h"
+
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace scene {
+
+class UiScreen {
+public:
+    // Loads window `name` and its captions in `language` (english, french,
+    // german, italian, spanish) from ui.dat. Throws when the window is missing.
+    UiScreen(gfx::Device& device, const std::string& installDir, const std::string& name,
+             const std::string& language = "english");
+    ~UiScreen();
+    UiScreen(const UiScreen&) = delete;
+    UiScreen& operator=(const UiScreen&) = delete;
+
+    const assets::UiWindow& window() const { return window_; }
+
+    // How the 4:3 layout meets a wider screen. Stretched: as the game does,
+    // every element widened with the screen. Anchored: a 4:3 layout whose
+    // left-hand elements keep to the screen's left edge, right-hand ones to
+    // the right and the middle ones centred; full-width ones still stretch.
+    enum class Layout { Stretched, Anchored };
+    void setLayout(Layout layout) { layout_ = layout; }
+
+    // How big text is. Native: as the game, the font file for the screen
+    // (the largest of 640, 800, 1024, 1280 and 1600 whose 4:3 size the
+    // screen holds in both directions) drawn at its own pixel
+    // size, so text keeps its size while the boxes scale. Scaled: that file
+    // stretched with the layout.
+    enum class TextSize { Native, Scaled };
+    void setTextSize(TextSize size) { textSize_ = size; }
+
+    // What code sets on an element, by id (any case); unknown ids are ignored.
+    bool has(const std::string& id) const { return window_.find(id) != nullptr; }
+    // An element the window's file lacks, made by code (the game's HUD makes
+    // some when it opens); drawn after the file's.
+    void addElement(const assets::UiElement& element) { window_.elements.push_back(element); }
+    void setText(const std::string& id, const std::string& text);  // instead of its caption
+    void setVisible(const std::string& id, bool visible);
+    void setSelected(const std::string& id, int item);  // a menu's highlighted item (0-based)
+    int selected(const std::string& id) { return state(id).selected; }
+    // A menu's items as text, in place of its AddItem captions (the HUD's
+    // lists: Show Off's moves).
+    void setMenuItems(const std::string& id, std::vector<std::string> items) {
+        state(id).hasItems = true;
+        state(id).items = std::move(items);
+    }
+    // A menu's items' actions (each AddItem's third word, lower case, e.g.
+    // "restart"; "" where it has none), in order.
+    std::vector<std::string> menuActions(const std::string& id) const;
+    bool verticalMenu(const std::string& id) const;  // MenuType not HORIZONTAL
+    // A dial's needle (0 at its start angle, 1 at its end; beyond 1 past
+    // it) or a meter's fill (0..1).
+    void setValue(const std::string& id, float value);
+    void setTexture(const std::string& id, const std::string& texture);  // a box's (empty: its own)
+    // Colours (r, g, b, a in 0..1) instead of the file's: the box, the text,
+    // a dial's needle.
+    void setColour(const std::string& id, const float rgba[4]);
+    void setTextColour(const std::string& id, const float rgba[4]);
+    void setNeedleColour(const std::string& id, const float rgba[4]);
+    void setAlpha(const std::string& id, float alpha);  // multiplies everything it draws (1: as set)
+    // Where it is (x, y, width, height as fractions of the screen) instead
+    // of the file's rectangle.
+    void setRect(const std::string& id, float x, float y, float width, float height);
+    // A box's texture coordinates instead of the file's UVs (u0 > u1 mirrors).
+    void setUVs(const std::string& id, float u0, float u1, float v0, float v1);
+    // Switches the element's font to one advance for every character but
+    // spaces: `units` x the screen width / 640 pixels (the game's font slot
+    // 4). The game shares one font object
+    // between every element using it, so this applies to all of them.
+    void setFixedWidth(const std::string& id, float units);
+
+    // A 3D element (Begin3d, e.g. the race map) is drawn by its owner: the
+    // callback gets the element's rectangle when the window draws it, in
+    // its place among the elements.
+    struct ViewRect {
+        float rect[4] = {};  // x, y, width, height, pixels
+        float screenWidth = 0, screenHeight = 0;
+        float aspect = 1;  // width over height in the layout's 4:3 units
+    };
+    using View = std::function<void(gfx::Device&, const ViewRect&)>;
+    void setView(const std::string& id, View view);
+
+    // Draws the window over the frame, `seconds` after it opened (for its
+    // fade-ins), on a screen of `width` x `height` pixels.
+    void draw(gfx::Device& device, float width, float height, float seconds);
+    // Text no element holds (the game's code draws some, such as the track
+    // intro's caption): `fontName`'s file for the screen at its own size,
+    // the pen starting at `x` on `baseline` (pixels).
+    void drawText(gfx::Device& device, float width, float height, const std::string& fontName, float x, float baseline,
+                  const std::string& text, const float rgba[4]);
+
+private:
+    struct State {
+        bool visible = true;
+        bool hasText = false;
+        std::string text;
+        float value = 0.0f;
+        std::string texture;
+        bool hasColour = false, hasTextColour = false, hasNeedleColour = false, hasRect = false;
+        float colour[4] = {}, textColour[4] = {}, needleColour[4] = {};
+        float alpha = 1.0f;
+        float rect[4] = {};
+        bool hasUVs = false;
+        float uvs[4] = {};  // u0, u1, v0, v1
+        int selected = 0;   // a menu's highlighted item
+        float scroll = -1;  // where a menu's row sits (eases to `selected`; -1 until first drawn)
+        bool hasItems = false;
+        std::vector<std::string> items;  // a menu's items set by code (setMenuItems)
+    };
+    float lastDraw_ = -1;  // draw()'s `seconds` last time (the menus' easing)
+    float frameTime_ = 0;  // seconds since then
+    struct Span {          // an element's horizontal placement, pixels
+        float x = 0, width = 0;
+        float scale = 0;  // pixels per screen fraction across
+    };
+    struct Font {
+        assets::D8fFont data;
+        int screenWidth = 640;  // the width the file is drawn for
+        std::vector<gfx::TextureId> pages;
+    };
+
+    State& state(const std::string& id);
+    Span span(float x, float width) const;  // from an element's x and width (fractions)
+    gfx::TextureId texture(const std::string& name);
+    const Font* font(const std::string& name, int fileWidth);
+    int fontWidth(float width, float height) const;  // which font files a screen uses
+    void quad(gfx::Device& device, const float corners[4][2], gfx::TextureId texture, const float uv[4],
+              const float colour[4], bool additive) const;
+    void rect(gfx::Device& device, float x, float y, float w, float h, gfx::TextureId texture, const float uv[4],
+              const float colour[4], bool additive) const;
+    void text(gfx::Device& device, const assets::UiElement& e, const State& state, const Span& span, float top,
+              float height, const std::string& s, float alpha);
+    // Draws `cps` from `pen` on `baseline` (pixels); `fixedAdvance` > 0: that
+    // advance (in the font's units) for every character but ' ' and '_'.
+    void glyphs(gfx::Device& device, const Font& f, float scale, float pen, float baseline,
+                const std::vector<uint32_t>& cps, const float colour[4], float fixedAdvance);
+
+    gfx::Device& device_;
+    core::GameFiles files_;
+    assets::UiWindow window_;
+    std::vector<std::string> captions_;
+    std::map<std::string, State> states_;       // by lower-case id
+    std::map<std::string, View> views_;         // by lower-case id
+    std::map<std::string, float> fixedWidths_;  // by lower-case font name: units at 640 wide
+    std::map<std::string, gfx::TextureId> textures_;
+    // Each texture's own filtering, from its .ddt (ui_hud_pan is point
+    // sampled: crisp borders); others (fonts) linear.
+    std::map<gfx::TextureId, gfx::Sampler> samplers_;
+    std::map<std::string, std::unique_ptr<Font>> fonts_;
+    gfx::MeshId quad_ = 0;
+    float width_ = 1280, height_ = 720;  // the screen being drawn, pixels
+    Layout layout_ = Layout::Stretched;
+    TextSize textSize_ = TextSize::Native;
+};
+
+} // namespace scene

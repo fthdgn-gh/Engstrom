@@ -1,0 +1,842 @@
+// SDL3 GPU implementation of gfx::Device: Vulkan, Direct3D 12 or Metal,
+// chosen by SDL at runtime.
+//
+// Frames are drawn into an off-screen RGBA8 colour target and then blitted
+// to the window, so captureFrame() can read them back on every backend.
+
+#include "gfx/device.h"
+#include "gfx/sdl_gpu/gpu_buffers.h"
+#include "platform/platform.h"
+
+#include <SDL3/SDL.h>
+#include <cmath>
+
+#include <map>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <tuple>
+#include <unordered_map>
+
+namespace gfx {
+
+namespace {
+
+#include "shaders/compiled_shaders.inc"
+
+struct UploadedMesh {
+    SDL_GPUBuffer* vertices = nullptr;
+    SDL_GPUBuffer* indices = nullptr;
+};
+
+struct VertexUniforms {
+    float modelViewProjection[16];
+    float model[16];
+    float options[4];      // x: depth bias, y: 1 = tree sway, 2 = tree sprite, z: 1 = occlusion test
+    float uvTransform[4];  // xy: scale, zw: offset
+    float sway[4][4];      // Shading::Tree: the sway vectors (xyz)
+    float swayWeights[4];  // ... and their weights
+    float viewProjection[16];
+    float spriteX[4];  // tree sprites: the camera's sprite axes (world), w: the model's vertical scale
+    float spriteY[4];
+    float frameSize[4];  // the flares' occlusion test: the frame in pixels
+};
+
+// Depth-buffer offset per unit of DrawCall::depthBias. Chosen so a bias of
+// 0.4 (decals) separates surfaces about 1 cm apart at 5 m with the viewer's
+// near plane; to be revisited once the game's own value is known.
+constexpr float kDepthBiasScale = 1e-4f;
+
+struct FragmentUniforms {
+    float tint[4];
+    float lightDirection[4];
+    float options[4];
+    float cameraPosition[4];
+    float glassFresnel[4];
+    float glassFade[4];
+    float paintMetallic[4];
+    float paintPearl[4];
+    float ambient[4];
+    float atmosphereLight[3][4];
+    float atmosphereDir[3][4];
+    float fogColour[4];
+    float fogParams[4];
+    float secondUvScale[4];
+    float clipEllipse[4];  // centre x, y and radii (pixels); radius 0: off
+    float treeDiffuse[4];  // Shading::Tree: the lights' factor
+    float treeAmbient[4];  // ... and the ambient's
+    float cloudU[4];       // FrameParams::cloudU, cloudV: the cloud shadows' projection
+    float cloudV[4];
+    float cloudOn[4];       // x: 1 with a cloud texture
+    float water[4];         // Shading::Water: front and side opacity, the noise's tiling
+    float waterFrame[4];    // the frame's road wetness, the ripple's time and phase
+    float writtenAlpha[4];  // x: gfx::WrittenAlpha, y: 1 with the draw's own environment
+    float roadNight[4];     // x: Shading::TarmacNight's shine
+};
+
+[[noreturn]] void fail(const std::string& what) {
+    throw std::runtime_error(what + ": " + SDL_GetError());
+}
+
+class SdlGpuDevice final : public Device {
+public:
+    explicit SdlGpuDevice(platform::Window& window) : window_(static_cast<SDL_Window*>(window.nativeHandle())) {
+        device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXIL, debugMode(), nullptr);
+        if (!device_) fail("SDL_CreateGPUDevice");
+        if (!SDL_ClaimWindowForGPUDevice(device_, window_)) fail("SDL_ClaimWindowForGPUDevice");
+        buffers_ = std::make_unique<GpuBuffers>(device_);
+        SDL_Log("gfx: SDL GPU backend '%s'", SDL_GetGPUDeviceDriver(device_));
+
+        colourFormat_ = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+        // Sampled too: the flares' occlusion test reads the frame's depth.
+        depthFormat_ =
+            SDL_GPUTextureSupportsFormat(device_, SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTURETYPE_2D,
+                                         SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER)
+                ? SDL_GPU_TEXTUREFORMAT_D32_FLOAT
+                : SDL_GPU_TEXTUREFORMAT_D16_UNORM;
+        createPipelines();
+        const uint8_t white[4] = {255, 255, 255, 255};
+        whiteTexture_ = createTexture(TextureFormat::RGBA8, {{1, 1, white, 4}});
+        const uint8_t black[4] = {0, 0, 0, 0};
+        const std::vector<TextureLevel> blackFace = {{1, 1, black, 4}};
+        blackCube_ = createCubeTexture(TextureFormat::RGBA8, std::vector<std::vector<TextureLevel>>(6, blackFace));
+        blackTexture_ = createTexture(TextureFormat::RGBA8, blackFace);
+    }
+
+    ~SdlGpuDevice() override {
+        SDL_WaitForGPUIdle(device_);
+        for (auto& [id, tex] : textures_) SDL_ReleaseGPUTexture(device_, tex);
+        for (auto& [id, mesh] : meshes_) releaseMesh(mesh);
+        buffers_->releaseAll();
+        for (auto& [key, sampler] : samplers_) SDL_ReleaseGPUSampler(device_, sampler);
+        for (auto& [key, pipeline] : pipelines_) SDL_ReleaseGPUGraphicsPipeline(device_, pipeline);
+        if (depthTexture_) SDL_ReleaseGPUTexture(device_, depthTexture_);
+        for (auto& [size, depth] : offscreenDepths_) SDL_ReleaseGPUTexture(device_, depth);
+        if (colourTexture_) SDL_ReleaseGPUTexture(device_, colourTexture_);
+        SDL_ReleaseWindowFromGPUDevice(device_, window_);
+        SDL_DestroyGPUDevice(device_);
+    }
+
+    TextureId createTexture(TextureFormat format, const std::vector<TextureLevel>& levels) override {
+        return upload(format, {levels});
+    }
+
+    TextureId createCubeTexture(TextureFormat format, const std::vector<std::vector<TextureLevel>>& faces) override {
+        if (faces.size() != 6) return 0;
+        return upload(format, faces);
+    }
+
+    // One layer: a 2D texture; six: a cube map.
+    TextureId upload(TextureFormat format, const std::vector<std::vector<TextureLevel>>& layers) {
+        const std::vector<TextureLevel>& levels = layers[0];
+        if (levels.empty()) return 0;
+        SDL_GPUTextureCreateInfo info{};
+        info.type = layers.size() == 6 ? SDL_GPU_TEXTURETYPE_CUBE : SDL_GPU_TEXTURETYPE_2D;
+        info.format = format == TextureFormat::BC1   ? SDL_GPU_TEXTUREFORMAT_BC1_RGBA_UNORM
+                      : format == TextureFormat::BC3 ? SDL_GPU_TEXTUREFORMAT_BC3_RGBA_UNORM
+                      : format == TextureFormat::BC2 ? SDL_GPU_TEXTUREFORMAT_BC2_RGBA_UNORM
+                                                     : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+        info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        info.width = levels[0].width;
+        info.height = levels[0].height;
+        info.layer_count_or_depth = Uint32(layers.size());
+        info.num_levels = Uint32(levels.size());
+        SDL_GPUTexture* texture = SDL_CreateGPUTexture(device_, &info);
+        if (!texture) fail("SDL_CreateGPUTexture");
+
+        size_t total = 0;
+        for (const auto& layer : layers) {
+            for (const TextureLevel& l : layer) total += l.size;
+        }
+        SDL_GPUTransferBuffer* staging = createStaging(total);
+        auto* mapped = static_cast<uint8_t*>(SDL_MapGPUTransferBuffer(device_, staging, false));
+        size_t offset = 0;
+        for (const auto& layer : layers) {
+            for (const TextureLevel& l : layer) {
+                SDL_memcpy(mapped + offset, l.data, l.size);
+                offset += l.size;
+            }
+        }
+        SDL_UnmapGPUTransferBuffer(device_, staging);
+
+        SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
+        SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
+        offset = 0;
+        for (Uint32 layer = 0; layer < layers.size(); ++layer) {
+            for (Uint32 level = 0; level < layers[layer].size() && level < levels.size(); ++level) {
+                SDL_GPUTextureTransferInfo src{};
+                src.transfer_buffer = staging;
+                src.offset = Uint32(offset);
+                SDL_GPUTextureRegion dst{};
+                dst.texture = texture;
+                dst.mip_level = level;
+                dst.layer = layer;
+                dst.w = layers[layer][level].width;
+                dst.h = layers[layer][level].height;
+                dst.d = 1;
+                SDL_UploadToGPUTexture(copy, &src, &dst, false);
+                offset += layers[layer][level].size;
+            }
+        }
+        SDL_EndGPUCopyPass(copy);
+        SDL_SubmitGPUCommandBuffer(cmd);
+        SDL_ReleaseGPUTransferBuffer(device_, staging);
+
+        const TextureId id = nextId_++;
+        textures_[id] = texture;
+        return id;
+    }
+
+    void destroyTexture(TextureId texture) override {
+        auto it = textures_.find(texture);
+        if (it == textures_.end()) return;
+        SDL_ReleaseGPUTexture(device_, it->second);
+        textures_.erase(it);
+        renderCubeSizes_.erase(texture);
+        renderTextureSizes_.erase(texture);
+    }
+
+    MeshId createMesh(const std::vector<Vertex>& vertices, const std::vector<uint16_t>& indices) override {
+        UploadedMesh mesh;
+        mesh.vertices = buffers_->create(SDL_GPU_BUFFERUSAGE_VERTEX, vertices.data(), vertices.size() * sizeof(Vertex));
+        mesh.indices = buffers_->create(SDL_GPU_BUFFERUSAGE_INDEX, indices.data(), indices.size() * sizeof(uint16_t));
+        const MeshId id = nextId_++;
+        meshes_[id] = mesh;
+        return id;
+    }
+
+    void destroyMesh(MeshId mesh) override {
+        auto it = meshes_.find(mesh);
+        if (it == meshes_.end()) return;
+        releaseMesh(it->second);
+        meshes_.erase(it);
+    }
+
+    TextureId createRenderCube(uint32_t size) override {
+        SDL_GPUTextureCreateInfo info{};
+        info.type = SDL_GPU_TEXTURETYPE_CUBE;
+        info.format = colourFormat_;
+        info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+        info.width = size;
+        info.height = size;
+        info.layer_count_or_depth = 6;
+        info.num_levels = 1;
+        SDL_GPUTexture* texture = SDL_CreateGPUTexture(device_, &info);
+        if (!texture) fail("SDL_CreateGPUTexture (render cube)");
+        const TextureId id = nextId_++;
+        textures_[id] = texture;
+        renderCubeSizes_[id] = size;
+        return id;
+    }
+
+    TextureId createRenderTexture(uint32_t width, uint32_t height) override {
+        SDL_GPUTextureCreateInfo info{};
+        info.type = SDL_GPU_TEXTURETYPE_2D;
+        info.format = colourFormat_;
+        info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+        info.width = width;
+        info.height = height;
+        info.layer_count_or_depth = 1;
+        info.num_levels = 1;
+        SDL_GPUTexture* texture = SDL_CreateGPUTexture(device_, &info);
+        if (!texture) fail("SDL_CreateGPUTexture (render texture)");
+        const TextureId id = nextId_++;
+        textures_[id] = texture;
+        renderTextureSizes_[id] = {width, height};
+        return id;
+    }
+
+    bool beginFrame(const FrameParams& params) override {
+        buffers_->beginFrame();
+        cmd_ = SDL_AcquireGPUCommandBuffer(device_);
+        if (!cmd_) fail("SDL_AcquireGPUCommandBuffer");
+        SDL_GPUTexture* colourTarget = colourTexture_;
+        SDL_GPUTexture* depthTarget = depthTexture_;
+        Uint32 layer = 0;
+        float aspect = 1.0f;
+        auto cube = renderCubeSizes_.find(params.target.cube);
+        auto texture = renderTextureSizes_.find(params.target.texture);
+        if (cube != renderCubeSizes_.end()) {
+            // A face of a render cube: no swapchain, a depth buffer of its size.
+            frameSize_[0] = frameSize_[1] = cube->second;
+            colourTarget = textures_.at(params.target.cube);
+            depthTarget = offscreenDepth(cube->second, cube->second);
+            layer = Uint32(params.target.face);
+        } else if (texture != renderTextureSizes_.end()) {
+            // A render texture: likewise, with its own aspect.
+            const auto [width, height] = texture->second;
+            frameSize_[0] = width;
+            frameSize_[1] = height;
+            colourTarget = textures_.at(params.target.texture);
+            // The window's frame drawn here first: the window's depth, if it fits.
+            const bool windowSized = params.target.main && targetWidth_ == width && targetHeight_ == height;
+            depthTarget = windowSized ? depthTexture_ : offscreenDepth(width, height);
+            aspect = height ? float(width) / float(height) : 1.0f;
+        } else {
+            Uint32 width = 0, height = 0;
+            if (!SDL_WaitAndAcquireGPUSwapchainTexture(cmd_, window_, &swapchain_, &width, &height)) {
+                fail("SDL_WaitAndAcquireGPUSwapchainTexture");
+            }
+            if (!swapchain_) {  // minimised
+                SDL_SubmitGPUCommandBuffer(cmd_);
+                cmd_ = nullptr;
+                return false;
+            }
+            ensureTargets(width, height);
+            frameSize_[0] = width;
+            frameSize_[1] = height;
+            colourTarget = colourTexture_;
+            depthTarget = depthTexture_;
+            aspect = height ? float(width) / float(height) : 1.0f;
+        }
+
+        // An explicit horizontal angle: the aspect that gives it with fovY.
+        const float lensAspect =
+            params.fovX > 0.0f ? std::tan(params.fovX * 0.5f) / std::tan(params.fovY * 0.5f) : aspect;
+        viewProjection_ = core::Mat4::perspective(params.fovY, lensAspect, params.zNear, params.zFar) * params.view;
+        // Tree sprites' axes, as the game sets them per view: the camera's level right axis and
+        // the axis at right angles to it and the view (C_VSC_SPRITE_X, _Y).
+        {
+            const core::Vec3 f{params.view.m[8], params.view.m[9], params.view.m[10]};
+            const core::Vec3 x = core::normalize(core::Vec3{f.z, 0.0f, -f.x});
+            const core::Vec3 y = core::normalize(core::cross(f, x));
+            spriteX_[0] = x.x, spriteX_[1] = x.y, spriteX_[2] = x.z;
+            spriteY_[0] = y.x, spriteY_[1] = params.mirrored ? -y.y : y.y, spriteY_[2] = y.z;
+        }
+        if (!params.target.cube && !params.target.texture) frameAspect_ = aspect;
+        const core::Vec3 light = core::normalize(params.lightDirection);
+        lightDirection_[0] = light.x;
+        lightDirection_[1] = light.y;
+        lightDirection_[2] = light.z;
+        debugView_ = float(params.debugView);
+        cameraPosition_[0] = params.cameraPosition.x;
+        cameraPosition_[1] = params.cameraPosition.y;
+        cameraPosition_[2] = params.cameraPosition.z;
+        hasAtmosphere_ = params.hasAtmosphere;
+        environmentMap_ = params.environmentMap;
+        cloudTexture_ = params.cloudTexture;
+        water_ = params.water;
+        mirrored_ = params.mirrored;
+        SDL_memcpy(cloudU_, params.cloudU, sizeof cloudU_);
+        SDL_memcpy(cloudV_, params.cloudV, sizeof cloudV_);
+        atmosphere_ = params.atmosphere;
+
+        passColour_ = colourTarget;
+        passLayer_ = layer;
+        passDepth_ = depthTarget;
+        mainFrame_ = depthTarget == depthTexture_;
+        SDL_memcpy(clearColour_, params.clearColour, sizeof clearColour_);
+        beginPass(true, true);
+        return true;
+    }
+
+    // Starts the frame's render pass (clearing at the frame's start), or
+    // starts it again to switch the depth buffer between attached and
+    // sampled (the flares' occlusion test).
+    void beginPass(bool clear, bool withDepth) {
+        if (pass_) SDL_EndGPURenderPass(pass_);
+        SDL_GPUColorTargetInfo colour{};
+        colour.texture = passColour_;
+        colour.layer_or_depth_plane = passLayer_;
+        colour.clear_color = {clearColour_[0], clearColour_[1], clearColour_[2], clearColour_[3]};
+        colour.load_op = clear ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
+        colour.store_op = SDL_GPU_STOREOP_STORE;
+        SDL_GPUDepthStencilTargetInfo depth{};
+        depth.texture = passDepth_;
+        depth.clear_depth = 1.0f;
+        depth.load_op = clear ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
+        depth.store_op = SDL_GPU_STOREOP_STORE;
+        depth.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
+        depth.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
+        pass_ = SDL_BeginGPURenderPass(cmd_, &colour, 1, withDepth ? &depth : nullptr);
+        depthAttached_ = withDepth;
+    }
+
+    void draw(const DrawCall& call) override {
+        auto mesh = meshes_.find(call.mesh);
+        if (!pass_ || mesh == meshes_.end() || call.indexCount == 0) return;
+
+        // The occlusion test reads the main frame's depth, so it draws in a
+        // pass without it; anything else wants it back.
+        const bool occlusion = call.occlusion && mainFrame_ && call.blend == BlendMode::Additive && !call.overlay;
+        if (occlusion == depthAttached_) beginPass(false, !occlusion);
+        const bool overDepth = !call.depthTest && call.blend == BlendMode::Additive && !call.overlay;
+
+        // Pipeline variants: 0 culled triangles, 1 double-sided triangles, 2 lines,
+        // 3 overlays, 4 culled overlays, 5 culled triangles of a mirrored frame,
+        // 6 additive without depth test, 7 additive in a pass without depth.
+        SDL_BindGPUGraphicsPipeline(
+            pass_, call.overlay
+                       ? pipelines_.at({call.blend == BlendMode::Opaque ? BlendMode::Opaque : BlendMode::AlphaBlend,
+                                        call.doubleSided ? kOverlay : kOverlayCulled})
+                   : occlusion ? pipelines_.at({BlendMode::Additive, kSampledDepth})
+                   : overDepth ? pipelines_.at({BlendMode::Additive, kNoDepthTest})
+                               : pipelines_.at({call.blend, call.lines         ? 2
+                                                            : call.doubleSided ? 1
+                                                            : mirrored_        ? kMirrored
+                                                                               : 0}));
+
+        // The scissor rectangle: the whole frame unless an overlay sets one.
+        SDL_Rect scissor{0, 0, int(frameSize_[0]), int(frameSize_[1])};
+        if (call.overlay && call.scissor[2] > 0.0f) {
+            scissor = {int(call.scissor[0] * float(frameSize_[0])), int(call.scissor[1] * float(frameSize_[1])),
+                       int(std::ceil(call.scissor[2] * float(frameSize_[0]))),
+                       int(std::ceil(call.scissor[3] * float(frameSize_[1])))};
+        }
+        SDL_SetGPUScissor(pass_, &scissor);
+
+        SDL_GPUBufferBinding vertexBinding{mesh->second.vertices, 0};
+        SDL_BindGPUVertexBuffers(pass_, 0, &vertexBinding, 1);
+        SDL_GPUBufferBinding indexBinding{mesh->second.indices, 0};
+        SDL_BindGPUIndexBuffer(pass_, &indexBinding, SDL_GPU_INDEXELEMENTSIZE_16BIT);
+
+        auto texture = textures_.find(call.texture ? call.texture : whiteTexture_);
+        auto second = textures_.find(call.secondTexture ? call.secondTexture : whiteTexture_);
+        const TextureId cube = call.environment ? call.environment : environmentMap_;
+        auto environment = textures_.find(cube ? cube : blackCube_);
+        if (environment == textures_.end()) environment = textures_.find(blackCube_);
+        auto detail = textures_.find(call.detailTexture ? call.detailTexture : whiteTexture_);
+        if (detail == textures_.end()) detail = textures_.find(whiteTexture_);
+        const Sampler detailSampler{Filter::Linear, Filter::Linear, Filter::Linear, AddressMode::Wrap,
+                                    AddressMode::Wrap};
+        const Sampler environmentSampler{Filter::Linear, Filter::Linear, Filter::Linear, AddressMode::Clamp,
+                                         AddressMode::Clamp};
+        auto cloud = textures_.find(cloudTexture_ ? cloudTexture_ : whiteTexture_);
+        if (cloud == textures_.end()) cloud = textures_.find(whiteTexture_);
+        auto reflection = textures_.find(water_.reflection ? water_.reflection : blackTexture_);
+        if (reflection == textures_.end()) reflection = textures_.find(blackTexture_);
+        const SDL_GPUTextureSamplerBinding samplers[] = {{texture->second, samplerFor(call.sampler)},
+                                                         {second->second, samplerFor(call.secondSampler)},
+                                                         {environment->second, samplerFor(environmentSampler)},
+                                                         {detail->second, samplerFor(detailSampler)},
+                                                         {cloud->second, samplerFor(detailSampler)},
+                                                         {reflection->second, samplerFor(environmentSampler)}};
+        SDL_BindGPUFragmentSamplers(pass_, 0, samplers, 6);
+        const Sampler pointSampler{Filter::Nearest, Filter::Nearest, Filter::Nearest, AddressMode::Clamp,
+                                   AddressMode::Clamp};
+        const SDL_GPUTextureSamplerBinding depthBinding{occlusion ? depthTexture_ : textures_.at(whiteTexture_),
+                                                        samplerFor(pointSampler)};
+        SDL_BindGPUVertexSamplers(pass_, 0, &depthBinding, 1);
+
+        VertexUniforms vu{};
+        const core::Mat4 mvp = call.overlay ? call.model : viewProjection_ * call.model;
+        SDL_memcpy(vu.modelViewProjection, mvp.m, sizeof mvp.m);
+        SDL_memcpy(vu.model, call.model.m, sizeof call.model.m);
+        vu.options[0] = call.depthBias * kDepthBiasScale;
+        vu.uvTransform[0] = call.uvScale[0];
+        vu.uvTransform[1] = call.uvScale[1];
+        vu.uvTransform[2] = call.uvOffset[0];
+        vu.uvTransform[3] = call.uvOffset[1];
+        if (call.shading == Shading::Tree) {
+            vu.options[1] = call.tree.sprite ? 2.0f : 1.0f;
+            for (int i = 0; i < 4; ++i) SDL_memcpy(vu.sway[i], call.tree.sway[i], sizeof call.tree.sway[i]);
+            SDL_memcpy(vu.swayWeights, call.tree.weights, sizeof vu.swayWeights);
+            SDL_memcpy(vu.viewProjection, viewProjection_.m, sizeof viewProjection_.m);
+            SDL_memcpy(vu.spriteX, spriteX_, sizeof spriteX_);
+            SDL_memcpy(vu.spriteY, spriteY_, sizeof spriteY_);
+            // cModelScale.y (GUESS: the instance's vertical scale).
+            const float* m = call.model.m;
+            vu.spriteX[3] = std::sqrt(m[1] * m[1] + m[5] * m[5] + m[9] * m[9]);
+        }
+        if (call.shading == Shading::Crowd) {
+            // The crowd parameters ride in the sway slots (unused by crowds).
+            vu.options[1] = 3.0f;
+            const DrawCall::Crowd& c = call.crowd;
+            const float cells[4] = {float(c.cells[0]), float(c.cells[1]), float(c.part), c.animated ? 1.0f : 0.0f};
+            const float anim[4] = {c.minFps, c.maxFps, c.time, 0.0f};
+            SDL_memcpy(vu.sway[0], cells, sizeof cells);
+            SDL_memcpy(vu.sway[1], anim, sizeof anim);
+            SDL_memcpy(vu.viewProjection, viewProjection_.m, sizeof viewProjection_.m);
+            SDL_memcpy(vu.spriteX, spriteX_, sizeof spriteX_);
+            const float* m = call.model.m;
+            vu.spriteX[3] = std::sqrt(m[1] * m[1] + m[5] * m[5] + m[9] * m[9]);  // cModelScale.y
+        }
+        if (occlusion) {
+            vu.options[2] = 1.0f;
+            SDL_memcpy(vu.viewProjection, viewProjection_.m, sizeof viewProjection_.m);
+            vu.frameSize[0] = float(frameSize_[0]);
+            vu.frameSize[1] = float(frameSize_[1]);
+        }
+        SDL_PushGPUVertexUniformData(cmd_, 0, &vu, sizeof vu);
+
+        FragmentUniforms fu{};
+        SDL_memcpy(fu.tint, call.tint, sizeof fu.tint);
+        SDL_memcpy(fu.lightDirection, lightDirection_, sizeof lightDirection_);
+        fu.options[0] = call.blend == BlendMode::AlphaTest ? 0.5f : 0.0f;
+        fu.options[1] = call.overlay ? 0.0f : debugView_;
+        fu.options[2] = float(call.shading);
+        fu.secondUvScale[0] = call.secondUvScale[0];
+        fu.secondUvScale[1] = call.secondUvScale[1];
+        if (call.overlay && call.scissorEllipse && call.scissor[2] > 0.0f) {
+            const float w = float(frameSize_[0]), h = float(frameSize_[1]);
+            fu.clipEllipse[0] = (call.scissor[0] + call.scissor[2] * 0.5f) * w;
+            fu.clipEllipse[1] = (call.scissor[1] + call.scissor[3] * 0.5f) * h;
+            fu.clipEllipse[2] = call.scissor[2] * 0.5f * w;
+            fu.clipEllipse[3] = call.scissor[3] * 0.5f * h;
+        }
+        SDL_memcpy(fu.cameraPosition, cameraPosition_, sizeof cameraPosition_);
+        if (hasAtmosphere_) {
+            const Atmosphere& a = atmosphere_;
+            fu.options[3] = 1.0f;
+            SDL_memcpy(fu.ambient, a.ambient, sizeof a.ambient);
+            for (int i = 0; i < 3; ++i) {
+                SDL_memcpy(fu.atmosphereLight[i], a.lights[i].colour, sizeof a.lights[i].colour);
+                const core::Vec3 d = a.lights[i].direction;
+                fu.atmosphereDir[i][0] = d.x;
+                fu.atmosphereDir[i][1] = d.y;
+                fu.atmosphereDir[i][2] = d.z;
+            }
+            SDL_memcpy(fu.fogColour, a.fogColour, sizeof a.fogColour);
+            fu.fogColour[3] = call.fog && !call.overlay && a.fogFar > a.fogNear ? 1.0f : 0.0f;
+            fu.fogParams[0] = a.fogNear;
+            fu.fogParams[1] = a.fogFar > a.fogNear ? 1.0f / (a.fogFar - a.fogNear) : 0.0f;
+            fu.fogParams[2] = a.fogNearAmount;
+            fu.fogParams[3] = a.fogFarAmount;
+        }
+        const DrawCall::Glass& g = call.glass;
+        // Fresnel (front, side): the glass's opacity, the paint's reflection.
+        const bool paint = call.shading == Shading::Paint;
+        fu.glassFresnel[0] = paint ? call.paint.frontFresnel : g.frontFresnel;
+        fu.glassFresnel[1] = paint ? call.paint.sideFresnel : g.sideFresnel;
+        fu.glassFade[0] = g.fadeStart;
+        fu.glassFade[1] = g.fadeEnd > g.fadeStart ? 1.0f / (g.fadeEnd - g.fadeStart) : 0.0f;
+        fu.glassFade[3] = g.baseOpacity;
+        const DrawCall::Paint& p = call.paint;
+        SDL_memcpy(fu.paintMetallic, p.metallic, sizeof p.metallic);
+        fu.paintMetallic[3] = p.metallicShininess;
+        SDL_memcpy(fu.paintPearl, p.pearlescent, sizeof p.pearlescent);
+        fu.paintPearl[3] = p.pearlescentShininess;
+        SDL_memcpy(fu.treeDiffuse, call.tree.diffuse, sizeof call.tree.diffuse);
+        SDL_memcpy(fu.treeAmbient, call.tree.ambient, sizeof call.tree.ambient);
+        SDL_memcpy(fu.cloudU, cloudU_, sizeof cloudU_);
+        SDL_memcpy(fu.cloudV, cloudV_, sizeof cloudV_);
+        fu.cloudOn[0] = cloudTexture_ ? 1.0f : 0.0f;
+        fu.water[0] = call.water.frontOpacity;
+        fu.water[1] = call.water.sideOpacity;
+        fu.water[2] = call.water.tile[0];
+        fu.water[3] = call.water.tile[1];
+        fu.waterFrame[0] = water_.wetness;
+        fu.waterFrame[1] = water_.time;
+        fu.waterFrame[2] = water_.phase;
+        // Only unblended draws choose their written alpha: a blended draw's
+        // alpha weighs its colour.
+        const bool unblended = call.blend == BlendMode::Opaque || call.blend == BlendMode::AlphaTest;
+        fu.writtenAlpha[0] = unblended && !call.overlay ? float(call.alpha) : 0.0f;
+        fu.writtenAlpha[1] = call.environment ? 1.0f : 0.0f;
+        fu.roadNight[0] = call.roadShine;
+        SDL_PushGPUFragmentUniformData(cmd_, 0, &fu, sizeof fu);
+
+        SDL_DrawGPUIndexedPrimitives(pass_, call.indexCount, 1, call.firstIndex, 0, 0);
+    }
+
+    void endFrame() override {
+        if (pass_) SDL_EndGPURenderPass(pass_);
+        if (cmd_ && swapchain_) {
+            SDL_GPUBlitInfo blit{};
+            blit.source = {colourTexture_, 0, 0, 0, 0, targetWidth_, targetHeight_};
+            blit.destination = {swapchain_, 0, 0, 0, 0, targetWidth_, targetHeight_};
+            blit.load_op = SDL_GPU_LOADOP_DONT_CARE;
+            blit.filter = SDL_GPU_FILTER_NEAREST;
+            SDL_BlitGPUTexture(cmd_, &blit);
+        }
+        buffers_->submit();  // the frame's uploads first
+        if (cmd_) SDL_SubmitGPUCommandBuffer(cmd_);
+        pass_ = nullptr;
+        cmd_ = nullptr;
+        swapchain_ = nullptr;
+    }
+
+    float frameAspect() const override { return frameAspect_; }
+
+    Image captureFrame() override {
+        Image image;
+        if (!colourTexture_) return image;
+        image.width = targetWidth_;
+        image.height = targetHeight_;
+        const size_t size = size_t(targetWidth_) * targetHeight_ * 4;
+
+        SDL_GPUTransferBufferCreateInfo info{};
+        info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
+        info.size = Uint32(size);
+        SDL_GPUTransferBuffer* readback = SDL_CreateGPUTransferBuffer(device_, &info);
+        if (!readback) fail("SDL_CreateGPUTransferBuffer (download)");
+
+        SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
+        SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
+        SDL_GPUTextureRegion src{};
+        src.texture = colourTexture_;
+        src.w = targetWidth_;
+        src.h = targetHeight_;
+        src.d = 1;
+        SDL_GPUTextureTransferInfo dst{};
+        dst.transfer_buffer = readback;
+        SDL_DownloadFromGPUTexture(copy, &src, &dst);
+        SDL_EndGPUCopyPass(copy);
+        SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+        SDL_WaitForGPUFences(device_, true, &fence, 1);
+        SDL_ReleaseGPUFence(device_, fence);
+
+        const auto* pixels = static_cast<const uint8_t*>(SDL_MapGPUTransferBuffer(device_, readback, false));
+        image.rgba.assign(pixels, pixels + size);
+        SDL_UnmapGPUTransferBuffer(device_, readback);
+        SDL_ReleaseGPUTransferBuffer(device_, readback);
+        return image;
+    }
+
+private:
+    static bool debugMode() {
+#ifdef NDEBUG
+        return false;
+#else
+        return true;
+#endif
+    }
+
+    SDL_GPUShader* createShader(SDL_GPUShaderStage stage, const unsigned char* spirv, size_t spirvSize,
+                                const unsigned char* dxil, size_t dxilSize, Uint32 samplers, Uint32 uniformBuffers) {
+        SDL_GPUShaderCreateInfo info{};
+        info.stage = stage;
+        info.num_samplers = samplers;
+        info.num_uniform_buffers = uniformBuffers;
+        const SDL_GPUShaderFormat formats = SDL_GetGPUShaderFormats(device_);
+        if (formats & SDL_GPU_SHADERFORMAT_SPIRV) {
+            info.format = SDL_GPU_SHADERFORMAT_SPIRV;
+            info.code = spirv;
+            info.code_size = spirvSize;
+            info.entrypoint = stage == SDL_GPU_SHADERSTAGE_VERTEX ? "VSMain" : "PSMain";
+        } else if (formats & SDL_GPU_SHADERFORMAT_DXIL) {
+            info.format = SDL_GPU_SHADERFORMAT_DXIL;
+            info.code = dxil;
+            info.code_size = dxilSize;
+            info.entrypoint = stage == SDL_GPU_SHADERSTAGE_VERTEX ? "VSMain" : "PSMain";
+        } else {
+            throw std::runtime_error("gfx: no compiled shaders for this GPU backend (Metal is not supported yet)");
+        }
+        SDL_GPUShader* shader = SDL_CreateGPUShader(device_, &info);
+        if (!shader) fail("SDL_CreateGPUShader");
+        return shader;
+    }
+
+    void createPipelines() {
+        SDL_GPUShader* vs = createShader(SDL_GPU_SHADERSTAGE_VERTEX, kModelVertexSpirv, sizeof kModelVertexSpirv,
+                                         kModelVertexDxil, sizeof kModelVertexDxil, 1, 1);
+        SDL_GPUShader* fs = createShader(SDL_GPU_SHADERSTAGE_FRAGMENT, kModelFragmentSpirv, sizeof kModelFragmentSpirv,
+                                         kModelFragmentDxil, sizeof kModelFragmentDxil, 6, 1);
+
+        const SDL_GPUVertexBufferDescription buffer{0, sizeof(Vertex), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0};
+        const SDL_GPUVertexAttribute attributes[] = {
+            {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, Uint32(offsetof(Vertex, position))},
+            {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, Uint32(offsetof(Vertex, normal))},
+            {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_UBYTE4_NORM, Uint32(offsetof(Vertex, colour))},
+            {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, Uint32(offsetof(Vertex, uv))},
+            {4, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, Uint32(offsetof(Vertex, uv2))},
+        };
+
+        for (BlendMode blend :
+             {BlendMode::Opaque, BlendMode::AlphaTest, BlendMode::AlphaBlend, BlendMode::Additive, BlendMode::Sky}) {
+            for (int variant = 0; variant <= kSampledDepth; ++variant) {
+                const bool overlay = variant == kOverlay || variant == kOverlayCulled;
+                // Overlays blend, or (a full-screen image shown as it is) not.
+                if (overlay && blend != BlendMode::AlphaBlend && blend != BlendMode::Opaque) continue;
+                const bool flare = variant == kNoDepthTest || variant == kSampledDepth;
+                if (flare && blend != BlendMode::Additive) continue;
+                const bool doubleSided = variant != 0 && variant != kOverlayCulled && variant != kMirrored;
+                // (lines are never culled)
+                const bool lines = variant == 2;
+                SDL_GPUColorTargetDescription target{};
+                target.format = colourFormat_;
+                if (blend == BlendMode::AlphaBlend || blend == BlendMode::Additive) {
+                    SDL_GPUColorTargetBlendState& b = target.blend_state;
+                    b.enable_blend = true;
+                    b.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
+                    b.dst_color_blendfactor = blend == BlendMode::Additive ? SDL_GPU_BLENDFACTOR_ONE
+                                                                           : SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+                    b.color_blend_op = SDL_GPU_BLENDOP_ADD;
+                    // Alpha as Direct3D 9 blends it (no separate alpha blend):
+                    // additive adds src.a x src.a; alpha blending does not
+                    // write it at all (the game's blended programs mask it).
+                    b.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
+                    b.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+                    b.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+                    if (blend == BlendMode::AlphaBlend && !overlay) {
+                        b.enable_color_write_mask = true;
+                        b.color_write_mask =
+                            SDL_GPU_COLORCOMPONENT_R | SDL_GPU_COLORCOMPONENT_G | SDL_GPU_COLORCOMPONENT_B;
+                    }
+                }
+
+                SDL_GPUGraphicsPipelineCreateInfo info{};
+                info.vertex_shader = vs;
+                info.fragment_shader = fs;
+                info.vertex_input_state = {&buffer, 1, attributes, 5};
+                info.primitive_type = lines ? SDL_GPU_PRIMITIVETYPE_LINELIST : SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+                info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+                // Direct3D convention: clockwise triangles face the viewer.
+                // A mirrored frame reverses the winding: the game culls CW then.
+                info.rasterizer_state.cull_mode = doubleSided            ? SDL_GPU_CULLMODE_NONE
+                                                  : variant == kMirrored ? SDL_GPU_CULLMODE_FRONT
+                                                                         : SDL_GPU_CULLMODE_BACK;
+                info.rasterizer_state.front_face = SDL_GPU_FRONTFACE_CLOCKWISE;
+                info.depth_stencil_state.enable_depth_test = !overlay && !flare;
+                info.depth_stencil_state.enable_depth_write =
+                    !overlay && !flare && (blend == BlendMode::Opaque || blend == BlendMode::AlphaTest);
+                info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
+                info.target_info.color_target_descriptions = &target;
+                info.target_info.num_color_targets = 1;
+                info.target_info.depth_stencil_format = depthFormat_;
+                info.target_info.has_depth_stencil_target = variant != kSampledDepth;
+
+                SDL_GPUGraphicsPipeline* pipeline = SDL_CreateGPUGraphicsPipeline(device_, &info);
+                if (!pipeline) fail("SDL_CreateGPUGraphicsPipeline");
+                pipelines_[{blend, variant}] = pipeline;
+            }
+        }
+        SDL_ReleaseGPUShader(device_, vs);
+        SDL_ReleaseGPUShader(device_, fs);
+    }
+
+    SDL_GPUSampler* samplerFor(const Sampler& s) {
+        const auto key = std::make_tuple(s.minFilter, s.magFilter, s.mipFilter, s.addressU, s.addressV, s.lodBias);
+        auto it = samplers_.find(key);
+        if (it != samplers_.end()) return it->second;
+        auto filter = [](Filter f) { return f == Filter::Nearest ? SDL_GPU_FILTER_NEAREST : SDL_GPU_FILTER_LINEAR; };
+        auto address = [](AddressMode a) {
+            return a == AddressMode::Clamp ? SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE
+                                           : SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
+        };
+        SDL_GPUSamplerCreateInfo info{};
+        info.min_filter = filter(s.minFilter);
+        info.mag_filter = filter(s.magFilter);
+        info.mipmap_mode =
+            s.mipFilter == Filter::Nearest ? SDL_GPU_SAMPLERMIPMAPMODE_NEAREST : SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
+        info.address_mode_u = address(s.addressU);
+        info.address_mode_v = address(s.addressV);
+        info.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
+        info.mip_lod_bias = s.lodBias;
+        info.max_lod = 1000.0f;
+        SDL_GPUSampler* sampler = SDL_CreateGPUSampler(device_, &info);
+        if (!sampler) fail("SDL_CreateGPUSampler");
+        samplers_[key] = sampler;
+        return sampler;
+    }
+
+    SDL_GPUTransferBuffer* createStaging(size_t size) {
+        SDL_GPUTransferBufferCreateInfo info{};
+        info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+        info.size = Uint32(size);
+        SDL_GPUTransferBuffer* staging = SDL_CreateGPUTransferBuffer(device_, &info);
+        if (!staging) fail("SDL_CreateGPUTransferBuffer");
+        return staging;
+    }
+
+    void releaseMesh(UploadedMesh& mesh) {
+        buffers_->release(mesh.vertices);
+        buffers_->release(mesh.indices);
+    }
+
+    // (Re)creates the off-screen colour and depth targets at the window size.
+    void ensureTargets(Uint32 width, Uint32 height) {
+        if (colourTexture_ && targetWidth_ == width && targetHeight_ == height) return;
+        if (colourTexture_) SDL_ReleaseGPUTexture(device_, colourTexture_);
+        if (depthTexture_) SDL_ReleaseGPUTexture(device_, depthTexture_);
+        SDL_GPUTextureCreateInfo info{};
+        info.type = SDL_GPU_TEXTURETYPE_2D;
+        info.width = width;
+        info.height = height;
+        info.layer_count_or_depth = 1;
+        info.num_levels = 1;
+        info.format = colourFormat_;
+        info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        colourTexture_ = SDL_CreateGPUTexture(device_, &info);
+        if (!colourTexture_) fail("SDL_CreateGPUTexture (colour target)");
+        info.format = depthFormat_;
+        info.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        depthTexture_ = SDL_CreateGPUTexture(device_, &info);
+        if (!depthTexture_) fail("SDL_CreateGPUTexture (depth)");
+        targetWidth_ = width;
+        targetHeight_ = height;
+    }
+
+    SDL_Window* window_ = nullptr;
+    SDL_GPUDevice* device_ = nullptr;
+    std::unique_ptr<GpuBuffers> buffers_;  // the meshes' buffers and their uploads
+    SDL_GPUTextureFormat colourFormat_ = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    SDL_GPUTextureFormat depthFormat_ = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
+    SDL_GPUTexture* colourTexture_ = nullptr;
+    SDL_GPUTexture* depthTexture_ = nullptr;
+    // The frame's targets, to start its pass again (beginPass).
+    SDL_GPUTexture* passColour_ = nullptr;
+    SDL_GPUTexture* passDepth_ = nullptr;
+    Uint32 passLayer_ = 0;
+    float clearColour_[4] = {0, 0, 0, 0};
+    bool mainFrame_ = false;      // drawing into the window's targets
+    bool depthAttached_ = false;  // the pass has the depth buffer attached
+    SDL_GPUTexture* swapchain_ = nullptr;
+    Uint32 targetWidth_ = 0, targetHeight_ = 0;
+
+    std::map<std::pair<BlendMode, int>, SDL_GPUGraphicsPipeline*> pipelines_;
+    std::map<std::tuple<Filter, Filter, Filter, AddressMode, AddressMode, float>, SDL_GPUSampler*> samplers_;
+    std::unordered_map<TextureId, SDL_GPUTexture*> textures_;
+    std::unordered_map<MeshId, UploadedMesh> meshes_;
+    uint32_t nextId_ = 1;
+    // Render cubes: their face size, and one depth buffer for drawing them.
+    std::map<TextureId, uint32_t> renderCubeSizes_;
+    std::map<TextureId, std::pair<uint32_t, uint32_t>> renderTextureSizes_;
+    std::map<std::pair<uint32_t, uint32_t>, SDL_GPUTexture*> offscreenDepths_;
+
+    // The depth buffer of off-screen frames (render cube faces and render
+    // textures), remade when the size changes.
+    // The depth buffer for off-screen targets of a size, made once: the
+    // cube faces and the puddles' mirror both render every frame.
+    SDL_GPUTexture* offscreenDepth(uint32_t width, uint32_t height) {
+        SDL_GPUTexture*& depth = offscreenDepths_[{width, height}];
+        if (depth) return depth;
+        SDL_GPUTextureCreateInfo info{};
+        info.type = SDL_GPU_TEXTURETYPE_2D;
+        info.format = depthFormat_;
+        info.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+        info.width = width;
+        info.height = height;
+        info.layer_count_or_depth = 1;
+        info.num_levels = 1;
+        depth = SDL_CreateGPUTexture(device_, &info);
+        if (!depth) fail("SDL_CreateGPUTexture (off-screen depth)");
+        return depth;
+    }
+
+    TextureId whiteTexture_ = 0;
+    TextureId blackCube_ = 0;     // bound when the frame has no environment map
+    TextureId blackTexture_ = 0;  // ... and when it has no water reflection
+    TextureId environmentMap_ = 0;
+    TextureId cloudTexture_ = 0;
+    FrameParams::Water water_;
+    bool mirrored_ = false;
+    float cloudU_[4] = {}, cloudV_[4] = {};
+
+    SDL_GPUCommandBuffer* cmd_ = nullptr;
+    SDL_GPURenderPass* pass_ = nullptr;
+    core::Mat4 viewProjection_ = core::Mat4::identity();
+    float spriteX_[4] = {1, 0, 0, 0}, spriteY_[4] = {0, 1, 0, 0};
+    float frameAspect_ = 1.0f;
+    Uint32 frameSize_[2] = {1, 1};  // the swapchain frame being drawn, pixels
+    // Pipeline variants: 0 culled triangles, 1 double-sided, 2 lines, 3 overlay,
+    // 4 culled overlay (closed shapes drawn without depth: the map markers).
+    static constexpr int kOverlay = 3;
+    static constexpr int kOverlayCulled = 4;
+    static constexpr int kMirrored = 5;
+    static constexpr int kNoDepthTest = 6;   // additive over everything
+    static constexpr int kSampledDepth = 7;  // additive in a pass whose depth is sampled (occlusion test)
+    float lightDirection_[4] = {0, -1, 0, 0};
+    float debugView_ = 0.0f;
+    float cameraPosition_[4] = {};
+    bool hasAtmosphere_ = false;
+    Atmosphere atmosphere_;
+};
+
+} // namespace
+
+std::unique_ptr<Device> createDevice(platform::Window& window) {
+    return std::make_unique<SdlGpuDevice>(window);
+}
+
+} // namespace gfx

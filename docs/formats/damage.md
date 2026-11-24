@@ -1,0 +1,71 @@
+# Car damage
+
+How knocks dent a car and what fails (Patch #1). The port: `game::CarDamage`
+(the knocks and the failures) on a `game::DentGrid` (the cells), and
+`game::loadDamageShape`; `tests/damage_test.cpp` pins the behaviour.
+
+## Knocks
+
+The game works out each knock per car per frame, from the
+same impulse as the crash sounds (audio-banks.md, "Effect sounds"):
+
+- `I` = 2 × the change of velocity (cm/s), at most 100 000; ×4 against
+  another car; ×3 upside down.
+- Above 400, after 0.25 s of racing and before the car finishes, the amount
+  is `(I − 400) × 0.003 + 1 + max(n.z, 0)` (n: the other surface's normal in
+  the body frame, z forward), ×1.5 for an AI car.
+- It is dealt as hits of at most 50, the remainder first, each at a random
+  contact's point (from the centre of gravity) scattered ±25 cm. The car hit
+  takes the same hits, mirrored (−q, −n).
+- A crash in a PerfectLap race ends it (not ported: no such races yet).
+
+## The deformer
+
+A 16 × 16 grid of cells binned by angle round the car's origin (rounded):
+
+```
+i = round((atan2(x, z) + pi) * 8/pi)     # 22.5-degree yaw wedges: 0..7 the left side back to front, 8..15 the right front to back
+j = round((atan2(x, y) + pi) * 16/pi)    # 11.25-degree roll wedges; on the right (i >= 8) j -= 16
+i < 0 -> 0;  i >= 8 -> min(i, 15);  j clamped to 0..15
+```
+
+At load, every vertex (all LOD groups, plus its node's translation, no
+rotation) of the chassis, the stock front and rear bumpers, the bonnet, the
+skirts and the sponsor decal makes or joins its cell; each cell counts the
+bumpers' and bonnet's vertices in it, and each such part its total N. A
+cell's neighbours are the existing cells among the 8 round it (i wraps).
+
+A hit bins its point; with no cell there it does nothing. Otherwise the
+neighbours take 0.4 × the amount, then the cell itself, each capped at 20
+in all; every part the cell covers gains **the cell's new total** ×
+(its vertices in the cell / N). A part's damage is that sum × 0.05,
+uncapped. So a run of medium knocks on one corner crushes a bumper (about
+20 knocks of I = 2000), while one huge knock saturates its cells at about a
+third.
+
+## What fails
+
+Checked for every car, every frame; each failure happens once,
+latched until a repair. F, R, B: the front bumper's, rear bumper's and
+bonnet's damage.
+
+| When | What |
+|---|---|
+| F > 0.8 | headlights broken (meshes, flares and the beam on the road off) |
+| R > 0.5 | brake lights broken |
+| R > 0.5 (0.1 for some car types) | reversing light broken |
+| F > 0.99 and a nitro tank not empty | **nitrous leak**: the tank × 0.995 a frame, the local player's only; "NITROUS LEAK" (763) |
+| F > 0.99, B > 0.99, R > 0.5, a turbo fitted | **turbo blown**: no boost; "TURBO DAMAGED" (762) |
+| F > 0.99, R > 0.99, B > 0.99 (if the model has a bonnet) | **steering damaged**: a random side; the steering pulled 0.05 a frame that way (the player's twice: GUESS); that front wheel drawn steered 0.5 out, turning at 5 %; "STEERING DAMAGED" (761) |
+| F > 0.5, F > 0.99 | the neon flickers, then goes (not ported: no neon damage yet) |
+
+Each message is a 2 s MSG1 message with the race UI bank's `warning`
+(`audio/ui/race/race`). There is no leak sound or smoke.
+
+## Not ported
+
+The dents themselves (the mesh's vertices pushed along the hit's normal,
+the damage in the vertex alpha for the body shader), the neon's damage,
+force feedback, the crew stats and respect, keeping damage between career
+races (cells' old damage, the save) and repairs. A restart repairs
+everything in the game.

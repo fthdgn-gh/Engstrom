@@ -1,0 +1,858 @@
+// Tests for game::RaceSession, RouteLine and the AI drivers, on an oval
+// drawn on flat ground, and for the arcade races parser.
+
+#include "assets/car/car_defs.h"
+#include "assets/frontend/arcade_races.h"
+#include "assets/frontend/crews.h"
+#include "assets/frontend/high_scores.h"
+#include "game/audio/car_sounds.h"
+#include "game/audio/engine_sound.h"
+#include "game/camera/chase_camera.h"
+#include "game/camera/track_intro.h"
+#include "game/hud/race_hud.h"
+#include "game/race/fitted_parts.h"
+#include "game/race/race_session.h"
+#include "game/race/replay.h"
+#include "game/race/track_zones.h"
+#include "game/race/weather.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace {
+
+int failures = 0;
+
+void check(bool ok, const char* what) {
+    std::printf("%s: %s\n", ok ? "ok  " : "FAIL", what);
+    if (!ok) ++failures;
+}
+
+// The same 350Z-like car as vehicle_test.
+assets::CarDynamics makeCar() {
+    assets::CarDynamics car;
+    car.isCar = true;
+    car.mass = 1515;
+    car.inertia = {0.9f, 1.0f, 0.8f};
+    car.centreOfGravity = {0, 0.32f, 0.13f};
+    car.frontWeightDistribution = 0.5f;
+    car.localGravity = 1.5f;
+    car.torqueCurveRpm = {1000, 2000, 3000, 3800, 4800, 5800, 6700, 7700};
+    car.torqueCurveFactor = {0.75f, 0.85f, 0.93f, 0.98f, 1.0f, 0.95f, 0.7f, 0.0f};
+    car.maxTorque = 371;
+    car.reverseGearRatio = -3.466f;
+    car.forwardGearRatios = {3.794f, 2.324f, 1.624f, 1.271f, 1.0f, 0.874f};
+    car.engineInertia = 1.4f;
+    car.powerRangeMax = 5800;
+    car.steeringFactor = 1.5f;
+    car.abs = car.asr = true;
+    car.asrFactor = 0.97f;
+    const float x[4] = {-73.4f, 73.4f, -73.1f, 73.1f}, z[4] = {134.5f, 134.5f, -111.5f, -111.5f};
+    for (int i = 0; i < 4; ++i) {
+        assets::DynamicsCollider ray;
+        ray.kind = assets::DynamicsCollider::Kind::Line;
+        ray.id = i;
+        ray.point = {x[i], 45.0f, z[i]};
+        ray.end = {x[i], i < 2 ? -6.7f : -8.3f, z[i]};
+        car.colliders.push_back(ray);
+        assets::DynamicsContact c;
+        c.kind = assets::DynamicsContact::Kind::Tyre;
+        c.id = i;
+        c.maxCompression = i < 2 ? 0.16f : 0.18f;
+        c.mu = 2.8f;
+        c.stiffness = i < 2 ? 50000.0f : 40000.0f;
+        c.dampingRatio = 0.45f;
+        c.lateralStiffness = c.longitudinalStiffness = 30000;
+        c.lateralMu = c.longitudinalMu = 2.5f;
+        c.magicB = 0.714f;
+        c.magicC = 1.7f;
+        c.magicD = 1.0f;
+        c.magicE = -0.2f;
+        car.contacts.push_back(c);
+        assets::DynamicsWheel w;
+        w.id = i;
+        w.radius = i < 2 ? 0.3284f : 0.3334f;
+        w.finalDrive = 3.538f;
+        w.inertia = 0.6f;
+        w.maxSteerAngle = i < 2 ? 0.6f : 0.0f;
+        w.brakeMu = i < 2 ? 4500.0f : 4000.0f;
+        w.handbrakeMu = i < 2 ? 0.0f : 10000.0f;
+        w.axleMu = 10;
+        w.drive = i < 2 ? 0 : 1;
+        car.wheels.push_back(w);
+    }
+    return car;
+}
+
+physics::CollisionMesh makeGround() {
+    assets::TrackCollision c;
+    c.surfaces.resize(1);
+    c.vertices = {{-200000, 0, -200000}, {200000, 0, -200000}, {200000, 0, 200000}, {-200000, 0, 200000}};
+    assets::CollisionTriangle a, b;
+    a.vertices = {0, 2, 1};
+    b.vertices = {0, 3, 2};
+    a.normal = b.normal = {0, 1, 0};
+    c.triangles = {a, b};
+    return physics::CollisionMesh(c, 20000.0f);
+}
+
+// A stadium: two 150 m straights joined by 40 m radius bends, clockwise
+// seen from above, starting on the first straight heading +z.
+assets::RouteSpline makeRoute() {
+    assets::RouteSpline r;
+    std::vector<assets::SplinePoint> line;
+    auto add = [&](float x, float z) {
+        assets::SplinePoint p;
+        p.position[0] = x * 100.0f;
+        p.position[2] = z * 100.0f;
+        line.push_back(p);
+    };
+    const float pi = 3.14159265f;
+    for (int i = 0; i <= 15; ++i) add(0, -75.0f + 10.0f * float(i));
+    for (int i = 1; i < 16; ++i) {  // bend round to x = 80 (centre 40, 75)
+        const float a = pi * float(i) / 16.0f;
+        add(40.0f - 40.0f * std::cos(a), 75.0f + 40.0f * std::sin(a));
+    }
+    for (int i = 0; i <= 15; ++i) add(80, 75.0f - 10.0f * float(i));
+    for (int i = 1; i < 16; ++i) {
+        const float a = pi * float(i) / 16.0f;
+        add(40.0f + 40.0f * std::cos(a), -75.0f - 40.0f * std::sin(a));
+    }
+    r.splines["FAST"] = line;
+    for (int i = 0; i < 2; ++i) {
+        assets::GridPoint g;
+        g.position[0] = (i == 0 ? 2.5f : -2.5f) * 100.0f;
+        g.position[2] = (-85.0f - 8.0f * float(i)) * 100.0f;
+        r.grid.push_back(g);
+    }
+    return r;
+}
+
+// Records what the race HUD writes.
+struct FakeHudWindow : game::HudWindow {
+    std::map<std::string, std::string> text;
+    std::map<std::string, bool> visible;
+    std::map<std::string, float> value;
+    std::vector<std::string> textures;  // every texture set, in order
+    bool has(const std::string&) const override { return true; }
+    void setText(const std::string& id, const std::string& t) override { text[id] = t; }
+    void setVisible(const std::string& id, bool v) override { visible[id] = v; }
+    void setValue(const std::string& id, float v) override { value[id] = v; }
+    void setTexture(const std::string&, const std::string& t) override { textures.push_back(t); }
+    void setColour(const std::string&, const float*) override {}
+    void setTextColour(const std::string&, const float*) override {}
+    void setNeedleColour(const std::string&, const float*) override {}
+    void setAlpha(const std::string&, float) override {}
+    void setRect(const std::string&, float, float, float, float) override {}
+    void setUVs(const std::string&, float, float, float, float) override {}
+    void addBox(const std::string&, float, float, float, float, const std::string&) override {}
+    void setFixedWidth(const std::string&, float) override {}
+    void setMenuItems(const std::string&, std::vector<std::string>) override {}
+    void setSelected(const std::string&, int) override {}
+};
+
+} // namespace
+
+int main() {
+    // The line: a stadium of 2 x 150 m + 2 x pi x 40 m.
+    const assets::RouteSpline route = makeRoute();
+    const game::RouteLine line(route, "FAST");
+    std::printf("  line length %.1f m\n", line.length() / 100.0f);
+    check(std::fabs(line.length() / 100.0f - (300.0f + 2.0f * 3.14159f * 40.0f)) < 3.0f, "line length");
+    int hint = -1;
+    check(std::fabs(line.project({500, 0, 0}, hint) - 7500.0f) < 1.0f, "projects onto the first straight");
+
+    // The game's race count (game::RaceProgress) on a loop of 36 points round
+    // a 100 m circle, driven along its chords from just behind the start: s cm
+    // along it, negative before point 0.
+    {
+        constexpr int kPoints = 36;
+        std::vector<assets::SplinePoint> circle(kPoints);
+        for (int i = 0; i < kPoints; ++i) {
+            const float a = 2.0f * 3.14159265f * float(i) / float(kPoints);
+            circle[size_t(i)].position[0] = 10000.0f * std::sin(a);
+            circle[size_t(i)].position[2] = 10000.0f * std::cos(a);
+        }
+        const auto corner = [&](int i) {
+            const auto& q = circle[size_t(((i % kPoints) + kPoints) % kPoints)].position;
+            return core::Vec3{q[0], q[1], q[2]};
+        };
+        const core::Vec3 c01 = corner(1) - corner(0);
+        const float chord = std::sqrt(core::dot(c01, c01));
+        const auto at = [&](float s) -> core::Vec3 {
+            const int i = int(std::floor(s / chord));
+            const float f = s / chord - float(i);
+            return corner(i) + (corner(i + 1) - corner(i)) * f;
+        };
+        const game::ProgressLine loop(circle, -1);
+        const float lap = chord * float(kPoints);
+        check(std::fabs(loop.lapLength() - lap) < 1.0f && std::fabs(loop.points()[2].distance - 2.0f * chord) < 0.1f,
+              "progress line: lengths and distances round the loop");
+        game::RaceProgress p;
+        float finishedAt = -1;
+        for (float s = -300; s < 2.0f * lap + 5000; s += 50) {
+            if (p.update(loop, at(s), 2)) finishedAt = s;
+        }
+        check(finishedAt > 2.0f * lap && finishedAt < 2.0f * lap + 100 && p.lapsDone() == 2 && p.finished(),
+              "two laps: finishes on the second return over the start");
+
+        // Lap times: one second a step of 50 cm, from 300 cm behind the start.
+        game::RaceProgress timed;
+        for (float s = -300; s < 2.0f * lap + 5000; s += 50) {
+            timed.update(loop, at(s), 3, 1.0f);
+        }
+        const float stepsPerLap = lap / 50.0f;
+        check(timed.lapsDone() == 2 && std::fabs(timed.lastLap() - stepsPerLap) <= 1.0f &&
+                  std::fabs(timed.bestLap() - stepsPerLap) <= 1.0f,
+              "lap times: the second lap timed from the line, the first with its run-up");
+        check(timed.lastLapBest(), "lap times: the second lap (no run-up) is a new best");
+        check(std::fabs(timed.raceTime() - (2.0f * lap + 5300) / 50.0f) <= 1.0f, "the race clock runs throughout");
+
+        // Splits: at points 0, 7, 14, 21, 28 of the 36 (n / 5 = 7), in order;
+        // the second lap, quicker, shows a negative delta at its end.
+        game::RaceProgress split;
+        std::vector<int> passed;
+        float lastDelta = 0;
+        int shown = 0;
+        for (float s = -300; s < 2.0f * lap + 50; s += 50) {
+            split.update(loop, at(s), 3,
+                         s > lap + 8.0f * chord ? 0.5f : 1.0f);  // quicker after the second lap's first split
+            if (split.passedSplit() >= 0) passed.push_back(split.passedSplit());
+            if (split.splitShown()) {
+                ++shown;
+                lastDelta = split.splitDelta();
+            }
+        }
+        check(passed.size() == 9 && passed[0] == 0 && passed[1] == 1 && passed[4] == 4 && passed[5] == 1 &&
+                  passed[8] == 4,
+              "splits: 0..4 on the first lap (the line is the first), then 1..4");
+        check(shown == 10 && lastDelta < 0.0f,
+              "splits: shown at four splits and a timed lap, twice; the faster lap's delta negative");
+
+        // A lap that skipped splits (turned back before them) is not timed.
+        game::RaceProgress cut;
+        for (float s = -300; s <= 500; s += 50) cut.update(loop, at(s), 3);   // over the line: lap 1
+        for (float s = 500; s >= -1000; s -= 50) cut.update(loop, at(s), 3);  // back over it
+        for (float s = -1000; s <= 500; s += 50) cut.update(loop, at(s), 3);  // and over it again
+        check(cut.lapsDone() == 0 && !cut.lapTimed(), "splits: a lap without its splits is not timed");
+
+        const game::ProgressLine sprint(circle, 20);
+        game::RaceProgress q;
+        finishedAt = -1;
+        for (float s = -300; s < 25.0f * chord; s += 50) {
+            if (q.update(sprint, at(s), 1)) finishedAt = s;
+        }
+        check(finishedAt > 20.0f * chord && finishedAt < 20.0f * chord + 100, "point to point: finishes past point 20");
+
+        game::RaceProgress r;
+        for (float s = -300; s <= 500; s += 50) r.update(loop, at(s), 2);
+        const float ahead = r.raceDistance();
+        check(r.laps() == 1 && r.next() == 1, "over the start: lap 1, heading for point 1");
+        for (float s = 450; s >= -300; s -= 50) r.update(loop, at(s), 2);
+        check(r.laps() == 0 && r.next() == 0 && r.raceDistance() < ahead && r.wrongWay(),
+              "back over the start: the lap is taken back, going the wrong way");
+    }
+
+    // Two AI drivers race a lap.
+    const physics::CollisionMesh ground = makeGround();
+    game::RaceSession race(route, &ground, 1);
+    race.addCar("a", makeCar(), false);
+    race.addCar("b", makeCar(), false);
+    check(race.phase() == game::RaceSession::Phase::Countdown, "starts with the countdown");
+    for (float t = 0; t < 5.0f; t += 0.1f) race.update(0.1f, {});
+    check(race.phase() == game::RaceSession::Phase::Countdown && race.countLeft() == 1,
+          "one second left: the count is 1");
+    for (float t = 0; t < 1.05f; t += 0.1f) race.update(0.1f, {});
+    check(race.phase() == game::RaceSession::Phase::Racing, "the race starts after 6 s");
+    float t = 0;
+    while (t < 120.0f && !(race.car(0).finished && race.car(1).finished)) {
+        race.update(0.1f, {});
+        t += 0.1f;
+    }
+    for (int i = 0; i < 2; ++i) {
+        std::printf("  car %d: finished %d in %.1f s, top-down at (%.0f, %.0f) m\n", i, int(race.car(i).finished),
+                    race.car(i).finishTime, race.car(i).vehicle->placement().m[3] / 100.0f,
+                    race.car(i).vehicle->placement().m[11] / 100.0f);
+    }
+    check(race.car(0).finished && race.car(1).finished, "both AI drivers finish a lap");
+    check(race.car(0).finishTime < 60.0f, "a lap of 550 m in under a minute");
+    check(race.order().size() == 2 && race.position(race.order()[0]) == 1, "positions");
+    {
+        const game::RaceSession::Car &a = race.car(0), &b = race.car(1);
+        const bool firstIsA = a.finishTime < b.finishTime;
+        check(a.place != b.place && (firstIsA ? a.place : b.place) == 1,
+              "finishers keep their place in the finishing order");
+    }
+
+    // The race HUD (game::RaceHud): its time format, and what it shows
+    // through the countdown and the first seconds of a race.
+    check(game::formatRaceTime(83.456f) == "01:23:45" && game::formatRaceTime(-2.0f) == "00:00:00" &&
+              game::formatRaceTime(59.999f) == "00:59:98",
+          "HUD times: mm:ss and hundredths x 99");
+    {
+        game::RaceSession session(route, &ground, 2);
+        session.addCar("me", makeCar(), true);
+        session.addCar("ai", makeCar(), false);
+        FakeHudWindow window;
+        std::vector<std::string> strings(1500);
+        strings[37] = "st";
+        strings[1494] = "MPH";
+        game::RaceHud hud(window, strings, {});
+        hud.open(session, 0);
+        check(window.text["MPH1"] == "MPH" && !window.visible["COUNTDOWN1"] && !window.visible["NOSMETER1"],
+              "HUD opens: units, countdown and the nitro meter (none fitted) hidden");
+        physics::VehicleControls go;
+        go.throttle = 1.0f;
+        for (int frame = 0; frame < 600; ++frame) {  // 10 s
+            session.update(1.0f / 60.0f, frame < 360 ? physics::VehicleControls{} : go);
+            hud.update(session, 0, 1.0f / 60.0f);
+            if (frame == 400) {  // 0.6 s into the race: the other car still behind on the grid
+                const auto around = session.neighbours(0);
+                std::printf("  0.6 s in: the other car %.1f m behind, %.1f m to the side\n",
+                            double(-around[0].local.z / 100.0f), double(around[0].local.x / 100.0f));
+                check(window.visible["RIVAL0"], "HUD: a triangle for the car behind");
+            }
+            if (frame == 10) {
+                check(window.text["POS1"] == "-" && window.text["LAP1"] == "-" && window.text["LAPNUM1"] == "/2" &&
+                          window.text["POSNUM1"] == "/2" && window.text["SPEED1"] == "000" &&
+                          window.text["TIME1"] == "00:00:00",
+                      "HUD on the grid: no place or lap yet, out of 2; standing still");
+            }
+        }
+        // The leader is announced once it has held first place for 2 s.
+        check(session.leadChanges() >= 1 && (session.leader() == 0 || session.leader() == 1),
+              "lead tracker: a leader announced after 2 s in first place");
+        check(window.textures == std::vector<std::string>{"ui_start_03", "ui_start_02", "ui_start_01", "ui_start_go"},
+              "HUD countdown: 3, 2, 1, GO");
+        std::printf("  after 4 s of racing: place %s%s, lap %s, speed %s, gear %s\n", window.text["POS1"].c_str(),
+                    window.text["POSTH1"].c_str(), window.text["LAP1"].c_str(), window.text["SPEED1"].c_str(),
+                    window.text["GEAR1"].c_str());
+        check(window.text["LAP1"] == "1" && window.text["SPEED1"] != "000" && window.text["GEAR1"] != "N" &&
+                  window.value["REVS1"] > 0.0f,
+              "HUD racing: on lap 1, moving, in gear, revs up");
+    }
+
+    // A player's drive, recorded live and replayed in a new session: every
+    // car, the AI's too, ends exactly where it did.
+    const auto drive = [&](game::Replay* record, const game::Replay* play) {
+        auto session = std::make_unique<game::RaceSession>(route, &ground, 1);
+        session->addCar("ai", makeCar(), false);
+        session->addCar("me", makeCar(), true);
+        if (record) session->record(record);
+        if (play) session->play(play);
+        for (int frame = 0; frame < 900; ++frame) {  // 15 s of uneven frames
+            const float seconds = (frame % 3 == 0) ? 0.021f : 0.013f;
+            physics::VehicleControls c;
+            c.throttle = frame < 500 ? 0.8f : 0.2f;
+            c.steering = std::sin(float(frame) * 0.05f) * 0.3f;
+            c.brake = frame > 700 ? 0.6f : 0.0f;
+            if (!play) {
+                if (frame == 400) session->vehicle(1).setGear(3);  // a manual shift between steps
+                if (frame == 600) session->requestRecover();
+            }
+            session->update(seconds, c);
+        }
+        return session;
+    };
+    game::Replay recorded;
+    recorded.race = 42;
+    const auto live = drive(&recorded, nullptr);
+    check(recorded.steps.size() == live->steps() && live->steps() > 700, "every step recorded");
+    const std::string path = "race_test_replay.jrp";
+    check(recorded.save(path), "the replay saves");
+    const auto loaded = game::Replay::load(path);
+    std::remove(path.c_str());
+    check(loaded && loaded->race == 42 && loaded->steps.size() == recorded.steps.size(), "and loads");
+    bool sameSteps = loaded.has_value();
+    for (size_t i = 0; loaded && i < recorded.steps.size(); ++i)
+        sameSteps = sameSteps && loaded->steps[i] == recorded.steps[i];
+    check(sameSteps, "every step comes back the same");
+    const auto again = drive(nullptr, &*loaded);
+    bool identical = again->steps() == live->steps();
+    for (int i = 0; i < 2; ++i) {
+        const core::Mat4 a = live->car(i).vehicle->placement(), b = again->car(i).vehicle->placement();
+        for (int k = 0; k < 16; ++k) identical = identical && a.m[k] == b.m[k];
+        identical = identical && live->car(i).progress.distance() == again->car(i).progress.distance();
+    }
+    std::printf("  replay: player at (%.1f, %.1f) m live, (%.1f, %.1f) m replayed\n",
+                live->car(1).vehicle->placement().m[3] / 100.0f, live->car(1).vehicle->placement().m[11] / 100.0f,
+                again->car(1).vehicle->placement().m[3] / 100.0f, again->car(1).vehicle->placement().m[11] / 100.0f);
+    check(identical, "the replay reproduces the live run exactly, AI included");
+    check(again->replayEnded() && !live->replayEnded(), "the replay knows its input ran out");
+
+    // The arcade races parser.
+    const std::string text =
+        "; header\n[UnlockTracks] 1\n Track a_r1\n BonusTrack b_r2\n[EndUnlock]\n"
+        "[Race] 7\n Type Circuit\n Location Engstrom_r1\n NumLaps 3\n Car Player fto 3\n Car 1 celica_2 1\n"
+        " Time aFTERNOON\n Weather Dry\n Challenge 1.0\n AILevel -20.0\n"
+        " CarColour 0 0 138  0 4 34 0.12  0 2 16 0.08\n CarDecal 1 218 141 0\n CarWheel 16 128 128 128\n"
+        " CarNeon 5 255 255\n[EndRace]\n";
+    const assets::ArcadeRaces races = assets::parseArcadeRaces(text, "test");
+    const assets::ArcadeRace* r = races.find(7);
+    check(r && r->location == "Engstrom_r1" && r->laps == 3 && r->cars.size() == 2, "race fields");
+    check(r && r->player() && r->player()->car == "fto" && r->player()->modLevel == 3, "the player's car");
+    check(r && std::fabs(r->paint.base[2] - 138.0f / 255.0f) < 1e-4f &&
+              std::fabs(r->paint.pearlescentShine - 0.08f) < 1e-6f,
+          "paint");
+    check(races.unlocks.size() == 1 && races.unlocks[0].bonusTracks[0] == "b_r2", "unlocks");
+
+    // Crews: the drivers' names and values, the leader first.
+    const std::vector<assets::Crew> crews = assets::parseCrews(
+        "; CMS Crew def file\n[BeginCrew]    1\n   DriverName  \"T.K.\"   50.0  35.0   ; leader name\n"
+        "   DriverName  \"Spike\"  50.0  30.0\n[EndCrew]\n[BeginCrew] 2\n   DriverName \"Biggi\" 55.0 "
+        "60.0\n[EndCrew]\n");
+    const assets::CrewDriver* leader = assets::crewLeader(crews, 1);
+    check(
+        crews.size() == 2 && leader && leader->name == "T.K." && leader->skill == 50.0f && leader->aggression == 35.0f,
+        "crews: a crew's leader and values");
+    check(assets::crewLeader(crews, 2) && assets::crewLeader(crews, 2)->skill == 55.0f && !assets::crewLeader(crews, 3),
+          "crews: by index");
+
+    // The engine sound (game::EngineSound) on a made-up bank of two bands:
+    // idle (sounds up to 3000 rpm, recorded at 1000) and one more (from
+    // 2000, recorded at 4000); the off/on gains cross over throttle 0.5-0.9.
+    {
+        const auto floats = [](const std::vector<float>& f) {
+            std::vector<uint8_t> b(f.size() * 4);
+            std::memcpy(b.data(), f.data(), b.size());
+            return b;
+        };
+        std::vector<float> rev = {1, 3000, 1000, 2000, 9000, 4000};     // block 0
+        rev.insert(rev.end(), rev.begin(), rev.begin() + 6);            // block 1 (unused by the game)
+        rev.insert(rev.end(), {0, 9000, 1, 5000, 10000, 1});            // block 2
+        std::vector<float> vol = {0, 1, 1, 0, 1,    1,    2500, 3000,   // idle: 1 up to 2500, out by 3000
+                                  0, 1, 1, 0, 2000, 2500, 9000, 9000};  // the band: in over 2000-2500
+        vol.insert(vol.end(), vol.begin(), vol.begin() + 16);
+        vol.insert(vol.end(), {1, 1, 1, 0, 0, 0, 5000, 9000,            // off gain over throttle x 10000
+                               0, 1, 1, 1, 5000, 9000, 10000, 10000});  // on gain
+        const assets::EngineSoundTables tables = assets::parseEngineSoundTables(floats(rev), floats(vol), "test");
+        check(tables.bands == 2 && tables.rev[0][1].recordedRpm == 4000.0f && tables.vol[2][1].at(7000.0f) == 0.5f,
+              "engine sound tables: two bands, curves");
+
+        game::RaceSession session(route, &ground, 1);
+        session.addCar("me", makeCar(), true);
+        session.addCar("ai", makeCar(), false);
+        game::EngineSound mine(tables, *session.car(0).vehicle, true);
+        game::EngineSound theirs(tables, *session.car(1).vehicle, false);
+        physics::VehicleControls go;
+        go.throttle = 1.0f;
+        float lowest = 1.0f;
+        for (int frame = 0; frame < 30; ++frame) {  // the grid, throttle off
+            session.update(1.0f / 60.0f, {});
+            mine.update(*session.car(0).vehicle, 1.0f / 60.0f, true);
+            lowest = std::min(lowest, mine.soundThrottle());
+        }
+        const float rpm = session.car(0).vehicle->rpm();
+        std::printf("  idle: %.0f rpm, pitch %d, idle volume %.2f\n", double(rpm), mine.pitch(0),
+                    double(mine.idleVolume()));
+        check(std::abs(mine.pitch(0) - int(rpm * 48.0f)) <= 1 && lowest >= 0.4f - 1e-6f && mine.idleVolume() > 0.0f,
+              "engine sound: pitch on the recorded rpm, the blend never below 0.4");
+        // Throttle on: the blend rises with a lag (4 per second), not at once.
+        session.update(1.0f / 60.0f, go);
+        mine.update(*session.car(0).vehicle, 1.0f / 60.0f, false);
+        const float afterOne = mine.soundThrottle();
+        for (int frame = 0; frame < 60; ++frame) {
+            session.update(1.0f / 60.0f, go);
+            mine.update(*session.car(0).vehicle, 1.0f / 60.0f, false);
+            theirs.update(*session.car(1).vehicle, 1.0f / 60.0f, false);
+        }
+        std::printf("  throttle on: blend %.2f after a frame, %.2f after a second\n", double(afterOne),
+                    double(mine.soundThrottle()));
+        check(afterOne < 0.5f && mine.soundThrottle() > 0.95f, "engine sound: the blend rises with a lag");
+        check(theirs.onVolume(1) == 0.0f || theirs.offVolume(1) == 0.0f,
+              "engine sound: other cars switch on/off outright");
+
+        // The other car sounds: road noise with speed, a gear clunk for the
+        // player's car only, the whine once the rear wheels pass 40 rad/s.
+        game::RaceSession race2(route, &ground, 1);
+        race2.addCar("me", makeCar(), true);
+        race2.addCar("ai", makeCar(), false);
+        game::EngineSound e0(tables, *race2.car(0).vehicle, true), e1(tables, *race2.car(1).vehicle, false);
+        game::CarSounds s0(*race2.car(0).vehicle, true, {}, 0.0f), s1(*race2.car(1).vehicle, false, {}, 0.0f);
+        bool clunk = false, aiClunk = false;
+        float road = 0, whine = 0;
+        for (int frame = 0; frame < 900; ++frame) {  // the countdown, then 9 s flat out
+            race2.update(1.0f / 60.0f, frame < 360 ? physics::VehicleControls{} : go);
+            e0.update(*race2.car(0).vehicle, 1.0f / 60.0f, frame < 360);
+            e1.update(*race2.car(1).vehicle, 1.0f / 60.0f, frame < 360);
+            s0.update(*race2.car(0).vehicle, e0, 1.0f / 60.0f);
+            s1.update(*race2.car(1).vehicle, e1, 1.0f / 60.0f);
+            clunk = clunk || s0.gearUp;
+            aiClunk = aiClunk || s1.gearUp;
+            road = s0.roadVolume;
+            whine = std::max(whine, s0.transmissionOn + s0.transmissionOff);
+        }
+        std::printf("  car sounds: road %.2f at %.0f km/h, whine up to %.3f\n", double(road),
+                    double(race2.car(0).vehicle->forwardSpeed() * 3.6f), double(whine));
+        check(clunk && !aiClunk && road > 0.3f && whine > 0.0f && s1.transmissionOn == 0.0f,
+              "car sounds: gear clunks and whine for the player's car, road noise with speed");
+    }
+
+    // Lap records: the game's file (an 8-byte header, then 40 bytes a route:
+    // the holder's name in UTF-16 in 32, the time, 4 more) and its route order.
+    {
+        std::vector<uint8_t> file(8 + 2 * 40, 0);
+        const float none = 300.0f, set = 46.26f;
+        file[8] = '-';  // UTF-16 "-"
+        std::memcpy(&file[8 + 32], &none, 4);
+        for (int k = 0; k < 6; ++k) file[48 + 2 * size_t(k)] = uint8_t("Player"[k]);  // UTF-16
+        std::memcpy(&file[48 + 32], &set, 4);
+        const std::vector<assets::LapRecord> records = assets::parseHighScores(file);
+        check(records.size() == 2 && !records[0].set() && records[0].holder == "-" && records[1].set() &&
+                  records[1].holder == "Player" && std::fabs(records[1].time - 46.26f) < 1e-4f,
+              "lap records: holder and time per route, 300 for none");
+        // The route order (config/record-routes.txt): "<slot> <world>" lines.
+        const std::vector<std::string> routes =
+            assets::parseRouteList("# a comment\n1   Area_R1\n\n3 Area_R3   # and another\n");
+        check(routes.size() == 4 && routes[0].empty() && routes[1] == "Area_R1" && routes[2].empty() &&
+                  routes[3] == "Area_R3",
+              "lap records: the route order's config file");
+    }
+
+    // The garage's HUD colours: [DialColour] panel R G B, text R G B.
+    {
+        const std::string dials =
+            ";; Dial Colours\n[DialColour] 38 39 194          182 182 253\n"
+            "[DialColour]  255  255  255       0     0     0\n";
+        const assets::CarDefs defs = assets::parseCarDefs(std::vector<uint8_t>(dials.begin(), dials.end()));
+        check(defs.dialColours.size() == 2 && std::fabs(defs.dialColours[0].panel[2] - 194.0f / 255.0f) < 1e-5f &&
+                  std::fabs(defs.dialColours[0].text[0] - 182.0f / 255.0f) < 1e-5f &&
+                  defs.dialColours[1].panel[0] == 1.0f && defs.dialColours[1].text[1] == 0.0f,
+              "car defs: dial colours");
+    }
+
+    // The track intro (.cam): one shot of two keys, a 0.5 s delay, 2 s
+    // from key 0 to key 1, then 1 s on key 1; a second shot of one key.
+    {
+        std::vector<uint8_t> cam;
+        const auto u32 = [&](uint32_t v) {
+            for (int i = 0; i < 4; ++i) cam.push_back(uint8_t(v >> (8 * i)));
+        };
+        const auto f32 = [&](float f) {
+            uint32_t v;
+            std::memcpy(&v, &f, 4);
+            u32(v);
+        };
+        const auto key = [&](float time, float fov, float x) {
+            f32(time);
+            f32(fov);
+            u32(0xcccccccc);
+            f32(x), f32(100), f32(0);
+            f32(1), f32(0), f32(0), f32(0);  // w, x, y, z: looking along +z
+            u32(0xcccccccc);
+            f32(0), f32(0), u32(0);
+        };
+        u32(2);
+        f32(0.5f), u32(2), key(2.0f, 1.0f, 0.0f), key(1.0f, 0.5f, 1000.0f);
+        f32(0.0f), u32(1), key(0.5f, 1.0f, 5000.0f);
+        const assets::IntroCamera parsed = assets::parseIntroCamera(cam, "test.cam");
+        check(parsed.shots.size() == 2 && parsed.shots[0].keys.size() == 2 && parsed.shots[0].delay == 0.5f &&
+                  parsed.shots[0].keys[1].position[0] == 1000.0f,
+              "intro: .cam read");
+        game::TrackIntro intro(parsed);
+        const float dt = 1.0f / 60.0f;
+        float elapsed = 0;
+        bool midway = false, cut = false;
+        while (intro.update(dt) && elapsed < 60.0f) {
+            elapsed += dt;
+            if (std::fabs(elapsed - 1.5f) < dt / 2) {
+                // The 0.5 s delay, then half the move: the doubled end keys
+                // make the curve's middle the keys' middle.
+                midway = std::fabs(intro.position().x - 500.0f) < 30.0f && std::fabs(intro.fovScale() - 0.75f) < 0.02f;
+            }
+            if (intro.transition() > 0.9f) cut = true;
+        }
+        std::printf("  intro ran %.2f s\n", elapsed);
+        check(midway, "intro: half way between the keys after the delay and half the move");
+        check(cut, "intro: a transition at the cut");
+        check(std::fabs(elapsed - 4.0f) < 0.1f, "intro: lasts the delay, the move, the hold and the second shot");
+        check(intro.done(), "intro: done");
+    }
+
+    // The driving aids' bends on the oval: two 180-degree right turns of
+    // 125 m (over 2.25 rad: type 3, red), and the warning 2.5 s ahead.
+    {
+        const game::ProgressLine fast(route.splines.at("FAST"), -1);
+        const std::vector<game::Bend> bends = game::findBends(fast);
+        check(bends.size() == 2 && bends[0].type == 3 && bends[1].type == 3 && bends[0].start < bends[0].mid,
+              "aids: the oval's two bends, red right turns");
+        if (!bends.empty()) {
+            const game::Bend& b = bends[0];
+            game::CornerWarning near, far;
+            near.update(bends, fast, b.start - 2, b.distance - 4000.0f, 20.0f);  // 2 s away at 20 m/s
+            far.update(bends, fast, b.start - 2, b.distance - 6000.0f, 20.0f);   // 3 s away
+            game::CornerWarning inside;
+            inside.update(bends, fast, b.start + 1, b.distance + 500.0f, 20.0f);
+            check(near.type() == 3 && far.type() == 0 && inside.type() == 3,
+                  "aids: the arrow from 2.5 s before the bend to its middle");
+        }
+    }
+
+    // Off-road drag: the same car coasting on flat tarmac and on flat sand
+    // (game::OffroadDrag): the sand slows it much more.
+    {
+        const auto coast = [&](int surfaceType) {
+            assets::TrackCollision c;
+            c.surfaces.resize(1);
+            c.surfaces[0].type = uint32_t(surfaceType);
+            c.vertices = {{-200000, 0, -200000}, {200000, 0, -200000}, {200000, 0, 200000}, {-200000, 0, 200000}};
+            assets::CollisionTriangle a, b;
+            a.vertices = {0, 2, 1};
+            b.vertices = {0, 3, 2};
+            a.normal = b.normal = {0, 1, 0};
+            c.triangles = {a, b};
+            const physics::CollisionMesh flat(c, 20000.0f);
+            physics::Vehicle car(makeCar());
+            car.place({0, 2, 0}, 0.0f);
+            car.setGear(2);  // first
+            game::OffroadDrag drag;
+            physics::VehicleControls go;
+            go.throttle = 1.0f;
+            const float dt = 1.0f / 60.0f;
+            for (int i = 0; i < 240; ++i) car.step(dt, go, &flat, {});  // up to speed on any ground
+            const float before = car.forwardSpeed();
+            physics::VehicleControls coastControls;
+            for (int i = 0; i < 120; ++i) {
+                drag.apply(car, dt, false);
+                car.step(dt, coastControls, &flat, {});
+            }
+            std::printf("  surface %d: %.1f -> %.1f m/s, drag factor %.1f\n", surfaceType, before, car.forwardSpeed(),
+                        drag.level());
+            return before - car.forwardSpeed();
+        };
+        const float tarmac = coast(0), sand = coast(1);
+        check(sand > tarmac + 3.0f, "off-road: sand slows a coasting car much more than tarmac");
+    }
+
+    // The weather of a wet race (game::Weather).
+    {
+        game::Weather always;
+        for (int i = 0; i < 600; ++i) always.update(0.1f);
+        check(always.raining() && always.rain() == 1.0f && always.wetness() == 1.0f,
+              "weather: without the keys it rains throughout on a wet road");
+
+        const assets::AtmosphereFile atm(
+            "[BeginAtmosphere]\nWet\nMinRoadWetness 0.0\nMaxRoadWetness 1.0\nRoadWetnessTime 60\n"
+            "MinRainOnTime 5\nMaxRainOnTime 10\nMinRainOffTime 5\nMaxRainOffTime 10\n[EndAtmosphere]\n");
+        game::Weather w(&atm, 7);
+        float clock = 0, lastWetness = 0;
+        bool firstBurstEnds = false, wetterOnly = true, intensityOk = true;
+        while (clock < 120.0f) {
+            w.update(0.1f);
+            clock += 0.1f;
+            if (std::fabs(clock - 9.95f) < 0.06f && !w.raining()) firstBurstEnds = false;
+            if (std::fabs(clock - 10.05f) < 0.06f) firstBurstEnds = !w.raining();
+            if (w.wetness() < lastWetness) wetterOnly = false;
+            if (w.rain() < 0.0f || w.rain() > 1.0f) intensityOk = false;
+            lastWetness = w.wetness();
+        }
+        check(firstBurstEnds, "weather: the first burst lasts MaxRainOnTime");
+        check(wetterOnly && intensityOk && lastWetness > 0.3f && lastWetness <= 1.0f,
+              "weather: the road gets wetter while it rains, never drier");
+    }
+
+    // Performance parts: a catalogue, the arcade choice, and what they do.
+    {
+        assets::PartCatalogue catalogue;
+        const std::string turbos =
+            "[BeginMod] TURBO\n LEVEL Street\n PHYSICS 0.25 0 0 0\n DATAVAL 1.25\n[EndMod]\n"
+            "[BeginMod] TURBO\n LEVEL Competition\n DATAVAL 1.35\n[EndMod]\n"
+            "[BeginMod] TURBO\n LEVEL Prototype\n DATAVAL 1.4\n[EndMod]\n";
+        const std::string others =
+            "[BeginMod] NITRO\n LEVEL COMPETITION\n DATAVAL 1.45\n[EndMod]\n"
+            "[BeginMod] EXHAUST\n LEVEL Competition\n DATAVAL 1.2\n[EndMod]\n"
+            "[BeginMod] INDUCTION\n LEVEL COMPETITION\n DATAVAL 1.1\n[EndMod]\n"
+            "[BeginMod] BRAKE\n LEVEL Competition\n DATAVAL 1.5\n[EndMod]\n"
+            "[BeginMod] TYRE\n LEVEL Competition\n DATAVAL 1.2\n[EndMod]\n"
+            "[BeginMod] SUSPENSION\n LEVEL COMPETITION\n DATAVAL 2.0\n[EndMod]\n";
+        assets::addParts(catalogue, turbos, "turbos.txt");
+        assets::addParts(catalogue, others, "others.txt");
+        check(catalogue.of(assets::PartCategory::Turbo).size() == 3 &&
+                  catalogue.of(assets::PartCategory::Turbo)[0].level == 0 &&
+                  catalogue.of(assets::PartCategory::Turbo)[2].level == 3 &&
+                  std::fabs(catalogue.of(assets::PartCategory::Turbo)[0].rating[0] - 0.25f) < 1e-6f,
+              "parts: read");
+        {
+            assets::PartCatalogue modded = catalogue;
+            assets::addParts(modded, "[BeginMod] TURBO\n LEVEL Prototype\n DATAVAL 1.6\n[EndMod]\n", "x.txt", "mymod");
+            const auto& turbos2 = modded.of(assets::PartCategory::Turbo);
+            check(turbos2.size() == 4 && turbos2[0].source == "base" && turbos2[3].source == "mymod" &&
+                      turbos2[3].value == 1.6f,
+                  "parts: a mod's added after the game's, keeping their numbers");
+        }
+
+        std::minstd_rand random(7);
+        int horn = 1;
+        const game::FittedParts level2 = game::arcadeParts(catalogue, 2, random, horn);
+        const game::FittedParts best = game::arcadeParts(catalogue, 4, random, horn);
+        const game::FittedParts stock = game::arcadeParts(catalogue, 0, random, horn);
+        check(level2[assets::PartCategory::Turbo] == 1 && best[assets::PartCategory::Turbo] == 2 &&
+                  stock[assets::PartCategory::Turbo] == -1 && level2.horn == 1 && best.horn == 2 &&
+                  level2.nitroTank == 15.0f && stock.nitroTank == 0.0f,
+              "parts: arcade mod levels (2: Competition, 4: the best, 0: stock), horns in turn");
+
+        assets::CarDynamics car = makeCar();
+        const assets::CarDynamics before = car;
+        physics::VehicleUpgrades up;
+        game::applyParts(level2, catalogue, false, car, up);
+        const assets::DynamicsContact* tyre = nullptr;
+        const assets::DynamicsContact* tyreBefore = nullptr;
+        for (size_t i = 0; i < car.contacts.size(); ++i) {
+            if (car.contacts[i].kind == assets::DynamicsContact::Kind::Tyre) {
+                tyre = &car.contacts[i];
+                tyreBefore = &before.contacts[i];
+                break;
+            }
+        }
+        check(
+            std::fabs(up.turbo - 1.35f) < 1e-6f && std::fabs(up.nitroTorque - 1.65f) < 1e-6f && up.nitroAmount == 15.0f,
+            "parts: turbo is the part's value, nitro its value + 0.2, a full tank");
+        check(std::fabs(car.maxTorque - before.maxTorque * 1.2f * 1.1f) < 1e-3f &&
+                  std::fabs(car.wheels[0].brakeMu - before.wheels[0].brakeMu * 1.5f) < 1e-4f && tyre &&
+                  std::fabs(tyre->stiffness - tyreBefore->stiffness * 2.0f) < 1e-2f &&
+                  std::fabs(tyre->lateralMu - tyreBefore->lateralMu * 1.2f) < 1e-5f &&
+                  tyre->longitudinalMu == tyreBefore->longitudinalMu,
+              "parts: torque x exhaust x induction, brakes, springs and lateral grip");
+        physics::VehicleUpgrades stockUp;
+        assets::CarDynamics stockCar = makeCar();
+        game::applyParts(stock, catalogue, true, stockCar, stockUp);
+        check(std::fabs(stockUp.turbo - 1.01f) < 1e-6f && stockUp.nitroAmount == 0.0f &&
+                  stockCar.maxTorque == before.maxTorque,
+              "parts: a stock STOCKTURBO car: turbo 1.01, no nitro, its own torque");
+    }
+
+    // Tunnels and reverb zones (game::TrackZones): Downtown's tunnel01 box,
+    // placed turned a quarter about y and lifted; a reverb sphere.
+    {
+        assets::DlhMarker box;
+        box.kind = assets::DlhMarker::Box;
+        const float lo[3] = {-2634.5f, 0.0f, -13778.3f}, hi[3] = {2634.5f, 4554.0f, 13778.3f};
+        std::memcpy(box.min, lo, sizeof lo);
+        std::memcpy(box.max, hi, sizeof hi);
+        core::Mat4 place = core::Mat4::rotationY(1.5707963f);
+        place.m[3] = 24895.2f, place.m[7] = -2855.2f, place.m[11] = -28092.2f;
+        assets::DlhMarker ball;
+        ball.kind = assets::DlhMarker::Sphere;
+        ball.centre[0] = 100.0f;
+        ball.radius = 500.0f;
+        game::TrackZones zones;
+        zones.add("TUNNEL01", box, place);
+        zones.add("reverb01", ball, core::Mat4::translation({0, 0, 50000}));
+        zones.add("crowd01", box, core::Mat4::identity());
+        check(zones.size() == 2, "zones: tunnel* and reverb* markers only, any case");
+        using Kind = game::TrackZones::Kind;
+        // Turned a quarter, the box's long side (local z) runs along world x.
+        check(zones.inside(Kind::Tunnel, {24895.2f + 13000.0f, -2855.2f + 100.0f, -28092.2f + 2000.0f}),
+              "zones: inside a turned tunnel box, along its length");
+        check(!zones.inside(Kind::Tunnel, {24895.2f + 2000.0f, -2855.2f + 100.0f, -28092.2f + 13000.0f}),
+              "zones: outside it across its width");
+        check(!zones.inside(Kind::Tunnel, {24895.2f, -2855.2f - 1.0f, -28092.2f}), "zones: below its floor");
+        check(zones.inside(Kind::Reverb, {550.0f, 0, 50000}) && !zones.inside(Kind::Reverb, {650.0f, 0, 50000}),
+              "zones: a reverb sphere round its placed centre");
+        check(!zones.inside(Kind::Tunnel, {100.0f, 0, 50000}), "zones: kinds kept apart");
+    }
+
+    // The chase camera under nitro (game::ChaseCamera): the zoom, the shake
+    // and the blur amounts.
+    {
+        game::ChaseCamera cam;
+        game::ChaseCamera::Inputs in;
+        in.forwardSpeed = 58.0f;  // 210 km/h
+        const core::Mat4 car = core::Mat4::identity();
+        for (int i = 0; i < 600; ++i) cam.update(car, 58.0f, 1.0f / 60.0f, in, nullptr);
+        const float cruise = cam.lensScale();
+        check(std::fabs(cruise - 1.5f) < 0.01f && cam.blurCentre() == 0.0f && cam.blurEdge() > 0.7f,
+              "camera at 210 km/h: zoom 1.5, the edges blurred, the centre not");
+        in.nitro = true;
+        float pitchMin = 1.0f, pitchMax = -1.0f;
+        for (int i = 0; i < 600; ++i) {
+            cam.update(car, 58.0f, 1.0f / 60.0f, in, nullptr);
+            const core::Mat4 v = cam.viewMatrix();
+            const float look = v.m[9];  // the view's forward y: the pitch's sine (in the view's z row)
+            pitchMin = std::min(pitchMin, look);
+            pitchMax = std::max(pitchMax, look);
+        }
+        std::printf("  nitro: zoom %.3f, blur %.2f / %.2f, pitch swing %.4f\n", double(cam.lensScale()),
+                    double(cam.blurEdge()), double(cam.blurCentre()), double(pitchMax - pitchMin));
+        check(std::fabs(cam.lensScale() - 1.8f) < 0.01f && cam.blurCentre() > 0.45f,
+              "camera with nitro: zoom 1.8, the centre blurred too");
+        check(pitchMax - pitchMin > 0.005f && pitchMax - pitchMin < 0.15f, "camera with nitro: it shakes, a little");
+        game::ChaseCamera wide;
+        wide.setWidescreen(true);
+        for (int i = 0; i < 600; ++i) wide.update(car, 58.0f, 1.0f / 60.0f, in, nullptr);
+        check(wide.lensScale() > 1.2f && wide.lensScale() < 1.45f, "camera with nitro, widescreen: a smaller zoom");
+    }
+
+    // The damage (game::CarDamage): a box of a car, 4.4 m long, a bumper at
+    // each end and a bonnet; knocks on the front bumper's middle.
+    {
+        game::DamageShape shape;
+        shape.front = shape.rear = shape.bonnet = true;
+        const auto grid = [](int part, float x0, float x1, float y0, float y1, float z0, float z1) {
+            game::DamageShape::Mesh m;
+            m.part = part;
+            for (int a = 0; a <= 10; ++a) {
+                for (int b = 0; b <= 10; ++b) {
+                    for (int c = 0; c <= 4; ++c) {
+                        m.points.push_back({x0 + (x1 - x0) * float(a) / 10.0f, y0 + (y1 - y0) * float(b) / 10.0f,
+                                            z0 + (z1 - z0) * float(c) / 4.0f});
+                    }
+                }
+            }
+            return m;
+        };
+        shape.meshes.push_back(grid(game::DamageShape::Other, -85, 85, -30, 100, -220, 220));
+        shape.meshes.push_back(grid(game::DamageShape::FrontBumper, -85, 85, -20, 40, 195, 220));
+        shape.meshes.push_back(grid(game::DamageShape::RearBumper, -85, 85, -20, 40, -220, -195));
+        shape.meshes.push_back(grid(game::DamageShape::Bonnet, -70, 70, 40, 60, 60, 190));
+        const auto knocks = [&](game::CarDamage& d, float impulse, int count) {
+            game::CarDamage::Knock k;
+            k.impulse = impulse;
+            k.point = {0, 10, 210};
+            k.normal = {0, 0, -1};
+            for (int i = 0; i < count; ++i) d.knock(k, false, nullptr);
+        };
+        const auto front = [](const game::CarDamage& d) { return d.part(game::DamageShape::FrontBumper); };
+
+        game::CarDamage light;
+        light.setShape(shape);
+        knocks(light, 400.0f, 20);
+        check(front(light) == 0.0f, "damage: knocks of 400 or less dent nothing");
+
+        game::CarDamage big;
+        big.setShape(shape);
+        knocks(big, 40000.0f, 1);
+        std::printf("  damage: one knock of 40000: F %.2f\n", double(front(big)));
+        check(front(big) > 0.05f && front(big) < 0.99f, "damage: one big knock does not crush the bumper");
+
+        game::CarDamage medium;
+        medium.setShape(shape);
+        float steering = 0, nitro = 15, turbo = 1.3f;
+        int hits = 0;
+        while (!medium.nitroLeaking() && hits < 100) {
+            knocks(medium, 2000.0f, 1);
+            ++hits;
+            medium.update(steering, nitro, turbo, true, true, true);
+        }
+        std::printf("  damage: %d knocks of 2000 to F %.2f, R %.2f, B %.2f\n", hits, double(front(medium)),
+                    double(medium.part(game::DamageShape::RearBumper)), double(medium.part(game::DamageShape::Bonnet)));
+        check(medium.nitroLeaking() && hits > 3 && hits < 60, "damage: a run of knocks on the front starts the leak");
+        check(medium.headlightsBroken(), "damage: ... and the headlights are broken by then");
+        check(!medium.steeringDamaged() && !medium.turboBlown(),
+              "damage: the front alone bends no steering, blows no turbo");
+        medium.update(steering, nitro, turbo, true, true, true);
+        check(std::fabs(nitro - 15.0f * 0.995f) < 1e-3f, "damage: the tank leaks 0.5 % a frame");
+        float aiNitro = 15;
+        medium.update(steering, aiNitro, turbo, true, true, false);
+        check(aiNitro == 15.0f, "damage: ... the local player's only");
+    }
+
+    std::printf("%s (%d failure(s))\n", failures ? "FAILED" : "passed", failures);
+    return failures ? EXIT_FAILURE : EXIT_SUCCESS;
+}

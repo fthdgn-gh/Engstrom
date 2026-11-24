@@ -1,0 +1,139 @@
+# Building
+
+The port builds with CMake and Ninja. zlib and SDL3 are downloaded and built
+by CMake when they are not installed, so a compiler, CMake and Ninja are all
+you need.
+
+## Requirements
+
+| | Windows | Linux | macOS |
+|---|---|---|---|
+| Compiler | Visual Studio 2022 Build Tools (Desktop C++) | GCC 9+ or Clang 10+ | Xcode command-line tools |
+| CMake | 3.24+ | 3.24+ | 3.24+ |
+| Ninja | yes | yes | yes |
+
+On Windows, run the commands from a "Developer PowerShell for VS 2022" (or
+after `Launch-VsDevShell.ps1`), so the compiler is on `PATH`.
+
+## Build
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build
+```
+
+Options (see [architecture.md](architecture.md)):
+
+| Option | Values | Default |
+|---|---|---|
+| `ENGSTROM_PLATFORM` | `sdl3` | `sdl3` |
+| `ENGSTROM_GFX` | `sdl_gpu` | `sdl_gpu` |
+
+## Run
+
+The tools take the folder of your Juiced installation (the one that
+contains `Juiced.exe` and the `.dat` files). The viewer takes it once with
+`--game DIR` and remembers it (in the user's settings folder,
+`game-folder.txt`); the check tools take it as their first argument.
+
+The viewer has a mode for each job; `viewer help` lists them and
+`viewer help <mode>` a mode's options, in groups (Game, Scene, Display,
+Camera, Capture, Driving and races, Replay).
+
+```sh
+# Show a car. Left-drag orbits, right-drag pans, wheel zooms, Left/Right
+# switches car, P cycles paints, R resets the camera, Esc quits.
+build/src/apps/viewer/viewer car 350z --game <game-folder>
+
+# Render one frame to a PNG and exit (for checking changes without a window).
+build/src/apps/viewer/viewer car 350z --screenshot 350z.png --yaw 35 --pitch 15 --paint 5
+
+# Debug views: normals, uv, colour, shadow (the shadow map as sampled), uv2 (its UVs)
+build/src/apps/viewer/viewer car 350z --debug normals
+
+# Show a track route (Left/Right switch routes); --zoom moves the camera closer.
+build/src/apps/viewer/viewer track "Downtown Angel City" --route 0
+build/src/apps/viewer/viewer track "Campbell Hills" --pitch 20 --zoom 0.25 --screenshot ch.png
+# A car on the track's pole position, reflecting the track:
+build/src/apps/viewer/viewer track "Downtown Angel City" --car 350z --time eve
+# Time of day and weather: --time morn|noon|eve|night, --weather Clear|Wet (config/weather.txt)
+build/src/apps/viewer/viewer track "Downtown Angel City" --time eve --weather Wet
+# A UI window of ui.dat over a car, or over a track with --track:
+build/src/apps/viewer/viewer ui hud_race --track "Campbell Hills"
+
+# Races show the game's HUD (H hides it; --debug-hud the viewer's own).
+# The camera is the game's chase camera (Insert: nearer / farther, Space: look back,
+# Numpad 1 / 3: pan); C switches to an orbiting one (drag, wheel) and back.
+# --steering-sensitivity 0..1: the options screen's stick sensitivity (default 0.5; lower = softer near centre).
+# Drive a car with the game's controls (keyboard, gamepad, wheel); the game's handling on the track's collision.
+build/src/apps/viewer/viewer drive 350z "Downtown Angel City"
+# An arcade race from arcaderaces.txt (1-75): its track, conditions, your car and five opponents.
+build/src/apps/viewer/viewer race 1
+# Enter (or the camera button) skips the track intro; --skip-intro starts on the grid.
+# Capture while running: F12 saves the frame on screen to out/captures/.
+# --record saves frames as you play (default 2 a second; 30 for video, about
+# 1.8 MB a frame at 720p), each listed in frames.csv with the time, the car's
+# position and speed, and the camera. On exit it prints the ffmpeg command
+# that turns the frames into a video.
+build/src/apps/viewer/viewer race 75 --record out/race75
+build/src/apps/viewer/viewer race 75 --record out/race75-video --record-fps 30
+# Back to a captured spot: a frames.csv line's position and camera (yaw, pitch in degrees).
+build/src/apps/viewer/viewer track "Downtown Angel City" --route 2 --time morn \
+    --at -31289,-230,-53301 --yaw -6.5 --pitch 15 --distance 741 --screenshot spot.png
+# Record a race and run it again (see tests/replays/README.md): --record-input saves your
+# input, replay plays it back (and quits at its end), replaycheck compares with a baseline.
+build/src/apps/viewer/viewer race 75 --record-input out/my75.jrp
+build/src/apps/viewer/viewer replay out/my75.jrp
+# Only part of it: --from simulates up to that time without drawing, --to (or
+# --duration) quits there. Times count from the start of the replay, countdown
+# included, as replaycheck's checkpoints and frames.csv's simulated_s do.
+build/src/apps/viewer/viewer replay tests/replays/race45.jrp --from 115 --duration 8 --record out/race45-wall --record-fps 30
+build/src/apps/replaycheck/replaycheck <game-folder> tests/replays [--update]
+# Run every arcade race without graphics, all cars on the stand-in AI (a check that races finish).
+# --trace <car> prints one car's state every half second.
+build/src/apps/racecheck/racecheck <game-folder> [--trace <car>] [race numbers...]
+
+# See what the action layer reads from your keyboard, gamepads and wheels
+# (--player 2: the second gamepad; --controls: your bindings; --rumble: test motors;
+#  --ffb: force-feedback test pattern on a wheel).
+build/src/apps/inputcheck/inputcheck <game-folder> DRIVER1
+build/src/apps/inputcheck/inputcheck <game-folder> DRIVER1 --controls my-controls.txt --rumble
+
+# Unit tests (no game files needed).
+ctest --test-dir build
+
+# Parse every texture, mesh, model, material and track file and report failures.
+build/src/apps/assetcheck/assetcheck <game-folder> FileNames.list
+```
+
+`assetcheck` should report (with the community name list):
+
+```
+.boh                      428 ok     0 failed
+.cld                      108 ok     0 failed
+.d8g                      337 ok     0 failed
+.d8m                     8157 ok     6 failed   (known: docs/formats/d8m-mesh.md)
+.d8m (track materials)    108 ok     0 failed
+.d8w                      108 ok     0 failed
+.dds                       21 ok     0 failed
+.ddt                     4120 ok     7 failed   (PS2 leftovers and a test file)
+.dlh                      130 ok     0 failed
+.dlh (undecoded blocks)      2 ok     0 failed   (docs/formats/track.md)
+.pmd                    10034 ok     0 failed
+.tdf                        9 ok     0 failed
+dynamic_*.txt              73 ok     0 failed
+```
+
+## Shaders
+
+The SDL GPU backend's shaders are written in HLSL
+(`src/gfx/sdl_gpu/shaders/*.hlsl`) and committed in compiled form
+(`compiled_shaders.inc`), so building needs no shader tools. After editing a
+`.hlsl` file, regenerate it with `dxc` from the Vulkan SDK:
+
+```sh
+python -I tools/compile_shaders.py
+```
+
+It produces SPIR-V (Vulkan: Linux, Windows) and DXIL (Direct3D 12: Windows).
+**Open:** Metal shaders for macOS, which need SDL_shadercross.

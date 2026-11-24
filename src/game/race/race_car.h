@@ -1,0 +1,67 @@
+#pragma once
+
+// Loads what a race needs from a car: its physics description
+// (scripts.dat dynamic_<car>.txt) with its performance parts applied, and
+// the collision meshes that names (cars/<car>.dat). No graphics.
+
+#include "assets/car/car_defs.h"
+#include "assets/car/car_dynamics.h"
+#include "assets/car/performance_parts.h"
+#include "assets/frontend/arcade_races.h"
+#include "assets/frontend/crews.h"
+#include "game/race/car_damage.h"
+#include "game/race/fitted_parts.h"
+#include "physics/vehicle.h"
+
+#include <string>
+
+namespace game {
+
+struct RaceCar {
+    assets::CarDynamics dynamics;   // with the parts applied
+    physics::VehicleShapes shapes;  // empty meshes if the archive lacks them
+    physics::VehicleUpgrades upgrades;
+    DamageShape damage;  // what its deformer registers (RaceSession::setDamageShape)
+};
+
+// What fitting parts needs: the parts and the car definitions (STOCKTURBO).
+struct PartsData {
+    assets::PartCatalogue catalogue;
+    assets::CarDefs carDefs;
+};
+// From the install's scripts.dat (empty lists for missing files), then the
+// parts the enabled mods add (files in their parts/ folder, the game's
+// format), after the game's so its part numbers stay. A mod file that
+// cannot be read is logged and skipped.
+PartsData loadPartsData(const std::string& installDir);
+
+// Throws std::runtime_error when the dynamics file is missing. With `data`,
+// `parts` are applied (game::applyParts); without, the car is stock.
+RaceCar loadRaceCar(const std::string& installDir, const std::string& car, const FittedParts& parts = {},
+                    const PartsData* data = nullptr);
+
+// The cars of an arcade race in grid order (the first GRIDPOINT first): every
+// Car line in file order, as the game does. The player's line is
+// first in all 75 races, so the player starts on the first grid point. The
+// viewer and replaycheck both use this, so replays meet the same grid.
+// Each opponent is its crew's leader (arcade driver n = crew n), with that
+// driver's base skill (cmscrews.txt; docs/formats/opponents.md).
+struct RaceEntry {
+    std::string car;
+    bool player = false;
+    int driver = 0;          // the arcade file's driver: 0 the player, 1..8 a crew
+    float skill = 1.0f;      // the AI's base skill, 0..1 (1: the player's own car)
+    FittedParts parts;       // its performance parts and horn
+    std::string driverName;  // the crew's driver (its leader), "" for the player
+};
+// With `catalogue`, every car gets parts by its mod level (game::arcadeParts),
+// drawn in grid order from a generator seeded with the race's number (the
+// game uses rand(), so its draws differ from race to race); the horns go
+// round 1..6 from 1. Without, every car is stock.
+std::vector<RaceEntry> arcadeEntries(const assets::ArcadeRace& race, const std::vector<assets::Crew>& crews,
+                                     const assets::PartCatalogue* catalogue = nullptr);
+
+// The crews from the install's scripts.dat (empty if the file is missing).
+std::vector<assets::Crew> loadCrews(const std::string& installDir);
+
+} // namespace game

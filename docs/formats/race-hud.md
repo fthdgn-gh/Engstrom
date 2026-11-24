@@ -1,0 +1,286 @@
+# The race HUD
+
+How the game (Patch #1) fills its in-race HUD windows, and what the port
+(`game::RaceHud`) does of it. The windows themselves (`.ui` files, fonts,
+drawing) are in [ui-windows.md](ui-windows.md); the map in its "The race
+map" section.
+
+## Who fills it
+
+The game's race HUD opens the windows for the race and one
+handler object serves hud_race, hud_sprint, hud_solo,
+hud_split and hud_cruise. When a window opens it finds the elements by
+name and sets their colours, units and what starts hidden; every frame it
+fills in the values; it also handles the window closing.
+
+Elements are found by `Sprintf("NAME%d", player + 1)` and a case-insensitive
+compare with the element's name; an element a window lacks is skipped.
+
+Which window: one player, circuit and point-to-point races hud_race,
+sprints hud_sprint, challenges hud_solo (with hud_challenge_results),
+cruise the cruise windows; two players hud_split. Race types (race settings
++4; names partly guessed): 0 timed lap, 1 perfect lap, 2 speed, 3 show off,
+4 cruise, 5 circuit, 6 sprint, 7 point-to-point.
+
+## The values
+
+Race progress is the car's progress object
+([game-modes.md](game-modes.md#race-progress)).
+
+| Element | Shows | Port |
+|---|---|---|
+| POS1 | place `"%d"`; `"-"` until the car first crosses the start (no lap counted yet) | yes |
+| POSTH1 | english.txt 37–40 "st", "nd", "rd", "th" for 1st–3rd and 4th–6th; empty past 6th | yes |
+| POSNUM1 | `"/%d"` cars in the race | yes |
+| LAP1 | `"%d"` of min(lap being driven, race laps); `"-"` before the first crossing | yes |
+| LAPNUM1 | `"/%d"` race laps | yes |
+| TIME1 | this **lap's** time (not the race's) | yes |
+| BEST | best lap, 00:00:00 until one is done | yes |
+| LR_TIME1 | the route's lap record (below); 300 s (none) prints `--:--:--` | yes |
+| WR_TIME1 | world record: hidden without online stats | hidden |
+| SPEED1 | `"%03d"` of the forward speed, ×2.235 mph or ×3.6 km/h by an option | yes |
+| MPH1 | english.txt 1494 "MPH" or 1495 "KPH" | yes |
+| GEAR1 | the gear: "R", "N", "1".."6" | yes |
+| GEARLIGHT1 | hidden every frame | yes |
+| REVS1 | dial at rpm / PowerRangeMax, up to 1.2; past 97.5% of the torque curve's last rpm it flickers 1.1 / 1.15 each frame | yes |
+| TURBO1 | hidden without a turbo; 0 in neutral; else a ramp over the first tenth of the power band (its second factor not decoded) | ramp as read |
+| NOSMETER1, NOSBG | hidden without nitrous; nitro left / 15 | yes (no car has nitrous yet) |
+| COUNTDOWN1 | see below | yes |
+| WRONGWAY1 | caption "WRONG WAY", alpha fading in and out over 1 s while the car goes the wrong way | yes |
+| MSG1 | 2 s messages (below) | lap messages |
+| SPLIT1 | at a split or a timed lap: "SPLIT ±time" (the lap time against the best there), red slower / green faster, 2 s, fading in the last second; not in sprints | yes |
+| CARAHEAD, CARBEHIND | "CAR AHEAD time" / "CAR BEHIND time" ([game-modes.md](game-modes.md#race-progress), splits), white, 3 s | yes |
+| DRIVERAID1, curve arrow | with the driving-aid option: "SLOW DOWN" / "BRAKE NOW!" over the line's advisory speed, a green/yellow/red arrow before bends ([below](#driving-aids)) | yes |
+| RIVAL0..4 | "behind you" triangles, below | yes |
+| RESPECT… | career only | hidden |
+
+Elements no code fills are hidden by the port too: the replay's
+`RP_*` (another handler's) and `DPAD1..3` / `DPADCONTROL01..03` (no code
+looks them up by name; the photos of the game never show them).
+
+**Digital readouts** (`ds_digital`: TIME, BEST, LR_TIME, WR_TIME, and the
+speed through the shared font) are fixed width: every character but a space
+advances 12 × screen width / 640 pixels (set when the window opens; see
+[ui-windows.md](ui-windows.md)), which spreads "00:08:20" across its panel.
+
+**Time format**: `"%02d:%02d:%02d"` of minutes, whole seconds
+and frac(seconds) × **99**, truncated (a startup CPU check can switch the
+conversions to round-to-nearest; which machines take that path is open).
+
+**Record panels**: in circuit and point-to-point races the RECORD panel
+(`DIGITAL_BG_RECORD1`, `LR_TIME1`, `LR_LAPTIME1`, and the world record's)
+shows for 3 s from the start and 4 s after each lap, fading in over the
+first and out over the last second (alpha 4 − t above 3 s, t below 1 s).
+The timer counts once the race clock runs, so the panel shows on the grid
+and fades 2–3 s after the start. Other races keep it.
+
+**Countdown**: the game keeps the next count n, starting at the start
+timer's whole seconds. When the timer drops below n it shows `ui_start_03`,
+`_02` or `_01` for n = 3, 2, 1 (larger n just counts down) and n −= 1;
+`ui_start_go` when the timer is 0. Each image starts as a point at
+(0.5, 0.25) of the screen and grows by 0.5 screen a second each way, centred
+there; white, its alpha 1 − 2 (w − 0.125) once w > 0.125; hidden at
+w > 0.375 (0.75 s). So 3, 2 and 1 show in the last three seconds of the
+6 s grid hold, GO at the start.
+
+**"Behind you" triangles** (with the driving aids, below): when the window opens, the HUD makes five boxes the
+window file lacks, `RIVAL0`..`RIVAL4`, 0.094 × 0.135 at y = 0.881 with
+texture `ui_behindyou`, hidden. Each frame box *i* follows entry *i* of the
+player's nearby-car list (in the order the AI uses,
+[opponents.md](opponents.md)), whose position in the player's frame is x
+right, z ahead (cm). It shows when |x| < 4000, −4000 < z < −200 (2–40 m
+behind) and that car is behind in the race too: its race distance
+(on a point-to-point route 0 before the start or past
+the finish) less than the player's. So a car lapping you gets
+none. Its x is 0.5 ± min(|x|, 600)/600 × 0.4 (left for a car on the left),
+centred there; its colour the car's (the paint) with alpha
+0.8 + z/4000, so a nearer car is stronger. Not in cruise races.
+
+**Messages** (MSG1, 2 s each), on a completed lap: a new world record
+(english.txt 760), a new lap record (32), the final lap starting (1771
+"FINAL LAP"), the fastest lap of anyone (31), a new best lap (30), else 33
+"LAP COMPLETE". Also nitro low below 2 (87) and empty (88), damage (761–763),
+and sprint gear-change grades (78–80). The flags behind them, set when a lap
+is timed (in the race progress update): a new best for the car (faster than its
+best, or its first lap, run-up included), then the race's fastest
+(the race keeps the fastest lap of any car:
+faster, or the first anyone completes). A gameplay video shows "FASTEST LAP"
+on completing lap 1 in the lead.
+
+**The race feed** (offline, from 5 s of racing, in some game
+modes, which ones is open): one 2 s message, the first of
+- a car has just finished: "<driver> <crew> HAS FINISHED" (1774);
+- a new leader: "1ST PLACE" (1776) when it is this car, else a string not
+  read yet + ": <driver> - <crew>";
+- a car has wiped out (a progress flag, meaning not decoded):
+  "<crew> <driver>: HAS WIPED OUT" (1775).
+The race tracks the leader each frame: the car in first
+place is timed and announced once it has held it 2 s (frame time); announcements and wipe-outs then pause new timing for 2 s, counted
+down 0.02 a call, not by time.
+
+The port shows "NEW LAP RECORD", "FINAL LAP", "FASTEST LAP", "NEW BEST LAP",
+"LAP COMPLETE", the nitro warnings, "1ST PLACE"
+(`RaceSession::leadChanges`, the pause counted per 60 Hz step) and the AI's
+"<driver> <crew> HAS FINISHED" (crew names: english.txt 108 + crew, 109
+"Urban Maulerz" .. 116 "Legion"; drivers: their crew's leader in
+cmscrews.txt). Not ported: the player's own line (its names are in the save),
+the other leaders' line (its first words, not read yet) and
+"HAS WIPED OUT".
+
+## Driving aids
+
+Shown with the options' `AIDS_BUT` on (the
+default). Cruise races have none, sprints neither the arrow nor the text,
+the speed challenge only the arrow; going the wrong way hides the text and
+shows no new arrow.
+
+**Bends** (found when the route loads; not in the
+files): along the FAST line, a point counts when its direction turns more
+than 0.1 rad (3D angle) from the one before and the bend so far is under
+150 m; points turning the same way (sign of the xz cross product) add up, a
+straighter point or one turning the other way ends the bend. A bend of more
+than 0.4 rad in all is kept: type 1, 2 or 3 over 0.4, 1.1 or 2.25 rad turning
+right, 4 to 6 turning left; its middle is the point halfway to the one that
+ended it. Port: `game::findBends`.
+
+**The arrow** (player's car only, at the end of the race progress
+update): the bend's type from 2.5 s before its first point (at the
+car's forward speed) until the car heads past its middle point
+(`game::CornerWarning`). A box the HUD makes when the window opens, at (0.45, 0.185), 0.1 × 0.133:
+`ui_arrow01` green (0xff159b02) for type 1, `ui_arrow02` yellow
+(0xffe8e003) for 2, `ui_arrow02` red (0xffb90505) for 3; types 4–6 the same
+mirrored (the textures point right). Alpha 0.5 while hinted, then a linear
+fade to 0 over 0.5 s.
+
+**The text** (DRIVERAID1, on WRONGWAY1's rectangle in `hud_race`): the
+advisory speed is max((1 − the line's bend over 6 s) × 105.045,
+MINCORNERSPEED) in m/s (the AI's corner speed, [opponents.md](opponents.md#speed), worked out for the player's car too;
+`AiDriver::advisorySpeed`). Faster than 10 m/s and over it: "SLOW DOWN"
+(english.txt 1844), shaded from white to red over 0–30 m/s too fast; more
+than 28.5 m/s over: "BRAKE NOW!" (1845), kept until the text has faded out
+and flashing white every other frame. It fades in at 0.7/s and out at
+2.5/s, plain white while fading out.
+
+## Lap records
+
+The game ships no lap records: every route starts with none, and the
+player's laps set them; they are saved (below) and loaded back with the
+profile (the records table reads all "none" before a profile is loaded).
+When the window opens, the HUD takes the route's record from the
+records table, indexed
+by the route's place in the game's route table (109 entries; entry 0 is empty, then 12 routes for each of 9 areas:
+R1–R4, their reverses, cruise, sprint, point-to-point and its reverse).
+The table is compiled into the executable and its order is in no data
+file (a track's `.tdf` lists cruise and sprint after point-to-point; the
+areas' order appears nowhere else), so the port keeps it as a config file,
+`config/record-routes.txt` (slot and world per line; the build copies
+`config/` next to the executables). After each lap the best lap is checked against it
+(after the world record's check): beaten, "NEW LAP RECORD" (english.txt 32)
+and the record becomes that lap.
+
+The records are kept in `SAVE/HS/USERDATA` (in the user's application
+data, under `THQ/Juiced`): 4368 bytes, an 8-byte header (meaning open),
+then 109 entries of 40 bytes in the route table's order: the holder's name
+(UTF-16, up to 16 characters, NUL-terminated in 32 bytes: the profile's
+name; "-" for none; the rest uninitialised), the lap time (float seconds;
+300.0 for none, 0 on the cruise routes), and 4 bytes (meaning open: 16 in
+a set record seen, 0 in the empty ones). Checked against a 1.1 save with
+one record set (Engstrom route 1, 46.27 s, shown by the HUD as 00:46:26
+and read from the running game's table, slot 49); reader
+`assets::parseHighScores`; the viewer's `--records <file>`. The port does
+not write them yet (saves are later work).
+
+## HUD colours
+
+The HUD takes the player car's dial colour (panels and text; the garage's "hudcolourmenu", `[DialColour]` in cardefs.txt:
+[car-defs.md](car-defs.md#hud-colours)). When the window opens, the HUD gives the panel colour to
+REVSBG, MAPGLOW and the DIGITAL_BG_* panels, the text colour to SPEED, GEAR,
+TIME, BEST, LR_TIME and WR_TIME, and the larger of the two (as 0xAARRGGBB
+numbers) to the rev needle and MSG1. The random customise on the car select
+screen does not change it; what a car never styled starts with is open.
+The viewer takes `--hud-colour n` (default 2, the files' own orange).
+
+## The finish
+
+When the player's car crosses the line for the last time (once, on
+the progress' finished flag) it becomes an AI car:
+input no longer drives it, its AI drives on at skill 1, at most 50 m/s and
+without nitro (on a point-to-point route it brakes to a stop). The other
+cars race on; nothing ends the race. The camera cuts to the near chase view
+(mode 0); a director then picks TV shots every 3–8 s (modes
+11, 12, 5, 13; `game::TvCamera`).
+
+The cut swaps `hud_race` for **`hud_race_complete`** (the HUD's window
+chooser): a black veil (alpha 80) fading in over 0.5 s, `MSG` "WINNER"
+(english.txt 81) for first place, else "RACE OVER" (82), and `POS` the
+place as a digit + "st"/"nd"/"rd"/"th" (37–40) + " place" (41). A 5 s timer
+(the race's end): the place fades out over its last 2 to 1 s
+("WINNER" stays); at 0 it asks for **`hud_race_results`**: the finishers
+in order, two columns of three rows, each the driver, the crew (english.txt
+108 + crew; 108 is "Player's crew"), the car's display name and race time,
+refilled as more cars finish; the respect icon and counter are the career's.
+Its menu is horizontal, `OptionCentered`: RETRY, REPLAY, CONTINUE, a quarter
+of the width apart, the selected one (CONTINUE in a gameplay video) in the
+middle in its HighFont, so RETRY sits half off the left edge. The UI map's
+LEFT / RIGHT move along it and SELECT picks; each item's action is its
+`AddItem`'s third word, handled by the HUD: `RESTART` (RETRY)
+restarts the race (`restart_race`; a restart repairs the cars), `REPLAY`
+plays it back (the `start_replay` window), `QUIT` (CONTINUE) leaves for the
+front end. A career race has no RETRY, an online one no REPLAY either.
+
+The port: `RaceSession` hands the player's car to its AI at the finish (the
+viewer's `--autopilot` from the start), `viewer::RaceScreen` opens both
+windows (the player's own name is in the save: blank), the chase camera snaps
+to its near view, and the TV shots follow (cameras.md). The menu: RETRY
+builds the race again from the grid (`RaceDriver::restart`, 4 s to the go,
+no track intro: GUESS), REPLAY plays the race just driven back from its
+start (the viewer records every race; when it reaches the finish the
+results come up again), CONTINUE quits the viewer (no front end yet). Not
+ported: the replay's own window (`hud_replay`) and cameras, the sound duck
+at the finish.
+
+## The replay
+
+The results' REPLAY plays the race back from its start under
+**`hud_replay`**. The game
+records every car's state 4 times a second and interpolates; the port
+replays the input it recorded, which gives the same race.
+
+- **Screen**: letterbox bars, a progress bar (time / the recording's
+  length), the state (PLAYING, FAST FORWARD, SLOW-MOTION, PAUSED; english.txt
+  504–507), a row of icons (`AddTexturedItem`, their highlighted textures
+  when selected) with the selected one's name under it (HIDE, CHANGE VIEW,
+  RESTART, SLOW-MO, PLAY, PAUSE, FAST FORWARD, EXIT; 1649–1656), and the
+  prompts NEXT CAR, ACCEPT, EXIT (the textures `ui_selectb_e`... in the
+  language's copy). No lap, time or driver.
+- **Controls** (the UI map): LEFT / RIGHT along the icons, SELECT the
+  icon, SELECT2 (Page Down) the next car, BACK (Esc) exit. PLAY: normal
+  speed; PAUSE: stops, again plays; SLOW-MO: a quarter speed; FAST FORWARD:
+  0.25 s of race each frame (about 15 times), toggled, ended by moving along
+  the icons; RESTART: from the start (no rewind in the game); CHANGE VIEW: TV
+  shots → near chase → far chase → TV shots; HIDE: the panel goes until the
+  next SELECT or BACK; EXIT: leaves the race (the game asks "Quit Replay?"
+  first, then goes to the front end). Sound only at normal speed.
+- **Cameras**: the TV director runs on (a new shot on the first frame);
+  fast forward shows the near chase view; NEXT CAR follows the next car in
+  the race's order and starts the director on it.
+- **The end**: at the recording's end it starts again, looping.
+
+The port: `viewer::ReplayScreen`, `RaceDriver::restart` with the race just
+driven. Not ported: the PLEASE WAIT screens, the fade to black at the
+loop, "Quit Replay?" (EXIT quits the viewer), NEXT CAR's one-frame hold
+(camera mode 8) and blend, the icons coming in one by one. The state text
+(`RP_INFO`) has a transparent colour in the file (`Font goodtime11 0 236
+236 1`): drawn as the file says, invisible (Open: whether the game sets
+its colour).
+
+Known problems (seen in the viewer, 2026-11-23, not yet looked into): in a
+replay the cars' headlights go off and come back a while later (not
+damage: autopilot runs); the first TV shots are often a car far away or
+none, perhaps the trackside camera's placement (mode 11).
+
+## Open
+
+- The dial and meter smoothing (per frame, factors not found).
+- The default HUD colour, the
+  records file's header and per-entry last 4 bytes.

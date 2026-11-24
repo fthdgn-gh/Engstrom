@@ -1,0 +1,73 @@
+#pragma once
+
+// Access to the user's Juiced installation: loose files in the install
+// folder and the contents of mounted .dat archives, with the enabled mods
+// above them (core::layers(); docs/port/modding.md). A mod mirrors the
+// install, an archive as a folder of its name without ".dat": a mod's
+// `scripts/dynamic_350z.txt` replaces that file of scripts.dat, its
+// `audio/3d/3d.cfg` the loose one. The last mod loaded wins.
+//
+// Plays the role of the game's file system, without its reference counting.
+
+#include "core/dat_archive.h"
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace core {
+
+class GameFiles {
+public:
+    // `installDir` is the folder that contains Juiced.exe and the .dat files.
+    explicit GameFiles(std::string installDir);
+
+    // Mounts an archive by its path relative to the install folder
+    // ("textures.dat", "cars/350z.dat"). Later mounts are searched first.
+    // Throws if the archive cannot be opened.
+    void mount(const std::string& archive);
+
+    // True if any mounted archive has `name`.
+    bool contains(const std::string& name) const;
+
+    // Reads `name` from the mounted archives, newest mount first, a mod's
+    // copy first.
+    std::optional<std::vector<uint8_t>> read(const std::string& name);
+
+    // Finds a loose file relative to the install folder. Each path component
+    // is matched ignoring case: the game names files inconsistently ("angel
+    // westside" next to "Angel Westside.dat") and Windows did not care.
+    std::optional<std::string> findLoose(const std::string& relativePath) const;
+
+    // Reads a loose file relative to the install folder (found as above),
+    // a mod's copy first.
+    std::optional<std::vector<uint8_t>> readLoose(const std::string& relativePath) const;
+
+    // One of the port's own files (config/<name>, such as districts.txt),
+    // a mod's config/<name> first.
+    static std::optional<std::vector<uint8_t>> readConfig(const std::string& name);
+
+    // The files the enabled mods add in `folder` (e.g. "parts"): each mod's,
+    // in load order, its files by name. For data that mods add to rather
+    // than replace (docs/port/modding.md, "Registries and ids").
+    struct ModFile {
+        std::string mod;   // the mod's id
+        std::string name;  // the file's name
+        std::string path;  // full path
+    };
+    static std::vector<ModFile> modFiles(const std::string& folder);
+    static std::optional<std::vector<uint8_t>> readFile(const std::string& path);
+
+    const std::string& installDir() const { return installDir_; }
+
+private:
+    // A mod's copy of `name` from a mounted archive, or of a loose file.
+    std::optional<std::vector<uint8_t>> modFile(const std::string& name, bool fromArchive) const;
+
+    std::string installDir_;
+    std::vector<std::unique_ptr<DatArchive>> archives_;
+    std::vector<std::string> archiveFolders_;  // each archive's path without ".dat", as mods mirror it
+};
+
+} // namespace core

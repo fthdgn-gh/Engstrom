@@ -1,0 +1,157 @@
+#include "audio/mixer.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace audio {
+
+namespace {
+
+// DirectSound's pan law (the game's): the side away from the
+// sound turned down by (1 - |pan|), the near side at full volume.
+void panGains(float pan, float volume, float& left, float& right) {
+    pan = std::clamp(pan, -1.0f, 1.0f);
+    left = (pan > 0.0f ? 1.0f - pan : 1.0f) * volume;
+    right = (pan < 0.0f ? 1.0f + pan : 1.0f) * volume;
+}
+
+// The port's own: the mix's peaks rounded off above kKnee instead of
+// clipping (the game left summing to DirectSound and Windows).
+constexpr float kKnee = 0.8f;
+float limit(float x) {
+    const float a = std::fabs(x);
+    if (a <= kKnee) return x;
+    const float y = kKnee + (1.0f - kKnee) * std::tanh((a - kKnee) / (1.0f - kKnee));
+    return x < 0.0f ? -y : y;
+}
+
+} // namespace
+
+void Mixer::setOutputRate(uint32_t rate) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (rate > 0) outputRate_ = rate;
+}
+
+SoundId Mixer::createSound(std::vector<int16_t> samples, uint32_t sampleRate, int channels) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const SoundId id = nextSound_++;
+    sounds_[id] = Sound{std::move(samples), sampleRate, channels == 2 ? 2 : 1};
+    return id;
+}
+
+void Mixer::destroySound(SoundId sound) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    sounds_.erase(sound);
+    for (auto it = voices_.begin(); it != voices_.end();) {
+        it = it->second.sound == sound ? voices_.erase(it) : std::next(it);
+    }
+}
+
+VoiceId Mixer::play(SoundId sound, const VoiceParams& params) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto s = sounds_.find(sound);
+    if (s == sounds_.end() || s->second.samples.empty()) return 0;
+    const VoiceId id = nextVoice_++;
+    Voice& v = voices_[id];
+    v.sound = sound;
+    v.params = params;
+    const size_t frames = s->second.samples.size() / size_t(s->second.channels);
+    v.position = double(std::clamp(params.start, 0.0f, 1.0f)) * double(frames);
+    if (v.position >= double(frames)) v.position = 0;
+    return id;
+}
+
+void Mixer::set(VoiceId voice, const VoiceParams& params) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = voices_.find(voice);
+    if (it != voices_.end()) it->second.params = params;
+}
+
+void Mixer::setSound(VoiceId voice, SoundId sound) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto v = voices_.find(voice);
+    auto s = sounds_.find(sound);
+    if (v == voices_.end() || s == sounds_.end() || v->second.sound == sound || s->second.samples.empty()) return;
+    v->second.sound = sound;
+    const double frames = double(s->second.samples.size() / size_t(s->second.channels));
+    v->second.position = std::fmod(v->second.position, frames);
+}
+
+void Mixer::stop(VoiceId voice) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    voices_.erase(voice);
+}
+
+bool Mixer::playing(VoiceId voice) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return voices_.count(voice) != 0;
+}
+
+void Mixer::stopAll() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    voices_.clear();
+}
+
+void Mixer::setMasterVolume(float volume) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    masterVolume_ = std::max(0.0f, volume);
+}
+
+void Mixer::setTap(Tap tap) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    tap_ = std::move(tap);
+}
+
+void Mixer::mix(float* out, size_t frames) {
+    std::fill(out, out + frames * 2, 0.0f);
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (auto it = voices_.begin(); it != voices_.end();) {
+        Voice& v = it->second;
+        const Sound& s = sounds_.at(v.sound);
+        const size_t length = s.samples.size() / size_t(s.channels);  // frames
+        const bool stereo = s.channels == 2;
+        // Source samples per output frame.
+        const double step = double(std::max(v.params.pitch, 0.0f)) * s.sampleRate / outputRate_;
+        float left, right;
+        panGains(v.params.pan, std::max(v.params.volume, 0.0f) * masterVolume_, left, right);
+        if (!v.started) {  // no ramp from silence at the very start
+            v.gainLeft = left;
+            v.gainRight = right;
+            v.started = true;
+        }
+        const float dl = (left - v.gainLeft) / float(frames), dr = (right - v.gainRight) / float(frames);
+        bool ended = false;
+        for (size_t f = 0; f < frames; ++f) {
+            if (v.position >= double(length)) {
+                if (!v.params.loop) {
+                    ended = true;
+                    break;
+                }
+                v.position = std::fmod(v.position, double(length));
+            }
+            // Linear interpolation; a looping sound wraps to its start.
+            const size_t i = size_t(v.position);
+            const float t = float(v.position - double(i));
+            const size_t j = i + 1 < length ? i + 1 : (v.params.loop ? 0 : i);
+            const auto at = [&](size_t frame, int channel) {
+                return float(s.samples[frame * size_t(s.channels) + size_t(channel)]);
+            };
+            const auto lerp = [&](int channel) {
+                return (at(i, channel) + (at(j, channel) - at(i, channel)) * t) / 32768.0f;
+            };
+            const float a = lerp(0), b = stereo ? lerp(1) : a;
+            // A stereo sound keeps its sides; pan and volume weigh them as a mono one's.
+            const float gl = v.gainLeft + dl * float(f), gr = v.gainRight + dr * float(f);
+            out[f * 2] += a * gl;
+            out[f * 2 + 1] += b * gr;
+            v.position += step;
+        }
+        v.gainLeft = left;
+        v.gainRight = right;
+        it = ended ? voices_.erase(it) : std::next(it);
+    }
+    for (size_t i = 0; i < frames * 2; ++i) out[i] = limit(out[i]);
+    if (tap_) tap_(out, frames);
+}
+
+} // namespace audio

@@ -1,0 +1,88 @@
+#include "game/race/race_car.h"
+
+#include "assets/car/collision_shape.h"
+#include "core/game_files.h"
+#include "core/log.h"
+#include "core/text.h"
+#include "game/race/damage_shape.h"
+
+#include <stdexcept>
+
+namespace game {
+
+PartsData loadPartsData(const std::string& installDir) {
+    core::GameFiles files(installDir);
+    files.mount("scripts.dat");
+    PartsData d;
+    for (const char* name : assets::kPartFiles) {
+        if (auto text = files.read(name)) assets::addParts(d.catalogue, std::string(text->begin(), text->end()), name);
+    }
+    for (const core::GameFiles::ModFile& f : core::GameFiles::modFiles("parts")) {
+        const auto text = core::GameFiles::readFile(f.path);
+        if (!text) continue;
+        try {
+            assets::addParts(d.catalogue, std::string(text->begin(), text->end()), f.mod + "/parts/" + f.name, f.mod);
+        } catch (const std::exception& e) {
+            core::logWarning(e.what());
+        }
+    }
+    if (auto defs = files.read("cardefs.txt")) d.carDefs = assets::parseCarDefs(*defs);
+    return d;
+}
+
+RaceCar loadRaceCar(const std::string& installDir, const std::string& car, const FittedParts& parts,
+                    const PartsData* data) {
+    core::GameFiles files(installDir);
+    files.mount("scripts.dat");
+    files.mount("mesh.dat");  // the shared part meshes (the damage's)
+    files.mount("carmesh.dat");
+    files.mount("cars/" + car + ".dat");
+
+    RaceCar r;
+    const std::string name = "dynamic_" + car + ".txt";
+    auto text = files.read(name);
+    if (!text) throw std::runtime_error("no " + name + " in scripts.dat");
+    r.dynamics = assets::parseCarDynamics(std::string(text->begin(), text->end()), name);
+
+    for (const auto& c : r.dynamics.colliders) {
+        assets::CollisionShape* shape = c.kind == assets::DynamicsCollider::Kind::Mesh           ? &r.shapes.hull
+                                        : c.kind == assets::DynamicsCollider::Kind::MeshCollidee ? &r.shapes.collidee
+                                                                                                 : nullptr;
+        if (!shape || c.file.empty()) continue;
+        if (auto mesh = files.read(core::toLower(c.file))) *shape = assets::parseCollisionShape(*mesh, c.file);
+    }
+    r.damage = loadDamageShape(files, car);
+    if (data) {
+        const assets::CarDef* def = data->carDefs.find(car);
+        applyParts(parts, data->catalogue, def && def->stockTurbo, r.dynamics, r.upgrades);
+    }
+    return r;
+}
+
+std::vector<RaceEntry> arcadeEntries(const assets::ArcadeRace& race, const std::vector<assets::Crew>& crews,
+                                     const assets::PartCatalogue* catalogue) {
+    // Every Car line in file order, the player's included, as the game does.
+    std::vector<RaceEntry> entries;
+    std::minstd_rand random(uint32_t(race.number) * 2654435761u + 1u);
+    int horn = 1;
+    for (const auto& c : race.cars) {
+        RaceEntry e{c.car, c.driver == 0, c.driver, 1.0f, {}, {}};
+        if (const assets::CrewDriver* leader = c.driver > 0 ? assets::crewLeader(crews, c.driver) : nullptr) {
+            e.skill = leader->skill / 100.0f;
+            e.driverName = leader->name;
+        }
+        if (catalogue) e.parts = arcadeParts(*catalogue, c.modLevel, random, horn);
+        entries.push_back(e);
+    }
+    return entries;
+}
+
+std::vector<assets::Crew> loadCrews(const std::string& installDir) {
+    core::GameFiles files(installDir);
+    files.mount("scripts.dat");
+    auto text = files.read("cmscrews.txt");
+    if (!text) return {};
+    return assets::parseCrews(std::string(text->begin(), text->end()));
+}
+
+} // namespace game

@@ -1,0 +1,100 @@
+#pragma once
+
+// An opponent driver: drives a car round the race through the same physics
+// and controls as the player. It puts together the racing-line geometry,
+// the driving rules, the traffic, the driver's temperament and recovery
+// (game/ai/*), in the frame order docs/formats/opponents.md, "One frame"
+// describes. Units: centimetres and seconds as the track, speeds in m/s as
+// the physics.
+
+#include "game/ai/ai_controls.h"
+#include "game/ai/ai_recovery.h"
+#include "game/ai/ai_temperament.h"
+#include "game/ai/ai_traffic.h"
+#include "game/race/race_progress.h"
+#include "physics/vehicle.h"
+
+#include <cstdint>
+#include <vector>
+
+namespace game {
+
+class AiDriver {
+public:
+    // A driver's base skill: 0 is the slowest in corners (a tenth of the
+    // corner speed in the tightest), 1 the fastest. The game's comes from
+    // the driver's record (cmscrews.txt: an arcade driver is a crew leader,
+    // 0.5 .. 0.9); 1 is what it gives the player's own car. The driver mode,
+    // the rubber band and AILevel move it each frame (docs/formats/opponents.md,
+    // "Skill and the rubber band").
+    static constexpr float kDefaultSkill = 1.0f;
+
+    enum Line { Fast = kFastLine, Attack = kAttackLine };
+    using Neighbour = CarNearby;
+
+    // `seed` picks this driver's random draws: the same seed gives the same race.
+    explicit AiDriver(float steeringFactor = 1.0f, uint32_t seed = 1)
+        : steeringFactor_(steeringFactor > 0 ? steeringFactor : 1.0f), dice_(seed), traffic_(seed) {}
+
+    // What the race tells the driver each frame.
+    struct Situation {
+        const ProgressLine* lines[2] = {nullptr, nullptr};  // FAST, ATTACK
+        const RaceProgress* progress = nullptr;
+        const std::vector<Neighbour>* neighbours = nullptr;
+        bool racing = false;            // past the start
+        bool sprint = false;            // a Sprint (drag) race
+        float minCornerSpeed = 13.41f;  // m/s: the route's MINCORNERSPEED (30 mph by default)
+        int place = 1;                  // this car's place
+        int playerPlace = 0;            // the player's place, 0 with no player in the race
+        bool done = false;              // past a point-to-point finish (no reset then)
+        float aiLevel = 0;              // the race's AILevel (arcade file, hundredths of skill)
+        float averageSlide = 0;         // the car's wheels' average slide (the wheel effects')
+        int raceLaps = 1;               // the race's laps
+        bool extremeNitro = false;      // an ExtremeNitro race: nitro whenever at full throttle
+    };
+
+    // The controls for this step: the previous frame's decision, shaped as
+    // the race puts it on the car (throttle squared, brake cubed), so the
+    // driver's input reaches the car a frame late. Then decides the next from
+    // the car as it is; may move the car towards its line.
+    physics::VehicleControls drive(physics::Vehicle& car, const Situation& s, float seconds);
+
+    // The line choice, for every car (the player's too, whose line only
+    // shapes its race progress).
+    void chooseLine(const physics::Vehicle& car, const Situation& s, bool player);
+    int line() const { return lineChoice_.line(); }
+
+    // After the physics step: the timers, backing out after a front hit, and
+    // whether it is stuck (true: put it back on the line, if the race's shared
+    // cooldown allows).
+    bool tick(const physics::Vehicle& car, const Situation& s, float seconds);
+    bool reversing() const { return recovery_.reversing(); }
+    // Whether it sounds its horn this step (docs/formats/opponents.md, "Horn").
+    bool horn(float seconds) { return traffic_.horn(seconds); }
+    // The speed the line ahead allows (m/s), for the player's driving aid:
+    // (1 - the bend over 6 s) x 105.045, at least the route's MINCORNERSPEED.
+    float advisorySpeed(const physics::Vehicle& car, const Situation& s) const;
+
+    float baseSkill = kDefaultSkill;
+    bool named = false;                            // a crew's driver, not a generic one
+    float skill() const { return pace_.skill(); }  // this frame's: base, driver mode and rubber band
+
+private:
+    const ProgressLine& drivenLine(const Situation& s) const;
+    float steering(physics::Vehicle& car, const Situation& s, float seconds);
+    void speed(const physics::Vehicle& car, const Situation& s, float seconds);
+
+    float steeringFactor_;
+    DriverDecision next_;  // the decision for the next step
+    float bend_ = 0;       // the bend measure ahead, from the last speed decision
+    Dice dice_;
+    LineChoice lineChoice_;
+    LineKeeper keeper_;
+    Traffic traffic_;
+    Pace pace_;
+    Mistakes mistakes_;
+    NitroPolicy nitro_;
+    Recovery recovery_;
+};
+
+} // namespace game

@@ -1,0 +1,55 @@
+#pragma once
+
+// Arcade mode's races and unlocks: scripts.dat arcaderaces.txt. Text,
+// "Key values..." lines, ';' comments; [Race] n ... [EndRace] blocks and
+// [UnlockTracks] n ... [EndUnlock] blocks. Format: docs/formats/game-modes.md.
+
+#include "assets/car/car_defs.h"
+
+#include <string>
+#include <vector>
+
+namespace assets {
+
+struct ArcadeRaceCar {
+    int driver = 0;    // 0 the player, 1.. opponents (crews listed in the file's header)
+    std::string car;   // car id (cars/<id>.dat, dynamic_<id>.txt)
+    int modLevel = 0;  // 0 stock .. 3, 4 prototype
+};
+
+struct ArcadeRace {
+    int number = 0;
+    std::string type;      // Circuit, P2P, Sprint, ShowOff, Speed, PerfectLap, TimedLap
+    std::string location;  // a route world without .wld, e.g. "Engstrom_r1"
+    int laps = 1;
+    std::vector<ArcadeRaceCar> cars;
+    std::string time;     // Morning, Afternoon, Evening, Night (any case)
+    std::string weather;  // Dry, Wet
+    float challenge = 0;  // the target: mph, seconds or a show-off score by type
+    float devChallenge = 0;
+    float aiLevel = 0;
+    bool extremeNitro = false;  // a flag on races 71-75 (presumably nitro races)
+    bool hasPaint = false;
+    Paint paint;  // the player's car colour (CarColour)
+    int decal = 0, wheel = 0;
+    float decalColour[3] = {}, wheelColour[3] = {}, neonColour[3] = {};  // 0-1
+
+    const ArcadeRaceCar* player() const;
+};
+
+struct ArcadeUnlock {
+    int level = 0;
+    std::vector<std::string> tracks, bonusTracks;
+};
+
+struct ArcadeRaces {
+    std::vector<ArcadeRace> races;
+    std::vector<ArcadeUnlock> unlocks;
+
+    const ArcadeRace* find(int number) const;
+};
+
+// Throws core::ParseError on unknown keys or malformed values.
+ArcadeRaces parseArcadeRaces(const std::string& text, const std::string& name);
+
+} // namespace assets

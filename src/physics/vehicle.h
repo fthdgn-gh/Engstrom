@@ -1,0 +1,296 @@
+#pragma once
+
+// A car as the game simulates it:
+// a rigid body on tyre contacts, wheels with spin, an engine coupled through
+// a clutch and gearbox, ABS and traction control (ASR), and a hull that hits
+// the ground, walls and other cars. Built from a dynamic_<car>.txt
+// (assets::CarDynamics) and the collision meshes it names. The decoding and
+// every formula's source are in docs/formats/car-dynamics.md, "Simulation"
+// and "Collisions".
+//
+// Units: metres, kilograms, seconds, radians inside; the track and the
+// models are in centimetres, so place() and placement() convert.
+// Axes as the game's: x right, y up, z forward (left-handed).
+
+#include "assets/car/car_dynamics.h"
+#include "assets/car/collision_shape.h"
+#include "core/math.h"
+#include "physics/body_collision.h"
+#include "physics/collision_mesh.h"
+#include "physics/powertrain.h"
+#include "physics/tyre.h"
+
+#include <array>
+#include <vector>
+
+namespace physics {
+
+// What the driver asks for, after the game's shaping (see shapePedals).
+struct VehicleControls {
+    float throttle = 0;   // 0..1
+    float brake = 0;      // 0..1
+    float handbrake = 0;  // 0 or 1
+    float steering = 0;   // -1 (left) .. 1, after the steering filter
+    bool nitro = false;   // fire the nitro while held, if fitted
+};
+
+// The game's pedal shaping: throttle = pedal^2, brake = pedal^3
+// (docs/formats/car-dynamics.md, "Driver input").
+inline float shapeThrottle(float pedal) {
+    return pedal * pedal;
+}
+inline float shapeBrake(float pedal) {
+    return pedal * pedal * pedal;
+}
+
+// Performance parts (nitros.txt, turbos.txt). How the game maps a mod's
+// PHYSICS / DATAVAL values onto these is not decoded yet; 1 = stock.
+struct VehicleUpgrades {
+    float turbo = 1.0f;        // engine torque factor at full boost
+    float nitroTorque = 1.0f;  // engine torque factor while nitro fires
+    float nitroAmount = 0.0f;  // tank (the game fills it with 15; burns 2.5 per second)
+};
+
+// The collision meshes a car's dynamics name, from its archive
+// (cars/<car>.dat). Without a hull the car touches the world with its wheels only.
+struct VehicleShapes {
+    assets::CollisionShape hull;      // [BeginMeshCollider] File: hits the world and other cars
+    assets::CollisionShape collidee;  // [BeginMeshCollidee] File: what other cars' hulls hit
+};
+
+class Vehicle {
+public:
+    static constexpr int kMaxWheels = 8;
+    static constexpr int kMaxBodyContacts = 35;  // per kind, as the game caps them
+
+    explicit Vehicle(const assets::CarDynamics& car, const VehicleUpgrades& upgrades = {}, VehicleShapes shapes = {});
+
+    // Puts the model's origin at `originCm` (track space), facing `heading`
+    // (0 = +z), at rest in first gear.
+    void place(core::Vec3 originCm, float heading);
+    // Moves the car by `cm` as it is, keeping its motion (the AI's pull
+    // towards its line).
+    void moveBy(core::Vec3 cm);
+
+    // One game frame (docs/formats/car-dynamics.md, "A frame"): driving aids,
+    // gearbox, contacts with `ground` and the `others` (collision impulses,
+    // which also push the others), an RK4 step, the clutch.
+    void step(float seconds, const VehicleControls& controls, const CollisionMesh* ground,
+              const std::vector<Vehicle*>& others = {});
+
+    // Model to track transform (centimetres), for drawing.
+    core::Mat4 placement() const;
+
+    // Gears use the game's index: 0 reverse, 1 neutral, 2.. first gear on.
+    int gear() const { return gearbox_.gear(); }
+    int gearCount() const { return gearbox_.count(); }
+    void setGear(int gear);  // a change re-slips the clutch
+    bool automatic = true;
+
+    float forwardSpeed() const;        // m/s along the car's nose
+    core::Vec3 localVelocity() const;  // m/s in the car's frame (x right, z ahead)
+    // A force and torque from outside the physics (N, N m, in the car's
+    // frame) for the next step only: the game's external force and torque,
+    // added in every evaluation and cleared after the step.
+    void addExternalForce(core::Vec3 force, core::Vec3 torque) {
+        externalForce_ = externalForce_ + force;
+        externalTorque_ = externalTorque_ + torque;
+    }
+    float brakePedal() const { return brakePedal_; }  // the last step's brake control, 0..1
+    float rpm() const;
+    // How far the turbo has spooled, 0..1: none without one;
+    // from PowerRangeMin it ramps up over the first tenth of the power band,
+    // scaled by rpm / PowerRangeMax, then follows rpm / PowerRangeMax to full
+    // boost. No lag: it depends on the revs alone. The engine, the boost
+    // gauge and the turbo whine all read it.
+    float turboSpool() const { return engine_.spool(rpm(), upgrades_.turbo); }
+    core::Vec3 velocity() const;  // m/s, track axes
+    core::Vec3 centre() const;    // the centre of gravity, cm, track space
+
+    // Scales the air drag: below 1 in another car's slipstream
+    // (game::RaceSession works it out each step, as the game does).
+    void setSlipstream(float factor) { slipstream_ = factor; }
+    float slipstream() const { return slipstream_; }
+    float nitroLeft() const { return nitroLeft_; }
+    void setNitroLeft(float amount) { nitroLeft_ = amount; }  // ExtremeNitro races keep it full
+    core::Vec3 localAngularVelocity() const;                  // rad/s in the car's frame (y: yaw)
+    const VehicleUpgrades& upgrades() const { return upgrades_; }
+    // The engine's PowerRangeMin / PowerRangeMax (rpm) and the torque
+    // curve's last point (rpm): the rev counter's scale and its limiter.
+    float powerRangeMin() const { return engine_.powerRangeMin(); }
+    float powerRangeMax() const { return engine_.powerRangeMax(); }
+    float curveTopRpm() const;
+    float maxSteerAngle() const;  // the largest wheel lock (rad)
+
+    struct WheelInfo {
+        bool contact = false;
+        int surfaceType = 0;     // the ground's CollisionSurface::type (0 tarmac, 1 sand, 2 grass)
+        float spin = 0;          // rad/s
+        float slip = 0;          // longitudinal slip ratio
+        float load = 0;          // N
+        float lateralForce = 0;  // N, across the wheel
+        float compression = 0;   // m
+        // What the game's wheel effects read from the tyre contact:
+        float flat = 0;           // how level the ground is: its normal's up component
+        float contactSpeed = 0;   // the contact point's speed, m/s
+        core::Vec3 slipVelocity;  // the tyre's slip velocity, body frame, m/s
+        core::Vec3 contactPoint;  // where the tyre touches, world, m
+        float steer = 0;          // rad, + towards +x
+        core::Vec3 centre;        // on its ray: End raised by the compression and the radius (model space, cm)
+        // How far above its modelled position (the car model's WHEEL_ node)
+        // the wheel is drawn, cm: the compression plus the wheel's BaseHeight
+        // (negative), so it sits as modelled at a compression of -BaseHeight.
+        float lift = 0;
+    };
+    int wheelCount() const { return int(wheels_.size()); }
+    const WheelInfo& wheelInfo(int i) const { return wheels_[size_t(i)].info; }
+    bool absActive() const { return absActive_; }
+    bool asrActive() const { return asrActive_; }
+
+    // What the engine sound reads (game::EngineSound).
+    float throttle() const { return throttle_; }                 // after ASR
+    bool clutchInUse() const { return clutch_.engaged(); }       // pulling away (slipping) or locked
+    bool clutchLocked() const { return clutch_.locked(); }       // ... and done
+    float clutchEngage() const { return clutch_.engagement(); }  // 0..1
+    bool nitroOn() const { return nitroOn_; }
+    int forwardGearCount() const { return gearbox_.forwardCount(); }
+    float curveBottomRpm() const;  // the torque curve's first point (rpm)
+
+    // The body contacts the last step made from hull hits.
+    struct BodyContactCounts {
+        int rigid = 0, spring = 0;
+        int withCars = 0;  // of both kinds, against another car
+        // Which end the rigid contacts are at on average (as the game's
+        // collision handler tells a front hit from a rear one):
+        // 0 none, 1 front, 2 rear.
+        int end = 0;
+        core::Vec3 point;          // the contacts' mean point, world (m)
+        core::Vec3 otherVelocity;  // the last car touched: its velocity (m/s)
+    };
+    BodyContactCounts bodyContacts() const;
+    // One of them (index < contactCount()) as the damage takes it: its
+    // point from the centre of gravity (cm) and the normal pushing this car
+    // out (unit), both in the body frame; the car touched, or null.
+    struct BodyContactDetail {
+        core::Vec3 point, normal;
+        const Vehicle* other = nullptr;
+    };
+    size_t contactCount() const { return contacts_.size(); }
+    BodyContactDetail contactDetail(size_t index) const;
+    // A blown turbo (the damage): `turbo` 1, no boost.
+    void setTurbo(float turbo) { upgrades_.turbo = turbo; }
+
+    // The hull and box, in the car's model frame (placement() maps them to the track).
+    const VehicleShapes& shapes() const { return shapes_; }
+
+private:
+    struct Wheel {
+        assets::DynamicsWheel params;
+        float invInertia = 0;
+        float brake = 0, handbrake = 0;  // this step's controls, 0..1
+        WheelInfo info;
+    };
+    using Tyre = TyreContact;
+    // A contact block ([EndTyreContact]) as hits look it up. Tyre blocks are kept
+    // for the lookup's order only; tyres are made from the wheel rays.
+    struct BodyContactParams {
+        assets::DynamicsContact::Kind kind = assets::DynamicsContact::Kind::Rigid;
+        int id = 0;  // the collider whose hits it takes (the hull's ID)
+        bool hasPlane = false;
+        core::Vec3 planePoint, planeNormal;  // model space, cm: hits in front of the plane belong here
+        float maxCompression = 0, mu = 0, restitution = 0;
+        float stiffness = 0, damping = 0;  // springs: k = Stiffness x LocalGravity, c = 2 zeta sqrt(k m)
+    };
+    // A contact made from one hull hit, for one frame.
+    struct BodyContact {
+        const BodyContactParams* params = nullptr;
+        float mu = 0, restitution = 0;  // the params' times the surface's
+        core::Vec3 arm;                 // body frame, from the centre of gravity (m)
+        core::Vec3 normal;              // world, pushing this car out
+        core::Vec3 point;               // world (m), at the step's start
+        float depth = 0;                // m, at the step's start
+        Vehicle* other = nullptr;       // 0: the track
+        float weight = 0;               // rigid contacts: the share of the car's weight they may carry
+    };
+    struct Quat {
+        float w = 1, x = 0, y = 0, z = 0;
+    };
+    struct State {
+        core::Vec3 position;  // centre of gravity, world (m)
+        Quat orientation;
+        core::Vec3 momentum, angularMomentum;   // world
+        float engine = 0;                       // rad/s
+        std::array<float, kMaxWheels> wheel{};  // rad/s
+    };
+    struct Derivative {
+        core::Vec3 velocity;
+        Quat spin;
+        core::Vec3 force, torque;
+        float engine = 0;
+        std::array<float, kMaxWheels> wheel{};
+    };
+
+    static State advance(const State& s, const Derivative& d, float h);
+    Derivative evaluate(const State& s, float dt);  // the forces and derivatives
+    void fix(State& s) const;                       // limits and the locked clutch
+    void castRays(const CollisionMesh* ground);
+    void collide(const CollisionMesh* ground, const std::vector<Vehicle*>& others);  // the hull's hits
+    void addBodyHit(core::Vec3 point, core::Vec3 normal, float depth, float mu, float restitution,
+                    Vehicle* other);  // a hull hit to a contact (model space, cm)
+    // A body contact in state `s` and its forces, world: the normal force (rigid
+    // or spring) and Coulomb friction.
+    struct BodyContactForce {
+        float compression = 0;     // m
+        float normalVelocity = 0;  // m/s, > 0 separating
+        core::Vec3 normal, friction;
+    };
+    BodyContactForce bodyContactForces(const BodyContact& c, const State& s) const;
+    void collisionImpulses(float dt);  // the impulses of hits closing in
+    void impulse(const BodyContact& c, float approach, float restitution, core::Vec3 linear, core::Vec3 angular);
+    void projectOutOfContacts();                         // moves the car out of what it sank into
+    core::Vec3 pointVelocity(core::Vec3 point) const;    // world, m/s, of a world point (m)
+    core::Vec3 inverseInertiaWorld(core::Vec3 v) const;  // I^-1 v, world
+    core::Vec3 modelToWorld(core::Vec3 p) const;         // cm
+    core::Vec3 worldToModel(core::Vec3 p) const;         // cm
+    void updateWheelCentres();
+    void drivingAids(float dt, const VehicleControls& controls);  // ABS and traction control
+    void automaticGearbox(float dt);                              // shifts while `automatic`
+
+    // Parameters.
+    float mass_ = 0, invMass_ = 0, localGravity_ = 1, timeFactor_ = 1;
+    float drag_ = 0;              // DragCoefficient: N per (m/s)^2
+    float slipstream_ = 1.0f;     // drag factor, see setSlipstream()
+    core::Vec3 invInertia_;       // body frame, diagonal
+    core::Vec3 centreOfGravity_;  // model space (m)
+    Engine engine_;
+    core::Vec3 externalForce_, externalTorque_;  // the car's frame, this step
+    bool abs_ = false, asr_ = false;
+    float asrFactor_ = 0;
+    VehicleUpgrades upgrades_;
+    VehicleShapes shapes_;
+    int hullId_ = -1;
+    float collideeMu_ = 0, collideeRestitution_ = 0;
+    core::Vec3 boundsCentre_;  // a sphere around every collider, model space (cm)
+    float boundsRadius_ = 0;
+    std::vector<BodyContactParams> bodyParams_;  // every contact block, in file order
+
+    // Runtime.
+    State state_;
+    std::vector<Wheel> wheels_;
+    std::vector<Tyre> tyres_;
+    std::vector<BodyContact> contacts_;
+    // Query scratch.
+    std::vector<uint32_t> nearTriangles_, nearWalls_;
+    std::vector<HullHit> hits_;
+    std::vector<uint8_t> visited_;
+    Gearbox gearbox_;
+    Clutch clutch_;
+    std::vector<DrivenWheel> drivenWheels_;  // the drivetrain's view of wheels_, same order
+    float shiftTimer_ = 0;
+    float throttle_ = 0, steering_ = 0, brakePedal_ = 0;
+    bool nitroOn_ = false;
+    float nitroLeft_ = 0;
+    bool absActive_ = false, asrActive_ = false;
+};
+
+} // namespace physics

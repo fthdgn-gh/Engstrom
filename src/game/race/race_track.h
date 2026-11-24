@@ -1,0 +1,36 @@
+#pragma once
+
+// Finds and loads what a race needs from a track: race files name a route
+// by its world ("Engstrom_r1" for Engstrom_R1.wld in tracks/Engstrom
+// District.dat). The racing lines and the collision, no graphics.
+
+#include "assets/track/route_spline.h"
+#include "assets/track/track_collision.h"
+
+#include <optional>
+#include <string>
+
+namespace game {
+
+struct RouteLocation {
+    std::string track;  // folder / archive name, e.g. "Engstrom District"
+    int route = 0;      // index in the track's .tdf
+    std::string world;  // as the .tdf spells it, e.g. "Engstrom_R1.wld"
+};
+
+// The route whose world is `location` (+ ".wld"), any case.
+std::optional<RouteLocation> findRoute(const std::string& installDir, const std::string& location);
+
+struct RaceTrack {
+    RouteLocation location;
+    assets::RouteSpline route;
+    assets::TrackCollision collision;
+};
+
+// Throws std::runtime_error when the route or its files are missing.
+RaceTrack loadRaceTrack(const std::string& installDir, const std::string& location);
+
+// A route's file name in its track archive: "<track>_<world>.<ext>", lower case.
+std::string routeFileName(const RouteLocation& location, const std::string& extension);
+
+} // namespace game

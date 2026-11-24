@@ -1,0 +1,172 @@
+// racecheck: runs arcade races without graphics, every car (the player's
+// too) driven by the AI (game::AiDriver), and reports who finishes and when. A
+// check that races work end to end on the real tracks. A Show Off race needs
+// the player's car (its clock runs for that car), so there the player's car
+// is added as the player's and driven on autopilot.
+//
+//   racecheck <juiced-folder> [--trace <car>] [race numbers...]   (default: all)
+//
+// --trace prints one car's state (grid order, 0 = pole) every half second.
+
+#include "assets/car/car_dynamics.h"
+#include "assets/frontend/arcade_races.h"
+#include "core/game_files.h"
+#include "core/log.h"
+#include "core/text.h"
+#include "game/race/race_car.h"
+#include "game/race/race_session.h"
+#include "game/race/race_track.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <exception>
+#include <string>
+#include <vector>
+
+int main(int argc, char** argv) {
+    if (argc < 2) {
+        std::fprintf(stderr, "usage: racecheck <juiced-folder> [race numbers...]\n");
+        return 2;
+    }
+    const std::string installDir = argv[1];
+    try {
+        core::GameFiles scripts(installDir);
+        scripts.mount("scripts.dat");
+        auto text = scripts.read("arcaderaces.txt");
+        if (!text) throw std::runtime_error("no arcaderaces.txt in scripts.dat");
+        const assets::ArcadeRaces races =
+            assets::parseArcadeRaces(std::string(text->begin(), text->end()), "arcaderaces.txt");
+        const std::vector<assets::Crew> crews = game::loadCrews(installDir);
+
+        std::vector<int> numbers;
+        int trace = -1;
+        for (int i = 2; i < argc; ++i) {
+            if (std::string(argv[i]) == "--trace" && i + 1 < argc) {
+                trace = std::atoi(argv[++i]);
+            } else {
+                numbers.push_back(std::atoi(argv[i]));
+            }
+        }
+        if (numbers.empty()) {
+            for (const auto& r : races.races) numbers.push_back(r.number);
+        }
+
+        int complete = 0, failed = 0;
+        for (int number : numbers) {
+            const assets::ArcadeRace* race = races.find(number);
+            if (!race) {
+                std::printf("race %d: not in the file\n", number);
+                ++failed;
+                continue;
+            }
+            try {
+                const game::RaceTrack track = game::loadRaceTrack(installDir, race->location);
+                const physics::CollisionMesh ground(track.collision);
+                game::RaceSession session(track.route, &ground, race->laps);
+                session.setSprint(race->type == "Sprint");
+                session.setWet(core::toLower(race->weather) == "wet");
+                session.setExtremeNitro(race->extremeNitro);
+                session.setChallenge(game::RaceSession::challengeOf(race->type), race->challenge);
+                if (race->type == "ShowOff") {  // three minutes, the car's multiplier (game-modes.md, "Show Off")
+                    const assets::ArcadeRaceCar* player = race->player();
+                    const game::PartsData data = game::loadPartsData(installDir);
+                    const assets::CarDef* def = player ? data.carDefs.find(player->car) : nullptr;
+                    session.setShowOff(3.0f, game::ShowOff::carMultiplier(def ? def->value : 0));
+                }
+                session.setAiLevel(race->aiLevel);
+                const game::PartsData parts = game::loadPartsData(installDir);
+                const bool showOff = race->type == "ShowOff";
+                for (const game::RaceEntry& e : game::arcadeEntries(*race, crews, &parts.catalogue)) {
+                    game::RaceCar car = game::loadRaceCar(installDir, e.car, e.parts, &parts);
+                    session.addCar(e.car + (e.player ? "*" : ""), car.dynamics, showOff && e.player,
+                                   std::move(car.shapes), e.skill, e.driver != 0, car.upgrades, e.parts);
+                    session.setDamageShape(session.carCount() - 1, car.damage);
+                }
+                if (showOff) session.setAutopilot(true);
+                // Generous time: every lap at 8 m/s plus a minute.
+                const float limit = session.raceDistance() / 100.0f / 8.0f + 60.0f;
+                int finishers = 0;
+                float nextTrace = 0.0f;
+                // How much the drivers weave: steering direction flips (sampled
+                // every 0.25 s) and the mean steer angle, while racing.
+                std::vector<float> lastSteer(size_t(session.carCount()), 0.0f);
+                long flips = 0, samples = 0;
+                double steerSum = 0;
+                while (session.raceTime() < limit) {
+                    session.update(0.25f, {});
+                    if (session.phase() == game::RaceSession::Phase::Racing) {
+                        for (int i = 0; i < session.carCount(); ++i) {
+                            if (session.car(i).finished) continue;
+                            const float steer = session.car(i).vehicle->wheelInfo(0).steer;
+                            if (steer * lastSteer[size_t(i)] < 0.0f) ++flips;
+                            lastSteer[size_t(i)] = steer;
+                            steerSum += std::fabs(steer);
+                            ++samples;
+                        }
+                    }
+                    if (trace >= 0 && trace < session.carCount() && session.raceTime() >= nextTrace) {
+                        nextTrace = session.raceTime() + 0.5f;
+                        const auto& c = session.car(trace);
+                        const physics::Vehicle& v = *c.vehicle;
+                        const core::Mat4 m = v.placement();
+                        const auto contacts = v.bodyContacts();
+                        int wheels = 0;
+                        for (int w = 0; w < v.wheelCount(); ++w) wheels += v.wheelInfo(w).contact;
+                        std::printf(
+                            "  %6.1fs %s: %7.1f m, %6.1f m/s, gear %d, at (%.0f, %.0f, %.0f), up %.2f, "
+                            "nose (%.2f, %.2f), %d wheels, %d rigid / %d spring / %d with cars\n",
+                            session.raceTime(), c.name.c_str(), c.race.distanceFromStart() / 100.0f, v.forwardSpeed(),
+                            v.gear() - 1, m.m[3], m.m[7], m.m[11], m.m[5], m.m[2], m.m[10], wheels, contacts.rigid,
+                            contacts.spring, contacts.withCars);
+                    }
+                    finishers = 0;
+                    for (int i = 0; i < session.carCount(); ++i) finishers += session.car(i).finished;
+                    if (finishers == session.carCount()) break;
+                }
+                std::string results;
+                for (int i : session.order()) {
+                    const auto& c = session.car(i);
+                    char buf[64];
+                    std::snprintf(buf, sizeof buf, " %s %s", c.name.c_str(),
+                                  c.finished ? (std::to_string(int(c.finishTime)) + "s").c_str() : "dnf");
+                    results += buf;
+                }
+                if (samples > 0) {
+                    std::printf("  steering: %.0f flips a minute per car, mean %.1f degrees\n",
+                                double(flips) / (double(samples) * 0.25 / 60.0), steerSum / double(samples) * 57.29578);
+                }
+                std::printf("race %2d %-9s %-22s %d laps %5.0f m: %d/%d finished;%s\n", number, race->type.c_str(),
+                            race->location.c_str(), session.laps(), session.raceDistance() / 100.0f, finishers,
+                            session.carCount(), results.c_str());
+                // Where the cars that did not finish ended up.
+                for (int i = 0; i < session.carCount(); ++i) {
+                    const auto& c = session.car(i);
+                    if (c.finished) continue;
+                    const physics::Vehicle& v = *c.vehicle;
+                    const core::Mat4 m = v.placement();
+                    const auto contacts = v.bodyContacts();
+                    std::printf(
+                        "  %s: at %.0f of %.0f m, %.1f m/s, up %.2f, %d rigid / %d spring contacts, "
+                        "at (%.0f, %.0f, %.0f)\n",
+                        c.name.c_str(), c.race.distanceFromStart() / 100.0f, session.raceDistance() / 100.0f,
+                        v.forwardSpeed(), m.m[5], contacts.rigid, contacts.spring, m.m[3], m.m[7], m.m[11]);
+                }
+                std::fflush(stdout);
+                if (finishers == session.carCount()) {
+                    ++complete;
+                } else {
+                    ++failed;
+                }
+            } catch (const std::exception& e) {
+                std::printf("race %2d: error: %s\n", number, e.what());
+                ++failed;
+            }
+        }
+        std::printf("%d race(s) with every car finishing, %d not\n", complete, failed);
+        return failed ? EXIT_FAILURE : EXIT_SUCCESS;
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "error: %s\n", e.what());
+        return 1;
+    }
+}

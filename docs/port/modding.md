@@ -1,0 +1,257 @@
+# Modding
+
+The plan for letting players add their own cars, routes, maps, parts, music
+and game modes, and change existing ones, without the original tools. It is
+a design agreed before the work: each piece lands with the system it
+touches, and this page follows what is built. The roadmap tracks it as
+milestone 11.
+
+## Principles
+
+- **The original game is the first mod.** Everything the port reads comes
+  through one layered file system; the user's Juiced install is its bottom
+  layer, mods sit above it.
+- **Mods never ship the game's own files.** A mod brings its own content
+  and may refer to the base game's files by path (a new car reusing a base
+  car's wheels). See the README's Legal section.
+- **Adding must not mean copying.** A mod that adds one car does not replace
+  `cardefs.txt`; two such mods work together.
+- **Data first, scripts for rules.** Most of what a mod changes is data in
+  the game's documented formats (`docs/formats/`) or open ones. Rules data
+  cannot express are written in Lua.
+- **The simulation stays the port's.** Scripts see race events and set
+  rules, HUD text and results; they do not reach into the physics, and they
+  run on the fixed simulation step so replays stay exact.
+- **Every target.** Nothing in the design needs a desktop: no native
+  plugins, small decoders, content loaded when it is used (PS Vita).
+
+## Layers
+
+```
+base     the user's Juiced install: the .dat archives and loose folders
+port     the port's own data: config/, fixes, defaults
+mods     each enabled mod, in load order; a later one wins
+user     the player's own: a music folder, settings
+```
+
+A file in a higher layer replaces the same path below it; a new path adds.
+`core::GameFiles` is the one way game code reads files today, so it becomes
+this layered system: mounting `.dat` archives stays the base layer's
+business. Loose files in a mod are matched ignoring case, as the base
+game's are.
+
+## Registries and ids
+
+The game keeps its things in whole-file lists (`cardefs.txt`,
+`arcaderaces.txt`, the part files, `cmscrews.txt`). The port builds a
+**registry** per kind from every layer:
+
+- the base files are read as they are;
+- a mod adds **fragments** (for example `cars/<car>/cardef.txt`, one
+  `[BeginCar]` block), merged by id: a new id adds, an existing one
+  replaces;
+- every entry has a namespaced id, `base:350z`, `skyline-r34:skyline`.
+
+**Built for parts:** a mod adds parts with files in its `parts/` folder,
+in the game's format (`[BeginMod] <TYPE>` ... `[EndMod]`,
+docs/formats/car-dynamics.md, Upgrades), any file names. They come after
+the game's parts (and those of mods loaded before), so the game's part
+numbers stay; each part keeps the id of the mod that added it, and the
+arcade's random parts are drawn from all of them by level. A mod can still
+replace a whole part file (`scripts/turbos.txt`). Ids for parts in the
+port's own saves are still to come.
+
+Kinds: cars, paints, tracks and routes, races, parts (and horns), crews,
+districts, HUD windows, music, game modes. The port's own `config/` tables
+(`districts.txt`, `record-routes.txt`) are the base layer of theirs.
+
+**Ids, not positions.** The game stores a fitted part as its position in its
+file (`docs/formats/car-dynamics.md`, Upgrades), which a mod adding a part
+would shift. The port's own saves store ids. Saves written in the game's
+format keep positions, for the base game's parts only.
+
+## Formats
+
+Each kind of asset has importers that build the same structures in memory:
+
+| Kind | The game's | Also accepted |
+|---|---|---|
+| Models | `.d8m`, `.boh` | glTF |
+| Textures | `.ddt` | PNG, DDS |
+| Physics, definitions | the game's text files | (as they are: readable and documented) |
+| Sound | the game's banks and streams (WMA) | WAV, OGG, FLAC, MP3 |
+
+**Audio** goes through an `audio::Decoder` interface. Small portable
+decoders cover WAV, FLAC, MP3 and OGG on every target. WMA, the format of the
+game's music, needs its own: the WMA decoder from FFmpeg, or FFmpeg as an
+optional backend on desktops. A tag reader (ID3, Vorbis comments,
+WMA/ASF) gives each track its title and artist, for the music menu and the
+in-race "now playing". The playlist is a registry like the others: the
+game's music, mods' and the player's music folder.
+
+## Game modes
+
+A mode mod appears where the game offers its own: Time Trial, for one,
+belongs in the custom race's race type list beside Race, Sprint, Show Off
+and Solo (a mode declares where it is listed).
+
+A mode is first of all **data**: the cars, the route, laps, opponents,
+targets, the HUD window and how a result is scored. Time Trial (career has
+it only as a crew challenge) is a solo race with a target time and a ghost.
+The arcade races, career challenges and point-to-point variants fit the same
+shape.
+
+What data cannot express is written in **Lua** (small, embeddable, common
+among modders, runs on the handheld targets). A script gets a narrow API:
+
+- events: the countdown, the start, a lap, a split, a car finishing,
+  wrong way, a collision;
+- the race: cars, places, times, distances (read only);
+- rules: end the race, set a result, a penalty;
+- presentation: HUD text, messages, sounds.
+
+Scripts run on the simulation's fixed step, from a fixed seed, so a race
+with a script replays exactly. Other scripting languages may come later
+through the same API.
+
+## Languages
+
+The game's text is numbered: `english.txt` and the other languages' string
+tables (one UTF-16 string per line, looked up by line number) and the
+windows' captions (`.eng`, `.fre`, ...). A **language pack** is a mod with
+those files, its speech and its subtitles.
+
+- **Names, not line numbers.** Each line the port uses gets a stable name
+  (`hud.slow_down`), the game's number kept as an alias. Translations and
+  new strings (a mode's own) are added by name and never clash.
+- **Fonts beyond the game's.** The `.d8f` fonts are pictures of a fixed set
+  of characters (Latin with accents, and what Patch 1.1 added for Czech,
+  Polish and Russian). The port also takes TrueType/OpenType fonts,
+  rendered when they are used, with a fallback chain (a font for what
+  another lacks), so any script can be added. Right-to-left and complex
+  scripts need text shaping (HarfBuzz): an optional part.
+
+## Menus and HUD
+
+The `.ui` window files already describe a screen as data (elements,
+places, fonts, textures, transitions), so a restyled menu or HUD is new
+window files and textures. What code decides today becomes data:
+
+- **HUD values.** The race publishes named values (`speed`, `rpm`,
+  `boost`, `lap`, `position`, `split_delta`, `gap_ahead`, ...). A window
+  binds an element to a value; a Lua script can work out new ones (g-force,
+  a delta bar, tyre slip). The game's HUDs are the base layer's bindings.
+- **Menu flow.** Which button leads where is in the front end's code
+  (it compares event names). Screens and the moves
+  between them become data, so a mod can add an entry, such as a mode, to
+  a menu.
+- **Screen shapes.** A window can come in variants for 4:3, 16:9,
+  ultrawide and handheld screens, beside the game's stretched layout and
+  the port's anchored one.
+
+## Handling
+
+The handling is the port's reference: the unmodded game stays one switch
+away, and every change to it is visible.
+
+1. **Car data.** `dynamic_<car>.txt` and the parts' values are readable
+   and documented (`docs/formats/car-dynamics.md`); a mod overrides them as
+   files.
+2. **Global tuning.** The constants that are code today (the torque factor
+   2.8, the default drag 1.55, the tyre model's shaping, the aids) move to
+   one physics config whose defaults are the game's values.
+3. **Other models.** A different tyre or drivetrain model is built into the
+   engine and chosen by name from a profile. Scripts do not run inside the
+   physics step: too slow on handhelds and harder to keep exact.
+
+**Replays and records** carry the active mods' ids and a checksum of the
+physics data, so a replay runs again as it was and a modded car's lap
+times are never compared with stock ones.
+
+## More places to mod
+
+- **Opponents:** skills, the rubber band, aggression and mistakes (all
+  data in the port: `docs/formats/opponents.md`).
+- **Cameras:** chase distances and field of view, new views (a bumper
+  camera, TV-style replay cameras) as data, their movement in Lua.
+- **Weather and time of day:** the tracks' atmosphere files
+  (`<track>_<time>_<dry|wet>.atm`) drive the lights, fog and sky, and in
+  the wet the rain: bursts on and off between `Min/MaxRainOnTime` and
+  `Min/MaxRainOffTime`, the road wetting from `MinRoadWetness` to
+  `MaxRoadWetness` over `RoadWetnessTime` (docs/formats/track.md). A
+  weather mod adds presets beside Clear and Wet (drizzle, storm, fog,
+  overcast): a `[Name]` block in `config/weather.txt` naming its
+  atmosphere file, its effect definitions set, the effects that follow the
+  camera and its ambient sound (docs/formats/effects.md, "Weather
+  presets"), listed where the game offers its weather choice.
+- **Particle effects:** `mods/<mod>/effects/*.txt` in the game's
+  `effectsdefs` format add effects or replace the game's by name (a
+  heavier rain, more smoke); new behaviour (a snow class) would come with
+  mod code later.
+- **Routes:** a new route on an existing map is a `.spl` file (racing
+  lines and grid). An in-game route editor would make them easy to make.
+- **Accessibility:** colour-blind HUD palettes, bigger text, subtitles,
+  control layouts.
+- **Rules:** ghosts and leaderboards for Time Trial, championships of
+  several races, elimination, drift scoring: modes on the Lua API.
+
+This list grows as the port does: each system ported is looked at for
+what players could change in it.
+
+## Mods on disk
+
+```
+mods/                     next to the port (the viewer: --mods DIR, --no-mods)
+  load-order.txt          enabled mods, first loaded first (the mod manager writes it)
+  skyline-r34/
+    mod.toml
+    cars/...              the game's loose folders, mirrored
+    scripts/...           an archive's files: scripts.dat's in scripts/
+    config/...            the port's config files
+  rally-pack/             a pack: a folder of mods
+    gravel-tyres/
+      mod.toml
+    forest-routes/
+      mod.toml
+```
+
+A mod mirrors the install. A file in a `.dat` archive is replaced by the
+same name in a folder named after the archive (`scripts/dynamic_350z.txt`
+for scripts.dat's), a loose file by the same path, and the port's own files
+by `config/<name>`; names match in any case. The last mod loaded wins.
+
+`load-order.txt` lists folders, one a line (`pack/mod` inside a pack, `#`
+comments). Without it every folder holding a `mod.toml`, packs' too, is
+enabled, by name. A listed folder that is missing, or a manifest the
+loader cannot read, is reported and left out.
+
+`mod.toml`: `id`, `name`, `version`, `author`, `description`,
+`requires = ["id", ...]` (mods it needs, loaded before it) and
+`conflicts = ["id", ...]`. A mod whose requirement is not enabled is left
+out, as is the later of two that conflict, and a requirement loaded after
+the mod needing it is reported. To come: a port version requirement,
+reports of two mods replacing the same file, and `.zip` mods.
+
+**Built** (`core::Layers`, `core::findMods`, `core::GameFiles`): the layers,
+`load-order.txt`, packs, the manifest with requirements and conflicts;
+the viewer loads mods.
+The check tools (replaycheck, racecheck, assetcheck) read the game as it
+is.
+
+A `modcheck` tool, like `assetcheck`, reads a mod the way the port will and
+reports what it cannot use. The format pages in `docs/formats/` are the
+modding reference.
+
+## Order of work
+
+1. The layered file system, `mods/`, `mod.toml` and `load-order.txt`
+   (built). Everything else depends
+   on it.
+2. Registries with ids, each as its system is worked on: parts first, then
+   cars, routes, races and music.
+3. The audio decoder interface and the music playlist with tags.
+4. Mode definitions and Lua, with Time Trial as the first mode.
+5. glTF and PNG importers.
+6. Named strings and run-time fonts; HUD values and menu flow as data; the
+   physics config with the game's values as defaults; replays recording
+   their mods.

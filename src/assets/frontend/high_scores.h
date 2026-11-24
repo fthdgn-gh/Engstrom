@@ -1,0 +1,28 @@
+#pragma once
+
+// The game's lap records (SAVE\HS\USERDATA in the user's application data):
+// an 8-byte header (meaning open), then one 40-byte entry per route, in the
+// order of a route table built into the game, which the port reads from
+// config/record-routes.txt. Format: docs/formats/race-hud.md, "Lap records".
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace assets {
+
+struct LapRecord {
+    std::string holder;   // who set it, as UTF-8 (the game stores UTF-16); "-" when nobody has
+    float time = 300.0f;  // seconds; 300 means none (cruise routes hold 0)
+    bool set() const { return time > 0.0f && time < 300.0f; }
+};
+
+// The records in file order. Throws core::ParseError on a file of the wrong size.
+std::vector<LapRecord> parseHighScores(const std::vector<uint8_t>& data);
+
+// config/record-routes.txt: "<slot> <world>" lines ('#' comments). Returns
+// the worlds by slot (empty where a slot is not listed). Throws
+// core::ParseError on a malformed line.
+std::vector<std::string> parseRouteList(const std::string& text);
+
+} // namespace assets

@@ -1,0 +1,173 @@
+#include "game/ai/ai_driver.h"
+
+#include "game/ai/race_line_geometry.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace game {
+
+namespace {
+
+constexpr float kSliding = 0.25f;         // sideways over forward speed: sliding, no line keeping
+constexpr float kMaxSteering = 0.45f;     // of the lock, after SteeringFactor
+constexpr float kBendHorizon = 2.0f;      // s ahead the bends are read over, plus (1 - skill)
+constexpr float kAdvisoryHorizon = 6.0f;  // s, for the player's driving aid
+constexpr float kAdvisorySpeed = 105.045f;
+constexpr float kFinishedSpeed = 50.0f;  // m/s at most after the finish
+constexpr float kFinishedBrake = 0.4f;   // past a point-to-point finish
+constexpr float kRollingBack = -1.0f;    // m/s: rolling backwards, stop first
+constexpr float kReverseThrottle = 0.75f;
+constexpr float kNearestLineTime = 4.0f;  // s of racing it takes whichever line is nearer
+constexpr float kBelowLine = 1000.0f;     // cm under its line: fallen off
+
+core::Vec3 positionOf(const physics::Vehicle& car) {
+    const core::Mat4 m = car.placement();
+    return {m.m[3], m.m[7], m.m[11]};
+}
+
+} // namespace
+
+const ProgressLine& AiDriver::drivenLine(const Situation& s) const {
+    const ProgressLine* l = s.lines[line()];
+    return l && !l->empty() ? *l : *s.lines[Fast];
+}
+
+physics::VehicleControls AiDriver::drive(physics::Vehicle& car, const Situation& s, float seconds) {
+    physics::VehicleControls c;
+    c.throttle = next_.throttle * next_.throttle;
+    c.brake = next_.brake * next_.brake * next_.brake;
+    c.steering = std::clamp(next_.steering, -1.0f, 1.0f);
+    c.handbrake = next_.handbrake;
+    c.nitro = nitro_.firing();
+
+    if (!s.lines[Fast] || !s.progress || s.lines[Fast]->empty()) return c;
+    const RaceProgress& progress = *s.progress;
+    const CarNearby* first = s.neighbours && !s.neighbours->empty() ? &s.neighbours->front() : nullptr;
+
+    chooseLine(car, s, false);
+    next_.handbrake = 0.0f;
+    next_.steering = steering(car, s, seconds);
+    const float lastThrottle = next_.throttle;
+    speed(car, s, seconds);
+
+    NitroPolicy::Input n;
+    n.extremeNitro = s.extremeNitro;
+    n.finished = progress.finished();
+    n.sprint = s.sprint;
+    n.named = named;
+    n.bend = bend_;
+    n.lastThrottle = lastThrottle;
+    n.averageSlide = s.averageSlide;
+    n.raceLaps = s.raceLaps;
+    n.laps = progress.laps();
+    n.attackLine = line() == Attack;
+    n.first = first;
+    nitro_.update(car, n, dice_, seconds);
+
+    Pace::Input p;
+    p.baseSkill = baseSkill;
+    p.named = named;
+    p.raceTime = progress.raceTime();
+    p.place = s.place;
+    p.playerPlace = s.playerPlace;
+    p.aiLevel = s.aiLevel;
+    p.cars = s.neighbours;
+    pace_.update(p, dice_, seconds, next_.throttle);
+
+    Mistakes::Input m;
+    const core::Vec3 v = car.velocity();
+    m.speed = std::sqrt(core::dot(v, v));
+    m.forward = car.forwardSpeed();
+    m.named = named;
+    m.place = s.place;
+    m.playerPlace = s.playerPlace;
+    mistakes_.update(next_, m, dice_, seconds);
+    return c;
+}
+
+float AiDriver::steering(physics::Vehicle& car, const Situation& s, float seconds) {
+    const LinePlace place = LinePlace::of(drivenLine(s), *s.progress);
+    const core::Mat4 m = car.placement();
+    const core::Vec3 position{m.m[3], m.m[7], m.m[11]};
+    const core::Vec3 heading = horizontal({m.m[2], m.m[6], m.m[10]});
+    const float forward = car.forwardSpeed();
+    const float sideways = std::fabs(core::dot(car.velocity(), core::normalize({m.m[0], m.m[4], m.m[8]})));
+
+    // Turn onto the line's direction a speed-dependent distance ahead.
+    float angle = headingError(heading, directionAhead(place, lookAhead(forward)));
+
+    // Unless sliding: back onto the line, and round the cars about.
+    if (sideways < kSliding * std::fabs(forward)) {
+        LineKeeper::Input in;
+        in.angle = angle;
+        in.forward = forward;
+        in.bend = bend_;
+        in.raceTime = s.progress->raceTime();
+        angle += keeper_.correct(car, offsetFrom(place, position), in, seconds);
+        if (s.neighbours && !recovery_.reversing()) angle = traffic_.steerAround(angle, *s.neighbours, s.sprint);
+    }
+
+    const float shaped = recovery_.steerOut(steeringShape(angle), seconds);
+    return std::clamp(std::clamp(shaped, -1.0f, 1.0f) * steeringFactor_, -kMaxSteering, kMaxSteering);
+}
+
+void AiDriver::speed(const physics::Vehicle& car, const Situation& s, float seconds) {
+    next_.throttle = next_.brake = 0.0f;
+    if (!s.racing) return;  // held on the grid by the race
+    const RaceProgress& progress = *s.progress;
+    const ProgressLine& line = drivenLine(s);
+
+    bend_ = bendMeasure(LinePlace::of(line, progress), car.velocity(), (1.0f - pace_.skill()) + kBendHorizon);
+    float target = cornerSpeed(bend_, pace_.skill(), s.minCornerSpeed);
+    if (progress.finished()) target = std::clamp(target, 0.0f, kFinishedSpeed);
+
+    const float forward = car.forwardSpeed();
+    const SpeedControl control = speedControl(forward, target);
+    Traffic::Pedals pedals{control.throttle, control.brake};
+    if (forward < kRollingBack && !recovery_.reversing()) pedals = {0.0f, 1.0f};
+
+    Traffic::Road road;
+    road.speed = forward;
+    road.bend = bend_;
+    road.raceTime = progress.raceTime();
+    road.lineOffset = keeper_.lastOffset();
+    road.touchingCars = car.bodyContacts().withCars > 0;
+    road.sprint = s.sprint;
+    traffic_.yield(pedals, s.neighbours, road, seconds);
+
+    if (recovery_.reversing()) pedals.throttle = kReverseThrottle;
+    if (progress.finished() && line.pointToPoint()) pedals = {0.0f, kFinishedBrake};  // slow down and stop
+    next_.throttle = pedals.throttle;
+    next_.brake = pedals.brake;
+}
+
+void AiDriver::chooseLine(const physics::Vehicle& car, const Situation& s, bool player) {
+    if (!s.lines[Fast] || !s.lines[Attack] || s.lines[Attack]->empty() || !s.progress) return;
+    bool changed;
+    if (s.progress->raceTime() < kNearestLineTime || player) {
+        changed = lineChoice_.takeNearest(s.lines, *s.progress, positionOf(car));
+    } else {
+        changed = lineChoice_.pass(s.neighbours && !s.neighbours->empty() ? &s.neighbours->front() : nullptr);
+    }
+    if (changed) keeper_.restartPull();
+}
+
+bool AiDriver::tick(const physics::Vehicle& car, const Situation& s, float seconds) {
+    lineChoice_.elapse(seconds);
+    traffic_.elapse(seconds);
+    if (!s.progress || !s.racing) return false;
+    bool belowLine = false;
+    if (!s.progress->finished()) {
+        const float lineHeight = drivenLine(s).points()[size_t(s.progress->next())].position.y;
+        belowLine = positionOf(car).y < lineHeight - kBelowLine;
+    }
+    return recovery_.update(car, s.progress->raceDistance(), s.done, belowLine, seconds);
+}
+
+float AiDriver::advisorySpeed(const physics::Vehicle& car, const Situation& s) const {
+    const float bend = bendMeasure(LinePlace::of(drivenLine(s), *s.progress), car.velocity(), kAdvisoryHorizon);
+    return std::max((1.0f - bend) * kAdvisorySpeed, s.minCornerSpeed);
+}
+
+} // namespace game

@@ -1,0 +1,285 @@
+# Game modes: Arcade, Career, Quick Race
+
+The game's three single-player modes all end in the same thing: a race
+setup (a route, cars, laps, time of day, weather) run by the race code.
+
+**Status:** Arcade races are parsed (`src/assets/arcade_races.*`, checked by
+`assetcheck`) and run (`game::RaceSession`): `viewer race <n>`
+drives one, `racecheck <folder>` runs all 75 without graphics with every car
+on the stand-in AI, and every car finishes every race. **Open:** the game's
+own race and AI code, Career (CMS), Quick Race, unlocks and saves.
+
+## Arcade (`arcaderaces.txt`)
+
+In `scripts.dat`. Text, `Key values…` lines, `;` comments. The file's header
+comment lists the values: types, times of day, weather, the eight crews
+(drivers 1–8).
+
+`[Race] n` … `[EndRace]` (75 races):
+
+| Key | Meaning |
+|---|---|
+| `Type` | `Circuit`, `P2P`, `Sprint`, `ShowOff`, `Speed`, `PerfectLap`, `TimedLap` |
+| `Location` | A route world without `.wld`, any case: `Engstrom_r1` is `Engstrom_R1.wld` in `tracks/Engstrom District.dat` |
+| `NumLaps` | Laps |
+| `Car driver car modLevel` | `Player` or an opponent 1–8; the car id (`cars/<id>.dat`, `dynamic_<id>.txt`); mod level 0 stock … 3, 4 prototype |
+| `Time` | `Morning`, `Afternoon`, `Evening`, `Night` (any case): the track's time-of-day lighting |
+| `Weather` | `Dry`, `Wet` |
+| `Challenge` | The target, by type: mph, seconds or a show-off score |
+| `DevChallenge` | A marker without a value (15 races) |
+| `AILevel` | Opponents' level (e.g. −20) |
+| `ExtremeNitro` | A flag on races 71–75 |
+| `CarColour` | The player's paint: base rgb, metallic rgb + shine, pearlescent rgb + shine (0–255; shines 0–1; 2 races leave out the last shine) |
+| `CarDecal`, `CarWheel` | Type and rgb |
+| `CarNeon` | rgb |
+
+`[UnlockTracks] n` … `[EndUnlock]` (11 levels): `Track` and `BonusTrack`
+locations. `arcadeunlock.txt` lists cars by level (`Level ; H`, `Car punto`,
+…), `arcadecollection.txt` their colours; progress is saved to
+`ArcadeUnlock.sav`.
+
+### Running a race
+
+Every route's racing line (`.spl`, see [track.md](track.md)) is a loop.
+Routes marked `ROUTETYPE POINT2POINT n` (point-to-point and sprint routes)
+finish at point `n`: the line runs on past it and back to the start, but
+that stretch is not a road. On every one of them it crosses the route's
+walls (`.cld`), and only past point `n`; circuit routes' lines cross none.
+
+### Race progress
+
+How the game counts laps and the finish (every car, every
+frame; the port: `game::RaceProgress`, `src/game/race_progress.*`). It
+measures on the file's own points of the `FAST` line (line 0; `ATTACK` is 1,
+`CENTRE` 2, by the order of the `.spl`'s splines); every route's three lines have the same number of
+points.
+
+**The points** (built after loading the `.spl`): each point gets the
+direction from the point before it (point 0: from the last), unit length in
+3D, the length of that step, and the distance round the lap (0 at point 0,
+then adding each step). The loop's length is the last point's distance plus
+point 0's step.
+
+**Each update**, with the car's position `p` and the point it is heading
+for `next` (0 at the start, the car on the grid behind point 0):
+
+1. **Back:** unless it is a point-to-point race heading for point 0: if `p`
+   is behind the previous point's plane (`(p − q)·dir < 0` in plan view)
+   and nearer to it in plan view than to `next` in 3D, it heads for the
+   previous point again; back to point 0 that way takes a lap off.
+2. **Forward:** `d = (p − next)·dir` in plan view; past the plane (`d > 0`)
+   the car heads for the point after (one point per update), and the
+   fraction of the step done is `1 − clamp(−d / step, 0, 1)` (0 just past).
+3. **Laps:** heading into point 1 (over the start) or, on a point-to-point
+   route, into point `n + 1` (past the finish) adds a lap. The first is lap
+   1; the car finishes when `laps − 1` equals the race's laps, and it
+   joins the finishing order.
+4. **Distances:** round the lap: the previous point's distance + step ×
+   fraction; the race: laps × loop + that (on the grid, before lap 1, just
+   the lap distance, so it runs on smoothly over the start). Going the wrong
+   way: the lap distance went down since the last update (reset at a lap).
+
+**Times** (every frame once the start timer is 0, until the
+car finishes): the race time and the lap time run. The
+first crossing of the start does not reset the lap time, so lap 1 includes
+the run-up from the grid. At each later crossing the lap is done: if the car
+has not finished, a lap faster than the best (0 for none) becomes
+the best (and the race checks it against the track record); the lap time goes back
+to 0 unless that was the last lap. The same timer step ends the challenge
+races: TimedLap and PerfectLap when the lap time passes the challenge
+time, Speed on the target speed. The port:
+`RaceProgress::update` (its `clock`), `lapTime`, `bestLap` (and `lastLap` for its HUD); the
+challenges in `game::RaceSession::setChallenge`.
+
+**Splits**: five per lap at the FAST line's points 0, n/5, 2n/5, 3n/5 and
+4n/5 (n its points; set while the points are built, before the
+bends), kept on the route, each with the first point, the
+race time and the car of the last stamp. A car's next split is
+passed when its next point reaches the split's point (and not yet the
+next split's); the start line is split 0, which only the first crossing
+passes, since a timed lap starts the count again at 1
+(in the progress update):
+
+- After the start line, the lap time there against the best at that split is the delta (0 the first time) and the HUD
+  shows it. Crossing the line, the delta is the lap time against the best
+  lap.
+- A lap counts for timing (best lap, the lap time reset) only after all
+  five splits, or on a point-to-point route: turning back before them
+  keeps the lap's time running.
+- The player's car stamps every split, and at a split after the line
+  learns its gap to the car ahead when the last stamp there was a
+  car ahead of it in place. Another car going through a split the player
+  stamped, while behind the player, gives the player its gap behind; it stamps the split itself only when it is ahead of the
+  player.
+
+The port: `RaceProgress` (`passedSplit`, `splitDelta`, `lapTimed`),
+`RaceSession::stampSplit`, the HUD's SPLIT1, CARAHEAD and CARBEHIND. Route
+"zones" are the driving aids' bends ([race-hud.md](race-hud.md#driving-aids)).
+
+**The finish of a point-to-point route**: crossing the start counts lap 1
+and passing point `n` lap 2, which ends a 1-lap race. On a point-to-point
+route the race is always 1 lap: the race manager takes the laps from the
+race setup (`NumLaps`) unless the route is
+`ROUTETYPE POINT2POINT`, when it takes 1. So
+races 21 and 24, "Circuit" with 3 laps on point-to-point routes, run once to
+point `n`.
+
+**Places** (each frame, after every car's update): all cars sorted by race
+distance, furthest first (finished cars are in
+the sort too), and each car still racing takes its position in that order
+(it also keeps the place before). A finished car keeps
+its place in the finishing order. The port: `RaceSession::places`.
+
+**The start** (counted down each frame): the race manager's timer holds the cars on the grid until it runs out. Race setup
+sets 14 s (4.005 s for ShowOff, 4 s in other modes) and 3
+counts, but the track intro (camera mode 9, playing
+`<route>_intro.cam`) parks it at 99 s while it plays and sets **6 s** when it
+ends (also when the `.cam` is missing), with the pre-start camera (mode 10).
+Below 4 s the race camera takes over. Each time the timer drops below the
+counts left, the airhorn sounds (44 kHz) and the count goes down: at 3, 2 and
+1 s left; at 0 it sounds "go" (55 kHz). The port holds 6 s and shows 3, 2,
+1 in the last three (`RaceSession::kCountdown`, `countLeft`) and sounds
+the airhorn with them (`game::RaceAudio`). In the
+viewer an arcade race plays the intro and the pre-start sweep first and
+starts the session when the race camera takes over, with 4 s left
+(`RaceSession::startCountdown`, [cameras.md](cameras.md#track-intro-mode-9)).
+
+**The grid** (single player): every `Car` line of the race
+(`player` or the driver, the car, the
+mod level, in file order) goes on the next `GRIDPOINT` of the `.spl`, the first line on the
+first point. The player's line is first in all 75 races, so the player
+starts on the first grid point. The port does the same
+(`game::arcadeEntries`).
+
+**Not decoded yet:**
+
+- the start: the AI drives once a race clock passes 5 s, and its controls go onto the car squared (throttle), cubed
+  (brake), clamped (steering);
+- opponents: see [opponents.md](opponents.md); the port has the game's
+  steering and speed, the rest is to come.
+
+### Challenges: TimedLap, PerfectLap, Speed
+
+Race types 0, 1 and 2: solo runs
+of one lap, the `Challenge` the target, in seconds or mph.
+
+- **TimedLap**: the lap within the target; the lap time passing it ends
+  the run, failed (in the progress's timer step).
+- **PerfectLap**: the same, and the first knock that would dent the car
+  (damage.md) ends it, failed.
+- **Speed**: the forward speed × 2.235 must pass the target within 10 s of
+  racing, then stay above it to the end of the lap.
+
+The HUD is `hud_solo`: the record panel shows "TARGET" (line 43) over the
+target time, or the speed with its unit; in Speed races its speed box shows
+the speed, "SPEED ACHIEVED" (45) when the target is reached, "ACHIEVE
+TARGET SPEED" (46) in the 6th, 8th and 10th second before that, and "DRIVE
+FASTER" (47, 1.5 s) within 15 mph of the target after it. At the end
+`hud_race_complete` says "CHALLENGE COMPLETED" (381) over the best lap or
+"CHALLENGE FAILED" (382); then `hud_challenge_results` the verdict and why:
+"OUT OF TIME" (378), "CAR DAMAGED" (377), "YOU ARE TOO SLOW" (379),
+"TARGET SPEED NOT REACHED" (380), or the best lap ("WELL DONE", 376, for
+Speed). The port: `RaceSession::setChallenge`, `finishReason`.
+
+### Sprint
+
+Race type 6, a drag:
+
+- **Manual gears only** (english 73): the player's automatic gearbox is
+  off. Every gear change is judged against the
+  power band's top: within 150 rpm "OPTIMUM CHANGE" (78), below "EARLY
+  CHANGE" (79), above "LATE CHANGE" (80); feedback only. No shift light (the
+  HUD hides `GEARLIGHT1`), no driving aids or splits.
+- **AI**: nitro on straights from 5 m/s, in short bursts; at most 4 cars.
+- **Heats**: three offline, "HEAT n / 3" (554) for 4 s at each start. Each
+  heat gives 6, 4 and 2 points to the first three; points and race time
+  carry over. At the finish the camera stays on the chase view and
+  `hud_sprint_results` opens at once: a row per car, its place, driver,
+  crew, car and "points - (time)"; OK shows NEXT HEAT, OK again starts the
+  next heat; after the last the rows are the standings by points, ties by
+  total time.
+
+Not found: a launch control or a lane lock (the search was not
+exhaustive). The port shows a heat's rows with the points so far and the
+heat's time (GUESS), and the series ends by quitting the viewer (no front
+end); gear changes into or out of neutral and reverse are not judged
+(GUESS).
+
+### Show Off
+
+The arcade ShowOff races are the game's race type 4, internally "Cruise"
+(the career's SHOW OFF events too): three minutes alone on a cruise route, scoring stunts. Laps end
+nothing (9999), the start is 4 s, the run ends at time up; the arcade race
+is won by a score strictly above its `Challenge`.
+
+- **Moves** (english.txt 339 + id), checked every frame:
+  - held: **High Speed** (top gear near the top of the revs, or past
+    200 km/h; speed × 0.01 a frame), **donuts** left/right and reversing
+    (tyres smoking, under 10 m/s, 20 reversing; ≈ 2.5 t² over t s, after
+    2 s), **Drift** (5.7°–45° slip above 20 m/s; 5 × the slip a frame) and
+    **Nitrous Drift** (the same with nitro, 25 ×);
+  - at once: **Bootleg** 75, **360** 500, **180** 200, **Boomerang** 300,
+    **J-Turn** 150 (handbrake turns judged by yaw rate, reversing and the
+    direction before and after).
+  Every amount × the combo × the car multiplier.
+- **Chain**: points go into a pot, banked into the score 3 s after the last
+  move (5 % a frame); a crash past 10 m/s of change in a frame (Wipeout!,
+  Mega Wipeout!, Crash 'n Burn!) loses the pot and 5 / 10 / 15 of the combo.
+- **Combo** 1–25: +1 for a move different from the last (worth 10 or more);
+  after 20 s without one it drops one every 2 s. **Boring!!**: past 30 s of
+  donuts or of High Speed in the session, those count against.
+- **Specials**: nine sequences of the last four moves (Super Donut, Double
+  360, Chain Drift, Max Speed 360...), worth 250–2500 and a combo bonus,
+  halving each time.
+- **Car multiplier**: the car's value × 0.00005, 1 to 3.
+- **HUD** `hud_cruise`: SCORE, MOVE POINTS (the pot), COMBO (blinking as it
+  changes), the time left, the list of moves; at the start "TARGET SCORE"
+  (777) for 8 s and "CAR MULTIPLIER x1.0" (776) for 5 s. At time up "TIME
+  UP" (83) with the score, then `hud_cruise_results`: FINAL SCORE, RETRY,
+  REPLAY, CONTINUE.
+
+- **Bonus-move zones**: the marker nodes named `Move…` in the route's
+  cruise file. `CRUISE_MOVE` (MaxSpeed, Doughnut, UTurn, m360, m180, JTurn,
+  Drift, Boomerang; whole names, any case) is the move; done inside its
+  zone it gives combo +5 ("BONUS MOVE!", 1912, shows combo × 1000, never
+  scored). The HUD's BONUS MOVE panel is always there; the zone's move
+  name (english 1562–1569 by `CRUISE_MESSAGE`: HIGH SPEED, DONUT, BOOTLEG
+  TURN, 360, 180, BOOMERANG, J-TURN, DRIFT) flashes in it, a quarter second
+  on and off, while the car is in a zone not yet done. A zone done is no
+  longer entered. With every zone's bonus counted (`CRUISE_CROWD` set) "!!!
+  Crowd Pleaser Super Bonus !!!" (370) gives combo +25: never on the tracks
+  with crowd-only zones (`MOVE_CROWD…`), which are all three arcade ones.
+  `CRUISE_NAME` and `CRUISE_DIFFICULTY` do nothing.
+- **Crowds**: each `GROUP_CROWD…` marker under a zone is a crowd. While the
+  car is in the zone, every 0.5–4.5 s it shouts from the zone's marker
+  (3D, volume 1): one time in eight, while the zone is not done, the call
+  for its move (the `cruise` bank: `hk_doughnut`, `hk_jturn`…), else a
+  random shout of its mood: idle (whistles, airhorn), "ohh" while a move is
+  armed, laughter at a give-up, cheers at a move done or at the start, boos
+  at a wipeout (`hk_*` in `3d.cfg`); at most four start at a time.
+
+The port: `game::ShowOff`, stepped by `RaceSession`, its zones from the
+track's markers (the viewer; replaycheck runs have none), the crowds in
+`game::RaceAudio`. Not ported: the music's dip during cheers and boos, the last ten seconds' beeps, "MAX COMBO
+MULTIPLIER", the records table, the list's points column (shown on the
+line), the wear factor in the multiplier.
+
+## Career ("CMS")
+
+The executable's career screens are `CMS*` UI windows (`CMSHub`,
+`CMSCalendar`, `CMSMobilePhone`, `CMSGridWalk`, `CMSRespect`, `CMSBet`,
+`CMSCarDealership`, …); progress is saved to `CMSGlobal.sav`. Data in
+`scripts.dat`, not decoded yet:
+
+| File | Contents |
+|---|---|
+| `cmscrews.txt` | 9 crews: their races (`Circuit`, `P2P`, `Sprint`, `Cruise`, `Illegal` with per-race factors), drivers, car preferences, odds of race types and makes, prize money, entrance fees, colours |
+| `cmscrewmates.txt` | Crew members to recruit |
+| `cmscrewchallenges.txt` | Per-crew challenges (`LapTime`, `PerfectLap`, `Speed`) with a car and a reward |
+| `cmscareerchallenges.txt` | Milestones: cash, respect with named crews, owning a car |
+| `cmsflyers.txt` | Race flyers' fonts and colours |
+
+## Quick Race
+
+No data file: the executable's "custom" race (`custom`, `custom_loader`)
+is presumably assembled from the menu's choices into the same race setup.

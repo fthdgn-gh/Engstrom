@@ -1,0 +1,96 @@
+# Start-up, settings and hidden modes
+
+What the game does when it starts, where it keeps its settings, the
+switches it accepts and the modes it hides. The port reads the same
+settings and files.
+
+## Settings
+
+The game reads its settings from the registry key
+`HKEY_CURRENT_USER\Software\THQ\Juiced`, written by `JuicedConfig.exe`:
+
+| Value | Meaning |
+|---|---|
+| `Adapter` | Display adapter |
+| `RezHeight`, `RezDepth` | Resolution height and colour depth |
+| `Windowed` | Windowed mode |
+| `widescreen` | Widescreen |
+| `Shaders` | Shader quality |
+| `Antialiasing` | Antialiasing |
+| `threading` | Threaded rendering |
+| `language` | Language index |
+| `audioflags` | Audio options |
+| `MultiTurn` | Steering option |
+
+If the settings can't be read, the game starts a helper (**Open:**
+presumably `JuicedConfig.exe`) or shows an error.
+
+## Start-up order
+
+1. Read the settings (above).
+2. Mount the game folder as the root file system.
+3. Open `game.dat` if it exists. It isn't shipped; without it the game
+   reads from the folder.
+4. Create the shared material and texture caches, keyed by name (see
+   [materials.md](materials.md)).
+5. Open `textures.dat`.
+6. Open the `startup` window (`windows\startup.ui` in `ui.dat`, see
+   [ui-windows.md](ui-windows.md)).
+7. Open `scripts.dat`.
+8. Load `controls_dx9_<e|f|g|i|s>.txt`, picked by the language (English,
+   French, German, Italian, Spanish; Patch #1 adds `c`, `p`, `r` for Czech,
+   Polish and Russian).
+
+## Command-line switches
+
+Compared without regard to case.
+
+| Switch | Effect |
+|---|---|
+| `-1` … `-7` | Sets an option to 2, 4, 6, 8, 32, 64 or 100 (**Open:** meaning) |
+| `-localfx` | Local effects |
+| `-debugfx` | Local and debug effects |
+| `-nonpured3d` | No pure Direct3D device |
+| `-mtd3d` | Multithreaded Direct3D device |
+| `-r` | Removes the 60 fps frame limiter |
+| `-rf`, `-x`, `-s`, `-n` | Flags (**Open:** meaning) |
+| `-i` | Skips the disclaimer; the first screen is `loading` |
+| `-wet` | **Open:** presumably wet weather |
+| `-m` | Clears a setting `-i` applies (**Open:** meaning) |
+| `-cruise` | Checked, but has no effect |
+| `-automod <n>` | Auto-mod with a number |
+| `-host` | Host a network game |
+| `-connect <addr>` | Join a network game |
+| `-name <s>`, `-email <s>`, `-ppass <s>` | GameSpy profile |
+
+## System checks
+
+The original refuses to start when Windows reports less virtual address
+space than physical memory. That is true on any PC with more RAM than a
+32-bit process can address: the "requires Virtual Memory" error. Patch #1
+removed the check, and the port has none. The game also refuses to run
+while an installer (`setup.exe`) window is open, and brings an existing
+game window forward instead of starting twice.
+
+## Hidden split-screen mode
+
+The console versions' two-player split screen is still in the PC game,
+unreachable from its menus:
+
+- `multi.ui` ("SPLITSCREEN: play a splitscreen game on one console",
+  "SYSTEM LINK PLAY"): choosing split screen sets the game mode to 3 and
+  the player count to 2, then opens the quick-race setup (`instant_manu`).
+- Downstream: a two-player car select (`split_selcar.ui`: `CAR3D2`,
+  `CARNAME2`, `READY2`, `PLAYER2LOGO`), the quick race routing mode 3 to it
+  and back to `multi`, and a split-screen race HUD (`hud_split.ui`). All
+  are translated into the five languages.
+- The PC options screen still lists "VIBRATION (PLAYER 2)" and
+  "AUTO-GEARS (PLAYER 2)".
+- On PC the main menu's multiplayer entry sets mode 1 and goes straight to
+  `link_search` (LAN games), so the `multi` menu never opens. The
+  `controls_dx9_*.txt` files define only `DRIVER1`, so a second player has
+  no bindings (`controls_xbox.txt`'s `DRIVER2`/`DRIVER3` are alternative
+  pad layouts, not a second player).
+
+**Open:** whether the race renderer still draws two viewports on PC. The
+port's input layer reads devices per player so the mode can be revived.

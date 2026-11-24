@@ -1,0 +1,39 @@
+#include "game/race/player_input.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace game {
+
+physics::VehicleControls PlayerInput::update(const Raw& raw, physics::Vehicle& car, float seconds) {
+    if (raw.gearUp || raw.gearDown) {  // a manual shift turns the automatic off
+        car.automatic = false;
+        car.setGear(car.gear() + (raw.gearUp ? 1 : -1));
+    }
+    const float speed = car.forwardSpeed();
+    physics::VehicleControls c;
+    c.brake = physics::shapeBrake(std::clamp(raw.brake, 0.0f, 1.0f));
+    c.handbrake = raw.handbrake > 0.5f ? 1.0f : 0.0f;
+    c.nitro = raw.nitro;
+    if (raw.throttle > 0.2f && car.gear() == 0) {
+        car.setGear(2);
+    } else if (raw.reverse > 0.2f && car.gear() != 0 && std::fabs(speed) < 1.0f) {
+        car.setGear(0);
+    }
+    c.throttle = physics::shapeThrottle(std::clamp(car.gear() == 0 ? raw.reverse : raw.throttle, 0.0f, 1.0f));
+
+    // Steering: the stick's target shrinks with speed (to a quarter at
+    // 140 mph), then the wheel turns towards it at a limited rate.
+    // The response curve, on the stick's size (keys, always 0 or 1, pass unchanged).
+    float stick = std::clamp(raw.steering, -1.0f, 1.0f);
+    if (stick != 0.0f) stick = std::copysign(std::pow(std::fabs(stick), stickExponent_), stick);
+    const float mph = std::min(std::fabs(speed) * 2.235f, 140.0f);
+    const float target = ((1.0f - mph / 140.0f) * 0.75f + 0.25f) * stick;
+    const float change = target - steering_;
+    const float rate = (stick * change <= 0.0f ? 3.0f : 1.0f) * kSteeringRate * seconds;
+    steering_ += std::clamp(change, -rate, rate);
+    c.steering = std::clamp(steeringFactor_ * kSensitivity * steering_, -1.0f, 1.0f);
+    return c;
+}
+
+} // namespace game

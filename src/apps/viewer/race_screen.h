@@ -1,0 +1,95 @@
+#pragma once
+
+// What the viewer draws over the scene: a UI window of ui.dat (ui mode's,
+// or a race's HUD window: hud_sprint for sprints, else hud_race)
+// with the race map in its MAP3D element and
+// the game's HUD values (game::RaceHud); or the viewer's own debug HUD.
+
+#include "assets/car/car_defs.h"
+#include "assets/frontend/arcade_races.h"
+#include "game/hud/race_hud.h"
+#include "hud.h"
+#include "hud_window.h"
+#include "input/actions.h"
+#include "options.h"
+#include "race_driver.h"
+#include "scene/track/track_model.h"
+#include "scene/ui/race_map.h"
+#include "scene/ui/ui_screen.h"
+
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace viewer {
+
+// A sprint's heats (docs/formats/game-modes.md, "Sprint"): three offline,
+// each car's points (6 / 4 / 2 for the first three) and race time carried
+// from heat to heat.
+struct SprintSeries {
+    int heat = 0, heats = 3;
+    std::vector<int> points;   // per car, the heats before this one
+    std::vector<float> times;  // seconds, likewise
+};
+
+class RaceScreen {
+public:
+    // `track`, `driver` and `race` may be null.
+    // `series`: a sprint's heats so far (null: not a sprint).
+    RaceScreen(gfx::Device& device, const Options& o, const scene::TrackModel* track, RaceDriver* driver,
+               const assets::ArcadeRace* race, const SprintSeries* series = nullptr);
+
+    // english.txt's lines (empty if missing).
+    const std::vector<std::string>& strings() const { return strings_; }
+    // The window, if there is one (the intro's caption is drawn with it).
+    scene::UiScreen* window() { return screen_.get(); }
+
+    // Updates the HUD's values from the race and draws. `showHud` (H) hides
+    // a race's HUD; `hideWindow` hides the window (the game hides the HUD
+    // during the track intro); `opened` is seconds since the viewer started
+    // (the window's animations).
+    void draw(gfx::Device& device, bool showHud, bool hideWindow, float opened);
+
+    // The results window's menu (hud_race_results' MENU): the UI map's
+    // LEFT / RIGHT move along it, SELECT picks an item, by its action
+    // (docs/formats/race-hud.md, "The finish"): RETRY restarts the race, REPLAY plays
+    // it back, CONTINUE quits. None until the window is open and an item
+    // is picked.
+    enum class Choice { None, Retry, Replay, Continue, NextHeat };
+    // This heat's points (6 / 4 / 2 by place) and finish times, per car.
+    std::vector<int> heatPoints() const;
+    std::vector<float> heatTimes() const;
+    Choice menu(const input::Actions& ui);
+
+private:
+    void openRaceHud(const Options& o, const scene::TrackModel& track, const assets::ArcadeRace* race);
+    // After the player's finish (docs/formats/race-hud.md, "The finish"):
+    // hud_race_complete for 5 s, then hud_race_results.
+    void finish(gfx::Device& device, float opened);
+    void fillResults();
+    void fillSprintResults();
+    const SprintSeries* series_ = nullptr;
+    bool nextHeatShown_ = false;  // the first OK shows NEXT HEAT, the second starts it
+
+    RaceDriver* driver_;
+    float width_, height_;
+    std::unique_ptr<scene::UiScreen> screen_;
+    std::unique_ptr<scene::RaceMap> raceMap_;
+    std::unique_ptr<HudWindow> hudWindow_;
+    std::unique_ptr<game::RaceHud> raceHud_;
+    std::unique_ptr<Hud> debugHud_;
+    float hudTime_ = 0;  // the race time the HUD last saw
+    // The finish: its windows, when the player finished (race time), and
+    // what the windows need (the game's text, the cars' names).
+    gfx::Device* device_ = nullptr;
+    std::string gameDir_;
+    Options options_;
+    std::vector<std::string> strings_;
+    std::unique_ptr<assets::CarDefs> carDefs_;
+    std::unique_ptr<scene::UiScreen> complete_, results_;
+    float finishedAt_ = -1.0f, completeOpened_ = 0.0f, resultsOpened_ = 0.0f;
+    bool leftHeld_ = true, rightHeld_ = true, upHeld_ = true, downHeld_ = true,
+         selectHeld_ = true;  // a press, not a hold
+};
+
+} // namespace viewer

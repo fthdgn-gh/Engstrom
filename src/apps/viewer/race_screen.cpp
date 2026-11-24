@@ -1,0 +1,403 @@
+#include "race_screen.h"
+
+#include "assets/car/car_defs.h"
+#include "assets/frontend/game_text.h"
+#include "assets/frontend/high_scores.h"
+#include "core/game_files.h"
+#include "core/log.h"
+#include "core/text.h"
+
+#include <algorithm>
+#include <fstream>
+#include <iterator>
+#include <stdexcept>
+
+namespace viewer {
+
+RaceScreen::RaceScreen(gfx::Device& device, const Options& o, const scene::TrackModel* track, RaceDriver* driver,
+                       const assets::ArcadeRace* race, const SprintSeries* series)
+    : driver_(driver),
+      width_(float(o.windowWidth)),
+      height_(float(o.windowHeight)),
+      device_(&device),
+      gameDir_(o.gameDir),
+      options_(o) {
+    series_ = series;
+    std::string window = o.uiWindow;
+    // The HUD window by race type (race-hud.md, "Who fills it"): sprints
+    // hud_sprint, the challenges (TimedLap, PerfectLap, Speed) hud_solo.
+    if (window.empty() && driver && !o.debugHud) {
+        const bool challenge = race && game::RaceSession::challengeOf(race->type) != game::RaceSession::Challenge::None;
+        window = race && race->type == "Sprint"    ? "hud_sprint"
+                 : race && race->type == "ShowOff" ? "hud_cruise"
+                 : challenge                       ? "hud_solo"
+                                                   : "hud_race";
+    }
+    if (!window.empty()) {
+        screen_ = std::make_unique<scene::UiScreen>(device, o.gameDir, window);
+        if (o.uiAnchored) screen_->setLayout(scene::UiScreen::Layout::Anchored);
+        if (o.uiScaledText) screen_->setTextSize(scene::UiScreen::TextSize::Scaled);
+    }
+    // The race map in the window's MAP3D element (hud_race and the like).
+    if (screen_ && driver && track && screen_->window().find("MAP3D")) {
+        try {
+            raceMap_ = std::make_unique<scene::RaceMap>(device, o.gameDir, track->world());
+            if (const gfx::Atmosphere* atm = track->atmosphere()) raceMap_->setLights(*atm);
+            screen_->setView("MAP3D", [this](gfx::Device& d, const scene::UiScreen::ViewRect& r) {
+                raceMap_->draw(d, r.rect, r.screenWidth, r.screenHeight, r.aspect, driver_->position(),
+                               driver_->forward(), driver_->mapMarkers());
+            });
+        } catch (const std::exception& e) {
+            core::logWarning(std::string("no race map: ") + e.what());
+        }
+    }
+    if (screen_ && driver && track) openRaceHud(o, *track, race);
+    if (driver && (o.debugHud || !raceHud_)) debugHud_ = std::make_unique<Hud>(device);
+    hudTime_ = driver ? driver->time() : 0.0f;
+}
+
+void RaceScreen::openRaceHud(const Options& o, const scene::TrackModel& track, const assets::ArcadeRace* race) {
+    core::GameFiles files(o.gameDir);
+    files.mount("scripts.dat");
+    std::vector<std::string> strings;
+    if (auto text = files.read("english.txt")) strings = assets::parseGameText(*text);
+    strings_ = strings;
+    game::RaceHud::Options hud;
+    hud.mph = !o.kph;
+    hud.fadeRecords = !race || (race->type != "Sprint" && race->type != "ShowOff");  // (Show Off: type 4, kept)
+    hud.aidArrow = !race || race->type != "Sprint";
+    hud.splits = !race || race->type != "Sprint";
+    hud.aidText = !race || race->type != "Speed";
+    if (series_) {
+        hud.sprint = true;
+        hud.heat = series_->heat;
+        hud.heats = series_->heats;
+    }
+    if (auto defs = files.read("cardefs.txt")) {
+        carDefs_ = std::make_unique<assets::CarDefs>(assets::parseCarDefs(*defs));
+        const assets::CarDefs& carDefs = *carDefs_;
+        if (o.hudColour >= 0 && size_t(o.hudColour) < carDefs.dialColours.size()) {
+            const assets::DialColour& c = carDefs.dialColours[size_t(o.hudColour)];
+            std::copy(c.panel, c.panel + 3, hud.panel);
+            std::copy(c.text, c.text + 3, hud.text);
+        }
+    }
+    if (!o.records.empty()) {
+        std::ifstream in(o.records, std::ios::binary);
+        const std::vector<uint8_t> data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        try {
+            // The records follow the game's route table, kept in the port's
+            // config next to the executable.
+            const auto records = assets::parseHighScores(data);
+            const auto list = core::GameFiles::readConfig("record-routes.txt");
+            if (!list) throw std::runtime_error("no config/record-routes.txt");
+            const std::vector<std::string> routes = assets::parseRouteList(std::string(list->begin(), list->end()));
+            for (size_t i = 0; i < routes.size() && i < records.size(); ++i) {
+                if (core::toLower(routes[i]) == core::toLower(track.world()) && records[i].set()) {
+                    hud.lapRecord = records[i].time;
+                }
+            }
+            core::logInfo("lap record for " + track.world() + ": " +
+                          (hud.lapRecord < 300.0f ? game::formatRaceTime(hud.lapRecord) : "none"));
+        } catch (const std::exception& e) {
+            core::logWarning(std::string("lap records: ") + e.what());
+        }
+    }
+    hudWindow_ = std::make_unique<HudWindow>(*screen_);
+    raceHud_ = std::make_unique<game::RaceHud>(*hudWindow_, std::move(strings), hud);
+    for (int i = 0; i < driver_->session().carCount(); ++i) raceHud_->setCarColour(i, driver_->carColour(i));
+    raceHud_->open(driver_->session(), std::max(0, driver_->session().playerIndex()));
+}
+
+namespace {
+
+// The game's text line `i`, or "".
+std::string line(const std::vector<std::string>& strings, size_t i) {
+    return i < strings.size() ? strings[i] : std::string();
+}
+
+} // namespace
+
+void RaceScreen::finish(gfx::Device& device, float opened) {
+    // The player's finish: the camera's cut makes the HUD swap hud_race for
+    // hud_race_complete; after 5 s the game asks for hud_race_results
+    // (docs/formats/race-hud.md, "The finish").
+    const game::RaceSession& session = driver_->session();
+    const int player = session.playerIndex();
+    if (player < 0 || !session.car(player).finished || !raceHud_) return;
+    const float now = driver_->time();
+    if (series_) {
+        if (!results_) {
+            finishedAt_ = now;
+            results_ = std::make_unique<scene::UiScreen>(device, gameDir_, "hud_sprint_results");
+            if (options_.uiAnchored) results_->setLayout(scene::UiScreen::Layout::Anchored);
+            if (options_.uiScaledText) results_->setTextSize(scene::UiScreen::TextSize::Scaled);
+            resultsOpened_ = opened;
+            for (const char* id : {"RESPECT_ICON", "COUNTER", "LARGE", "NEXTHEAT"}) results_->setVisible(id, false);
+        }
+        fillSprintResults();
+        return;
+    }
+    if (finishedAt_ < 0.0f) {
+        finishedAt_ = now;
+        completeOpened_ = opened;
+        complete_ = std::make_unique<scene::UiScreen>(device, gameDir_, "hud_race_complete");
+        if (options_.uiAnchored) complete_->setLayout(scene::UiScreen::Layout::Anchored);
+        if (options_.uiScaledText) complete_->setTextSize(scene::UiScreen::TextSize::Scaled);
+        // When it opens: "WINNER" (81) for first place, else "RACE
+        // OVER" (82); the place as a digit, its suffix (37..40) and " place" (41).
+        const int place = session.car(player).place;
+        if (const game::ShowOff* so = session.showOff()) {
+            // Show Off's time up: "TIME UP" (83) and the score.
+            complete_->setText("MSG", line(strings_, 83));
+            complete_->setText("POS", line(strings_, 176) + " " + std::to_string(int(so->score())));
+        } else if (session.challenge() != game::RaceSession::Challenge::None) {
+            // A challenge: "CHALLENGE FAILED" (382), or
+            // "CHALLENGE COMPLETED" (381) over the best lap.
+            const bool failed = session.challengeFailed();
+            complete_->setText("MSG", line(strings_, failed ? 382 : 381));
+            complete_->setText("POS", failed ? "" : game::formatRaceTime(session.car(player).race.bestLap()));
+        } else {
+            complete_->setText("MSG", line(strings_, place == 1 ? 81 : 82));
+            const size_t suffix = place == 1 ? 37 : place == 2 ? 38 : place == 3 ? 39 : 40;
+            complete_->setText("POS", std::to_string(place) + line(strings_, suffix) + line(strings_, 41));
+        }
+        for (const char* id : {"RESPECT_ICON", "COUNTER", "RESPMSG", "RESPCOUNTER"}) complete_->setVisible(id, false);
+    }
+    const float left = 5.0f - (now - finishedAt_);
+    if (complete_ && left >= 0.0f) {
+        // The place fades out over the timer's last 2 to 1 s (the WINNER stays).
+        if (left < 2.0f) complete_->setAlpha("POS", std::clamp(left - 1.0f, 0.0f, 1.0f));
+        return;
+    }
+    if (const game::ShowOff* so = session.showOff()) {
+        // hud_cruise_results when it opens: the final score, RETRY,
+        // REPLAY, CONTINUE (the records table is not ported).
+        if (!results_) {
+            results_ = std::make_unique<scene::UiScreen>(device, gameDir_, "hud_cruise_results");
+            if (options_.uiAnchored) results_->setLayout(scene::UiScreen::Layout::Anchored);
+            if (options_.uiScaledText) results_->setTextSize(scene::UiScreen::TextSize::Scaled);
+            resultsOpened_ = opened;
+            complete_.reset();
+            for (const char* id : {"RESPECT_ICON", "COUNTER", "MPLAY1", "MPLAY2", "MPLAY3"}) {
+                results_->setVisible(id, false);
+            }
+            results_->setText("SCORE", std::to_string(int(so->score())));
+            results_->setSelected("MENU", 2);  // CONTINUE, as the other results
+        }
+        return;
+    }
+    const bool challenge = session.challenge() != game::RaceSession::Challenge::None;
+    if (!results_ && challenge) {
+        // hud_challenge_results when it opens: msg1 the verdict, msg2
+        // why (by the finish reason), or the best lap (Speed: "WELL DONE").
+        results_ = std::make_unique<scene::UiScreen>(device, gameDir_, "hud_challenge_results");
+        if (options_.uiAnchored) results_->setLayout(scene::UiScreen::Layout::Anchored);
+        if (options_.uiScaledText) results_->setTextSize(scene::UiScreen::TextSize::Scaled);
+        resultsOpened_ = opened;
+        complete_.reset();
+        const bool failed = session.challengeFailed();
+        results_->setText("msg1", line(strings_, failed ? 382 : 381));
+        std::string why;
+        switch (session.finishReason()) {
+            case game::RaceSession::OutOfTime:
+                why = line(strings_, 378);
+                break;  // OUT OF TIME
+            case game::RaceSession::Crashed:
+                why = line(strings_, 377);
+                break;  // CAR DAMAGED
+            case game::RaceSession::TooSlow:
+                why = line(strings_, 379);
+                break;  // YOU ARE TOO SLOW
+            case game::RaceSession::SpeedNotReached:
+                why = line(strings_, 380);
+                break;  // TARGET SPEED NOT REACHED
+            default:
+                why = session.challenge() == game::RaceSession::Challenge::Speed
+                          ? line(strings_, 376)  // WELL DONE
+                          : game::formatRaceTime(session.car(player).race.bestLap());
+        }
+        results_->setText("msg2", why);
+        results_->setSelected("MENU", 2);  // CONTINUE, as the race results (not decoded)
+        return;
+    }
+    if (challenge) return;
+    if (!results_) {
+        results_ = std::make_unique<scene::UiScreen>(device, gameDir_, "hud_race_results");
+        if (options_.uiAnchored) results_->setLayout(scene::UiScreen::Layout::Anchored);
+        if (options_.uiScaledText) results_->setTextSize(scene::UiScreen::TextSize::Scaled);
+        resultsOpened_ = opened;
+        complete_.reset();
+        // The respect earned is the career's (not shown in a quick or arcade race).
+        for (const char* id : {"RESPECT_ICON", "COUNTER"}) results_->setVisible(id, false);
+        // RETRY, REPLAY, CONTINUE with CONTINUE highlighted (a gameplay
+        // video; the game's default selection is not decoded).
+        results_->setSelected("MENU", 2);
+    }
+    fillResults();
+}
+
+std::vector<int> RaceScreen::heatPoints() const {
+    // A heat's points: 6, 4 and 2 for the first three (game-modes.md, "Sprint").
+    const game::RaceSession& session = driver_->session();
+    std::vector<int> points(size_t(session.carCount()), 0);
+    for (int i = 0; i < session.carCount(); ++i) {
+        const game::RaceSession::Car& c = session.car(i);
+        if (c.finished && c.place >= 1 && c.place <= 3) points[size_t(i)] = 8 - 2 * c.place;
+    }
+    return points;
+}
+
+std::vector<float> RaceScreen::heatTimes() const {
+    const game::RaceSession& session = driver_->session();
+    std::vector<float> times(size_t(session.carCount()), 0.0f);
+    for (int i = 0; i < session.carCount(); ++i) {
+        if (session.car(i).finished) times[size_t(i)] = session.car(i).race.raceTime();
+    }
+    return times;
+}
+
+void RaceScreen::fillSprintResults() {
+    // hud_sprint_results, when it opens and as it updates: four rows,
+    // each a car's place, driver, crew, car and "points - (time)". In a heat
+    // the finishing order with the points so far and the heat's time (GUESS:
+    // which time the row shows); after the last, every car by its points,
+    // ties by the total time.
+    const game::RaceSession& session = driver_->session();
+    const std::vector<int> heat = heatPoints();
+    const std::vector<float> times = heatTimes();
+    const bool last = series_->heat + 1 >= series_->heats;
+    std::vector<int> order;
+    std::vector<int> points(size_t(session.carCount()), 0);
+    std::vector<float> total(size_t(session.carCount()), 0.0f);
+    for (int i = 0; i < session.carCount(); ++i) {
+        const size_t k = size_t(i);
+        points[k] = (k < series_->points.size() ? series_->points[k] : 0) + heat[k];
+        total[k] = (k < series_->times.size() ? series_->times[k] : 0.0f) + times[k];
+    }
+    if (last) {
+        for (int i = 0; i < session.carCount(); ++i) {
+            if (session.car(i).finished) order.push_back(i);
+        }
+        std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
+            if (points[size_t(a)] != points[size_t(b)]) return points[size_t(a)] > points[size_t(b)];
+            return total[size_t(a)] < total[size_t(b)];
+        });
+    } else {
+        order.assign(size_t(session.finishers()), -1);
+        for (int i = 0; i < session.carCount(); ++i) {
+            const game::RaceSession::Car& c = session.car(i);
+            if (c.finished && c.place >= 1 && c.place <= int(order.size())) order[size_t(c.place - 1)] = i;
+        }
+    }
+    for (int row = 0; row < 4; ++row) {
+        const std::string n = std::to_string(row);
+        const bool inField = row < session.carCount();
+        for (const char* id : {"POSBAR", "POS", "NAME", "TEAM", "CAR", "TIME"}) results_->setVisible(id + n, inField);
+        const int who = row < int(order.size()) ? order[size_t(row)] : -1;
+        if (who < 0) {
+            for (const char* id : {"NAME", "TEAM", "CAR", "TIME"}) results_->setText(id + n, "");
+            continue;
+        }
+        const game::RaceSession::Car& c = session.car(who);
+        const assets::CarDef* def = carDefs_ ? carDefs_->find(c.name) : nullptr;
+        results_->setText("NAME" + n, c.driverName);
+        results_->setText("TEAM" + n, line(strings_, 108 + size_t(std::max(0, c.crew))));
+        results_->setText("CAR" + n, def ? def->displayName : c.name);
+        const float shown = last ? total[size_t(who)] : times[size_t(who)];
+        results_->setText("TIME" + n, std::to_string(points[size_t(who)]) + " - (" + game::formatRaceTime(shown) + ")");
+    }
+}
+
+void RaceScreen::fillResults() {
+    // Refilled as cars finish: row i the
+    // i-th finisher: driver, crew (english.txt 108 + crew), car and race
+    // time; rows for cars still racing blank, rows past the field hidden.
+    const game::RaceSession& session = driver_->session();
+    std::vector<int> order(size_t(session.finishers()), -1);
+    for (int i = 0; i < session.carCount(); ++i) {
+        const game::RaceSession::Car& c = session.car(i);
+        if (c.finished && c.place >= 1 && c.place <= int(order.size())) order[size_t(c.place - 1)] = i;
+    }
+    for (int row = 0; row < 6; ++row) {
+        const std::string n = std::to_string(row);
+        const bool inField = row < session.carCount();
+        for (const char* id : {"POSBAR", "POS", "NAME", "TEAM", "CAR", "TIME"}) results_->setVisible(id + n, inField);
+        const int who = row < int(order.size()) ? order[size_t(row)] : -1;
+        if (who < 0) {
+            for (const char* id : {"NAME", "TEAM", "CAR", "TIME"}) results_->setText(id + n, "");
+            continue;
+        }
+        const game::RaceSession::Car& c = session.car(who);
+        const assets::CarDef* def = carDefs_ ? carDefs_->find(c.name) : nullptr;
+        results_->setText("NAME" + n, c.driverName);  // (the player's own name is in the save: not read)
+        results_->setText("TEAM" + n, line(strings_, 108 + size_t(std::max(0, c.crew))));
+        results_->setText("CAR" + n, def ? def->displayName : c.name);
+        results_->setText("TIME" + n, game::formatRaceTime(c.race.raceTime()));
+    }
+}
+
+void RaceScreen::draw(gfx::Device& device, bool showHud, bool hideWindow, float opened) {
+    if (debugHud_ && showHud) {
+        debugHud_->draw(device, driver_->session(), driver_->recording(), driver_->replaying());
+    }
+    if (raceHud_) {
+        raceHud_->update(driver_->session(), std::max(0, driver_->session().playerIndex()),
+                         std::max(0.0f, driver_->time() - hudTime_));
+        hudTime_ = driver_->time();
+    }
+    if (driver_ && device_) finish(device, opened);
+    if (results_) {
+        if (showHud) results_->draw(device, width_, height_, opened - resultsOpened_);
+        return;
+    }
+    if (complete_) {
+        if (showHud) complete_->draw(device, width_, height_, opened - completeOpened_);
+        return;
+    }
+    if (screen_ && (showHud || !raceHud_) && !hideWindow) screen_->draw(device, width_, height_, opened);
+}
+
+RaceScreen::Choice RaceScreen::menu(const input::Actions& ui) {
+    // A press, not a hold: an action counts on the frame it starts (the
+    // keys held when the window opens wait to be let go).
+    const auto pressed = [&](const char* action, bool& held) {
+        const bool now = ui.active(action);
+        const bool press = now && !held;
+        held = now;
+        return press;
+    };
+    const bool left = pressed("LEFT", leftHeld_), right = pressed("RIGHT", rightHeld_);
+    const bool up = pressed("UP", upHeld_), down = pressed("DOWN", downHeld_);
+    const bool select = pressed("SELECT", selectHeld_);
+    if (!results_) return Choice::None;
+    if (series_) {
+        // hud_sprint_results' OK: NEXT HEAT shows, then the
+        // next heat starts (restart_race); after the last heat it is over.
+        if (!select) return Choice::None;
+        if (series_->heat + 1 >= series_->heats) return Choice::Continue;
+        if (!nextHeatShown_) {
+            nextHeatShown_ = true;
+            results_->setVisible("NEXTHEAT", true);
+            return Choice::None;
+        }
+        return Choice::NextHeat;
+    }
+    const std::vector<std::string> actions = results_->menuActions("MENU");
+    if (actions.empty()) return Choice::None;
+    int item = std::clamp(results_->selected("MENU"), 0, int(actions.size()) - 1);
+    // Along a horizontal menu with LEFT / RIGHT, a vertical one with UP / DOWN.
+    const bool vertical = results_->verticalMenu("MENU");
+    if (vertical ? up : left) item = std::max(0, item - 1);
+    if (vertical ? down : right) item = std::min(int(actions.size()) - 1, item + 1);
+    results_->setSelected("MENU", item);
+    if (!select) return Choice::None;
+    const std::string& action = actions[size_t(item)];
+    if (action == "restart") return Choice::Retry;
+    if (action == "replay") return Choice::Replay;
+    if (action == "quit") return Choice::Continue;
+    core::logWarning("results menu: no action for \"" + action + "\"");
+    return Choice::None;
+}
+
+} // namespace viewer
