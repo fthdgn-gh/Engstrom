@@ -238,7 +238,7 @@ is won by a score strictly above its `Challenge`.
   changes), the time left, the list of moves (names only: the window's points
   column `MENUPOINTS` is placed off the top of the screen, black on a clear
   box, so a move's points are seen only in MOVE POINTS); at the start "TARGET SCORE"
-  (777) for 8 s and "CAR MULTIPLIER x1.0" (776) for 5 s. At time up "TIME
+  (777) with the target written with thousands commas (25,000) for 8 s and "CAR MULTIPLIER x1.0" (776) for 5 s. At time up "TIME
   UP" (83) with the score, then `hud_cruise_results`: FINAL SCORE, RETRY,
   REPLAY, CONTINUE.
 - **Sounds** (the race UI bank `ui/race/race`): `Count` as the score
