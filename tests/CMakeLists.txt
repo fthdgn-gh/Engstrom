@@ -64,3 +64,8 @@ add_executable(movers_test movers_test.cpp)
 target_link_libraries(movers_test PRIVATE engstrom_scene)
 target_compile_options(movers_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME movers COMMAND movers_test)
+
+add_executable(show_off_test show_off_test.cpp)
+target_link_libraries(show_off_test PRIVATE engstrom_game)
+target_compile_options(show_off_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME show_off COMMAND show_off_test)
