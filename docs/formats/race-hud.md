@@ -258,7 +258,8 @@ replays the input it recorded, which gives the same race.
 - **Controls** (the UI map): LEFT / RIGHT along the icons, SELECT the
   icon, SELECT2 (Page Down) the next car, BACK (Esc) exit. PLAY: normal
   speed; PAUSE: stops, again plays; SLOW-MO: a quarter speed; FAST FORWARD:
-  0.25 s of race each frame (about 15 times), toggled, ended by moving along
+  0.25 s of race each frame (about 15 times at the game's 60 fps; the port keeps
+  15 times at any frame rate), toggled, ended by moving along
   the icons; RESTART: from the start (no rewind in the game); CHANGE VIEW: TV
   shots → near chase → far chase → TV shots; HIDE: the panel goes until the
   next SELECT or BACK; EXIT: leaves the race (the game asks "Quit Replay?"

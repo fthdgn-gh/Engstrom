@@ -102,14 +102,16 @@ private:
     struct CarSparks {
         std::unique_ptr<scene::SparksEffect> scrapeSparks, scrapeSmoke;
         std::unique_ptr<scene::SparksEffect> crashSparks, crashSmoke, flakes;
-        std::array<std::unique_ptr<scene::SparksEffect>, 4> wheels;            // sand or spray
-        std::array<std::unique_ptr<scene::SparksEffect>, 2> nitro;             // per exhaust
+        std::array<std::unique_ptr<scene::SparksEffect>, 4> wheels;  // sand or spray
+        std::array<std::unique_ptr<scene::SparksEffect>, 2> nitro;   // per exhaust
         std::array<float, 4> wheelAmount{};
         float nitroLevel = 0, nitroFade = 0;
         std::array<core::Mat4, 2> flame{};  // each exhaust's flame mesh this frame (scale, turn, offset)
         std::array<bool, 2> flameShown{};
-        core::Vec3 hit;   // the last body contact, in the car's space (cm)
-        int crashes = 0;  // CarEffects::crashes() as last seen
+        std::array<float, 2> flameU{};  // each flame's random size, new once a game frame
+        float flameClock = 1;           // s since the last new size
+        core::Vec3 hit;                 // the last body contact, in the car's space (cm)
+        int crashes = 0;                // CarEffects::crashes() as last seen
     };
     std::vector<CarSparks> sparks_;
     std::minstd_rand flameRandom_{1};  // the flames' flicker (the game's rand())

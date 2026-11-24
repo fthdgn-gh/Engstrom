@@ -28,7 +28,8 @@ constexpr uint32_t kArrowColours[3] = {0xff159b02, 0xffe8e003, 0xffb90505};
 constexpr float kAidMinSpeed = 10.0f, kAidRange = 30.0f, kBrakeNow = 28.5f;
 constexpr float kAidFadeIn = 0.7f, kAidFadeOut = 2.5f;  // per second
 // "BRAKE NOW!" swaps red and white once a game frame (1/60 s): 30 flashes a
-// second whatever the display's rate (at 120 Hz a per-frame swap blends to pink).
+// second whatever the display's rate (at 120 Hz a per-frame swap blends to
+// pink). The rev needle's limiter flicker uses the same clock.
 constexpr float kAidFlashStep = 1.0f / 60.0f;
 
 constexpr float kMphPerMs = 2.235f;
@@ -385,7 +386,12 @@ void RaceHud::update(const RaceSession& session, int player, float seconds) {
     if (rpm <= 0.975f * car.curveTopRpm()) {
         revs = car.powerRangeMax() > 0.0f ? std::clamp(rpm / car.powerRangeMax(), 0.0f, 1.2f) : 0.0f;
     } else {
-        limiterHigh_ = !limiterHigh_;
+        // Once a game frame (1/60 s), whatever the display's rate.
+        limiterClock_ += seconds;
+        while (limiterClock_ >= kAidFlashStep) {
+            limiterClock_ -= kAidFlashStep;
+            limiterHigh_ = !limiterHigh_;
+        }
         revs = limiterHigh_ ? 1.15f : 1.1f;
     }
     window_.setValue("REVS1", revs);

@@ -1,6 +1,7 @@
 #include "motion_blur.h"
 
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 namespace viewer {
@@ -58,9 +59,13 @@ MotionBlur::~MotionBlur() {
     }
 }
 
-gfx::TextureId MotionBlur::begin(float edge, float centre) {
+gfx::TextureId MotionBlur::begin(float edge, float centre, float seconds) {
     edge_ = edge;
     centre_ = centre;
+    // The game blends once a frame at its 60 a second: per frame here, the
+    // same per 1/60 s (the previous image's share and its zoom raised to
+    // the frame's share of a game frame).
+    gameFrames_ = std::clamp(seconds * 60.0f, 0.0f, 4.0f);
     active_ = (edge != 0.0f || centre != 0.0f) && targets_[0] && targets_[1];
     if (!active_) {
         // Picking up again later starts afresh, not from a stale image.
@@ -74,12 +79,16 @@ void MotionBlur::blend() {
     if (!active_ || !havePrevious_) return;
     // The alphas: the centre's amount, the corners' 1.5 x the
     // edge amount within 0.05..0.99, the edge midpoints' their mean x 128.
-    const float corner = std::clamp(1.5f * edge_, 0.05f, 0.99f);
-    const uint8_t centreA = alphaByte(centre_ * 255.0f), cornerA = alphaByte(corner * 255.0f);
-    const uint8_t midA = alphaByte((corner + centre_) * 128.0f);
-    // The previous image sampled 0.985 of the way out: magnified about the centre.
+    const float k = gameFrames_;
+    const float corner = std::pow(std::clamp(1.5f * edge_, 0.05f, 0.99f), k);
+    const float centre = std::pow(centre_, k);
+    const uint8_t centreA = alphaByte(centre * 255.0f), cornerA = alphaByte(corner * 255.0f);
+    const uint8_t midA = alphaByte((corner + centre) * 128.0f);
+    // The previous image sampled 0.985 of the way out (a game frame's
+    // zoom): magnified about the centre.
+    const float zoom = std::pow(0.985f, k);
     const auto at = [&](float x, float y, uint8_t a) {
-        return screenVertex(x, y, a, (x - 0.5f) * 0.985f + 0.5f, (y - 0.5f) * 0.985f + 0.5f);
+        return screenVertex(x, y, a, (x - 0.5f) * zoom + 0.5f, (y - 0.5f) * zoom + 0.5f);
     };
     const std::vector<gfx::Vertex> fan = {at(0.5f, 0.5f, centreA), at(0, 0, cornerA), at(0.5f, 0, midA),
                                           at(1, 0, cornerA),       at(1, 0.5f, midA), at(1, 1, cornerA),

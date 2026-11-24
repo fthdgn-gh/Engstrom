@@ -645,7 +645,7 @@ int run(Options& opt, const char* argv0) {
         if (motionBlur) {
             const bool blurring = chasing && !openingCamera;
             frame.target.texture =
-                motionBlur->begin(blurring ? chase.blurEdge() : 0.0f, blurring ? chase.blurCentre() : 0.0f);
+                motionBlur->begin(blurring ? chase.blurEdge() : 0.0f, blurring ? chase.blurCentre() : 0.0f, seconds);
             frame.target.main = true;
         }
         if (device->beginFrame(frame)) {

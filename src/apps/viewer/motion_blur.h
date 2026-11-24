@@ -24,7 +24,8 @@ public:
 
     // Where this frame's scene goes (FrameParams::target.texture), or 0 for
     // the window: blur off (no amounts), or the frame not blurred.
-    gfx::TextureId begin(float edge, float centre);
+    // `seconds` is this frame's length (the blur is set per game frame).
+    gfx::TextureId begin(float edge, float centre, float seconds);
     // Inside the scene's frame, after the scene: the previous image over it.
     void blend();
     // In the window's frame, first: the blurred image, full screen. Then
@@ -39,6 +40,7 @@ private:
     bool havePrevious_ = false;
     bool active_ = false;  // this frame is blurred
     float edge_ = 0, centre_ = 0;
+    float gameFrames_ = 1;  // this frame as a share of the game's 1/60 s
     gfx::MeshId fan_ = 0, quad_ = 0;
 };
 

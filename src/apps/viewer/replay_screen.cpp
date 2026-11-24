@@ -10,7 +10,7 @@ namespace {
 // PAUSED) and the icons' tooltips (HIDE ... EXIT), by the menu's order.
 constexpr size_t kTextState = 504, kTextTooltip = 1649;
 constexpr float kSlowMotion = 0.25f;
-constexpr float kFastForward = 0.25f;  // race seconds a frame: one keyframe
+constexpr float kFastForward = 0.25f;  // race seconds a game frame (1/60 s): one keyframe, 15x
 
 // The panel: the elements the HIDE icon hides ("RP_").
 const char* const kPanel[] = {"RP_INFO",         "RP_METER",     "RP_MENU",     "RP_TOOLTIP",
@@ -38,7 +38,7 @@ void ReplayScreen::play() {
 
 float ReplayScreen::raceSeconds(float seconds) const {
     if (paused_) return 0.0f;
-    if (fastForward_) return kFastForward;
+    if (fastForward_) return kFastForward * seconds * 60.0f;  // the game's 15x at any display rate
     return seconds * speed_;
 }
 

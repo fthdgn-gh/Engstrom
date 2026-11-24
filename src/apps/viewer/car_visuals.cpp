@@ -412,7 +412,7 @@ void CarVisuals::driveSparks(float seconds, float wetness) {
             if (!e) continue;
             const game::CarEffects::Wheel& wheel = car.effects.wheels()[w];
             float& a = s.wheelAmount[w];
-            a = std::max(a - 0.05f, 0.0f);  // per frame
+            a = std::max(a - 0.05f * seconds * 60.0f, 0.0f);  // 0.05 a game frame (1/60 s)
             if (!wet_ && wheel.surface == 1) {
                 const float spin = std::fabs(vehicle.wheelInfo(int(w)).spin);
                 // (the game uses the wheel node's own speed; the car's here)
@@ -433,6 +433,11 @@ void CarVisuals::driveSparks(float seconds, float wetness) {
         // second per exhaust.
         const float engine = vehicle.rpm() * 2.0f * kPi / 60.0f;  // rad/s
         if (vehicle.nitroOn()) s.nitroLevel = std::clamp((engine - 160.0f) * 0.002f, 0.0f, 1.0f);
+        // The flames take a new random size once a game frame (1/60 s),
+        // whatever the display's rate.
+        s.flameClock += seconds;
+        const bool newFlameSize = s.flameClock >= 1.0f / 60.0f;
+        if (newFlameSize) s.flameClock = std::fmod(s.flameClock, 1.0f / 60.0f);
         for (int x = 0; x < 2 && model; ++x) {
             scene::SparksEffect* e = s.nitro[size_t(x)].get();
             if (!e) continue;
@@ -448,8 +453,13 @@ void CarVisuals::driveSparks(float seconds, float wetness) {
             s.nitroFade = std::min(s.nitroFade + 3.0f * seconds, 1.0f);
             // The flame mesh, flickering: width (2u + 0.007) x fade, length
             // (0.01 x level + 3u) x fade backwards, turned 45 degrees about
-            // the exhaust's axis, 35 cm behind it (u a new random number).
-            const float u = float(flameRandom_() - flameRandom_.min()) / float(flameRandom_.max() - flameRandom_.min());
+            // the exhaust's axis, 35 cm behind it (u a random number, new
+            // each game frame).
+            if (newFlameSize) {
+                s.flameU[size_t(x)] =
+                    float(flameRandom_() - flameRandom_.min()) / float(flameRandom_.max() - flameRandom_.min());
+            }
+            const float u = s.flameU[size_t(x)];
             const float width = (2.0f * u + 0.007f) * s.nitroFade;
             const float length = (0.01f * s.nitroLevel + 3.0f * u) * s.nitroFade;
             const float c = 0.70710678f;                                   // cos and sin of 45 degrees

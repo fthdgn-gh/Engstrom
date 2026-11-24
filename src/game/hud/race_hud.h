@@ -105,6 +105,7 @@ private:
     int leadChangesSeen_ = 0;   // to spot a new race leader
     int finishersSeen_ = 0;     // ... and a car finishing
     bool limiterHigh_ = false;  // the rev needle's flicker at the limiter
+    float limiterClock_ = 0;    // s into the limiter needle's current position
     bool nitroLow_ = false, nitroEmpty_ = false;
     RaceSession::Challenge challenge_ = RaceSession::Challenge::None;
     bool speedReachedSeen_ = false;  // the Speed challenge's target reached, as last seen
