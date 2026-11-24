@@ -656,7 +656,9 @@ void ShowOff::clearMoves() {
 }
 
 void ShowOff::crash(int move, int comboLoss) {
+    const int before = combo_;
     combo_ = std::max(1, combo_ - comboLoss);
+    if (combo_ != before) comboFlash_ = kComboFlash;  // the drop flashes the combo, silently
     pot_ = 0.0f;
     chain_ = 0.0f;
     clearMoves();

@@ -37,6 +37,7 @@ game::ShowOff::Input cruising(float raceTime, float speed) {
 struct Outcome {
     int line = 0;
     int comboBefore = 0, comboAfter = 0;
+    bool flashing = false;  // the combo readout flashing after the step
 };
 Outcome crash(float drop, float startTime = 2.0f) {
     game::ShowOff s;
@@ -52,6 +53,7 @@ Outcome crash(float drop, float startTime = 2.0f) {
     const size_t before = s.popups().size();
     s.step(cruising(t, speed - drop), kStep);
     o.comboAfter = s.combo();
+    o.flashing = s.comboFlash();
     for (size_t i = before > 0 ? before - 1 : 0; i < s.popups().size(); ++i) {
         const int line = s.popups()[i].line;
         if (line >= kMoveLine + game::ShowOff::Wipeout && line <= kMoveLine + game::ShowOff::CrashAndBurn)
@@ -71,6 +73,7 @@ int main() {
     check(crash(25.0f, 0.5f).line == 0, "no crash in the race's first second");
     const Outcome o = crash(35.0f);
     check(o.comboAfter == std::max(1, o.comboBefore - 15), "Crash and Burn: combo -15, at least 1");
+    check(o.flashing == (o.comboAfter != o.comboBefore), "a crash flashes the combo when it changes it");
 
     // The grace: a second crash right after the first does not count.
     {

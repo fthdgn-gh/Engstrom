@@ -751,9 +751,8 @@ void RaceAudio::showOffSounds(const RaceSession& session, float dt) {
     }
     lastScore_ = score;
     lastMovePoints_ = points;
-    // The combo: a click up, the wipeout sound down (only a crash lowers it).
+    // The combo: a click when it goes up; a drop (a crash) only flashes it.
     if (so.combo() > lastCombo_) playUi("click");
-    if (so.combo() < lastCombo_) playUi("Wipeout");
     lastCombo_ = so.combo();
     // The last ten seconds: a warning beep each second.
     const float left = so.timeLeft();

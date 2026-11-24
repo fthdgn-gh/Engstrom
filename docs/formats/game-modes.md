@@ -243,9 +243,8 @@ is won by a score strictly above its `Challenge`.
   REPLAY, CONTINUE.
 - **Sounds** (the race UI bank `ui/race/race`): `Count` as the score
   changes and `Swoosh` as the move points rise, together no more than once
-  every 0.05 s; `click` when the combo goes up, and when it goes down (only a
-  crash lowers it) the bank's `Wipeout` (the decoding names only "another
-  sound": the bank's one fitting sample); `warning` once a second over the
+  every 0.05 s; `click` when the combo goes up (a drop, by a crash, is silent: the
+  combo only flashes, seen in the game); `warning` once a second over the
   last ten seconds. The crowd's shouts are under the zones above.
 
 - **Bonus-move zones**: the marker nodes named `Move…` in the route's
