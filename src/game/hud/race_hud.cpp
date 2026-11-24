@@ -1,5 +1,7 @@
 #include "game/hud/race_hud.h"
 
+#include "core/text.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -81,14 +83,6 @@ float recordAlpha(float t) {
     return 1.0f;
 }
 
-// A whole number with a comma between thousands (25,000), as the game
-// writes the Show Off target.
-std::string withThousands(int value) {
-    std::string digits = std::to_string(value < 0 ? -value : value);
-    for (int i = int(digits.size()) - 3; i > 0; i -= 3) digits.insert(size_t(i), ",");
-    return value < 0 ? "-" + digits : digits;
-}
-
 } // namespace
 
 std::string formatRaceTime(float seconds) {
@@ -132,7 +126,7 @@ void RaceHud::showOff(const RaceSession& session, float seconds) {
     if (!showOffOpened_) {
         // The first frame: the target and the car's multiplier (8 s, 5 s).
         showOffOpened_ = true;
-        queue(text(kTextTargetScore) + " " + withThousands(int(session.challengeTarget())), 8.0f);
+        queue(text(kTextTargetScore) + " " + core::withThousands(int(session.challengeTarget())), 8.0f);
         char mult[32];
         // (The run starts at the go; this is the multiplier it will take.)
         std::snprintf(mult, sizeof mult, " x%.1f", double(session.showOffMultiplier()));

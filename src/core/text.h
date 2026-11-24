@@ -18,6 +18,10 @@ std::string toLower(std::string s);
 // ASCII upper case.
 std::string toUpper(std::string s);
 
+// A whole number with commas between thousands (25,000), as the game writes
+// scores in its messages and results.
+std::string withThousands(int value);
+
 // Calls `onPair(key, value)` for every "key = value" line in `text`, with
 // both sides trimmed. Lines without '=' are skipped. Used by .pmd materials
 // and .boh light flares.

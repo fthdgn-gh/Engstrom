@@ -150,7 +150,7 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
         if (const game::ShowOff* so = session.showOff()) {
             // Show Off's time up: "TIME UP" (83) and the score.
             complete_->setText("MSG", line(strings_, 83));
-            complete_->setText("POS", line(strings_, 176) + " " + std::to_string(int(so->score())));
+            complete_->setText("POS", line(strings_, 176) + " " + core::withThousands(int(so->score())));
         } else if (session.challenge() != game::RaceSession::Challenge::None) {
             // A challenge: "CHALLENGE FAILED" (382), or
             // "CHALLENGE COMPLETED" (381) over the best lap.
@@ -182,7 +182,7 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
             for (const char* id : {"RESPECT_ICON", "COUNTER", "MPLAY1", "MPLAY2", "MPLAY3"}) {
                 results_->setVisible(id, false);
             }
-            results_->setText("SCORE", std::to_string(int(so->score())));
+            results_->setText("SCORE", core::withThousands(int(so->score())));
             results_->setSelected("MENU", 2);  // CONTINUE, as the other results
         }
         return;

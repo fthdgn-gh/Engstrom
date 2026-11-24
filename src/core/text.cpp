@@ -9,6 +9,12 @@ std::string trim(const std::string& s) {
     return s.substr(first, s.find_last_not_of(space) - first + 1);
 }
 
+std::string withThousands(int value) {
+    std::string digits = std::to_string(value < 0 ? -(long long)value : (long long)value);
+    for (int i = int(digits.size()) - 3; i > 0; i -= 3) digits.insert(size_t(i), ",");
+    return value < 0 ? "-" + digits : digits;
+}
+
 std::string toLower(std::string s) {
     for (char& c : s) {
         if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
