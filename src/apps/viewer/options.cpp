@@ -383,4 +383,19 @@ bool parseOptions(int argc, char** argv, Options& o, int& exitCode) {
     return true;
 }
 
+play::ScreenSettings screenSettings(const Options& o) {
+    play::ScreenSettings s;
+    s.gameDir = o.gameDir;
+    s.windowWidth = o.windowWidth;
+    s.windowHeight = o.windowHeight;
+    s.uiWindow = o.uiWindow;
+    s.uiAnchored = o.uiAnchored;
+    s.uiScaledText = o.uiScaledText;
+    s.kph = o.kph;
+    s.hudColour = o.hudColour;
+    s.records = o.records;
+    s.debugHud = o.debugHud;
+    return s;
+}
+
 } // namespace viewer

@@ -1,11 +1,11 @@
-#include "hud.h"
+#include "play/hud.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
 
-namespace viewer {
+namespace play {
 
 namespace {
 
@@ -101,4 +101,4 @@ void Hud::draw(gfx::Device& device, const game::RaceSession& session, bool recor
     }
 }
 
-} // namespace viewer
+} // namespace play

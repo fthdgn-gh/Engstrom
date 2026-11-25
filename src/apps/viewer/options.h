@@ -14,6 +14,7 @@
 #include "core/math.h"
 #include "game/race/player_input.h"
 #include "gfx/device.h"
+#include "play/screen_settings.h"
 
 #include <string>
 
@@ -90,5 +91,8 @@ struct Options {
 // Parses the command line. Returns true to run; false after printing help
 // (`exitCode` 0) or an error with the mode's usage (`exitCode` 2).
 bool parseOptions(int argc, char** argv, Options& out, int& exitCode);
+
+// What the race's screens take from the command line.
+play::ScreenSettings screenSettings(const Options& o);
 
 } // namespace viewer

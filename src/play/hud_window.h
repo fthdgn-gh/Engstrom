@@ -6,7 +6,7 @@
 #include "game/hud/race_hud.h"
 #include "scene/ui/ui_screen.h"
 
-namespace viewer {
+namespace play {
 
 class HudWindow final : public game::HudWindow {
 public:
@@ -50,4 +50,4 @@ private:
     scene::UiScreen& screen_;
 };
 
-} // namespace viewer
+} // namespace play

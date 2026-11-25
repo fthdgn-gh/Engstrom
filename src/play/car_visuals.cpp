@@ -1,4 +1,4 @@
-#include "car_visuals.h"
+#include "play/car_visuals.h"
 
 #include "assets/car/car_defs.h"
 #include "assets/effects/light_flare.h"
@@ -9,7 +9,7 @@
 #include <cmath>
 #include <random>
 
-namespace viewer {
+namespace play {
 
 CarVisuals::CarVisuals(const Shared& shared, const RaceDriver* driver, std::vector<const scene::CarModel*> cars,
                        const game::WeatherPreset& weather, int seed)
@@ -497,4 +497,4 @@ void CarVisuals::placeFlares() {
     }
 }
 
-} // namespace viewer
+} // namespace play

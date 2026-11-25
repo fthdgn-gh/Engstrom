@@ -1,11 +1,11 @@
-#include "pixel_font.h"
+#include "play/pixel_font.h"
 
 #include <cctype>
 #include <cstring>
 #include <map>
 #include <vector>
 
-namespace viewer {
+namespace play {
 
 namespace {
 
@@ -125,4 +125,4 @@ float PixelFont::width(const std::string& text, float size) {
     return text.empty() ? 0.0f : (float(text.size()) * kAdvance - 1.0f) * size / 7.0f;
 }
 
-} // namespace viewer
+} // namespace play

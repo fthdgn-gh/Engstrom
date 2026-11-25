@@ -12,7 +12,7 @@
 #include "assets/effects/surface_effects.h"
 #include "game/race/weather.h"
 #include "physics/collision_mesh.h"
-#include "race_driver.h"
+#include "play/race_driver.h"
 #include "scene/car/car_model.h"
 #include "scene/car/ground_decal.h"
 #include "scene/effects/effect_material.h"
@@ -28,7 +28,7 @@
 #include <string>
 #include <vector>
 
-namespace viewer {
+namespace play {
 
 class CarVisuals {
 public:
@@ -124,4 +124,4 @@ private:
     std::vector<CarFlare> flares_;
 };
 
-} // namespace viewer
+} // namespace play

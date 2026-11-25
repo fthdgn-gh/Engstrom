@@ -1,4 +1,4 @@
-#include "race_opening.h"
+#include "play/race_opening.h"
 
 #include "assets/frontend/game_text.h"
 #include "assets/track/intro_camera.h"
@@ -9,7 +9,7 @@
 
 #include <algorithm>
 
-namespace viewer {
+namespace play {
 
 RaceOpening::RaceOpening(const std::string& installDir, const std::string& track, const scene::TrackModel& trackModel,
                          const physics::CollisionMesh* collision, RaceDriver& driver, game::Replay& recording)
@@ -99,4 +99,4 @@ void RaceOpening::drawCaption(gfx::Device& device, scene::UiScreen& screen, floa
     }
 }
 
-} // namespace viewer
+} // namespace play

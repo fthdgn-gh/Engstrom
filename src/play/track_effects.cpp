@@ -1,4 +1,4 @@
-#include "track_effects.h"
+#include "play/track_effects.h"
 
 #include "assets/track/intro_camera.h"
 #include "assets/track/route_spline.h"
@@ -13,7 +13,7 @@
 #include <cstring>
 #include <random>
 
-namespace viewer {
+namespace play {
 
 TrackEffects::TrackEffects(gfx::Device& device, const std::string& installDir, const std::string& track,
                            const scene::TrackModel& trackModel, const game::WeatherPreset& weather,
@@ -175,4 +175,4 @@ void TrackEffects::drawStreaks(const View& view) {
         [ground](float x, float z, float fromY, float& y) { return ground && ground->groundHeight(x, z, fromY, y); });
 }
 
-} // namespace viewer
+} // namespace play

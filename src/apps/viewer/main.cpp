@@ -47,21 +47,21 @@
 #include "gfx/device.h"
 #include "input/actions.h"
 #include "input/controls.h"
-#include "motion_blur.h"
+#include "play/motion_blur.h"
 #include "options.h"
 #include "orbit_camera.h"
 #include "platform/platform.h"
-#include "puddle_mirror.h"
-#include "race_driver.h"
-#include "race_opening.h"
-#include "race_screen.h"
-#include "race_sound.h"
-#include "replay_screen.h"
+#include "play/puddle_mirror.h"
+#include "play/race_driver.h"
+#include "play/race_opening.h"
+#include "play/race_screen.h"
+#include "play/race_sound.h"
+#include "play/replay_screen.h"
 #include "scene/car/car_model.h"
 #include "scene/environment.h"
 #include "scene/track/track_model.h"
 #include "startup.h"
-#include "track_effects.h"
+#include "play/track_effects.h"
 
 #include <algorithm>
 #include <chrono>
@@ -72,6 +72,18 @@
 #include <vector>
 
 namespace viewer {
+
+using play::CarVisuals;
+using play::MotionBlur;
+using play::PuddleMirror;
+using play::RaceDriver;
+using play::RaceOpening;
+using play::RaceScreen;
+using play::RaceSound;
+using play::ReplayScreen;
+using play::SprintSeries;
+using play::TrackEffects;
+
 namespace {
 
 // Saves the recorded input however the loop ends.
@@ -297,7 +309,7 @@ int run(Options& opt, const char* argv0) {
     SprintSeries sprintSeries;
     const bool sprint = arcadeRace && arcadeRace->type == "Sprint";
     const SprintSeries* series = sprint ? &sprintSeries : nullptr;
-    auto screen = std::make_unique<RaceScreen>(*device, opt, trackModel, driver.get(), arcadeRace, series);
+    auto screen = std::make_unique<RaceScreen>(*device, screenSettings(opt), trackModel, driver.get(), arcadeRace, series);
     const int seed = std::max(1, opt.arcade);
     // The rain of a wet race (game::Weather), from the track's atmosphere.
     std::unique_ptr<game::Weather> weather;
@@ -356,7 +368,7 @@ int run(Options& opt, const char* argv0) {
             driver->record(&recording);
         }
         opening.reset();
-        screen = std::make_unique<RaceScreen>(*device, opt, trackModel, driver.get(), arcadeRace, series);
+        screen = std::make_unique<RaceScreen>(*device, screenSettings(opt), trackModel, driver.get(), arcadeRace, series);
         finishCut = false;
         const bool director = tv.active();
         tv.stop();
@@ -369,7 +381,7 @@ int run(Options& opt, const char* argv0) {
             if (director) tv.cut();
             if (!replayScreen) {
                 replayScreen =
-                    std::make_unique<ReplayScreen>(*device, opt, screen->strings(), driver->session().carCount());
+                    std::make_unique<ReplayScreen>(*device, screenSettings(opt), screen->strings(), driver->session().carCount());
             }
             replayScreen->play();
         } else {

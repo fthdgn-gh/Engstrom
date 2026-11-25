@@ -10,14 +10,14 @@
 #include "game/race/replay.h"
 #include "input/actions.h"
 #include "physics/collision_mesh.h"
-#include "race_driver.h"
+#include "play/race_driver.h"
 #include "scene/track/track_model.h"
 #include "scene/ui/ui_screen.h"
 
 #include <memory>
 #include <string>
 
-namespace viewer {
+namespace play {
 
 class RaceOpening {
 public:
@@ -59,4 +59,4 @@ private:
     std::string welcome_, district_;
 };
 
-} // namespace viewer
+} // namespace play

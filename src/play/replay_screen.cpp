@@ -1,8 +1,8 @@
-#include "replay_screen.h"
+#include "play/replay_screen.h"
 
 #include <algorithm>
 
-namespace viewer {
+namespace play {
 
 namespace {
 
@@ -19,7 +19,7 @@ const char* const kPanel[] = {"RP_INFO",         "RP_METER",     "RP_MENU",     
 
 } // namespace
 
-ReplayScreen::ReplayScreen(gfx::Device& device, const Options& o, std::vector<std::string> strings, int carCount)
+ReplayScreen::ReplayScreen(gfx::Device& device, const ScreenSettings& o, std::vector<std::string> strings, int carCount)
     : strings_(std::move(strings)), carCount_(carCount) {
     window_ = std::make_unique<scene::UiScreen>(device, o.gameDir, "hud_replay");
     if (o.uiAnchored) window_->setLayout(scene::UiScreen::Layout::Anchored);
@@ -124,4 +124,4 @@ void ReplayScreen::draw(gfx::Device& device, float width, float height, float op
     window_->draw(device, width, height, opened);
 }
 
-} // namespace viewer
+} // namespace play

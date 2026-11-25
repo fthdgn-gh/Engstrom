@@ -13,7 +13,7 @@
 
 #include <functional>
 
-namespace viewer {
+namespace play {
 
 class PuddleMirror {
 public:
@@ -41,4 +41,4 @@ private:
     gfx::TextureId texture_ = 0;
 };
 
-} // namespace viewer
+} // namespace play

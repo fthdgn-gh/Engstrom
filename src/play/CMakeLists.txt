@@ -1,0 +1,18 @@
+# The race as it is played and shown: the session driven by the player's
+# input or a replay, the cars and the track's effects, the race's sound, its
+# screens (HUD, finish, results, replay). Shared by the game and the viewer.
+
+add_library(engstrom_play STATIC
+    car_visuals.cpp
+    hud.cpp
+    motion_blur.cpp
+    pixel_font.cpp
+    puddle_mirror.cpp
+    race_opening.cpp
+    race_screen.cpp
+    race_sound.cpp
+    replay_screen.cpp
+    track_effects.cpp
+)
+target_link_libraries(engstrom_play PUBLIC engstrom_scene engstrom_game engstrom_input engstrom_audio)
+target_compile_options(engstrom_play PRIVATE ${ENGSTROM_WARNINGS})

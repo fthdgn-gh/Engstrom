@@ -1,4 +1,4 @@
-#include "race_sound.h"
+#include "play/race_sound.h"
 
 #include "core/log.h"
 
@@ -6,7 +6,7 @@
 #include <cmath>
 #include <fstream>
 
-namespace viewer {
+namespace play {
 
 RaceSound::WavRecording::~WavRecording() {
     if (path.empty()) return;
@@ -88,4 +88,4 @@ void RaceSound::setTrackSounds(const scene::TrackModel& track, const assets::Eff
     }
 }
 
-} // namespace viewer
+} // namespace play

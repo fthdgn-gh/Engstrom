@@ -1,8 +1,8 @@
-#include "puddle_mirror.h"
+#include "play/puddle_mirror.h"
 
 #include <cmath>
 
-namespace viewer {
+namespace play {
 
 namespace {
 
@@ -50,4 +50,4 @@ bool PuddleMirror::render(const gfx::FrameParams& main, float aspect, const scen
     return plane;
 }
 
-} // namespace viewer
+} // namespace play

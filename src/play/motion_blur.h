@@ -13,7 +13,7 @@
 
 #include <cstdint>
 
-namespace viewer {
+namespace play {
 
 class MotionBlur {
 public:
@@ -44,4 +44,4 @@ private:
     gfx::MeshId fan_ = 0, quad_ = 0;
 };
 
-} // namespace viewer
+} // namespace play

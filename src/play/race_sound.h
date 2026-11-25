@@ -10,7 +10,7 @@
 #include "game/audio/race_audio.h"
 #include "game/race/weather.h"
 #include "physics/collision_mesh.h"
-#include "race_driver.h"
+#include "play/race_driver.h"
 #include "scene/track/track_model.h"
 
 #include <memory>
@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 
-namespace viewer {
+namespace play {
 
 class RaceSound {
 public:
@@ -70,4 +70,4 @@ private:
     std::vector<std::pair<size_t, size_t>> movingSounds_;  // the track's placed effect -> the audio's sound
 };
 
-} // namespace viewer
+} // namespace play

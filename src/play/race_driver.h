@@ -1,9 +1,9 @@
 #pragma once
 
-// The viewer's --drive and --arcade modes: a game::RaceSession on the
-// track, the player's car from the game's DRIVER1 actions, the opponents'
-// cars drawn alongside. Free driving is a race with one car and no
-// countdown.
+// A race being played: a game::RaceSession on the track, the player's car
+// from the game's DRIVER1 actions (or a replay), the opponents' cars drawn
+// alongside. Free driving (the viewer's drive mode) is a race with one car
+// and no countdown.
 
 #include "assets/car/car_defs.h"
 #include "core/log.h"
@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 
-namespace viewer {
+namespace play {
 
 class RaceDriver {
 public:
@@ -357,4 +357,4 @@ private:
     float reportTimer_ = 0.0f;
 };
 
-} // namespace viewer
+} // namespace play

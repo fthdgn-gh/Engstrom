@@ -1,10 +1,10 @@
-#include "motion_blur.h"
+#include "play/motion_blur.h"
 
 #include <algorithm>
 #include <cmath>
 #include <vector>
 
-namespace viewer {
+namespace play {
 
 namespace {
 
@@ -108,4 +108,4 @@ void MotionBlur::present() {
     havePrevious_ = true;
 }
 
-} // namespace viewer
+} // namespace play

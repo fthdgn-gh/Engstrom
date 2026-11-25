@@ -8,7 +8,7 @@
 
 #include <string>
 
-namespace viewer {
+namespace play {
 
 class PixelFont {
 public:
@@ -38,4 +38,4 @@ private:
     gfx::Device& device_;
 };
 
-} // namespace viewer
+} // namespace play

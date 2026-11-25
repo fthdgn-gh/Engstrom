@@ -1,18 +1,19 @@
 #pragma once
 
-// What the viewer draws over the scene: a UI window of ui.dat (ui mode's,
-// or a race's HUD window: hud_sprint for sprints, else hud_race)
-// with the race map in its MAP3D element and
-// the game's HUD values (game::RaceHud); or the viewer's own debug HUD.
+// What a race draws over the scene: its HUD window (hud_sprint for sprints,
+// hud_cruise for Show Off, hud_solo for challenges, else hud_race) with the
+// race map in its MAP3D element and the game's HUD values (game::RaceHud),
+// then the finish and results windows; or the viewer's debug HUD, or any
+// ui.dat window the viewer names.
 
 #include "assets/car/car_defs.h"
 #include "assets/frontend/arcade_races.h"
 #include "game/hud/race_hud.h"
-#include "hud.h"
-#include "hud_window.h"
+#include "play/hud.h"
+#include "play/hud_window.h"
 #include "input/actions.h"
-#include "options.h"
-#include "race_driver.h"
+#include "play/screen_settings.h"
+#include "play/race_driver.h"
 #include "scene/track/track_model.h"
 #include "scene/ui/race_map.h"
 #include "scene/ui/ui_screen.h"
@@ -21,7 +22,7 @@
 #include <string>
 #include <vector>
 
-namespace viewer {
+namespace play {
 
 // A sprint's heats (docs/formats/game-modes.md, "Sprint"): three offline,
 // each car's points (6 / 4 / 2 for the first three) and race time carried
@@ -36,7 +37,7 @@ class RaceScreen {
 public:
     // `track`, `driver` and `race` may be null.
     // `series`: a sprint's heats so far (null: not a sprint).
-    RaceScreen(gfx::Device& device, const Options& o, const scene::TrackModel* track, RaceDriver* driver,
+    RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene::TrackModel* track, RaceDriver* driver,
                const assets::ArcadeRace* race, const SprintSeries* series = nullptr);
 
     // english.txt's lines (empty if missing).
@@ -62,7 +63,7 @@ public:
     Choice menu(const input::Actions& ui);
 
 private:
-    void openRaceHud(const Options& o, const scene::TrackModel& track, const assets::ArcadeRace* race);
+    void openRaceHud(const ScreenSettings& o, const scene::TrackModel& track, const assets::ArcadeRace* race);
     // After the player's finish (docs/formats/race-hud.md, "The finish"):
     // hud_race_complete for 5 s, then hud_race_results.
     void finish(gfx::Device& device, float opened);
@@ -83,7 +84,7 @@ private:
     // what the windows need (the game's text, the cars' names).
     gfx::Device* device_ = nullptr;
     std::string gameDir_;
-    Options options_;
+    ScreenSettings options_;
     std::vector<std::string> strings_;
     std::unique_ptr<assets::CarDefs> carDefs_;
     std::unique_ptr<scene::UiScreen> complete_, results_;
@@ -92,4 +93,4 @@ private:
          selectHeld_ = true;  // a press, not a hold
 };
 
-} // namespace viewer
+} // namespace play

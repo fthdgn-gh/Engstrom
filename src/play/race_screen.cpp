@@ -1,4 +1,4 @@
-#include "race_screen.h"
+#include "play/race_screen.h"
 
 #include "assets/car/car_defs.h"
 #include "assets/frontend/game_text.h"
@@ -12,9 +12,9 @@
 #include <iterator>
 #include <stdexcept>
 
-namespace viewer {
+namespace play {
 
-RaceScreen::RaceScreen(gfx::Device& device, const Options& o, const scene::TrackModel* track, RaceDriver* driver,
+RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene::TrackModel* track, RaceDriver* driver,
                        const assets::ArcadeRace* race, const SprintSeries* series)
     : driver_(driver),
       width_(float(o.windowWidth)),
@@ -56,7 +56,7 @@ RaceScreen::RaceScreen(gfx::Device& device, const Options& o, const scene::Track
     hudTime_ = driver ? driver->time() : 0.0f;
 }
 
-void RaceScreen::openRaceHud(const Options& o, const scene::TrackModel& track, const assets::ArcadeRace* race) {
+void RaceScreen::openRaceHud(const ScreenSettings& o, const scene::TrackModel& track, const assets::ArcadeRace* race) {
     core::GameFiles files(o.gameDir);
     files.mount("scripts.dat");
     std::vector<std::string> strings;
@@ -403,4 +403,4 @@ RaceScreen::Choice RaceScreen::menu(const input::Actions& ui) {
     return Choice::None;
 }
 
-} // namespace viewer
+} // namespace play

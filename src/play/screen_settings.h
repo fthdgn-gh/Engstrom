@@ -1,0 +1,24 @@
+#pragma once
+
+// What the race's screens (the HUD, the finish, the results, the replay
+// screen) need to know about the game's setup: where the game is, the
+// screen, and the player's display choices. The viewer fills it from its
+// command line, the game from its settings.
+
+#include <string>
+
+namespace play {
+
+struct ScreenSettings {
+    std::string gameDir;                         // the install
+    int windowWidth = 1280, windowHeight = 720;  // pixels
+    std::string uiWindow;                        // a window to show instead of the race's HUD (viewer)
+    bool uiAnchored = false;    // the window's 4:3 layout kept to the screen edges (not the game's stretch)
+    bool uiScaledText = false;  // text stretched with the layout, not at its own size
+    bool kph = false;           // the HUD's speed in km/h (default mph, as the game)
+    int hudColour = -1;         // a [DialColour] of cardefs.txt; -1 the car record's own
+    std::string records;        // lap records in the game's format (SAVE/HS/USERDATA); empty: none
+    bool debugHud = false;      // the viewer's own HUD instead of the game's
+};
+
+} // namespace play

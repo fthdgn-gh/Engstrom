@@ -8,18 +8,18 @@
 // BACK exits. The UI action map drives it.
 
 #include "input/actions.h"
-#include "options.h"
+#include "play/screen_settings.h"
 #include "scene/ui/ui_screen.h"
 
 #include <memory>
 #include <string>
 #include <vector>
 
-namespace viewer {
+namespace play {
 
 class ReplayScreen {
 public:
-    ReplayScreen(gfx::Device& device, const Options& o, std::vector<std::string> strings, int carCount);
+    ReplayScreen(gfx::Device& device, const ScreenSettings& o, std::vector<std::string> strings, int carCount);
 
     // What the player asked for this frame.
     enum class Command { None, Restart, ChangeView, NextCar, Exit };
@@ -49,4 +49,4 @@ private:
     bool leftHeld_ = true, rightHeld_ = true, selectHeld_ = true, nextHeld_ = true, backHeld_ = true;
 };
 
-} // namespace viewer
+} // namespace play
