@@ -99,14 +99,14 @@ menu          custom      goto        instant_manu
 menu          options     goto        opts_bg
 menu          extras      goto        extras
 menu          quit        message     quit_to_windows
-menu          back        message     quit_to_windows
+menu          back        message     lose_progress      # YES: goto start, NO: stay
 ```
 
 plus each window's screen kind and settings (times, the next window):
 
 ```
-window disclaimer   kind Timed   time 5.0   next legals        # OPEN: the video shows 3 s
-window legals       kind Timed   time 9.0   skip_after 5.0   next splash
+window disclaimer   kind Timed   time 3.0   next legals        # no skip; 3 s on screen (the game's 5 s timer runs during loading)
+window legals       kind Timed   time 9.0   next splash        # no skip (the user's check)
 ```
 
 Entries the port cannot run yet (career, online, multiplay) point at a
@@ -118,8 +118,7 @@ From the decode, implemented once in `frontend::Menu` (used by every
 screen):
 
 - UI actions only (`input::Actions` "UI": UP/DOWN/LEFT/RIGHT, SELECT,
-  BACK...); the game's repeat timer is 0.25 s then 0.075 s, but whether a
-  held key repeats at all is OPEN (to check in the game);
+  BACK...); a held direction repeats after 0.25 s, then every 0.075 s;
 - no wrap-around; vertical menus skip disabled items (drawn greyed),
   horizontal ones do not;
 - the highlight eases toward the selection (`pos += (sel - pos) x dt x
@@ -127,7 +126,9 @@ screen):
   a move plays the select sound, SELECT the click;
 - each window remembers its last selection (the main menu reopens on the
   row last used);
-- any input while transitions run completes them at once.
+- any input while transitions run completes them at once, and is still
+  acted on (Enter during the main menu's slide-in opens the remembered
+  entry).
 
 The menu's logic (selection, easing, repeat, sounds) lives in
 `frontend::Menu` and works on a window interface, as the race HUD does
@@ -156,14 +157,12 @@ The title screen, the main menu and the options pages sit on full-screen
 movies, so without them the front end is on black. The game's movies are
 Bink 1 (`BIKi`). The port needs a decoder behind a small interface
 (`video::Decoder`: open, the next frame as RGBA or YUV, audio, length), one
-backend per target like the other interfaces. Two ways (a decision to
-take before step 2):
-
-- **FFmpeg's libavcodec** (LGPL, compatible with our GPL): decodes Bink 1
-  video and audio today; built with only those decoders it is small; it
-  runs on desktop and mobile, and homebrew ports exist for the handhelds.
-- **A decoder of our own**, written from a format description: no
-  dependency, but weeks of work before anything shows.
+backend per target like the other interfaces. Chosen (2026-11-25):
+**FFmpeg's libavcodec** (LGPL, compatible with our GPL), built with only
+the Bink video and audio decoders: plain C with no other dependency, so it
+builds wherever we have a C compiler; a target where it cannot be built gets
+another `video::Decoder` backend. The front-end music is the `music1` loop
+(9.7 s), already playable by the audio code.
 
 ## Saves and progress
 
