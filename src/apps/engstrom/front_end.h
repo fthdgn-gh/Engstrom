@@ -5,6 +5,7 @@
 // flow file (config/frontend.txt). docs/port/frontend.md; what the game does:
 // docs/formats/front-end.md.
 
+#include "arcade_screens.h"
 #include "frontend/flow.h"
 #include "frontend/navigator.h"
 #include "frontend/ui_input.h"
@@ -58,6 +59,7 @@ private:
     std::string messageName_;  // the flow's message on screen
     play::FrontEndAudio audio_;
     play::MoviePlayer movies_;
+    ArcadeScreens arcade_;
     frontend::UiSounds sounds_;
     bool quit_ = false;
     double clock_ = 0;  // seconds of front end so far (the log)

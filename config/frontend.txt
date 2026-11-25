@@ -53,5 +53,17 @@ quit_to_windows  yes  quit
 # shows is not traced): 1528.
 message lose_progress    choices yesno   lines 1528
 lose_progress    yes  goto  start
+# --- Arcade ------------------------------------------------------------------------
+# The series list and the race list of the chosen series
+# (docs/formats/game-modes.md, "Series and progress").
+window arcade_championship  kind ArcadeSeries
+arcade_championship  select  goto  arcade_race
+arcade_championship  back    goto  menu
+# FADEBOX covers the turntable car until the game's code fades it away (not
+# decoded with the turntable yet): hidden so the car's name shows.
+window arcade_race          kind ArcadeRaces   hide FADEBOX
+arcade_race          select  message  not_yet
+arcade_race          back    goto  arcade_championship
+
 # What the port does not have yet.
 message not_yet          choices ok      text "Not in Engstrom yet"

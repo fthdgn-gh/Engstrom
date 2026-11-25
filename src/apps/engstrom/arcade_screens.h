@@ -1,0 +1,57 @@
+#pragma once
+
+// Arcade mode's two lists (docs/formats/game-modes.md, "Series and
+// progress"): the series list (`arcade_championship`) and the race list of
+// the chosen series (`arcade_race`), filled from arcaderaces.txt and the
+// session's progress.
+
+#include "assets/car/car_defs.h"
+#include "assets/frontend/arcade_races.h"
+#include "frontend/ui_input.h"
+#include "game/arcade/arcade_progress.h"
+#include "play/front_end_window.h"
+
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace engstrom {
+
+class ArcadeScreens {
+public:
+    ArcadeScreens(const std::string& installDir, const std::vector<std::string>& strings);
+
+    // What a list's step asks of the front end.
+    enum class Choice {
+        None,
+        Back,    // back: the window before
+        Enter,   // an open entry chosen
+        Locked,  // a locked one: the NO sound
+    };
+
+    void openSeries(play::FrontEndWindow& w);
+    Choice stepSeries(play::FrontEndWindow& w, frontend::UiCode code);
+    void openRaces(play::FrontEndWindow& w);
+    Choice stepRaces(play::FrontEndWindow& w, frontend::UiCode code);
+
+    int series() const { return series_; }
+    int race() const { return race_; }
+    const assets::ArcadeRace* chosenRace() const { return progress_ ? progress_->race(series_, race_) : nullptr; }
+    game::ArcadeProgress* progress() { return progress_.get(); }
+
+private:
+    std::string line(size_t n) const;
+    std::string seriesName(int series) const;
+    void showSeries(play::FrontEndWindow& w);
+    void showRace(play::FrontEndWindow& w);
+
+    const std::vector<std::string>& strings_;
+    assets::ArcadeRaces races_;
+    std::unique_ptr<game::ArcadeProgress> progress_;
+    assets::CarDefs cars_;
+    std::vector<std::string> routes_;  // the route table's worlds by slot
+    std::vector<int> listed_;          // the series list's entries: series indices
+    int series_ = 0, race_ = 0;
+};
+
+} // namespace engstrom

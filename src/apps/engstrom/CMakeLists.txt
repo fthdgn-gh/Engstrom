@@ -2,6 +2,7 @@
 add_executable(engstrom
     main.cpp
     front_end.cpp
+    arcade_screens.cpp
 )
 target_link_libraries(engstrom PRIVATE engstrom_play engstrom_frontend engstrom_scene engstrom_game engstrom_input
                                        engstrom_platform engstrom_gfx engstrom_audio_output)

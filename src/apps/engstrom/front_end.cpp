@@ -44,6 +44,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       strings_(std::move(strings)),
       audio_(settings.gameDir),
       movies_(device, settings.gameDir),
+      arcade_(settings.gameDir, strings_),
       sounds_([this](const std::string& name) { audio_.play(name); }) {
     navigator_.onOpen = [this](const std::string& name) { opened(name); };
     navigator_.onClose = [this](const std::string& name) { closed(name); };
@@ -73,6 +74,10 @@ void FrontEnd::opened(const std::string& name) {
         }
         std::stringstream hidden(e->get("hide"));
         for (std::string id; std::getline(hidden, id, ',');) w.screen().setVisible(id, false);
+        // The arcade lists fill themselves from the races and the progress.
+        const std::string kind = core::toLower(e->get("kind"));
+        if (kind == "arcadeseries") arcade_.openSeries(w);
+        if (kind == "arcaderaces") arcade_.openRaces(w);
         // The texts the window's code makes Multiline.
         std::stringstream ids(e->get("multiline"));
         for (std::string id; std::getline(ids, id, ',');) w.screen().setMultiline(id, true);
@@ -224,6 +229,14 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             sounds_.play("CLICK");
             go(next);
         }
+    } else if (kind == "arcadeseries" || kind == "arcaderaces") {
+        play::FrontEndWindow& w = window(name);
+        const ArcadeScreens::Choice c =
+            kind == "arcadeseries" ? arcade_.stepSeries(w, code) : arcade_.stepRaces(w, code);
+        if (c == ArcadeScreens::Choice::Locked) sounds_.play("NO");
+        if (c != ArcadeScreens::Choice::Back && c != ArcadeScreens::Choice::Enter) return;
+        sounds_.play("CLICK");
+        if (auto route = flow_.route(name, c == ArcadeScreens::Choice::Back ? "back" : "select")) follow(*route);
     } else if (kind == "menu") {
         if (code != frontend::UiCode::Select && code != frontend::UiCode::Back) return;
         std::string action = "back";
