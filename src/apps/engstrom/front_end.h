@@ -38,7 +38,7 @@ public:
     const assets::ArcadeRace* raceWanted() const { return raceWanted_ ? arcade_.chosenRace() : nullptr; }
     // Back from the race: the arcade judges it and the front end goes on
     // (the race list, or the arcade results when it brought news).
-    void raceEnded(const game::ArcadeProgress::Result& result);
+    void raceEnded(const std::vector<game::ArcadeProgress::Result>& results);
     void stopMusic() { audio_.stopMusic(); }
     void startMusic() { audio_.startMusic(); }
 

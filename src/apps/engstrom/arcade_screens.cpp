@@ -254,10 +254,19 @@ void ArcadeScreens::openLoading(play::FrontEndWindow& w) {
     w.screen().setMultiline("TIP_MSG", true);
 }
 
-game::ArcadeProgress::News ArcadeScreens::finishRace(const game::ArcadeProgress::Result& result) {
+game::ArcadeProgress::News ArcadeScreens::finishRace(const std::vector<game::ArcadeProgress::Result>& results) {
+    // Each finish is judged as it came (the first run, each retry); the news
+    // of all of them.
     news_ = {};
     const assets::ArcadeRace* r = chosenRace();
-    if (r && game::ArcadeProgress::passed(*r, result)) news_ = progress_->won(series_, race_);
+    for (const game::ArcadeProgress::Result& result : results) {
+        if (!r || !game::ArcadeProgress::passed(*r, result)) continue;
+        const game::ArcadeProgress::News n = progress_->won(series_, race_);
+        news_.seriesComplete = news_.seriesComplete || n.seriesComplete;
+        news_.finalRaceUnlocked = news_.finalRaceUnlocked || n.finalRaceUnlocked;
+        news_.newSeries = news_.newSeries || n.newSeries;
+        news_.arcadeComplete = news_.arcadeComplete || n.arcadeComplete;
+    }
     return news_;
 }
 

@@ -169,10 +169,13 @@ int run(int argc, char** argv) {
         }
         if (race) {
             if (race->update(seconds) == play::TrackSession::Event::Leave) {
-                const play::TrackSession::Outcome o = race->outcome();
+                std::vector<game::ArcadeProgress::Result> results;
+                for (const play::TrackSession::Outcome& o : race->finishes()) {
+                    results.push_back({o.finished, o.place, o.sprintStanding, o.showOffScore});
+                }
                 race.reset();
                 frontEnd.startMusic();
-                frontEnd.raceEnded({o.finished, o.place, o.sprintStanding, o.showOffScore});
+                frontEnd.raceEnded(results);
                 continue;
             }
             const float t = std::chrono::duration<float>(now - start).count();

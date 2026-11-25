@@ -263,9 +263,9 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
     }
 }
 
-void FrontEnd::raceEnded(const game::ArcadeProgress::Result& result) {
+void FrontEnd::raceEnded(const std::vector<game::ArcadeProgress::Result>& results) {
     raceWanted_ = false;
-    const game::ArcadeProgress::News news = arcade_.finishRace(result);
+    const game::ArcadeProgress::News news = arcade_.finishRace(results);
     const std::string top = navigator_.top();
     if (auto route = flow_.route(top, news.any() ? "news" : "done")) follow(*route);
 }

@@ -39,7 +39,7 @@ public:
     void openLoading(play::FrontEndWindow& w);
     // A race finished (its outcome by the arcade's rules): the progress, and
     // whether there is news for `arcade_results`.
-    game::ArcadeProgress::News finishRace(const game::ArcadeProgress::Result& result);
+    game::ArcadeProgress::News finishRace(const std::vector<game::ArcadeProgress::Result>& results);
     // The results window (`arcade_results`): the news's title and comment.
     void openResults(play::FrontEndWindow& w);
     const game::ArcadeProgress::News& news() const { return news_; }

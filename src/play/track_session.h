@@ -33,6 +33,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace play {
 
@@ -96,6 +97,10 @@ public:
         float showOffScore = 0;
     };
     Outcome outcome() const;
+    // Every finish of the live race (not of a replay): the first run, and
+    // each RETRY's. A sprint's comes as its results are left (its final
+    // standings). The arcade judges them all: a win stays a win.
+    const std::vector<Outcome>& finishes() const { return finishes_; }
 
     scene::TrackModel& track() { return *track_; }
     scene::CarModel* car() { return car_.get(); }
@@ -138,6 +143,8 @@ private:
     bool chasing_ = false, finishCut_ = false;
     int followed_ = -1;  // the car the cameras follow; -1 the player's
     int frameNumber_ = 0;
+    std::vector<Outcome> finishes_;
+    bool playerFinished_ = false;  // the live run's player, as last seen
 };
 
 } // namespace play

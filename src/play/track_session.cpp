@@ -238,6 +238,7 @@ void TrackSession::restart(const game::Replay* play) {
         if (sound_) sound_->setMuted(false);
     }
     followed_ = -1;
+    playerFinished_ = false;
     core::logInfo(play ? "results: REPLAY" : "results: RETRY");
 }
 
@@ -291,8 +292,19 @@ TrackSession::Event TrackSession::update(float seconds) {
         if (driver_->time() >= lastRace_.seconds()) restart(&lastRace_);
     }
     if (!opening_ || !opening_->active()) driver_->update(*actions_, seconds);
+    // The live run's finish (a circuit's, a point-to-point's, Show Off's time
+    // up, a challenge's end): kept as it happens.
+    const bool live = !replayScreen_ && !config_.replay;
+    const bool sprint = config_.race && config_.race->type == "Sprint";
+    const int me = driver_->session().playerIndex();
+    const bool finished = me >= 0 && driver_->session().car(me).finished;
+    if (live && finished && !playerFinished_ && !sprint) finishes_.push_back(outcome());
+    playerFinished_ = finished;
     const RaceScreen::Choice choice = replayScreen_ ? RaceScreen::Choice::None : screen_->menu(*uiActions_);
-    if (choice == RaceScreen::Choice::Continue) return Event::Leave;
+    if (choice == RaceScreen::Choice::Continue) {
+        if (live && sprint) finishes_.push_back(outcome());  // the final standings
+        return Event::Leave;
+    }
     if (choice == RaceScreen::Choice::Retry) restart(nullptr);
     if (choice == RaceScreen::Choice::NextHeat) {
         // The heat's points and times carry on; the next heat starts
