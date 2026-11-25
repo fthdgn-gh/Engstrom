@@ -171,7 +171,7 @@ int run(int argc, char** argv) {
             if (race->update(seconds) == play::TrackSession::Event::Leave) {
                 std::vector<game::ArcadeProgress::Result> results;
                 for (const play::TrackSession::Outcome& o : race->finishes()) {
-                    results.push_back({o.finished, o.place, o.sprintStanding, o.showOffScore});
+                    results.push_back({o.finished, o.place, o.sprintStanding, o.showOffScore, o.challengeFailed});
                 }
                 race.reset();
                 frontEnd.startMusic();

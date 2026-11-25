@@ -67,11 +67,10 @@ locked or not and completed or not.
   replay does not take it back): a circuit or point-to-point finished
   first; a sprint first in the standings after its last heat; Show Off a
   score strictly above the target (Open: the decodes disagree on how the
-  score is rounded first, truncated or rounded; the port truncates). The
-  challenges (timed lap, perfect lap, speed) have no rule in the arcade's
-  own check; what ticks them is being decoded (the game can be completed,
-  and series 4 needs its challenges: until then they cannot be ticked in the
-  port).
+  score is rounded first, truncated or rounded; the port truncates). A
+  challenge (timed lap, perfect lap, speed) is won as its results window
+  opens, when its lap was completed without a failure (CHALLENGE
+  COMPLETED); a failure cannot come after the line.
 
 The route lines of the race list come from the route table the lap records
 use ([race-hud.md](race-hud.md#lap-records)): 12 routes per district in a

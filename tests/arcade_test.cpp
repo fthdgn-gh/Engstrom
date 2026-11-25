@@ -88,7 +88,11 @@ void testPassed() {
     check(ArcadeProgress::passed(show, r), "one point above passes");
     assets::ArcadeRace lap;
     lap.type = "TimedLap";
-    check(!ArcadeProgress::passed(lap, r), "the challenges have no rule of their own");
+    ArcadeProgress::Result c;
+    c.finished = true;
+    check(ArcadeProgress::passed(lap, c), "a challenge's lap done passes");
+    c.challengeFailed = true;
+    check(!ArcadeProgress::passed(lap, c), "a failed challenge does not");
 }
 
 } // namespace

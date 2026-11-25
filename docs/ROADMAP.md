@@ -97,7 +97,7 @@ the feature they belong to.
 
 | Feature | Decoded | Ported | Notes |
 |---|---|---|---|
-| Arcade | partial | partial | All 75 races parse and run; the game app's series and race lists, loading screen, races and progress for the session ([formats/game-modes.md](formats/game-modes.md#series-and-progress)); the challenges' pass, the turntable car, the route map, saving open |
+| Arcade | partial | partial | All 75 races parse and run; the game app's series and race lists, loading screen, races and progress for the session ([formats/game-modes.md](formats/game-modes.md#series-and-progress)); the turntable car, the route map, saving open |
 | Career ("CMS"): crews, calendar, phone, grid walk, bets, crew members | partial | — | Data files listed in [formats/game-modes.md](formats/game-modes.md) |
 | Quick race | — | — | |
 | Cruise | — | — | |

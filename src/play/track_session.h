@@ -95,6 +95,7 @@ public:
         int place = 0;
         int sprintStanding = 0;
         float showOffScore = 0;
+        bool challengeFailed = false;
     };
     Outcome outcome() const;
     // Every finish of the live race (not of a replay): the first run, and

@@ -46,13 +46,14 @@ public:
 
     // Whether a finished arcade race counts as won: a circuit or
     // point-to-point finished first; a sprint first in the standings after
-    // its last heat; Show Off a score above the target. The challenges
-    // (timed lap, perfect lap, speed) have no rule of their own in the game.
+    // its last heat; Show Off a score above the target; a challenge (timed
+    // lap, perfect lap, speed) its lap completed without failing.
     struct Result {
         bool finished = false;
         int place = 0;           // 1 = first
         int sprintStanding = 0;  // after the last heat, 1 = first
         float showOffScore = 0;
+        bool challengeFailed = false;  // a challenge's lap failed (over time, a knock, too slow)
     };
     static bool passed(const assets::ArcadeRace& race, const Result& result);
 

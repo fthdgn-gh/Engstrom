@@ -127,7 +127,10 @@ bool ArcadeProgress::passed(const assets::ArcadeRace& race, const Result& result
     if (type == "sprint") return result.sprintStanding == 1;
     // Show Off: the score above the target, both as whole numbers (strictly).
     if (type == "showoff") return std::trunc(result.showOffScore) > std::trunc(race.challenge);
-    return false;  // the challenges: no rule of their own (docs/formats/game-modes.md, "Arcade")
+    // The challenges: won as their results open, the lap done without a failure.
+    if (type == "timedlap" || type == "perfectlap" || type == "speed")
+        return result.finished && !result.challengeFailed;
+    return false;
 }
 
 } // namespace game

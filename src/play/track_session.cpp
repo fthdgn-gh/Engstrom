@@ -412,6 +412,7 @@ TrackSession::Outcome TrackSession::outcome() const {
     o.finished = session.car(me).finished;
     o.place = session.car(me).place;
     if (const game::ShowOff* so = session.showOff()) o.showOffScore = so->score();
+    o.challengeFailed = session.challengeFailed();
     if (config_.race && config_.race->type == "Sprint") {
         // The heats so far and this one (docs/formats/game-modes.md, "Sprint").
         const std::vector<int> heat = screen_->heatPoints();
