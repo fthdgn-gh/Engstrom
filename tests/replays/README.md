@@ -7,7 +7,7 @@ to the physics, AI, collision, damage or race code shows up as a difference
 to the baseline, and a rendering change can be compared on the very same
 run.
 
-The five here are on **autopilot**: the AI drives the player's car too
+The six here are on **autopilot**: the AI drives the player's car too
 (replay version 3, its autopilot flag), from the go until every car has
 finished, plus 5 s. They need no one at the wheel, so they can be made again
 at any time, and a change to the AI or the physics changes the player's
@@ -21,6 +21,7 @@ the car.
 | `race45.jrp` | 45, East Angel point-to-point, mixed cars | Different cars hitting each other, the finish point |
 | `race03.jrp` | 3, Engstrom sprint, 4 mixed cars | A drag: ~440 m straight to the finish point, launch and top gears |
 | `race26.jrp` | 26, East Angel r1, 6 MR2s, 3 laps | A long race; gaps opening between AI cars |
+| `race14.jrp` | 14, Engstrom Show Off, a Clio alone, 3 minutes | Show Off scoring: the baseline keeps the final score, combo and bonus zones done |
 
 ## Recording one
 

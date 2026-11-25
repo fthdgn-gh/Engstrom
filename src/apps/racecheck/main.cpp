@@ -17,6 +17,7 @@
 #include "game/race/race_car.h"
 #include "game/race/race_session.h"
 #include "game/race/race_track.h"
+#include "game/race/show_off_zones.h"
 
 #include <cmath>
 #include <cstdio>
@@ -75,6 +76,9 @@ int main(int argc, char** argv) {
                         game::arcadeEntries(*race, game::loadCrews(installDir), &data.catalogue);
                     const int value = game::arcadePlayerValue(*race, dressed, data, installDir);
                     session.setShowOff(3.0f, game::ShowOff::carMultiplier(value));
+                    session.setShowOffZones(game::loadShowOffAreas(installDir, track.location,
+                                                                   core::toLower(race->weather) == "wet",
+                                                                   core::toLower(race->time) == "night"));
                 }
                 session.setAiLevel(race->aiLevel);
                 const game::PartsData parts = game::loadPartsData(installDir);
@@ -141,6 +145,12 @@ int main(int argc, char** argv) {
                 std::printf("race %2d %-9s %-22s %d laps %5.0f m: %d/%d finished;%s\n", number, race->type.c_str(),
                             race->location.c_str(), session.laps(), session.raceDistance() / 100.0f, finishers,
                             session.carCount(), results.c_str());
+                if (const game::ShowOff* so = session.showOff()) {
+                    int done = 0;
+                    for (const game::ShowOff::Zone& z : so->zones()) done += z.done;
+                    std::printf("  show off: score %d, combo x%d, %d/%d bonus zones done\n", int(so->score()),
+                                so->combo(), done, int(so->zones().size()));
+                }
                 // Where the cars that did not finish ended up.
                 for (int i = 0; i < session.carCount(); ++i) {
                     const auto& c = session.car(i);

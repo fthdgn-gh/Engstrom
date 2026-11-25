@@ -26,6 +26,7 @@ add_library(engstrom_game STATIC
     race/race_progress.cpp
     race/race_session.cpp
     race/show_off.cpp
+    race/show_off_zones.cpp
     race/race_track.cpp
     race/replay.cpp
     race/route_line.cpp

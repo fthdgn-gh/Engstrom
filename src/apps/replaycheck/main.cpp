@@ -28,6 +28,7 @@
 #include "game/race/race_session.h"
 #include "game/race/race_track.h"
 #include "game/race/replay.h"
+#include "game/race/show_off_zones.h"
 
 #include <algorithm>
 #include <cmath>
@@ -70,6 +71,8 @@ struct Run {
     std::vector<CarResult> cars;
     std::vector<int> order;
     std::vector<Checkpoint> checkpoints;
+    // Show Off: the final score, the combo and the bonus zones done (-1: not Show Off).
+    int score = -1, combo = 0, zonesDone = 0;
 };
 
 core::Vec3 positionOf(const physics::Vehicle& v) {
@@ -104,6 +107,9 @@ std::unique_ptr<Race> setUp(const std::string& installDir, const assets::ArcadeR
             game::arcadeEntries(*race, game::loadCrews(installDir), &data.catalogue);
         const int value = game::arcadePlayerValue(*race, dressed, data, installDir);
         session.setShowOff(3.0f, game::ShowOff::carMultiplier(value));
+        session.setShowOffZones(game::loadShowOffAreas(installDir, r->track.location,
+                                                       core::toLower(race->weather) == "wet",
+                                                       core::toLower(race->time) == "night"));
     }
     session.setAiLevel(race->aiLevel);
     const game::PartsData parts = game::loadPartsData(installDir);
@@ -183,6 +189,11 @@ Run run(const std::string& installDir, const assets::ArcadeRaces& races, const g
         r.cars[size_t(i)].finishTime = session.car(i).finishTime;
     }
     r.order = session.order();
+    if (const game::ShowOff* so = session.showOff()) {
+        r.score = int(so->score());
+        r.combo = so->combo();
+        for (const game::ShowOff::Zone& z : so->zones()) r.zonesDone += z.done;
+    }
     return r;
 }
 
@@ -209,6 +220,10 @@ std::string format(const Run& r) {
     }
     out << "order";
     for (int i : r.order) out << ' ' << i;
+    if (r.score >= 0) {
+        out << "\n# show off: final score, combo, bonus zones done\n";
+        out << "showoff " << r.score << ' ' << r.combo << ' ' << r.zonesDone;
+    }
     out << "\n# checkpoint: time (s), then per car x y z (cm) and distance (m)\n";
     for (const Checkpoint& cp : r.checkpoints) {
         std::snprintf(buf, sizeof buf, "at %.1f", cp.time);
@@ -245,6 +260,8 @@ bool parse(const std::string& text, Run& r) {
             }
         } else if (key == "order") {
             for (int i; l >> i;) r.order.push_back(i);
+        } else if (key == "showoff") {
+            l >> r.score >> r.combo >> r.zonesDone;
         } else if (key == "at") {
             Checkpoint cp;
             l >> cp.time;
@@ -321,6 +338,11 @@ bool compare(const Run& base, const Run& now) {
     }
     if (base.order != now.order) {
         std::printf("  the finishing order changed\n");
+        same = false;
+    }
+    if (base.score != now.score || base.combo != now.combo || base.zonesDone != now.zonesDone) {
+        std::printf("  show off: score %d, combo x%d, %d zones done; was %d, x%d, %d\n", now.score, now.combo,
+                    now.zonesDone, base.score, base.combo, base.zonesDone);
         same = false;
     }
     return same;

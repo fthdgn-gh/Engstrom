@@ -42,6 +42,7 @@
 #include "game/race/car_looks.h"
 #include "game/race/car_value.h"
 #include "game/race/race_track.h"
+#include "game/race/show_off_zones.h"
 #include "game/race/track_zones.h"
 #include "gfx/device.h"
 #include "input/actions.h"
@@ -261,32 +262,10 @@ int run(Options& opt, const char* argv0) {
                     game::arcadePlayerValue(*arcadeRace, entries, game::loadPartsData(opt.gameDir), opt.gameDir);
                 core::logInfo("show off: car value " + std::to_string(value));
                 driver->setShowOff(3.0f, game::ShowOff::carMultiplier(value));
-                // Its bonus-move zones: the markers named Move... in the .dlh,
-                // with the crowds hanging from them.
+                // Its bonus-move zones (the markers named Move... in the .dlh).
                 std::vector<game::RaceSession::ShowOffArea> areas;
-                const auto& markers = trackModel->markers();
-                for (size_t k = 0; k < markers.size(); ++k) {
-                    const scene::TrackModel::PlacedMarker& m = markers[k];
-                    if (core::toLower(m.name.substr(0, 4)) != "move") continue;
-                    std::string move, message;
-                    int crowd = 0;
-                    core::forEachKeyValue(m.properties, [&](const std::string& key, const std::string& value) {
-                        const std::string lower = core::toLower(key);
-                        if (lower == "cruise_move") move = value;
-                        if (lower == "cruise_message") message = value;
-                        if (lower == "cruise_crowd") crowd = std::atoi(value.c_str());
-                    });
-                    game::RaceSession::ShowOffArea a;
-                    if (!game::MarkerShape::of(m.shape, m.transform, a.area)) continue;
-                    a.zone.move = game::ShowOff::zoneMove(move);
-                    a.zone.label = game::ShowOff::zoneLabel(game::ShowOff::zoneMove(message));
-                    a.zone.crowdCounts = crowd != 0;
-                    a.position = {m.transform.m[3], m.transform.m[7], m.transform.m[11]};
-                    for (const scene::TrackModel::PlacedMarker& child : markers) {
-                        if (child.parent == int(k) && core::toLower(child.name.substr(0, 11)) == "group_crowd")
-                            ++a.crowds;
-                    }
-                    areas.push_back(a);
+                if (const auto location = game::findRoute(opt.gameDir, arcadeRace->location)) {
+                    areas = game::loadShowOffAreas(opt.gameDir, *location, opt.wet, trackModel->night());
                 }
                 core::logInfo("show off: " + std::to_string(areas.size()) + " bonus-move zones");
                 driver->setShowOffZones(std::move(areas));

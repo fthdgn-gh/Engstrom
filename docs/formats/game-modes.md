@@ -270,7 +270,8 @@ is won by a score strictly above its `Challenge`.
   at a wipeout (`hk_*` in `3d.cfg`); at most four start at a time.
 
 The port: `game::ShowOff`, stepped by `RaceSession`, its zones from the
-track's markers (the viewer; replaycheck runs have none), the crowds in
+track's markers (`game::loadShowOffAreas`, no graphics: the viewer, racecheck and
+replaycheck alike), the crowds in
 `game::RaceAudio`. Not ported: the music's dip during cheers and boos, the records table, the list's points column (shown on the
 line), the wear factor in the multiplier.
 
