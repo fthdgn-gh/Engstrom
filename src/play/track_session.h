@@ -86,6 +86,17 @@ public:
     // program started (animations); `showHud`: the race's HUD on.
     void draw(const View& orbit, float seconds, float elapsed, bool showHud);
 
+    // How the player's race went (for the arcade's pass rules): finished
+    // and where, a sprint's standing after its heats so far (points, then
+    // the total time), a Show Off score.
+    struct Outcome {
+        bool finished = false;
+        int place = 0;
+        int sprintStanding = 0;
+        float showOffScore = 0;
+    };
+    Outcome outcome() const;
+
     scene::TrackModel& track() { return *track_; }
     scene::CarModel* car() { return car_.get(); }
     RaceDriver* driver() { return driver_.get(); }

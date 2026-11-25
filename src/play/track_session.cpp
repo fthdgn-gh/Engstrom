@@ -391,6 +391,36 @@ void TrackSession::cameras(float seconds, bool openingEnded) {
     }
 }
 
+TrackSession::Outcome TrackSession::outcome() const {
+    Outcome o;
+    if (!driver_) return o;
+    const game::RaceSession& session = driver_->session();
+    const int me = session.playerIndex();
+    if (me < 0) return o;
+    o.finished = session.car(me).finished;
+    o.place = session.car(me).place;
+    if (const game::ShowOff* so = session.showOff()) o.showOffScore = so->score();
+    if (config_.race && config_.race->type == "Sprint") {
+        // The heats so far and this one (docs/formats/game-modes.md, "Sprint").
+        const std::vector<int> heat = screen_->heatPoints();
+        const std::vector<float> times = screen_->heatTimes();
+        const auto points = [&](size_t k) {
+            return (k < sprintSeries_.points.size() ? sprintSeries_.points[k] : 0) + (k < heat.size() ? heat[k] : 0);
+        };
+        const auto total = [&](size_t k) {
+            return (k < sprintSeries_.times.size() ? sprintSeries_.times[k] : 0.0f) +
+                   (k < times.size() ? times[k] : 0.0f);
+        };
+        o.sprintStanding = 1;
+        for (int i = 0; i < session.carCount(); ++i) {
+            if (i == me) continue;
+            const size_t a = size_t(i), b = size_t(me);
+            if (points(a) > points(b) || (points(a) == points(b) && total(a) < total(b))) ++o.sprintStanding;
+        }
+    }
+    return o;
+}
+
 void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool showHud) {
     const float width = float(config_.screen.windowWidth), height = float(config_.screen.windowHeight);
     track_->update(elapsed);

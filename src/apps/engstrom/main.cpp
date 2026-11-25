@@ -1,7 +1,8 @@
 // Engstrom: the game. Boots the front end as the original does and runs it
 // (docs/port/frontend.md). Usage: engstrom [--game DIR] [--window WxH]
 // [--first WINDOW] [--shots DIR]; the install is given once and remembered.
-// --shots saves the screen twice a second (for looking at it later).
+// --shots saves the screen twice a second (for looking at it later);
+// --autopilot and --no-intro are for testing races.
 
 #include "assets/frontend/game_text.h"
 #include "core/game_files.h"
@@ -14,6 +15,8 @@
 #include "input/actions.h"
 #include "platform/platform.h"
 #include "play/game_folder.h"
+#include "play/race_setup.h"
+#include "play/track_session.h"
 
 #include <algorithm>
 #include <chrono>
@@ -30,6 +33,8 @@ struct Args {
     int width = 1280, height = 720;
     std::string first = "disclaimer";  // the window the front end opens first
     std::string shots;                 // a folder for screenshots, twice a second
+    bool autopilot = false;            // (testing) the AI drives the player's car
+    bool intro = true;                 // (testing) false: races start without their track intro
 };
 
 bool parseArgs(int argc, char** argv, Args& a) {
@@ -44,6 +49,10 @@ bool parseArgs(int argc, char** argv, Args& a) {
             a.first = argv[++i];
         } else if (arg == "--shots" && hasValue) {
             a.shots = argv[++i];
+        } else if (arg == "--autopilot") {
+            a.autopilot = true;
+        } else if (arg == "--no-intro") {
+            a.intro = false;
         } else {
             return false;
         }
@@ -80,7 +89,9 @@ frontend::UiKeys uiKeys(const input::Actions& ui) {
 int run(int argc, char** argv) {
     Args args;
     if (!parseArgs(argc, argv, args)) {
-        std::fprintf(stderr, "usage: engstrom [--game DIR] [--window WxH] [--first WINDOW] [--shots DIR]\n");
+        std::fprintf(
+            stderr,
+            "usage: engstrom [--game DIR] [--window WxH] [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro]\n");
         return 2;
     }
     play::ScreenSettings settings;
@@ -120,13 +131,56 @@ int run(int argc, char** argv) {
     float nextShot = 0.0f;
     int shotCount = 0;
     if (!args.shots.empty()) std::filesystem::create_directories(args.shots);
+    const auto shoot = [&](float t, bool now = false) {
+        if (args.shots.empty() || (t < nextShot && !now)) return;
+        gfx::Image image = device->captureFrame();
+        for (size_t p = 3; p < image.rgba.size(); p += 4) image.rgba[p] = 255;  // as the window shows it
+        char name[32];
+        std::snprintf(name, sizeof name, "/shot_%04d.png", shotCount++);
+        core::writePng(args.shots + name, image.width, image.height, image.rgba);
+        if (!now) nextShot += 0.5f;
+    };
+    std::unique_ptr<play::TrackSession> race;  // the race being run, if any
     platform::InputState input;
     while (!frontEnd.quit()) {
         window->pollEvents(input);
         if (input.quitRequested) break;
-        const auto now = std::chrono::steady_clock::now();
-        const float seconds = std::min(0.1f, std::chrono::duration<float>(now - previous).count());
+        auto now = std::chrono::steady_clock::now();
+        float seconds = std::min(0.1f, std::chrono::duration<float>(now - previous).count());
         previous = now;
+
+        // A race the front end asks for: loaded behind its loading screen,
+        // then run until its results are left.
+        if (!race && frontEnd.raceWanted()) {
+            shoot(0.0f, true);  // (the loading screen, as it stays during the load)
+            const assets::ArcadeRace& wanted = *frontEnd.raceWanted();
+            play::TrackSession::Config c;
+            if (play::arcadeRaceConfig(settings.gameDir, wanted, wanted.number, c)) {
+                c.screen = settings;
+                c.autopilot = args.autopilot;
+                c.intro = args.intro;
+                frontEnd.stopMusic();
+                race = std::make_unique<play::TrackSession>(*device, *window, c);
+            } else {
+                frontEnd.raceEnded({});
+            }
+            previous = now = std::chrono::steady_clock::now();
+            seconds = 0.0f;
+        }
+        if (race) {
+            if (race->update(seconds) == play::TrackSession::Event::Leave) {
+                const play::TrackSession::Outcome o = race->outcome();
+                race.reset();
+                frontEnd.startMusic();
+                frontEnd.raceEnded({o.finished, o.place, o.sprintStanding, o.showOffScore});
+                continue;
+            }
+            const float t = std::chrono::duration<float>(now - start).count();
+            race->draw({core::Mat4::identity(), {}, 0.0f}, seconds, t, true);
+            shoot(t);
+            continue;
+        }
+
         ui.update(window->devices(), seconds);
         const bool down = anyDown(window->devices());
         const bool pressed = down && !wasDown;
@@ -158,14 +212,7 @@ int run(int argc, char** argv) {
             const float t = std::chrono::duration<float>(now - start).count();
             frontEnd.draw(*device, float(args.width), float(args.height), t, seconds);
             device->endFrame();
-            if (!args.shots.empty() && t >= nextShot) {
-                gfx::Image image = device->captureFrame();
-                for (size_t p = 3; p < image.rgba.size(); p += 4) image.rgba[p] = 255;  // as the window shows it
-                char name[32];
-                std::snprintf(name, sizeof name, "/shot_%04d.png", shotCount++);
-                core::writePng(args.shots + name, image.width, image.height, image.rgba);
-                nextShot += 0.5f;
-            }
+            shoot(t);
         }
     }
     return 0;

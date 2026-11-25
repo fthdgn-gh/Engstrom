@@ -1,5 +1,7 @@
 #include "startup.h"
 
+#include "play/race_setup.h"
+
 #include "core/dat_archive.h"
 #include "core/game_files.h"
 #include "core/layers.h"
@@ -60,8 +62,7 @@ void setupRace(Options& o, RaceSetup& setup) {
     o.track = location->track;
     o.route = location->route;
     o.car = player->car;
-    const std::string time = core::toLower(race->time);
-    o.timeOfDay = time == "morning" ? "morn" : time == "evening" ? "eve" : time == "night" ? "night" : "noon";
+    o.timeOfDay = play::timeOfDay(*race);
     o.wet = core::toLower(race->weather) == "wet";
     setup.race = race;
 
@@ -73,24 +74,8 @@ void setupRace(Options& o, RaceSetup& setup) {
 }
 
 game::WeatherPreset chooseWeather(Options& o) {
-    game::WeatherPreset preset;
-    preset.name = o.wet ? "Wet" : "Clear";
-    preset.atmosphere = preset.effects = o.wet ? "wet" : "dry";
-    preset.wet = o.wet;
-    if (const auto text = core::GameFiles::readConfig("weather.txt")) {
-        const auto presets = game::parseWeatherPresets(std::string(text->begin(), text->end()));
-        const std::string wanted = core::toLower(o.weather.empty() ? preset.name : o.weather);
-        const auto it = presets.find(wanted);
-        if (it != presets.end()) {
-            preset = it->second;
-        } else {
-            core::logWarning("no weather preset " + wanted + " in weather.txt");
-        }
-    } else {
-        core::logWarning("no config/weather.txt: the game's Clear and Wet without their camera effects");
-    }
+    const game::WeatherPreset preset = play::weatherPreset(o.weather, o.wet);
     o.wet = preset.wet;
-    core::logInfo("weather: " + preset.name);
     return preset;
 }
 

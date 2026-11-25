@@ -34,6 +34,16 @@ public:
     void openRaces(play::FrontEndWindow& w);
     Choice stepRaces(play::FrontEndWindow& w, frontend::UiCode code);
 
+    // The loading screen (`arcade_loading`): the series' art and a tip by
+    // the race's type.
+    void openLoading(play::FrontEndWindow& w);
+    // A race finished (its outcome by the arcade's rules): the progress, and
+    // whether there is news for `arcade_results`.
+    game::ArcadeProgress::News finishRace(const game::ArcadeProgress::Result& result);
+    // The results window (`arcade_results`): the news's title and comment.
+    void openResults(play::FrontEndWindow& w);
+    const game::ArcadeProgress::News& news() const { return news_; }
+
     int series() const { return series_; }
     int race() const { return race_; }
     const assets::ArcadeRace* chosenRace() const { return progress_ ? progress_->race(series_, race_) : nullptr; }
@@ -52,6 +62,8 @@ private:
     std::vector<std::string> routes_;  // the route table's worlds by slot
     std::vector<int> listed_;          // the series list's entries: series indices
     int series_ = 0, race_ = 0;
+    game::ArcadeProgress::News news_;
+    int generalTip_ = -1;  // the next general tip (the first chosen at random)
 };
 
 } // namespace engstrom

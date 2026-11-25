@@ -74,10 +74,14 @@ void FrontEnd::opened(const std::string& name) {
         }
         std::stringstream hidden(e->get("hide"));
         for (std::string id; std::getline(hidden, id, ',');) w.screen().setVisible(id, false);
+        // A window shown over it (the loading screen's spinner).
+        if (!e->get("overlay").empty()) navigator_.request(frontend::Navigator::Move::Overlay, e->get("overlay"));
         // The arcade lists fill themselves from the races and the progress.
         const std::string kind = core::toLower(e->get("kind"));
         if (kind == "arcadeseries") arcade_.openSeries(w);
         if (kind == "arcaderaces") arcade_.openRaces(w);
+        if (kind == "arcadeloading") arcade_.openLoading(w);
+        if (kind == "arcaderesults") arcade_.openResults(w);
         // The texts the window's code makes Multiline.
         std::stringstream ids(e->get("multiline"));
         for (std::string id; std::getline(ids, id, ',');) w.screen().setMultiline(id, true);
@@ -237,6 +241,14 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         if (c != ArcadeScreens::Choice::Back && c != ArcadeScreens::Choice::Enter) return;
         sounds_.play("CLICK");
         if (auto route = flow_.route(name, c == ArcadeScreens::Choice::Back ? "back" : "select")) follow(*route);
+    } else if (kind == "arcadeloading") {
+        // Once it has been on screen the app loads the race.
+        if (s.time > 0.1f) raceWanted_ = true;
+    } else if (kind == "arcaderesults") {
+        if (code != frontend::UiCode::Select && code != frontend::UiCode::Back) return;
+        sounds_.play("CLICK");
+        // A series just completed goes back to the series list.
+        if (auto route = flow_.route(name, arcade_.news().seriesComplete ? "complete" : "ok")) follow(*route);
     } else if (kind == "menu") {
         if (code != frontend::UiCode::Select && code != frontend::UiCode::Back) return;
         std::string action = "back";
@@ -249,6 +261,13 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         sounds_.play("CLICK");
         if (auto route = flow_.route(name, action)) follow(*route);
     }
+}
+
+void FrontEnd::raceEnded(const game::ArcadeProgress::Result& result) {
+    raceWanted_ = false;
+    const game::ArcadeProgress::News news = arcade_.finishRace(result);
+    const std::string top = navigator_.top();
+    if (auto route = flow_.route(top, news.any() ? "news" : "done")) follow(*route);
 }
 
 void FrontEnd::draw(gfx::Device& device, float width, float height, float seconds, float frameSeconds) {

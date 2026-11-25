@@ -38,7 +38,18 @@ void Navigator::closeAll() {
 void Navigator::step(const std::function<bool()>& exitDone) {
     frozen_ = false;
     if (!move_) return;
-    Request& r = *move_;
+    Request& pending = *move_;
+    // The game spends one step before switching (nothing updates in it); a
+    // switch after the exit waits for it.
+    if (pending.move == Move::SwitchTo && !pending.waited) {
+        pending.waited = true;
+        frozen_ = true;
+        return;
+    }
+    if (pending.move == Move::SwitchAfterExit && exitDone && !exitDone()) return;  // ask again next step
+    // The move is made now: a window opening may already ask for the next.
+    const Request r = pending;
+    move_.reset();
     const auto switchTo = [&] {
         // Nothing happens when the window is already at the bottom.
         if (!stack_.empty() && core::toLower(stack_.front()) == core::toLower(r.name)) return;
@@ -47,16 +58,7 @@ void Navigator::step(const std::function<bool()>& exitDone) {
     };
     switch (r.move) {
         case Move::SwitchTo:
-            // The game spends one step before switching; nothing updates in it.
-            if (!r.waited) {
-                r.waited = true;
-                frozen_ = true;
-                return;
-            }
-            switchTo();
-            break;
         case Move::SwitchAfterExit:
-            if (exitDone && !exitDone()) return;  // ask again next step
             switchTo();
             break;
         case Move::Open:
@@ -75,7 +77,6 @@ void Navigator::step(const std::function<bool()>& exitDone) {
             if (onOpen) onOpen(r.name);
             break;
     }
-    move_.reset();
 }
 
 void Navigator::showMessage(Message message) {

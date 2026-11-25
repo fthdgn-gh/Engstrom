@@ -14,6 +14,7 @@ add_library(engstrom_play STATIC
     puddle_mirror.cpp
     race_opening.cpp
     race_screen.cpp
+    race_setup.cpp
     race_sound.cpp
     replay_screen.cpp
     track_effects.cpp

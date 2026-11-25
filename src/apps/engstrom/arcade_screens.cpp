@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 
 namespace engstrom {
 
@@ -221,6 +222,63 @@ void ArcadeScreens::showRace(play::FrontEndWindow& w) {
         }
         w.screen().setText("TARGETVAL", target);
     }
+}
+
+// --- Loading, results ---------------------------------------------------------------
+
+void ArcadeScreens::openLoading(play::FrontEndWindow& w) {
+    // docs/formats/game-modes.md, "Series and progress": the tip by type;
+    // circuit and point-to-point races take the 13 general tips in turn.
+    char art[32];
+    std::snprintf(art, sizeof art, "UI_ARCADE_IMAGE%d", series_ + 1);
+    w.screen().setTexture("IMAGEBOX1", art);
+    const assets::ArcadeRace* r = chosenRace();
+    const std::string type = r ? core::toLower(r->type) : "";
+    constexpr size_t kGeneralTips = 1849, kShowOffTips[3] = {77, 1878, 1879};
+    size_t tip;
+    if (type == "sprint") {
+        tip = 73;
+    } else if (type == "perfectlap") {
+        tip = 74;
+    } else if (type == "speed") {
+        tip = 75;
+    } else if (type == "timedlap") {
+        tip = 76;
+    } else if (type == "showoff") {
+        tip = kShowOffTips[std::rand() % 3];
+    } else {
+        generalTip_ = generalTip_ < 0 ? std::rand() % 13 : (generalTip_ + 1) % 13;
+        tip = kGeneralTips + size_t(generalTip_);
+    }
+    w.screen().setText("TIP_MSG", line(tip));
+    w.screen().setMultiline("TIP_MSG", true);
+}
+
+game::ArcadeProgress::News ArcadeScreens::finishRace(const game::ArcadeProgress::Result& result) {
+    news_ = {};
+    const assets::ArcadeRace* r = chosenRace();
+    if (r && game::ArcadeProgress::passed(*r, result)) news_ = progress_->won(series_, race_);
+    return news_;
+}
+
+void ArcadeScreens::openResults(play::FrontEndWindow& w) {
+    // The title and comment of each piece of news, a later one replacing an
+    // earlier (english.txt 1899-1906); no comment after a developer or
+    // Extreme Nitrous race.
+    constexpr size_t kFinal = 1899, kComplete = 1901, kNewSeries = 1903, kArcade = 1905;
+    size_t title = 0;
+    if (news_.seriesComplete) title = kComplete;
+    if (news_.newSeries) title = kNewSeries;
+    if (news_.finalRaceUnlocked) title = kFinal;
+    if (news_.arcadeComplete) title = kArcade;
+    w.screen().setText("TITLE2", title ? line(title) : "");
+    const bool special = progress_->kind(series_) != game::ArcadeProgress::Kind::Normal;
+    w.screen().setText("COMMENT", title && !special ? line(title + 1) : "");
+    w.screen().setMultiline("COMMENT", true);
+    char art[32];
+    std::snprintf(art, sizeof art, "UI_ARCADE_IMAGE%d", series_ + 1);
+    w.screen().setTexture("IMAGEBOX1", art);
+    w.screen().setTexture("IMAGEBOX2", art);
 }
 
 ArcadeScreens::Choice ArcadeScreens::stepRaces(play::FrontEndWindow& w, frontend::UiCode code) {

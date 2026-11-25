@@ -33,6 +33,15 @@ public:
     void draw(gfx::Device& device, float width, float height, float seconds, float frameSeconds);
     bool quit() const { return quit_; }
 
+    // A race to run: its loading screen is up (the app loads and runs it,
+    // then calls raceEnded).
+    const assets::ArcadeRace* raceWanted() const { return raceWanted_ ? arcade_.chosenRace() : nullptr; }
+    // Back from the race: the arcade judges it and the front end goes on
+    // (the race list, or the arcade results when it brought news).
+    void raceEnded(const game::ArcadeProgress::Result& result);
+    void stopMusic() { audio_.stopMusic(); }
+    void startMusic() { audio_.startMusic(); }
+
 private:
     struct Screen {  // the state of the window's kind of screen
         float time = 0;
@@ -62,6 +71,7 @@ private:
     ArcadeScreens arcade_;
     frontend::UiSounds sounds_;
     bool quit_ = false;
+    bool raceWanted_ = false;
     double clock_ = 0;  // seconds of front end so far (the log)
 };
 

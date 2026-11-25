@@ -262,6 +262,15 @@ void testNavigator() {
     n.request(Navigator::Move::Replace, "audio");
     n.step();
     check(n.stack().size() == 1 && n.top() == "audio", "replace");
+    // A window opening may ask for the next move (its overlay) in the same step.
+    n.onOpen = [&](const std::string& w) {
+        if (w == "loading") n.request(Navigator::Move::Overlay, "spinner");
+    };
+    n.request(Navigator::Move::Replace, "loading");
+    n.step();
+    n.step();
+    check(n.top() == "loading" && n.overlay() == "spinner", "a move asked for while a window opens comes next");
+    n.onOpen = nullptr;
     n.request(Navigator::Move::Overlay, "footer");
     n.step();
     check(n.overlay() == "footer", "overlay");

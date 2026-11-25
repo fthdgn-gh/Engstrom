@@ -3,7 +3,8 @@
 # what the game does: docs/formats/front-end.md. A mod's frontend.txt read
 # after this one replaces what it names.
 #
-#   window <name> kind <Kind> [<key> <value>]...   (multiline / hide: the texts
+#   window <name> kind <Kind> [<key> <value>]...   (overlay: a window shown over
+#     it; multiline / hide: the texts
 #     the window's code makes Multiline / hides, comma separated; movie
 #     <element>:<name>: the movie its code plays in that element)
 #   message <name> [<key> <value>]...
@@ -62,8 +63,18 @@ arcade_championship  back    goto  menu
 # FADEBOX covers the turntable car until the game's code fades it away (not
 # decoded with the turntable yet): hidden so the car's name shows.
 window arcade_race          kind ArcadeRaces   hide FADEBOX
-arcade_race          select  message  not_yet
+arcade_race          select  goto  arcade_loading
 arcade_race          back    goto  arcade_championship
+
+# The loading screen (tip, series art); the app runs the race once it is up.
+# Back from the race: the race list, or the arcade results when the race
+# brought news (a series complete goes on to the series list).
+window arcade_loading       kind ArcadeLoading   overlay arcade_loader_anim
+arcade_loading       done    goto  arcade_race
+arcade_loading       news    goto  arcade_results
+window arcade_results       kind ArcadeResults
+arcade_results       ok        goto  arcade_race
+arcade_results       complete  goto  arcade_championship
 
 # What the port does not have yet.
 message not_yet          choices ok      text "Not in Engstrom yet"
