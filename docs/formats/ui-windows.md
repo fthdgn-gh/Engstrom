@@ -58,7 +58,7 @@ Counts over all 208 windows.
 | `Box` | 2,800 | Coloured or textured rectangle |
 | `Text` | 1,591 | Text with a caption |
 | `Button` | 249 | Selectable item; neighbours via `UpButton`/`DownButton`/`LeftButton`/`RightButton` |
-| `Menu` | 138 | List of items (`AddItem <caption> <number> <action> <number>`, e.g. `AddItem 6 0.00 RESTART -1`: the caption line, the action the window's handler acts on; the numbers' meaning not decoded; `AddTexturedItem`, `MenuType VERTICAL`, ...). A horizontal `OptionCentered` menu centres the selected item and steps `ItemHeight` (GUESS: a fraction of the screen's width) between items; `ClipMenu` keeps it inside its box; the row eases to a new selection, `pos += (selected − pos) × dt × 10`, and its items come in one after another, 8 a second (not ported) |
+| `Menu` | 138 | List of items (`AddItem <caption> <value> <action> <help>`, e.g. `AddItem 6 0.00 RESTART -1`: the caption line, a number the window's code finds the item by, the action word it acts on, the help text's caption line or -1; `AddTexturedItem` adds two textures first). How menus move, lay out and sound: [front-end.md](front-end.md#menus) |
 | `Meter` | 80 | Bar gauge (`MeterType`, `MeterTexture`) |
 | `Ticker` | 64 | Scrolling text (`TickerSpeed`) |
 | `3d` | 45 | 3D model or map view (`SetModel`, `CameraPosition`, `CameraLookAt`, `Atmosphere`, `MoveMode`) |
@@ -83,7 +83,7 @@ Most common, with an example value:
 | Property | Example | Meaning |
 |---|---|---|
 | `Colour` | `255 255 255 255` | A R G B (alpha first) |
-| `Transition` | `FADEIN 0.40 0.20` | Effect, duration, delay. Effects: `FADEIN`, `SLIDE_RL`, `SLIDE_LR`, `SLIDE_TB`, `GROW`, `GROW_LEFT`, `GROW_RIGHT`, `GROW_UP`, `GROW_VERT` |
+| `Transition` | `FADEIN 0.40 0.20` | Effect, duration, delay, optional `LOOP`. Effects: `FADEIN`, `SLIDE_RL`, `SLIDE_LR`, `SLIDE_TB`, `GROW`, `GROW_LEFT`, `GROW_RIGHT`, `GROW_UP`, `GROW_VERT`; what each does: [front-end.md](front-end.md#transitions) (the `GROW_*` ones animate nothing) |
 | `Texture` | `ui_background_01` | UI texture name |
 | `UVs` | `0.00 1.00 0.00 1.00` | Texture coordinates (**Open:** order) |
 | `UVScroll` | `2.000 0.000` | Scrolling texture speed |
@@ -94,6 +94,9 @@ Most common, with an example value:
 | `Additive` | | Additive blending |
 | `Animated` | `4 2 12` | Texture animation (**Open:** fields) |
 | `HelpText` | `0.000 1.250 1.000 0.050 concielian14 ...` | Help line position and font |
+
+`InactivePos x y` (136 elements) is read and thrown away by the game: it
+moves nothing.
 
 ## Captions
 
