@@ -156,6 +156,20 @@ same `Menu`.
 - **tickers**: scrolling text (the footers, help lines);
 - sliders and colour charts when the options and garage need them.
 
+## Control mapping (a screen of our own)
+
+The game's PC controller page (`opts_ctl_pc`) is an empty frame: the game
+fills it with DirectInput's own device-mapping dialog, a dialog of the
+operating system that the port has neither the reason nor (on most
+targets) the means to show. The port draws its own mapping screen in that
+frame, in the game's look (its fonts, lists and value rows): the actions of
+the game's maps (DRIVER1 for driving, UI for the menus), each with its
+bindings, a binding changed by pressing the key, button or axis wanted, and
+a return to the game's defaults. The result is saved as the user's controls
+file, which the port already reads over the game's
+(`input::userControlsFile`). Its own texts are port strings, named, so
+language packs can translate them ([modding.md](modding.md), "Languages").
+
 ## Movies
 
 The title screen, the main menu and the options pages sit on full-screen
@@ -195,6 +209,7 @@ want the player's own progress.
 7. Needs a decode first: the options pages (which setting each row is,
    AUTOSAVING, the black gap before the graphics page), the profile manager
    and the save folder, the extras.
+8. The control mapping screen (the port's own, above).
 
 ## Open
 

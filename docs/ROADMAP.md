@@ -119,7 +119,7 @@ the feature they belong to.
 | Feature | Decoded | Ported | Notes |
 |---|---|---|---|
 | Window manager and menus | partial | partial | Moving between windows, menus, input repeat, transitions, the boot and main menu decoded ([formats/front-end.md](formats/front-end.md), [formats/ui-windows.md](formats/ui-windows.md)); the logic ported and tested (`src/frontend/`); drawing and the game app next ([port/frontend.md](port/frontend.md)) |
-| Options: graphics, sound, controls | partial | — | Registry settings mapped ([formats/startup.md](formats/startup.md#settings)) |
+| Options: graphics, sound, controls | partial | — | Registry settings mapped ([formats/startup.md](formats/startup.md#settings)); the controls page gets an in-game mapping screen of the port's own in place of DirectInput's dialog ([port/frontend.md](port/frontend.md#control-mapping-a-screen-of-our-own)) |
 | Profiles and saves (`juicey.dat`, `CMSGlobal.sav`, ...) | — | — | A first 1.1 save with known contents exists to start from |
 
 ## Audio and video
