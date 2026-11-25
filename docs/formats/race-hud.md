@@ -277,10 +277,18 @@ loop, "Quit Replay?" (EXIT quits the viewer), NEXT CAR's one-frame hold
 236 1`): drawn as the file says, invisible (Open: whether the game sets
 its colour).
 
-Known problems (seen in the viewer, 2026-11-23, not yet looked into): in a
-replay the cars' headlights go off and come back a while later (not
-damage: autopilot runs); the first TV shots are often a car far away or
-none, perhaps the trackside camera's placement (mode 11).
+Known problems (seen in the viewer): in the results menu's REPLAY of a
+night circuit race (e.g. race 13), the TV shot at the start shows the
+cars on the grid facing the camera with no headlight flares and no beam
+on the road; the flares come on as the car nears the camera in the same
+shot (2026-11-25). Ruled out: damage (no car's headlights break in the
+race 13 replay), the beam angle (the cars face the camera), the camera
+handed to the flares (the TV camera's own eye and FOV), and the 200 m
+distance fade by placement alone (a car at rest puts the trackside
+camera about 80 m ahead). Next step: log the followed car's light state
+and each flare's reject reason at that moment. Also: the first TV shots
+are often a car far away or none, perhaps the trackside camera's
+placement (mode 11).
 
 ## Open
 
