@@ -242,7 +242,14 @@ is won by a score strictly above its `Challenge`.
   (777) with the target written with thousands commas (25,000; so are the
   time-up score and the final score) for 8 s and "CAR MULTIPLIER x1.0" (776) for 5 s. At time up "TIME
   UP" (83) with the score, then `hud_cruise_results`: FINAL SCORE, RETRY,
-  REPLAY, CONTINUE.
+  REPLAY, CONTINUE (no records table).
+- **Record**: the RECORD panel (`TOPSCORE`) shows the route's top score
+  from the records file (a cruise route's entry holds the score where the
+  others hold a lap time; 0 for none), as plain digits, and follows the
+  live score once it is past; it never fades. At the results a score
+  strictly above the record (both truncated) replaces it, with the
+  profile's name and the car's id, without a name entry. The port shows
+  the panel (viewer `--records`) but writes no records yet.
 - **Sounds** (the race UI bank `ui/race/race`): `Count` as the score
   changes and `Swoosh` as the move points rise, together no more than once
   every 0.05 s; `click` when the combo goes up (a drop, by a crash, is silent: the
@@ -272,7 +279,7 @@ is won by a score strictly above its `Challenge`.
 The port: `game::ShowOff`, stepped by `RaceSession`, its zones from the
 track's markers (`game::loadShowOffAreas`, no graphics: the viewer, racecheck and
 replaycheck alike), the crowds in
-`game::RaceAudio`. Not ported: the music's dip during cheers and boos, the records table, the list's points column (shown on the
+`game::RaceAudio`. Not ported: the music's dip during cheers and boos, writing a new record, the list's points column (shown on the
 line), the wear factor in the multiplier.
 
 ## Career ("CMS")

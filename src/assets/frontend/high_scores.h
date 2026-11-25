@@ -13,7 +13,7 @@ namespace assets {
 
 struct LapRecord {
     std::string holder;   // who set it, as UTF-8 (the game stores UTF-16); "-" when nobody has
-    float time = 300.0f;  // seconds; 300 means none (cruise routes hold 0)
+    float time = 300.0f;  // seconds; 300 means none. A cruise route holds its Show Off top score (0: none)
     bool set() const { return time > 0.0f && time < 300.0f; }
 };
 

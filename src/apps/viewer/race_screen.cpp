@@ -93,7 +93,10 @@ void RaceScreen::openRaceHud(const Options& o, const scene::TrackModel& track, c
             if (!list) throw std::runtime_error("no config/record-routes.txt");
             const std::vector<std::string> routes = assets::parseRouteList(std::string(list->begin(), list->end()));
             for (size_t i = 0; i < routes.size() && i < records.size(); ++i) {
-                if (core::toLower(routes[i]) == core::toLower(track.world()) && records[i].set()) {
+                if (core::toLower(routes[i]) != core::toLower(track.world())) continue;
+                if (race && race->type == "ShowOff") {
+                    hud.topScore = int(records[i].time);  // a cruise route keeps its top score there
+                } else if (records[i].set()) {
                     hud.lapRecord = records[i].time;
                 }
             }

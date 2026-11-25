@@ -62,6 +62,8 @@ public:
         // The route's lap record (seconds; 300 or more: none), from the
         // records (assets::parseHighScores, assets::findRouteTable).
         float lapRecord = 300.0f;
+        // Show Off: the route's top score from the same records (0: none).
+        int topScore = 0;
         // The driving aids (the options' AIDS_BUT, on by default): the
         // curve arrow and "SLOW DOWN" / "BRAKE NOW!". Sprints have neither,
         // the speed challenge only the arrow.
@@ -117,6 +119,7 @@ private:
     bool showOffOpened_ = false;  // Show Off's start messages queued
     float blink_ = 0;             // the COMBO readout's blink clock
     float zoneBlink_ = 0.5f;      // the zone name's flash
+    int topScore_ = 0;            // the RECORD panel: max(record, the live score)
     int lastCombo_ = 1;           // the combo last frame (MAX COMBO as it reaches the cap)
     void showOff(const RaceSession& session, float seconds);
     float lastRpm_ = 0;  // and its revs then

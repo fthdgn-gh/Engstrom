@@ -149,6 +149,10 @@ void RaceHud::showOff(const RaceSession& session, float seconds) {
         window_.setText("REGIONMESSAGE", zoneBlink_ > 0.25f ? text(size_t(label)) : std::string());
     }
     window_.setText("SCORE", std::to_string(int(so.score())));
+    // The RECORD panel: the route's top score, or the live score once it is
+    // past it; plain digits, 0 with no record (game-modes.md, "Show Off").
+    topScore_ = std::max({topScore_, options_.topScore, int(so.score())});
+    window_.setText("TOPSCORE", std::to_string(topScore_));
     window_.setText("POINTS", std::to_string(int(so.movePoints())));
     // The combo blinks (a quarter second on, a quarter off) while it changes.
     blink_ += seconds;
