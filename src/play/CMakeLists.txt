@@ -5,6 +5,7 @@
 add_library(engstrom_play STATIC
     car_visuals.cpp
     front_end_audio.cpp
+    front_end_window.cpp
     game_folder.cpp
     hud.cpp
     motion_blur.cpp
@@ -16,5 +17,5 @@ add_library(engstrom_play STATIC
     replay_screen.cpp
     track_effects.cpp
 )
-target_link_libraries(engstrom_play PUBLIC engstrom_scene engstrom_game engstrom_input engstrom_audio engstrom_platform)
+target_link_libraries(engstrom_play PUBLIC engstrom_scene engstrom_game engstrom_input engstrom_audio engstrom_platform engstrom_frontend)
 target_compile_options(engstrom_play PRIVATE ${ENGSTROM_WARNINGS})

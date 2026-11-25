@@ -1,0 +1,63 @@
+#pragma once
+
+// The game's front end: the windows open, what each kind of screen does
+// with the input, the message boxes, the sounds and the music, driven by the
+// flow file (config/frontend.txt). docs/port/frontend.md; what the game does:
+// docs/formats/front-end.md.
+
+#include "frontend/flow.h"
+#include "frontend/navigator.h"
+#include "frontend/ui_input.h"
+#include "frontend/ui_sounds.h"
+#include "play/front_end_audio.h"
+#include "play/front_end_window.h"
+#include "play/screen_settings.h"
+
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace engstrom {
+
+class FrontEnd {
+public:
+    FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, frontend::Flow flow,
+             std::vector<std::string> strings, const std::string& first);
+
+    // One step of the front end (1/60 s): this step's input code, and whether
+    // any key, button or pad button was pressed (or is held).
+    void step(frontend::UiCode code, bool anyPressed, bool anyHeld, float seconds);
+    void draw(gfx::Device& device, float width, float height, float seconds, float frameSeconds);
+    bool quit() const { return quit_; }
+
+private:
+    struct Screen {  // the state of the window's kind of screen
+        float time = 0;
+        float skipAt = -1;  // a key asked to skip: when (Movie)
+        float movieLength = 0;
+    };
+    play::FrontEndWindow& window(const std::string& name);
+    void opened(const std::string& name);
+    void closed(const std::string& name);
+    void stepScreen(const std::string& name, frontend::UiCode code, bool anyPressed, bool anyHeld, float seconds);
+    void follow(const frontend::Flow::Route& route);
+    void showMessage(const std::string& name);
+    void stepMessage(frontend::UiCode code, float seconds);
+    std::string text(const frontend::Flow::Entry& message) const;
+
+    gfx::Device& device_;
+    play::ScreenSettings settings_;
+    frontend::Flow flow_;
+    std::vector<std::string> strings_;  // english.txt
+    frontend::Navigator navigator_;
+    std::map<std::string, std::unique_ptr<play::FrontEndWindow>> windows_;  // built once, by lower-case name
+    std::map<std::string, Screen> screens_;                                 // the open ones
+    std::unique_ptr<play::FrontEndWindow> messageWindow_;
+    std::string messageName_;  // the flow's message on screen
+    play::FrontEndAudio audio_;
+    frontend::UiSounds sounds_;
+    bool quit_ = false;
+};
+
+} // namespace engstrom

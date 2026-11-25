@@ -145,13 +145,23 @@ with `FADEIN` transitions. The viewer's `ui <window>` mode shows any window over
 a car or a track. Readings not yet checked against the game:
 
 - `UVs u0 u1 v0 v1` (that order);
-- text is aligned left, right or centred in the rectangle's width; its
-  baseline is the rectangle's middle plus 0.325
-  of the font's line height, or, with `AlignedTop`, a
-  line height below the top. The line height is the font's largest glyph
-  ascent plus its largest descent. This matches photos of
-  the game at 1920×1080. `AlignedTop` text also wraps at the rectangle's
-  width in the game, which the port does not do yet;
+- text is aligned per `Align`: `Left` 2 px from the left edge, `Right` 2 px
+  from the right, `Centre` centred; a text with no `Align` is centred and
+  an unknown word means left. Positions are truncated to whole pixels.
+  A text is **one line** (a line feed in it is not a break) with its
+  baseline at the rectangle's middle plus 0.325 of the font's line height,
+  the font's largest glyph ascent plus its largest descent. Some texts the
+  window's code makes **Multiline** (the message box's `MSG_DATA`, the
+  disclaimer's `BOX01`..`BOX03`, the loading tip `TIP_MSG`, the legal
+  lines): split at line feeds and wrapped at the rectangle's width (in
+  pixels, no insets) at the last space (no hyphenation; a line with no
+  space keeps the character that overflowed), drawn from the top, the
+  first baseline one line height below it and each next one line height
+  further, each line aligned on its own. `AlignedTop` (65 elements) is not
+  a word the game reads: it marks, for the authors, texts the code makes
+  Multiline. The port takes the Multiline texts from the flow file
+  ([../port/frontend.md](../port/frontend.md)). All of this matches the
+  game at 1920×1080 to a pixel;
 - the game's text code (measuring and drawing): glyphs are
   looked up by code in a map (Œ/œ also under their Windows-1252 bytes
   0x8C/0x9C: game text is single-byte), a space advances by the header's

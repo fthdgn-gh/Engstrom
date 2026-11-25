@@ -94,7 +94,7 @@ int main(int argc, char** argv) {
         double last = window->timeSeconds();
         for (;;) {
             window->pollEvents(viewerInput);
-            if (viewerInput.quitRequested) break;
+            if (viewerInput.quitRequested || viewerInput.keyEscape) break;
             const double now = window->timeSeconds();
             if (seconds >= 0.0 && now > seconds) break;
             const platform::Devices& devices = window->devices();

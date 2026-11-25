@@ -65,6 +65,7 @@ public:
     // item (0 in place; 1 or more not in yet).
     float rowShift(int i) const;
     bool slidingIn() const { return revealed_ < float(items_.size()); }
+    float revealed() const { return revealed_; }  // rows slid in so far (up to the item count)
     // The selected caption's alpha: it dims to a quarter and back about
     // every two thirds of a second.
     float captionAlpha() const;

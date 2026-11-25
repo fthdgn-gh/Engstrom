@@ -1,0 +1,74 @@
+#include "play/front_end_window.h"
+
+#include "core/text.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+
+namespace play {
+
+FrontEndWindow::FrontEndWindow(gfx::Device& device, const ScreenSettings& settings, const std::string& name)
+    : name_(name) {
+    screen_ = std::make_unique<scene::UiScreen>(device, settings.gameDir, name);
+    if (settings.uiAnchored) screen_->setLayout(scene::UiScreen::Layout::Anchored);
+    if (settings.uiScaledText) screen_->setTextSize(scene::UiScreen::TextSize::Scaled);
+    menus_ = std::make_unique<frontend::WindowMenus>(screen_->window());
+    transitions_ = std::make_unique<frontend::WindowTransitions>(screen_->window());
+}
+
+void FrontEndWindow::opened(const frontend::Navigator& navigator) {
+    transitions_->restart();
+    menus_->opened(navigator, name_);
+}
+
+void FrontEndWindow::closing(frontend::Navigator& navigator) const {
+    menus_->closing(navigator, name_);
+}
+
+frontend::Menu::Step FrontEndWindow::step(frontend::UiCode code, float seconds) {
+    if (code != frontend::UiCode::None && transitions_->running()) {
+        // Input while transitions run completes them (docs/formats/front-end.md,
+        // "Input"); the rows sliding in are part of the menu's drawing and
+        // carry on.
+        transitions_->finish();
+    }
+    return menus_->step(code, seconds);
+}
+
+void FrontEndWindow::draw(gfx::Device& device, float width, float height, float seconds, float frameSeconds) {
+    // Each element's transition as it looks now.
+    const assets::UiWindow& window = screen_->window();
+    std::vector<scene::UiScreen::ElementLook> looks(window.elements.size());
+    for (size_t i = 0; i < looks.size(); ++i) {
+        const frontend::Transition::Look l = transitions_->look(i);
+        looks[i] = {l.dx, l.dy, l.alpha, l.size, l.flash, l.hidden};
+    }
+    screen_->setLooks(std::move(looks));
+    // Each menu's state, and how many rows a vertical list keeps in view
+    // below its top row: max(1, trunc(box height / row pitch - 1)).
+    for (const assets::UiElement& e : window.elements) {
+        if (core::toLower(e.type) != "menu") continue;
+        frontend::Menu* menu = menus_->find(e.id);
+        if (!menu) continue;
+        const assets::UiProperty* ih = e.find("ItemHeight");
+        const float itemHeight = ih && !ih->values.empty() ? std::strtof(ih->values[0].c_str(), nullptr) : 0.5f;
+        const float pitch = itemHeight * height + 3.0f;
+        if (menu->vertical() && pitch > 0.0f) {
+            menu->setVisibleRows(std::max(1, int(std::trunc(e.height * height / pitch - 1.0f))));
+        }
+        scene::UiScreen::MenuView view;
+        view.selected = menu->selected();
+        view.position = menu->position();
+        view.revealed = menu->revealed();
+        view.top = menu->topRow();
+        view.scrolling = menu->scrolling();
+        view.captionAlpha = menu->captionAlpha();
+        for (const frontend::MenuItem& item : menu->items()) view.disabled.push_back(!item.enabled);
+        screen_->setMenuView(e.id, std::move(view));
+    }
+    screen_->draw(device, width, height, seconds);
+    transitions_->advance(frameSeconds);
+}
+
+} // namespace play

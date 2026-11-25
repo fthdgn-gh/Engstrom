@@ -1,0 +1,32 @@
+# Movies (`movies\*.bik`)
+
+The game's movies are Bink 1 files (RAD Game Tools), revision `i`
+(`BIKi`), in the install's `movies` folder: the logos and the intro at boot,
+the menus' looping backgrounds, the Show Off tutorials, the career's
+characters (one folder each: `Biggi`, `Carlos`, ...). The front end names
+them without the extension (`Movie THQ` in `splash.ui`,
+[ui-windows.md](ui-windows.md)).
+
+## Header
+
+The first 36 bytes, little-endian 32-bit fields:
+
+| Offset | Field |
+|---|---|
+| 0x00 | `BIKi` |
+| 0x04 | file size minus 8 |
+| 0x08 | frame count |
+| 0x0C | the largest frame's size in bytes |
+| 0x10 | frame count (again) |
+| 0x14 | width |
+| 0x18 | height |
+| 0x1C | frame rate numerator |
+| 0x20 | frame rate denominator |
+
+The length is frames x denominator / numerator: `THQ` 181 frames at 25 a
+second (7.24 s), `juicegames` 365 at 30 (12.17 s; its last part is Intel's
+"Runs great on Pentium 4"), `JuicedCGI_PC` 2492 at 25 (99.68 s, the intro,
+800 x 450), `hub_01` 1765 at 25 (70.6 s, 640 x 480, the menus' background).
+Reader: `assets::readMovieInfo`. The frames themselves are decoded by a
+`video::Decoder` backend (FFmpeg's Bink decoders; not built yet,
+[../port/frontend.md](../port/frontend.md#movies)).

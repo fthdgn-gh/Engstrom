@@ -403,7 +403,7 @@ int run(Options& opt, const char* argv0) {
     platform::InputState input;
     for (;;) {
         window->pollEvents(input);
-        if (input.quitRequested) break;
+        if (input.quitRequested || input.keyEscape) break;  // Esc quits the viewer
         if (input.keyHud) showHud = !showHud;
         if (input.keyCamera && driving) {
             chasing = !chasing;

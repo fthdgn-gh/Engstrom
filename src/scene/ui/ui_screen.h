@@ -130,6 +130,13 @@ public:
         std::vector<bool> disabled;
     };
     void setMenuView(const std::string& id, MenuView view);
+    // While a message box is open the windows behind it draw only their
+    // elements whose id contains "FRAME_" (docs/formats/front-end.md, "Each
+    // frame").
+    void setFramesOnly(bool on) { framesOnly_ = on; }
+    // A text the window's code makes Multiline: lines at line feeds, wrapped
+    // at the rectangle's width, from its top (no window file says so).
+    void setMultiline(const std::string& id, bool on) { state(id).multiline = on; }
 
     // Draws the window over the frame, `seconds` after it opened (for its
     // fade-ins), on a screen of `width` x `height` pixels.
@@ -144,6 +151,7 @@ private:
     struct State {
         bool visible = true;
         bool hasText = false;
+        bool multiline = false;  // set by the window's code: line feeds break lines, long lines wrap
         std::string text;
         float value = 0.0f;
         std::string texture;
@@ -198,9 +206,10 @@ private:
     std::map<std::string, State> states_;        // by lower-case id
     std::vector<ElementLook> looks_;             // by element index; empty: the window's own fade-ins
     std::map<std::string, MenuView> menuViews_;  // by lower-case id
-    float clip_[4] = {0, 0, 0, 0};               // the scissor of the menu being drawn (fractions; width 0: none)
-    std::map<std::string, View> views_;          // by lower-case id
-    std::map<std::string, float> fixedWidths_;   // by lower-case font name: units at 640 wide
+    bool framesOnly_ = false;
+    float clip_[4] = {0, 0, 0, 0};              // the scissor of the menu being drawn (fractions; width 0: none)
+    std::map<std::string, View> views_;         // by lower-case id
+    std::map<std::string, float> fixedWidths_;  // by lower-case font name: units at 640 wide
     std::map<std::string, gfx::TextureId> textures_;
     // Each texture's own filtering, from its .ddt (ui_hud_pan is point
     // sampled: crisp borders); others (fonts) linear.

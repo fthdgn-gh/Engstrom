@@ -1,0 +1,183 @@
+// Engstrom: the game. Boots the front end as the original does and runs it
+// (docs/port/frontend.md). Usage: engstrom [--game DIR] [--window WxH]
+// [--first WINDOW] [--shots DIR]; the install is given once and remembered.
+// --shots saves the screen twice a second (for looking at it later).
+
+#include "assets/frontend/game_text.h"
+#include "core/game_files.h"
+#include "core/layers.h"
+#include "core/log.h"
+#include "core/png.h"
+#include "front_end.h"
+#include "frontend/flow.h"
+#include "gfx/device.h"
+#include "input/actions.h"
+#include "platform/platform.h"
+#include "play/game_folder.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <exception>
+#include <filesystem>
+#include <string>
+
+namespace {
+
+struct Args {
+    std::string game;
+    int width = 1280, height = 720;
+    std::string first = "disclaimer";  // the window the front end opens first
+    std::string shots;                 // a folder for screenshots, twice a second
+};
+
+bool parseArgs(int argc, char** argv, Args& a) {
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        const bool hasValue = i + 1 < argc;
+        if (arg == "--game" && hasValue) {
+            a.game = argv[++i];
+        } else if (arg == "--window" && hasValue) {
+            if (std::sscanf(argv[++i], "%dx%d", &a.width, &a.height) != 2) return false;
+        } else if (arg == "--first" && hasValue) {
+            a.first = argv[++i];
+        } else if (arg == "--shots" && hasValue) {
+            a.shots = argv[++i];
+        } else {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Whether a key, a gamepad button or a joystick button is down.
+bool anyDown(const platform::Devices& d) {
+    if (std::any_of(d.keys.begin(), d.keys.end(), [](bool k) { return k; })) return true;
+    for (const platform::Gamepad& g : d.gamepads) {
+        if (std::any_of(g.buttons.begin(), g.buttons.end(), [](bool b) { return b; })) return true;
+    }
+    for (const platform::Joystick& j : d.joysticks) {
+        if (std::any_of(j.buttons.begin(), j.buttons.end(), [](bool b) { return b; })) return true;
+    }
+    return false;
+}
+
+frontend::UiKeys uiKeys(const input::Actions& ui) {
+    // Directions while held (the front end repeats them), buttons as pressed.
+    frontend::UiKeys k;
+    k.left = ui.value("LEFT") > 0.5f;
+    k.right = ui.value("RIGHT") > 0.5f;
+    k.up = ui.value("UP") > 0.5f;
+    k.down = ui.value("DOWN") > 0.5f;
+    k.start = ui.active("START");
+    k.select = ui.active("SELECT");
+    k.back = ui.active("BACK") || ui.active("BACK2");
+    for (int i = 0; i < 6; ++i) k.extra[size_t(i)] = ui.active("SELECT" + std::to_string(i + 2));
+    return k;
+}
+
+int run(int argc, char** argv) {
+    Args args;
+    if (!parseArgs(argc, argv, args)) {
+        std::fprintf(stderr, "usage: engstrom [--game DIR] [--window WxH] [--first WINDOW] [--shots DIR]\n");
+        return 2;
+    }
+    play::ScreenSettings settings;
+    settings.gameDir = play::resolveGameFolder(args.game);
+    settings.windowWidth = args.width;
+    settings.windowHeight = args.height;
+    core::Layers layers;
+    layers.portDir = std::filesystem::absolute(std::filesystem::path(argv[0]).parent_path()).string();
+    core::setLayers(std::move(layers));
+
+    frontend::Flow flow;
+    const auto flowFile = core::GameFiles::readConfig("frontend.txt");
+    if (!flowFile) throw std::runtime_error("no config/frontend.txt next to the executable");
+    flow.add(std::string(flowFile->begin(), flowFile->end()), "config/frontend.txt");
+
+    auto window = platform::createWindow("Engstrom", args.width, args.height);
+    auto device = gfx::createDevice(*window);
+    core::GameFiles files(settings.gameDir);
+    files.mount("scripts.dat");
+    std::vector<std::string> strings;
+    if (auto text = files.read("english.txt")) strings = assets::parseGameText(*text);
+    const auto controls = input::loadControls(files, input::userControlsFile("", window->settingsFolder()));
+    input::Actions ui(controls, "UI");
+
+    engstrom::FrontEnd frontEnd(*device, settings, std::move(flow), std::move(strings), args.first);
+
+    // The front end steps at 1/60 s, as the game's frame; drawing follows the screen.
+    constexpr float kStep = 1.0f / 60.0f;
+    const auto start = std::chrono::steady_clock::now();
+    auto previous = start;
+    float pending = 0.0f;
+    bool wasDown = false;
+    // Presses wait for the next step, so none is lost on a frame without one.
+    frontend::UiKeys latched;
+    bool latchedPress = false;
+    frontend::UiInput uiInput;
+    float nextShot = 0.0f;
+    int shotCount = 0;
+    if (!args.shots.empty()) std::filesystem::create_directories(args.shots);
+    platform::InputState input;
+    while (!frontEnd.quit()) {
+        window->pollEvents(input);
+        if (input.quitRequested) break;
+        const auto now = std::chrono::steady_clock::now();
+        const float seconds = std::min(0.1f, std::chrono::duration<float>(now - previous).count());
+        previous = now;
+        ui.update(window->devices(), seconds);
+        const bool down = anyDown(window->devices());
+        const bool pressed = down && !wasDown;
+        wasDown = down;
+        frontend::UiKeys keys = uiKeys(ui);
+        latched.left = latched.left || keys.left;
+        latched.right = latched.right || keys.right;
+        latched.up = latched.up || keys.up;
+        latched.down = latched.down || keys.down;
+        latched.start = latched.start || keys.start;
+        latched.select = latched.select || keys.select;
+        latched.back = latched.back || keys.back;
+        for (size_t i = 0; i < keys.extra.size(); ++i) latched.extra[i] = latched.extra[i] || keys.extra[i];
+        latchedPress = latchedPress || pressed;
+        pending += seconds;
+        while (pending >= kStep) {
+            const frontend::UiKeys stepKeys = latched;
+            frontEnd.step(uiInput.step(stepKeys, kStep), latchedPress, down, kStep);
+            // Taps are used up; held directions carry on into the next step.
+            latched = {};
+            latched.left = keys.left, latched.right = keys.right, latched.up = keys.up, latched.down = keys.down;
+            latchedPress = false;
+            pending -= kStep;
+        }
+
+        gfx::FrameParams frame;
+        frame.clearColour[0] = frame.clearColour[1] = frame.clearColour[2] = 0.0f;  // behind the windows: black
+        if (device->beginFrame(frame)) {
+            const float t = std::chrono::duration<float>(now - start).count();
+            frontEnd.draw(*device, float(args.width), float(args.height), t, seconds);
+            device->endFrame();
+            if (!args.shots.empty() && t >= nextShot) {
+                gfx::Image image = device->captureFrame();
+                for (size_t p = 3; p < image.rgba.size(); p += 4) image.rgba[p] = 255;  // as the window shows it
+                char name[32];
+                std::snprintf(name, sizeof name, "/shot_%04d.png", shotCount++);
+                core::writePng(args.shots + name, image.width, image.height, image.rgba);
+                nextShot += 0.5f;
+            }
+        }
+    }
+    return 0;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    try {
+        return run(argc, argv);
+    } catch (const std::exception& e) {
+        core::logError(e.what());
+        return 1;
+    }
+}

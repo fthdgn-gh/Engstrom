@@ -170,6 +170,22 @@ file, which the port already reads over the game's
 (`input::userControlsFile`). Its own texts are port strings, named, so
 language packs can translate them ([modding.md](modding.md), "Languages").
 
+## Setup (what JuicedConfig sets, in the game)
+
+The original sets part of its options outside the game: `JuicedConfig.exe`
+writes the display adapter, resolution and colour depth, windowed mode,
+widescreen, shader quality, antialiasing, threaded rendering, the
+language, audio flags and a steering option to the registry
+([formats/startup.md](../formats/startup.md#settings)), and the game only
+reads them. The port has no separate launcher and no registry on most
+targets, so these become an in-game **Setup** page beside the options, in
+the game's look, saved in the port's own settings file. What the port does
+differently (any window size, its shader tiers, its audio backend) is
+offered as the port's own values; settings that need the renderer rebuilt
+apply when the page is left. What each of JuicedConfig's values means
+exactly (the audio flag bits, the shader levels, the steering option) is a
+decode to do before the page is built.
+
 ## Movies
 
 The title screen, the main menu and the options pages sit on full-screen
@@ -209,7 +225,7 @@ want the player's own progress.
 7. Needs a decode first: the options pages (which setting each row is,
    AUTOSAVING, the black gap before the graphics page), the profile manager
    and the save folder, the extras.
-8. The control mapping screen (the port's own, above).
+8. The control mapping screen and the Setup page (the port's own, above).
 
 ## Open
 

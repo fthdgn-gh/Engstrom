@@ -15,6 +15,7 @@ add_subdirectory(frontend)
 add_subdirectory(play)
 
 add_subdirectory(apps/assetcheck)
+add_subdirectory(apps/engstrom)
 add_subdirectory(apps/inputcheck)
 add_subdirectory(apps/racecheck)
 add_subdirectory(apps/replaycheck)

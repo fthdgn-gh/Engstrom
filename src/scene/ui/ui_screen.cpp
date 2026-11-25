@@ -342,25 +342,71 @@ void UiScreen::text(gfx::Device& device, const assets::UiElement& e, const State
         if (fixedAdvance > 0.0f && cp != ' ' && cp != '_') return fixedAdvance;
         return float(f->data.advance(cp));
     };
-    float advance = 0.0f;
-    for (uint32_t cp : cps) advance += advanceOf(cp);
-    advance *= scale;
-    // Left and right aligned text keeps kTextInset pixels from its edge
-    // ; centred text is centred on the rectangle.
+    // docs/formats/ui-windows.md, "Drawing a window (the port)": a line's
+    // width is its advances ('_' none); left and right aligned lines keep 2
+    // pixels from the edge, centred ones are centred; no Align is centred,
+    // an unknown word left. Positions are truncated to whole pixels.
     constexpr float kTextInset = 2.0f;
     const float left = sp.x, w = sp.width;
     const assets::UiProperty* align = e.find("Align");
-    const std::string a = align && !align->values.empty() ? core::toLower(align->values[0]) : "left";
-    float pen = a == "right"                     ? left + w - advance - kTextInset
-                : a == "centre" || a == "center" ? left + (w - advance) / 2
-                                                 : left + kTextInset;
-    // The baseline: by default the rectangle's middle plus
-    // 0.325 of the font's line height (its glyphs' largest ascent plus
-    // largest descent); AlignedTop text a line height below
-    // the top.
+    const std::string a = align && !align->values.empty() ? core::toLower(align->values[0]) : "centre";
+    const bool right = a == "right", centre = a == "centre" || a == "center";
+    const auto widthOf = [&](const std::vector<uint32_t>& line) {
+        float width = 0.0f;
+        for (uint32_t cp : line) {
+            if (cp != '_') width += advanceOf(cp);
+        }
+        return width * scale;
+    };
+    const auto draw = [&](const std::vector<uint32_t>& line, float baseline) {
+        const float width = widthOf(line);
+        const float pen = right ? left + w - width - kTextInset : centre ? left + (w - width) / 2 : left + kTextInset;
+        glyphs(device, *f, scale, std::trunc(pen), std::trunc(baseline), line, colour, fixedAdvance);
+    };
     const float lineHeight = float(f->data.lineHeight()) * scale;
-    const float baseline = e.find("AlignedTop") ? top + lineHeight : top + height * 0.5f + lineHeight * 0.325f;
-    glyphs(device, *f, scale, pen, baseline, cps, colour, fixedAdvance);
+    if (!state.multiline) {
+        // One line (a line feed is not a break), its baseline the
+        // rectangle's middle plus 0.325 of a line.
+        draw(cps, top + height * 0.5f + lineHeight * 0.325f);
+        return;
+    }
+    // Multiline (set by the window's code): lines split at line feeds and
+    // wrapped at the rectangle's width, at the last space; from the top, a
+    // line height apart.
+    const float limit = std::trunc(w);
+    float baseline = top + lineHeight;
+    std::vector<uint32_t> line;
+    int taken = 0, space = -1;
+    const auto flush = [&] {
+        draw(line, baseline);
+        baseline += lineHeight;
+        line.clear();
+        taken = 0;
+        space = -1;
+    };
+    for (size_t i = 0; i < cps.size(); ++i) {
+        const uint32_t c = cps[i];
+        ++taken;
+        if (c == '\r') continue;
+        if (c == '\n') {
+            flush();
+            continue;
+        }
+        line.push_back(c);
+        if (c == ' ') space = taken;
+        if (widthOf(line) <= limit) continue;
+        if (space > -1 && taken > space) {
+            // Back to the last space: the line ends before it and the next
+            // starts after it.
+            const int back = taken - space;
+            line.resize(line.size() - size_t(back) - 1);
+            i -= size_t(back);
+        }
+        // (The space itself overflowing stays on the line; with no space the
+        // character that overflowed stays.)
+        flush();
+    }
+    flush();
 }
 
 const UiScreen::Font* UiScreen::fontFor(const assets::UiProperty* fp, float scaleWidth, float& scale) {
@@ -631,6 +677,7 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
         State& s = state(e.id);
         const bool firstOfId = named.insert(core::toLower(e.id)).second;
         if (!s.visible) continue;
+        if (framesOnly_ && core::toUpper(e.id).find("FRAME_") == std::string::npos) continue;
         const ElementLook* look = index < looks_.size() ? &looks_[index] : nullptr;
         if (look && look->hidden) continue;
         const float alpha = (look ? look->alpha : fadeIn(e, seconds)) * s.alpha;

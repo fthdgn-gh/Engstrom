@@ -206,8 +206,14 @@ public:
                     input.wheel += e.wheel.y;
                     break;
                 case SDL_EVENT_KEY_DOWN:
+                    // A key pressed this frame counts as down for it, even if
+                    // it was let go again before the state is read (a quick
+                    // tap between two frames).
+                    for (size_t k = 0; k < size_t(Key::Count); ++k) {
+                        if (kScancodes[k] == e.key.scancode) tapped_[k] = true;
+                    }
                     if (e.key.repeat) break;
-                    if (e.key.key == SDLK_ESCAPE) input.quitRequested = true;
+                    if (e.key.key == SDLK_ESCAPE) input.keyEscape = true;
                     if (e.key.key == SDLK_RIGHT || e.key.key == SDLK_PAGEDOWN) input.keyNext = true;
                     if (e.key.key == SDLK_LEFT || e.key.key == SDLK_PAGEUP) input.keyPrevious = true;
                     if (e.key.key == SDLK_R) input.keyReset = true;
@@ -277,9 +283,12 @@ public:
     void* nativeHandle() const override { return window_; }
 
 private:
+    std::array<bool, size_t(Key::Count)> tapped_{};  // keys pressed since the state was last read
+
     void refreshDevices() {
         const bool* keys = SDL_GetKeyboardState(nullptr);
-        for (size_t k = 0; k < size_t(Key::Count); ++k) devices_.keys[k] = keys[kScancodes[k]];
+        for (size_t k = 0; k < size_t(Key::Count); ++k) devices_.keys[k] = keys[kScancodes[k]] || tapped_[k];
+        tapped_ = {};
 
         devices_.gamepads.clear();
         padOrder_.clear();

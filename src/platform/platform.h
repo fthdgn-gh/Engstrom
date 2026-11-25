@@ -17,7 +17,8 @@ namespace platform {
 // gestures and a few keys. Game input goes through Devices and the action
 // layer (src/input/).
 struct InputState {
-    bool quitRequested = false;
+    bool quitRequested = false;  // the window was closed
+    bool keyEscape = false;      // Esc pressed this frame (the viewer quits on it; the game reads it as BACK)
     // Mouse movement in pixels while the left / right button is held.
     float dragX = 0, dragY = 0;
     float panX = 0, panY = 0;
