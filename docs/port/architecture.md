@@ -53,7 +53,10 @@ viewer and an arcade race (see [building.md](building.md)).
 ```
 apps/            viewer, later the game itself
   │
-game/            game logic: cars, races, UI (later)
+play/            the race as played and shown: driver, effects, race sound, HUD and results screens
+frontend/        the menus' behaviour: moving between windows, menus, input, transitions, the flow file
+  │
+game/            game logic: cars, races, HUD values
   │
 scene/           models, materials, cameras: turns assets into draw calls
   │
