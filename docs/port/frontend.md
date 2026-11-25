@@ -1,0 +1,199 @@
+# The front end (design)
+
+Milestone 5 of the [roadmap](../ROADMAP.md): the game starts like the
+original, through its boot screens and menus, into an arcade race and back.
+This is the plan for how the port builds it. What the original does is in
+the format docs ([formats/ui-windows.md](../formats/ui-windows.md),
+[formats/front-end.md](../formats/front-end.md) once written); this file
+is about our own structure.
+
+## Goals
+
+- **Looks and behaves like the original**: the same windows (the game's
+  `.ui` files and textures), the same order of screens, the same timings,
+  transitions, menu feel and sounds.
+- **Our own structure** ([CONVENTIONS.md](../CONVENTIONS.md), "Referring
+  to the original game"): no class per original window handler; a small set
+  of screen kinds, with the flow between screens kept as data.
+- **Moddable** ([modding.md](modding.md), "Menus and HUD"): a mod can add a
+  menu entry, a screen, or restyle one, without code where possible.
+- **Frame-rate independent**: every UI rule (transitions, menu easing,
+  repeat delays, timers) runs on the fixed 1/60 s step or on real seconds,
+  never per drawn frame.
+- **Saves stay read-only** for now: the profiles and records are read for
+  display; nothing is written until career and arcade progress are worked
+  on (then we decide where the port keeps them).
+
+## Where it lives
+
+```
+src/frontend/        the navigator, menus, input, transitions, screens, flow
+src/scene/ui/        drawing a window (UiScreen), as today; gains movies, 3d views, tickers, sliders
+src/play/            the race as the viewer runs it today (driver, screens, effects, sound),
+                     moved out of apps/viewer so the game and the viewer share it
+src/apps/engstrom/   the game: a thin main that boots the front end
+src/apps/viewer/     stays a developer tool, using play/ and frontend/
+config/frontend.txt  the flow: which menu entry opens which screen
+```
+
+`frontend/` sits on `scene/`, `input/` and `audio/`; it does not know the
+race. Starting a race goes through a small interface the app provides
+(`frontend::RaceLauncher`: "run arcade race n, then tell me how it ended"),
+so the front end can be tested without a track loaded.
+
+## Moving between windows
+
+The game mostly *switches*: choosing a menu entry closes every window and
+opens the next one, so coming back to the main menu opens it afresh (its
+rows slide in again, as the video shows) and only the remembered selection
+carries over. Windows on top of others are the exception. So the port's
+`frontend::Navigator` offers:
+
+| Operation | What it does |
+|---|---|
+| `goTo(name)` | closes every window and opens `name` (nothing happens if `name` is already the bottom window); the default move |
+| `goToAfterExit(name)` | the same once the top window's exit transitions have played (the main menu leaving uses it) |
+| `open(name)` | opens a window on top of the others |
+| `close()` | closes the top window; the one below shows as it was |
+| `replace(name)` | `close` then `open` in one step |
+| `overlay(name)` | a window drawn above the others and updated with them (the loading screens use it) |
+| `message(box)` | a message box: text and choices (OK, YES/NO); modal or not; the answer goes back to the screen that asked; while one is up the windows behind draw only their frame elements |
+
+Windows below the top are drawn every frame but not updated (no input, no
+timers; 3d views keep turning). A screen asks for a move; the navigator
+carries it out at the start of the next step, one move per step. Every
+window remembers its menu selection when it closes and gets it back when
+it opens again.
+
+A black fade (alpha 1 to 0 over 1 s) can be started, as the game does
+entering a race.
+
+## Screens
+
+A **screen** is a window plus the code that drives it. Most windows need no
+code of their own; the kinds:
+
+| Kind | Used by | What it does |
+|---|---|---|
+| `Timed` | disclaimer, legals | shows the window for a time; a key ends it after a minimum time (both from data) |
+| `Movie` | the THQ and Juice Games logos, the intro | plays a movie; ends at its end, or on a key (with or without needing a fresh press) |
+| `PressStart` | start | waits for any key; an idle timeout starts the attract demo |
+| `Menu` | main menu, options page lists, extras | a menu whose entries' action words map to flow entries (below) |
+| `Settings` | the options pages | rows of values (left/right), sliders, ticks, bound to settings by name |
+| `Profiles` | profile manager | lists the profiles in the save folder; select loads one (read only) |
+| `ArcadeSeries`, `ArcadeRaces` | the arcade screens | the series and race lists from `arcaderaces.txt` and the progress |
+| `Loading` | loading | tips, the spinner; hands over to the race when it is loaded |
+
+Screen kinds are registered by name (`frontend::ScreenRegistry`); a window
+names its kind in the flow file, so a mod can add a window and reuse a kind.
+
+## The flow as data
+
+`config/frontend.txt` (mods add or override entries) says what each
+window's menu actions do:
+
+```
+# window      action      move        target
+menu          instant     goto        arcade_championship
+menu          custom      goto        instant_manu
+menu          options     goto        opts_bg
+menu          extras      goto        extras
+menu          quit        message     quit_to_windows
+menu          back        message     quit_to_windows
+```
+
+plus each window's screen kind and settings (times, the next window):
+
+```
+window disclaimer   kind Timed   time 5.0   next legals        # OPEN: the video shows 3 s
+window legals       kind Timed   time 9.0   skip_after 5.0   next splash
+```
+
+Entries the port cannot run yet (career, online, multiplay) point at a
+"not yet" message, so every menu entry does something visible.
+
+## Menus, input, sounds
+
+From the decode, implemented once in `frontend::Menu` (used by every
+screen):
+
+- UI actions only (`input::Actions` "UI": UP/DOWN/LEFT/RIGHT, SELECT,
+  BACK...); the game's repeat timer is 0.25 s then 0.075 s, but whether a
+  held key repeats at all is OPEN (to check in the game);
+- no wrap-around; vertical menus skip disabled items (drawn greyed),
+  horizontal ones do not;
+- the highlight eases toward the selection (`pos += (sel - pos) x dt x
+  10`); items slide in one after another, 8 a second, each with a swoosh;
+  a move plays the select sound, SELECT the click;
+- each window remembers its last selection (the main menu reopens on the
+  row last used);
+- any input while transitions run completes them at once.
+
+The menu's logic (selection, easing, repeat, sounds) lives in
+`frontend::Menu` and works on a window interface, as the race HUD does
+(`game::HudWindow`), so it is unit-tested without a GPU; `UiScreen` only
+draws what it is told. The results, pause and replay menus move onto the
+same `Menu`.
+
+## Drawing (scene/ui)
+
+`UiScreen` already draws boxes, text, menus, dials and meters. It gains:
+
+- the transitions as the game runs them (FADEIN, GROW, the four slides,
+  the flash; the GROW_* variants and diagonal slides animate nothing in
+  the game, so they show at once: the video agrees, e.g. the profile
+  manager's vertical line appears whole while its highlight row slides in);
+- **movies**: a `Movie` element plays a Bink movie in its rectangle (one at
+  a time, looped or not) through a `video::Decoder` interface;
+- **3d views**: a car on its turntable (the race list's car), a camera and
+  an atmosphere, drawn with the existing car renderer;
+- **tickers**: scrolling text (the footers, help lines);
+- sliders and colour charts when the options and garage need them.
+
+## Movies
+
+The title screen, the main menu and the options pages sit on full-screen
+movies, so without them the front end is on black. The game's movies are
+Bink 1 (`BIKi`). The port needs a decoder behind a small interface
+(`video::Decoder`: open, the next frame as RGBA or YUV, audio, length), one
+backend per target like the other interfaces. Two ways (a decision to
+take before step 2):
+
+- **FFmpeg's libavcodec** (LGPL, compatible with our GPL): decodes Bink 1
+  video and audio today; built with only those decoders it is small; it
+  runs on desktop and mobile, and homebrew ports exist for the handhelds.
+- **A decoder of our own**, written from a format description: no
+  dependency, but weeks of work before anything shows.
+
+## Saves and progress
+
+Nothing is written. The profiles in the save folder are listed and a
+profile can be "loaded" for its name, but the arcade progress is not read
+yet: on PC it is not in a separate file (no `ArcadeUnlock.sav` exists in a
+profile that has won races); it is most likely inside the profile's
+`juicey.dat`, which is not decoded. So every launch starts arcade fresh
+(series 1, races 1 to 4 open) and wins unlock races and series for the
+session only. Reading `juicey.dat` (read only) is a decode to do when we
+want the player's own progress.
+
+## Order of work
+
+1. `frontend/` core: the navigator, screens, `Menu`, input, transitions,
+   message boxes, the flow file; unit tests for each (no GPU).
+2. `apps/engstrom`: boot into `start` -> `menu`, the QUIT box, the menu
+   entries not ready yet answering with a message. The movie decision first.
+3. `play/`: move the race presentation out of the viewer, as a pure move
+   in its own commit (the six replays must still match).
+4. Arcade: series and race lists, loading, the race, the results, back to
+   the list with the next race selected; progress for the session.
+5. Movies (the backgrounds), the turntable car, the menu music.
+6. Boot screens (disclaimer, legals, logo movies, intro), the attract demo.
+7. Needs a decode first: the options pages (which setting each row is,
+   AUTOSAVING, the black gap before the graphics page), the profile manager
+   and the save folder, the extras.
+
+## Open
+
+The OPEN points from the decodes, by the step they block, are kept in the
+research notes; the ones that need the running game are checked with the
+user before that step.
