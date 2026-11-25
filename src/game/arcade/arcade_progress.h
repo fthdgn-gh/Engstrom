@@ -1,0 +1,77 @@
+#pragma once
+
+// Arcade mode's progress (docs/formats/game-modes.md, "Arcade"): the races
+// of arcaderaces.txt in series of five, in file order; which are locked and
+// which completed; what a win unlocks, and the news it brings. Kept for the
+// session (the player's own progress lives in the profile, not read yet).
+
+#include "assets/frontend/arcade_races.h"
+
+#include <vector>
+
+namespace game {
+
+class ArcadeProgress {
+public:
+    enum class Kind { Normal, Developer, ExtremeNitro };
+
+    // Fresh: every race locked but the first series' races 1 to 4.
+    explicit ArcadeProgress(const assets::ArcadeRaces& races);
+
+    int seriesCount() const { return int(series_.size()); }
+    Kind kind(int series) const;
+    // Shown in the series list: the normal ones always, the developer and
+    // Extreme Nitrous series once open.
+    bool shown(int series) const;
+    // A series can be entered when its first race is unlocked.
+    bool open(int series) const { return !locked(series, 0); }
+    bool locked(int series, int race) const;
+    bool completed(int series, int race) const;
+    int completedCount(int series) const;  // of its five
+    // The race the list starts on: the first neither completed nor locked
+    // (the first when there is none).
+    int firstToPlay(int series) const;
+    const assets::ArcadeRace* race(int series, int race) const;
+
+    // What a win brought, for the arcade results window (each set at most
+    // once, in this order).
+    struct News {
+        bool seriesComplete = false;     // race 5 won for the first time
+        bool finalRaceUnlocked = false;  // races 1-4 done: race 5 opens
+        bool newSeries = false;          // 3 of 5 done: the next series opens
+        bool arcadeComplete = false;     // every normal race done: the developer series open
+        bool any() const { return seriesComplete || finalRaceUnlocked || newSeries || arcadeComplete; }
+    };
+    News won(int series, int race);
+
+    // Whether a finished arcade race counts as won: a circuit or
+    // point-to-point finished first; a sprint first in the standings after
+    // its last heat; Show Off a score above the target. The challenges
+    // (timed lap, perfect lap, speed) have no rule of their own in the game.
+    struct Result {
+        bool finished = false;
+        int place = 0;           // 1 = first
+        int sprintStanding = 0;  // after the last heat, 1 = first
+        float showOffScore = 0;
+    };
+    static bool passed(const assets::ArcadeRace& race, const Result& result);
+
+    int lastSeries() const { return lastSeries_; }  // the series list reopens on it
+    void setLastSeries(int series) { lastSeries_ = series; }
+
+private:
+    struct Race {
+        const assets::ArcadeRace* data = nullptr;
+        bool locked = true, completed = false;
+    };
+    struct Series {
+        Kind kind = Kind::Normal;
+        std::vector<Race> races;
+    };
+    std::vector<Series> series_;
+    bool developerOpen_ = false, extremeOpen_ = false;
+    int lastSeries_ = 0;
+    bool allNormalDone() const;
+};
+
+} // namespace game

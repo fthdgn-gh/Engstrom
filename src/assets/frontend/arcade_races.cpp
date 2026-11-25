@@ -105,6 +105,7 @@ ArcadeRaces parseArcadeRaces(const std::string& text, const std::string& name) {
             race.challenge = number(0);
         } else if (key == "DevChallenge") {
             race.devChallenge = values.empty() ? 0.0f : number(0);  // always empty in the shipped file
+            race.developer = true;
         } else if (key == "AILevel") {
             race.aiLevel = number(0);
         } else if (key == "CarColour") {

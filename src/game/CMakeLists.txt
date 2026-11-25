@@ -7,6 +7,7 @@ add_library(engstrom_game STATIC
     ai/ai_temperament.cpp
     ai/ai_traffic.cpp
     ai/race_line_geometry.cpp
+    arcade/arcade_progress.cpp
     audio/car_effects.cpp
     audio/car_sounds.cpp
     audio/engine_sound.cpp

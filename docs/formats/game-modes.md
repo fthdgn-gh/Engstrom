@@ -26,7 +26,7 @@ comment lists the values: types, times of day, weather, the eight crews
 | `Time` | `Morning`, `Afternoon`, `Evening`, `Night` (any case): the track's time-of-day lighting |
 | `Weather` | `Dry`, `Wet` |
 | `Challenge` | The target, by type: mph, seconds or a show-off score |
-| `DevChallenge` | A marker without a value (15 races) |
+| `DevChallenge` | A marker without a value (15 races): the development team's series |
 | `AILevel` | Opponents' level (e.g. −20) |
 | `ExtremeNitro` | A flag on races 71–75 |
 | `CarColour` | The player's paint: base rgb, metallic rgb + shine, pearlescent rgb + shine (0–255; shines 0–1; 2 races leave out the last shine) |
@@ -37,6 +37,47 @@ comment lists the values: types, times of day, weather, the eight crews
 locations. `arcadeunlock.txt` lists cars by level (`Level ; H`, `Car punto`,
 …), `arcadecollection.txt` their colours; progress is saved to
 `ArcadeUnlock.sav`.
+
+### Series and progress
+
+The races fill **series of five in file order** (the number after `[Race]`
+is not used): races 1–55 the eleven normal series ("NOVICE SERIES" ..
+"GRAND FINAL SERIES", english.txt 1888–1898), 56–70 three developer series
+(1943–1947), 71–75 the Extreme Nitrous series (1948–1952). Each race is
+locked or not and completed or not.
+
+- **Fresh**: every race locked but the first series' races 1–4.
+- **The series list** shows the normal series always, the developer and
+  Extreme Nitrous series only once open; a series whose first race is
+  locked cannot be entered (the `NO` sound). It reopens on the series last
+  chosen and shows "n / 5 Completed" (once race 5 is won, a green
+  "Completed").
+- **The race list** shows "n TYPE" for each race (a circuit on a
+  point-to-point route reads POINT-TO-POINT; the challenges by their own
+  names), a tick on each completed race, locked races disabled, and opens
+  on the first race neither completed nor locked.
+- **A win** (below) ticks the race. Races 1–4 all done unlock race 5 ("UNLOCKED
+  FINAL RACE"). Three of a normal series' five done unlock the next normal
+  series' races 1–4 ("NEW SERIES UNLOCKED"). Race 5 won the first time:
+  "SERIES COMPLETE". Every normal race done: the developer series open
+  ("ARCADE COMPLETE!"). The Extreme Nitrous series opens from career, not
+  here. After a race that brought such news the arcade results window shows
+  it (`arcade_results`); otherwise the race list comes back.
+- **Won**: a circuit or point-to-point finished first; a sprint first in
+  the standings after its last heat; Show Off a score above the target (both
+  as whole numbers, strictly). The challenges (timed lap, perfect lap,
+  speed) have no rule of their own: what ticks them is not known (to check
+  in the game: is a challenge race ticked after CHALLENGE COMPLETED?).
+
+The route lines of the race list come from the route table the lap records
+use ([race-hud.md](race-hud.md#lap-records)): 12 routes per district in a
+fixed order (R1–R4, their reverses, cruise, sprint, point-to-point and its
+reverse), so a route's district is (slot − 1) / 12, its name english.txt
+576 + that ("Angel North Central" .. "Super Speedway"), and its number
+(slot − 1) mod 12 gives "ROUTE n", "ROUTE n" + "Reversed" (127), "Showoff"
+(599), "Sprint" (600), "Point-to-point" (601) or "Point-to-point (r)"
+(1972). Port: `game::ArcadeProgress` (kept for the session; the profile's
+progress is not read yet).
 
 ### Running a race
 

@@ -28,7 +28,8 @@ struct ArcadeRace {
     float challenge = 0;  // the target: mph, seconds or a show-off score by type
     float devChallenge = 0;
     float aiLevel = 0;
-    bool extremeNitro = false;  // a flag on races 71-75 (presumably nitro races)
+    bool extremeNitro = false;  // a flag on races 71-75: the Extreme Nitrous series
+    bool developer = false;     // DevChallenge (races 56-70): the development team's series
     bool hasPaint = false;
     Paint paint;  // the player's car colour (CarColour)
     int decal = 0, wheel = 0;
