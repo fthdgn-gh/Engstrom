@@ -39,6 +39,9 @@ public:
     // is matched ignoring case: the game names files inconsistently ("angel
     // westside" next to "Angel Westside.dat") and Windows did not care.
     std::optional<std::string> findLoose(const std::string& relativePath) const;
+    // The same, an enabled mod's file first (the last mod loaded wins): for
+    // files read by path, such as movies.
+    std::optional<std::string> findLayered(const std::string& relativePath) const;
 
     // Reads a loose file relative to the install folder (found as above),
     // a mod's copy first.

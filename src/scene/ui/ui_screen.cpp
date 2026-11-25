@@ -704,6 +704,14 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
         }
         const bool additive = e.find("Additive") != nullptr;
 
+        if (type == "movie") {
+            // The movie's picture across the element (its Colour is not used).
+            if (s.movie) {
+                const float white[4] = {1, 1, 1, alpha};
+                rect(device, x, y, w, h, s.movie, full, white, false);
+            }
+            continue;
+        }
         if (type == "3d") {
             auto view = views_.find(core::toLower(e.id));
             if (view != views_.end() && view->second) {

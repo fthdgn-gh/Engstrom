@@ -334,6 +334,9 @@ public:
     // that draws can then sample (e.g. a mirrored scene). RGBA8, no mips.
     virtual TextureId createRenderTexture(uint32_t width, uint32_t height) = 0;
     virtual void destroyTexture(TextureId texture) = 0;
+    // New pixels for an RGBA8 texture's first level, the same size as made
+    // (a movie's frames). Takes effect for frames begun after it.
+    virtual void updateTexture(TextureId texture, const TextureLevel& level) = 0;
 
     // 16-bit indices, triangle lists, as in the game's meshes.
     virtual MeshId createMesh(const std::vector<Vertex>& vertices, const std::vector<uint16_t>& indices) = 0;

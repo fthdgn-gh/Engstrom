@@ -28,6 +28,26 @@ Options (see [architecture.md](architecture.md)):
 |---|---|---|
 | `ENGSTROM_PLATFORM` | `sdl3` | `sdl3` |
 | `ENGSTROM_GFX` | `sdl_gpu` | `sdl_gpu` |
+| `ENGSTROM_FFMPEG_DIR` | an FFmpeg built by `tools/build_ffmpeg.sh` | `build/ffmpeg` |
+
+### Movies (FFmpeg)
+
+The game's movies and the movie formats mods may use (Bink 1; WebM with
+VP8 or VP9; Ogg Theora; Vorbis and Opus sound) play through a small static
+FFmpeg 7.1.1 with only those decoders. Build it once before configuring;
+without it the port builds and runs with the movies left out (their screens
+last as long as the movie would).
+
+```sh
+# Linux, macOS: needs make and nasm
+tools/build_ffmpeg.sh                       # into build/ffmpeg
+
+# Windows: in an MSYS2 shell (pacman -S make nasm diffutils), with the
+# compiler the port uses on PATH, cross-compiling for MinGW, e.g. llvm-mingw:
+CC=x86_64-w64-mingw32-clang AR=llvm-ar NM=llvm-nm RANLIB=llvm-ranlib FFMPEG_CONFIGURE_EXTRA="--target-os=mingw32 --arch=x86_64 --enable-cross-compile"   sh tools/build_ffmpeg.sh
+```
+
+FFmpeg is LGPL 2.1 or later; this build enables none of its GPL parts.
 
 ## Run
 

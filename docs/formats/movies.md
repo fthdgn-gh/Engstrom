@@ -27,6 +27,9 @@ The length is frames x denominator / numerator: `THQ` 181 frames at 25 a
 second (7.24 s), `juicegames` 365 at 30 (12.17 s; its last part is Intel's
 "Runs great on Pentium 4"), `JuicedCGI_PC` 2492 at 25 (99.68 s, the intro,
 800 x 450), `hub_01` 1765 at 25 (70.6 s, 640 x 480, the menus' background).
-Reader: `assets::readMovieInfo`. The frames themselves are decoded by a
-`video::Decoder` backend (FFmpeg's Bink decoders; not built yet,
-[../port/frontend.md](../port/frontend.md#movies)).
+Reader: `assets::readMovieInfo`. The frames are decoded by `video::Decoder`
+(FFmpeg's Bink decoders, [../port/building.md](../port/building.md#movies-ffmpeg))
+and shown by `play::MoviePlayer`, one movie at a time as in the game. A mod
+can put a movie of the same name in another format in its `movies` folder:
+`.webm` (VP8, VP9), `.ogv` (Theora) and `.mkv` are tried before `.bik`.
+Not played yet: the movies' own sound (Bink audio; the intro's music).

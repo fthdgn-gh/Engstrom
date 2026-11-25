@@ -137,6 +137,8 @@ public:
     // A text the window's code makes Multiline: lines at line feeds, wrapped
     // at the rectangle's width, from its top (no window file says so).
     void setMultiline(const std::string& id, bool on) { state(id).multiline = on; }
+    // The picture a Movie element shows (play::MoviePlayer's texture); 0: none.
+    void setMovieTexture(const std::string& id, gfx::TextureId texture) { state(id).movie = texture; }
 
     // Draws the window over the frame, `seconds` after it opened (for its
     // fade-ins), on a screen of `width` x `height` pixels.
@@ -151,7 +153,8 @@ private:
     struct State {
         bool visible = true;
         bool hasText = false;
-        bool multiline = false;  // set by the window's code: line feeds break lines, long lines wrap
+        bool multiline = false;    // set by the window's code: line feeds break lines, long lines wrap
+        gfx::TextureId movie = 0;  // a Movie element's current picture
         std::string text;
         float value = 0.0f;
         std::string texture;

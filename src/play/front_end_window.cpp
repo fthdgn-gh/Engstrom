@@ -17,6 +17,21 @@ FrontEndWindow::FrontEndWindow(gfx::Device& device, const ScreenSettings& settin
     transitions_ = std::make_unique<frontend::WindowTransitions>(screen_->window());
 }
 
+void FrontEndWindow::setMovie(const std::string& id, const std::string& movie) {
+    movies_[core::toLower(id)] = movie;
+}
+
+std::string FrontEndWindow::movie() const {
+    for (const assets::UiElement& e : screen_->window().elements) {
+        if (core::toLower(e.type) != "movie") continue;
+        const auto set = movies_.find(core::toLower(e.id));
+        if (set != movies_.end()) return set->second;
+        const assets::UiProperty* m = e.find("Movie");
+        if (m && !m->values.empty()) return m->values[0];
+    }
+    return {};
+}
+
 void FrontEndWindow::opened(const frontend::Navigator& navigator) {
     transitions_->restart();
     menus_->opened(navigator, name_);
@@ -36,7 +51,8 @@ frontend::Menu::Step FrontEndWindow::step(frontend::UiCode code, float seconds) 
     return menus_->step(code, seconds);
 }
 
-void FrontEndWindow::draw(gfx::Device& device, float width, float height, float seconds, float frameSeconds) {
+void FrontEndWindow::draw(gfx::Device& device, MoviePlayer& movies, float width, float height, float seconds,
+                          float frameSeconds) {
     // Each element's transition as it looks now.
     const assets::UiWindow& window = screen_->window();
     std::vector<scene::UiScreen::ElementLook> looks(window.elements.size());
@@ -66,6 +82,16 @@ void FrontEndWindow::draw(gfx::Device& device, float width, float height, float 
         view.captionAlpha = menu->captionAlpha();
         for (const frontend::MenuItem& item : menu->items()) view.disabled.push_back(!item.enabled);
         screen_->setMenuView(e.id, std::move(view));
+    }
+    // Its movies: `Movie <name>`, looped when `Looped` follows.
+    for (const assets::UiElement& e : window.elements) {
+        if (core::toLower(e.type) != "movie") continue;
+        const auto set = movies_.find(core::toLower(e.id));
+        const assets::UiProperty* m = e.find("Movie");
+        const std::string name = set != movies_.end() ? set->second : m && !m->values.empty() ? m->values[0] : "";
+        if (name.empty()) continue;
+        const bool looped = e.find("Looped") != nullptr;
+        screen_->setMovieTexture(e.id, movies.play(name, looped) ? movies.texture() : 0);
     }
     screen_->draw(device, width, height, seconds);
     transitions_->advance(frameSeconds);

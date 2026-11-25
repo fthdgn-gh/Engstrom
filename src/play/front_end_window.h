@@ -8,9 +8,11 @@
 #include "frontend/navigator.h"
 #include "frontend/window_menus.h"
 #include "frontend/window_transitions.h"
+#include "play/movie_player.h"
 #include "play/screen_settings.h"
 #include "scene/ui/ui_screen.h"
 
+#include <map>
 #include <memory>
 #include <string>
 
@@ -24,6 +26,10 @@ public:
     scene::UiScreen& screen() { return *screen_; }
     frontend::WindowMenus& menus() { return *menus_; }
     frontend::WindowTransitions& transitions() { return *transitions_; }
+    // A Movie element's movie when the window's code names it (the intro's).
+    void setMovie(const std::string& id, const std::string& movie);
+    // The movie the window plays (its first Movie element's); empty: none.
+    std::string movie() const;
 
     // The window opened: its transitions play from the start, its menus get
     // their selections back and slide in again.
@@ -35,14 +41,17 @@ public:
     // them (and is still acted on); the menus move.
     frontend::Menu::Step step(frontend::UiCode code, float seconds);
 
-    // Draws it over the frame; its transitions advance as it is drawn.
-    void draw(gfx::Device& device, float width, float height, float seconds, float frameSeconds);
+    // Draws it over the frame; its transitions advance as it is drawn. Its
+    // Movie elements play through `movies` (one movie at a time: the last
+    // window drawn with one wins).
+    void draw(gfx::Device& device, MoviePlayer& movies, float width, float height, float seconds, float frameSeconds);
 
 private:
     std::string name_;
     std::unique_ptr<scene::UiScreen> screen_;
     std::unique_ptr<frontend::WindowMenus> menus_;
     std::unique_ptr<frontend::WindowTransitions> transitions_;
+    std::map<std::string, std::string> movies_;  // by lower-case element id
 };
 
 } // namespace play

@@ -187,6 +187,30 @@ public:
         return id;
     }
 
+    void updateTexture(TextureId texture, const TextureLevel& level) override {
+        auto it = textures_.find(texture);
+        if (it == textures_.end() || !level.data || level.size == 0) return;
+        SDL_GPUTransferBuffer* staging = createStaging(level.size);
+        void* mapped = SDL_MapGPUTransferBuffer(device_, staging, false);
+        SDL_memcpy(mapped, level.data, level.size);
+        SDL_UnmapGPUTransferBuffer(device_, staging);
+        // Its own command buffer, submitted now: it runs before the frame
+        // that samples the texture (same queue, submission order).
+        SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
+        SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
+        SDL_GPUTextureTransferInfo src{};
+        src.transfer_buffer = staging;
+        SDL_GPUTextureRegion dst{};
+        dst.texture = it->second;
+        dst.w = level.width;
+        dst.h = level.height;
+        dst.d = 1;
+        SDL_UploadToGPUTexture(copy, &src, &dst, false);
+        SDL_EndGPUCopyPass(copy);
+        SDL_SubmitGPUCommandBuffer(cmd);
+        SDL_ReleaseGPUTransferBuffer(device_, staging);
+    }
+
     void destroyTexture(TextureId texture) override {
         auto it = textures_.find(texture);
         if (it == textures_.end()) return;

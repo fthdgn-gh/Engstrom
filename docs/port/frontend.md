@@ -192,11 +192,13 @@ The title screen, the main menu and the options pages sit on full-screen
 movies, so without them the front end is on black. The game's movies are
 Bink 1 (`BIKi`). The port needs a decoder behind a small interface
 (`video::Decoder`: open, the next frame as RGBA or YUV, audio, length), one
-backend per target like the other interfaces. Chosen (2026-11-25):
-**FFmpeg's libavcodec** (LGPL, compatible with our GPL), built with only
-the Bink video and audio decoders: plain C with no other dependency, so it
-builds wherever we have a C compiler; a target where it cannot be built gets
-another `video::Decoder` backend. The front-end music is the `music1` loop
+backend per target like the other interfaces. Built (2026-11-26):
+**FFmpeg's libavcodec** (LGPL, compatible with our GPL), static, with only
+the Bink decoders and, for mods, WebM (VP8, VP9), Ogg (Theora) with Vorbis
+and Opus: plain C with no other dependency, so it builds wherever we have a
+C compiler (`tools/build_ffmpeg.sh`); a target where it cannot be built gets
+another `video::Decoder` backend or `video/none` (no movies). The movies'
+sound is not played yet. The front-end music is the `music1` loop
 (9.7 s), already playable by the audio code.
 
 ## Saves and progress

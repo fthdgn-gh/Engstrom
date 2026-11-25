@@ -4,6 +4,7 @@
 #include "core/game_files.h"
 #include "core/log.h"
 #include "core/text.h"
+#include "video/decoder.h"
 
 #include <cstdlib>
 #include <sstream>
@@ -42,6 +43,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       flow_(std::move(flow)),
       strings_(std::move(strings)),
       audio_(settings.gameDir),
+      movies_(device, settings.gameDir),
       sounds_([this](const std::string& name) { audio_.play(name); }) {
     navigator_.onOpen = [this](const std::string& name) { opened(name); };
     navigator_.onClose = [this](const std::string& name) { closed(name); };
@@ -63,12 +65,20 @@ void FrontEnd::opened(const std::string& name) {
             s.movieLength = movieLength(settings_.gameDir, w.screen().window());
         // A bar list that follows its text list (the main menu's BACKMENU).
         if (!e->get("follow").empty()) w.menus().follow(e->get("follow"), e->get("menu", "MENU"));
+        // A movie the window's code names (`movie <element>:<name>`), and the
+        // elements its code hides.
+        const std::string movie = e->get("movie");
+        if (const size_t colon = movie.find(':'); colon != std::string::npos) {
+            w.setMovie(movie.substr(0, colon), movie.substr(colon + 1));
+        }
+        std::stringstream hidden(e->get("hide"));
+        for (std::string id; std::getline(hidden, id, ',');) w.screen().setVisible(id, false);
         // The texts the window's code makes Multiline.
         std::stringstream ids(e->get("multiline"));
         for (std::string id; std::getline(ids, id, ',');) w.screen().setMultiline(id, true);
     }
     screens_[core::toLower(name)] = s;
-    core::logInfo("front end: " + name);
+    core::logInfo("front end: " + name + " (" + std::to_string(clock_) + " s)");
 }
 
 void FrontEnd::closed(const std::string& name) {
@@ -163,6 +173,7 @@ void FrontEnd::follow(const frontend::Flow::Route& route) {
 }
 
 void FrontEnd::step(frontend::UiCode code, bool anyPressed, bool anyHeld, float seconds) {
+    clock_ += seconds;
     sounds_.step(seconds);
     const std::string top = navigator_.top();
     navigator_.step([&] { return top.empty() || window(top).transitions().exitDone(); });
@@ -202,7 +213,12 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         const std::string skip = core::toLower(e->get("skip"));
         if (s.skipAt < 0.0f && ((skip == "key" && anyHeld) || (skip == "fresh" && anyPressed))) s.skipAt = s.time;
         const bool skipped = s.skipAt >= 0.0f && s.time - s.skipAt >= e->number("skip_delay", 0.0f);
-        if (skipped || s.time >= s.movieLength) go(next);
+        // Its end: the movie played to its end, or (no movie support) its length.
+        // (Its own movie: the one before it may still be on the player.)
+        const std::string own = window(name).movie();
+        const bool playing = !own.empty() && core::toLower(movies_.name()) == core::toLower(own);
+        const bool ended = playing ? movies_.finished() : !video::available() && s.time >= s.movieLength;
+        if (skipped || ended) go(next);
     } else if (kind == "pressstart") {
         if (anyPressed) {
             sounds_.play("CLICK");
@@ -223,14 +239,17 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
 }
 
 void FrontEnd::draw(gfx::Device& device, float width, float height, float seconds, float frameSeconds) {
+    movies_.advance(frameSeconds);
     const bool boxOpen = messageWindow_ != nullptr;
     for (const std::string& name : navigator_.stack()) {
         play::FrontEndWindow& w = window(name);
         w.screen().setFramesOnly(boxOpen);
-        w.draw(device, width, height, seconds, frameSeconds);
+        w.draw(device, movies_, width, height, seconds, frameSeconds);
     }
-    if (!navigator_.overlay().empty()) window(navigator_.overlay()).draw(device, width, height, seconds, frameSeconds);
-    if (messageWindow_) messageWindow_->draw(device, width, height, seconds, frameSeconds);
+    if (!navigator_.overlay().empty()) {
+        window(navigator_.overlay()).draw(device, movies_, width, height, seconds, frameSeconds);
+    }
+    if (messageWindow_) messageWindow_->draw(device, movies_, width, height, seconds, frameSeconds);
 }
 
 } // namespace engstrom

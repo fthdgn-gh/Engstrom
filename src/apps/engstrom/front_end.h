@@ -11,6 +11,7 @@
 #include "frontend/ui_sounds.h"
 #include "play/front_end_audio.h"
 #include "play/front_end_window.h"
+#include "play/movie_player.h"
 #include "play/screen_settings.h"
 
 #include <map>
@@ -56,8 +57,10 @@ private:
     std::unique_ptr<play::FrontEndWindow> messageWindow_;
     std::string messageName_;  // the flow's message on screen
     play::FrontEndAudio audio_;
+    play::MoviePlayer movies_;
     frontend::UiSounds sounds_;
     bool quit_ = false;
+    double clock_ = 0;  // seconds of front end so far (the log)
 };
 
 } // namespace engstrom

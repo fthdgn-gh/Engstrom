@@ -3,8 +3,9 @@
 # what the game does: docs/formats/front-end.md. A mod's frontend.txt read
 # after this one replaces what it names.
 #
-#   window <name> kind <Kind> [<key> <value>]...   (multiline: the texts the
-#     window's code makes Multiline, comma separated)
+#   window <name> kind <Kind> [<key> <value>]...   (multiline / hide: the texts
+#     the window's code makes Multiline / hides, comma separated; movie
+#     <element>:<name>: the movie its code plays in that element)
 #   message <name> [<key> <value>]...
 #   <window or message> <action> <move> [<target>]
 #
@@ -13,16 +14,19 @@
 
 # --- The boot -----------------------------------------------------------------
 # The warning cannot be skipped: 3 s on screen (the game's 5 s timer runs while
-# it is still loading). The legal text 9 s, no skip.
+# it is still loading). The legal text 9 s, no skip; the game hides its
+# Dolby, Logitech, ESRB and Acclaim items.
 window disclaimer   kind Timed       time 3.0    next legals    multiline BOX01,BOX02,BOX03
-window legals       kind Timed       time 9.0    next splash    multiline OWNERS,NOKIA,BINK,DEVELOPED,JUICEDTHQ,ONLINE,DOLBY,LOGITECH
+window legals       kind Timed       time 9.0    next splash    hide DOLBY,DOLBYLOGO,LOGITECH,ESRB,ACCLAIMLOGO,JUICEDACCLAIM    multiline OWNERS,NOKIA,BINK,DEVELOPED,JUICEDTHQ,ONLINE,DOLBY,LOGITECH
+
 # The logo movies and the intro end at their end or on a key: THQ's 0.4 s after
 # a key, Juice Games' at once while a key is held (so the key that skipped THQ
 # skips it too), the intro only on a fresh press. The menu music starts as the
-# intro closes.
+# intro closes. The intro's window names no movie: the game's code plays
+# JuicedCGI_PC in it.
 window splash       kind Movie       next juicesplash   skip key     skip_delay 0.4
 window juicesplash  kind Movie       next skippable     skip key
-window skippable    kind Movie       next start         skip fresh   music after
+window skippable    kind Movie       next start         skip fresh   music after   movie SPLASH:JuicedCGI_PC
 # PRESS ENTER: any key; CLICK.
 window start        kind PressStart  next driver    idle 100
 # The profile manager is not ported yet (its decode is open): straight on.

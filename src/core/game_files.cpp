@@ -99,6 +99,15 @@ std::optional<std::string> GameFiles::findLoose(const std::string& relativePath)
     return path.empty() ? std::nullopt : std::optional<std::string>(path);
 }
 
+std::optional<std::string> GameFiles::findLayered(const std::string& relativePath) const {
+    const auto& mods = layers().mods;
+    for (auto mod = mods.rbegin(); mod != mods.rend(); ++mod) {
+        const std::string path = findIgnoringCase(mod->folder, relativePath);
+        if (!path.empty() && std::filesystem::is_regular_file(path)) return path;
+    }
+    return findLoose(relativePath);
+}
+
 std::optional<std::vector<uint8_t>> GameFiles::readLoose(const std::string& relativePath) const {
     if (!layers().mods.empty()) {
         if (auto data = modFile(relativePath, false)) return data;
