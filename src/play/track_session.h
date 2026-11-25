@@ -1,0 +1,132 @@
+#pragma once
+
+// A track on screen, and the race on it: the track and its effects, the
+// weather, a car standing on the pole or a race being driven (or played
+// back) with its cameras, sound, opening, HUD, results and replay screens.
+// The viewer's track, drive, race and replay modes and the game's races all
+// run through it.
+
+#include "assets/car/car_defs.h"
+#include "assets/frontend/arcade_races.h"
+#include "core/math.h"
+#include "game/camera/chase_camera.h"
+#include "game/camera/tv_camera.h"
+#include "game/race/replay.h"
+#include "game/race/track_zones.h"
+#include "game/race/weather.h"
+#include "gfx/device.h"
+#include "input/actions.h"
+#include "physics/collision_mesh.h"
+#include "platform/platform.h"
+#include "play/motion_blur.h"
+#include "play/puddle_mirror.h"
+#include "play/race_driver.h"
+#include "play/race_opening.h"
+#include "play/race_screen.h"
+#include "play/race_sound.h"
+#include "play/replay_screen.h"
+#include "play/screen_settings.h"
+#include "play/track_effects.h"
+#include "scene/car/car_model.h"
+#include "scene/track/track_model.h"
+
+#include <functional>
+#include <memory>
+#include <string>
+
+namespace play {
+
+class TrackSession {
+public:
+    struct Config {
+        std::string gameDir;
+        std::string track;  // the track's folder
+        size_t route = 0;   // in its .tdf
+        std::string timeOfDay = "noon";
+        bool wet = false;
+        game::WeatherPreset weather;
+        std::string car;                       // a car on the pole (or driven); empty: none
+        const assets::Paint* paint = nullptr;  // its paint; null: its own
+        bool driving = false;                  // drive the car (a race when `race` is given)
+        const assets::ArcadeRace* race = nullptr;
+        int raceNumber = 0;
+        const game::Replay* replay = nullptr;  // play this back instead of driving
+        float from = 0;                        // a replay simulated up to here first
+        bool autopilot = false, intro = true, motionBlur = true, widescreen = false, sound = true;
+        bool xboxEffects = false, showCollision = false, record = false;
+        int reflection = 3;  // the game's REFLECTION option, 0-3
+        float stickSensitivity = 0.5f;
+        std::string controls;     // the user's controls file (empty: the default place)
+        std::string recordAudio;  // a WAV to save the race's sound in; empty: none
+        gfx::DebugView debugView = gfx::DebugView::Shaded;
+        ScreenSettings screen;
+    };
+    TrackSession(gfx::Device& device, platform::Window& window, const Config& config);
+    ~TrackSession();
+    TrackSession(const TrackSession&) = delete;
+    TrackSession& operator=(const TrackSession&) = delete;
+
+    // One frame of the race: its input, the race, the cameras. Leave: the
+    // results' CONTINUE or the replay screen's EXIT.
+    enum class Event { None, Leave };
+    Event update(float seconds);
+
+    // The game's chase camera, or (false) the caller's own (the viewer's
+    // orbit); switching to the chase camera puts it behind the car at once.
+    void setChasing(bool on);
+    bool chasing() const { return chasing_; }
+
+    // A camera of the caller's, used when not chasing.
+    struct View {
+        core::Mat4 matrix;
+        core::Vec3 eye;
+        float distance = 0;  // from what it looks at (the far clip plane follows it)
+    };
+    // Draws the frame (begins and ends it). `elapsed`: seconds since the
+    // program started (animations); `showHud`: the race's HUD on.
+    void draw(const View& orbit, float seconds, float elapsed, bool showHud);
+
+    scene::TrackModel& track() { return *track_; }
+    scene::CarModel* car() { return car_.get(); }
+    RaceDriver* driver() { return driver_.get(); }
+    const game::Replay& recording() const { return recording_; }
+    core::Vec3 chasePosition() const { return chase_.position(); }
+    const physics::CollisionMesh* collision() const { return collision_.get(); }
+    // The viewer draws the collision over the scene (its own overlay).
+    void setCollisionOverlay(std::function<void(gfx::Device&)> draw) { drawCollision_ = std::move(draw); }
+
+private:
+    void renderCarEnvironment(unsigned faces);
+    void makeEffects();
+    void restart(const game::Replay* play);
+    void cameras(float seconds, bool openingEnded);
+
+    gfx::Device& device_;
+    platform::Window& window_;
+    Config config_;
+    std::unique_ptr<scene::TrackModel> track_;
+    std::unique_ptr<scene::CarModel> car_;
+    gfx::TextureId environment_ = 0;
+    std::unique_ptr<PuddleMirror> puddleMirror_;
+    std::unique_ptr<physics::CollisionMesh> collision_;
+    std::unique_ptr<input::Actions> actions_, uiActions_;  // DRIVER1 (racing), UI (the results menu)
+    std::unique_ptr<RaceDriver> driver_;
+    game::Replay recording_, lastRace_;  // the race as driven; what REPLAY plays
+    SprintSeries sprintSeries_;
+    std::unique_ptr<RaceScreen> screen_;
+    std::unique_ptr<ReplayScreen> replayScreen_;
+    std::unique_ptr<game::Weather> weather_;
+    game::TrackZones zones_;
+    std::unique_ptr<TrackEffects> effects_;
+    std::unique_ptr<RaceSound> sound_;
+    std::unique_ptr<RaceOpening> opening_;
+    std::unique_ptr<MotionBlur> motionBlur_;
+    std::function<void(gfx::Device&)> drawCollision_;  // the viewer's collision overlay, if any
+    game::ChaseCamera chase_;
+    game::TvCamera tv_;
+    bool chasing_ = false, finishCut_ = false;
+    int followed_ = -1;  // the car the cameras follow; -1 the player's
+    int frameNumber_ = 0;
+};
+
+} // namespace play

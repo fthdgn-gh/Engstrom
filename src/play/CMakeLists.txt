@@ -17,6 +17,7 @@ add_library(engstrom_play STATIC
     race_sound.cpp
     replay_screen.cpp
     track_effects.cpp
+    track_session.cpp
 )
 target_link_libraries(engstrom_play PUBLIC engstrom_scene engstrom_game engstrom_input engstrom_audio engstrom_platform engstrom_frontend engstrom_video)
 target_compile_options(engstrom_play PRIVATE ${ENGSTROM_WARNINGS})

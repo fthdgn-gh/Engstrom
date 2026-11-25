@@ -1,0 +1,482 @@
+#include "play/track_session.h"
+
+#include "assets/track/track_collision.h"
+#include "core/game_files.h"
+#include "core/log.h"
+#include "game/camera/camera_lens.h"
+#include "game/race/car_looks.h"
+#include "game/race/car_value.h"
+#include "game/race/race_track.h"
+#include "game/race/show_off_zones.h"
+#include "input/controls.h"
+#include "scene/environment.h"
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+
+namespace play {
+
+namespace {
+
+constexpr float kPi = 3.14159265f;
+
+// The player's car's feel in the hands: rumble with wheel slip (spinning or
+// locking tyres, ABS / ASR), and on a wheel a centring spring that stiffens
+// with speed, as the game's force-feedback spring (channel 0) does.
+void feedback(platform::Window& window, const physics::Vehicle& car) {
+    const float speed = std::fabs(car.forwardSpeed());  // m/s
+    float slip = 0.0f;
+    for (int i = 0; i < car.wheelCount(); ++i) {
+        if (car.wheelInfo(i).contact) slip = std::max(slip, std::fabs(car.wheelInfo(i).slip));
+    }
+    const float effort = std::min(1.0f, slip * 2.0f) * std::min(1.0f, speed / 5.0f);
+    if (effort > 0.1f || car.absActive()) window.rumble(0, 0.5f * effort, car.absActive() ? 0.6f : 0.2f, 100);
+    if (platform::ForceFeedback* ffb = window.forceFeedback()) {
+        ffb->spring(0, 0.15f + 0.6f * std::min(1.0f, speed / 30.0f));
+    }
+}
+
+} // namespace
+
+TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const Config& config)
+    : device_(device), window_(window), config_(config) {
+    const Config& c = config_;
+    track_ = std::make_unique<scene::TrackModel>(device_, c.gameDir, c.track, c.route, c.timeOfDay, c.wet,
+                                                 c.weather.atmosphere);
+    // On a track the car reflects a cube rendered around it (the game
+    // re-renders it as the car moves); the puddles' mirror in wet weather.
+    if (!c.car.empty()) environment_ = device_.createRenderCube(128);
+    if (c.wet) puddleMirror_ = std::make_unique<PuddleMirror>(device_);
+    if (!c.car.empty()) {
+        car_ = std::make_unique<scene::CarModel>(device_, c.gameDir, c.car, c.paint);
+        const auto& grid = track_->route().grid;
+        if (!grid.empty()) {
+            const assets::GridPoint& pole = grid[0];
+            car_->setPlacement(core::Mat4::translation({pole.position[0], pole.position[1], pole.position[2]}) *
+                               core::Mat4::rotationY(pole.heading));
+        }
+        // As a race loads a car: headlights on at night or in the wet; a race
+        // then switches the rest each frame (boh-model.md, "Lights").
+        car_->setLights(false, false, track_->night() || c.wet);
+        renderCarEnvironment(scene::kAllFaces);
+    }
+
+    // Driving: the game's DRIVER1 controls move the car, seen through the
+    // game's chase camera (or the caller's).
+    const bool driving = c.driving && car_;
+    if (driving) {
+        track_->setDistanceCulling(true);  // as the game draws
+        chasing_ = true;
+        chase_.setWidescreen(c.widescreen);
+        if (c.motionBlur) {
+            motionBlur_ =
+                std::make_unique<MotionBlur>(device_, uint32_t(c.screen.windowWidth), uint32_t(c.screen.windowHeight));
+        }
+        core::GameFiles files(c.gameDir);
+        files.mount("scripts.dat");
+        const auto controls = input::loadControls(files, input::userControlsFile(c.controls, window_.settingsFolder()));
+        actions_ = std::make_unique<input::Actions>(controls, "DRIVER1");
+        uiActions_ = std::make_unique<input::Actions>(controls, "UI");
+        auto cld = track_->readRouteFile(".cld");
+        if (!cld) throw std::runtime_error("the route has no collision (.cld)");
+        collision_ = std::make_unique<physics::CollisionMesh>(assets::parseTrackCollision(*cld, "cld"));
+        core::logInfo("collision: " + std::to_string(collision_->data().triangles.size()) + " triangles");
+        std::vector<game::RaceEntry> entries = {{c.car, true, 0, 1.0f, {}, {}}};  // free driving: one car
+        int laps = 1000;                                                          // and no end
+        std::vector<assets::CarLook> looks;                                       // how the race dresses its cars
+        if (c.race) {
+            const game::PartsData parts = game::loadPartsData(c.gameDir);
+            entries = game::arcadeEntries(*c.race, game::loadCrews(c.gameDir), &parts.catalogue);
+            laps = c.race->laps;
+            looks =
+                game::arcadeLooks(*c.race, entries, parts.carDefs, parts.catalogue, game::loadLookTables(c.gameDir));
+            // The player's car again, in the race's livery.
+            for (size_t i = 0; i < entries.size() && i < looks.size(); ++i) {
+                if (!entries[i].player) continue;
+                car_ = std::make_unique<scene::CarModel>(device_, c.gameDir, c.car, nullptr, &looks[i]);
+                car_->setLights(false, false, track_->night() || c.wet);
+            }
+        }
+        driver_ = std::make_unique<RaceDriver>(device_, c.gameDir, track_->route(), collision_.get(), entries, laps,
+                                               c.race != nullptr, car_.get(), &looks);
+        driver_->setAutopilot(c.autopilot);
+        if (c.race) {
+            driver_->setSprint(c.race->type == "Sprint");
+            driver_->setWet(c.wet);
+            driver_->setExtremeNitro(c.race->extremeNitro);
+            driver_->setChallenge(game::RaceSession::challengeOf(c.race->type), c.race->challenge);
+            if (c.race->type == "ShowOff") {
+                const int value = game::arcadePlayerValue(*c.race, entries, game::loadPartsData(c.gameDir), c.gameDir);
+                core::logInfo("show off: car value " + std::to_string(value));
+                driver_->setShowOff(3.0f, game::ShowOff::carMultiplier(value));
+                // Its bonus-move zones (the markers named Move... in the .dlh).
+                std::vector<game::RaceSession::ShowOffArea> areas;
+                if (const auto location = game::findRoute(c.gameDir, c.race->location)) {
+                    areas = game::loadShowOffAreas(c.gameDir, *location, c.wet, track_->night());
+                }
+                core::logInfo("show off: " + std::to_string(areas.size()) + " bonus-move zones");
+                driver_->setShowOffZones(std::move(areas));
+            }
+            driver_->setAiLevel(c.race->aiLevel);
+        }
+        if (c.replay) {
+            driver_->startCountdown(c.replay->startHold);
+            driver_->play(c.replay);
+            if (c.from > 0) {
+                driver_->skipTo(c.from);
+                core::logInfo("replay: simulated to " + std::to_string(driver_->time()) + " s");
+            }
+        }
+        // Headlights on at night or in the wet, set once as the car loads.
+        driver_->setHeadlights(track_->night() || c.wet);
+        driver_->setStickSensitivity(c.stickSensitivity);
+        // Recorded (to save it, and in a race for the results menu's REPLAY).
+        if (c.record || (c.race && !c.replay)) {
+            recording_.race = c.raceNumber;
+            driver_->record(&recording_);
+        }
+    }
+
+    // A sprint's heats are kept from heat to heat (RaceScreen's results).
+    const bool sprint = c.race && c.race->type == "Sprint";
+    screen_ = std::make_unique<RaceScreen>(device_, c.screen, track_.get(), driver_.get(), c.race,
+                                           sprint ? &sprintSeries_ : nullptr);
+    // The rain of a wet race (game::Weather), from the track's atmosphere.
+    if (driver_) {
+        const assets::AtmosphereFile atm(track_->atmosphereText());
+        weather_ = std::make_unique<game::Weather>(&atm, uint32_t(std::max(1, c.raceNumber)));
+    }
+    makeEffects();
+    if (driver_ && c.sound) {
+        sound_ = std::make_unique<RaceSound>(c.gameDir, *driver_, c.weather, c.wet, c.recordAudio);
+        sound_->setPuddles(track_->puddles());
+        if (effects_) sound_->setTrackSounds(*track_, effects_->defs());
+        sound_->setGround(collision_.get());
+    }
+    if (driver_ && c.race && !c.replay && c.intro) {
+        opening_ = std::make_unique<RaceOpening>(c.gameDir, c.track, *track_, collision_.get(), *driver_, recording_);
+    }
+}
+
+TrackSession::~TrackSession() {
+    effects_.reset();  // it refers to the track and the cars
+    if (environment_) device_.destroyTexture(environment_);
+}
+
+void TrackSession::renderCarEnvironment(unsigned faces) {
+    if (!car_ || !environment_) return;
+    gfx::FrameParams environment;
+    environment.zNear = 10.0f;
+    environment.zFar = 2000000.0f;
+    track_->setupFrame(environment);
+    const core::Vec3 centre = car_->placement().transformPoint({0, 100, 0});
+    scene::renderEnvironment(
+        device_, environment_, centre, environment,
+        [&](gfx::Device& d, const scene::CubeFace& face) {
+            track_->drawEnvironment(d, centre, face);
+            if (effects_) effects_->drawReflections(centre);
+        },
+        faces);
+}
+
+void TrackSession::makeEffects() {
+    // The track's tunnels (game::TrackZones): in a wet race the camera is
+    // under cover in one.
+    zones_ = {};
+    for (const auto& m : track_->markers()) zones_.add(m.name, m.shape, m.transform);
+    // The cars whose lights flare: the race's, or the one on the track.
+    std::vector<const scene::CarModel*> cars;
+    for (int i = 0; driver_ && i < driver_->session().carCount(); ++i) cars.push_back(driver_->model(i));
+    if (!driver_ && car_) cars.push_back(car_.get());
+    effects_ = std::make_unique<TrackEffects>(device_, config_.gameDir, config_.track, *track_, config_.weather,
+                                              collision_.get(), driver_.get(), std::move(cars),
+                                              std::max(1, config_.raceNumber), config_.xboxEffects);
+    // The car's reflection again, now with the flares' reflections in it.
+    if (car_) renderCarEnvironment(scene::kAllFaces);
+}
+
+void TrackSession::setChasing(bool on) {
+    if (!driver_) return;
+    chasing_ = on;
+    if (on) chase_.snap();  // straight to its place behind the car
+}
+
+void TrackSession::restart(const game::Replay* play) {
+    // The results menu's RETRY and REPLAY (docs/formats/race-hud.md, "The
+    // finish"): the race again from its start, live or playing `play`
+    // back, with 4 s to the go and no track intro.
+    const float hold = play ? play->startHold : game::RaceSession::kSkippedIntro;
+    driver_->restart(hold, play);
+    if (!play) {
+        recording_ = game::Replay{};
+        recording_.race = config_.raceNumber;
+        recording_.startHold = hold;
+        driver_->record(&recording_);
+    }
+    opening_.reset();
+    const bool sprint = config_.race && config_.race->type == "Sprint";
+    screen_ = std::make_unique<RaceScreen>(device_, config_.screen, track_.get(), driver_.get(), config_.race,
+                                           sprint ? &sprintSeries_ : nullptr);
+    finishCut_ = false;
+    const bool director = tv_.active();
+    tv_.stop();
+    chase_.setView(game::ChaseCamera::View::Near);
+    chase_.snap();
+    if (sound_) sound_->restart();
+    if (play) {
+        // The replay opens on a new TV shot if the director was running
+        // (the first frame's cut), following the player.
+        if (director) tv_.cut();
+        if (!replayScreen_) {
+            replayScreen_ = std::make_unique<ReplayScreen>(device_, config_.screen, screen_->strings(),
+                                                           driver_->session().carCount());
+        }
+        replayScreen_->play();
+    } else {
+        replayScreen_.reset();
+        if (sound_) sound_->setMuted(false);
+    }
+    followed_ = -1;
+    core::logInfo(play ? "results: REPLAY" : "results: RETRY");
+}
+
+TrackSession::Event TrackSession::update(float seconds) {
+    ++frameNumber_;
+    if (!driver_) return Event::None;
+    actions_->update(window_.devices(), seconds);
+    uiActions_->update(window_.devices(), seconds);
+    bool openingEnded = false;
+    if (opening_ && opening_->active() && opening_->update(seconds, *actions_, *uiActions_)) {
+        openingEnded = true;
+        chase_.setView(game::ChaseCamera::View::Near);
+        chase_.snap();
+    }
+    if (replayScreen_) {
+        // The replay screen's controls (docs/formats/race-hud.md,
+        // "The replay"), then the race at its speed.
+        switch (replayScreen_->update(*uiActions_)) {
+            case ReplayScreen::Command::Exit:
+                replayScreen_.reset();
+                return Event::Leave;  // (the game asks "Quit Replay?")
+            case ReplayScreen::Command::Restart:
+                restart(&lastRace_);
+                break;
+            case ReplayScreen::Command::ChangeView:
+                // TV shots -> near chase -> far chase -> TV shots.
+                if (tv_.active()) {
+                    tv_.stop();
+                    chase_.setView(game::ChaseCamera::View::Near);
+                } else if (chase_.view() == game::ChaseCamera::View::Near) {
+                    chase_.setView(game::ChaseCamera::View::Far);
+                } else {
+                    tv_.cut();
+                }
+                break;
+            case ReplayScreen::Command::NextCar: {
+                // The next car in the race's order, round to the first;
+                // the director starts again on it.
+                const int carCount = driver_->session().carCount();
+                const int current = followed_ >= 0 ? followed_ : driver_->session().playerIndex();
+                followed_ = (current + 1) % carCount;
+                tv_.cut();
+                break;
+            }
+            case ReplayScreen::Command::None:
+                break;
+        }
+        seconds = replayScreen_->raceSeconds(seconds);
+        if (sound_) sound_->setMuted(!replayScreen_->soundOn());
+        // At the recording's end it starts again (it loops).
+        if (driver_->time() >= lastRace_.seconds()) restart(&lastRace_);
+    }
+    if (!opening_ || !opening_->active()) driver_->update(*actions_, seconds);
+    const RaceScreen::Choice choice = replayScreen_ ? RaceScreen::Choice::None : screen_->menu(*uiActions_);
+    if (choice == RaceScreen::Choice::Continue) return Event::Leave;
+    if (choice == RaceScreen::Choice::Retry) restart(nullptr);
+    if (choice == RaceScreen::Choice::NextHeat) {
+        // The heat's points and times carry on; the next heat starts
+        // from the grid (restart_race: heat + 1).
+        const std::vector<int> points = screen_->heatPoints();
+        const std::vector<float> times = screen_->heatTimes();
+        sprintSeries_.points.resize(points.size(), 0);
+        sprintSeries_.times.resize(times.size(), 0.0f);
+        for (size_t i = 0; i < points.size(); ++i) {
+            sprintSeries_.points[i] += points[i];
+            sprintSeries_.times[i] += times[i];
+        }
+        ++sprintSeries_.heat;
+        restart(nullptr);
+    }
+    if (choice == RaceScreen::Choice::Replay) {
+        lastRace_ = !recording_.steps.empty() ? recording_ : config_.replay ? *config_.replay : recording_;
+        restart(&lastRace_);
+    }
+    driver_->setPlayerHorn(actions_->value("DRIVER_HORN") > 0.5f);
+    feedback(window_, driver_->player());
+    if (!config_.race && frameNumber_ % 30 == 0) {
+        const physics::Vehicle& car = driver_->player();
+        core::logInfo("speed " + std::to_string(int(std::fabs(car.forwardSpeed()) * 3.6f)) + " km/h, gear " +
+                      (car.gear() == 0   ? std::string("R")
+                       : car.gear() == 1 ? std::string("N")
+                                         : std::to_string(car.gear() - 1)) +
+                      ", " + std::to_string(int(car.rpm())) + " rpm");
+    }
+    // The reflection follows the car, as the game's REFLECTION option
+    // sets: at 3 every face each frame, at 1 or 2 the even faces one frame
+    // and the odd ones the next, at 0 not at all.
+    if (config_.reflection == 3) {
+        renderCarEnvironment(scene::kAllFaces);
+    } else if (config_.reflection > 0) {
+        renderCarEnvironment(frameNumber_ % 2 == 0 ? 0x15u : 0x2au);
+    }
+    if (chasing_) cameras(seconds, openingEnded);
+    return Event::None;
+}
+
+void TrackSession::cameras(float seconds, bool openingEnded) {
+    const int target = followed_ >= 0 ? followed_ : std::max(0, driver_->session().playerIndex());
+    const physics::Vehicle& car = *driver_->session().car(target).vehicle;
+    // The player's finish cuts to the near chase view (mode 0), then the
+    // TV shots (game::TvCamera; cameras.md, "TV shots (after the finish)").
+    const int me = driver_->session().playerIndex();
+    const bool finished = me >= 0 && driver_->session().car(me).finished;
+    const bool sprint = config_.race && config_.race->type == "Sprint";
+    if (finished && !finishCut_ && !replayScreen_) {  // (a replay's director runs on)
+        chase_.setView(game::ChaseCamera::View::Near);
+        if (!sprint) tv_.start();  // a sprint keeps the chase view (race-finish §2)
+    }
+    finishCut_ = finished;
+    if (actions_->active("CHANGE_CAMERA") && !openingEnded) {
+        // During the TV shots a press goes back to the near chase for good.
+        if (tv_.active() && tv_.mode() != 0) {
+            tv_.stop();
+            chase_.setView(game::ChaseCamera::View::Near);
+        } else {
+            tv_.stop();
+            chase_.nextView();
+        }
+    }
+    game::ChaseCamera::Inputs in;
+    in.pan = actions_->value("DRIVER_CAMERA_PAN");
+    in.rearView = actions_->value("REAR_VIEW") > 0.5f;
+    // What the zoom and shake react to: nitro, speed, the wheels' slip.
+    in.nitro = car.nitroOn();
+    in.forwardSpeed = car.forwardSpeed();
+    float spin = 0, slide = 0, lateral = 0;
+    for (const auto& w : driver_->session().car(target).effects.wheels()) {
+        spin = std::max(spin, std::fabs(w.spin));
+        slide = std::max(slide, std::fabs(w.slide));
+        lateral = std::max(lateral, std::fabs(w.lateral));
+    }
+    in.slip = spin + slide + lateral;
+    const core::Vec3 v = car.velocity();
+    chase_.update(driver_->placement(target), std::sqrt(core::dot(v, v)), seconds, in, collision_.get());
+    if (tv_.active() && me >= 0) {
+        const game::RaceSession& session = driver_->session();
+        game::TvCamera::Inputs t;
+        t.car = driver_->placement(target);
+        t.velocity = v;
+        t.forwardSpeed = car.forwardSpeed();
+        t.lineDistance = session.car(target).progress.lineDistance();
+        t.line = &session.line();
+        t.walls = collision_.get();
+        for (int i = 0; i < session.carCount(); ++i) {
+            const core::Mat4 p = session.car(i).vehicle->placement();
+            t.others.push_back({p.m[3], p.m[7], p.m[11]});
+            if (i != target && session.car(i).slipstreamOf == target) t.chased = true;
+        }
+        t.chaseLens = chase_.lensScale();
+        tv_.update(t, seconds);
+    }
+}
+
+void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool showHud) {
+    const float width = float(config_.screen.windowWidth), height = float(config_.screen.windowHeight);
+    track_->update(elapsed);
+
+    // The camera: the opening's, the chase camera (or the TV shots) or the caller's.
+    const bool tvShot = chasing_ && tv_.active() && tv_.mode() != 0 && !(replayScreen_ && replayScreen_->fastForward());
+    core::Mat4 view = tvShot ? tv_.viewMatrix() : chasing_ ? chase_.viewMatrix() : orbit.matrix;
+    core::Vec3 eye = tvShot ? tv_.position() : chasing_ ? chase_.position() : orbit.eye;
+    float lensScale = tvShot ? tv_.lensScale() : chasing_ ? chase_.lensScale() : 1.0f;  // the camera's zoom
+    const bool openingCamera = opening_ && opening_->camera(view, eye, lensScale);
+    gfx::FrameParams frame;
+    frame.debugView = config_.debugView;
+    frame.view = view;
+    frame.cameraPosition = eye;
+    frame.fovY = 45.0f * kPi / 180.0f;
+    if (chasing_ || openingCamera) {
+        const game::CameraLens lens = game::CameraLens::of(lensScale, width, height, config_.widescreen);
+        frame.fovX = lens.horizontal;
+        frame.fovY = lens.vertical;
+    }
+    // Clip planes follow the camera: a car is metres across, a track kilometres.
+    frame.zFar = std::max(2000000.0f, orbit.distance * 4.0f);  // the sky dome is ~10 km across
+    frame.zNear = std::max(1.0f, frame.zFar / 100000.0f);
+    frame.environmentMap = car_ ? environment_ : 0;
+    track_->animate(seconds);  // the blimp, planes, trains...
+    track_->setupFrame(frame);
+    if (weather_) weather_->update(seconds);
+    if (puddleMirror_ && track_->reflectionDistance() > 0.0f) {
+        TrackEffects::View streakView;
+        streakView.eye = eye;
+        streakView.matrix = view;
+        const bool mirrored = puddleMirror_->render(frame, width / height, *track_, collision_.get(),
+                                                    config_.reflection != 0, [&](gfx::Device&) {
+                                                        if (effects_) effects_->drawStreaks(streakView);
+                                                    });
+        frame.water.reflection = puddleMirror_->texture();
+        // A wet track without a race (no ground to mirror about): no puddles.
+        frame.water.wetness = !mirrored ? 0.0f : weather_ ? weather_->wetness() : 1.0f;
+    }
+    const bool sheltered = config_.weather.wet && zones_.inside(game::TrackZones::Kind::Tunnel, eye);
+    // The motion blur (the chase camera's amounts): the scene then goes
+    // to a texture, the window gets it blurred, the HUD over it.
+    if (motionBlur_) {
+        const bool blurring = chasing_ && !openingCamera;
+        frame.target.texture =
+            motionBlur_->begin(blurring ? chase_.blurEdge() : 0.0f, blurring ? chase_.blurCentre() : 0.0f, seconds);
+        frame.target.main = true;
+    }
+    if (!device_.beginFrame(frame)) return;
+    track_->draw(device_);
+    if (car_) car_->draw(device_);
+    if (driver_) driver_->drawOpponents(device_);
+    if (effects_) {
+        TrackEffects::View v;
+        v.eye = eye;
+        v.matrix = view;
+        v.fovX = frame.fovX > 0.0f ? frame.fovX : 2.0f * std::atan(std::tan(frame.fovY * 0.5f) * width / height);
+        v.width = width;
+        v.height = height;
+        v.sheltered = sheltered;
+        const float time = driver_ ? driver_->time() : elapsed;
+        effects_->draw(device_, v, seconds, time, weather_ ? weather_->rain() : 0.0f,
+                       weather_ ? weather_->wetness() : 0.0f);
+    }
+    if (drawCollision_) drawCollision_(device_);
+    bool drawing = true;
+    if (frame.target.texture) {
+        motionBlur_->blend();
+        device_.endFrame();
+        gfx::FrameParams toWindow = frame;
+        toWindow.target = {};
+        drawing = device_.beginFrame(toWindow);
+        if (drawing) motionBlur_->present();
+    }
+    if (sound_) sound_->update(eye, view, weather_.get(), sheltered);
+    if (!drawing) return;
+    // The HUD shows from the sweep on (the game hides it in the intro).
+    const bool inIntro = opening_ && opening_->inIntro();
+    if (replayScreen_) {
+        const float total = std::max(lastRace_.seconds(), game::RaceSession::kStep);
+        replayScreen_->draw(device_, width, height, elapsed, driver_->time() / total);
+    } else {
+        screen_->draw(device_, showHud, inIntro, elapsed);
+    }
+    if (inIntro && screen_->window()) opening_->drawCaption(device_, *screen_->window(), width, height);
+    device_.endFrame();
+}
+
+} // namespace play
