@@ -68,6 +68,11 @@ it opens again.
 A black fade (alpha 1 to 0 over 1 s) can be started, as the game does
 entering a race.
 
+The port's own notices (a missing file, a setting it cannot apply, an
+entry not ready yet) use the same in-game message box, never a dialog of
+the operating system: not every target has one. Only problems before a
+window exists are logged instead.
+
 ## Screens
 
 A **screen** is a window plus the code that drives it. Most windows need no
