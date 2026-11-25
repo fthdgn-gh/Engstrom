@@ -199,8 +199,11 @@ colour at alpha 200, so arcade races show the blue HUD (read from the
 running game; [car-defs.md](car-defs.md#hud-colours)). The port's
 default is that; the viewer's `--hud-colour N` picks a garage entry.
 
-Not drawn: `3d` elements (the race map), movies, tickers, menus, other
-transitions, per-corner vertex colours.
+Menus are drawn as the game draws them ([front-end.md](front-end.md#how-a-menu-is-drawn)),
+and a window's transitions when its owner plays them (`UiScreen::setLooks`).
+Corner colours shade boxes with or without a texture (left to right only).
+Not drawn yet: `3d` elements other than the race map, movies, tickers,
+sliders, colour charts, the vertical part of corner shading.
 
 ## The race map
 

@@ -111,6 +111,10 @@ void UiScreen::setVisible(const std::string& id, bool visible) {
     state(id).visible = visible;
 }
 
+void UiScreen::setMenuView(const std::string& id, MenuView view) {
+    menuViews_[core::toLower(id)] = std::move(view);
+}
+
 void UiScreen::setSelected(const std::string& id, int item) {
     state(id).selected = item;
 }
@@ -280,6 +284,7 @@ void UiScreen::quad(gfx::Device& device, const float c[4][2], gfx::TextureId tex
     call.shading = gfx::Shading::Unlit;
     call.blend = additive ? gfx::BlendMode::Additive : gfx::BlendMode::AlphaBlend;
     call.overlay = true;
+    std::copy(clip_, clip_ + 4, call.scissor);
     call.fog = false;
     call.uvOffset[0] = uv[0];
     call.uvOffset[1] = uv[1];
@@ -356,6 +361,234 @@ void UiScreen::text(gfx::Device& device, const assets::UiElement& e, const State
     const float lineHeight = float(f->data.lineHeight()) * scale;
     const float baseline = e.find("AlignedTop") ? top + lineHeight : top + height * 0.5f + lineHeight * 0.325f;
     glyphs(device, *f, scale, pen, baseline, cps, colour, fixedAdvance);
+}
+
+const UiScreen::Font* UiScreen::fontFor(const assets::UiProperty* fp, float scaleWidth, float& scale) {
+    scale = 1.0f;
+    if (!fp || fp->values.empty()) return nullptr;
+    // Native: the screen's font files at their size. Scaled: the files for
+    // the layout's width, stretched to it.
+    const bool native = textSize_ == TextSize::Native;
+    const Font* f =
+        font(fp->values[0], native ? fontWidth(width_, height_) : fontWidth(scaleWidth, scaleWidth * 0.75f));
+    if (f && !native) scale = scaleWidth / float(f->screenWidth);
+    return f;
+}
+
+float UiScreen::measure(const Font& f, float scale, const std::vector<uint32_t>& cps) const {
+    // The sum of the advances, '_' taking none (the game's measure).
+    float width = 0.0f;
+    for (uint32_t cp : cps) {
+        if (cp != '_') width += float(f.data.advance(cp));
+    }
+    return width * scale;
+}
+
+void UiScreen::drawMenu(gfx::Device& device, const assets::UiElement& e, State& s, float bx, float by, float bw,
+                        float bh, float alpha, float seconds) {
+    // docs/formats/front-end.md, "How a menu is drawn". bx, by, bw, bh: the
+    // element's box in pixels (with its transition's offset).
+    struct Item {
+        std::string caption;
+        std::string unselected, selected;  // textures ("" none)
+        bool additive = false;
+    };
+    std::vector<Item> items;
+    if (s.hasItems) {
+        for (const std::string& text : s.items) items.push_back({text, {}, {}, false});
+    } else {
+        for (const assets::UiProperty& p : e.properties) {
+            const std::string key = core::toLower(p.key);
+            const auto caption = [&](size_t at) {
+                const int line = at < p.values.size() ? std::atoi(p.values[at].c_str()) : -1;
+                return line >= 0 && size_t(line) < captions_.size() ? captions_[size_t(line)] : std::string();
+            };
+            if (key == "additem") items.push_back({caption(0), {}, {}, false});
+            if (key == "addtextureditem" && p.values.size() >= 2) {
+                bool additive = false;
+                for (size_t i = 6; i < p.values.size(); ++i)
+                    additive = additive || core::toUpper(p.values[i]) == "ADDITIVE";
+                // An empty name ("") draws nothing in that state.
+                const auto name = [](const std::string& v) { return v == "\"\"" ? std::string() : v; };
+                items.push_back({caption(2), name(p.values[0]), name(p.values[1]), additive});
+            }
+        }
+    }
+    const int count = int(items.size());
+    if (count == 0) return;
+
+    const auto view = menuViews_.find(core::toLower(e.id));
+    MenuView v;
+    if (view != menuViews_.end()) {
+        v = view->second;
+    } else {
+        // No owner steps this menu (the race's windows): the selection set
+        // by code, the position eased here, every row in.
+        v.selected = std::clamp(s.selected, 0, count - 1);
+        if (s.scroll < 0.0f) s.scroll = float(v.selected);
+        s.scroll += (float(v.selected) - s.scroll) * std::min(1.0f, frameTime_ * 10.0f);
+        v.position = s.scroll;
+    }
+    const int sel = std::clamp(v.selected, 0, count - 1);
+    const float pos = v.position;
+    const float d = float(sel) - pos;
+
+    const float W = width_, H = height_;
+    const auto num = [&](const char* key, float fallback) { return number(e.find(key), 0, fallback); };
+    const float ih = num("ItemHeight", 0.5f), hih = num("HighlightItemHeight", 0.0f);
+    const float uo = num("UnselectedOffset", 0.0f);
+    const int textXOffset = int(num("TextXOffset", 0.0f));
+    const assets::UiProperty* typeProp = e.find("MenuType");
+    const bool vertical =
+        !(typeProp && !typeProp->values.empty() && core::toLower(typeProp->values[0]) == "horizontal");
+    const bool centred = e.find("OptionCentered") != nullptr;
+    const assets::UiProperty* align = e.find("Align");
+    const std::string a = align && !align->values.empty() ? core::toLower(align->values[0]) : "centre";
+    const int alignMode = a == "left" ? 1 : a == "right" ? 2 : a == "centre" || a == "center" ? 0 : 1;
+
+    const assets::UiProperty* fontProp = e.find("Font");
+    const assets::UiProperty* highProp = e.find("HighFont");
+    float fontScale = 1.0f, highScale = 1.0f;
+    const Font* font = fontFor(fontProp, bw, fontScale);
+    const Font* high = fontFor(highProp, bw, highScale);
+    float fontColour[4] = {1, 1, 1, 0.4f}, highColour[4] = {1, 1, 1, 1};  // without a colour: 0x66ffffff / white
+    if (fontProp) colourOf(fontProp, 1, fontColour);
+    if (highProp) colourOf(highProp, 1, highColour);
+
+    // The widest caption: AddItem takes its width + 20 (in HighFont, else
+    // Font); a textured item its width, or IH x H when it has no caption.
+    float widest = 0.0f;
+    for (const Item& it : items) {
+        const Font* mf = high ? high : font;
+        const float ms = high ? highScale : fontScale;
+        const bool textured = !it.unselected.empty() || !it.selected.empty();
+        if (!it.caption.empty() && mf) {
+            const float wdt = measure(*mf, ms, codePoints(it.caption));
+            widest = std::max(widest, textured ? wdt : wdt + 20.0f);
+        } else if (textured) {
+            widest = ih * H;
+        }
+    }
+
+    // ClipMenu: a vertical menu to the box's height across the whole
+    // screen, a horizontal one to the box.
+    const bool clip = e.find("ClipMenu") != nullptr;
+    if (clip) {
+        clip_[0] = vertical ? 0.0f : bx / W;
+        clip_[1] = by / H;
+        clip_[2] = vertical ? 1.0f : bw / W;
+        clip_[3] = bh / H;
+    }
+    const float cx = bx + bw * 0.5f, cy = by + bh * 0.5f;
+    const float pitch = ih * H + 3.0f;
+    for (int i = 0; i < count; ++i) {
+        const Item& it = items[size_t(i)];
+        const bool selectedRow = i == sel;
+        const Font* f = selectedRow ? high : font;
+        const float fs = selectedRow ? highScale : fontScale;
+        const std::vector<uint32_t> cps = codePoints(it.caption);
+        const float capWidth = f && !it.caption.empty() ? measure(*f, fs, cps) : 0.0f;
+        float x = alignMode == 1   ? bx + 10.0f
+                  : alignMode == 2 ? bx + bw - 10.0f - capWidth - float(count * textXOffset)
+                                   : cx - capWidth * 0.5f;
+        float y = cy;
+        if (vertical && !centred) {
+            float top = by - float(v.top) * pitch;
+            if (v.scrolling) top -= (pos - float(sel)) * pitch;
+            y = top + float(i) * pitch + pitch * 0.5f;
+            const float r = v.revealed - float(i);
+            if (r < 1.0f) x -= (1.0f - r) * widest;
+        } else if (vertical) {
+            const float step = ih * H + 2.0f;
+            y = cy + (float(i) - pos) * step;
+            if (!selectedRow) {
+                x += uo;
+                y += (i < sel ? -1.0f : 1.0f) * (hih * H + 2.0f);
+            }
+        } else if (centred) {
+            const float step = widest != 0.0f && W * ih < widest ? widest * 1.2f : W * ih + 10.0f;
+            x += (float(i) - pos) * step;
+            if (!selectedRow) y += uo;
+        } else {
+            x = x - float(count) * 0.5f * W * ih + float(i) * (W * ih + 3.0f) + 0.5f * ih * W;
+        }
+
+        // A textured item: the box's width and a row high (vertical), or an
+        // item wide and the box's height (horizontal).
+        if (!it.unselected.empty() || !it.selected.empty()) {
+            float x0, x1, y0, y1;
+            if (vertical) {
+                x0 = bx, x1 = bx + bw;
+                y0 = y - ih * H * 0.5f, y1 = y + ih * H * 0.5f;
+            } else {
+                x0 = x - ih * W * 0.5f, x1 = x + ih * W * 0.5f;
+                y0 = by, y1 = by + bh;
+            }
+            const float qw = x1 - x0, qh = y1 - y0;
+            float colour[4] = {1, 1, 1, alpha};
+            std::string tex;
+            if (selectedRow) {
+                // Inset by 0.15 x the distance the position still has to go.
+                const float k = 0.15f * std::fabs(d);
+                x0 += k * qw, x1 -= k * qw, y0 += k * qh, y1 -= k * qh;
+                tex = !it.selected.empty() ? it.selected : it.unselected;
+            } else {
+                x0 += 0.15f * qw, x1 -= 0.15f * qw, y0 += 0.15f * qh, y1 -= 0.15f * qh;
+                const float shift = (1.0f - std::fabs(d)) * uo;
+                if (vertical) {
+                    x0 += shift, x1 += shift;
+                } else {
+                    y0 += shift, y1 += shift;
+                }
+                colour[3] = std::min(colour[3], 0.5f);
+                tex = it.unselected;
+            }
+            if (!tex.empty()) {
+                const float full[4] = {0, 0, 1, 1};
+                rect(device, x0, y0, x1 - x0, y1 - y0, texture(tex), full, colour, it.additive);
+            }
+        }
+
+        // The caption: its baseline 0.3 of a line below the row's centre,
+        // at whole pixels.
+        if (!f || cps.empty()) continue;
+        const bool enabled = size_t(i) >= v.disabled.size() || !v.disabled[size_t(i)];
+        float colour[4];
+        if (enabled) {
+            std::copy(selectedRow ? highColour : fontColour, (selectedRow ? highColour : fontColour) + 4, colour);
+            colour[3] = std::min(colour[3], alpha);
+            if (selectedRow) colour[3] = std::min(colour[3], v.captionAlpha);
+        } else {
+            colour[0] = 41.0f / 255.0f, colour[1] = 69.0f / 255.0f, colour[2] = 82.0f / 255.0f, colour[3] = alpha;
+        }
+        const float baseline = y + 0.3f * float(f->data.lineHeight()) * fs;
+        glyphs(device, *f, fs, std::trunc(x), std::trunc(baseline), cps, colour, 0.0f);
+    }
+    clip_[2] = 0.0f;  // the clip ends with the menu
+
+    // AutoArrows (horizontal menus): either side of the box centre, the
+    // spread easing toward the selected caption's half width.
+    if (!vertical && widest != 0.0f && e.find("AutoArrows")) {
+        const Font* af = high ? high : font;
+        const float as = high ? highScale : fontScale;
+        const float capWidth = af ? measure(*af, as, codePoints(items[size_t(sel)].caption)) : 0.0f;
+        const float target = capWidth > 0.0f ? (capWidth + 15.0f) * 0.5f + 25.0f : widest;
+        if (s.arrowSpread < 0.0f) s.arrowSpread = target;
+        s.arrowSpread += (target - s.arrowSpread) * std::min(1.0f, frameTime_ * 10.0f);
+        constexpr float kArrow = 24.0f;                         // pixels, at any resolution
+        const int cell = int(std::trunc(12.0f * seconds)) % 8;  // a 4 x 2 sheet, 12 cells a second
+        const float uv[4] = {float(cell % 4) * 0.25f, float(cell / 4) * 0.5f, float(cell % 4 + 1) * 0.25f,
+                             float(cell / 4 + 1) * 0.5f};
+        const float white[4] = {1, 1, 1, alpha};
+        if (sel != 0) {
+            rect(device, cx - s.arrowSpread, cy - kArrow * 0.5f, kArrow * 0.5f, kArrow, texture("ui_arrow_left"), uv,
+                 white, true);
+        }
+        if (sel < count - 1) {
+            rect(device, cx + s.arrowSpread - kArrow * 0.5f, cy - kArrow * 0.5f, kArrow * 0.5f, kArrow,
+                 texture("ui_arrow_right"), uv, white, true);
+        }
+    }
 }
 
 void UiScreen::glyphs(gfx::Device& device, const Font& f, float scale, float pen, float baseline,
@@ -455,7 +688,8 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
             uv[2] = s.uvs[1];
             uv[3] = s.uvs[3];
         }
-        const bool drawsBox = type == "box" || type == "text" || type == "meter" || type == "dial" || type == "button";
+        const bool drawsBox =
+            type == "box" || type == "text" || type == "meter" || type == "dial" || type == "button" || type == "menu";
         // VertexColour (its corners, A R G B) and UVScroll (the texture's
         // drift, its width a second): drawn in slices, the left and right
         // corners blended across, the scrolled texture split where it wraps
@@ -475,7 +709,8 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
             if (corner == "topright") std::copy(c, c + 4, right);
             cornered = true;
         }
-        if (drawsBox && (cornered || scroll) && !texName.empty()) {
+        const gfx::TextureId boxTexture = texName.empty() ? 0 : texture(texName);
+        if (drawsBox && (cornered || (scroll && boxTexture))) {
             constexpr int kSlices = 16;
             const float drift = scroll ? number(scroll, 0, 0.0f) * seconds : 0.0f;
             for (int k = 0; k < kSlices; ++k) {
@@ -490,12 +725,12 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
                 u1 -= base;
                 if (u1 <= 1.0f) {
                     const float suv[4] = {u0, uv[1], u1, uv[3]};
-                    rect(device, x + w * t0, y, w * (t1 - t0), h, texture(texName), suv, c, additive);
+                    rect(device, x + w * t0, y, w * (t1 - t0), h, boxTexture, boxTexture ? suv : full, c, additive);
                 } else {
                     const float split = t0 + (t1 - t0) * (1.0f - u0) / (u1 - u0);
                     const float a[4] = {u0, uv[1], 1.0f, uv[3]}, b[4] = {0.0f, uv[1], u1 - 1.0f, uv[3]};
-                    rect(device, x + w * t0, y, w * (split - t0), h, texture(texName), a, c, additive);
-                    rect(device, x + w * split, y, w * (t1 - split), h, texture(texName), b, c, additive);
+                    rect(device, x + w * t0, y, w * (split - t0), h, boxTexture, a, c, additive);
+                    rect(device, x + w * split, y, w * (t1 - split), h, boxTexture, b, c, additive);
                 }
             }
         } else if (drawsBox && colour[3] > 0.0f) {
@@ -516,94 +751,7 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
             }
             text(device, e, s, sp, y, h, str, alpha);
         } else if (type == "menu") {
-            // A menu (its AddItem captions), the selected item in HighFont.
-            // Horizontal: with OptionCentered the selected one sits mid-box
-            // and the others step ItemHeight (a fraction of the screen's
-            // width, GUESS: hud_race_results' 0.25 across its full-width box
-            // and hud_challenge_results' 0.3 across a 0.35 box both fit it)
-            // either side; ClipMenu drops the items outside the box (by
-            // their centre; the game clips GUESS).
-            // Vertical: the items down the box, an equal share of its height
-            // each (GUESS: the game's row height is not decoded).
-            // AddTexturedItem <texture> <highlighted> ...: an icon, square,
-            // as high as the box, its highlighted texture when selected; a
-            // row of them without OptionCentered sits mid-box with Align
-            // Centre (GUESS on the icon's size).
-            struct Item {
-                int caption = -1;  // the captions' line; -1 a textured item
-                std::string texture, highlighted;
-                std::string text;  // set by code (setMenuItems)
-            };
-            std::vector<Item> items;
-            for (const std::string& text : s.items) items.push_back({-1, {}, {}, text});
-            for (const assets::UiProperty& p : e.properties) {
-                if (s.hasItems) break;
-                const std::string key = core::toLower(p.key);
-                if (key == "additem" && !p.values.empty())
-                    items.push_back({std::atoi(p.values[0].c_str()), {}, {}, {}});
-                if (key == "addtextureditem" && p.values.size() >= 2)
-                    items.push_back({-1, p.values[0], p.values[1], {}});
-            }
-            const assets::UiProperty* typeProp = e.find("MenuType");
-            const bool horizontal =
-                typeProp && !typeProp->values.empty() && core::toLower(typeProp->values[0]) == "horizontal";
-            if (items.empty()) continue;
-            const int selected = std::clamp(s.selected, 0, int(items.size()) - 1);
-            // The row eases to the selection (pos += (selected -
-            // pos) x frame time x 10): a slide of about a third of a second.
-            State& moving = state(e.id);
-            if (moving.scroll < 0.0f) moving.scroll = float(selected);
-            moving.scroll += (float(selected) - moving.scroll) * std::min(1.0f, frameTime_ * 10.0f);
-            const float step = number(e.find("ItemHeight"), 0, 0.25f) * sp.scale;
-            const bool clip = e.find("ClipMenu") != nullptr;
-            // Vertical rows: ItemHeight of the screen's height, else the box shared out.
-            const assets::UiProperty* itemHeight = e.find("ItemHeight");
-            const float row = itemHeight ? number(itemHeight, 0, 0.0f) * height_ : h / float(items.size());
-            const bool centred = e.find("OptionCentered") != nullptr;
-            const assets::UiProperty* align = e.find("Align");
-            const float lead =
-                !centred && align && !align->values.empty() && core::toLower(align->values[0]) == "centre"
-                    ? std::max(0.0f, (sp.width - step * float(items.size())) * 0.5f)
-                    : 0.0f;
-            assets::UiElement item = e;
-            for (size_t k = 0; k < items.size(); ++k) {
-                const int line = items[k].caption;
-                const std::string caption = !items[k].text.empty()                         ? items[k].text
-                                            : line >= 0 && size_t(line) < captions_.size() ? captions_[size_t(line)]
-                                                                                           : "";
-                Span itemSpan = sp;
-                float itemY = y, itemH = h;
-                if (horizontal) {
-                    const float centre = centred ? sp.x + sp.width * 0.5f + (float(k) - moving.scroll) * step
-                                                 : sp.x + lead + (float(k) + 0.5f) * step;
-                    if (clip && (centre < sp.x || centre > sp.x + sp.width)) continue;
-                    itemSpan.x = centre - step * 0.5f;
-                    itemSpan.width = step;
-                } else {
-                    itemY = y + row * float(k);
-                    itemH = row;
-                }
-                if (!items[k].texture.empty()) {
-                    const float size = std::min(itemSpan.width, itemH);
-                    const float white[4] = {1, 1, 1, alpha};
-                    const std::string& name = int(k) == selected ? items[k].highlighted : items[k].texture;
-                    rect(device, itemSpan.x + (itemSpan.width - size) * 0.5f, itemY + (itemH - size) * 0.5f, size, size,
-                         texture(name), full, white, false);
-                    continue;
-                }
-                if (int(k) == selected) {
-                    // The highlighted item in the HighFont.
-                    for (assets::UiProperty& p : item.properties) {
-                        if (core::toLower(p.key) == "font") {
-                            if (const assets::UiProperty* high = e.find("HighFont")) p.values = high->values;
-                        }
-                    }
-                } else {
-                    item.properties = e.properties;
-                }
-                text(device, item, s, itemSpan, itemY, itemH, caption, alpha);
-                item.properties = e.properties;
-            }
+            drawMenu(device, e, s, x, y, w, h, alpha, seconds);
         } else if (type == "meter") {
             // The fill: MeterTexture over the value's share of the width
             // (HORIZONTAL) or height (from the bottom), shaded from the

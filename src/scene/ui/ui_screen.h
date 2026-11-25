@@ -115,6 +115,22 @@ public:
     };
     void setLooks(std::vector<ElementLook> looks) { looks_ = std::move(looks); }
 
+    // A menu's state from its owner (frontend::Menu): the selected item, the
+    // eased position, how far the rows have slid in, the top row and
+    // whether the list is scrolling, the selected caption's alpha, and the
+    // disabled items. Without one the menu shows the selection set by
+    // setSelected(), eased here, every row in.
+    struct MenuView {
+        int selected = 0;
+        float position = 0;
+        float revealed = 1e9f;
+        int top = 0;
+        bool scrolling = false;
+        float captionAlpha = 1;
+        std::vector<bool> disabled;
+    };
+    void setMenuView(const std::string& id, MenuView view);
+
     // Draws the window over the frame, `seconds` after it opened (for its
     // fade-ins), on a screen of `width` x `height` pixels.
     void draw(gfx::Device& device, float width, float height, float seconds);
@@ -136,9 +152,10 @@ private:
         float alpha = 1.0f;
         float rect[4] = {};
         bool hasUVs = false;
-        float uvs[4] = {};  // u0, u1, v0, v1
-        int selected = 0;   // a menu's highlighted item
-        float scroll = -1;  // where a menu's row sits (eases to `selected`; -1 until first drawn)
+        float uvs[4] = {};       // u0, u1, v0, v1
+        int selected = 0;        // a menu's highlighted item
+        float scroll = -1;       // where a menu's row sits (eases to `selected`; -1 until first drawn)
+        float arrowSpread = -1;  // AutoArrows' distance from the centre (-1 until first drawn)
         bool hasItems = false;
         std::vector<std::string> items;  // a menu's items set by code (setMenuItems)
     };
@@ -163,6 +180,10 @@ private:
               const float colour[4], bool additive) const;
     void rect(gfx::Device& device, float x, float y, float w, float h, gfx::TextureId texture, const float uv[4],
               const float colour[4], bool additive) const;
+    const Font* fontFor(const assets::UiProperty* fontProp, float scaleWidth, float& scale);
+    float measure(const Font& f, float scale, const std::vector<uint32_t>& cps) const;
+    void drawMenu(gfx::Device& device, const assets::UiElement& e, State& s, float x, float y, float w, float h,
+                  float alpha, float seconds);
     void text(gfx::Device& device, const assets::UiElement& e, const State& state, const Span& span, float top,
               float height, const std::string& s, float alpha);
     // Draws `cps` from `pen` on `baseline` (pixels); `fixedAdvance` > 0: that
@@ -174,10 +195,12 @@ private:
     core::GameFiles files_;
     assets::UiWindow window_;
     std::vector<std::string> captions_;
-    std::map<std::string, State> states_;       // by lower-case id
-    std::vector<ElementLook> looks_;            // by element index; empty: the window's own fade-ins
-    std::map<std::string, View> views_;         // by lower-case id
-    std::map<std::string, float> fixedWidths_;  // by lower-case font name: units at 640 wide
+    std::map<std::string, State> states_;        // by lower-case id
+    std::vector<ElementLook> looks_;             // by element index; empty: the window's own fade-ins
+    std::map<std::string, MenuView> menuViews_;  // by lower-case id
+    float clip_[4] = {0, 0, 0, 0};               // the scissor of the menu being drawn (fractions; width 0: none)
+    std::map<std::string, View> views_;          // by lower-case id
+    std::map<std::string, float> fixedWidths_;   // by lower-case font name: units at 640 wide
     std::map<std::string, gfx::TextureId> textures_;
     // Each texture's own filtering, from its .ddt (ui_hud_pan is point
     // sampled: crisp borders); others (fonts) linear.
