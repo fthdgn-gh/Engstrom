@@ -42,11 +42,11 @@ the feature they belong to.
 | Tracks: worlds, layers, routes, collision, shadow maps, atmosphere | partial | partial | [formats/track.md](formats/track.md); the moving objects on splines (`scene::SplineMover`) with their lights and sounds, the spinning and nodding nodes (rotors, oil pumps, clouds), tunnels, the knock-over props' collision meshes read; the props' physics open |
 | Car definitions, parts, paints (`cardefs.txt`) | partial | partial | [formats/car-defs.md](formats/car-defs.md); upgrade catalogues open |
 | Car handling (`dynamic_*.txt`) | done | done | [formats/car-dynamics.md](formats/car-dynamics.md) |
-| UI windows (`.ui`), captions and fonts (`.d8f`) | done | partial | [formats/ui-windows.md](formats/ui-windows.md); drawn (boxes, text, dials, meters, 3D views), stretched or anchored; menus, tickers, movies not yet |
+| UI windows (`.ui`), captions and fonts (`.d8f`) | done | partial | [formats/ui-windows.md](formats/ui-windows.md); drawn (boxes, text with Multiline, dials, meters, menus, movies, the race map), stretched or anchored, with their transitions; tickers, sliders, other 3D views not yet |
 | Text in 8 languages (1.1 adds Czech, Polish, Russian) | partial | — | |
 | Cameras (`.cam`) | done | done | Track intros: all 107 read; [formats/cameras.md](formats/cameras.md) |
 | Audio banks | done | done | [formats/audio-banks.md](formats/audio-banks.md); sampled banks read and playable (`soundcheck`), streamed (WMA) not decoded |
-| Movies (Bink 1) | external | — | FFmpeg |
+| Movies (Bink 1) | done | partial | [formats/movies.md](formats/movies.md); played through a small static FFmpeg (Bink, and WebM / Ogg for mods); their sound not yet |
 | Attract-mode replays, small loose files | — | — | [formats/README.md](formats/README.md) |
 
 ## Rendering
@@ -97,7 +97,7 @@ the feature they belong to.
 
 | Feature | Decoded | Ported | Notes |
 |---|---|---|---|
-| Arcade | partial | partial | All 75 races parse and run; unlocks and `ArcadeUnlock.sav` open |
+| Arcade | partial | partial | All 75 races parse and run; the game app's series and race lists, loading screen, races and progress for the session ([formats/game-modes.md](formats/game-modes.md#series-and-progress)); the challenges' pass, the turntable car, the route map, saving open |
 | Career ("CMS"): crews, calendar, phone, grid walk, bets, crew members | partial | — | Data files listed in [formats/game-modes.md](formats/game-modes.md) |
 | Quick race | — | — | |
 | Cruise | — | — | |
@@ -130,7 +130,7 @@ the feature they belong to.
 | World sounds, 3D positioning | — | partial | DirectSound + EAX in the game; the port's software mixer (`audio::Mixer`) and SDL3 output |
 | Music (streamed WMA) | partial | — | Seeking via DirectShow decoded |
 | Speech (crew, announcer) | partial | — | Banks read |
-| Movies | — | — | |
+| Movies | done | partial | The boot's logos and intro, the menus' backgrounds; their sound not yet |
 
 ## Platforms
 

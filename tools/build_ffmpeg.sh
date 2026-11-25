@@ -18,6 +18,7 @@
 set -e
 
 VERSION=7.1.1
+SHA256=733984395e0dbbe5c046abda2dc49a5544e7e0e1e2366bba849222ae9e3a03b1
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 PREFIX=${1:-$ROOT/build/ffmpeg}
 WORK=$ROOT/build/_deps/ffmpeg
@@ -26,6 +27,7 @@ SRC=$WORK/ffmpeg-$VERSION
 mkdir -p "$WORK"
 if [ ! -d "$SRC" ]; then
     curl -fL -o "$WORK/ffmpeg-$VERSION.tar.xz" "https://ffmpeg.org/releases/ffmpeg-$VERSION.tar.xz"
+    echo "$SHA256  $WORK/ffmpeg-$VERSION.tar.xz" | sha256sum -c - || { rm -f "$WORK/ffmpeg-$VERSION.tar.xz"; exit 1; }
     tar -C "$WORK" -xJf "$WORK/ffmpeg-$VERSION.tar.xz"
 fi
 

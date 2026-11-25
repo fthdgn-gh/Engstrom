@@ -63,11 +63,15 @@ locked or not and completed or not.
   ("ARCADE COMPLETE!"). The Extreme Nitrous series opens from career, not
   here. After a race that brought such news the arcade results window shows
   it (`arcade_results`); otherwise the race list comes back.
-- **Won**: a circuit or point-to-point finished first; a sprint first in
-  the standings after its last heat; Show Off a score above the target (both
-  as whole numbers, strictly). The challenges (timed lap, perfect lap,
-  speed) have no rule of their own: what ticks them is not known (to check
-  in the game: is a challenge race ticked after CHALLENGE COMPLETED?).
+- **Won**, judged as the player finishes (each live run; a later retry or
+  replay does not take it back): a circuit or point-to-point finished
+  first; a sprint first in the standings after its last heat; Show Off a
+  score strictly above the target (Open: the decodes disagree on how the
+  score is rounded first, truncated or rounded; the port truncates). The
+  challenges (timed lap, perfect lap, speed) have no rule in the arcade's
+  own check; what ticks them is being decoded (the game can be completed,
+  and series 4 needs its challenges: until then they cannot be ticked in the
+  port).
 
 The route lines of the race list come from the route table the lap records
 use ([race-hud.md](race-hud.md#lap-records)): 12 routes per district in a
