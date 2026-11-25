@@ -28,6 +28,11 @@ public:
     // The window closes: its selections kept in `remember`.
     void closing(Navigator& remember, const std::string& window) const;
 
+    // A list of bars that follows a text list (the main menu's BACKMENU
+    // after its MENU): after every step its selection and position are the
+    // leader's, without easing.
+    void follow(const std::string& follower, const std::string& leader);
+
     // One step for every menu; the moves and swooshes added up.
     Menu::Step step(UiCode code, float seconds);
     void finishSlideIn();
@@ -36,7 +41,8 @@ public:
 private:
     std::vector<std::string> ids_;  // as written
     std::vector<Menu> menus_;
-    std::vector<int> first_;  // SelectItem, 0 when not given
+    std::vector<int> first_;                                    // SelectItem, 0 when not given
+    std::vector<std::pair<std::string, std::string>> follows_;  // follower, leader
 };
 
 } // namespace frontend

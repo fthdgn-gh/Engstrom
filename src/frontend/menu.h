@@ -14,10 +14,10 @@
 namespace frontend {
 
 struct MenuItem {
-    std::string caption;
-    float value = 0;     // a number the window's logic finds the item by
-    std::string action;  // the word the window's logic acts on
-    int help = -1;       // the help text's caption line, -1 none
+    std::string caption;  // the caption line as written ("-1" or empty: none)
+    float value = 0;      // a number the window's logic finds the item by
+    std::string action;   // the word the window's logic acts on
+    int help = -1;        // the help text's caption line, -1 none
     bool enabled = true;
 };
 
@@ -38,15 +38,18 @@ public:
 
     // The window opened: the rows slide in again from the first.
     void restartSlideIn();
-    // How many rows a vertical list shows (its top row follows the
-    // selection); 0: all.
+    // How many rows below its top row a vertical list keeps in view (the
+    // drawing knows: max(1, trunc(box height / row pitch - 1))); 0: no
+    // scrolling.
     void setVisibleRows(int rows) { visibleRows_ = rows; }
     int topRow() const { return top_; }
+    // The list is scrolling: its rows move with the eased position.
+    bool scrolling() const { return scrolling_; }
 
     // What a step did, for the window to act on.
     struct Step {
         bool moved = false;  // the selection changed: play SELECT, refresh the help text
-        int swooshes = 0;    // rows that started sliding in: one SWOOSH each
+        int swooshes = 0;    // captioned rows that came in: one SWOOSH each
     };
     // One step of `seconds` with this step's input code (directions move
     // the selection; select and back are the window's).
@@ -55,11 +58,16 @@ public:
     void finishSlideIn();
 
     float position() const { return position_; }  // the eased highlight row
+    // Selects `index` and puts the position on it: a list of bars that
+    // follows its text list (the window sets it after every step).
+    void follow(int index) { select(index); }
     // How far row `i` still is from its place, in widths of the widest
     // item (0 in place; 1 or more not in yet).
     float rowShift(int i) const;
     bool slidingIn() const { return revealed_ < float(items_.size()); }
-    float pulse() const { return pulse_; }
+    // The selected caption's alpha: it dims to a quarter and back about
+    // every two thirds of a second.
+    float captionAlpha() const;
 
 private:
     bool vertical_;
@@ -67,9 +75,11 @@ private:
     int selected_ = 0;
     float position_ = 0;
     float revealed_ = 0;
-    float pulse_ = 1;
+    int swooshed_ = 1;  // the next row number (from 1) to swoosh at
+    float dip_ = 1;     // the caption's dim, 1 down to -1 at 3 a second
     int visibleRows_ = 0, top_ = 0;
-    void keepInView();
+    bool scrolling_ = false;
+    void scrollTo(int selected);
 };
 
 } // namespace frontend

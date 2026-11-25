@@ -169,8 +169,57 @@ void testMenu() {
     v.setItems(items(10));
     v.setVisibleRows(4);
     v.select(0);
-    for (int i = 0; i < 6; ++i) v.step(UiCode::Down, kStep);
-    check(v.selected() == 6 && v.topRow() == 3, "a long list scrolls to keep the selection in view");
+    for (int i = 0; i < 4; ++i) v.step(UiCode::Down, kStep);
+    check(v.topRow() == 0 && !v.scrolling(), "four rows below the top stay in view");
+    v.step(UiCode::Down, kStep);
+    check(v.selected() == 5 && v.topRow() == 1 && v.scrolling(), "the next one scrolls: top = selection - rows");
+    v.step(UiCode::Up, kStep);
+    check(v.topRow() == 1 && !v.scrolling(), "moving back inside the view does not scroll");
+    for (int i = 0; i < 4; ++i) v.step(UiCode::Up, kStep);
+    check(v.selected() == 0 && v.topRow() == 0 && v.scrolling(), "above the top: top = selection");
+
+    // Bars without captions never swoosh; the first swoosh comes when a
+    // whole row is in.
+    Menu bars;
+    std::vector<MenuItem> b(3);
+    for (MenuItem& it : b) it.caption = "-1";
+    bars.setItems(b);
+    bars.restartSlideIn();
+    int barSwooshes = 0;
+    for (int i = 0; i < 60; ++i) barSwooshes += bars.step(UiCode::None, kStep).swooshes;
+    check(barSwooshes == 0, "a list of bars never swooshes");
+    Menu first;
+    first.setItems(items(3));
+    first.restartSlideIn();
+    int firstAt = -1;
+    for (int i = 0; i < 60 && firstAt < 0; ++i) {
+        if (first.step(UiCode::None, kStep).swooshes > 0) firstAt = i;
+    }
+    check(firstAt >= 6 && firstAt <= 8, "the first swoosh after one row (1/8 s)");
+
+    // The selected caption dims to a quarter and back every 2/3 s or so.
+    Menu dim;
+    dim.setItems(items(2));
+    float lowest = 1.0f;
+    int lowAt = -1, backAt = -1;
+    for (int i = 0; i < 120; ++i) {
+        dim.step(UiCode::None, kStep);
+        if (dim.captionAlpha() < lowest - 1e-6f) {
+            lowest = dim.captionAlpha();
+            lowAt = i;
+        }
+        if (lowAt >= 0 && backAt < 0 && near(dim.captionAlpha(), 1.0f) && i > lowAt) backAt = i;
+    }
+    check(near(lowest, 0.25f, 0.05f), "the caption dims to a quarter");
+    check(lowAt >= 18 && lowAt <= 22 && backAt > lowAt, "at the cycle's middle, then back to full");
+
+    Menu leader, follower;
+    leader.setItems(items(4));
+    follower.setItems(items(4));
+    leader.select(0);
+    leader.step(UiCode::Down, kStep);
+    follower.follow(leader.selected());
+    check(follower.selected() == 1 && near(follower.position(), 1.0f), "a follower jumps to its leader's row");
 }
 
 void testNavigator() {

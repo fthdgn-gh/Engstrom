@@ -69,12 +69,21 @@ void WindowMenus::closing(Navigator& remember, const std::string& window) const 
     for (size_t i = 0; i < menus_.size(); ++i) remember.remember(window, ids_[i], menus_[i].selected());
 }
 
+void WindowMenus::follow(const std::string& follower, const std::string& leader) {
+    follows_.emplace_back(follower, leader);
+}
+
 Menu::Step WindowMenus::step(UiCode code, float seconds) {
     Menu::Step total;
     for (Menu& m : menus_) {
         const Menu::Step s = m.step(code, seconds);
         total.moved = total.moved || s.moved;
         total.swooshes += s.swooshes;
+    }
+    for (const auto& [follower, leader] : follows_) {
+        Menu* f = find(follower);
+        const Menu* l = find(leader);
+        if (f && l) f->follow(l->selected());
     }
     return total;
 }

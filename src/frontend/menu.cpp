@@ -11,7 +11,12 @@ namespace {
 
 constexpr float kEase = 10.0f;          // the highlight's easing rate, per second
 constexpr float kRowsPerSecond = 8.0f;  // the slide-in
-constexpr float kPulseFrom = 0.2f;      // the pulse restarts at 1 below this
+constexpr float kDipRate = 3.0f;        // the selected caption's dim, per second
+constexpr float kMaxStep = 0.1f;        // the frame time the game caps its timers at
+
+bool hasCaption(const MenuItem& item) {
+    return !item.caption.empty() && item.caption != "-1";
+}
 
 } // namespace
 
@@ -25,9 +30,11 @@ void Menu::setEnabled(int index, bool enabled) {
 }
 
 void Menu::select(int index) {
-    selected_ = items_.empty() ? 0 : std::clamp(index, 0, int(items_.size()) - 1);
+    // Out of range: the first item, as the game does.
+    selected_ = index >= 0 && index < int(items_.size()) ? index : 0;
     position_ = float(selected_);
-    keepInView();
+    scrollTo(selected_);
+    scrolling_ = false;
 }
 
 const MenuItem* Menu::selectedItem() const {
@@ -44,19 +51,32 @@ int Menu::find(const std::string& action) const {
 
 void Menu::restartSlideIn() {
     revealed_ = 0.0f;
+    swooshed_ = 1;
 }
 
 void Menu::finishSlideIn() {
     revealed_ = float(items_.size());
 }
 
-void Menu::keepInView() {
+void Menu::scrollTo(int selected) {
+    // Moving past the rows in view scrolls: below them the top row becomes
+    // the selection less the rows kept, above them the selection.
+    scrolling_ = false;
     if (visibleRows_ <= 0) {
         top_ = 0;
         return;
     }
-    if (selected_ < top_) top_ = selected_;
-    if (selected_ >= top_ + visibleRows_) top_ = selected_ - visibleRows_ + 1;
+    if (selected > top_ + visibleRows_) {
+        top_ = selected - visibleRows_;
+        scrolling_ = true;
+    } else if (selected < top_) {
+        top_ = selected;
+        scrolling_ = true;
+    }
+}
+
+float Menu::captionAlpha() const {
+    return std::clamp(std::fabs(dip_) + 0.25f, 0.25f, 1.0f);
 }
 
 Menu::Step Menu::step(UiCode code, float seconds) {
@@ -80,21 +100,21 @@ Menu::Step Menu::step(UiCode code, float seconds) {
     if (next != selected_) {
         selected_ = next;
         out.moved = true;
-        pulse_ = 1.0f;
-        keepInView();
+        scrollTo(selected_);
     }
+    const float dt = std::clamp(seconds, 0.0f, kMaxStep);
     // The highlight eases toward the selection.
-    position_ += (float(selected_) - position_) * std::min(1.0f, seconds * kEase);
-    // The rows come in one after another; one swoosh as each starts.
-    if (revealed_ < float(count)) {
-        const float before = revealed_;
-        revealed_ = std::min(float(count), revealed_ + seconds * kRowsPerSecond);
-        // Row i has started once revealed_ is past i.
-        out.swooshes = int(std::ceil(revealed_)) - int(std::ceil(before));
+    position_ += (float(selected_) - position_) * dt * kEase;
+    // The rows come in one after another; a swoosh as each captioned row
+    // is in (the first when one whole row is).
+    revealed_ = std::min(float(count), revealed_ + dt * kRowsPerSecond);
+    while (swooshed_ <= count && revealed_ >= float(swooshed_)) {
+        if (hasCaption(items_[size_t(swooshed_ - 1)])) ++out.swooshes;
+        ++swooshed_;
     }
-    // The pulse of textured items.
-    pulse_ -= seconds;
-    if (pulse_ < kPulseFrom) pulse_ = 1.0f;
+    // The selected caption's dim: down at 3 a second, back to 1 past -1.
+    dip_ -= dt * kDipRate;
+    if (dip_ < -1.0f) dip_ = 1.0f;
     return out;
 }
 

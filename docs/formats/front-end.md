@@ -102,22 +102,66 @@ action word the window's code acts on, and the caption line of a help text
   selected item's action word when select (or back) comes, and plays
   `CLICK`.
 - **A move** plays `SELECT` and refreshes the help text.
-- **The highlight** eases toward the selected row: `pos += (selected - pos)
-  x dt x 10` each frame; a long list scrolls with it. The main menu's
-  orange bar slides from row to row.
-- **Slide-in**: when the window opens, rows appear one after another, 8 a
-  second, each sliding in from the left of the menu by the width of the
-  widest item, with one `SWOOSH` per row.
-- **Pulse**: textured items' alpha pulses on a 0.8 s cycle.
-- Layout: a vertical menu's row pitch is `ItemHeight` x the screen height
-  + 3 pixels; a horizontal `OptionCentered` menu keeps the selected item in
-  the middle and steps by the larger of `ItemHeight` x the screen width + 10
-  pixels and 1.2 x the widest item; `HighlightItemHeight` opens a gap round
-  the selected row of a centred vertical menu; `UnselectedOffset` shifts the
-  other rows; `ClipMenu` clips (vertical menus only at top and bottom, so
-  rows can slide in from the left); `AutoArrows` puts arrows either side of
-  a horizontal menu's item, hiding the one at an end; `SelectItem n` is the
-  first selection.
+- **Every menu of the top window** takes the input, each moving its own
+  selection. Windows that pair a text list (`MENU`) with a list of bars
+  (`BACKMENU`: the main menu, the options menu, the profile manager, the
+  race-type choice and a few more) set the bars' selection to the list's
+  after every step, without easing: **the main menu's orange bar jumps**
+  from row to row (the video shows it on one row in one frame and on the
+  next in the following one).
+- **The highlight position** eases toward the selection, `pos += (selected
+  - pos) x dt x 10`; it shrinks a textured item while it catches up (below)
+  and scrolls a long list.
+- **Slide-in**: each time the window opens, `reveal` grows by 8 x dt up to
+  the item count; row i is drawn `(1 - (reveal - i)) x widest` to the left
+  while `reveal - i < 1`. One `SWOOSH` per row, the first when `reveal`
+  reaches 1, only for rows with a caption (lists of bars never swoosh).
+- **The selected caption dims**: its alpha is `clamp(|c| + 0.25, 0.25, 1)`
+  with `c` going from 1 down at 3 a second and set back to 1 when it passes
+  -1 (each frame, frame time capped at 0.1 s): a dip to 25 % and back about
+  every two thirds of a second. Changing the selection does not restart it.
+
+### How a menu is drawn
+
+W and H are the screen's size in pixels; the element's box is ex, ey, ew,
+eh (fractions of the screen); IH is `ItemHeight`.
+
+- **x**, by `Align` (the default is centred): left `ex W + 10`; right
+  `(ex + ew) W - 10 - width - count x TextXOffset`; centred on the box.
+- **Vertical, not centred**: row pitch `p = IH H + 3`; row i's centre is
+  `ey H - top p + (i + 0.5) p` (top = the first row shown). A list keeps
+  `max(1, trunc(eh H / p - 1))` rows below its top row: moving past them
+  scrolls, and while it scrolls the rows move with the eased position.
+- **Vertical, `OptionCentered`**: step `IH H + 2`, row at the box centre
+  `+ (i - pos) step`; the other rows shift by `UnselectedOffset` in x and by
+  `HighlightItemHeight H + 2` away from the selected row.
+- **Horizontal, `OptionCentered`**: step `IH W + 10` (or 1.2 x the widest
+  caption when that is wider than `IH W`), item at the box centre `+ (i -
+  pos) step`; the other items shift down by `UnselectedOffset`.
+- **Horizontal, not centred**: items `IH W + 3` apart, the row centred.
+- **Text**: the row's centre plus 0.3 of the font's line height is the
+  baseline; positions are truncated to whole pixels. The selected row uses
+  `HighFont` and its colour (a menu without one draws no caption on its
+  selected row), the others `Font`; disabled rows RGB(41, 69, 82). The
+  widest caption (for the slide-in) is its width + 20 pixels.
+- **Textured items** (`AddTexturedItem unselected selected ...`): an empty
+  name draws nothing in that state. The quad is the box's width and IH H
+  high round the row's centre (vertical), or IH W wide and the box's height
+  (horizontal). The selected item is drawn at its own row, inset on each
+  side by 0.15 x |selected - pos| of its size (full size once the position
+  has arrived); the others are inset 15 %, shifted by `(1 - |selected - pos|)
+  x UnselectedOffset`, at most half alpha. `ADDITIVE` is per item. In Czech,
+  Polish and Russian a `ui_pan5_` bar is drawn 4 pixels higher (not in the
+  profile manager).
+- **ClipMenu** clips a vertical menu to the box's height (the whole width,
+  so rows can slide in from the left) and a horizontal one to the box.
+- **AutoArrows** (horizontal menus): `ui_arrow_left` and `ui_arrow_right`,
+  12 x 24 pixels, additive, animated from a 4 x 2 sheet at 12 frames a
+  second, either side of the box centre at a spread easing toward (the
+  selected caption's width + 15) / 2 + 25; no left arrow on the first item,
+  no right arrow on the last.
+- **HelpText** puts a ticker at its own rectangle (screen fractions) showing
+  the selected item's help line; the options menu's sits below the screen.
 
 **Buttons** (`Button` elements) move focus by the names in their
 `UpButton`/`DownButton`/`LeftButton`/`RightButton` (wrap only if the data
