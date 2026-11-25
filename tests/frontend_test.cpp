@@ -13,6 +13,8 @@
 
 #include <cmath>
 #include <cstdio>
+#include <fstream>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -243,6 +245,8 @@ void testFlow() {
     check(w && w->get("kind") == "Timed" && near(w->number("time", 0), 3.0f) && w->get("next") == "legals",
           "a window's settings");
     check(!f.route("menu", "nothing"), "an unlisted action has no route");
+    f.add("message soon choices ok text \"Not # here yet\"  # a comment\n", "quotes");
+    check(f.message("soon") && f.message("soon")->get("text") == "Not # here yet", "a quoted value, # inside it");
     bool threw = false;
     try {
         f.add("menu instant flyaway somewhere\n", "bad");
@@ -325,6 +329,28 @@ void testWindowMenus() {
           "every menu of the window takes the input");
 }
 
+void testConfigFlow() {
+    // The port's own flow file parses, and the main menu's entries all lead somewhere.
+    std::ifstream in(std::string(ENGSTROM_CONFIG_DIR) + "/frontend.txt");
+    std::stringstream text;
+    text << in.rdbuf();
+    Flow f;
+    bool ok = !text.str().empty();
+    try {
+        f.add(text.str(), "config/frontend.txt");
+    } catch (const core::ParseError& e) {
+        std::printf("%s\n", e.what());
+        ok = false;
+    }
+    check(ok, "config/frontend.txt parses");
+    bool all = true;
+    for (const char* action : {"CMSHub", "instant", "custom", "multi", "online", "options", "extras", "quit", "back"}) {
+        const auto r = f.route("menu", action);
+        all = all && r && (r->kind != Flow::Route::Kind::Message || f.message(r->target));
+    }
+    check(all, "every main menu entry has a route, and its messages exist");
+}
+
 void testSounds() {
     std::vector<std::string> played;
     UiSounds s([&](const std::string& n) { played.push_back(n); });
@@ -349,6 +375,7 @@ int main() {
     testSounds();
     testWindowTransitions();
     testWindowMenus();
+    testConfigFlow();
     std::printf("%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;
 }

@@ -10,6 +10,8 @@
 //   message <name> [<key> <value>]...
 //   <window> <action> <move> [<target>]
 //
+// A value with spaces is written in double quotes.
+//
 // Moves: goto, goto_after_exit, open, close, replace, overlay, message
 // (the target names a message), quit. Later lines replace earlier ones with
 // the same window and action (or the same window or message name), so a

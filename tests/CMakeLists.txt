@@ -72,5 +72,6 @@ add_test(NAME show_off COMMAND show_off_test)
 
 add_executable(frontend_test frontend_test.cpp)
 target_link_libraries(frontend_test PRIVATE engstrom_frontend)
+target_compile_definitions(frontend_test PRIVATE ENGSTROM_CONFIG_DIR="${PROJECT_SOURCE_DIR}/config")
 target_compile_options(frontend_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME frontend COMMAND frontend_test)

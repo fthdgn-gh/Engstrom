@@ -1,0 +1,48 @@
+# The front end's flow: which window each menu action leads to, each window's
+# screen kind and settings, and the message boxes. Format: src/frontend/flow.h;
+# what the game does: docs/formats/front-end.md. A mod's frontend.txt read
+# after this one replaces what it names.
+#
+#   window <name> kind <Kind> [<key> <value>]...
+#   message <name> [<key> <value>]...
+#   <window or message> <action> <move> [<target>]
+#
+# Moves: goto (switch to), goto_after_exit, open (on top), close, replace,
+# overlay, message (show the named box), quit. Values with spaces in quotes.
+
+# --- The boot -----------------------------------------------------------------
+# The warning cannot be skipped: 3 s on screen (the game's 5 s timer runs while
+# it is still loading). The legal text 9 s, no skip.
+window disclaimer   kind Timed       time 3.0    next legals
+window legals       kind Timed       time 9.0    next splash
+# The logo movies and the intro end at their end or on a key (Enter).
+window splash       kind Movie       next juicesplash   skip key
+window juicesplash  kind Movie       next skippable     skip key
+window skippable    kind Movie       next start         skip fresh   music after
+# PRESS ENTER: any key; CLICK.
+window start        kind PressStart  next driver    idle 100
+# The profile manager is not ported yet (its decode is open): straight on.
+window driver       kind Pass        next menu
+
+# --- The main menu ---------------------------------------------------------------
+window menu         kind Menu        menu MENU
+menu  CMSHub     message  not_yet
+menu  instant    goto     arcade_championship
+menu  custom     message  not_yet
+menu  multi      message  not_yet
+menu  online     message  not_yet
+menu  options    message  not_yet
+menu  extras     message  not_yet
+menu  quit       message  quit_to_windows
+menu  back       message  lose_progress
+
+# "Quit to Windows" (english.txt 1608) and "ARE YOU SURE?" (86).
+message quit_to_windows  choices yesno   lines 1608,86
+quit_to_windows  yes  quit
+# Back on the main menu: a warning about losing unsaved progress; YES returns
+# to the title screen. The line is chosen by its wording (which line the game
+# shows is not traced): 1528.
+message lose_progress    choices yesno   lines 1528
+lose_progress    yes  goto  start
+# What the port does not have yet.
+message not_yet          choices ok      text "Not in Engstrom yet"

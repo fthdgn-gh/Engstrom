@@ -3,6 +3,7 @@
 #include "core/byte_reader.h"
 #include "core/text.h"
 
+#include <cctype>
 #include <cstdlib>
 #include <sstream>
 
@@ -11,9 +12,22 @@ namespace frontend {
 namespace {
 
 std::vector<std::string> words(const std::string& line) {
-    std::istringstream in(line);
+    // Words split at spaces; "a quoted text" is one word.
     std::vector<std::string> out;
-    for (std::string w; in >> w;) out.push_back(w);
+    size_t i = 0;
+    while (i < line.size()) {
+        while (i < line.size() && std::isspace(static_cast<unsigned char>(line[i]))) ++i;
+        if (i >= line.size()) break;
+        if (line[i] == '"') {
+            const size_t end = line.find('"', i + 1);
+            out.push_back(line.substr(i + 1, end == std::string::npos ? std::string::npos : end - i - 1));
+            i = end == std::string::npos ? line.size() : end + 1;
+        } else {
+            const size_t start = i;
+            while (i < line.size() && !std::isspace(static_cast<unsigned char>(line[i]))) ++i;
+            out.push_back(line.substr(start, i - start));
+        }
+    }
     return out;
 }
 
@@ -38,8 +52,15 @@ void Flow::add(const std::string& text, const std::string& source) {
     int number = 0;
     while (std::getline(in, line)) {
         ++number;
-        const size_t hash = line.find('#');
-        if (hash != std::string::npos) line.resize(hash);
+        // A '#' outside quotes starts a comment.
+        bool quoted = false;
+        for (size_t i = 0; i < line.size(); ++i) {
+            if (line[i] == '"') quoted = !quoted;
+            if (line[i] == '#' && !quoted) {
+                line.resize(i);
+                break;
+            }
+        }
         const std::vector<std::string> w = words(line);
         if (w.empty()) continue;
         const auto fail = [&](const std::string& why) {
