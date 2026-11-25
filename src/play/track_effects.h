@@ -5,9 +5,9 @@
 // litter), the sun's and the lamps' flares, and the cars' own effects
 // (car_visuals.h).
 
-#include "play/car_visuals.h"
 #include "game/race/weather.h"
 #include "physics/collision_mesh.h"
+#include "play/car_visuals.h"
 #include "play/race_driver.h"
 #include "scene/effects/effect_material.h"
 #include "scene/effects/light_flares.h"

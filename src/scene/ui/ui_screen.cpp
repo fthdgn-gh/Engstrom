@@ -393,17 +393,35 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
     // game's lookup by name finds (hud_cruise has two SCORE elements: the
     // readout and the MOVE POINTS label).
     std::set<std::string> named;
-    for (const assets::UiElement& e : window_.elements) {
+    for (size_t index = 0; index < window_.elements.size(); ++index) {
+        const assets::UiElement& e = window_.elements[index];
         State& s = state(e.id);
         const bool firstOfId = named.insert(core::toLower(e.id)).second;
         if (!s.visible) continue;
-        const float alpha = fadeIn(e, seconds) * s.alpha;
+        const ElementLook* look = index < looks_.size() ? &looks_[index] : nullptr;
+        if (look && look->hidden) continue;
+        const float alpha = (look ? look->alpha : fadeIn(e, seconds)) * s.alpha;
         if (alpha <= 0.0f) continue;
         const std::string type = core::toLower(e.type);
         const float ex = s.hasRect ? s.rect[0] : e.x, ey = s.hasRect ? s.rect[1] : e.y;
         const float ew = s.hasRect ? s.rect[2] : e.width, eh = s.hasRect ? s.rect[3] : e.height;
-        const Span sp = span(ex, ew);
-        const float x = sp.x, y = ey * height_, w = sp.width, h = eh * height_;
+        Span sp = span(ex, ew);
+        float x = sp.x, y = ey * height_, w = sp.width, h = eh * height_;
+        if (look) {
+            // Its transition: moved by a share of the screen, and (GROW)
+            // shrunk about its centre by (1 - size)^2 of its size.
+            x += look->dx * width_;
+            y += look->dy * height_;
+            if (look->size < 1.0f) {
+                const float k = (1.0f - look->size) * (1.0f - look->size);
+                x += w * k * 0.5f;
+                y += h * k * 0.5f;
+                w *= 1.0f - k;
+                h *= 1.0f - k;
+            }
+            sp.x = x;
+            sp.width = w;
+        }
         const bool additive = e.find("Additive") != nullptr;
 
         if (type == "3d") {
@@ -483,6 +501,10 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
         } else if (drawsBox && colour[3] > 0.0f) {
             rect(device, x, y, w, h, texName.empty() ? 0 : texture(texName), texName.empty() ? full : uv, colour,
                  additive);
+        }
+        if (look && look->flash > 0.0f && type == "box") {
+            const float white[4] = {1, 1, 1, look->flash};  // FALSH: a white flash over the box
+            rect(device, x, y, w, h, 0, full, white, false);
         }
 
         if (type == "text" || type == "button") {

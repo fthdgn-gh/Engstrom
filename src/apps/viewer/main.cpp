@@ -47,21 +47,21 @@
 #include "gfx/device.h"
 #include "input/actions.h"
 #include "input/controls.h"
-#include "play/motion_blur.h"
 #include "options.h"
 #include "orbit_camera.h"
 #include "platform/platform.h"
+#include "play/motion_blur.h"
 #include "play/puddle_mirror.h"
 #include "play/race_driver.h"
 #include "play/race_opening.h"
 #include "play/race_screen.h"
 #include "play/race_sound.h"
 #include "play/replay_screen.h"
+#include "play/track_effects.h"
 #include "scene/car/car_model.h"
 #include "scene/environment.h"
 #include "scene/track/track_model.h"
 #include "startup.h"
-#include "play/track_effects.h"
 
 #include <algorithm>
 #include <chrono>
@@ -309,7 +309,8 @@ int run(Options& opt, const char* argv0) {
     SprintSeries sprintSeries;
     const bool sprint = arcadeRace && arcadeRace->type == "Sprint";
     const SprintSeries* series = sprint ? &sprintSeries : nullptr;
-    auto screen = std::make_unique<RaceScreen>(*device, screenSettings(opt), trackModel, driver.get(), arcadeRace, series);
+    auto screen =
+        std::make_unique<RaceScreen>(*device, screenSettings(opt), trackModel, driver.get(), arcadeRace, series);
     const int seed = std::max(1, opt.arcade);
     // The rain of a wet race (game::Weather), from the track's atmosphere.
     std::unique_ptr<game::Weather> weather;
@@ -368,7 +369,8 @@ int run(Options& opt, const char* argv0) {
             driver->record(&recording);
         }
         opening.reset();
-        screen = std::make_unique<RaceScreen>(*device, screenSettings(opt), trackModel, driver.get(), arcadeRace, series);
+        screen =
+            std::make_unique<RaceScreen>(*device, screenSettings(opt), trackModel, driver.get(), arcadeRace, series);
         finishCut = false;
         const bool director = tv.active();
         tv.stop();
@@ -380,8 +382,8 @@ int run(Options& opt, const char* argv0) {
             // (the first frame's cut), following the player.
             if (director) tv.cut();
             if (!replayScreen) {
-                replayScreen =
-                    std::make_unique<ReplayScreen>(*device, screenSettings(opt), screen->strings(), driver->session().carCount());
+                replayScreen = std::make_unique<ReplayScreen>(*device, screenSettings(opt), screen->strings(),
+                                                              driver->session().carCount());
             }
             replayScreen->play();
         } else {

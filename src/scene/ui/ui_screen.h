@@ -101,6 +101,20 @@ public:
     using View = std::function<void(gfx::Device&, const ViewRect&)>;
     void setView(const std::string& id, View view);
 
+    // How each element looks this frame when the window's transitions are
+    // played by its owner (frontend::WindowTransitions), in the window's
+    // element order: an offset in screen widths and heights, alpha and size
+    // multipliers, a white flash over a box, or not drawn. Once set, draw()
+    // no longer applies the window's FADEIN lines itself
+    // (docs/formats/front-end.md, "Transitions").
+    struct ElementLook {
+        float dx = 0, dy = 0;
+        float alpha = 1, size = 1;
+        float flash = 0;
+        bool hidden = false;
+    };
+    void setLooks(std::vector<ElementLook> looks) { looks_ = std::move(looks); }
+
     // Draws the window over the frame, `seconds` after it opened (for its
     // fade-ins), on a screen of `width` x `height` pixels.
     void draw(gfx::Device& device, float width, float height, float seconds);
@@ -161,6 +175,7 @@ private:
     assets::UiWindow window_;
     std::vector<std::string> captions_;
     std::map<std::string, State> states_;       // by lower-case id
+    std::vector<ElementLook> looks_;            // by element index; empty: the window's own fade-ins
     std::map<std::string, View> views_;         // by lower-case id
     std::map<std::string, float> fixedWidths_;  // by lower-case font name: units at 640 wide
     std::map<std::string, gfx::TextureId> textures_;

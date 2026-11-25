@@ -1,6 +1,6 @@
 # The front end's behaviour: moving between windows, menus, input,
-# transitions, the flow file (docs/port/frontend.md). Pure logic: no
-# drawing, no devices, so it is tested on its own.
+# transitions, the flow file (docs/port/frontend.md). Pure logic on the
+# window files: no drawing, no devices, so it is tested on its own.
 
 add_library(engstrom_frontend STATIC
     flow.cpp
@@ -9,6 +9,7 @@ add_library(engstrom_frontend STATIC
     transition.cpp
     ui_input.cpp
     ui_sounds.cpp
+    window_transitions.cpp
 )
-target_link_libraries(engstrom_frontend PUBLIC engstrom_core)
+target_link_libraries(engstrom_frontend PUBLIC engstrom_assets)
 target_compile_options(engstrom_frontend PRIVATE ${ENGSTROM_WARNINGS})

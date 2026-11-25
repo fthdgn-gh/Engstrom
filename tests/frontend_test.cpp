@@ -8,6 +8,7 @@
 #include "frontend/transition.h"
 #include "frontend/ui_input.h"
 #include "frontend/ui_sounds.h"
+#include "frontend/window_transitions.h"
 
 #include <cmath>
 #include <cstdio>
@@ -250,6 +251,40 @@ void testFlow() {
     check(threw, "an unknown move is an error");
 }
 
+void testWindowTransitions() {
+    const assets::UiWindow w = assets::parseUiWindow(
+        ";; Jet UI Window File\n"
+        "NextStringID 1\n"
+        "[BeginUI]\n"
+        "\tBeginBox FRAME_BG 0.0 0.0 1.0 1.0\n"
+        "\t\t Colour 255 0 0 0\n"
+        "\tEndBox\n"
+        "\tBeginBox BAR 0.0 0.2 1.0 0.1\n"
+        "\t\t Transition SLIDE_LR 0.50 0.00\n"
+        "\tEndBox\n"
+        "\tBeginBox LINE 0.1 0.2 0.01 0.7\n"
+        "\t\t Transition GROW_UP 0.50 0.20\n"
+        "\tEndBox\n"
+        "[EndUI]\n",
+        "test.ui");
+    WindowTransitions t(w);
+    check(t.size() == 3, "one transition per element");
+    check(near(t.look(0).alpha, 1.0f) && near(t.look(0).dx, 0.0f), "an element without a transition just shows");
+    check(near(t.look(1).dx, -1.0f), "the bar starts off screen to the left");
+    check(!t.look(2).hidden && near(t.look(2).dx, 0.0f), "the GROW_UP line is whole at once");
+    check(t.running(), "running while they play");
+    t.advance(0.25f);
+    check(near(t.look(1).dx, -0.5f), "the bar half way in");
+    t.finish();
+    check(!t.running() && near(t.look(1).dx, 0.0f), "input completes them");
+    t.startExit();
+    check(!t.exitDone(), "going out");
+    t.advance(0.5f);
+    check(t.exitDone() && t.look(1).hidden && !t.look(0).hidden, "gone, the element without a transition stays");
+    t.restart();
+    check(near(t.look(1).dx, -1.0f), "reopening plays them again");
+}
+
 void testSounds() {
     std::vector<std::string> played;
     UiSounds s([&](const std::string& n) { played.push_back(n); });
@@ -272,6 +307,7 @@ int main() {
     testNavigator();
     testFlow();
     testSounds();
+    testWindowTransitions();
     std::printf("%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;
 }
