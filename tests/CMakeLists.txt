@@ -69,3 +69,8 @@ add_executable(show_off_test show_off_test.cpp)
 target_link_libraries(show_off_test PRIVATE engstrom_game)
 target_compile_options(show_off_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME show_off COMMAND show_off_test)
+
+add_executable(frontend_test frontend_test.cpp)
+target_link_libraries(frontend_test PRIVATE engstrom_frontend)
+target_compile_options(frontend_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME frontend COMMAND frontend_test)

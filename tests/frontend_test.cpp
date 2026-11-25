@@ -1,0 +1,277 @@
+// Tests for the front end's logic: input repeat, transitions, menus, moving
+// between windows, the flow file, sound throttling (no GPU or game files).
+
+#include "core/byte_reader.h"
+#include "frontend/flow.h"
+#include "frontend/menu.h"
+#include "frontend/navigator.h"
+#include "frontend/transition.h"
+#include "frontend/ui_input.h"
+#include "frontend/ui_sounds.h"
+
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+using namespace frontend;
+
+namespace {
+
+int failures = 0;
+
+void check(bool ok, const char* what) {
+    std::printf("%s: %s\n", ok ? "ok  " : "FAIL", what);
+    if (!ok) ++failures;
+}
+
+bool near(float a, float b, float eps = 1e-4f) {
+    return std::fabs(a - b) <= eps;
+}
+
+constexpr float kStep = 1.0f / 60.0f;
+
+void testInput() {
+    UiInput in;
+    UiKeys down;
+    down.down = true;
+    // Held for 2 s at 60 steps a second: the first code at once, the
+    // second after 0.25 s, then every 0.075 s.
+    std::vector<int> at;
+    for (int i = 0; i < 120; ++i) {
+        if (in.step(down, kStep) == UiCode::Down) at.push_back(i);
+    }
+    check(!at.empty() && at[0] == 0, "a held direction gives its code at once");
+    check(at.size() >= 2 && near(float(at[1] - at[0]) * kStep, 0.25f, 2.5f * kStep), "then waits about 0.25 s");
+    check(at.size() >= 3 && near(float(at[2] - at[1]) * kStep, 0.075f, 2.5f * kStep),
+          "then repeats about every 0.075 s");
+    check(at.size() > 15, "a held key keeps stepping");
+    UiKeys none;
+    check(in.step(none, kStep) == UiCode::None, "letting go gives nothing");
+    check(in.step(down, kStep) == UiCode::Down, "pressing again steps at once");
+    UiKeys both = down;
+    both.select = true;
+    UiInput fresh;
+    check(fresh.step(both, kStep) == UiCode::Select, "a button beats a direction in the same step");
+    UiKeys extra;
+    extra.extra[0] = true;
+    check(fresh.step(extra, kStep) == UiCode::Select2, "SELECT2");
+    UiKeys back;
+    back.back = true;
+    back.select = true;
+    check(fresh.step(back, kStep) == UiCode::Back, "back beats select");
+}
+
+void testTransitions() {
+    using E = Transition::Effect;
+    check(Transition::effectNamed("slide_lr") == E::SlideLR, "names in any case");
+    check(Transition::effectNamed("GROW_LEFT") == E::Still, "GROW_LEFT animates nothing");
+    check(Transition::effectNamed("WHATEVER") == E::FadeIn, "an unknown word fades in");
+
+    Transition t(E::SlideLR, 0.5f, 0.2f, false);
+    check(near(t.look().dx, -1.0f), "during the delay a slide sits off screen");
+    t.advance(0.2f);
+    t.advance(0.25f);
+    check(near(t.look().dx, -0.5f), "half way through, half way in");
+    t.advance(0.3f);
+    check(!t.running() && near(t.look().dx, 0.0f), "then in place");
+    t.startExit();
+    t.advance(0.25f);
+    check(near(t.look().dx, -0.5f), "going out slides back the same way");
+    t.advance(0.25f);
+    check(t.look().hidden, "and is gone at the end");
+    t.restart();
+    check(!t.look().hidden && near(t.look().dx, -1.0f), "reopening plays it again");
+    t.finish();
+    check(!t.running() && near(t.look().dx, 0.0f), "finish jumps to the end");
+
+    Transition f(E::FadeIn, 1.0f, 0.0f, false);
+    f.advance(0.25f);
+    check(near(f.look().alpha, 0.25f), "a fade's alpha is the progress");
+    Transition g(E::Grow, 1.0f, 0.0f, false);
+    g.advance(1.0f);
+    g.startExit();
+    g.advance(0.5f);
+    check(near(g.look().size, 0.5f) && near(g.look().alpha, 1.0f), "GROW going out only shrinks");
+    Transition still(E::Still, 0.5f, 0.2f, false);
+    check(!still.look().hidden && near(still.look().alpha, 1.0f), "a still transition shows at once");
+    Transition loop(E::FadeIn, 0.5f, 0.0f, true);
+    loop.advance(0.6f);
+    check(loop.running(), "LOOP starts again");
+}
+
+std::vector<MenuItem> items(int n) {
+    std::vector<MenuItem> v;
+    for (int i = 0; i < n; ++i) v.push_back({"item" + std::to_string(i), float(i), "a" + std::to_string(i)});
+    return v;
+}
+
+void testMenu() {
+    Menu m;
+    m.setItems(items(8));
+    m.select(0);
+    check(!m.step(UiCode::Up, kStep).moved && m.selected() == 0, "UP on the first row stays (no wrap)");
+    check(m.step(UiCode::Down, kStep).moved && m.selected() == 1, "DOWN moves down");
+    m.select(7);
+    check(!m.step(UiCode::Down, kStep).moved && m.selected() == 7, "DOWN on the last row stays");
+    m.setEnabled(6, false);
+    m.step(UiCode::Up, kStep);
+    check(m.selected() == 5, "a vertical menu skips a disabled row");
+    m.select(0);
+    m.setEnabled(1, false);
+    m.setEnabled(2, false);
+    m.step(UiCode::Down, kStep);
+    check(m.selected() == 3, "and several in a row");
+    check(!m.step(UiCode::Left, kStep).moved, "LEFT does not move a vertical menu");
+    check(m.find("A4") == 4, "find by action word, any case");
+
+    Menu h(false);
+    h.setItems(items(3));
+    h.setEnabled(1, false);
+    h.step(UiCode::Right, kStep);
+    check(h.selected() == 1, "a horizontal menu does not skip disabled items");
+    h.step(UiCode::Right, kStep);
+    h.step(UiCode::Right, kStep);
+    check(h.selected() == 2, "nor wrap");
+
+    // The highlight eases at 10 per second.
+    Menu e;
+    e.setItems(items(8));
+    e.select(0);
+    e.step(UiCode::Down, 0.05f);
+    check(near(e.position(), 0.5f), "the highlight eases half way in a step of 0.05 s");
+    for (int i = 0; i < 120; ++i) e.step(UiCode::None, kStep);
+    check(near(e.position(), 1.0f, 1e-3f), "and settles on the row");
+
+    // Slide-in: 8 rows at 8 a second, one swoosh each, done in 1 s.
+    Menu s;
+    s.setItems(items(8));
+    s.restartSlideIn();
+    int swooshes = 0;
+    int steps = 0;
+    while (s.slidingIn() && steps < 600) {
+        swooshes += s.step(UiCode::None, kStep).swooshes;
+        ++steps;
+    }
+    check(swooshes == 8, "one swoosh per row");
+    check(near(float(steps) * kStep, 1.0f, 2.0f * kStep), "eight rows come in over 1 s");
+    s.restartSlideIn();
+    s.step(UiCode::None, 0.0625f);  // half a row in
+    check(near(s.rowShift(0), 0.5f) && near(s.rowShift(1), 1.5f), "rows shift by what is left of their way in");
+    s.finishSlideIn();
+    check(!s.slidingIn() && near(s.rowShift(7), 0.0f), "finish puts every row in place");
+
+    Menu v;
+    v.setItems(items(10));
+    v.setVisibleRows(4);
+    v.select(0);
+    for (int i = 0; i < 6; ++i) v.step(UiCode::Down, kStep);
+    check(v.selected() == 6 && v.topRow() == 3, "a long list scrolls to keep the selection in view");
+}
+
+void testNavigator() {
+    Navigator n;
+    std::vector<std::string> log;
+    n.onOpen = [&](const std::string& w) { log.push_back("+" + w); };
+    n.onClose = [&](const std::string& w) { log.push_back("-" + w); };
+    n.request(Navigator::Move::SwitchTo, "start");
+    n.request(Navigator::Move::SwitchTo, "menu");
+    n.step();
+    check(n.frozen() && n.stack().empty(), "a switch spends one step first, nothing updating");
+    n.step();
+    check(n.top() == "start", "then opens the first window asked for (the second request was dropped)");
+    n.request(Navigator::Move::Open, "msg");
+    n.step();
+    check(n.stack().size() == 2 && n.top() == "msg", "open puts a window on top");
+    n.request(Navigator::Move::Close);
+    n.step();
+    check(n.top() == "start", "close shows the one below");
+    log.clear();
+    n.request(Navigator::Move::Open, "a");
+    n.step();
+    n.request(Navigator::Move::SwitchTo, "menu");
+    n.step();
+    n.step();
+    check(log == std::vector<std::string>({"+a", "-start", "-a", "+menu"}), "a switch closes everything bottom to top");
+    log.clear();
+    n.request(Navigator::Move::SwitchTo, "MENU");
+    n.step();
+    n.step();
+    check(log.empty(), "switching to the bottom window does nothing");
+    bool done = false;
+    n.request(Navigator::Move::SwitchAfterExit, "options");
+    n.step([&] { return done; });
+    n.step([&] { return done; });
+    check(n.top() == "menu" && n.pending(), "switch after exit waits for the exit transitions");
+    done = true;
+    n.step([&] { return done; });
+    check(n.top() == "options" && !n.pending(), "then switches");
+    n.request(Navigator::Move::Replace, "audio");
+    n.step();
+    check(n.stack().size() == 1 && n.top() == "audio", "replace");
+    n.request(Navigator::Move::Overlay, "footer");
+    n.step();
+    check(n.overlay() == "footer", "overlay");
+    n.remember("Menu", "MENU", 3);
+    check(n.recall("menu", "menu", 0) == 3 && n.recall("menu", "other", 7) == 7, "selections kept by window");
+    n.showMessage({"ARE YOU SURE?", Navigator::Message::Choices::YesNo, true, "quit"});
+    check(n.message() && n.message()->tag == "quit", "a message box");
+    n.closeMessage();
+    check(!n.message(), "closed");
+}
+
+void testFlow() {
+    Flow f;
+    f.add(
+        "# the game\n"
+        "window disclaimer kind Timed time 3.0 next legals\n"
+        "menu instant goto arcade_championship\n"
+        "menu quit message quit_to_windows\n"
+        "message quit_to_windows choices yesno\n"
+        "opts_menu done goto_after_exit menu\n",
+        "base");
+    f.add("menu instant goto my_arcade   # a mod's\n", "mod");
+    const auto r = f.route("MENU", "Instant");
+    check(r && r->kind == Flow::Route::Kind::Move && r->target == "my_arcade", "a later file replaces a route");
+    const auto q = f.route("menu", "quit");
+    check(q && q->kind == Flow::Route::Kind::Message && f.message(q->target), "a route to a message");
+    const auto d = f.route("opts_menu", "done");
+    check(d && d->move == Navigator::Move::SwitchAfterExit, "goto_after_exit");
+    const Flow::Entry* w = f.window("Disclaimer");
+    check(w && w->get("kind") == "Timed" && near(w->number("time", 0), 3.0f) && w->get("next") == "legals",
+          "a window's settings");
+    check(!f.route("menu", "nothing"), "an unlisted action has no route");
+    bool threw = false;
+    try {
+        f.add("menu instant flyaway somewhere\n", "bad");
+    } catch (const core::ParseError&) {
+        threw = true;
+    }
+    check(threw, "an unknown move is an error");
+}
+
+void testSounds() {
+    std::vector<std::string> played;
+    UiSounds s([&](const std::string& n) { played.push_back(n); });
+    s.play("SWOOSH");
+    s.step(0.02f);
+    s.play("swoosh");
+    s.play("SELECT");
+    s.step(0.04f);
+    s.play("SWOOSH");
+    check(played == std::vector<std::string>({"SWOOSH", "SELECT", "SWOOSH"}),
+          "a sound plays at most once in 0.05 s; others are not held back");
+}
+
+} // namespace
+
+int main() {
+    testInput();
+    testTransitions();
+    testMenu();
+    testNavigator();
+    testFlow();
+    testSounds();
+    std::printf("%d failure(s)\n", failures);
+    return failures == 0 ? 0 : 1;
+}
