@@ -226,7 +226,8 @@ is won by a score strictly above its `Challenge`.
   move (5 % a frame); a crash past 10 m/s of change in a frame (Wipeout!,
   Mega Wipeout!, Crash 'n Burn!) loses the pot and 5 / 10 / 15 of the combo.
 - **Combo** 1–25: +1 for a move different from the last (worth 10 or more);
-  after 20 s without one it drops one every 2 s. **Boring!!**: past 30 s of
+  after 20 s without one it drops one every 2 s. Each time it reaches 25, the
+  message "MAX COMBO MULTIPLIER" (1915) shows for 2.5 s. **Boring!!**: past 30 s of
   donuts or of High Speed in the session, those count against.
 - **Specials**: nine sequences of the last four moves (Super Donut, Double
   360, Chain Drift, Max Speed 360...), worth 250–2500 and a combo bonus,
@@ -270,8 +271,7 @@ is won by a score strictly above its `Challenge`.
 
 The port: `game::ShowOff`, stepped by `RaceSession`, its zones from the
 track's markers (the viewer; replaycheck runs have none), the crowds in
-`game::RaceAudio`. Not ported: the music's dip during cheers and boos, the last ten seconds' beeps, "MAX COMBO
-MULTIPLIER", the records table, the list's points column (shown on the
+`game::RaceAudio`. Not ported: the music's dip during cheers and boos, the records table, the list's points column (shown on the
 line), the wear factor in the multiplier.
 
 ## Career ("CMS")

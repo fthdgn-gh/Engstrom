@@ -23,7 +23,6 @@ constexpr float kCrashFrom = 1.0f;  // s of racing before a crash counts
 
 constexpr float kChainTime = 3.0f;    // the pot is safe once this passes without a move
 constexpr float kDrainShare = 0.05f;  // of the banked points into the total each frame
-constexpr int kMaxCombo = 25;
 constexpr float kComboIdle = 20.0f, kComboDecay = 2.0f, kComboFlash = 2.0f;
 constexpr float kBoring = 30.0f;     // the session's donut / high-speed time before they count against
 constexpr float kPopupShown = 3.0f;  // seconds a finished popup stays (GUESS)

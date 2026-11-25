@@ -20,7 +20,7 @@ constexpr size_t kTextNewBestLap = 30, kTextFastestLap = 31, kTextNewLapRecord =
                  kTextFirstPlace = 1776, kTextHasFinished = 1774, kTextCrewNames = 108, kTextTarget = 43,
                  kTextSpeedAchieved = 45, kTextAchieveTargetSpeed = 46, kTextDriveFaster = 47, kTextOptimumChange = 78,
                  kTextEarlyChange = 79, kTextLateChange = 80, kTextHeat = 554, kTextBoring = 371,
-                 kTextCarMultiplier = 776, kTextTargetScore = 777;
+                 kTextCarMultiplier = 776, kTextTargetScore = 777, kTextMaxCombo = 1915;
 constexpr float kSplitTime = 2.0f, kGapTime = 3.0f;  // seconds shown
 // The curve arrow, made when the HUD opens, and its colours by bend
 // size; the text's thresholds (m/s over the advisory speed).
@@ -154,6 +154,9 @@ void RaceHud::showOff(const RaceSession& session, float seconds) {
     blink_ += seconds;
     window_.setText("COMBO", "x" + std::to_string(so.combo()));
     window_.setVisible("COMBO", !so.comboFlash() || std::fmod(blink_, 0.5f) < 0.25f);
+    // Each time the combo reaches its cap: "MAX COMBO MULTIPLIER", 2.5 s.
+    if (so.combo() >= ShowOff::kMaxCombo && lastCombo_ < ShowOff::kMaxCombo) message(text(kTextMaxCombo), 2.5f);
+    lastCombo_ = so.combo();
     window_.setText("TIME1", formatRaceTime(so.started() ? so.timeLeft() : 180.0f));
     // The moves, newest last: the name (or "Boring!!" when they count
     // against) and a special's count. Their points show only in MOVE POINTS:

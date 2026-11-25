@@ -117,6 +117,7 @@ private:
     bool showOffOpened_ = false;  // Show Off's start messages queued
     float blink_ = 0;             // the COMBO readout's blink clock
     float zoneBlink_ = 0.5f;      // the zone name's flash
+    int lastCombo_ = 1;           // the combo last frame (MAX COMBO as it reaches the cap)
     void showOff(const RaceSession& session, float seconds);
     float lastRpm_ = 0;  // and its revs then
     std::vector<std::array<float, 3>> carColours_;

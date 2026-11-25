@@ -104,6 +104,7 @@ public:
     float score() const { return total_; }
     float movePoints() const { return pot_ + draining_; }  // the HUD's MOVE POINTS
     int combo() const { return combo_; }
+    static constexpr int kMaxCombo = 25;  // the combo's cap
     float carMultiplier() const { return mult_; }
     bool comboFlash() const { return comboFlash_ > 0.0f; }  // the COMBO readout blinks
 
