@@ -7,6 +7,7 @@
 #include "game/race/replay.h"
 #include "game/race/weather.h"
 #include "options.h"
+#include "play/game_folder.h"
 
 #include <optional>
 #include <string>
@@ -14,10 +15,7 @@
 
 namespace viewer {
 
-// The install: --game DIR, saved to the user's settings folder
-// (game-folder.txt) so later runs can leave it out. Throws when there is
-// none, or it has no Juiced in it.
-std::string resolveGameFolder(const std::string& given);
+using play::resolveGameFolder;
 
 // The port's files next to the executable (`argv0`), and the enabled mods
 // above the game (docs/port/modding.md).

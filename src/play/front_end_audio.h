@@ -1,0 +1,38 @@
+#pragma once
+
+// The front end's sound: the UI bank's named sounds (select, click, Swoosh,
+// No, warning...) and the menu music, the 9.7 s `music1` loop
+// (docs/formats/front-end.md, "The boot" and "Menus"). Its own mixer and
+// sound output; a race opens its own.
+
+#include "audio/mixer.h"
+#include "audio/output.h"
+
+#include <map>
+#include <memory>
+#include <string>
+
+namespace play {
+
+class FrontEndAudio {
+public:
+    explicit FrontEndAudio(const std::string& installDir);
+    ~FrontEndAudio();
+    FrontEndAudio(const FrontEndAudio&) = delete;
+    FrontEndAudio& operator=(const FrontEndAudio&) = delete;
+
+    // A UI sound by its name in the bank (any case); unknown names are ignored.
+    void play(const std::string& name);
+    void startMusic();
+    void stopMusic();
+
+private:
+    void loadBank(const std::string& installDir, const std::string& bank);
+
+    audio::Mixer mixer_;
+    std::unique_ptr<audio::Output> output_;
+    std::map<std::string, audio::SoundId> named_;  // by lower-case name
+    audio::VoiceId music_ = 0;
+};
+
+} // namespace play

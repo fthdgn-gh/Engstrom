@@ -114,6 +114,17 @@ Per car per frame (`game::EngineSound`):
   to (1.5–2.5) × (PowerRangeMax − PowerRangeMin) / −200, recovers at
   1000 rpm/s, and bounces once more at (0.5–1) × that unless in top gear.
 
+## Sound blocks
+
+A bank's `.cfg` lists its sounds in `[BeginSS]` ... `[EndSS]` blocks:
+`name` (what the game asks for), `type`, `sample` (the sample it plays),
+`instances` (how many can play at once), and `trigger loop` for a sound
+that loops (the menu music `ui/music1`; in the `ui` bank `Dial` and `No`
+carry it too, though the front end plays its sounds once each).
+The front end's bank `audio/ui/ui` holds `select` (a menu move), `click`
+(a choice), `Swoosh` (a menu row sliding in), `No`, `warning`, `speech`,
+the phone's `RingIn`, `RingOut`, `Dial`, and six car horns.
+
 ## Car sounds
 
 The rest of a car's sounds (`game::CarSounds`), from the `3d` bank, by the
