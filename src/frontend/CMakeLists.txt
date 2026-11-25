@@ -9,6 +9,7 @@ add_library(engstrom_frontend STATIC
     transition.cpp
     ui_input.cpp
     ui_sounds.cpp
+    window_menus.cpp
     window_transitions.cpp
 )
 target_link_libraries(engstrom_frontend PUBLIC engstrom_assets)

@@ -8,6 +8,7 @@
 #include "frontend/transition.h"
 #include "frontend/ui_input.h"
 #include "frontend/ui_sounds.h"
+#include "frontend/window_menus.h"
 #include "frontend/window_transitions.h"
 
 #include <cmath>
@@ -285,6 +286,45 @@ void testWindowTransitions() {
     check(near(t.look(1).dx, -1.0f), "reopening plays them again");
 }
 
+void testWindowMenus() {
+    const assets::UiWindow w = assets::parseUiWindow(
+        ";; Jet UI Window File\n"
+        "[BeginUI]\n"
+        "\tBeginMenu BACKMENU 0.1 0.2 0.7 0.6\n"
+        "\t\t MenuType VERTICAL\n"
+        "\t\t AddTexturedItem \"\" ui_pan5_ora -1 0.00 none -1 ADDITIVE\n"
+        "\t\t AddTexturedItem \"\" ui_pan5_ora -1 0.00 none -1 ADDITIVE\n"
+        "\tEndMenu\n"
+        "\tBeginMenu MENU 0.1 0.2 0.7 0.6\n"
+        "\t\t AddItem 0 0.00 CMSHub -1\n"
+        "\t\t AddItem 1 0.00 instant 3\n"
+        "\t\t SelectItem 1\n"
+        "\tEndMenu\n"
+        "\tBeginMenu ROW 0.1 0.9 0.7 0.1\n"
+        "\t\t MenuType HORIZONTAL\n"
+        "\t\t AddItem 6 0.00 RESTART -1\n"
+        "\tEndMenu\n"
+        "[EndUI]\n",
+        "menus.ui");
+    WindowMenus m(w);
+    check(m.ids().size() == 3 && m.find("menu") && m.find("BackMenu"), "a menu per Menu element");
+    const Menu* menu = m.find("MENU");
+    check(menu->items().size() == 2 && menu->items()[1].action == "instant" && menu->items()[1].help == 3,
+          "AddItem: caption, value, action, help");
+    check(m.find("BACKMENU")->items()[0].action == "none", "AddTexturedItem: after its two textures");
+    check(menu->selected() == 1, "SelectItem is the first selection");
+    check(!m.find("ROW")->vertical() && m.find("MENU")->vertical(), "MenuType");
+    Navigator n;
+    m.find("MENU")->select(0);
+    m.closing(n, "menu");
+    WindowMenus again(w);
+    again.opened(n, "menu");
+    check(again.find("MENU")->selected() == 0 && again.slidingIn(), "the selection comes back; rows slide in");
+    const Menu::Step s = again.step(UiCode::Down, kStep);
+    check(s.moved && again.find("MENU")->selected() == 1 && again.find("BACKMENU")->selected() == 1,
+          "every menu of the window takes the input");
+}
+
 void testSounds() {
     std::vector<std::string> played;
     UiSounds s([&](const std::string& n) { played.push_back(n); });
@@ -308,6 +348,7 @@ int main() {
     testFlow();
     testSounds();
     testWindowTransitions();
+    testWindowMenus();
     std::printf("%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;
 }
