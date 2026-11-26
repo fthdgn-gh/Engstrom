@@ -386,6 +386,10 @@ void CarModel::addMesh(const std::string& meshName, const core::Mat4& transform,
         call.depthBias = m.depthBias;
         call.glass = m.glass;
         call.paint = m.paint;
+        // The lights as the file gives them, not the track's sorted set,
+        // which puts a negative colour along light 2 and turns the parts
+        // facing it black (the game's car is not: docs/formats/track.md).
+        call.unsortedLights = true;
         drawCalls_.push_back(call);
     }
 }

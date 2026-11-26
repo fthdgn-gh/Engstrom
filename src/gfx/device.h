@@ -148,6 +148,9 @@ struct DrawCall {
     // noise of Shading::Tarmac. 0 = plain white.
     TextureId detailTexture = 0;
     bool fog = true;  // fogged when the frame has an atmosphere ("Disable Fog" materials, the sky: false)
+    // Lit by the atmosphere's lights 1 and 2 in the file's own colours
+    // (Atmosphere::unsortedColour) instead of the sorted ones: the cars.
+    bool unsortedLights = false;
     Sampler sampler;
     BlendMode blend = BlendMode::Opaque;
     Shading shading = Shading::Textured;
@@ -259,6 +262,10 @@ struct Atmosphere {
         core::Vec3 direction = {0, -1, 0};  // direction the light travels
         float colour[3] = {};
     } lights[3];
+    // Lights 1 and 2's colours as the file gives them, unsorted: the game
+    // sets them again so for some draws (the port: the cars;
+    // docs/formats/track.md, "`.atm`: atmosphere").
+    float unsortedColour[2][3] = {};
     float fogColour[3] = {};
     // Exponential fog by the view's depth z (cm along the camera's forward
     // axis): the fog's share is 1 - exp(-fogDensity z). 0: no fog. The game

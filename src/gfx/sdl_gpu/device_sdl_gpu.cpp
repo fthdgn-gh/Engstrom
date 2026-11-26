@@ -547,6 +547,8 @@ public:
             SDL_memcpy(fu.ambient, a.ambient, sizeof a.ambient);
             for (int i = 0; i < 3; ++i) {
                 SDL_memcpy(fu.atmosphereLight[i], a.lights[i].colour, sizeof a.lights[i].colour);
+                if (call.unsortedLights && i < 2)
+                    SDL_memcpy(fu.atmosphereLight[i], a.unsortedColour[i], sizeof a.unsortedColour[i]);
                 const core::Vec3 d = a.lights[i].direction;
                 fu.atmosphereDir[i][0] = d.x;
                 fu.atmosphereDir[i][1] = d.y;

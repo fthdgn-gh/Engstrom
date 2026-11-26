@@ -20,6 +20,9 @@ gfx::Atmosphere viewAtmosphere(const assets::AtmosphereFile& atm) {
         const float e = elevation * kRadiansPerDegree, z = azimuth * kRadiansPerDegree;
         a.lights[i].direction = {std::cos(e) * std::sin(z), -std::sin(e), std::cos(e) * std::cos(z)};
     }
+    // (Unsorted here already: the cars' colours are the same.)
+    for (int i = 0; i < 2; ++i)
+        for (int c = 0; c < 3; ++c) a.unsortedColour[i][c] = a.lights[i].colour[c];
     atm.colour("FogColourFront", a.fogColour);
     // Fog: exponential, 0.5 / FogFar per cm of view depth (the game's
     // FOGDENSITY); FogNear, FogMin and FogMax play no part. None when FogFar

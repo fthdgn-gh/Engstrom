@@ -634,6 +634,7 @@ void TrackModel::loadAtmosphere(const assets::AtmosphereFile& atm) {
     // third lights that darkens surfaces facing light 2 by day; at night
     // (light 1 -100, light 3 +70) it lights from above where the files'
     // order would darken.
+    for (int i = 0; i < 2; ++i) std::copy(a.lights[i].colour, a.lights[i].colour + 3, a.unsortedColour[i]);
     {
         std::array<std::array<float, 3>, 3> c{};
         for (int i = 0; i < 3; ++i) std::copy(a.lights[i].colour, a.lights[i].colour + 3, c[size_t(i)].begin());
