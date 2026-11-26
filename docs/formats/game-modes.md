@@ -93,7 +93,7 @@ lengthened 1.1, in the neon's colour, added). Drawn in that order:
 reflection, car, disc, neon. Camera at (0, 180, −760) cm looking at
 (0, 20, 0); the view's angle 0.35π × 0.6 (37.8°) from top to bottom, with
 the element's shape in the layout's 4:3 units (on a wider screen the view
-is stretched with the window); lit by `atmospheresrcadecars.atm`. A new
+is stretched with the window); lit by `atmospheres\arcadecars.atm`. A new
 selection fades the view to black (the window's `FADEBOX`, alpha 1 −
 visibility; visibility −2 a second), swaps the car and fades it in (+2 a
 second); the window opens at 0.6. The car's name with its bhp
