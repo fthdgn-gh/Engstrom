@@ -113,7 +113,10 @@ void RoutePreview::draw(gfx::Device& device, const scene::UiScreen::ViewRect& r)
     gfx::FrameParams view;
     const core::Vec3 forward{std::cos(viewPitch_) * std::sin(viewYaw_), std::sin(viewPitch_),
                              std::cos(viewPitch_) * std::cos(viewYaw_)};
-    view.view = core::Mat4::lookAt(eye_, eye_ + forward, {0, 1, 0});
+    // Looked at a point far along the direction: the eye is hundreds of
+    // thousands of cm out, where a float cannot hold eye + a unit step
+    // (the view would shake).
+    view.view = core::Mat4::lookAt(eye_, eye_ + forward * kDistance, {0, 1, 0});
     view.cameraPosition = eye_;
     const scene::ViewLens lens = scene::viewLens(kZoom, widescreen_);
     view.fovX = lens.horizontal;
