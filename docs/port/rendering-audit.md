@@ -95,6 +95,8 @@ port draws `Material_TarmacNight`'s `road3` (effects.md, "Tarmac").
 | Car drop shadow and neon underglow | a ground decal per car on the collision mesh, made with the car | done (the car light level for the neon's day dimming, damage flicker and the player's neon part open) |
 | Car light flares | `LIGHTFLARE_*` keys in the cars' `.boh` files | done (head- and brake lights by the game's rule, the night `headlight_b` beam on the road) |
 | Sky gradient (dome) and the fog's front/back colour | atmosphere sky keys (the sky dome's vertex colours) | done (the dome's scale constant not decoded; irrelevant to the look) |
+| Fog | `.atm` FogFar: exponential, 0.5 / FogFar by view depth ([formats/track.md](../formats/track.md)) | done (the front/back colour's heading sign open) |
+| Exposure | the race frame times a gain that follows its brightness ([formats/effects.md](../formats/effects.md#exposure-and-glow)) | done, behind `engstrom --exposure` until it is known that the game runs it; the glow not ported |
 | Sun flare and its reflection | atmosphere `SunFlare`, `SunReflection`, `SunShape` … | flare and the reflection in the cars' env map done |
 | Sky clouds | `sky.dlh`, Cloud Sprite program | partial: drawn as plain meshes; check |
 | Screen effects | `MotionBlur`, `SceneRadialBlur` (nitro?), `SceneColorMatrix`, `Exposure` (atmosphere `ExposureBias`), `2DBlur`, light blur (`LightBlur`), `Antialias` effects in effects.dat | `MotionBlur` done (speed and nitro, effects.md, "Motion blur"); `SceneRadialBlur` unused; depth of field (`DOF_BUT`), glow (`GLOW_BUT`, 2DBlur) and exposure open |
