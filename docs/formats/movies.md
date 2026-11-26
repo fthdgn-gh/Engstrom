@@ -32,4 +32,14 @@ Reader: `assets::readMovieInfo`. The frames are decoded by `video::Decoder`
 and shown by `play::MoviePlayer`, one movie at a time as in the game. A mod
 can put a movie of the same name in another format in its `movies` folder:
 `.webm` (VP8, VP9), `.ogv` (Theora) and `.mkv` are tried before `.bik`.
-Not played yet: the movies' own sound (Bink audio; the intro's music).
+**Sound**: the boot movies carry a stereo Bink audio track (`THQ` and
+`juicegames` 48 kHz, `JuicedCGI_PC` 44.1 kHz, the intro's music); the
+menus' backgrounds (`hub_01` and the other `*_01`) have none; the tutorial
+movies (`180`, `donut`, `whatis`...) five mono tracks (what each is for:
+open). The port decodes a movie's first track whole as it starts and plays
+it from the movie's start through the front end's sound
+(`video::Decoder::audio`, `play::FrontEndAudio::playMovieSound`); a movie
+that stops or gives way to another stops its sound. Open: the boot sets a
+value of 0.3 / 0.7 / 1.0 on the THQ, Juice Games and intro movies, not
+traced; if it is their volume, the port plays them too loud (it plays them
+as recorded), and which volume setting (MUSIC or SFX) applies.

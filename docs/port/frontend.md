@@ -200,7 +200,7 @@ the Bink decoders and, for mods, WebM (VP8, VP9), Ogg (Theora) with Vorbis
 and Opus: plain C with no other dependency, so it builds wherever we have a
 C compiler (`tools/build_ffmpeg.sh`); a target where it cannot be built gets
 another `video::Decoder` backend or `video/none` (no movies). The movies'
-sound is not played yet. The front-end music is the `music1` loop
+sound plays through the front end's mixer (docs/formats/movies.md). The front-end music is the `music1` loop
 (9.7 s), already playable by the audio code.
 
 ## Saves and progress
@@ -237,8 +237,7 @@ Done: steps 1-3; step 4's loop (series list, race list, loading screen, the
 race through `play::TrackSession`, back to the list with the race ticked and
 the next selected, the arcade results on news); the race's pause menu
 (CONTINUE, RESTART, ABANDON RACE) and "Quit Replay?" (`play::PauseMenu`;
-docs/formats/race-hud.md, "The pause"); movies (step 5, without their
-sound); the boot (step 6). Not yet: the turntable car and the route
+docs/formats/race-hud.md, "The pause"); movies with their sound (step 5); the boot (step 6). Not yet: the turntable car and the route
 map on the race list, the cars' bhp, the loading spinner's animation
 (`Animated`), the pause menu's OPTIONS pages, the profile manager,
 the options, extras, career, custom race, multiplayer, the menu sounds'

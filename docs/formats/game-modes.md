@@ -71,6 +71,12 @@ locked or not and completed or not.
   challenge (timed lap, perfect lap, speed) is won as its results window
   opens, when its lap was completed without a failure (CHALLENGE
   COMPLETED); a failure cannot come after the line.
+- **The loading screen** (`arcade_loading`, with the spinner over it):
+  before a race the series' art (`UI_ARCADE_IMAGE<n>`) and a tip by the
+  race's type; on the way back (the results' CONTINUE, ABANDON RACE, or
+  leaving the replay) the window's own art (`UI_ARCADE_LOADING`) and a tip
+  again, for three frames and while the front end loads; then the menu
+  music starts and the race list (or the arcade results) comes.
 
 The route lines of the race list come from the route table the lap records
 use ([race-hud.md](race-hud.md#lap-records)): 12 routes per district in a

@@ -185,7 +185,6 @@ int run(int argc, char** argv) {
                     results.push_back({o.finished, o.place, o.sprintStanding, o.showOffScore, o.challengeFailed});
                 }
                 race.reset();
-                frontEnd.startMusic();
                 frontEnd.raceEnded(results);
                 continue;
             }

@@ -7,6 +7,7 @@
 
 #include "audio/mixer.h"
 #include "audio/output.h"
+#include "video/decoder.h"
 
 #include <map>
 #include <memory>
@@ -25,6 +26,9 @@ public:
     void play(const std::string& name);
     void startMusic();
     void stopMusic();
+    // A movie's sound from its start (play::MoviePlayer::SoundOut); null
+    // stops it.
+    void playMovieSound(const video::Audio* sound);
 
 private:
     void loadBank(const std::string& installDir, const std::string& bank);
@@ -33,6 +37,8 @@ private:
     std::unique_ptr<audio::Output> output_;
     std::map<std::string, audio::SoundId> named_;  // by lower-case name
     audio::VoiceId music_ = 0;
+    audio::SoundId movieSound_ = 0;
+    audio::VoiceId movieVoice_ = 0;
 };
 
 } // namespace play

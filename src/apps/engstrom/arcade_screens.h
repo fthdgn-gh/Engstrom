@@ -35,8 +35,9 @@ public:
     Choice stepRaces(play::FrontEndWindow& w, frontend::UiCode code);
 
     // The loading screen (`arcade_loading`): the series' art and a tip by
-    // the race's type.
-    void openLoading(play::FrontEndWindow& w);
+    // the race's type. On the way back from a race (`afterRace`) the art is
+    // the window's own (UI_ARCADE_LOADING); the tip is chosen again.
+    void openLoading(play::FrontEndWindow& w, bool afterRace = false);
     // A race finished (its outcome by the arcade's rules): the progress, and
     // whether there is news for `arcade_results`.
     game::ArcadeProgress::News finishRace(const std::vector<game::ArcadeProgress::Result>& results);

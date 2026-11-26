@@ -38,7 +38,8 @@ public:
     // then calls raceEnded).
     const assets::ArcadeRace* raceWanted() const { return raceWanted_ ? arcade_.chosenRace() : nullptr; }
     // Back from the race: the arcade judges it and the front end goes on
-    // (the race list, or the arcade results when it brought news).
+    // (the loading screen again, then the race list, or the arcade results
+    // when it brought news; the menu music starts again with them).
     void raceEnded(const std::vector<game::ArcadeProgress::Result>& results);
     // A UI sound by name (a race's menus play theirs through it).
     void playSound(const std::string& name) { audio_.play(name); }
@@ -48,7 +49,6 @@ public:
         return m ? text(*m) : std::string();
     }
     void stopMusic() { audio_.stopMusic(); }
-    void startMusic() { audio_.startMusic(); }
 
 private:
     struct Screen {  // the state of the window's kind of screen
@@ -80,7 +80,8 @@ private:
     frontend::UiSounds sounds_;
     bool quit_ = false;
     bool raceWanted_ = false;
-    double clock_ = 0;  // seconds of front end so far (the log)
+    bool afterRace_ = false, afterRaceNews_ = false;  // back from a race: the loading screen, then on
+    double clock_ = 0;                                // seconds of front end so far (the log)
 };
 
 } // namespace engstrom

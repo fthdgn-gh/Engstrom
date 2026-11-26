@@ -226,12 +226,12 @@ void ArcadeScreens::showRace(play::FrontEndWindow& w) {
 
 // --- Loading, results ---------------------------------------------------------------
 
-void ArcadeScreens::openLoading(play::FrontEndWindow& w) {
+void ArcadeScreens::openLoading(play::FrontEndWindow& w, bool afterRace) {
     // docs/formats/game-modes.md, "Series and progress": the tip by type;
     // circuit and point-to-point races take the 13 general tips in turn.
     char art[32];
     std::snprintf(art, sizeof art, "UI_ARCADE_IMAGE%d", series_ + 1);
-    w.screen().setTexture("IMAGEBOX1", art);
+    w.screen().setTexture("IMAGEBOX1", afterRace ? "" : art);
     const assets::ArcadeRace* r = chosenRace();
     const std::string type = r ? core::toLower(r->type) : "";
     constexpr size_t kGeneralTips = 1849, kShowOffTips[3] = {77, 1878, 1879};

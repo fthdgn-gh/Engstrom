@@ -18,6 +18,14 @@ struct Frame {
     std::vector<uint8_t> rgba;  // width x height x 4, rows top to bottom
 };
 
+// A movie's sound: 16-bit samples, `channels` (1 or 2) interleaved.
+struct Audio {
+    uint32_t rate = 0;
+    int channels = 0;
+    std::vector<int16_t> samples;
+    bool empty() const { return samples.empty(); }
+};
+
 class Decoder {
 public:
     virtual ~Decoder() = default;
@@ -29,6 +37,9 @@ public:
     // holds a picture other than the last one given; false when it is the
     // same, or past the end.
     virtual bool frameAt(double t, Frame& out) = 0;
+    // The movie's sound, all of it: its first sound track, as stereo when
+    // it has more than two channels. Empty when it has none.
+    virtual Audio audio() = 0;
 };
 
 // Opens a movie file; null when it cannot be read, is of a kind the build

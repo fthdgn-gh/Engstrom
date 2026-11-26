@@ -9,6 +9,7 @@
 #include "gfx/device.h"
 #include "video/decoder.h"
 
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -33,6 +34,12 @@ public:
     bool finished() const;                               // a movie played once has ended
     double length() const { return decoder_ ? decoder_->seconds() : 0.0; }
 
+    // Where a movie's sound goes: given it as the movie starts (and again
+    // each time a looped one starts over), null when it stops. Movies
+    // without sound give nothing.
+    using SoundOut = std::function<void(const video::Audio* sound)>;
+    void setSoundOut(SoundOut out) { soundOut_ = std::move(out); }
+
 private:
     gfx::Device& device_;
     std::string installDir_;
@@ -43,6 +50,8 @@ private:
     uint32_t textureWidth_ = 0, textureHeight_ = 0;
     double time_ = 0;
     bool looped_ = false;
+    SoundOut soundOut_;
+    video::Audio sound_;  // the movie's sound (empty: none)
 };
 
 } // namespace play

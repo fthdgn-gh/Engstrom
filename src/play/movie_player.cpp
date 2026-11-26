@@ -4,6 +4,7 @@
 #include "core/log.h"
 #include "core/text.h"
 
+#include <chrono>
 #include <cmath>
 
 namespace play {
@@ -37,11 +38,26 @@ bool MoviePlayer::play(const std::string& name, bool looped) {
     name_ = name;
     looped_ = looped;
     time_ = 0.0;
+    if (soundOut_) {
+        const auto before = std::chrono::steady_clock::now();
+        sound_ = decoder_->audio();
+        if (!sound_.empty()) {
+            const double ms =
+                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - before).count();
+            core::logInfo("movie " + name + ": sound " + std::to_string(sound_.rate) + " Hz x" +
+                          std::to_string(sound_.channels) + ", " +
+                          std::to_string(double(sound_.samples.size()) / sound_.channels / sound_.rate) + " s (" +
+                          std::to_string(int(ms)) + " ms to decode)");
+            soundOut_(&sound_);
+        }
+    }
     advance(0.0);
     return true;
 }
 
 void MoviePlayer::stop() {
+    if (soundOut_ && !sound_.empty()) soundOut_(nullptr);
+    sound_ = {};
     decoder_.reset();
     name_.clear();
 }
@@ -52,8 +68,13 @@ bool MoviePlayer::finished() const {
 
 void MoviePlayer::advance(double seconds) {
     if (!decoder_) return;
-    time_ += seconds;
     const double length = decoder_->seconds();
+    // A looped movie starting over starts its sound over.
+    if (looped_ && length > 0.0 && soundOut_ && !sound_.empty() &&
+        std::floor((time_ + seconds) / length) > std::floor(time_ / length)) {
+        soundOut_(&sound_);
+    }
+    time_ += seconds;
     double t = time_;
     if (looped_ && length > 0.0) t = std::fmod(time_, length);
     if (!decoder_->frameAt(t, frame_)) return;

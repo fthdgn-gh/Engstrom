@@ -39,6 +39,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       movies_(device, settings.gameDir),
       arcade_(settings.gameDir, strings_),
       sounds_([this](const std::string& name) { audio_.play(name); }) {
+    movies_.setSoundOut([this](const video::Audio* sound) { audio_.playMovieSound(sound); });
     navigator_.onOpen = [this](const std::string& name) { opened(name); };
     navigator_.onClose = [this](const std::string& name) { closed(name); };
     navigator_.request(frontend::Navigator::Move::SwitchTo, first);
@@ -72,7 +73,7 @@ void FrontEnd::opened(const std::string& name) {
         const std::string kind = core::toLower(e->get("kind"));
         if (kind == "arcadeseries") arcade_.openSeries(w);
         if (kind == "arcaderaces") arcade_.openRaces(w);
-        if (kind == "arcadeloading") arcade_.openLoading(w);
+        if (kind == "arcadeloading") arcade_.openLoading(w, afterRace_);
         if (kind == "arcaderesults") arcade_.openResults(w);
         // The texts the window's code makes Multiline.
         for (const std::string& id : e->list("multiline")) w.screen().setMultiline(id, true);
@@ -203,7 +204,18 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         sounds_.play("CLICK");
         if (auto route = flow_.route(name, c == ArcadeScreens::Choice::Back ? "back" : "select")) follow(*route);
     } else if (kind == "arcadeloading") {
-        // Once it has been on screen the app loads the race.
+        // On the way back from a race: the game shows it for three frames,
+        // then loads the front end (the port has nothing to load) and goes on
+        // once it has come in: the menu music and the race list (or the
+        // arcade results when the race brought news). Otherwise, once it has
+        // been on screen the app loads the race.
+        if (afterRace_) {
+            if (s.time < 3.0f / 60.0f || window(name).transitions().running()) return;
+            afterRace_ = false;
+            audio_.startMusic();
+            if (auto route = flow_.route(name, afterRaceNews_ ? "news" : "done")) follow(*route);
+            return;
+        }
         if (s.time > 0.1f) raceWanted_ = true;
     } else if (kind == "arcaderesults") {
         if (code != frontend::UiCode::Select && code != frontend::UiCode::Back) return;
@@ -225,10 +237,13 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
 }
 
 void FrontEnd::raceEnded(const std::vector<game::ArcadeProgress::Result>& results) {
+    // The race is judged, then the loading screen opens again with its own
+    // art and a new tip, as the game's way back to the front end
+    // (docs/formats/game-modes.md, "Series and progress").
     raceWanted_ = false;
-    const game::ArcadeProgress::News news = arcade_.finishRace(results);
-    const std::string top = navigator_.top();
-    if (auto route = flow_.route(top, news.any() ? "news" : "done")) follow(*route);
+    afterRaceNews_ = arcade_.finishRace(results).any();
+    afterRace_ = true;
+    opened(navigator_.top());
 }
 
 void FrontEnd::draw(gfx::Device& device, float width, float height, float seconds, float frameSeconds) {

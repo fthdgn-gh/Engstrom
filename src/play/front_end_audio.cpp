@@ -47,6 +47,18 @@ void FrontEndAudio::play(const std::string& name) {
     mixer_.play(it->second, audio::VoiceParams{});  // once, as recorded
 }
 
+void FrontEndAudio::playMovieSound(const video::Audio* sound) {
+    if (movieVoice_) mixer_.stop(movieVoice_);
+    if (movieSound_) mixer_.destroySound(movieSound_);
+    movieVoice_ = 0;
+    movieSound_ = 0;
+    if (!sound || sound->empty()) return;
+    // As the movie has it (the game's per-movie value, 0.3 / 0.7 / 1.0 on
+    // the boot movies, is not known to be a volume: docs/formats/movies.md).
+    movieSound_ = mixer_.createSound(sound->samples, sound->rate, sound->channels);
+    movieVoice_ = mixer_.play(movieSound_, {});
+}
+
 void FrontEndAudio::startMusic() {
     if (music_ && mixer_.playing(music_)) return;
     const auto it = named_.find("music1");
