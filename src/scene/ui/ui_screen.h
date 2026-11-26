@@ -57,6 +57,9 @@ public:
     void addElement(const assets::UiElement& element) { window_.elements.push_back(element); }
     void setText(const std::string& id, const std::string& text);  // instead of its caption
     void setVisible(const std::string& id, bool visible);
+    // A text or button drawn highlighted (its HighFont), as the focused
+    // button is; until set, as the file says (its `Highlight` line).
+    void setHighlighted(const std::string& id, bool highlighted);
     void setSelected(const std::string& id, int item);  // a menu's highlighted item (0-based)
     int selected(const std::string& id) { return state(id).selected; }
     // A menu's items as text, in place of its AddItem captions (the HUD's
@@ -155,6 +158,7 @@ public:
 private:
     struct State {
         bool visible = true;
+        int highlight = -1;  // 1 highlighted, 0 not, -1 as the file says
         bool hasText = false;
         bool multiline = false;    // set by the window's code: line feeds break lines, long lines wrap
         gfx::TextureId movie = 0;  // a Movie element's current picture

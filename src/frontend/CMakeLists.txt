@@ -3,6 +3,7 @@
 # window files: no drawing, no devices, so it is tested on its own.
 
 add_library(engstrom_frontend STATIC
+    button_focus.cpp
     flow.cpp
     menu.cpp
     navigator.cpp

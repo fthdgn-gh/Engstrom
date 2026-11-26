@@ -2,6 +2,7 @@
 // between windows, the flow file, sound throttling (no GPU or game files).
 
 #include "core/byte_reader.h"
+#include "frontend/button_focus.h"
 #include "frontend/flow.h"
 #include "frontend/menu.h"
 #include "frontend/navigator.h"
@@ -439,7 +440,40 @@ void testSounds() {
 
 } // namespace
 
+void testButtonFocus() {
+    const assets::UiWindow w = assets::parseUiWindow(
+        ";; Jet UI Window File\n"
+        "[BeginUI]\n"
+        "\tBeginButton A_BUT 0.1 0.1 0.2 0.05\n"
+        "\t\t DownButton B_BUT\n"
+        "\t\t UpButton C_BUT\n"
+        "\tEndButton\n"
+        "\tBeginButton B_BUT 0.1 0.2 0.2 0.05\n"
+        "\t\t UpButton A_BUT\n"
+        "\t\t DownButton C_BUT\n"
+        "\tEndButton\n"
+        "\tBeginButton C_BUT 0.1 0.3 0.2 0.05\n"
+        "\t\t Highlight\n"
+        "\t\t UpButton B_BUT\n"
+        "\t\t DownButton A_BUT\n"
+        "\tEndButton\n"
+        "[EndUI]\n",
+        "buttons");
+    frontend::ButtonFocus f(w);
+    check(f.focused() == "C_BUT" && f.buttons().size() == 3, "buttons: the file's highlighted one has the focus");
+    check(f.step(UiCode::Down) && f.focused("a_but"),
+          "buttons: down to the neighbour named, wrapping as the file does");
+    check(!f.step(UiCode::Left) && f.focused("A_BUT"), "buttons: no neighbour that way, no move");
+    f.setHidden("B_BUT", true);
+    check(!f.step(UiCode::Down) && f.focused("A_BUT"), "buttons: a hidden neighbour is not moved to (nor skipped)");
+    f.setNeighbour("A_BUT", UiCode::Down, "C_BUT");
+    check(f.step(UiCode::Down) && f.focused("C_BUT"), "buttons: rewired by the window's code");
+    f.focus("b_but");
+    check(f.focused("B_BUT") && !f.step(UiCode::Select), "buttons: focus set by code; SELECT does not move it");
+}
+
 int main() {
+    testButtonFocus();
     testInput();
     testTransitions();
     testMenu();

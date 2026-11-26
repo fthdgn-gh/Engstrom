@@ -111,6 +111,10 @@ void UiScreen::setVisible(const std::string& id, bool visible) {
     state(id).visible = visible;
 }
 
+void UiScreen::setHighlighted(const std::string& id, bool highlighted) {
+    state(id).highlight = highlighted ? 1 : 0;
+}
+
 void UiScreen::setMenuView(const std::string& id, MenuView view) {
     menuViews_[core::toLower(id)] = std::move(view);
 }
@@ -336,6 +340,10 @@ UiScreen::Span UiScreen::span(float x, float width) const {
 void UiScreen::text(gfx::Device& device, const assets::UiElement& e, const State& state, const Span& sp, float top,
                     float height, const std::string& s, float alpha) {
     const assets::UiProperty* fp = e.find("Font");
+    // Highlighted (the focused button): its HighFont and colour, if it has one.
+    const bool highlighted = state.highlight == 1 || (state.highlight < 0 && e.find("Highlight"));
+    const assets::UiProperty* high = e.find("HighFont");
+    if (highlighted && high && !high->values.empty()) fp = high;
     if (!fp || fp->values.empty() || s.empty()) return;
     // Native: the screen's font files at their size. Scaled: the files for
     // the layout's width, stretched to it.

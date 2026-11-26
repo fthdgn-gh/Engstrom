@@ -1,0 +1,50 @@
+#pragma once
+
+// Focus among a window's Button elements (docs/formats/front-end.md,
+// "Buttons"): each names its neighbours (`UpButton`, `DownButton`,
+// `LeftButton`, `RightButton`); a direction moves the focus to the one named
+// for it, if there is one and it is shown, else nothing happens (a hidden
+// neighbour is not skipped over). The window's code may hide buttons and
+// rewire neighbours (the options pages do). Pure state: the window draws
+// the focused button highlighted.
+
+#include "assets/frontend/ui_window.h"
+#include "frontend/ui_input.h"
+
+#include <map>
+#include <string>
+#include <vector>
+
+namespace frontend {
+
+class ButtonFocus {
+public:
+    explicit ButtonFocus(const assets::UiWindow& window);
+
+    // The focused button's id as the file writes it; empty when none.
+    const std::string& focused() const { return focused_; }
+    bool focused(const std::string& id) const;  // any case
+    void focus(const std::string& id);          // any case; unknown ids are ignored
+    void setHidden(const std::string& id, bool hidden);
+    // The button `id` now moves to `to` on `direction` (Up, Down, Left, Right).
+    void setNeighbour(const std::string& id, UiCode direction, const std::string& to);
+
+    // UP, DOWN, LEFT or RIGHT: true when the focus moved.
+    bool step(UiCode code);
+
+    const std::vector<std::string>& buttons() const { return order_; }  // in the file's order
+
+private:
+    struct Button {
+        std::string id;
+        std::map<UiCode, std::string> next;  // lower-case ids
+        bool hidden = false;
+    };
+    Button* find(const std::string& id);
+
+    std::map<std::string, Button> buttons_;  // by lower-case id
+    std::vector<std::string> order_;
+    std::string focused_;
+};
+
+} // namespace frontend
