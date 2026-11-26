@@ -327,9 +327,10 @@ streams and sound manager get pause calls (what is heard: open).
   AUTO-GEARS); GRAPHICS, STEERING WHEEL and VOICE are the front end's. The
   pages' rules are the front end's ([front-end.md](front-end.md#options)).
   DONE or BACK on the list return to the pause, still frozen, CONTINUE
-  selected again. No save is asked for. Units, the track map and the
-  driver aid info show on the HUD once the race goes on (the game opens
-  its driving HUD again on a resume).
+  selected again. No save is asked for. The game opens its driving HUD
+  again on a resume, so units and the driver aid info should show changed
+  from then (follows from that; not checked in the game; the track map
+  turned back on: open).
 - **ABANDON RACE**: a yes/no box, english.txt 84 / 1823 / 86, "QUIT
   RACE?" / "ALL GAME PROGRESS WILL BE LOST." / "ARE YOU SURE?". YES:
   `closedown`, a black screen with PLEASE WAIT, for three updates; then the
