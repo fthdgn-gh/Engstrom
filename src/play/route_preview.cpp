@@ -95,12 +95,13 @@ void RoutePreview::step(float seconds) {
     yaw_ = wrap(yaw_ + kTurnRate * seconds);
     pitch_ = std::clamp(pitch_, kPitchMin, kPitchMax);
     // The view eases to the orbit's camera and to looking at the pivot from
-    // there, a tenth of the way each frame (at once the first time).
+    // there, a tenth of the way each game frame (1/60 s; at once the first
+    // time).
     const core::Vec3 target = orbitCamera();
     const core::Vec3 look = pivot_ - target;
     const float targetYaw = std::atan2(look.x, look.z);
     const float targetPitch = std::atan2(look.y, std::sqrt(look.x * look.x + look.z * look.z));
-    const float k = snap_ ? 1.0f : kEase;
+    const float k = snap_ ? 1.0f : 1.0f - std::pow(1.0f - kEase, seconds * 60.0f);
     snap_ = false;
     eye_ = eye_ + (target - eye_) * k;
     viewYaw_ = wrap(viewYaw_ + wrap(targetYaw - viewYaw_) * k);

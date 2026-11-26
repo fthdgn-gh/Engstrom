@@ -35,7 +35,8 @@ public:
     // about its centre.
     void select(const std::string& location);
 
-    // One step of the game's frame (1/60 s).
+    // Moves it on by `seconds` (each frame drawn; the game's per-frame
+    // easing is kept as it runs at 60 frames a second).
     void step(float seconds);
     // The view's draw (scene::UiScreen::setView).
     void draw(gfx::Device& device, const scene::UiScreen::ViewRect& rect) const;

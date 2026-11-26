@@ -37,7 +37,7 @@ public:
     // car comes in again.
     void restart();
 
-    // One step of the game's frame (1/60 s).
+    // Moves it on by `seconds` (each frame drawn).
     void step(float seconds);
     // How much of the view shows, 0..1: the window's FADEBOX covers it by
     // 1 - this.

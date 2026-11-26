@@ -211,7 +211,6 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         }
     } else if (kind == "arcadeseries" || kind == "arcaderaces") {
         play::FrontEndWindow& w = window(name);
-        if (kind == "arcaderaces") arcade_.stepRaceViews(w, seconds);
         const ArcadeScreens::Choice c =
             kind == "arcadeseries" ? arcade_.stepSeries(w, code) : arcade_.stepRaces(w, code);
         if (c == ArcadeScreens::Choice::Locked) sounds_.play("NO");
@@ -270,6 +269,11 @@ void FrontEnd::raceEnded(const std::vector<game::ArcadeProgress::Result>& result
 
 void FrontEnd::draw(gfx::Device& device, float width, float height, float seconds, float frameSeconds) {
     movies_.advance(frameSeconds);
+    // The race list's car and map move with every frame drawn, not by the
+    // game's steps: on a screen faster than 60 Hz they would judder.
+    const std::string top = navigator_.top();
+    const frontend::Flow::Entry* e = top.empty() ? nullptr : flow_.window(top);
+    if (e && core::toLower(e->get("kind")) == "arcaderaces") arcade_.stepRaceViews(window(top), frameSeconds);
     const bool boxOpen = messageBox_ != nullptr;
     for (const std::string& name : navigator_.stack()) {
         play::FrontEndWindow& w = window(name);

@@ -3,8 +3,8 @@
 // [--first WINDOW] [--shots DIR]; the install is given once and remembered.
 // F12 saves a screenshot in screenshots/ next to the executable; --shots
 // saves the screen twice a second (for looking at it later);
-// --autopilot and --no-intro are for testing races; --exposure turns on the
-// game's exposure in races (whether the game runs it is open).
+// --autopilot and --no-intro are for testing races; --no-exposure turns off
+// the game's exposure in races (whether the game runs it there is open).
 
 #include "assets/frontend/game_text.h"
 #include "core/game_files.h"
@@ -40,7 +40,7 @@ struct Args {
     std::string shots;                 // a folder for screenshots, twice a second
     bool autopilot = false;            // (testing) the AI drives the player's car
     bool intro = true;                 // (testing) false: races start without their track intro
-    bool exposure = false;             // the game's exposure in races (play::Exposure; open whether it runs)
+    bool exposure = true;              // the game's exposure in races (play::Exposure; open whether it runs)
 };
 
 bool parseArgs(int argc, char** argv, Args& a) {
@@ -59,8 +59,8 @@ bool parseArgs(int argc, char** argv, Args& a) {
             a.autopilot = true;
         } else if (arg == "--no-intro") {
             a.intro = false;
-        } else if (arg == "--exposure") {
-            a.exposure = true;
+        } else if (arg == "--no-exposure") {
+            a.exposure = false;
         } else {
             return false;
         }
@@ -86,7 +86,7 @@ int run(int argc, char** argv) {
         std::fprintf(
             stderr,
             "usage: engstrom [--game DIR] [--window WxH] [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro]\n"
-            "       [--exposure]\n");
+            "       [--no-exposure]\n");
         return 2;
     }
     play::ScreenSettings settings;

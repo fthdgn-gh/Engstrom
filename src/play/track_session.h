@@ -70,8 +70,9 @@ public:
         // EXIT (off in the viewer, where Escape quits).
         bool pauseMenu = false;
         // The game's exposure (play::Exposure; needs the motion blur's
-        // image). Off until it is known that the game runs it in a race;
-        // with `options`, only while LIGHT FLARES is on.
+        // image). The game sets it on (the viewer leaves it off; whether
+        // the game runs it in a race is open); with `options`, only while
+        // LIGHT FLARES is on.
         bool exposure = false;
         // The player's options (null: the fields above as given). The race
         // takes them at its start and as the pause's OPTIONS changes them

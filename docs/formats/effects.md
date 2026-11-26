@@ -757,8 +757,9 @@ Open: that the game runs these in a race at all (a view flag set in code
 not traced; to read live). The port's frames with the exposure match the
 game's video of arcade race 1 on the grid closely (mean luma 141 against
 138, median 132 against 127, 95th percentile 252 against 241; 74, 66 and
-150 without it). Port: `play::Exposure`, behind `engstrom --exposure` until
-the flag is read; the glow is not ported.
+150 without it). Port: `play::Exposure`, on in the game's races (it matches
+the video; `engstrom --no-exposure` turns it off) while the flag's reading
+is open; the glow is not ported.
 
 ## Car glass (`Material_CarGlass`), read from its shaders
 
