@@ -81,6 +81,11 @@ target_link_libraries(exposure_test PRIVATE engstrom_play)
 target_compile_options(exposure_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME exposure COMMAND exposure_test)
 
+add_executable(options_test options_test.cpp)
+target_link_libraries(options_test PRIVATE engstrom_game)
+target_compile_options(options_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME options COMMAND options_test)
+
 add_executable(config_test config_test.cpp)
 target_link_libraries(config_test PRIVATE engstrom_game)
 target_compile_definitions(config_test PRIVATE ENGSTROM_CONFIG_DIR="${PROJECT_SOURCE_DIR}/config")

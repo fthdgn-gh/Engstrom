@@ -58,7 +58,8 @@ public:
         float from = 0;                        // a replay simulated up to here first
         bool autopilot = false, intro = true, motionBlur = true, widescreen = false, sound = true;
         bool xboxEffects = false, showCollision = false, record = false;
-        int reflection = 3;  // the game's REFLECTION option, 0-3
+        int reflection = 3;      // the game's REFLECTION option, 0-3
+        float sfxVolume = 1.0f;  // the AUDIO page's SFX, 0..1
         float stickSensitivity = 0.5f;
         std::string controls;     // the user's controls file (empty: the default place)
         std::string recordAudio;  // a WAV to save the race's sound in; empty: none

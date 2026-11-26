@@ -17,6 +17,7 @@ add_library(engstrom_game STATIC
     camera/track_intro.cpp
     camera/tv_camera.cpp
     hud/race_hud.cpp
+    options/options.cpp
     race/car_damage.cpp
     race/car_looks.cpp
     race/car_value.cpp

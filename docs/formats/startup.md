@@ -25,6 +25,19 @@ The game reads its settings from the registry key
 If the settings can't be read, the game starts a helper (**Open:**
 presumably `JuicedConfig.exe`) or shows an error.
 
+### reg.cf1 (the GRAPHICS page)
+
+`%APPDATA%\THQ\Juiced\reg.cf1`, 0x4c bytes, little-endian dwords: 0x10000;
+a checksum (the 32-bit sum of the next seven); SHADOWS (1 no, 2 yes);
+REFLECTIONS (0..3: off, low, medium, high); TRACK DETAIL (float 0..1);
+MOTION BLUR, LIGHT FLARES (the glow), DEPTH OF FIELD (0/1); BRIGHTNESS
+(float, 0.5 the default); nine zeros; a leftover stack address. Read at
+start; rewritten whenever the game's save job writes a file, not when the
+page closes. The rest of the options live in the profile (`juicey.dat`; the
+first twenty option values appear at offset 0xc17a in one save; the layout
+of the rest is open). The port reads reg.cf1 once, the first time, into its
+own settings file (`game::applyGameGraphics`).
+
 ## Start-up order
 
 1. Read the settings (above).

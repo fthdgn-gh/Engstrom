@@ -22,6 +22,8 @@ struct ScreenSettings {
     // The game's widescreen option (its lenses: the race cameras', the menus'
     // 3D views'). On, as the user's game has it, until the options are read.
     bool widescreen = true;
+    bool trackMap = true;    // the GAME page's TRACK MAP: off hides the HUD's map
+    bool driverAids = true;  // DRIVER AID INFO: the HUD's brake and bend hints
 };
 
 } // namespace play

@@ -232,6 +232,40 @@ ARE YOU SURE?"; YES closes the game at once. Back asks about losing
 unsaved progress; YES returns to the title screen, NO stays. The first
 time the menu opens it also loads the high scores.
 
+## Options
+
+OPTIONS (from the main menu, and from the pause menu) lists AUDIO, GAME,
+CONTROLS (front end only), GRAPHICS, STEERING WHEEL, VOICE, DONE. The
+pages, with the game's defaults:
+
+| Page | Settings (default) |
+|---|---|
+| AUDIO | MUSIC (0.9), SFX (0.75), SPEECH (1.0), sliders; SOUNDTRACKS (front end: the songs to play) |
+| GAME | AUTO-GEARS (yes; not in a race), TRACK MAP (yes), UNITS (MPH for English, KPH otherwise), DRIVER AID INFO (yes), A.I. DIFFICULTY (normal / hard), STEERING SENSITIVITY (0.5, slider) |
+| GRAPHICS | BRIGHTNESS (0.5, slider, the gamma ramp), TRACK DETAIL (slider), SHADOWS, REFLECTIONS (off / low / medium / high), MOTION BLUR, LIGHT FLARES, DEPTH OF FIELD, RESET TO DEFAULTS |
+| STEERING WHEEL | USE STEERING WHEEL (no), USE SPEED DEPENDENT STEERING (yes), USE FORCE FEEDBACK (yes), FORCE FEEDBACK STRENGTH (0.5), STEERING SENSITIVITY (the GAME page's) |
+| VOICE | input and output devices (none) |
+
+The rows are buttons (focus moves by their neighbour names); the sliders
+are meters moved continuously while a direction is held, half the range a
+second, no steps. Toggles flip on LEFT or RIGHT (REFLECTIONS steps and
+wraps). AUDIO and GRAPHICS change at once; BACK reverts them (GAME reverts
+all but the difficulty; STEERING WHEEL and VOICE only change on DONE).
+The graphics defaults come from a table by the graphics card (the port
+starts from medium reflections, the others on, detail 0.75).
+
+The port keeps the options in its own `settings.toml` (the settings
+folder: `%APPDATA%\Engstrom\Engstrom` on Windows), its graphics read
+from the game's `reg.cf1` the first time ([startup.md](startup.md));
+`game::Options`. Applied so far: the front end's music and UI sound
+volumes, the race's sound (SFX), units, track map, driver aid info,
+motion blur, reflections, steering sensitivity, and LIGHT FLARES gating
+the exposure. Stored, not applied yet: speech, auto gears, the
+difficulty, brightness, track detail, shadows, depth of field, the wheel
+and voice settings. The game resets the options to defaults each time the
+title screen opens (a profile then brings its own); the port, without
+profiles, keeps its file.
+
 ## Open
 
 - The startup screen's real duration, and whether the disclaimer's 5 s

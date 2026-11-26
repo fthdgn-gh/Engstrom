@@ -10,6 +10,7 @@
 #include "frontend/navigator.h"
 #include "frontend/ui_input.h"
 #include "frontend/ui_sounds.h"
+#include "game/options/options.h"
 #include "play/front_end_audio.h"
 #include "play/front_end_window.h"
 #include "play/movie_player.h"
@@ -25,8 +26,10 @@ namespace engstrom {
 
 class FrontEnd {
 public:
+    // `options`: the player's (the OPTIONS pages change them, and the
+    // front end's sound follows them).
     FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, frontend::Flow flow,
-             std::vector<std::string> strings, const std::string& first);
+             std::vector<std::string> strings, const std::string& first, game::Options& options);
 
     // One step of the front end (1/60 s): this step's input code, and whether
     // any key, button or pad button was pressed (or is held).
@@ -66,6 +69,7 @@ private:
     std::string text(const frontend::Flow::Entry& message) const;
 
     gfx::Device& device_;
+    game::Options& options_;
     play::ScreenSettings settings_;
     frontend::Flow flow_;
     std::vector<std::string> strings_;  // english.txt

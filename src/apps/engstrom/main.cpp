@@ -20,6 +20,7 @@
 #include "play/race_setup.h"
 #include "play/track_session.h"
 #include "play/ui_keys.h"
+#include "settings_file.h"
 
 #include <algorithm>
 #include <chrono>
@@ -111,7 +112,9 @@ int run(int argc, char** argv) {
     const auto controls = input::loadControls(files, input::userControlsFile("", window->settingsFolder()));
     input::Actions ui(controls, "UI");
 
-    engstrom::FrontEnd frontEnd(*device, settings, std::move(flow), std::move(strings), args.first);
+    // The player's options (settings.toml in the settings folder).
+    game::Options options = engstrom::loadOptions(window->settingsFolder());
+    engstrom::FrontEnd frontEnd(*device, settings, std::move(flow), std::move(strings), args.first, options);
 
     // The front end steps at 1/60 s, as the game's frame; drawing follows the screen.
     constexpr float kStep = 1.0f / 60.0f;
@@ -172,10 +175,18 @@ int run(int argc, char** argv) {
             if (play::arcadeRaceConfig(settings.gameDir, wanted, wanted.number, c)) {
                 c.screen = settings;
                 c.widescreen = settings.widescreen;
+                // The options a race takes.
+                c.screen.kph = options.kph;
+                c.screen.trackMap = options.trackMap;
+                c.screen.driverAids = options.driverAids;
+                c.motionBlur = options.motionBlur;
+                c.reflection = options.reflections;
+                c.stickSensitivity = options.steeringSensitivity;
+                c.sfxVolume = options.sfx;
                 c.autopilot = args.autopilot;
                 c.intro = args.intro;
                 c.pauseMenu = true;
-                c.exposure = args.exposure;
+                c.exposure = args.exposure && options.lightFlares;  // the game's GLOW option gates it
                 c.uiSound = [&frontEnd](const std::string& name) { frontEnd.playSound(name); };
                 if (const std::string note = frontEnd.messageText("not_yet"); !note.empty()) c.notYet = note;
                 frontEnd.stopMusic();

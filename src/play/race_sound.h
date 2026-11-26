@@ -37,7 +37,15 @@ public:
     void setGround(const physics::CollisionMesh* ground) { ground_ = ground; }
     // The replay screen silences the race while paused, slowed or fast
     // forwarded (GUESS that it is all of the race's sound).
-    void setMuted(bool muted) { mixer_.setMasterVolume(muted ? 0.0f : 1.0f); }
+    void setMuted(bool muted) {
+        muted_ = muted;
+        mixer_.setMasterVolume(muted ? 0.0f : volume_);
+    }
+    // The AUDIO page's SFX, 0..1 (the game's sound system takes it).
+    void setVolume(float volume) {
+        volume_ = volume;
+        setMuted(muted_);
+    }
     // The race started again (RaceDriver::restart).
     void restart() {
         if (raceAudio_) raceAudio_->restart();
@@ -64,6 +72,8 @@ private:
     std::unique_ptr<game::RaceAudio> raceAudio_;
     RaceDriver& driver_;
     float audioTime_ = 0;
+    float volume_ = 1.0f;
+    bool muted_ = false;
     const physics::CollisionMesh* ground_ = nullptr;
     float groundY_ = 0;  // the last ground found under the camera
     const scene::TrackModel* track_ = nullptr;

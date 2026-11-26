@@ -1,0 +1,51 @@
+#pragma once
+
+// The player's options: the OPTIONS pages' settings with the game's
+// defaults (docs/formats/front-end.md, "Options"). The port keeps them in
+// its own settings.toml in the user's settings folder (the game keeps the
+// graphics in reg.cf1 and the rest in the profile); on the first run the
+// graphics start from the game's reg.cf1 when there is one.
+
+#include <string>
+
+namespace game {
+
+struct Options {
+    // AUDIO: volumes 0..1.
+    float music = 0.9f, sfx = 0.75f, speech = 1.0f;
+    // GAME.
+    bool autoGears = true;
+    bool trackMap = true;
+    bool kph = false;  // UNITS: the game's default is MPH for English, KPH otherwise
+    bool driverAids = true;
+    int aiDifficulty = 0;  // 0 NORMAL, 1 HARD
+    float steeringSensitivity = 0.5f;
+    // GRAPHICS (the game's RESET TO DEFAULTS for a common card: its tier 3).
+    float brightness = 0.5f;
+    float trackDetail = 0.75f;
+    bool shadows = true;
+    int reflections = 2;  // 0 OFF, 1 LOW, 2 MED, 3 HI
+    bool motionBlur = true;
+    bool lightFlares = true;  // the GLOW option: the glow and the exposure
+    bool depthOfField = true;
+    // STEERING WHEEL.
+    bool useWheel = false;
+    bool speedDependentSteering = true;
+    bool forceFeedback = true;
+    float forceFeedbackStrength = 0.5f;
+    // VOICE: device names, "none" for none.
+    std::string voiceInput = "none", voiceOutput = "none";
+};
+
+// The options a settings file sets, over the defaults; keys it does not
+// know are skipped. Throws core::ParseError on a malformed file.
+Options parseOptions(const std::string& text, const std::string& source);
+// The settings file for `options` (TOML, sections by page).
+std::string writeOptions(const Options& options);
+
+// The graphics of the game's reg.cf1 (%APPDATA%\THQ\Juiced\reg.cf1; docs/
+// formats/startup.md, "Settings"), applied to `options`. False (and
+// nothing changed) when the data is not such a file.
+bool applyGameGraphics(const std::string& regCf1, Options& options);
+
+} // namespace game

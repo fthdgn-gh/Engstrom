@@ -151,6 +151,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
     makeEffects();
     if (driver_ && c.sound) {
         sound_ = std::make_unique<RaceSound>(c.gameDir, *driver_, c.weather, c.wet, c.recordAudio);
+        sound_->setVolume(c.sfxVolume);
         sound_->setPuddles(track_->puddles());
         if (effects_) sound_->setTrackSounds(*track_, effects_->defs());
         sound_->setGround(collision_.get());

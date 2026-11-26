@@ -44,7 +44,9 @@ void FrontEndAudio::loadBank(const std::string& installDir, const std::string& b
 void FrontEndAudio::play(const std::string& name) {
     const auto it = named_.find(core::toLower(name));
     if (it == named_.end()) return;
-    mixer_.play(it->second, audio::VoiceParams{});  // once, as recorded
+    audio::VoiceParams params;  // once, as recorded, at the SFX volume
+    params.volume = sfxVolume_;
+    mixer_.play(it->second, params);
 }
 
 void FrontEndAudio::playMovieSound(const video::Audio* sound) {
@@ -57,6 +59,15 @@ void FrontEndAudio::playMovieSound(const video::Audio* sound) {
     audio::VoiceParams params;
     params.volume = movieVolume_;
     movieVoice_ = mixer_.play(movieSound_, params);
+}
+
+void FrontEndAudio::setVolumes(float music, float sfx) {
+    musicVolume_ = music;
+    sfxVolume_ = sfx;
+    if (!music_) return;
+    audio::VoiceParams params;
+    params.volume = music;
+    mixer_.set(music_, params);
 }
 
 void FrontEndAudio::setMovieVolume(float volume) {
@@ -73,6 +84,7 @@ void FrontEndAudio::startMusic() {
     if (it == named_.end()) return;
     audio::VoiceParams p;
     p.loop = true;
+    p.volume = musicVolume_;
     music_ = mixer_.play(it->second, p);
 }
 

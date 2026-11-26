@@ -32,6 +32,8 @@ public:
     // The movie's volume, 0..1 (the window's code sets it): now, and for the
     // next movie's sound.
     void setMovieVolume(float volume);
+    // The AUDIO page's MUSIC (the menu music) and SFX (the UI sounds), 0..1.
+    void setVolumes(float music, float sfx);
 
 private:
     void loadBank(const std::string& installDir, const std::string& bank);
@@ -43,6 +45,7 @@ private:
     audio::SoundId movieSound_ = 0;
     audio::VoiceId movieVoice_ = 0;
     float movieVolume_ = 1.0f;
+    float musicVolume_ = 1.0f, sfxVolume_ = 1.0f;
 };
 
 } // namespace play

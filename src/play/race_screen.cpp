@@ -52,6 +52,12 @@ RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene
         }
     }
     if (screen_ && driver && track) openRaceHud(o, *track, race);
+    // TRACK MAP off: the game hides every element whose name has "MAP".
+    if (screen_ && !o.trackMap) {
+        for (const assets::UiElement& e : screen_->window().elements) {
+            if (core::toUpper(e.id).find("MAP") != std::string::npos) screen_->setVisible(e.id, false);
+        }
+    }
     if (driver && (o.debugHud || !raceHud_)) debugHud_ = std::make_unique<Hud>(device);
     hudTime_ = driver ? driver->time() : 0.0f;
 }
@@ -65,9 +71,9 @@ void RaceScreen::openRaceHud(const ScreenSettings& o, const scene::TrackModel& t
     game::RaceHud::Options hud;
     hud.mph = !o.kph;
     hud.fadeRecords = !race || (race->type != "Sprint" && race->type != "ShowOff");  // (Show Off: type 4, kept)
-    hud.aidArrow = !race || race->type != "Sprint";
+    hud.aidArrow = (!race || race->type != "Sprint") && o.driverAids;
     hud.splits = !race || race->type != "Sprint";
-    hud.aidText = !race || race->type != "Speed";
+    hud.aidText = (!race || race->type != "Speed") && o.driverAids;
     if (series_) {
         hud.sprint = true;
         hud.heat = series_->heat;

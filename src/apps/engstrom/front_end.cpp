@@ -30,8 +30,9 @@ float movieLength(const std::string& installDir, const assets::UiWindow& window)
 } // namespace
 
 FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, frontend::Flow flow,
-                   std::vector<std::string> strings, const std::string& first)
+                   std::vector<std::string> strings, const std::string& first, game::Options& options)
     : device_(device),
+      options_(options),
       settings_(settings),
       flow_(std::move(flow)),
       strings_(std::move(strings)),
@@ -39,6 +40,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       movies_(device, settings.gameDir),
       arcade_(device, settings.gameDir, strings_, settings.widescreen),
       sounds_([this](const std::string& name) { audio_.play(name); }) {
+    audio_.setVolumes(options_.music, options_.sfx);
     movies_.setSoundOut([this](const video::Audio* sound) { audio_.playMovieSound(sound); });
     navigator_.onOpen = [this](const std::string& name) { opened(name); };
     navigator_.onClose = [this](const std::string& name) { closed(name); };

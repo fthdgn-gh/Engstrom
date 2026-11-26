@@ -1,0 +1,128 @@
+#include "game/options/options.h"
+
+#include "core/config_file.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <cstring>
+#include <sstream>
+
+namespace game {
+
+namespace {
+
+// A value of the file's table at `section.key`, when it is there and of
+// the right kind.
+const toml::node* find(const toml::table& file, const char* section, const char* key) {
+    const toml::node* s = file.get(section);
+    const toml::table* t = s ? s->as_table() : nullptr;
+    return t ? t->get(key) : nullptr;
+}
+
+void read(const toml::table& file, const char* section, const char* key, float& out, float lo, float hi) {
+    const toml::node* n = find(file, section, key);
+    if (!n) return;
+    if (const auto* f = n->as_floating_point()) out = float(f->get());
+    if (const auto* i = n->as_integer()) out = float(i->get());
+    out = std::clamp(out, lo, hi);
+}
+
+void read(const toml::table& file, const char* section, const char* key, bool& out) {
+    const toml::node* n = find(file, section, key);
+    if (const auto* b = n ? n->as_boolean() : nullptr) out = b->get();
+}
+
+void read(const toml::table& file, const char* section, const char* key, int& out, int lo, int hi) {
+    const toml::node* n = find(file, section, key);
+    if (const auto* i = n ? n->as_integer() : nullptr) out = int(std::clamp<int64_t>(i->get(), lo, hi));
+}
+
+void read(const toml::table& file, const char* section, const char* key, std::string& out) {
+    const toml::node* n = find(file, section, key);
+    if (const auto* s = n ? n->as_string() : nullptr) out = s->get();
+}
+
+std::string quoted(const std::string& s) {
+    std::string out = "\"";
+    for (const char c : s) {
+        if (c == '"' || c == '\\') out += '\\';
+        out += c;
+    }
+    return out + "\"";
+}
+
+} // namespace
+
+Options parseOptions(const std::string& text, const std::string& source) {
+    const toml::table file = core::parseConfig(text, source);
+    Options o;
+    read(file, "audio", "music", o.music, 0.0f, 1.0f);
+    read(file, "audio", "sfx", o.sfx, 0.0f, 1.0f);
+    read(file, "audio", "speech", o.speech, 0.0f, 1.0f);
+    read(file, "game", "auto-gears", o.autoGears);
+    read(file, "game", "track-map", o.trackMap);
+    read(file, "game", "kph", o.kph);
+    read(file, "game", "driver-aids", o.driverAids);
+    read(file, "game", "ai-difficulty", o.aiDifficulty, 0, 1);
+    read(file, "game", "steering-sensitivity", o.steeringSensitivity, 0.0f, 1.0f);
+    read(file, "graphics", "brightness", o.brightness, 0.0f, 1.0f);
+    read(file, "graphics", "track-detail", o.trackDetail, 0.0f, 1.0f);
+    read(file, "graphics", "shadows", o.shadows);
+    read(file, "graphics", "reflections", o.reflections, 0, 3);
+    read(file, "graphics", "motion-blur", o.motionBlur);
+    read(file, "graphics", "light-flares", o.lightFlares);
+    read(file, "graphics", "depth-of-field", o.depthOfField);
+    read(file, "wheel", "use-wheel", o.useWheel);
+    read(file, "wheel", "speed-dependent-steering", o.speedDependentSteering);
+    read(file, "wheel", "force-feedback", o.forceFeedback);
+    read(file, "wheel", "force-feedback-strength", o.forceFeedbackStrength, 0.0f, 1.0f);
+    read(file, "voice", "input", o.voiceInput);
+    read(file, "voice", "output", o.voiceOutput);
+    return o;
+}
+
+std::string writeOptions(const Options& o) {
+    std::ostringstream out;
+    const auto yes = [](bool b) { return b ? "true" : "false"; };
+    out << "# Engstrom's options (the OPTIONS pages). Volumes and sliders 0..1.\n\n";
+    out << "[audio]\nmusic = " << o.music << "\nsfx = " << o.sfx << "\nspeech = " << o.speech << "\n\n";
+    out << "[game]\nauto-gears = " << yes(o.autoGears) << "\ntrack-map = " << yes(o.trackMap)
+        << "\nkph = " << yes(o.kph) << "\ndriver-aids = " << yes(o.driverAids) << "\nai-difficulty = " << o.aiDifficulty
+        << "  # 0 normal, 1 hard\nsteering-sensitivity = " << o.steeringSensitivity << "\n\n";
+    out << "[graphics]\nbrightness = " << o.brightness << "\ntrack-detail = " << o.trackDetail
+        << "\nshadows = " << yes(o.shadows) << "\nreflections = " << o.reflections
+        << "  # 0 off, 1 low, 2 medium, 3 high\nmotion-blur = " << yes(o.motionBlur)
+        << "\nlight-flares = " << yes(o.lightFlares) << "\ndepth-of-field = " << yes(o.depthOfField) << "\n\n";
+    out << "[wheel]\nuse-wheel = " << yes(o.useWheel)
+        << "\nspeed-dependent-steering = " << yes(o.speedDependentSteering)
+        << "\nforce-feedback = " << yes(o.forceFeedback) << "\nforce-feedback-strength = " << o.forceFeedbackStrength
+        << "\n\n";
+    out << "[voice]\ninput = " << quoted(o.voiceInput) << "\noutput = " << quoted(o.voiceOutput) << "\n";
+    return out.str();
+}
+
+bool applyGameGraphics(const std::string& data, Options& o) {
+    // 0x4c bytes: 0x10000, a checksum (the sum of the next seven dwords),
+    // shadows (1 no, 2 yes), reflections (0..3), track detail (float),
+    // motion blur, glow, depth of field (0/1), brightness (float), zeros.
+    constexpr size_t kSize = 0x4c;
+    if (data.size() != kSize) return false;
+    uint32_t d[kSize / 4];
+    std::memcpy(d, data.data(), kSize);
+    uint32_t sum = 0;
+    for (int i = 2; i <= 8; ++i) sum += d[i];
+    if (d[0] != 0x10000 || d[1] != sum) return false;
+    float detail = 0, brightness = 0;
+    std::memcpy(&detail, &d[4], 4);
+    std::memcpy(&brightness, &d[8], 4);
+    o.shadows = d[2] == 2;
+    o.reflections = int(std::min<uint32_t>(d[3], 3));
+    o.trackDetail = std::clamp(detail, 0.0f, 1.0f);
+    o.motionBlur = d[5] != 0;
+    o.lightFlares = d[6] != 0;
+    o.depthOfField = d[7] != 0;
+    o.brightness = std::clamp(brightness, 0.0f, 1.0f);
+    return true;
+}
+
+} // namespace game
