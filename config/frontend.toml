@@ -79,7 +79,7 @@ on.instant = "goto arcade_championship"
 on.custom  = "message not_yet"
 on.multi   = "message not_yet"
 on.online  = "message not_yet"
-on.options = "message not_yet"
+on.options = "goto opts_bg"
 on.extras  = "message not_yet"
 on.quit    = "message quit_to_windows"
 on.back    = "message lose_progress"
@@ -97,6 +97,52 @@ on.yes  = "quit"
 choices = "yesno"
 lines   = [1528]
 on.yes  = "goto start"
+
+# --- Options -------------------------------------------------------------------
+# The backdrop, the OPTIONS list on it, and the pages (each takes the list's
+# place, and gives it back). CONTROLS (the game rebinds the controller, no
+# page) waits for the port's own control mapping screen.
+[window.opts_bg]
+kind = "Backdrop"
+open = "opts_menu"
+
+[window.opts_menu]
+kind       = "OptionsMenu"
+menu       = "MENU"
+follow     = "BACKMENU"
+on.audio   = "replace opts_audio"
+on.game    = "replace opts_game_pc"
+on.control = "message not_yet"
+on.graph   = "replace opts_graphics"
+on.wheel   = "replace opts_wheel_dx9"
+on.voice   = "replace opts_voice"
+on.done    = "goto menu"
+on.back    = "goto menu"
+
+[window.opts_audio]
+kind    = "OptionsAudio"
+on.done = "replace opts_menu"
+on.back = "replace opts_menu"
+
+[window.opts_game_pc]
+kind    = "OptionsGame"
+on.done = "replace opts_menu"
+on.back = "replace opts_menu"
+
+[window.opts_graphics]
+kind    = "OptionsGraphics"
+on.done = "replace opts_menu"
+on.back = "replace opts_menu"
+
+[window.opts_wheel_dx9]
+kind    = "OptionsWheel"
+on.done = "replace opts_menu"
+on.back = "replace opts_menu"
+
+[window.opts_voice]
+kind    = "OptionsVoice"
+on.done = "replace opts_menu"
+on.back = "replace opts_menu"
 
 # --- Arcade ------------------------------------------------------------------------
 # The series list and the race list of the chosen series

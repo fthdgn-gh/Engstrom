@@ -239,7 +239,7 @@ the next selected, the arcade results on news); the race's pause menu
 (CONTINUE, RESTART, ABANDON RACE) and "Quit Replay?" (`play::PauseMenu`;
 docs/formats/race-hud.md, "The pause"); movies with their sound (step 5); the boot (step 6). Not yet: the turntable car and the route
 map on the race list, the cars' bhp, the loading spinner's animation
-(`Animated`), the pause menu's OPTIONS pages, the profile manager,
+the pause menu's OPTIONS pages, the profile manager,
 the options, extras, career, custom race, multiplayer, the menu sounds'
 choice of sample (to check by ear).
 

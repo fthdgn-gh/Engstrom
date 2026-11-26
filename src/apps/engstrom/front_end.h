@@ -11,12 +11,14 @@
 #include "frontend/ui_input.h"
 #include "frontend/ui_sounds.h"
 #include "game/options/options.h"
+#include "options_screens.h"
 #include "play/front_end_audio.h"
 #include "play/front_end_window.h"
 #include "play/movie_player.h"
 #include "play/msg_box.h"
 #include "play/screen_settings.h"
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -28,12 +30,15 @@ class FrontEnd {
 public:
     // `options`: the player's (the OPTIONS pages change them, and the
     // front end's sound follows them).
+    // `saveOptions` keeps them (as an options page is left).
     FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, frontend::Flow flow,
-             std::vector<std::string> strings, const std::string& first, game::Options& options);
+             std::vector<std::string> strings, const std::string& first, game::Options& options,
+             std::function<void()> saveOptions);
 
-    // One step of the front end (1/60 s): this step's input code, and whether
-    // any key, button or pad button was pressed (or is held).
-    void step(frontend::UiCode code, bool anyPressed, bool anyHeld, float seconds);
+    // One step of the front end (1/60 s): this step's input code, the
+    // directions held now (the options' sliders), and whether any key,
+    // button or pad button was pressed (or is held).
+    void step(frontend::UiCode code, const frontend::UiKeys& held, bool anyPressed, bool anyHeld, float seconds);
     void draw(gfx::Device& device, float width, float height, float seconds, float frameSeconds);
     bool quit() const { return quit_; }
 
@@ -81,6 +86,9 @@ private:
     play::FrontEndAudio audio_;
     play::MoviePlayer movies_;
     ArcadeScreens arcade_;
+    OptionsScreens optionsScreens_;
+    std::function<void()> saveOptions_;
+    frontend::UiKeys held_;  // this step's held directions
     frontend::UiSounds sounds_;
     bool quit_ = false;
     bool raceWanted_ = false;

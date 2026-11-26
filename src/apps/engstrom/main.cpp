@@ -114,7 +114,8 @@ int run(int argc, char** argv) {
 
     // The player's options (settings.toml in the settings folder).
     game::Options options = engstrom::loadOptions(window->settingsFolder());
-    engstrom::FrontEnd frontEnd(*device, settings, std::move(flow), std::move(strings), args.first, options);
+    engstrom::FrontEnd frontEnd(*device, settings, std::move(flow), std::move(strings), args.first, options,
+                                [&] { engstrom::saveOptions(window->settingsFolder(), options); });
 
     // The front end steps at 1/60 s, as the game's frame; drawing follows the screen.
     constexpr float kStep = 1.0f / 60.0f;
@@ -231,7 +232,7 @@ int run(int argc, char** argv) {
         pending += seconds;
         while (pending >= kStep) {
             const frontend::UiKeys stepKeys = latched;
-            frontEnd.step(uiInput.step(stepKeys, kStep), latchedPress, down, kStep);
+            frontEnd.step(uiInput.step(stepKeys, kStep), keys, latchedPress, down, kStep);
             // Taps are used up; held directions carry on into the next step.
             latched = {};
             latched.left = keys.left, latched.right = keys.right, latched.up = keys.up, latched.down = keys.down;

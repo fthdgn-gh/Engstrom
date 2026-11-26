@@ -30,7 +30,8 @@ float movieLength(const std::string& installDir, const assets::UiWindow& window)
 } // namespace
 
 FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, frontend::Flow flow,
-                   std::vector<std::string> strings, const std::string& first, game::Options& options)
+                   std::vector<std::string> strings, const std::string& first, game::Options& options,
+                   std::function<void()> saveOptions)
     : device_(device),
       options_(options),
       settings_(settings),
@@ -39,6 +40,8 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       audio_(settings.gameDir),
       movies_(device, settings.gameDir),
       arcade_(device, settings.gameDir, strings_, settings.widescreen),
+      optionsScreens_(options, strings_, [this] { audio_.setVolumes(options_.music, options_.sfx); }),
+      saveOptions_(std::move(saveOptions)),
       sounds_([this](const std::string& name) { audio_.play(name); }) {
     audio_.setVolumes(options_.music, options_.sfx);
     movies_.setSoundOut([this](const video::Audio* sound) { audio_.playMovieSound(sound); });
@@ -80,6 +83,11 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "arcaderaces") arcade_.openRaces(w);
         if (kind == "arcadeloading") arcade_.openLoading(w, afterRace_);
         if (kind == "arcaderesults") arcade_.openResults(w);
+        // OPTIONS: its menu, and each page. The backdrop opens its window on
+        // top (`open`).
+        if (kind == "optionsmenu") optionsScreens_.openMenu(w);
+        if (kind.rfind("options", 0) == 0 && kind != "optionsmenu") optionsScreens_.openPage(kind, w);
+        if (!e->get("open").empty()) navigator_.request(frontend::Navigator::Move::Open, e->get("open"));
         // The texts the window's code makes Multiline.
         for (const std::string& id : e->list("multiline")) w.screen().setMultiline(id, true);
     }
@@ -148,7 +156,8 @@ void FrontEnd::follow(const frontend::Flow::Route& route) {
     }
 }
 
-void FrontEnd::step(frontend::UiCode code, bool anyPressed, bool anyHeld, float seconds) {
+void FrontEnd::step(frontend::UiCode code, const frontend::UiKeys& held, bool anyPressed, bool anyHeld, float seconds) {
+    held_ = held;
     clock_ += seconds;
     sounds_.step(seconds);
     const std::string top = navigator_.top();
@@ -228,7 +237,13 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         sounds_.play("CLICK");
         // A series just completed goes back to the series list.
         if (auto route = flow_.route(name, arcade_.news().seriesComplete ? "complete" : "ok")) follow(*route);
-    } else if (kind == "menu") {
+    } else if (kind.rfind("options", 0) == 0 && kind != "optionsmenu") {
+        // An options page: left by DONE or BACK, the options kept.
+        const OptionsScreens::Result r = optionsScreens_.stepPage(kind, window(name), code, held_, seconds, sounds_);
+        if (r == OptionsScreens::Result::None) return;
+        if (saveOptions_) saveOptions_();
+        if (auto route = flow_.route(name, r == OptionsScreens::Result::Done ? "done" : "back")) follow(*route);
+    } else if (kind == "menu" || kind == "optionsmenu") {
         if (code != frontend::UiCode::Select && code != frontend::UiCode::Back) return;
         std::string action = "back";
         if (code == frontend::UiCode::Select) {

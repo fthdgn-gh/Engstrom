@@ -138,6 +138,35 @@ void UiScreen::eraseMenuItem(const std::string& id, const std::string& action) {
     }
 }
 
+void UiScreen::duplicateMenuItem(const std::string& id, size_t index) {
+    for (assets::UiElement& e : window_.elements) {
+        if (core::toLower(e.id) != core::toLower(id)) continue;
+        size_t n = 0;
+        for (size_t i = 0; i < e.properties.size(); ++i) {
+            const std::string key = core::toLower(e.properties[i].key);
+            if (key != "additem" && key != "addtextureditem") continue;
+            if (n++ != index) continue;
+            const assets::UiProperty copy = e.properties[i];
+            e.properties.insert(e.properties.begin() + std::ptrdiff_t(i) + 1, copy);
+            return;
+        }
+    }
+}
+
+std::vector<std::string> UiScreen::menuCaptions(const std::string& id) const {
+    std::vector<std::string> out;
+    const assets::UiElement* e = window_.find(id);
+    if (!e) return out;
+    for (const assets::UiProperty& p : e->properties) {
+        const std::string key = core::toLower(p.key);
+        const size_t at = key == "additem" ? 0 : key == "addtextureditem" ? 2 : std::string::npos;
+        if (at == std::string::npos) continue;
+        const int line = at < p.values.size() ? std::atoi(p.values[at].c_str()) : -1;
+        out.push_back(line >= 0 && size_t(line) < captions_.size() ? captions_[size_t(line)] : std::string());
+    }
+    return out;
+}
+
 std::vector<std::string> UiScreen::menuActions(const std::string& id) const {
     std::vector<std::string> out;
     const assets::UiElement* e = window_.find(id);
