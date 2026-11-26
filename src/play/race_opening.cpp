@@ -33,12 +33,9 @@ RaceOpening::RaceOpening(const std::string& installDir, const std::string& track
         const std::vector<std::string> lines = assets::parseGameText(*text);
         if (lines.size() > 1798) welcome_ = lines[1798];
     }
-    if (const auto districtsFile = core::GameFiles::readConfig("districts.toml")) {
-        const auto districts =
-            assets::parseByTrack(std::string(districtsFile->begin(), districtsFile->end()), "districts.toml");
-        const auto it = districts.find(core::toLower(track));
-        if (it != districts.end()) district_ = it->second;
-    }
+    const auto districts = assets::readByTrack("districts.toml");
+    const auto it = districts.find(core::toLower(track));
+    if (it != districts.end()) district_ = it->second;
     // No intro file: straight to the chase camera with 4 s to go.
     if (stage_ == Stage::None) end();
 }

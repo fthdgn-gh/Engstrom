@@ -12,8 +12,8 @@
 // Moves: goto, goto_after_exit, open, close, replace, overlay, message
 // (the target names a message), quit. A later file added replaces the
 // settings of the window or message with its name (a table with only `on`
-// keeps them), and its actions replace those with their names. (The app
-// adds one file for now: a mod's frontend.toml replaces the port's.)
+// keeps them), and its actions replace those with their names. The app adds
+// the port's file, then each mod's.
 
 #include "frontend/navigator.h"
 

@@ -87,8 +87,7 @@ void TrackEffects::createEffects(const std::string& track, const game::WeatherPr
     // Leaves or litter along the racing line (effects.md, "Leaves and litter"): a patch at about
     // 30% of the FAST line's points, the effect by track
     // (config/scattered-effects.toml).
-    if (const auto text = core::GameFiles::readConfig("scattered-effects.toml")) {
-        const auto byTrack = assets::parseByTrack(std::string(text->begin(), text->end()), "scattered-effects.toml");
+    if (const auto byTrack = assets::readByTrack("scattered-effects.toml"); !byTrack.empty()) {
         const auto it = byTrack.find(core::toLower(track));
         const assets::EffectDef* def = it == byTrack.end() ? nullptr : defs_.find(it->second);
         const auto fast = track_.route().splines.find("FAST");

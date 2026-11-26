@@ -2,7 +2,10 @@
 // install, in load order; the port's config/; finding mods and packs.
 
 #include "core/layers.h"
+#include "assets/frontend/high_scores.h"
+#include "assets/track/intro_camera.h"
 #include "core/game_files.h"
+#include "game/race/weather.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -83,6 +86,29 @@ int main() {
     check(added.size() == 3 && added[0].mod == "beta" && added[0].name == "z.txt" && added[1].mod == "alpha" &&
               added[1].name == "A.txt" && added[2].name == "b.txt",
           "mod files: in load order, then by name, folders matched in any case");
+
+    // Config files read in layers: the port's, then each mod's in load
+    // order (beta, alpha), each changing what it names.
+    write(port / "config" / "weather.toml", "[Clear]\natmosphere = \"dry\"\n[Wet]\natmosphere = \"wet\"\n");
+    write(mods / "alpha" / "config" / "weather.toml", "[Wet]\natmosphere = \"storm\"\n[Fog]\natmosphere = \"fog\"\n");
+    write(port / "config" / "scattered-effects.toml", "\"Track A\" = \"Leaves\"\n\"Track B\" = \"Litter\"\n");
+    write(mods / "beta" / "config" / "scattered-effects.toml", "\"Track B\" = \"none\"\n");
+    write(port / "config" / "record-routes.toml", "1 = \"A_R1\"\n2 = \"A_R2\"\n");
+    write(mods / "alpha" / "config" / "record-routes.toml", "2 = \"Mod_R2\"\n4 = \"Mod_R4\"\n");
+    const auto layered = core::GameFiles::readConfigLayers("weather.toml");
+    check(layered.size() == 2 && layered[1].source == "alpha: config/weather.toml",
+          "config layers: the port's, then the mods'");
+    const auto presets = game::readWeatherPresets();
+    check(presets.size() == 3 && presets.at("clear").atmosphere == "dry" && presets.at("wet").atmosphere == "storm" &&
+              presets.at("fog").atmosphere == "fog",
+          "config layers: a mod replaces the presets it names and adds its own");
+    const auto byTrack = assets::readByTrack("scattered-effects.toml");
+    check(byTrack.size() == 2 && byTrack.at("track a") == "Leaves" && byTrack.at("track b") == "none",
+          "config layers: a mod changes only the tracks it names");
+    const auto routes = assets::readRouteList();
+    check(routes.size() == 5 && routes[1] == "A_R1" && routes[2] == "Mod_R2" && routes[4] == "Mod_R4" &&
+              routes[3].empty(),
+          "config layers: a mod sets only the route slots it lists");
 
     // No mods: the game and the port's config as they are.
     layers.mods.clear();

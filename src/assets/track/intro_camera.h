@@ -35,6 +35,9 @@ struct IntroCamera {
 // by the track's name in lower case. Throws core::ParseError, naming
 // `source`, on a value that is not text.
 std::map<std::string, std::string> parseByTrack(const std::string& text, const std::string& source);
+// config/<name> of the port and of the mods after it (parseByTrack): each
+// sets the tracks it names.
+std::map<std::string, std::string> readByTrack(const std::string& name);
 
 // Throws core::ParseError on a malformed file.
 IntroCamera parseIntroCamera(const std::vector<uint8_t>& data, const std::string& name);

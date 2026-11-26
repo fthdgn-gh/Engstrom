@@ -92,9 +92,10 @@ int run(int argc, char** argv) {
     core::setLayers(std::move(layers));
 
     frontend::Flow flow;
-    const auto flowFile = core::GameFiles::readConfig("frontend.toml");
-    if (!flowFile) throw std::runtime_error("no config/frontend.toml next to the executable");
-    flow.add(std::string(flowFile->begin(), flowFile->end()), "config/frontend.toml");
+    // The port's flow, then each mod's: each changes what it names.
+    const auto flowFiles = core::GameFiles::readConfigLayers("frontend.toml");
+    if (flowFiles.empty()) throw std::runtime_error("no config/frontend.toml next to the executable");
+    for (const core::GameFiles::ConfigText& file : flowFiles) flow.add(file.text, file.source);
 
     auto window = platform::createWindow("Engstrom", args.width, args.height);
     auto device = gfx::createDevice(*window);

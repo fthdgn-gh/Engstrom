@@ -1,6 +1,7 @@
 #include "game/race/weather.h"
 
 #include "core/config_file.h"
+#include "core/game_files.h"
 #include "core/text.h"
 
 #include <algorithm>
@@ -45,6 +46,14 @@ std::map<std::string, WeatherPreset> parseWeatherPresets(const std::string& text
             }
         }
         out[core::toLower(p.name)] = p;
+    }
+    return out;
+}
+
+std::map<std::string, WeatherPreset> readWeatherPresets() {
+    std::map<std::string, WeatherPreset> out;
+    for (const core::GameFiles::ConfigText& layer : core::GameFiles::readConfigLayers("weather.toml")) {
+        for (auto& [name, preset] : parseWeatherPresets(layer.text, layer.source)) out[name] = preset;
     }
     return out;
 }

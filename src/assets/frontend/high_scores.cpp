@@ -2,6 +2,7 @@
 
 #include "core/byte_reader.h"
 #include "core/config_file.h"
+#include "core/game_files.h"
 #include "core/text.h"
 
 #include <cstddef>
@@ -50,6 +51,18 @@ std::vector<std::string> parseRouteList(const std::string& text, const std::stri
         if (!value.is_string()) core::configError(value, source, "expected <slot> = \"<world>\"");
         if (size_t(slot) >= routes.size()) routes.resize(size_t(slot) + 1);
         routes[size_t(slot)] = core::configText(value);
+    }
+    return routes;
+}
+
+std::vector<std::string> readRouteList() {
+    std::vector<std::string> routes;
+    for (const core::GameFiles::ConfigText& layer : core::GameFiles::readConfigLayers("record-routes.toml")) {
+        const std::vector<std::string> some = parseRouteList(layer.text, layer.source);
+        if (some.size() > routes.size()) routes.resize(some.size());
+        for (size_t i = 0; i < some.size(); ++i) {
+            if (!some[i].empty()) routes[i] = some[i];
+        }
     }
     return routes;
 }

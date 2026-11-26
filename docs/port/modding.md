@@ -89,10 +89,14 @@ reads them as they are.
 | `weather.toml` | `[<preset>]`: what each kind of weather brings |
 | `frontend.toml` | `[window.<name>]`, `[message.<name>]`, `on.<action>`: the front end's flow |
 
-A mod's `config/<name>` replaces the port's file of that name, whole. To
-come: reading the port's file and then each mod's, so a mod's file only
-changes the windows, presets or tracks it names (`frontend::Flow` already
-takes files in turn that way).
+The port's file is read first, then each enabled mod's `config/<name>` in
+load order, and each changes only what it names: windows, message boxes
+and their actions (`frontend.toml`), presets (`weather.toml`, a preset
+named again replaced whole), tracks (`districts.toml`,
+`scattered-effects.toml`), route slots (`record-routes.toml`). So a mod
+adds a weather preset or reroutes one menu entry with a file of a few
+lines, and mods that touch different entries work together
+(`core::GameFiles::readConfigLayers`).
 
 ## Formats
 

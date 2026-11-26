@@ -89,9 +89,8 @@ void RaceScreen::openRaceHud(const ScreenSettings& o, const scene::TrackModel& t
             // The records follow the game's route table, kept in the port's
             // config next to the executable.
             const auto records = assets::parseHighScores(data);
-            const auto list = core::GameFiles::readConfig("record-routes.toml");
-            if (!list) throw std::runtime_error("no config/record-routes.toml");
-            const std::vector<std::string> routes = assets::parseRouteList(std::string(list->begin(), list->end()));
+            const std::vector<std::string> routes = assets::readRouteList();
+            if (routes.empty()) throw std::runtime_error("no config/record-routes.toml");
             for (size_t i = 0; i < routes.size() && i < records.size(); ++i) {
                 if (core::toLower(routes[i]) != core::toLower(track.world())) continue;
                 if (race && race->type == "ShowOff") {

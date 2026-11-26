@@ -24,5 +24,8 @@ std::vector<LapRecord> parseHighScores(const std::vector<uint8_t>& data);
 // (empty where a slot is not listed). Throws core::ParseError, naming
 // `source`, on a malformed entry.
 std::vector<std::string> parseRouteList(const std::string& text, const std::string& source = "record-routes.toml");
+// The port's record-routes.toml and the mods' after it: each sets the slots
+// it lists.
+std::vector<std::string> readRouteList();
 
 } // namespace assets

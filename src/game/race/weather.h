@@ -36,6 +36,9 @@ struct WeatherPreset {
 // wrong type.
 std::map<std::string, WeatherPreset> parseWeatherPresets(const std::string& text,
                                                          const std::string& source = "weather.toml");
+// The port's weather.toml and the mods' after it: each sets the presets it
+// names (a preset named again is replaced whole). Empty when there is none.
+std::map<std::string, WeatherPreset> readWeatherPresets();
 
 class Weather {
 public:

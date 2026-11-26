@@ -94,7 +94,7 @@ names its kind in the flow file, so a mod can add a window and reuse a kind.
 
 ## The flow as data
 
-`config/frontend.toml` (a mod's copy replaces it; TOML,
+`config/frontend.toml` (a mod's copy changes what it names; TOML,
 [modding.md](modding.md#config-files)) gives each window its screen kind
 and settings (times, the next window) and says what its menu actions do:
 

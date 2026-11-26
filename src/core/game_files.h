@@ -50,6 +50,14 @@ public:
     // One of the port's own files (config/<name>, such as districts.toml),
     // a mod's config/<name> first.
     static std::optional<std::vector<uint8_t>> readConfig(const std::string& name);
+    // Every layer's copy of config/<name>, the port's first, then each
+    // enabled mod's in load order: read in turn, each changes what it names
+    // (docs/port/modding.md, "Config files"). `source` names the file.
+    struct ConfigText {
+        std::string text;
+        std::string source;
+    };
+    static std::vector<ConfigText> readConfigLayers(const std::string& name);
 
     // The files the enabled mods add in `folder` (e.g. "parts"): each mod's,
     // in load order, its files by name. For data that mods add to rather

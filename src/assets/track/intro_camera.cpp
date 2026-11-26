@@ -2,6 +2,7 @@
 
 #include "core/byte_reader.h"
 #include "core/config_file.h"
+#include "core/game_files.h"
 #include "core/text.h"
 
 namespace assets {
@@ -11,6 +12,14 @@ std::map<std::string, std::string> parseByTrack(const std::string& text, const s
     for (const auto& [track, value] : core::parseConfig(text, source)) {
         if (!value.is_string()) core::configError(value, source, "expected \"<track>\" = \"<value>\"");
         out[core::toLower(std::string(track.str()))] = core::configText(value);
+    }
+    return out;
+}
+
+std::map<std::string, std::string> readByTrack(const std::string& name) {
+    std::map<std::string, std::string> out;
+    for (const core::GameFiles::ConfigText& layer : core::GameFiles::readConfigLayers(name)) {
+        for (auto& [track, value] : parseByTrack(layer.text, layer.source)) out[track] = value;
     }
     return out;
 }

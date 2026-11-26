@@ -82,6 +82,19 @@ std::optional<std::vector<uint8_t>> GameFiles::readConfig(const std::string& nam
     return path.empty() ? std::nullopt : readFile(path);
 }
 
+std::vector<GameFiles::ConfigText> GameFiles::readConfigLayers(const std::string& name) {
+    std::vector<ConfigText> out;
+    const auto add = [&](const std::string& folder, const std::string& label) {
+        const std::string path = findIgnoringCase(folder, "config/" + name);
+        if (path.empty()) return;
+        if (auto data = readFile(path)) out.push_back({std::string(data->begin(), data->end()), label});
+    };
+    const auto& l = layers();
+    add(l.portDir.empty() ? "." : l.portDir, "config/" + name);
+    for (const Mod& mod : l.mods) add(mod.folder, mod.id + ": config/" + name);
+    return out;
+}
+
 std::optional<std::vector<uint8_t>> GameFiles::read(const std::string& name) {
     if (!layers().mods.empty()) {
         if (auto data = modFile(name, true)) return data;
