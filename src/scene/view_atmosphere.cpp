@@ -21,10 +21,11 @@ gfx::Atmosphere viewAtmosphere(const assets::AtmosphereFile& atm) {
         a.lights[i].direction = {std::cos(e) * std::sin(z), -std::sin(e), std::cos(e) * std::cos(z)};
     }
     atm.colour("FogColourFront", a.fogColour);
-    a.fogNear = atm.number("FogNear");
-    a.fogFar = atm.number("FogFar");
-    a.fogNearAmount = atm.number("FogMin") / 255.0f;
-    a.fogFarAmount = atm.number("FogMax") / 255.0f;
+    // Fog: exponential, 0.5 / FogFar per cm of view depth (the game's
+    // FOGDENSITY); FogNear, FogMin and FogMax play no part. None when FogFar
+    // is unset (FLT_MAX in the game).
+    const float fogFar = atm.number("FogFar");
+    a.fogDensity = fogFar > 0.0f && fogFar < 1.0e30f ? 0.5f / fogFar : 0.0f;
     return a;
 }
 

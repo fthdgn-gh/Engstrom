@@ -661,13 +661,12 @@ void TrackModel::loadAtmosphere(const assets::AtmosphereFile& atm) {
             effectShade_[c] = (night ? 0.3f : 0.6f) * ambient[c] * 255.0f;
         }
     }
-    // Fog: from FogNear to FogFar (cm) the amount rises from
-    // FogMin to FogMax (both / 255). The game also has a back fog colour.
     atm.colour("FogColourFront", a.fogColour);
-    a.fogNear = atm.number("FogNear");
-    a.fogFar = atm.number("FogFar");
-    a.fogNearAmount = atm.number("FogMin") / 255.0f;
-    a.fogFarAmount = atm.number("FogMax") / 255.0f;
+    // Fog: exponential, 0.5 / FogFar per cm of view depth (the game's
+    // FOGDENSITY); FogNear, FogMin and FogMax play no part. None when FogFar
+    // is unset (FLT_MAX in the game).
+    const float fogFar = atm.number("FogFar");
+    a.fogDensity = fogFar > 0.0f && fogFar < 1.0e30f ? 0.5f / fogFar : 0.0f;
     // The sky behind the clouds: the clear colour where nothing else is
     // drawn (below the dome's rim), and the dome itself (buildSkyDome).
     if (atm.has("SkyColourFront")) {
@@ -1163,6 +1162,9 @@ const TrackModel::Material& TrackModel::material(uint32_t remapIndex) {
             // (Shininess, Specular Colour, Specular Highlight, Mask Alpha
             // PS2) are not read by the PC shaders.
             if (night_) {
+                // Unfogged: its pixel shader ignores the fog its vertex
+                // shader works out.
+                out.fog = false;
                 out.shading = Shading::TarmacNight;
                 out.detailTexture = effectsTexture("proc_material_tarmacnight_camber_function.dds");
                 out.roadShine = nightRoadShine_;
@@ -1213,7 +1215,8 @@ const TrackModel::Material& TrackModel::material(uint32_t remapIndex) {
             out.blend = BlendMode::AlphaBlend;
             out.shading = Shading::Water;
             out.doubleSided = true;
-            out.fog = false;  // the SM2 vertex shader has no fog
+            // Fogged: below shader model 3 the device's table fog fogs
+            // every draw (docs/formats/track.md, "`.atm`: atmosphere").
             out.water.frontOpacity = floatProperty(m, 0);
             out.water.sideOpacity = floatProperty(m, 1);
             out.water.tile[0] = floatProperty(m, 2, 1.0f);

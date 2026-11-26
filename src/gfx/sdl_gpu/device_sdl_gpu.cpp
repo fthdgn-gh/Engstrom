@@ -363,6 +363,10 @@ public:
         SDL_memcpy(cloudU_, params.cloudU, sizeof cloudU_);
         SDL_memcpy(cloudV_, params.cloudV, sizeof cloudV_);
         atmosphere_ = params.atmosphere;
+        // The camera's forward axis (the view matrix's third row): the fog's depth.
+        viewForward_[0] = params.view.m[8];
+        viewForward_[1] = params.view.m[9];
+        viewForward_[2] = params.view.m[10];
     }
 
     void beginView(const FrameParams& params, const float rect[4]) override {
@@ -549,11 +553,11 @@ public:
                 fu.atmosphereDir[i][2] = d.z;
             }
             SDL_memcpy(fu.fogColour, a.fogColour, sizeof a.fogColour);
-            fu.fogColour[3] = call.fog && !call.overlay && a.fogFar > a.fogNear ? 1.0f : 0.0f;
-            fu.fogParams[0] = a.fogNear;
-            fu.fogParams[1] = a.fogFar > a.fogNear ? 1.0f / (a.fogFar - a.fogNear) : 0.0f;
-            fu.fogParams[2] = a.fogNearAmount;
-            fu.fogParams[3] = a.fogFarAmount;
+            fu.fogColour[3] = call.fog && !call.overlay && a.fogDensity > 0.0f ? 1.0f : 0.0f;
+            fu.fogParams[0] = viewForward_[0];
+            fu.fogParams[1] = viewForward_[1];
+            fu.fogParams[2] = viewForward_[2];
+            fu.fogParams[3] = a.fogDensity;
         }
         const DrawCall::Glass& g = call.glass;
         // Fresnel (front, side): the glass's opacity, the paint's reflection.
@@ -846,8 +850,10 @@ private:
     bool viewMainFrame_ = false;  // mainFrame_ outside the view being drawn
     FrameParams frameParams_;     // the frame's own view (endView goes back to it)
     float frameViewAspect_ = 1.0f;
-    float viewport_[4] = {0, 0, 1, 1};  // where draws go, pixels: the frame, or a view
-    bool depthAttached_ = false;        // the pass has the depth buffer attached
+    float viewport_[4] = {0, 0, 1, 1};
+    float viewForward_[3] = {
+        0, 0, 1};  // the camera's forward axis, world space  // where draws go, pixels: the frame, or a view
+    bool depthAttached_ = false;  // the pass has the depth buffer attached
     SDL_GPUTexture* swapchain_ = nullptr;
     Uint32 targetWidth_ = 0, targetHeight_ = 0;
 

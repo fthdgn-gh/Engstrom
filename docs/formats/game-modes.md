@@ -111,10 +111,8 @@ centre at 2.4 km, pitched −0.4 rad (the game's angle; the camera above),
 turning by itself at 0.3 rad a second with no input, and glides a tenth of
 the way to its place each frame after a selection. Same lens as the car;
 near and far 3999 and 5 000 000 cm; lit by `atmospheres\map.atm` (its fog
-gives the haze). Port: `play::RoutePreview`. The orbit starts at heading 0 as the window opens. Open: the
-haze (the game's fog is exponential, 0.5 / FogFar, where the port's is a
-linear ramp; whether a menu view gets it is not traced), and which input
-device turns the orbit.
+gives the haze). Port: `play::RoutePreview`. The orbit starts at heading 0 as the window opens. Its haze is the atmosphere's fog, as in a race. Open: which
+input device turns the orbit.
 
 The route lines of the race list come from the route table the lap records
 use ([race-hud.md](race-hud.md#lap-records)): 12 routes per district in a

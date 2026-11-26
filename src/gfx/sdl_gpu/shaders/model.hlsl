@@ -197,7 +197,7 @@ cbuffer FragmentUniforms : register(b0, space3)
     float4 atmosphereLight[3];     // rgb: colour (may be negative)
     float4 atmosphereDir[3];       // xyz: direction the light travels
     float4 fogColour;              // rgb; w: 1 = this draw call is fogged
-    float4 fogParams;              // x: near, y: 1 / (far - near), z: amount at near, w: amount at far
+    float4 fogParams;              // xyz: the camera's forward axis, w: the fog's density (per cm)
     float4 secondUvScale;          // xy: UV scale of the night-light map (BuildingNight)
     float4 clipEllipse;            // overlays: xy centre, zw radii (pixels); z = 0: off
     float4 treeDiffuse;            // Shading::Tree: the lights' factor (rgb)
@@ -464,9 +464,10 @@ float4 PSMain(VertexOutput input) : SV_Target
     if (writtenAlpha.x == 1.0) colour.a = 0.0;  // after shade(): alpha tests have run
     if (fogColour.w == 1.0)
     {
-        // Linear fog between near and far, from the near to the far amount.
-        float distance = length(cameraPosition.xyz - input.world);
-        float amount = lerp(fogParams.z, fogParams.w, saturate((distance - fogParams.x) * fogParams.y));
+        // The game's exponential fog by the view's depth (D3D table fog,
+        // D3DFOG_EXP): the share 1 - exp(-density x depth).
+        float depth = max(dot(input.world - cameraPosition.xyz, fogParams.xyz), 0.0);
+        float amount = 1.0 - exp(-fogParams.w * depth);
         colour.rgb = lerp(colour.rgb, fogColour.rgb, amount);
     }
     return colour;

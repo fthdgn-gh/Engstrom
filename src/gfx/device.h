@@ -260,9 +260,10 @@ struct Atmosphere {
         float colour[3] = {};
     } lights[3];
     float fogColour[3] = {};
-    float fogNear = 0.0f, fogFar = 0.0f;  // cm; fogFar <= fogNear: no fog
-    float fogNearAmount = 0.0f;           // 0..1 at fogNear ...
-    float fogFarAmount = 0.0f;            // ... rising linearly to this at fogFar
+    // Exponential fog by the view's depth z (cm along the camera's forward
+    // axis): the fog's share is 1 - exp(-fogDensity z). 0: no fog. The game
+    // sets 0.5 / FogFar (docs/formats/track.md, "`.atm`: atmosphere").
+    float fogDensity = 0.0f;
 };
 
 struct FrameParams {

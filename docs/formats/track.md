@@ -391,9 +391,9 @@ blending two during transitions):
 | `AmbientColour` | r g b (0–255) |
 | `LightColour1`–`3` | r g b, may be negative (light 3 would darken surfaces facing down). Uploaded as value / 511; the shaders double it. The renderer sorts the three colours by r + g + b, brightest first, into c26, c27, c28; c27 is then overwritten by direction 1, c29 and c31 take directions 2 and 3, and **nothing writes c30**. So for the track **direction 1 carries the brightest colour, direction 2 the dimmest, the middle one is lost and light 3 is off** (seen at run time: West Anderson morning, c26 = LightColour1, c28 = LightColour3 −124 −120 −130; Downtown/West Anderson night, c26 = LightColour3 +70, c28 = LightColour1 −100; c30 = 0 throughout). Some draws later get lights 1 and 2 again unsorted (which draws is open) |
 | `LightDirection1`–`3` | elevation, azimuth in degrees; the direction the light travels is (cos e · sin a, −sin e, cos e · cos a). Light 1 is the sun |
-| `FogColourFront`, `FogColourBack` | r g b, packed as a `D3DCOLOR`; the fog's colour is blended between them by the camera's heading: t = \|wrap(heading + SkyAngle)\| / π, front at 0 |
-| `FogNear`, `FogFar` | cm |
-| `FogMin`, `FogMax` | 0–255, used / 255 (27 and 207 in every file). The viewer reads them as the fog amount at `FogNear` and `FogFar` (an assumption) |
+| `FogColourFront`, `FogColourBack` | r g b, packed as a `D3DCOLOR`; the fog's colour is blended between them by the camera's heading: back × (1 − t) + front × t, t = \|wrap(a + SkyAngle)\| / π, a from the camera's matrix (−heading for a level camera). Open: the sign the port uses (+heading, front at 0) against the game's |
+| `FogNear`, `FogFar` | cm; FogNear is 0 in every file. The fog is **exponential**: the share 1 − exp(−0.5 × z / FogFar), z the view's depth (cm along the camera's forward axis): none at the camera, 39 % at FogFar, more beyond. FLT_MAX: no fog |
+| `FogMin`, `FogMax` | 0–255; stored by the game and never used in drawing (27 and 207 in every file but `engstrom district_night_wet.atm`, 0 and 255) |
 | `ShadowSet` | 0–3: overrides the shadow set (`shad_morn` … `shad_night`); most wet files use 3 |
 | `SkyColourFront`/`Back`, `HorizonColourFront`/`Back`, `ZenithColour`, `SkyAngle` (degrees), `SkyHeightFactor` | The sky dome (below) |
 | `SkyLuminosity`, `SkyHeightManual` | The dome's vertex alpha (× 255; default 0.25) and how far below the eye it sits (default 500; 150 in Angel North Central's and Angel SuperSpeedway's 16 files); below |
@@ -403,6 +403,15 @@ blending two during transitions):
 | `Wet`, `Night`, `NightRoadShininess` | The weather and night flags; the night road's shine (open) |
 | `MinRainOnTime`, `MaxRainOnTime`, `MinRainOffTime`, `MaxRainOffTime` | Seconds: the rain comes in bursts on and off, each drawn between its bounds (below) |
 | `MinRoadWetness`, `MaxRoadWetness`, `RoadWetnessTime` | The road's wetness starts at the minimum and rises while it rains, by intensity / `RoadWetnessTime` a second, up to the maximum (below) |
+
+**How the fog is drawn**: the device's table fog (`D3DFOG_EXP`, density
+0.5 / FogFar, the fog colour) for every draw below shader model 3, the same
+formula in the shader model 3 programs (Standard Opaque, the day road);
+off for the sky, the light flares, the night road (`road3` ignores the fog
+its vertex shader works out) and materials with "Disable Fog". The menus'
+3D views get their atmosphere's fog the same way. Open: a capture of a
+draw on real hardware (the shader model 1/2 materials' fog rests on
+Direct3D 9's documented rules). Port: `gfx::Atmosphere::fogDensity`.
 
 **The sky dome** (built when the level loads, drawn by
 the Sky program): a triangle strip of 8 bands
