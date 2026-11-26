@@ -758,6 +758,23 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
             uv[2] = s.uvs[1];
             uv[3] = s.uvs[3];
         }
+        // Animated <cols> <rows> <fps> (the loading spinner, the parts
+        // screens' arrows): the texture is a grid of cells, numbered row by
+        // row, and the one shown is trunc(fps x T) mod (cols x rows), T the
+        // running time every window shares (never reset); its UVs are not
+        // used (docs/formats/ui-windows.md, "Animated").
+        if (const assets::UiProperty* anim = e.find("Animated")) {
+            const int cols = std::max(1, int(number(anim, 0, 1.0f)));
+            const int rows = std::max(1, int(number(anim, 1, 1.0f)));
+            const double frames = std::floor(double(number(anim, 2, 0.0f)) * double(seconds));
+            const int cells = cols * rows;
+            const int cell = int(std::fmod(std::max(frames, 0.0), double(cells)));
+            const int col = cell % cols, row = cell / cols;
+            uv[0] = float(col) / float(cols);
+            uv[1] = float(row) / float(rows);
+            uv[2] = float(col + 1) / float(cols);
+            uv[3] = float(row + 1) / float(rows);
+        }
         const bool drawsBox =
             type == "box" || type == "text" || type == "meter" || type == "dial" || type == "button" || type == "menu";
         // VertexColour (its corners, A R G B) and UVScroll (the texture's

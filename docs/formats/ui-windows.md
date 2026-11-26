@@ -85,15 +85,27 @@ Most common, with an example value:
 | `Colour` | `255 255 255 255` | A R G B (alpha first) |
 | `Transition` | `FADEIN 0.40 0.20` | Effect, duration, delay, optional `LOOP`. Effects: `FADEIN`, `SLIDE_RL`, `SLIDE_LR`, `SLIDE_TB`, `GROW`, `GROW_LEFT`, `GROW_RIGHT`, `GROW_UP`, `GROW_VERT`; what each does: [front-end.md](front-end.md#transitions) (the `GROW_*` ones animate nothing) |
 | `Texture` | `ui_background_01` | UI texture name |
-| `UVs` | `0.00 1.00 0.00 1.00` | Texture coordinates (**Open:** order) |
+| `UVs` | `0.00 1.00 0.00 1.00` | Texture coordinates: u0 u1 v0 v1 (ignored with `Animated`) |
 | `UVScroll` | `2.000 0.000` | Scrolling texture speed |
 | `VertexColour` | `TOPLEFT 50 0 0 255` | Per-corner colour |
 | `Font`, `HighFont` | `GOODTIME10 255 0 0 0` | Font name and A R G B; `HighFont` when highlighted |
 | `Align` | `Left`, `Centre` | Text alignment |
 | `Caption` | `000001` | Line number in the window's language file (below) |
 | `Additive` | | Additive blending |
-| `Animated` | `4 2 12` | Texture animation (**Open:** fields) |
+| `Animated` | `4 2 12` | Texture animation: columns, rows, cells a second (below) |
 | `HelpText` | `0.000 1.250 1.000 0.050 concielian14 ...` | Help line position and font |
+
+**`Animated <columns> <rows> <fps>`** (a box with a texture): the texture is
+a grid of cells, numbered row by row from the top left, and the box shows
+cell trunc(fps × T) mod (columns × rows), T the game's running time in
+real seconds, which every window shares and nothing resets (so a window
+opening does not restart it, and a window below the top keeps animating);
+the `UVs` line is not used. The files use only `4 2 12` (the loading
+spinner `ANIM` in `arcade_loader_anim`, `loader_anim`, `custom_loader_anim`
+and `msgbox`, on `ui_loading`: eight 128 × 128 cells of a ring whose bright
+segment steps clockwise, once round in 0.667 s; the parts screens' arrows)
+and `4 2 10` (the cheats screen's arrows). The box's corner colours tint it.
+Open: the game's blend for these boxes (as other boxes is assumed).
 
 `InactivePos x y` (136 elements) is read and thrown away by the game: it
 moves nothing.
@@ -144,7 +156,6 @@ sizes them, below), dials and meters,
 with `FADEIN` transitions. The viewer's `ui <window>` mode shows any window over
 a car or a track. Readings not yet checked against the game:
 
-- `UVs u0 u1 v0 v1` (that order);
 - text is aligned per `Align`: `Left` 2 px from the left edge, `Right` 2 px
   from the right, `Centre` centred; a text with no `Align` is centred and
   an unknown word means left. Positions are truncated to whole pixels.
