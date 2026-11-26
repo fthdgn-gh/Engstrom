@@ -37,7 +37,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       strings_(std::move(strings)),
       audio_(settings.gameDir),
       movies_(device, settings.gameDir),
-      arcade_(settings.gameDir, strings_),
+      arcade_(device, settings.gameDir, strings_),
       sounds_([this](const std::string& name) { audio_.play(name); }) {
     movies_.setSoundOut([this](const video::Audio* sound) { audio_.playMovieSound(sound); });
     navigator_.onOpen = [this](const std::string& name) { opened(name); };
@@ -197,6 +197,7 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         }
     } else if (kind == "arcadeseries" || kind == "arcaderaces") {
         play::FrontEndWindow& w = window(name);
+        if (kind == "arcaderaces") arcade_.stepRaceViews(w, seconds);
         const ArcadeScreens::Choice c =
             kind == "arcadeseries" ? arcade_.stepSeries(w, code) : arcade_.stepRaces(w, code);
         if (c == ArcadeScreens::Choice::Locked) sounds_.play("NO");

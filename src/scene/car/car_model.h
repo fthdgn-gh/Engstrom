@@ -25,15 +25,20 @@ public:
     // shared mesh, material and texture archives. `paint` overrides the body
     // colour stored in the car's materials. `look` dresses it as a car record
     // does (its parts, rims, paint...; docs/formats/car-defs.md "Visual
-    // parts"); it replaces `paint`. Throws on a missing car or model.
+    // parts"); it replaces `paint`. `menuCopy`: from the menus' copy of the
+    // car, cars/<car>_ui.dat (the race list's turntable). Throws on a
+    // missing car or model.
     CarModel(gfx::Device& device, const std::string& installDir, const std::string& car,
-             const assets::Paint* paint = nullptr, const assets::CarLook* look = nullptr);
+             const assets::Paint* paint = nullptr, const assets::CarLook* look = nullptr, bool menuCopy = false);
     ~CarModel() override;
 
     CarModel(const CarModel&) = delete;
     CarModel& operator=(const CarModel&) = delete;
 
     void draw(gfx::Device& device) const override;
+    // Draws it again as `mirror` (applied after its placement) reflects it,
+    // e.g. a flip in a floor: the reflection under the turntable's car.
+    void drawReflection(gfx::Device& device, const core::Mat4& mirror) const;
     // Bounds as placed (see setPlacement).
     core::Vec3 boundsMin() const override { return placedMin_; }
     core::Vec3 boundsMax() const override { return placedMax_; }

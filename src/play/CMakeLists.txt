@@ -21,6 +21,7 @@ add_library(engstrom_play STATIC
     replay_screen.cpp
     track_effects.cpp
     track_session.cpp
+    turntable_view.cpp
     ui_keys.cpp
 )
 target_link_libraries(engstrom_play PUBLIC engstrom_scene engstrom_game engstrom_input engstrom_audio engstrom_platform engstrom_frontend engstrom_video)

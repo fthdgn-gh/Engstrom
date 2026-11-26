@@ -1,0 +1,70 @@
+#pragma once
+
+// The race list's turntable (arcade_race's CAR3D element; docs/formats/
+// game-modes.md, "The race list's car and map"): the race's car, from the
+// menus' copy of it (cars/<car>_ui.dat), turning on the spot over a soft
+// white disc (models.dat arcade_shadow) with its reflection under it, its
+// neon glowing on the disc when fitted. A new car fades the view to black
+// first (the window's FADEBOX), then comes in. Lit by
+// atmospheres\arcadecars.atm.
+
+#include "assets/car/car_look.h"
+#include "core/game_files.h"
+#include "gfx/device.h"
+#include "scene/car/car_model.h"
+#include "scene/prop_model.h"
+#include "scene/ui/ui_screen.h"
+
+#include <memory>
+#include <optional>
+#include <random>
+#include <string>
+
+namespace play {
+
+class TurntableView {
+public:
+    TurntableView(gfx::Device& device, const std::string& installDir);
+    ~TurntableView();
+    TurntableView(const TurntableView&) = delete;
+    TurntableView& operator=(const TurntableView&) = delete;
+
+    // The car to show (a car id and how it is dressed): the view fades out,
+    // the car is swapped in, the view fades in again.
+    void show(const std::string& car, const assets::CarLook& look);
+    // The window opened again: the view starts from its first fade and the
+    // car comes in again.
+    void restart();
+
+    // One step of the game's frame (1/60 s).
+    void step(float seconds);
+    // How much of the view shows, 0..1: the window's FADEBOX covers it by
+    // 1 - this.
+    float visibility() const { return visibility_; }
+
+    // The view's draw (scene::UiScreen::setView).
+    void draw(gfx::Device& device, const scene::UiScreen::ViewRect& rect) const;
+
+private:
+    void install();
+
+    gfx::Device& device_;
+    std::string installDir_;
+    core::GameFiles files_;  // models.dat, mesh.dat, the textures
+    std::unique_ptr<scene::CarModel> car_;
+    std::unique_ptr<scene::PropModel> disc_, neon_;
+    bool hasNeon_ = false;
+    float neonColour_[4] = {1, 1, 1, 1};
+    core::Mat4 neonFit_ = core::Mat4::identity();  // the neon's quad over the car's footprint
+    gfx::Atmosphere light_;
+    struct Wanted {
+        std::string car;
+        assets::CarLook look;
+    };
+    std::optional<Wanted> wanted_;  // a car waiting to come in
+    float visibility_ = 0.6f;       // as the window opens
+    float yaw_ = 0;
+    std::minstd_rand random_;
+};
+
+} // namespace play

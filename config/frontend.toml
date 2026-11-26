@@ -102,11 +102,9 @@ kind      = "ArcadeSeries"
 on.select = "goto arcade_race"
 on.back   = "goto menu"
 
-# FADEBOX covers the turntable car until the game's code fades it away (not
-# decoded with the turntable yet): hidden so the car's name shows.
+# Its FADEBOX fades the turntable car out and in (the code's).
 [window.arcade_race]
 kind      = "ArcadeRaces"
-hide      = ["FADEBOX"]
 on.select = "goto arcade_loading"
 on.back   = "goto arcade_championship"
 

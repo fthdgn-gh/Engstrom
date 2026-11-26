@@ -20,6 +20,8 @@ add_library(engstrom_scene STATIC
     track/sun.cpp
     track/track_model.cpp
     track/tree_wind.cpp
+    prop_model.cpp
+    view_atmosphere.cpp
     ui/race_map.cpp
     ui/ui_screen.cpp
 )

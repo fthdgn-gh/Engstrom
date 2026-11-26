@@ -47,13 +47,13 @@ std::vector<assets::Paint> loadPaints(const std::string& installDir) {
 }
 
 CarModel::CarModel(gfx::Device& device, const std::string& installDir, const std::string& car,
-                   const assets::Paint* paint, const assets::CarLook* look)
+                   const assets::Paint* paint, const assets::CarLook* look, bool menuCopy)
     : device_(device), files_(installDir), car_(core::toLower(car)), paint_(paint) {
     // Later mounts are searched first: the car's own archive wins.
     for (const char* archive : {"scripts.dat", "textures.dat", "cartextures.dat", "mesh.dat", "carmesh.dat"}) {
         files_.mount(archive);
     }
-    files_.mount("cars/" + car_ + ".dat");
+    files_.mount("cars/" + car_ + (menuCopy ? "_ui" : "") + ".dat");
     if (look) look_ = *look;
 
     if (auto defs = files_.read("cardefs.txt")) {
@@ -110,6 +110,16 @@ void CarModel::draw(gfx::Device& device) const {
         if (i < hidden_.size() && hidden_[i]) continue;
         gfx::DrawCall call = drawCalls_[i];
         call.model = placement_ * call.model;
+        device.draw(call);
+    }
+}
+
+void CarModel::drawReflection(gfx::Device& device, const core::Mat4& mirror) const {
+    for (size_t i = 0; i < drawCalls_.size(); ++i) {
+        if (i < hidden_.size() && hidden_[i]) continue;
+        gfx::DrawCall call = drawCalls_[i];
+        call.model = mirror * placement_ * call.model;
+        call.mirrored = !call.mirrored;
         device.draw(call);
     }
 }

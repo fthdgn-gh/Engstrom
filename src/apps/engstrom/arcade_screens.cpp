@@ -5,6 +5,7 @@
 #include "core/log.h"
 #include "core/text.h"
 #include "game/hud/race_hud.h"
+#include "game/race/car_looks.h"
 #include "game/race/car_value.h"
 
 #include <algorithm>
@@ -27,8 +28,9 @@ const float kGreen[4] = {0x32 / 255.0f, 1, 0x32 / 255.0f, 1};
 
 } // namespace
 
-ArcadeScreens::ArcadeScreens(const std::string& installDir, const std::vector<std::string>& strings)
-    : strings_(strings), installDir_(installDir) {
+ArcadeScreens::ArcadeScreens(gfx::Device& device, const std::string& installDir,
+                             const std::vector<std::string>& strings)
+    : strings_(strings), installDir_(installDir), device_(device) {
     core::GameFiles files(installDir);
     files.mount("scripts.dat");
     try {
@@ -125,6 +127,14 @@ ArcadeScreens::Choice ArcadeScreens::stepSeries(play::FrontEndWindow& w, fronten
 // --- The race list ------------------------------------------------------------------
 
 void ArcadeScreens::openRaces(play::FrontEndWindow& w) {
+    // The turntable: made once, drawn in CAR3D; each opening starts it from
+    // its first fade (the car comes in again).
+    if (!turntable_) turntable_ = std::make_unique<play::TurntableView>(device_, installDir_);
+    play::TurntableView* turntable = turntable_.get();
+    w.screen().setView("CAR3D",
+                       [turntable](gfx::Device& d, const scene::UiScreen::ViewRect& r) { turntable->draw(d, r); });
+    turntable_->restart();
+    turntableRace_ = -1;
     std::vector<std::string> captions;
     std::vector<frontend::MenuItem> items;
     for (int i = 0; i < 5; ++i) {
@@ -211,6 +221,11 @@ void ArcadeScreens::showRace(play::FrontEndWindow& w) {
     std::string car = def ? def->displayName : player ? player->car : "";
     if (const int bhp = previewBhp(*r); bhp > 0) car += " (" + std::to_string(bhp) + " " + line(kBhp) + ")";
     w.screen().setText("CAR", car);
+    // The turntable takes a new car when the selection changes.
+    if (turntable_ && player && r->number != turntableRace_) {
+        turntableRace_ = r->number;
+        turntable_->show(player->car, playerLook(*r));
+    }
     // The challenges show their target instead of the opponents.
     const bool challenge = type == "timedlap" || type == "perfectlap" || type == "speed" || type == "showoff";
     for (const char* id : {"OPPONENTS", "OPPONENTSTEXT"}) w.screen().setVisible(id, !challenge);
@@ -229,6 +244,29 @@ void ArcadeScreens::showRace(play::FrontEndWindow& w) {
 }
 
 // --- Loading, results ---------------------------------------------------------------
+
+ArcadeScreens::~ArcadeScreens() = default;
+
+const assets::CarLook& ArcadeScreens::playerLook(const assets::ArcadeRace& race) {
+    const auto known = looks_.find(race.number);
+    if (known != looks_.end()) return known->second;
+    if (!parts_) parts_ = std::make_unique<game::PartsData>(game::loadPartsData(installDir_));
+    assets::CarLook look;
+    const std::vector<game::RaceEntry> entries =
+        game::arcadeEntries(race, game::loadCrews(installDir_), &parts_->catalogue);
+    const std::vector<assets::CarLook> looks =
+        game::arcadeLooks(race, entries, parts_->carDefs, parts_->catalogue, game::loadLookTables(installDir_));
+    for (size_t i = 0; i < entries.size() && i < looks.size(); ++i) {
+        if (entries[i].player) look = looks[i];
+    }
+    return looks_[race.number] = look;
+}
+
+void ArcadeScreens::stepRaceViews(play::FrontEndWindow& w, float seconds) {
+    if (!turntable_) return;
+    turntable_->step(seconds);
+    w.screen().setAlpha("FADEBOX", 1.0f - turntable_->visibility());
+}
 
 int ArcadeScreens::previewBhp(const assets::ArcadeRace& race) {
     const auto known = bhp_.find(race.number);

@@ -156,6 +156,10 @@ struct DrawCall {
     // place of the frame's; 0 = the frame's.
     TextureId environment = 0;
     bool doubleSided = false;
+    // The draw's geometry is mirrored (a reflection drawn by flipping its
+    // model matrix): its winding is reversed, so the other side is culled,
+    // as a mirrored frame does for all its draws.
+    bool mirrored = false;
     // false: drawn over everything (the game's light flares, their
     // reflections and streaks, which leave occlusion to the query below).
     bool depthTest = true;
@@ -347,6 +351,15 @@ public:
     virtual bool beginFrame(const FrameParams& params) = 0;
     virtual void draw(const DrawCall& call) = 0;
     virtual void endFrame() = 0;
+
+    // A 3D view inside the frame being drawn (a UI window's 3d element):
+    // from beginView on, draws go to `rect` (x, y, width, height as
+    // fractions of the frame, y down) as `params` see them (camera, lens,
+    // atmosphere; the rectangle's own aspect), over what the frame holds
+    // (the depth buffer is cleared, the colour kept; `params`' target and
+    // clear colour are not used). endView goes back to the frame's own view.
+    virtual void beginView(const FrameParams& params, const float rect[4]) = 0;
+    virtual void endView() = 0;
 
     // Width over height of the window frame last begun (for overlays).
     virtual float frameAspect() const = 0;

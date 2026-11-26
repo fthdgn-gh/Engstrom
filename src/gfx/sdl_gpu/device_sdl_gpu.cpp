@@ -314,6 +314,26 @@ public:
             aspect = height ? float(width) / float(height) : 1.0f;
         }
 
+        if (!params.target.cube && !params.target.texture) frameAspect_ = aspect;
+        applyView(params, aspect);
+        frameParams_ = params;
+        frameViewAspect_ = aspect;
+        viewport_[0] = viewport_[1] = 0.0f;
+        viewport_[2] = float(frameSize_[0]);
+        viewport_[3] = float(frameSize_[1]);
+
+        passColour_ = colourTarget;
+        passLayer_ = layer;
+        passDepth_ = depthTarget;
+        mainFrame_ = depthTarget == depthTexture_;
+        SDL_memcpy(clearColour_, params.clearColour, sizeof clearColour_);
+        beginPass(true, true, true);
+        return true;
+    }
+
+    // The camera, lens and lighting draws are seen with (a frame's or a
+    // view's).
+    void applyView(const FrameParams& params, float aspect) {
         // An explicit horizontal angle: the aspect that gives it with fovY.
         const float lensAspect =
             params.fovX > 0.0f ? std::tan(params.fovX * 0.5f) / std::tan(params.fovY * 0.5f) : aspect;
@@ -327,7 +347,6 @@ public:
             spriteX_[0] = x.x, spriteX_[1] = x.y, spriteX_[2] = x.z;
             spriteY_[0] = y.x, spriteY_[1] = params.mirrored ? -y.y : y.y, spriteY_[2] = y.z;
         }
-        if (!params.target.cube && !params.target.texture) frameAspect_ = aspect;
         const core::Vec3 light = core::normalize(params.lightDirection);
         lightDirection_[0] = light.x;
         lightDirection_[1] = light.y;
@@ -344,20 +363,35 @@ public:
         SDL_memcpy(cloudU_, params.cloudU, sizeof cloudU_);
         SDL_memcpy(cloudV_, params.cloudV, sizeof cloudV_);
         atmosphere_ = params.atmosphere;
+    }
 
-        passColour_ = colourTarget;
-        passLayer_ = layer;
-        passDepth_ = depthTarget;
-        mainFrame_ = depthTarget == depthTexture_;
-        SDL_memcpy(clearColour_, params.clearColour, sizeof clearColour_);
-        beginPass(true, true);
-        return true;
+    void beginView(const FrameParams& params, const float rect[4]) override {
+        if (!pass_) return;
+        viewport_[0] = rect[0] * float(frameSize_[0]);
+        viewport_[1] = rect[1] * float(frameSize_[1]);
+        viewport_[2] = std::max(1.0f, rect[2] * float(frameSize_[0]));
+        viewport_[3] = std::max(1.0f, rect[3] * float(frameSize_[1]));
+        applyView(params, viewport_[2] / viewport_[3]);
+        viewMainFrame_ = mainFrame_;
+        mainFrame_ = false;  // the flares' occlusion test reads the frame's depth: not in a view
+        beginPass(false, true, true);
+    }
+
+    void endView() override {
+        if (!pass_) return;
+        viewport_[0] = viewport_[1] = 0.0f;
+        viewport_[2] = float(frameSize_[0]);
+        viewport_[3] = float(frameSize_[1]);
+        applyView(frameParams_, frameViewAspect_);
+        mainFrame_ = viewMainFrame_;
+        beginPass(false, false, true);
     }
 
     // Starts the frame's render pass (clearing at the frame's start), or
     // starts it again to switch the depth buffer between attached and
     // sampled (the flares' occlusion test).
-    void beginPass(bool clear, bool withDepth) {
+    void beginPass(bool clear, bool withDepth) { beginPass(clear, clear, withDepth); }
+    void beginPass(bool clear, bool clearDepth, bool withDepth) {
         if (pass_) SDL_EndGPURenderPass(pass_);
         SDL_GPUColorTargetInfo colour{};
         colour.texture = passColour_;
@@ -368,12 +402,14 @@ public:
         SDL_GPUDepthStencilTargetInfo depth{};
         depth.texture = passDepth_;
         depth.clear_depth = 1.0f;
-        depth.load_op = clear ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
+        depth.load_op = clearDepth ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
         depth.store_op = SDL_GPU_STOREOP_STORE;
         depth.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
         depth.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
         pass_ = SDL_BeginGPURenderPass(cmd_, &colour, 1, withDepth ? &depth : nullptr);
         depthAttached_ = withDepth;
+        const SDL_GPUViewport viewport{viewport_[0], viewport_[1], viewport_[2], viewport_[3], 0.0f, 1.0f};
+        SDL_SetGPUViewport(pass_, &viewport);
     }
 
     void draw(const DrawCall& call) override {
@@ -395,13 +431,15 @@ public:
                                         call.doubleSided ? kOverlay : kOverlayCulled})
                    : occlusion ? pipelines_.at({BlendMode::Additive, kSampledDepth})
                    : overDepth ? pipelines_.at({BlendMode::Additive, kNoDepthTest})
-                               : pipelines_.at({call.blend, call.lines         ? 2
-                                                            : call.doubleSided ? 1
-                                                            : mirrored_        ? kMirrored
-                                                                               : 0}));
+                               : pipelines_.at({call.blend, call.lines                   ? 2
+                                                            : call.doubleSided           ? 1
+                                                            : mirrored_ != call.mirrored ? kMirrored
+                                                                                         : 0}));
 
-        // The scissor rectangle: the whole frame unless an overlay sets one.
-        SDL_Rect scissor{0, 0, int(frameSize_[0]), int(frameSize_[1])};
+        // The scissor rectangle: the view's (the whole frame outside one)
+        // unless an overlay sets one.
+        SDL_Rect scissor{int(viewport_[0]), int(viewport_[1]), int(std::ceil(viewport_[2])),
+                         int(std::ceil(viewport_[3]))};
         if (call.overlay && call.scissor[2] > 0.0f) {
             scissor = {int(call.scissor[0] * float(frameSize_[0])), int(call.scissor[1] * float(frameSize_[1])),
                        int(std::ceil(call.scissor[2] * float(frameSize_[0]))),
@@ -794,7 +832,11 @@ private:
     Uint32 passLayer_ = 0;
     float clearColour_[4] = {0, 0, 0, 0};
     bool mainFrame_ = false;      // drawing into the window's targets
-    bool depthAttached_ = false;  // the pass has the depth buffer attached
+    bool viewMainFrame_ = false;  // mainFrame_ outside the view being drawn
+    FrameParams frameParams_;     // the frame's own view (endView goes back to it)
+    float frameViewAspect_ = 1.0f;
+    float viewport_[4] = {0, 0, 1, 1};  // where draws go, pixels: the frame, or a view
+    bool depthAttached_ = false;        // the pass has the depth buffer attached
     SDL_GPUTexture* swapchain_ = nullptr;
     Uint32 targetWidth_ = 0, targetHeight_ = 0;
 

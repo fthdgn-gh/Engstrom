@@ -11,6 +11,7 @@
 #include "game/arcade/arcade_progress.h"
 #include "game/race/race_car.h"
 #include "play/front_end_window.h"
+#include "play/turntable_view.h"
 
 #include <map>
 #include <memory>
@@ -21,7 +22,8 @@ namespace engstrom {
 
 class ArcadeScreens {
 public:
-    ArcadeScreens(const std::string& installDir, const std::vector<std::string>& strings);
+    ArcadeScreens(gfx::Device& device, const std::string& installDir, const std::vector<std::string>& strings);
+    ~ArcadeScreens();
 
     // What a list's step asks of the front end.
     enum class Choice {
@@ -35,6 +37,9 @@ public:
     Choice stepSeries(play::FrontEndWindow& w, frontend::UiCode code);
     void openRaces(play::FrontEndWindow& w);
     Choice stepRaces(play::FrontEndWindow& w, frontend::UiCode code);
+    // The race list's 3D views, one step of the game's frame (1/60 s): the
+    // turntable's car and its fade (the window's FADEBOX).
+    void stepRaceViews(play::FrontEndWindow& w, float seconds);
 
     // The loading screen (`arcade_loading`): the series' art and a tip by
     // the race's type. On the way back from a race (`afterRace`) the art is
@@ -57,7 +62,8 @@ private:
     std::string seriesName(int series) const;
     void showSeries(play::FrontEndWindow& w);
     void showRace(play::FrontEndWindow& w);
-    int previewBhp(const assets::ArcadeRace& race);  // game::arcadePreviewBhp, kept per race
+    int previewBhp(const assets::ArcadeRace& race);                     // game::arcadePreviewBhp, kept per race
+    const assets::CarLook& playerLook(const assets::ArcadeRace& race);  // the race's dress for it, kept per race
 
     const std::vector<std::string>& strings_;
     assets::ArcadeRaces races_;
@@ -71,6 +77,10 @@ private:
     std::string installDir_;
     std::unique_ptr<game::PartsData> parts_;  // read when first needed
     std::map<int, int> bhp_;                  // by race number
+    std::map<int, assets::CarLook> looks_;    // by race number
+    gfx::Device& device_;
+    std::unique_ptr<play::TurntableView> turntable_;  // the race list's car, made as the list first opens
+    int turntableRace_ = -1;                          // the race whose car it was last given
 };
 
 } // namespace engstrom

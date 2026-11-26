@@ -78,6 +78,30 @@ locked or not and completed or not.
   again, for three frames and while the front end loads; then the menu
   music starts and the race list (or the arcade results) comes.
 
+### The race list's car and map
+
+**The car** (`CAR3D`): the race's car as the list builds it (its parts one
+level below the race's, its livery), from the menus' copy of the car
+(`cars/<car>_ui.dat`), lights off, the front wheels turned one way, the
+other or straight (at random), turning about the vertical at 0.4 rad a
+second from 2.64 rad (the nose comes in towards the camera's left and swings
+round to face it), over `arcade_shadow` (a 6.2 m quad at the floor, a soft
+white oval at 56 % with a dark contact shadow, drawn unlit and blended) with
+the car's reflection under it (the car again, flipped through the floor)
+and, when fitted, its neon (`gen_neon`, the car's footprint widened 1.25 and
+lengthened 1.1, in the neon's colour, added). Drawn in that order:
+reflection, car, disc, neon. Camera at (0, 180, −760) cm looking at
+(0, 20, 0); the view's angle 0.35π × 0.6 (37.8°) from top to bottom, with
+the element's shape in the layout's 4:3 units (on a wider screen the view
+is stretched with the window); lit by `atmospheresrcadecars.atm`. A new
+selection fades the view to black (the window's `FADEBOX`, alpha 1 −
+visibility; visibility −2 a second), swaps the car and fades it in (+2 a
+second); the window opens at 0.6. The car's name with its bhp
+([car-dynamics.md](car-dynamics.md#upgrades), "Power").
+Port: `play::TurntableView` (open: how a menu view applies its atmosphere's
+lights, whether the car reflects an environment there, the draw order's
+blending; the car looks darker than in the game's video).
+
 The route lines of the race list come from the route table the lap records
 use ([race-hud.md](race-hud.md#lap-records)): 12 routes per district in a
 fixed order (R1–R4, their reverses, cruise, sprint, point-to-point and its
