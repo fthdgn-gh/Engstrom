@@ -29,8 +29,8 @@ const float kGreen[4] = {0x32 / 255.0f, 1, 0x32 / 255.0f, 1};
 } // namespace
 
 ArcadeScreens::ArcadeScreens(gfx::Device& device, const std::string& installDir,
-                             const std::vector<std::string>& strings)
-    : strings_(strings), installDir_(installDir), device_(device) {
+                             const std::vector<std::string>& strings, bool widescreen)
+    : strings_(strings), installDir_(installDir), device_(device), widescreen_(widescreen) {
     core::GameFiles files(installDir);
     files.mount("scripts.dat");
     try {
@@ -127,14 +127,14 @@ ArcadeScreens::Choice ArcadeScreens::stepSeries(play::FrontEndWindow& w, fronten
 void ArcadeScreens::openRaces(play::FrontEndWindow& w) {
     // The turntable: made once, drawn in CAR3D; each opening starts it from
     // its first fade (the car comes in again).
-    if (!turntable_) turntable_ = std::make_unique<play::TurntableView>(device_, installDir_);
+    if (!turntable_) turntable_ = std::make_unique<play::TurntableView>(device_, installDir_, widescreen_);
     play::TurntableView* turntable = turntable_.get();
     w.screen().setView("CAR3D",
                        [turntable](gfx::Device& d, const scene::UiScreen::ViewRect& r) { turntable->draw(d, r); });
     turntable_->restart();
     turntableRace_ = -1;
     // The map: the city and the series' routes, drawn in MAP3D.
-    if (!map_) map_ = std::make_unique<play::RoutePreview>(device_, installDir_);
+    if (!map_) map_ = std::make_unique<play::RoutePreview>(device_, installDir_, widescreen_);
     std::vector<std::string> locations;
     for (int i = 0; i < 5; ++i) {
         if (const assets::ArcadeRace* r = progress_->race(series_, i)) locations.push_back(r->location);

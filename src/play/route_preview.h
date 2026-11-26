@@ -22,7 +22,8 @@ namespace play {
 
 class RoutePreview {
 public:
-    RoutePreview(gfx::Device& device, const std::string& installDir);
+    // `widescreen`: the game's option (the view's lens, scene::viewLens).
+    RoutePreview(gfx::Device& device, const std::string& installDir, bool widescreen);
     ~RoutePreview();
     RoutePreview(const RoutePreview&) = delete;
     RoutePreview& operator=(const RoutePreview&) = delete;
@@ -47,6 +48,7 @@ private:
     core::Vec3 orbitCamera() const;  // where the orbit puts the camera now
 
     gfx::Device& device_;
+    bool widescreen_ = true;
     core::GameFiles files_;
     std::unique_ptr<scene::PropModel> city_;
     std::map<std::string, Route> routes_;  // by lower-case location

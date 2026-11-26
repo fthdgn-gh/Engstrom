@@ -23,7 +23,9 @@ namespace engstrom {
 
 class ArcadeScreens {
 public:
-    ArcadeScreens(gfx::Device& device, const std::string& installDir, const std::vector<std::string>& strings);
+    // `widescreen`: the game's option (the 3D views' lens).
+    ArcadeScreens(gfx::Device& device, const std::string& installDir, const std::vector<std::string>& strings,
+                  bool widescreen);
     ~ArcadeScreens();
 
     // What a list's step asks of the front end.
@@ -80,6 +82,7 @@ private:
     std::map<int, int> bhp_;                  // by race number
     std::map<int, assets::CarLook> looks_;    // by race number
     gfx::Device& device_;
+    bool widescreen_ = true;
     std::unique_ptr<play::TurntableView> turntable_;  // the race list's car, made as the list first opens
     std::unique_ptr<play::RoutePreview> map_;         // the race list's map, likewise
     int turntableRace_ = -1;                          // the race whose car and route were last shown

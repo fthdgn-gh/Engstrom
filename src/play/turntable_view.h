@@ -24,7 +24,8 @@ namespace play {
 
 class TurntableView {
 public:
-    TurntableView(gfx::Device& device, const std::string& installDir);
+    // `widescreen`: the game's option (the view's lens, scene::viewLens).
+    TurntableView(gfx::Device& device, const std::string& installDir, bool widescreen);
     ~TurntableView();
     TurntableView(const TurntableView&) = delete;
     TurntableView& operator=(const TurntableView&) = delete;
@@ -49,6 +50,7 @@ private:
     void install();
 
     gfx::Device& device_;
+    bool widescreen_ = true;
     std::string installDir_;
     core::GameFiles files_;  // models.dat, mesh.dat, the textures
     std::unique_ptr<scene::CarModel> car_;

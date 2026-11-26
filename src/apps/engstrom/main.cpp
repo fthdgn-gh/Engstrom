@@ -171,6 +171,7 @@ int run(int argc, char** argv) {
             play::TrackSession::Config c;
             if (play::arcadeRaceConfig(settings.gameDir, wanted, wanted.number, c)) {
                 c.screen = settings;
+                c.widescreen = settings.widescreen;
                 c.autopilot = args.autopilot;
                 c.intro = args.intro;
                 c.pauseMenu = true;

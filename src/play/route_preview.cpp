@@ -3,6 +3,7 @@
 #include "assets/track/atmosphere.h"
 #include "core/log.h"
 #include "core/text.h"
+#include "scene/ui/view_lens.h"
 #include "scene/view_atmosphere.h"
 
 #include <algorithm>
@@ -20,7 +21,7 @@ constexpr float kPitchMin = -1.5f, kPitchMax = -0.15f;
 constexpr float kTurnRate = 0.3f;  // radians a second, with no input
 constexpr float kEase = 0.1f;      // the view to the orbit's camera, per game frame
 constexpr float kDropFrom = 20000.0f, kDropTo = 250.0f, kDropRate = 15000.0f;  // cm, cm a second
-constexpr float kFov = 0.35f * 0.6f * kPi;  // 0.35 pi x the view's zoom of 0.6, top to bottom
+constexpr float kZoom = 0.6f;  // the view's zoom (its lens: scene::viewLens)
 constexpr float kNear = 3999.0f, kFar = 5000000.0f;
 
 float wrap(float a) {
@@ -29,7 +30,8 @@ float wrap(float a) {
 
 } // namespace
 
-RoutePreview::RoutePreview(gfx::Device& device, const std::string& installDir) : device_(device), files_(installDir) {
+RoutePreview::RoutePreview(gfx::Device& device, const std::string& installDir, bool widescreen)
+    : device_(device), widescreen_(widescreen), files_(installDir) {
     for (const char* archive : {"ui.dat", "textures.dat", "mesh.dat", "models.dat"}) files_.mount(archive);
     try {
         city_ = std::make_unique<scene::PropModel>(device_, files_, "angel_city");
@@ -112,8 +114,9 @@ void RoutePreview::draw(gfx::Device& device, const scene::UiScreen::ViewRect& r)
                              std::cos(viewPitch_) * std::cos(viewYaw_)};
     view.view = core::Mat4::lookAt(eye_, eye_ + forward, {0, 1, 0});
     view.cameraPosition = eye_;
-    view.fovY = kFov;
-    view.fovX = 2.0f * std::atan(std::tan(kFov * 0.5f) * r.aspect);  // the layout's shape, stretched
+    const scene::ViewLens lens = scene::viewLens(kZoom, widescreen_);
+    view.fovX = lens.horizontal;
+    view.fovY = lens.vertical;
     view.zNear = kNear;
     view.zFar = kFar;
     view.hasAtmosphere = true;

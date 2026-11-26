@@ -2,6 +2,7 @@
 
 #include "assets/track/atmosphere.h"
 #include "core/log.h"
+#include "scene/ui/view_lens.h"
 #include "scene/view_atmosphere.h"
 
 #include <algorithm>
@@ -24,11 +25,7 @@ constexpr float kNeonWidth = 1.25f;  // the neon over the car's footprint
 constexpr float kNeonLength = 1.1f;
 const core::Vec3 kEye{0, 180, -760};  // cm
 const core::Vec3 kLookAt{0, 20, 0};
-// The view's angle, 0.35 pi x its zoom of 0.6, from top to bottom, with
-// the element's shape in the layout's 4:3 units: on a wider screen the view
-// is stretched with the rest of the window (the game's video: the car as
-// tall as here, wider).
-constexpr float kFov = 0.35f * 0.6f * 3.14159265f;
+constexpr float kZoom = 0.6f;  // the view's zoom (its lens: scene::viewLens)
 
 core::Mat4 scaling(float x, float y, float z) {
     core::Mat4 m = core::Mat4::identity();
@@ -40,8 +37,12 @@ core::Mat4 scaling(float x, float y, float z) {
 
 } // namespace
 
-TurntableView::TurntableView(gfx::Device& device, const std::string& installDir)
-    : device_(device), installDir_(installDir), files_(installDir), random_(std::random_device{}()) {
+TurntableView::TurntableView(gfx::Device& device, const std::string& installDir, bool widescreen)
+    : device_(device),
+      widescreen_(widescreen),
+      installDir_(installDir),
+      files_(installDir),
+      random_(std::random_device{}()) {
     for (const char* archive : {"ui.dat", "textures.dat", "cartextures.dat", "mesh.dat", "models.dat"}) {
         files_.mount(archive);
     }
@@ -119,8 +120,9 @@ void TurntableView::draw(gfx::Device& device, const scene::UiScreen::ViewRect& r
     gfx::FrameParams view;
     view.view = core::Mat4::lookAt(kEye, kLookAt, {0, 1, 0});
     view.cameraPosition = kEye;
-    view.fovY = kFov;
-    view.fovX = 2.0f * std::atan(std::tan(kFov * 0.5f) * r.aspect);
+    const scene::ViewLens lens = scene::viewLens(kZoom, widescreen_);
+    view.fovX = lens.horizontal;
+    view.fovY = lens.vertical;
     view.zNear = 10.0f;
     view.zFar = 100000.0f;
     view.hasAtmosphere = true;

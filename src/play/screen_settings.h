@@ -19,6 +19,9 @@ struct ScreenSettings {
     int hudColour = -1;         // a [DialColour] of cardefs.txt; -1 the car record's own
     std::string records;        // lap records in the game's format (SAVE/HS/USERDATA); empty: none
     bool debugHud = false;      // the viewer's own HUD instead of the game's
+    // The game's widescreen option (its lenses: the race cameras', the menus'
+    // 3D views'). On, as the user's game has it, until the options are read.
+    bool widescreen = true;
 };
 
 } // namespace play

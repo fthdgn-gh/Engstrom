@@ -91,9 +91,8 @@ the car's reflection under it (the car again, flipped through the floor)
 and, when fitted, its neon (`gen_neon`, the car's footprint widened 1.25 and
 lengthened 1.1, in the neon's colour, added). Drawn in that order:
 reflection, car, disc, neon. Camera at (0, 180, −760) cm looking at
-(0, 20, 0); the view's angle 0.35π × 0.6 (37.8°) from top to bottom, with
-the element's shape in the layout's 4:3 units (on a wider screen the view
-is stretched with the window); lit by `atmospheres\arcadecars.atm`. A new
+(0, 20, 0); the lens of a 3D view ([ui-windows.md](ui-windows.md#3d-views)) at a zoom of
+0.6; lit by `atmospheres\arcadecars.atm`. A new
 selection fades the view to black (the window's `FADEBOX`, alpha 1 −
 visibility; visibility −2 a second), swaps the car and fades it in (+2 a
 second); the window opens at 0.6. The car's name with its bhp
@@ -112,10 +111,10 @@ centre at 2.4 km, pitched −0.4 rad (the game's angle; the camera above),
 turning by itself at 0.3 rad a second with no input, and glides a tenth of
 the way to its place each frame after a selection. Same lens as the car;
 near and far 3999 and 5 000 000 cm; lit by `atmospheres\map.atm` (its fog
-gives the haze). Port: `play::RoutePreview`. Open: in the game's video the
-route looks about twice as large and the city less hazy than the decoded
-distance and lens give (a closer camera or a narrower view; not traced);
-the orbit's starting heading and its input (which device turns it).
+gives the haze). Port: `play::RoutePreview`. The orbit starts at heading 0 as the window opens. Open: the
+haze (the game's fog is exponential, 0.5 / FogFar, where the port's is a
+linear ramp; whether a menu view gets it is not traced), and which input
+device turns the orbit.
 
 The route lines of the race list come from the route table the lap records
 use ([race-hud.md](race-hud.md#lap-records)): 12 routes per district in a

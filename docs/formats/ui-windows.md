@@ -95,6 +95,16 @@ Most common, with an example value:
 | `Animated` | `4 2 12` | Texture animation: columns, rows, cells a second (below) |
 | `HelpText` | `0.000 1.250 1.000 0.050 concielian14 ...` | Help line position and font |
 
+### 3D views
+
+A `Begin3d` element is a 3D view drawn in its rectangle. Its lens is fixed
+by the game, not by the rectangle: a horizontal angle of 0.35π × the
+view's zoom (0.4..1) and a 4:3 shape; with the game's widescreen option the
+angle × 4/3, a 16:9 shape and the vertical angle × 1.15. The picture is
+then stretched into the rectangle (`scene::viewLens`; at zoom 0.6 with
+widescreen: 50.4° across, 34.1° top to bottom). The race list's car and map
+were fitted against the game's video with this rule.
+
 **`Animated <columns> <rows> <fps>`** (a box with a texture): the texture is
 a grid of cells, numbered row by row from the top left, and the box shows
 cell trunc(fps × T) mod (columns × rows), T the game's running time in
