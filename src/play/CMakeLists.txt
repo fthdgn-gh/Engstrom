@@ -4,6 +4,7 @@
 
 add_library(engstrom_play STATIC
     car_visuals.cpp
+    exposure.cpp
     front_end_audio.cpp
     front_end_window.cpp
     game_folder.cpp

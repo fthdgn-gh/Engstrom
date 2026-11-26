@@ -729,6 +729,37 @@ frame, then the image shown full screen with the HUD over it. The game's
 order of the screen drops against the blur is not known; the port blurs them
 with the scene. Not ported: the intro's cut transition.
 
+### Exposure and glow
+
+After the motion blur, with the GLOW option on and a shader card, the game
+shows a race frame **times a gain E** (`Material_Exposure`: 2 × texture ×
+E/2) and adds a glow over it. E follows the frame: each frame the middle
+60 % of the image (u and v 0.2 to 0.8) is drawn at 128 × 64 as luminance
+(0.30 R + 0.59 G + 0.11 B), read back, and from its 256-step histogram come
+L98 (the level with 2 % of the pixels above it) and the mean; then
+err = 0.8 − (0.7·L98 + 0.3·mean)·E, v = 0.5·err + 0.5·v within ±0.02,
+E += v within 0.8..2. So E settles where the exposed bright end sits at
+0.8, moving at most 0.02 a frame (per frame: the port steps it at 1/60 s);
+the frame shown uses the measurement before it; a new camera (the intro, a
+restart) puts it back to 1. A dark evening frame comes out about 1.6 times
+brighter.
+
+The **glow** is a 256 × 256 buffer: each frame it takes the previous
+frame's image × its alpha × 0.8·`LightBlur` (the `.atm` key; 0.7 during
+nitro) plus 0.549 of itself, and 0.624 × a 4-tap blur of it is added to
+the screen. It is weighted by what the materials write to alpha, which is 0
+for most opaque programs, so in the port's picture it would add little.
+`ExposureBias`, `ExposureLimits` and `ExposureEnable` are read but do
+nothing on PC; the brightness option's gamma ramp is the identity at its
+default (0.5).
+
+Open: that the game runs these in a race at all (a view flag set in code
+not traced; to read live). The port's frames with the exposure match the
+game's video of arcade race 1 on the grid closely (mean luma 141 against
+138, median 132 against 127, 95th percentile 252 against 241; 74, 66 and
+150 without it). Port: `play::Exposure`, behind `engstrom --exposure` until
+the flag is read; the glow is not ported.
+
 ## Car glass (`Material_CarGlass`), read from its shaders
 
 Vertex shader (`vs_1_1`):

@@ -72,6 +72,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         if (c.motionBlur) {
             motionBlur_ =
                 std::make_unique<MotionBlur>(device_, uint32_t(c.screen.windowWidth), uint32_t(c.screen.windowHeight));
+            if (c.exposure) exposure_ = std::make_unique<Exposure>(device_);
         }
         core::GameFiles files(c.gameDir);
         files.mount("scripts.dat");
@@ -229,6 +230,7 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
         }
     }
     hudInIntro_ = false;
+    if (exposure_) exposure_->reset();
     screen_ = std::make_unique<RaceScreen>(device_, config_.screen, track_.get(), driver_.get(), config_.race,
                                            sprint ? &sprintSeries_ : nullptr);
     finishCut_ = false;
@@ -539,8 +541,9 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     // to a texture, the window gets it blurred, the HUD over it.
     if (motionBlur_) {
         const bool blurring = chasing_ && !openingCamera;
-        frame.target.texture = motionBlur_->begin(blurring ? chase_.blurEdge() : 0.0f,
-                                                  blurring ? chase_.blurCentre() : 0.0f, sceneSeconds);
+        frame.target.texture =
+            motionBlur_->begin(blurring ? chase_.blurEdge() : 0.0f, blurring ? chase_.blurCentre() : 0.0f, sceneSeconds,
+                               exposure_ != nullptr);
         frame.target.main = true;
     }
     if (!device_.beginFrame(frame)) return;
@@ -564,10 +567,14 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     if (frame.target.texture) {
         motionBlur_->blend();
         device_.endFrame();
+        // The exposure measures the image before it is shown (the game's
+        // shows the gain of the measurement before).
+        const float gain = exposure_ ? exposure_->gain() : 1.0f;
+        if (exposure_) exposure_->measure(motionBlur_->image(), seconds);
         gfx::FrameParams toWindow = frame;
         toWindow.target = {};
         drawing = device_.beginFrame(toWindow);
-        if (drawing) motionBlur_->present();
+        if (drawing) motionBlur_->present(gain);
     }
     if (sound_) sound_->update(eye, view, weather_.get(), sheltered);
     if (!drawing) return;

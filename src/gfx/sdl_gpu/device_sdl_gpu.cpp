@@ -611,11 +611,22 @@ public:
     float frameAspect() const override { return frameAspect_; }
 
     Image captureFrame() override {
+        if (!colourTexture_) return {};
+        return download(colourTexture_, targetWidth_, targetHeight_);
+    }
+
+    Image readTexture(TextureId texture) override {
+        const auto size = renderTextureSizes_.find(texture);
+        if (size == renderTextureSizes_.end()) return {};
+        return download(textures_.at(texture), size->second.first, size->second.second);
+    }
+
+    // A texture's pixels, copied back and waited for.
+    Image download(SDL_GPUTexture* texture, Uint32 width, Uint32 height) {
         Image image;
-        if (!colourTexture_) return image;
-        image.width = targetWidth_;
-        image.height = targetHeight_;
-        const size_t size = size_t(targetWidth_) * targetHeight_ * 4;
+        image.width = width;
+        image.height = height;
+        const size_t size = size_t(width) * height * 4;
 
         SDL_GPUTransferBufferCreateInfo info{};
         info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
@@ -626,9 +637,9 @@ public:
         SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(device_);
         SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(cmd);
         SDL_GPUTextureRegion src{};
-        src.texture = colourTexture_;
-        src.w = targetWidth_;
-        src.h = targetHeight_;
+        src.texture = texture;
+        src.w = width;
+        src.h = height;
         src.d = 1;
         SDL_GPUTextureTransferInfo dst{};
         dst.transfer_buffer = readback;

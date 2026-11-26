@@ -19,6 +19,7 @@
 #include "input/actions.h"
 #include "physics/collision_mesh.h"
 #include "platform/platform.h"
+#include "play/exposure.h"
 #include "play/motion_blur.h"
 #include "play/pause_menu.h"
 #include "play/puddle_mirror.h"
@@ -66,6 +67,9 @@ public:
         // The game's pause menu on PAUSE, and "Quit Replay?" on the replay's
         // EXIT (off in the viewer, where Escape quits).
         bool pauseMenu = false;
+        // The game's exposure (play::Exposure; needs the motion blur's
+        // image). Off until it is known that the game runs it in a race.
+        bool exposure = false;
         std::function<void(const std::string&)> uiSound;  // its menus' sounds (null: none)
         std::string notYet = "Not in Engstrom yet";       // its note for what the port has not got yet
     };
@@ -151,6 +155,7 @@ private:
     std::unique_ptr<RaceSound> sound_;
     std::unique_ptr<RaceOpening> opening_;
     std::unique_ptr<MotionBlur> motionBlur_;
+    std::unique_ptr<Exposure> exposure_;
     std::unique_ptr<PauseMenu> pause_;
     bool hudInIntro_ = false;   // resumed during the intro: the driving HUD shows over the rest of it
     bool selectWaits_ = false;  // resumed with SELECT: the opening does not take it as a skip until let go

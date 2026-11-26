@@ -59,24 +59,22 @@ MotionBlur::~MotionBlur() {
     }
 }
 
-gfx::TextureId MotionBlur::begin(float edge, float centre, float seconds) {
+gfx::TextureId MotionBlur::begin(float edge, float centre, float seconds, bool always) {
     edge_ = edge;
     centre_ = centre;
     // The game blends once a frame at its 60 a second: per frame here, the
     // same per 1/60 s (the previous image's share and its zoom raised to
     // the frame's share of a game frame).
     gameFrames_ = std::clamp(seconds * 60.0f, 0.0f, 4.0f);
-    active_ = (edge != 0.0f || centre != 0.0f) && targets_[0] && targets_[1];
-    if (!active_) {
-        // Picking up again later starts afresh, not from a stale image.
-        havePrevious_ = false;
-        return 0;
-    }
-    return targets_[current_];
+    blurring_ = edge != 0.0f || centre != 0.0f;
+    // Picking up again later starts afresh, not from a stale image.
+    if (!blurring_) havePrevious_ = false;
+    active_ = (blurring_ || always) && targets_[0] && targets_[1];
+    return active_ ? targets_[current_] : 0;
 }
 
 void MotionBlur::blend() {
-    if (!active_ || !havePrevious_) return;
+    if (!active_ || !blurring_ || !havePrevious_) return;
     // The alphas: the centre's amount, the corners' 1.5 x the
     // edge amount within 0.05..0.99, the edge midpoints' their mean x 128.
     const float k = gameFrames_;
@@ -100,9 +98,11 @@ void MotionBlur::blend() {
     device_.draw(overlay(fan_, uint32_t(indices.size()), targets_[1 - current_], gfx::BlendMode::AlphaBlend));
 }
 
-void MotionBlur::present() {
+void MotionBlur::present(float gain) {
     if (!active_) return;
-    device_.draw(overlay(quad_, 6, targets_[current_], gfx::BlendMode::Opaque));
+    gfx::DrawCall call = overlay(quad_, 6, targets_[current_], gfx::BlendMode::Opaque);
+    for (int i = 0; i < 3; ++i) call.tint[i] = gain;
+    device_.draw(call);
     // The targets swap at the end of the frame: this image is the next frame's previous.
     current_ = 1 - current_;
     havePrevious_ = true;

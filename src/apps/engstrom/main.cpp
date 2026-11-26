@@ -3,7 +3,8 @@
 // [--first WINDOW] [--shots DIR]; the install is given once and remembered.
 // F12 saves a screenshot in screenshots/ next to the executable; --shots
 // saves the screen twice a second (for looking at it later);
-// --autopilot and --no-intro are for testing races.
+// --autopilot and --no-intro are for testing races; --exposure turns on the
+// game's exposure in races (whether the game runs it is open).
 
 #include "assets/frontend/game_text.h"
 #include "core/game_files.h"
@@ -38,6 +39,7 @@ struct Args {
     std::string shots;                 // a folder for screenshots, twice a second
     bool autopilot = false;            // (testing) the AI drives the player's car
     bool intro = true;                 // (testing) false: races start without their track intro
+    bool exposure = false;             // the game's exposure in races (play::Exposure; open whether it runs)
 };
 
 bool parseArgs(int argc, char** argv, Args& a) {
@@ -56,6 +58,8 @@ bool parseArgs(int argc, char** argv, Args& a) {
             a.autopilot = true;
         } else if (arg == "--no-intro") {
             a.intro = false;
+        } else if (arg == "--exposure") {
+            a.exposure = true;
         } else {
             return false;
         }
@@ -80,7 +84,8 @@ int run(int argc, char** argv) {
     if (!parseArgs(argc, argv, args)) {
         std::fprintf(
             stderr,
-            "usage: engstrom [--game DIR] [--window WxH] [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro]\n");
+            "usage: engstrom [--game DIR] [--window WxH] [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro]\n"
+            "       [--exposure]\n");
         return 2;
     }
     play::ScreenSettings settings;
@@ -169,6 +174,7 @@ int run(int argc, char** argv) {
                 c.autopilot = args.autopilot;
                 c.intro = args.intro;
                 c.pauseMenu = true;
+                c.exposure = args.exposure;
                 c.uiSound = [&frontEnd](const std::string& name) { frontEnd.playSound(name); };
                 if (const std::string note = frontEnd.messageText("not_yet"); !note.empty()) c.notYet = note;
                 frontEnd.stopMusic();

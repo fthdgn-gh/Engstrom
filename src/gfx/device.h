@@ -367,6 +367,9 @@ public:
     // The most recently finished frame (waits for the GPU). For screenshots
     // and automated visual checks.
     virtual Image captureFrame() = 0;
+    // A render texture's pixels (createRenderTexture), outside a frame; waits
+    // for the GPU. For measurements on small textures (the exposure's).
+    virtual Image readTexture(TextureId texture) = 0;
 };
 
 // Creates the device for the backend this build was configured with.

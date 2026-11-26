@@ -25,12 +25,17 @@ public:
     // Where this frame's scene goes (FrameParams::target.texture), or 0 for
     // the window: blur off (no amounts), or the frame not blurred.
     // `seconds` is this frame's length (the blur is set per game frame).
-    gfx::TextureId begin(float edge, float centre, float seconds);
+    // `always`: into the texture even when not blurred (the exposure shows
+    // the frame from there).
+    gfx::TextureId begin(float edge, float centre, float seconds, bool always = false);
+    // The texture holding this frame's image (after blend()); 0 when the
+    // frame went to the window.
+    gfx::TextureId image() const { return active_ ? targets_[current_] : 0; }
     // Inside the scene's frame, after the scene: the previous image over it.
     void blend();
-    // In the window's frame, first: the blurred image, full screen. Then
-    // it becomes the previous image.
-    void present();
+    // In the window's frame, first: the blurred image, full screen, times
+    // `gain` (the exposure). Then it becomes the previous image.
+    void present(float gain = 1.0f);
 
 private:
     gfx::Device& device_;
@@ -38,7 +43,8 @@ private:
     gfx::TextureId targets_[2] = {0, 0};
     int current_ = 0;  // the texture this frame renders into
     bool havePrevious_ = false;
-    bool active_ = false;  // this frame is blurred
+    bool active_ = false;    // this frame is drawn into a texture
+    bool blurring_ = false;  // ... and blurred
     float edge_ = 0, centre_ = 0;
     float gameFrames_ = 1;  // this frame as a share of the game's 1/60 s
     gfx::MeshId fan_ = 0, quad_ = 0;
