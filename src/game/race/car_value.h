@@ -22,4 +22,15 @@ int carValue(int baseValue, const assets::CarLook& look, const FittedParts& part
 int arcadePlayerValue(const assets::ArcadeRace& race, const std::vector<RaceEntry>& entries, const PartsData& data,
                       const std::string& installDir);
 
+// A car's power as the game shows it, in bhp (docs/formats/car-dynamics.md,
+// "Power"): the peak of torque curve x `turbo` x MaxTorque x engine speed
+// over a 250 rpm sweep, scaled and truncated. `dynamics` carry their parts.
+int carBhp(const assets::CarDynamics& dynamics, float turbo);
+
+// The bhp the race list shows for an arcade race's player car: its parts as
+// the list builds the car (mod level 1..3 gives parts one level below the
+// race's own: Street, Sports, Competition; 4 the best). 0 with no player
+// or no dynamics.
+int arcadePreviewBhp(const assets::ArcadeRace& race, const PartsData& data, const std::string& installDir);
+
 } // namespace game

@@ -298,6 +298,19 @@ in turn (1..6). The game draws with `rand()`; the port picks once among the
 level's parts (any part when there are none), from a generator seeded with
 the race number, so a race can be run again (`game::arcadeEntries`). Quick race, crews' `Prototype`/`AutoMod` cars and
 `-automod N` use the same randomiser (decoding notes; not ported).
+The arcade race list builds its preview of the player's car with the level
+**one below** (`modLevel` 1..3 gives Street, Sports, Competition parts; 4 the
+best), which the bhp it shows confirms; the race itself passes `modLevel`
+as it is (open: whether that field is already one less, i.e. whether the
+car raced is the car previewed).
+
+**Power** (the bhp the menus show): a sweep of the engine speed from the
+torque curve's first point to its last in 250 rpm steps; at each, the
+curve (linear between points) × the turbo factor × `MaxTorque` (with its
+parts) × the speed in rad/s × 2.8 is the power; the highest, × 0.00048103448
+− 0.5, truncated, is the bhp. No nitro, no turbo spool. Arcade race 1's FTO
+with Competition parts: 376 (peak at 6750 rpm); race 2's Celica SS-I: 291.
+`game::carBhp`.
 
 The reader also accepts `[BeginAirfoil]` blocks
 (`Position`, `Force`, `DragCoefficient`: a force growing with |v|² and extra

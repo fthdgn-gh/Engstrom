@@ -11,6 +11,7 @@
 #include "game/camera/chase_camera.h"
 #include "game/camera/track_intro.h"
 #include "game/hud/race_hud.h"
+#include "game/race/car_value.h"
 #include "game/race/fitted_parts.h"
 #include "game/race/race_session.h"
 #include "game/race/replay.h"
@@ -521,6 +522,21 @@ int main() {
             threw = true;
         }
         check(threw, "lap records: a slot that is not a number is an error");
+    }
+
+    // The bhp the menus show: the peak of curve x turbo x MaxTorque x speed
+    // x 2.8 over 250 rpm steps, x 0.00048103448 - 0.5, truncated.
+    {
+        assets::CarDynamics engine;
+        engine.torqueCurveRpm = {1000, 2000, 3000};
+        engine.torqueCurveFactor = {0.5f, 1.0f, 0.5f};
+        engine.maxTorque = 400;
+        // The peak is at 2000 rpm: 400 x 209.44 rad/s x 2.8 = 234573 -> 112.3 -> 112.
+        check(game::carBhp(engine, 1.0f) == 112, "bhp: the curve's peak");
+        check(game::carBhp(engine, 1.35f) == 151, "bhp: the turbo's factor");
+        engine.torqueCurveRpm = {1000, 2100};  // the last point is not sampled: 1000..2000 in steps
+        engine.torqueCurveFactor = {1.0f, 1.0f};
+        check(game::carBhp(engine, 1.0f) == 112, "bhp: the sweep stops below the last point");
     }
 
     // The garage's HUD colours: [DialColour] panel R G B, text R G B.

@@ -9,8 +9,10 @@
 #include "assets/frontend/arcade_races.h"
 #include "frontend/ui_input.h"
 #include "game/arcade/arcade_progress.h"
+#include "game/race/race_car.h"
 #include "play/front_end_window.h"
 
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -55,6 +57,7 @@ private:
     std::string seriesName(int series) const;
     void showSeries(play::FrontEndWindow& w);
     void showRace(play::FrontEndWindow& w);
+    int previewBhp(const assets::ArcadeRace& race);  // game::arcadePreviewBhp, kept per race
 
     const std::vector<std::string>& strings_;
     assets::ArcadeRaces races_;
@@ -65,6 +68,9 @@ private:
     int series_ = 0, race_ = 0;
     game::ArcadeProgress::News news_;
     int generalTip_ = -1;  // the next general tip (the first chosen at random)
+    std::string installDir_;
+    std::unique_ptr<game::PartsData> parts_;  // read when first needed
+    std::map<int, int> bhp_;                  // by race number
 };
 
 } // namespace engstrom

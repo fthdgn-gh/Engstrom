@@ -5,6 +5,7 @@
 #include "core/log.h"
 #include "core/text.h"
 #include "game/hud/race_hud.h"
+#include "game/race/car_value.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -19,7 +20,7 @@ constexpr size_t kSeriesNames = 1888, kDeveloperNames = 1943, kExtremeNames = 19
 constexpr size_t kCompleted = 338, kMorning = 67, kClear = 71, kWet = 72, kNotApplicable = 432;
 constexpr size_t kPointToPoint = 150, kCircuit = 151, kSprint = 152, kChallengeNames = 1815;
 constexpr size_t kDistricts = 576, kReversed = 127, kShowoffRoute = 599, kSprintRoute = 600, kP2pRoute = 601,
-                 kP2pReversedRoute = 1972, kMph = 1494;
+                 kP2pReversedRoute = 1972, kMph = 1494, kBhp = 484;
 constexpr int kRoutesPerDistrict = 12;
 const float kWhite[4] = {1, 1, 1, 1};
 const float kGreen[4] = {0x32 / 255.0f, 1, 0x32 / 255.0f, 1};
@@ -27,7 +28,7 @@ const float kGreen[4] = {0x32 / 255.0f, 1, 0x32 / 255.0f, 1};
 } // namespace
 
 ArcadeScreens::ArcadeScreens(const std::string& installDir, const std::vector<std::string>& strings)
-    : strings_(strings) {
+    : strings_(strings), installDir_(installDir) {
     core::GameFiles files(installDir);
     files.mount("scripts.dat");
     try {
@@ -203,10 +204,13 @@ void ArcadeScreens::showRace(play::FrontEndWindow& w) {
                                     : kP2pReversedRoute);
     }
     w.screen().setText("ROUTE", route);
-    // The player's car by its name in cardefs.txt (its bhp is not decoded yet).
+    // The player's car: its name in cardefs.txt and its bhp, as the list
+    // builds the car (english.txt 484 "bhp").
     const assets::ArcadeRaceCar* player = r->player();
     const assets::CarDef* def = player ? cars_.find(player->car) : nullptr;
-    w.screen().setText("CAR", def ? def->displayName : player ? player->car : "");
+    std::string car = def ? def->displayName : player ? player->car : "";
+    if (const int bhp = previewBhp(*r); bhp > 0) car += " (" + std::to_string(bhp) + " " + line(kBhp) + ")";
+    w.screen().setText("CAR", car);
     // The challenges show their target instead of the opponents.
     const bool challenge = type == "timedlap" || type == "perfectlap" || type == "speed" || type == "showoff";
     for (const char* id : {"OPPONENTS", "OPPONENTSTEXT"}) w.screen().setVisible(id, !challenge);
@@ -225,6 +229,13 @@ void ArcadeScreens::showRace(play::FrontEndWindow& w) {
 }
 
 // --- Loading, results ---------------------------------------------------------------
+
+int ArcadeScreens::previewBhp(const assets::ArcadeRace& race) {
+    const auto known = bhp_.find(race.number);
+    if (known != bhp_.end()) return known->second;
+    if (!parts_) parts_ = std::make_unique<game::PartsData>(game::loadPartsData(installDir_));
+    return bhp_[race.number] = game::arcadePreviewBhp(race, *parts_, installDir_);
+}
 
 void ArcadeScreens::openLoading(play::FrontEndWindow& w, bool afterRace) {
     // docs/formats/game-modes.md, "Series and progress": the tip by type;
