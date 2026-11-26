@@ -119,6 +119,7 @@ the feature they belong to.
 | Feature | Decoded | Ported | Notes |
 |---|---|---|---|
 | Window manager and menus | partial | partial | Moving between windows, menus, input repeat, transitions, the boot and main menu decoded ([formats/front-end.md](formats/front-end.md), [formats/ui-windows.md](formats/ui-windows.md)); the logic ported and tested (`src/frontend/`); drawing and the game app next ([port/frontend.md](port/frontend.md)) |
+| Race pause, leaving a race | partial | partial | [formats/race-hud.md](formats/race-hud.md#the-pause): `hud_pause` freezing the race, RESTART (in place, with the intro), ABANDON RACE (not judged), "Quit Replay?" ported (`play::PauseMenu`); the in-race options and the lap-record check on leaving not yet |
 | Options: graphics, sound, controls | partial | — | Registry settings mapped ([formats/startup.md](formats/startup.md#settings)); the controls page gets an in-game mapping screen of the port's own in place of DirectInput's dialog ([port/frontend.md](port/frontend.md#control-mapping-a-screen-of-our-own)); what `JuicedConfig.exe` sets outside the game becomes an in-game Setup page ([port/frontend.md](port/frontend.md#setup-what-juicedconfig-sets-in-the-game)) |
 | Profiles and saves (`juicey.dat`, `CMSGlobal.sav`, ...) | — | — | A first 1.1 save with known contents exists to start from |
 

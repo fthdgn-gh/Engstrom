@@ -1,0 +1,89 @@
+#pragma once
+
+// A race's pause and the way out of it (docs/formats/race-hud.md, "The
+// pause"): hud_pause over the frozen race with CONTINUE, RESTART, OPTIONS
+// and ABANDON RACE; the yes/no boxes of RESTART and ABANDON RACE; the black
+// LOADING screen of a restart and the fade back from it; the PLEASE WAIT
+// screen on the way out. And the replay's "Quit Replay?". The UI action map
+// drives it; the race (play::TrackSession) acts on its commands.
+
+#include "frontend/navigator.h"
+#include "frontend/ui_input.h"
+#include "frontend/ui_sounds.h"
+#include "input/actions.h"
+#include "play/front_end_window.h"
+#include "play/movie_player.h"
+#include "play/msg_box.h"
+#include "play/screen_settings.h"
+#include "play/ui_keys.h"
+#include "scene/ui/ui_screen.h"
+
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace play {
+
+class PauseMenu {
+public:
+    // `strings`: english.txt; `sound` plays a UI sound by name; `notYet`:
+    // the note for what the port does not have yet (OPTIONS).
+    PauseMenu(gfx::Device& device, const ScreenSettings& settings, std::vector<std::string> strings,
+              std::function<void(const std::string&)> sound, std::string notYet);
+
+    // PAUSE in a race: CLICK, hud_pause with CONTINUE selected. `ui`: the
+    // keys down now wait to be let go (the ESC that paused is not a BACK).
+    void open(const input::Actions& ui);
+    // The replay's EXIT: "Quit Replay?" over the stopped replay, NO first.
+    void askQuitReplay(const input::Actions& ui);
+
+    // Something of it is up: the race stays frozen.
+    bool frozen() const { return state_ != State::Closed && state_ != State::FadeIn; }
+    // The race's HUD is drawn under it: not under the pause menu (the game
+    // closes the driving HUD) or a black screen; under "Quit Replay?" the
+    // replay's stays.
+    bool hudShown() const {
+        return state_ == State::Closed || state_ == State::FadeIn || (state_ == State::Box && replay_);
+    }
+
+    // One frame of `seconds`. Resume: back to the race (CONTINUE, BACK, or
+    // NO to "Quit Replay?"); Restart: the race again from its start, now
+    // (the screen then fades in from black); Leave: back to the front end.
+    enum class Command { None, Resume, Restart, Leave };
+    Command update(const input::Actions& ui, float seconds);
+
+    // Over the race's frame (after its HUD).
+    void draw(gfx::Device& device, float width, float height, float elapsed, float frameSeconds);
+
+private:
+    enum class State { Closed, Menu, Box, Loading, Closedown, FadeIn };
+    enum class Asking { None, Restart, Abandon, NotYet, QuitReplay };
+    void ask(Asking what, const std::string& text, MsgBox::Choices choices);
+    std::string lines(std::initializer_list<int> ids) const;
+    Command step(frontend::UiCode code);  // one game frame (1/60 s)
+    Command stepMenu(frontend::UiCode code, float seconds);
+    Command answered(MsgBox::Answer answer);
+
+    gfx::Device& device_;
+    ScreenSettings settings_;
+    std::vector<std::string> strings_;
+    std::string notYet_;
+    frontend::UiSounds sounds_;
+    frontend::Navigator navigator_;  // the menus' remembered selections
+    MoviePlayer movies_;             // (none of its windows plays one)
+    UiKeyReader keys_;
+    frontend::UiInput input_;
+    frontend::UiKeys latched_;  // this frame's presses, until a step takes them
+    float pending_ = 0;         // seconds not yet stepped
+    std::unique_ptr<FrontEndWindow> pause_, loading_, closedown_;
+    std::unique_ptr<MsgBox> box_;
+    std::unique_ptr<scene::UiScreen> fade_;  // closedown's black box, for the fade in
+    State state_ = State::Closed;
+    Asking asking_ = Asking::None;
+    bool replay_ = false;  // the box is the replay's (no pause menu under it)
+    int updates_ = 0;      // steps in a black screen (the game counts its updates)
+    float timer_ = 0;      // seconds into the fade
+};
+
+} // namespace play

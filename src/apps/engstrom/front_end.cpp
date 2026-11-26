@@ -12,12 +12,6 @@ namespace engstrom {
 
 namespace {
 
-// The message box's parts by its kind of choice (docs/formats/front-end.md,
-// "Message boxes"): a YES/NO question, or a note to continue from.
-const char* const kYesNoHidden[] = {"MSG_CANCEL", "MSG_CONTINUE", "MSG_CONTINUE_ICON", "PROGRESS_BAR", "ANIM"};
-const char* const kOkHidden[] = {"MSG_CANCEL", "MSG_MENU",        "MSG_MENU_BACK", "PROGRESS_BAR", "SEL_BUT",
-                                 "SEL_TEXT",   "MSG_BOTTOMPANEL", "MSG_ANILINE3",  "ANIM"};
-
 // The length of the movie a window shows (its Movie element), from the
 // movie's header; 0 when there is none.
 float movieLength(const std::string& installDir, const assets::UiWindow& window) {
@@ -115,28 +109,8 @@ void FrontEnd::showMessage(const std::string& name) {
         return;
     }
     const bool yesNo = core::toLower(m->get("choices", "ok")) == "yesno";
-    messageWindow_ = std::make_unique<play::FrontEndWindow>(device_, settings_, "msgbox");
-    scene::UiScreen& box = messageWindow_->screen();
-    const auto hide = [&](const char* const* first, const char* const* last) {
-        for (const char* const* id = first; id != last; ++id) box.setVisible(*id, false);
-    };
-    if (yesNo) {
-        hide(std::begin(kYesNoHidden), std::end(kYesNoHidden));
-    } else {
-        hide(std::begin(kOkHidden), std::end(kOkHidden));
-    }
-    // The whole text in MSG_DATA, Multiline; the title empty; the brackets
-    // (MSG_MENU_BACK's items) on the selected answer.
-    box.setText("MSG_DATA", text(*m));
-    box.setMultiline("MSG_DATA", true);
-    box.setText("TITLE", "");
-    messageWindow_->menus().follow("MSG_MENU_BACK", "MSG_MENU");
-    messageWindow_->opened(navigator_);
-    // A question starts on NO.
-    frontend::Menu* menu = messageWindow_->menus().find("MSG_MENU");
-    frontend::Menu* back = messageWindow_->menus().find("MSG_MENU_BACK");
-    if (menu) menu->select(menu->find("no"));
-    if (menu && back) back->follow(menu->selected());
+    messageBox_ = std::make_unique<play::MsgBox>(
+        device_, settings_, text(*m), yesNo ? play::MsgBox::Choices::YesNo : play::MsgBox::Choices::Ok, navigator_);
     messageName_ = name;
     navigator_.showMessage(
         {text(*m), yesNo ? frontend::Navigator::Message::Choices::YesNo : frontend::Navigator::Message::Choices::Ok,
@@ -144,23 +118,14 @@ void FrontEnd::showMessage(const std::string& name) {
 }
 
 void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
-    // The box takes input once its transitions are over; back does nothing.
-    if (messageWindow_->transitions().running()) code = frontend::UiCode::None;
-    const frontend::Menu::Step moved = messageWindow_->step(code, seconds);
-    if (moved.moved) sounds_.play("SELECT");
-    if (code != frontend::UiCode::Select) return;
-    sounds_.play("CLICK");
-    std::string answer = "ok";
-    if (navigator_.message()->choices == frontend::Navigator::Message::Choices::YesNo) {
-        const frontend::Menu* menu = messageWindow_->menus().find("MSG_MENU");
-        const frontend::MenuItem* item = menu ? menu->selectedItem() : nullptr;
-        answer = item && core::toLower(item->action) == "yes" ? "yes" : "no";
-    }
+    const play::MsgBox::Answer answer = messageBox_->step(code, seconds, sounds_);
+    if (answer == play::MsgBox::Answer::None) return;
     const std::string name = messageName_;
     navigator_.closeMessage();
-    messageWindow_.reset();
+    messageBox_.reset();
     messageName_.clear();
-    if (auto route = flow_.route(name, answer)) follow(*route);
+    const char* word = answer == play::MsgBox::Answer::Yes ? "yes" : answer == play::MsgBox::Answer::No ? "no" : "ok";
+    if (auto route = flow_.route(name, word)) follow(*route);
 }
 
 void FrontEnd::follow(const frontend::Flow::Route& route) {
@@ -268,7 +233,7 @@ void FrontEnd::raceEnded(const std::vector<game::ArcadeProgress::Result>& result
 
 void FrontEnd::draw(gfx::Device& device, float width, float height, float seconds, float frameSeconds) {
     movies_.advance(frameSeconds);
-    const bool boxOpen = messageWindow_ != nullptr;
+    const bool boxOpen = messageBox_ != nullptr;
     for (const std::string& name : navigator_.stack()) {
         play::FrontEndWindow& w = window(name);
         w.screen().setFramesOnly(boxOpen);
@@ -277,7 +242,7 @@ void FrontEnd::draw(gfx::Device& device, float width, float height, float second
     if (!navigator_.overlay().empty()) {
         window(navigator_.overlay()).draw(device, movies_, width, height, seconds, frameSeconds);
     }
-    if (messageWindow_) messageWindow_->draw(device, movies_, width, height, seconds, frameSeconds);
+    if (messageBox_) messageBox_->draw(device, movies_, width, height, seconds, frameSeconds);
 }
 
 } // namespace engstrom

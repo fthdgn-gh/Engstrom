@@ -10,6 +10,8 @@ add_library(engstrom_play STATIC
     hud.cpp
     motion_blur.cpp
     movie_player.cpp
+    msg_box.cpp
+    pause_menu.cpp
     pixel_font.cpp
     puddle_mirror.cpp
     race_opening.cpp
@@ -19,6 +21,7 @@ add_library(engstrom_play STATIC
     replay_screen.cpp
     track_effects.cpp
     track_session.cpp
+    ui_keys.cpp
 )
 target_link_libraries(engstrom_play PUBLIC engstrom_scene engstrom_game engstrom_input engstrom_audio engstrom_platform engstrom_frontend engstrom_video)
 target_compile_options(engstrom_play PRIVATE ${ENGSTROM_WARNINGS})

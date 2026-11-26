@@ -31,6 +31,14 @@ ReplayScreen::ReplayScreen(gfx::Device& device, const ScreenSettings& o, std::ve
     window_->setSelected("RP_MENU", 4);        // PLAY (GUESS: the default item is not decoded)
 }
 
+void ReplayScreen::holdKeys(const input::Actions& ui) {
+    leftHeld_ = ui.active("LEFT");
+    rightHeld_ = ui.active("RIGHT");
+    selectHeld_ = ui.active("SELECT");
+    nextHeld_ = ui.active("SELECT2");
+    backHeld_ = ui.active("BACK");
+}
+
 void ReplayScreen::play() {
     paused_ = fastForward_ = false;
     speed_ = 1.0f;

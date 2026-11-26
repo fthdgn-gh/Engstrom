@@ -157,6 +157,9 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
     if (driver_ && c.race && !c.replay && c.intro) {
         opening_ = std::make_unique<RaceOpening>(c.gameDir, c.track, *track_, collision_.get(), *driver_, recording_);
     }
+    if (driver_ && c.pauseMenu) {
+        pause_ = std::make_unique<PauseMenu>(device_, c.screen, screen_->strings(), c.uiSound, c.notYet);
+    }
 }
 
 TrackSession::~TrackSession() {
@@ -202,10 +205,12 @@ void TrackSession::setChasing(bool on) {
     if (on) chase_.snap();  // straight to its place behind the car
 }
 
-void TrackSession::restart(const game::Replay* play) {
+void TrackSession::restart(const game::Replay* play, bool intro) {
     // The results menu's RETRY and REPLAY (docs/formats/race-hud.md, "The
     // finish"): the race again from its start, live or playing `play`
-    // back, with 4 s to the go and no track intro.
+    // back, with 4 s to the go and no track intro. The pause menu's
+    // RESTART ("The pause"): from the start of the opening, as the race
+    // began, and a sprint from its first heat.
     const float hold = play ? play->startHold : game::RaceSession::kSkippedIntro;
     driver_->restart(hold, play);
     if (!play) {
@@ -216,6 +221,14 @@ void TrackSession::restart(const game::Replay* play) {
     }
     opening_.reset();
     const bool sprint = config_.race && config_.race->type == "Sprint";
+    if (intro) {
+        sprintSeries_ = {};
+        if (config_.race && config_.intro) {
+            opening_ = std::make_unique<RaceOpening>(config_.gameDir, config_.track, *track_, collision_.get(),
+                                                     *driver_, recording_);
+        }
+    }
+    hudInIntro_ = false;
     screen_ = std::make_unique<RaceScreen>(device_, config_.screen, track_.get(), driver_.get(), config_.race,
                                            sprint ? &sprintSeries_ : nullptr);
     finishCut_ = false;
@@ -239,7 +252,30 @@ void TrackSession::restart(const game::Replay* play) {
     }
     followed_ = -1;
     playerFinished_ = false;
-    core::logInfo(play ? "results: REPLAY" : "results: RETRY");
+    core::logInfo(play ? "results: REPLAY" : intro ? "pause: RESTART" : "results: RETRY");
+}
+
+bool TrackSession::paused(float seconds, Event& event) {
+    // The pause menu, while it is up (docs/formats/race-hud.md, "The pause").
+    switch (pause_->update(*uiActions_, seconds)) {
+        case PauseMenu::Command::Leave:
+            event = Event::Leave;
+            return true;
+        case PauseMenu::Command::Restart:
+            restart(nullptr, true);  // (it moves from the next frame)
+            selectWaits_ = true;     // the YES's SELECT does not skip the new intro
+            return true;
+        case PauseMenu::Command::Resume:
+            // The replay's sound follows its screen; the race's comes back.
+            if (sound_ && !replayScreen_) sound_->setMuted(false);
+            if (replayScreen_) replayScreen_->holdKeys(*uiActions_);  // the NO's SELECT is not an icon's
+            if (opening_ && opening_->inIntro()) hudInIntro_ = true;
+            selectWaits_ = true;
+            return true;
+        case PauseMenu::Command::None:
+            break;
+    }
+    return pause_->frozen();
 }
 
 TrackSession::Event TrackSession::update(float seconds) {
@@ -247,8 +283,26 @@ TrackSession::Event TrackSession::update(float seconds) {
     if (!driver_) return Event::None;
     actions_->update(window_.devices(), seconds);
     uiActions_->update(window_.devices(), seconds);
+    // The pause: nothing of the race moves while it is up (the race, its
+    // clock and countdown, the opening's cameras, the replay).
+    Event event = Event::None;
+    if (pause_ && paused(seconds, event)) return event;
+    const bool live = !replayScreen_ && !config_.replay;
+    const int me = driver_->session().playerIndex();
+    const bool finished = me >= 0 && driver_->session().car(me).finished;
+    // PAUSE opens it in a live race until the player's finish, the opening
+    // included.
+    if (pause_ && live && config_.race && !finished && actions_->active("PAUSE")) {
+        pause_->open(*uiActions_);
+        if (sound_) sound_->setMuted(true);
+        return Event::None;
+    }
+    // After a resume by SELECT the opening waits for it to be let go (it
+    // would skip the intro).
+    if (selectWaits_ && uiActions_->value("SELECT") < 0.5f) selectWaits_ = false;
     bool openingEnded = false;
-    if (opening_ && opening_->active() && opening_->update(seconds, *actions_, *uiActions_)) {
+    if (opening_ && opening_->active() &&
+        opening_->update(seconds, *actions_, selectWaits_ ? *actions_ : *uiActions_)) {
         openingEnded = true;
         chase_.setView(game::ChaseCamera::View::Near);
         chase_.snap();
@@ -258,8 +312,13 @@ TrackSession::Event TrackSession::update(float seconds) {
         // "The replay"), then the race at its speed.
         switch (replayScreen_->update(*uiActions_)) {
             case ReplayScreen::Command::Exit:
+                if (pause_) {  // the game asks "Quit Replay?"
+                    pause_->askQuitReplay(*uiActions_);
+                    if (sound_) sound_->setMuted(true);
+                    return Event::None;
+                }
                 replayScreen_.reset();
-                return Event::Leave;  // (the game asks "Quit Replay?")
+                return Event::Leave;
             case ReplayScreen::Command::Restart:
                 restart(&lastRace_);
                 break;
@@ -294,12 +353,10 @@ TrackSession::Event TrackSession::update(float seconds) {
     if (!opening_ || !opening_->active()) driver_->update(*actions_, seconds);
     // The live run's finish (a circuit's, a point-to-point's, Show Off's time
     // up, a challenge's end): kept as it happens.
-    const bool live = !replayScreen_ && !config_.replay;
     const bool sprint = config_.race && config_.race->type == "Sprint";
-    const int me = driver_->session().playerIndex();
-    const bool finished = me >= 0 && driver_->session().car(me).finished;
-    if (live && finished && !playerFinished_ && !sprint) finishes_.push_back(outcome());
-    playerFinished_ = finished;
+    const bool nowFinished = me >= 0 && driver_->session().car(me).finished;
+    if (live && nowFinished && !playerFinished_ && !sprint) finishes_.push_back(outcome());
+    playerFinished_ = nowFinished;
     const RaceScreen::Choice choice = replayScreen_ ? RaceScreen::Choice::None : screen_->menu(*uiActions_);
     if (choice == RaceScreen::Choice::Continue) {
         if (live && sprint) finishes_.push_back(outcome());  // the final standings
@@ -437,6 +494,10 @@ TrackSession::Outcome TrackSession::outcome() const {
 void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool showHud) {
     const float width = float(config_.screen.windowWidth), height = float(config_.screen.windowHeight);
     track_->update(elapsed);
+    // Paused, the scene stands still with the race: its animations, the
+    // weather and the effects.
+    const bool frozen = pause_ && pause_->frozen();
+    const float sceneSeconds = frozen ? 0.0f : seconds;
 
     // The camera: the opening's, the chase camera (or the TV shots) or the caller's.
     const bool tvShot = chasing_ && tv_.active() && tv_.mode() != 0 && !(replayScreen_ && replayScreen_->fastForward());
@@ -458,9 +519,9 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     frame.zFar = std::max(2000000.0f, orbit.distance * 4.0f);  // the sky dome is ~10 km across
     frame.zNear = std::max(1.0f, frame.zFar / 100000.0f);
     frame.environmentMap = car_ ? environment_ : 0;
-    track_->animate(seconds);  // the blimp, planes, trains...
+    track_->animate(sceneSeconds);  // the blimp, planes, trains...
     track_->setupFrame(frame);
-    if (weather_) weather_->update(seconds);
+    if (weather_) weather_->update(sceneSeconds);
     if (puddleMirror_ && track_->reflectionDistance() > 0.0f) {
         TrackEffects::View streakView;
         streakView.eye = eye;
@@ -478,8 +539,8 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     // to a texture, the window gets it blurred, the HUD over it.
     if (motionBlur_) {
         const bool blurring = chasing_ && !openingCamera;
-        frame.target.texture =
-            motionBlur_->begin(blurring ? chase_.blurEdge() : 0.0f, blurring ? chase_.blurCentre() : 0.0f, seconds);
+        frame.target.texture = motionBlur_->begin(blurring ? chase_.blurEdge() : 0.0f,
+                                                  blurring ? chase_.blurCentre() : 0.0f, sceneSeconds);
         frame.target.main = true;
     }
     if (!device_.beginFrame(frame)) return;
@@ -495,7 +556,7 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
         v.height = height;
         v.sheltered = sheltered;
         const float time = driver_ ? driver_->time() : elapsed;
-        effects_->draw(device_, v, seconds, time, weather_ ? weather_->rain() : 0.0f,
+        effects_->draw(device_, v, sceneSeconds, time, weather_ ? weather_->rain() : 0.0f,
                        weather_ ? weather_->wetness() : 0.0f);
     }
     if (drawCollision_) drawCollision_(device_);
@@ -510,15 +571,19 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     }
     if (sound_) sound_->update(eye, view, weather_.get(), sheltered);
     if (!drawing) return;
-    // The HUD shows from the sweep on (the game hides it in the intro).
+    // The HUD shows from the sweep on (the game hides it in the intro, but
+    // not after a resume there); the pause menu takes its place.
     const bool inIntro = opening_ && opening_->inIntro();
-    if (replayScreen_) {
-        const float total = std::max(lastRace_.seconds(), game::RaceSession::kStep);
-        replayScreen_->draw(device_, width, height, elapsed, driver_->time() / total);
-    } else {
-        screen_->draw(device_, showHud, inIntro, elapsed);
+    if (!pause_ || pause_->hudShown()) {
+        if (replayScreen_) {
+            const float total = std::max(lastRace_.seconds(), game::RaceSession::kStep);
+            replayScreen_->draw(device_, width, height, elapsed, driver_->time() / total);
+        } else {
+            screen_->draw(device_, showHud, inIntro && !hudInIntro_, elapsed);
+        }
+        if (inIntro && screen_->window()) opening_->drawCaption(device_, *screen_->window(), width, height);
     }
-    if (inIntro && screen_->window()) opening_->drawCaption(device_, *screen_->window(), width, height);
+    if (pause_) pause_->draw(device_, width, height, elapsed, seconds);
     device_.endFrame();
 }
 

@@ -13,6 +13,7 @@
 #include "play/front_end_audio.h"
 #include "play/front_end_window.h"
 #include "play/movie_player.h"
+#include "play/msg_box.h"
 #include "play/screen_settings.h"
 
 #include <map>
@@ -39,6 +40,13 @@ public:
     // Back from the race: the arcade judges it and the front end goes on
     // (the race list, or the arcade results when it brought news).
     void raceEnded(const std::vector<game::ArcadeProgress::Result>& results);
+    // A UI sound by name (a race's menus play theirs through it).
+    void playSound(const std::string& name) { audio_.play(name); }
+    // A message of the flow file as its box shows it (empty: none).
+    std::string messageText(const std::string& name) const {
+        const frontend::Flow::Entry* m = flow_.message(name);
+        return m ? text(*m) : std::string();
+    }
     void stopMusic() { audio_.stopMusic(); }
     void startMusic() { audio_.startMusic(); }
 
@@ -64,7 +72,7 @@ private:
     frontend::Navigator navigator_;
     std::map<std::string, std::unique_ptr<play::FrontEndWindow>> windows_;  // built once, by lower-case name
     std::map<std::string, Screen> screens_;                                 // the open ones
-    std::unique_ptr<play::FrontEndWindow> messageWindow_;
+    std::unique_ptr<play::MsgBox> messageBox_;
     std::string messageName_;  // the flow's message on screen
     play::FrontEndAudio audio_;
     play::MoviePlayer movies_;

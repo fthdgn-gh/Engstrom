@@ -65,6 +65,9 @@ public:
         state(id).hasItems = true;
         state(id).items = std::move(items);
     }
+    // Takes a menu's items with that action word (any case) out of the
+    // window, as the game's code erases items (the pause menu's online rows).
+    void eraseMenuItem(const std::string& id, const std::string& action);
     // A menu's items' actions (each AddItem's third word, lower case, e.g.
     // "restart"; "" where it has none), in order.
     std::vector<std::string> menuActions(const std::string& id) const;

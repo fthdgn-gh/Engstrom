@@ -2,7 +2,8 @@
 
 // A track on screen, and the race on it: the track and its effects, the
 // weather, a car standing on the pole or a race being driven (or played
-// back) with its cameras, sound, opening, HUD, results and replay screens.
+// back) with its cameras, sound, opening, HUD, results and replay screens,
+// and (in the game) its pause menu.
 // The viewer's track, drive, race and replay modes and the game's races all
 // run through it.
 
@@ -19,6 +20,7 @@
 #include "physics/collision_mesh.h"
 #include "platform/platform.h"
 #include "play/motion_blur.h"
+#include "play/pause_menu.h"
 #include "play/puddle_mirror.h"
 #include "play/race_driver.h"
 #include "play/race_opening.h"
@@ -61,6 +63,11 @@ public:
         std::string recordAudio;  // a WAV to save the race's sound in; empty: none
         gfx::DebugView debugView = gfx::DebugView::Shaded;
         ScreenSettings screen;
+        // The game's pause menu on PAUSE, and "Quit Replay?" on the replay's
+        // EXIT (off in the viewer, where Escape quits).
+        bool pauseMenu = false;
+        std::function<void(const std::string&)> uiSound;  // its menus' sounds (null: none)
+        std::string notYet = "Not in Engstrom yet";       // its note for what the port has not got yet
     };
     TrackSession(gfx::Device& device, platform::Window& window, const Config& config);
     ~TrackSession();
@@ -68,7 +75,9 @@ public:
     TrackSession& operator=(const TrackSession&) = delete;
 
     // One frame of the race: its input, the race, the cameras. Leave: the
-    // results' CONTINUE or the replay screen's EXIT.
+    // results' CONTINUE, the replay screen's EXIT, or the pause menu's
+    // ABANDON RACE (a race left so is not judged: finishes() has nothing
+    // of it).
     enum class Event { None, Leave };
     Event update(float seconds);
 
@@ -115,7 +124,11 @@ public:
 private:
     void renderCarEnvironment(unsigned faces);
     void makeEffects();
-    void restart(const game::Replay* play);
+    // The race again from its start: live (RETRY: no intro; the pause's
+    // RESTART: with the intro) or playing `play` back.
+    void restart(const game::Replay* play, bool intro = false);
+    // The pause menu's commands; true while it keeps the race frozen.
+    bool paused(float seconds, Event& event);
     void cameras(float seconds, bool openingEnded);
 
     gfx::Device& device_;
@@ -138,6 +151,9 @@ private:
     std::unique_ptr<RaceSound> sound_;
     std::unique_ptr<RaceOpening> opening_;
     std::unique_ptr<MotionBlur> motionBlur_;
+    std::unique_ptr<PauseMenu> pause_;
+    bool hudInIntro_ = false;   // resumed during the intro: the driving HUD shows over the rest of it
+    bool selectWaits_ = false;  // resumed with SELECT: the opening does not take it as a skip until let go
     std::function<void(gfx::Device&)> drawCollision_;  // the viewer's collision overlay, if any
     game::ChaseCamera chase_;
     game::TvCamera tv_;

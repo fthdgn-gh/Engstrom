@@ -1,0 +1,217 @@
+#include "play/pause_menu.h"
+
+#include "core/log.h"
+#include "core/text.h"
+
+#include <algorithm>
+
+namespace play {
+
+namespace {
+
+// english.txt lines of the boxes (docs/formats/race-hud.md, "The pause").
+constexpr int kQuitRace = 84, kRestartRace = 85, kProgressLost = 1823, kAreYouSure = 86, kQuitReplay = 433;
+// Its windows step at the game's frame, 1/60 s, whatever the display's
+// rate. The game counts its screens' updates: PLEASE WAIT leaves on the
+// 3rd, LOADING restarts the race on the 4th; the race then fades in from
+// black over 1 s.
+constexpr float kFrame = 1.0f / 60.0f;
+constexpr int kClosedownUpdates = 3, kRestartUpdates = 4;
+constexpr float kFadeIn = 1.0f;
+
+} // namespace
+
+PauseMenu::PauseMenu(gfx::Device& device, const ScreenSettings& settings, std::vector<std::string> strings,
+                     std::function<void(const std::string&)> sound, std::string notYet)
+    : device_(device),
+      settings_(settings),
+      strings_(std::move(strings)),
+      notYet_(std::move(notYet)),
+      sounds_([sound = std::move(sound)](const std::string& name) {
+          if (sound) sound(name);
+      }),
+      movies_(device, settings.gameDir) {
+    pause_ = std::make_unique<FrontEndWindow>(device_, settings_, "hud_pause");
+    // Offline there are no FRIENDS and PLAYERS rows: the game erases them.
+    pause_->eraseMenuItem("MENU", "friends");
+    pause_->eraseMenuItem("MENU", "players");
+    // One player: no player number; offline: no countdown.
+    pause_->screen().setVisible("PLAYER", false);
+    pause_->screen().setText("COUNTDOWN", "");
+    loading_ = std::make_unique<FrontEndWindow>(device_, settings_, "restart_race");
+    closedown_ = std::make_unique<FrontEndWindow>(device_, settings_, "closedown");
+    fade_ = std::make_unique<scene::UiScreen>(device_, settings_.gameDir, "closedown");
+    fade_->setVisible("TEXT", false);
+}
+
+std::string PauseMenu::lines(std::initializer_list<int> ids) const {
+    std::string out;
+    for (const int id : ids) {
+        if (id < 0 || size_t(id) >= strings_.size()) continue;
+        if (!out.empty()) out += "\n";
+        out += strings_[size_t(id)];
+    }
+    return out;
+}
+
+void PauseMenu::open(const input::Actions& ui) {
+    sounds_.play("CLICK");
+    keys_.holdAll(ui);
+    input_ = {};
+    latched_ = {};
+    pending_ = 0.0f;
+    pause_->opened(navigator_);
+    if (frontend::Menu* menu = pause_->menus().find("MENU")) menu->select(0);  // CONTINUE
+    replay_ = false;
+    state_ = State::Menu;
+    core::logInfo("race: paused");
+}
+
+void PauseMenu::askQuitReplay(const input::Actions& ui) {
+    keys_.holdAll(ui);
+    input_ = {};
+    latched_ = {};
+    pending_ = 0.0f;
+    replay_ = true;
+    ask(Asking::QuitReplay, lines({kQuitReplay}), MsgBox::Choices::YesNo);
+}
+
+void PauseMenu::ask(Asking what, const std::string& text, MsgBox::Choices choices) {
+    box_ = std::make_unique<MsgBox>(device_, settings_, text, choices, navigator_);
+    asking_ = what;
+    state_ = State::Box;
+}
+
+PauseMenu::Command PauseMenu::update(const input::Actions& ui, float seconds) {
+    if (state_ == State::Closed) return Command::None;
+    // Presses wait for the next step, so none is lost on a frame without
+    // one; directions are as held now.
+    const frontend::UiKeys keys = keys_.read(ui);
+    latched_.left = keys.left, latched_.right = keys.right, latched_.up = keys.up, latched_.down = keys.down;
+    latched_.start = latched_.start || keys.start;
+    latched_.select = latched_.select || keys.select;
+    latched_.back = latched_.back || keys.back;
+    for (size_t i = 0; i < keys.extra.size(); ++i) latched_.extra[i] = latched_.extra[i] || keys.extra[i];
+    pending_ += seconds;
+    Command command = Command::None;
+    while (pending_ >= kFrame && command == Command::None && state_ != State::Closed) {
+        pending_ -= kFrame;
+        sounds_.step(kFrame);
+        command = step(input_.step(latched_, kFrame));
+        latched_.start = latched_.select = latched_.back = false;
+        latched_.extra = {};
+    }
+    if (state_ == State::Closed) pending_ = 0.0f;
+    return command;
+}
+
+PauseMenu::Command PauseMenu::step(frontend::UiCode code) {
+    switch (state_) {
+        case State::Closed:
+            return Command::None;
+        case State::Menu:
+            return stepMenu(code, kFrame);
+        case State::Box:
+            return answered(box_->step(code, kFrame, sounds_));
+        case State::Loading:
+            if (++updates_ < kRestartUpdates || loading_->transitions().running()) return Command::None;
+            state_ = State::FadeIn;
+            timer_ = 0.0f;
+            core::logInfo("race: restarted");
+            return Command::Restart;
+        case State::Closedown:
+            if (++updates_ < kClosedownUpdates) return Command::None;
+            state_ = State::Closed;
+            core::logInfo("race: left");
+            return Command::Leave;
+        case State::FadeIn:
+            timer_ += kFrame;
+            if (timer_ >= kFadeIn) state_ = State::Closed;
+            return Command::None;
+    }
+    return Command::None;
+}
+
+PauseMenu::Command PauseMenu::stepMenu(frontend::UiCode code, float seconds) {
+    const frontend::Menu::Step m = pause_->step(code, seconds);
+    if (m.moved) sounds_.play("SELECT");
+    for (int i = 0; i < m.swooshes; ++i) sounds_.play("SWOOSH");
+    if (code == frontend::UiCode::Back) {
+        state_ = State::Closed;
+        core::logInfo("race: resumed");
+        return Command::Resume;
+    }
+    if (code != frontend::UiCode::Select) return Command::None;
+    const frontend::Menu* menu = pause_->menus().find("MENU");
+    const frontend::MenuItem* item = menu ? menu->selectedItem() : nullptr;
+    if (!item) return Command::None;
+    sounds_.play("CLICK");
+    const std::string action = core::toLower(item->action);
+    if (action == "continue") {
+        state_ = State::Closed;
+        core::logInfo("race: resumed");
+        return Command::Resume;
+    }
+    if (action == "restart")
+        ask(Asking::Restart, lines({kRestartRace, kProgressLost, kAreYouSure}), MsgBox::Choices::YesNo);
+    if (action == "quit") ask(Asking::Abandon, lines({kQuitRace, kProgressLost, kAreYouSure}), MsgBox::Choices::YesNo);
+    // The in-race options pages are not ported yet.
+    if (action == "options") ask(Asking::NotYet, notYet_, MsgBox::Choices::Ok);
+    return Command::None;
+}
+
+PauseMenu::Command PauseMenu::answered(MsgBox::Answer answer) {
+    if (answer == MsgBox::Answer::None) return Command::None;
+    const Asking what = asking_;
+    box_.reset();
+    asking_ = Asking::None;
+    const bool yes = answer == MsgBox::Answer::Yes;
+    updates_ = 0;
+    if (yes && what == Asking::Restart) {
+        state_ = State::Loading;
+        loading_->opened(navigator_);
+        return Command::None;
+    }
+    if (yes && (what == Asking::Abandon || what == Asking::QuitReplay)) {
+        state_ = State::Closedown;
+        closedown_->opened(navigator_);
+        return Command::None;
+    }
+    if (what == Asking::QuitReplay) {  // NO: the replay goes on
+        state_ = State::Closed;
+        return Command::Resume;
+    }
+    state_ = State::Menu;  // NO, or the note's OK: the pause menu again
+    return Command::None;
+}
+
+void PauseMenu::draw(gfx::Device& device, float width, float height, float elapsed, float frameSeconds) {
+    switch (state_) {
+        case State::Closed:
+            return;
+        case State::Menu:
+        case State::Box:
+            if (!replay_) {
+                pause_->screen().setFramesOnly(box_ != nullptr);
+                pause_->draw(device, movies_, width, height, elapsed, frameSeconds);
+            }
+            if (box_) box_->draw(device, movies_, width, height, elapsed, frameSeconds);
+            return;
+        case State::Loading:
+            loading_->draw(device, movies_, width, height, elapsed, frameSeconds);
+            return;
+        case State::Closedown:
+            closedown_->draw(device, movies_, width, height, elapsed, frameSeconds);
+            return;
+        case State::FadeIn: {
+            const float alpha = std::max(0.0f, 1.0f - timer_ / kFadeIn);
+            std::vector<scene::UiScreen::ElementLook> looks(fade_->window().elements.size());
+            for (auto& look : looks) look.alpha = alpha;
+            fade_->setLooks(std::move(looks));
+            fade_->draw(device, width, height, elapsed);
+            return;
+        }
+    }
+}
+
+} // namespace play

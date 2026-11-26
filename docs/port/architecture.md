@@ -53,7 +53,7 @@ viewer and an arcade race (see [building.md](building.md)).
 ```
 apps/            viewer, later the game itself
   │
-play/            the race as played and shown: driver, effects, race sound, HUD and results screens
+play/            the race as played and shown: driver, effects, race sound, HUD, results, replay and pause screens
 frontend/        the menus' behaviour: moving between windows, menus, input, transitions, the flow file
   │
 game/            game logic: cars, races, HUD values

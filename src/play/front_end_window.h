@@ -30,6 +30,9 @@ public:
     void setMovie(const std::string& id, const std::string& movie);
     // The movie the window plays (its first Movie element's); empty: none.
     std::string movie() const;
+    // Takes the items with `action` out of menu `menu`: from the drawing and
+    // from the menu's rows (the game's code erases items it does not offer).
+    void eraseMenuItem(const std::string& menu, const std::string& action);
 
     // The window opened: its transitions play from the start, its menus get
     // their selections back and slide in again.

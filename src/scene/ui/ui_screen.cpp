@@ -119,6 +119,21 @@ void UiScreen::setSelected(const std::string& id, int item) {
     state(id).selected = item;
 }
 
+void UiScreen::eraseMenuItem(const std::string& id, const std::string& action) {
+    for (assets::UiElement& e : window_.elements) {
+        if (core::toLower(e.id) != core::toLower(id)) continue;
+        const std::string wanted = core::toLower(action);
+        auto& props = e.properties;
+        props.erase(std::remove_if(props.begin(), props.end(),
+                                   [&](const assets::UiProperty& p) {
+                                       const std::string key = core::toLower(p.key);
+                                       const size_t at = key == "additem" ? 2 : key == "addtextureditem" ? 4 : 0;
+                                       return at != 0 && p.values.size() > at && core::toLower(p.values[at]) == wanted;
+                                   }),
+                    props.end());
+    }
+}
+
 std::vector<std::string> UiScreen::menuActions(const std::string& id) const {
     std::vector<std::string> out;
     const assets::UiElement* e = window_.find(id);

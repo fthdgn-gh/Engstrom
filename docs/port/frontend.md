@@ -235,10 +235,12 @@ want the player's own progress.
 
 Done: steps 1-3; step 4's loop (series list, race list, loading screen, the
 race through `play::TrackSession`, back to the list with the race ticked and
-the next selected, the arcade results on news); movies (step 5, without
-their sound); the boot (step 6). Not yet: the turntable car and the route
+the next selected, the arcade results on news); the race's pause menu
+(CONTINUE, RESTART, ABANDON RACE) and "Quit Replay?" (`play::PauseMenu`;
+docs/formats/race-hud.md, "The pause"); movies (step 5, without their
+sound); the boot (step 6). Not yet: the turntable car and the route
 map on the race list, the cars' bhp, the loading spinner's animation
-(`Animated`), the race's pause menu and "Quit Replay?", the profile manager,
+(`Animated`), the pause menu's OPTIONS pages, the profile manager,
 the options, extras, career, custom race, multiplayer, the menu sounds'
 choice of sample (to check by ear).
 

@@ -34,6 +34,8 @@ public:
     bool soundOn() const { return !paused_ && !fastForward_ && speed_ == 1.0f; }
     // Back to playing at normal speed (a restart).
     void play();
+    // The keys down now count only once let go (after a box over it).
+    void holdKeys(const input::Actions& ui);
 
     // `progress`: the playback time over the recording's length, 0..1.
     void draw(gfx::Device& device, float width, float height, float opened, float progress);

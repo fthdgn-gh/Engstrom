@@ -32,6 +32,19 @@ std::string FrontEndWindow::movie() const {
     return {};
 }
 
+void FrontEndWindow::eraseMenuItem(const std::string& menu, const std::string& action) {
+    screen_->eraseMenuItem(menu, action);
+    frontend::Menu* m = menus_->find(menu);
+    if (!m) return;
+    std::vector<frontend::MenuItem> items;
+    for (const frontend::MenuItem& item : m->items()) {
+        if (core::toLower(item.action) != core::toLower(action)) items.push_back(item);
+    }
+    const int selected = m->selected();
+    m->setItems(std::move(items));
+    m->select(selected);
+}
+
 void FrontEndWindow::opened(const frontend::Navigator& navigator) {
     transitions_->restart();
     menus_->opened(navigator, name_);

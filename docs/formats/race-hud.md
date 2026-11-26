@@ -269,9 +269,10 @@ replays the input it recorded, which gives the same race.
   the race's order and starts the director on it.
 - **The end**: at the recording's end it starts again, looping.
 
-The port: `viewer::ReplayScreen`, `RaceDriver::restart` with the race just
-driven. Not ported: the PLEASE WAIT screens, the fade to black at the
-loop, "Quit Replay?" (EXIT quits the viewer), NEXT CAR's one-frame hold
+The port: `play::ReplayScreen`, `RaceDriver::restart` with the race just
+driven; in the game "Quit Replay?" and PLEASE WAIT as below ("The pause";
+in the viewer EXIT quits). Not ported: the fade to black at the
+loop, NEXT CAR's one-frame hold
 (camera mode 8) and blend, the icons coming in one by one. The state text
 (`RP_INFO`) has a transparent colour in the file (`Font goodtime11 0 236
 236 1`): drawn as the file says, invisible (Open: whether the game sets
@@ -289,6 +290,71 @@ camera about 80 m ahead). Next step: log the followed car's light state
 and each flare's reject reason at that moment. Also: the first TV shots
 are often a car far away or none, perhaps the trackside camera's
 placement (mode 11).
+
+## The pause
+
+**PAUSE** (DRIVER1: Escape, or the pad's button 9) opens **`hud_pause`** in
+a race, from the track intro on, until the player's finish: not after it
+(the WINNER and results windows ignore Escape) and not in a replay. It
+takes the driving HUD's place (the game closes it), plays CLICK, and
+freezes the race: the cars, the AI, the race clock and the countdown, the
+weather, the replay recorder, the track zones; the cameras run with no
+time passing, so the intro's flyby and the sweep stand still. The race's
+streams and sound manager get pause calls (what is heard: open).
+
+- **Window**: header and footer bars, PAUSED (caption 6), the menu
+  CONTINUE, FRIENDS, PLAYERS, RESTART, OPTIONS, ABANDON RACE; offline the
+  game **erases** FRIENDS and PLAYERS (and in an online race RESTART), so an
+  arcade race shows **CONTINUE, RESTART, OPTIONS, ABANDON RACE** with
+  CONTINUE selected each time it opens. Footer: SELECT "OK", no BACK hint.
+  The PLAYER line (the pausing player's number) is hidden with one player;
+  COUNTDOWN is empty offline.
+- **CONTINUE or BACK (Escape)**: the race goes on, the driving HUD back.
+  The HUD chooser skips its intro branch on a resume, so a resume during
+  the track intro shows the driving HUD over the rest of the flyby (code;
+  to check in the game).
+- **RESTART**: a yes/no box, english.txt 85 / 1823 / 86 on three lines,
+  "RESTART RACE?" / "ALL GAME PROGRESS WILL BE LOST." / "ARE YOU SURE?".
+  YES: `restart_race`, a black screen with LOADING, for four updates;
+  the race restarts in place (no reload): the cars on the grid, the
+  intro as at the start (by race type: the challenges, circuits and
+  point-to-points have it; a sprint from its first heat), then a 1 s fade
+  from black. RESTART never judges the race.
+- **OPTIONS**: the in-race options pages (`opts_ingame_menu`: AUDIO, GAME,
+  GRAPHICS, STEERING WHEEL, VOICE, DONE; no CONTROLLER); DONE or BACK
+  return to the pause, still frozen.
+- **ABANDON RACE**: a yes/no box, english.txt 84 / 1823 / 86, "QUIT
+  RACE?" / "ALL GAME PROGRESS WILL BE LOST." / "ARE YOU SURE?". YES:
+  `closedown`, a black screen with PLEASE WAIT, for three updates; then the
+  loading screen (the default art, `UI_ARCADE_LOADING`) and the race list.
+  The race is not judged: arcade progress stays as it was, the race unticked
+  and still selected, no autosave. (A "Win all races" cheat makes ABANDON
+  count as a win: its code and how to reach the cheats screen are open.)
+- **The boxes** start on NO; BACK does nothing in them; SELECT plays CLICK.
+  Under a box the pause window shows only its frames.
+- **Lap records**: after a YES to RESTART or ABANDON, a lap set before it
+  that beats the route's record is stored and the high scores saved (no
+  name entry).
+
+**"Quit Replay?"** (english.txt 433): the replay's EXIT or BACK asks it
+(unless the replay was saved), NO selected, over the stopped replay. NO:
+the replay goes on; YES: PLEASE WAIT, the loading screen and the race list.
+No judging there either: the race was judged at its live finish.
+
+The port: `play::PauseMenu` (the windows, the boxes, the black screens and
+the fade), run by `play::TrackSession` in the game (`Config::pauseMenu`;
+the viewer keeps Escape to quit). Paused, the scene stands still too: the
+track's animations and the effects (what the game does with them: open).
+The race's sound is muted while paused (what the game does: open). Not
+ported: OPTIONS (it shows the "not yet" note), the lap-record check (no
+save writing yet), the cheat, the loading screen's default art on the
+way back.
+
+Open (checks in the game): the rows and texts as above; the music and the
+engines while paused, and whether the music resumes where it stopped; a
+resume during the intro (the HUD over the flyby?); RESTART's LOADING and
+fade; the loading art after ABANDON; a Show Off race passed and then
+abandoned before its end (ticked?).
 
 ## Open
 

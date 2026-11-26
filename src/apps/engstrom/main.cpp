@@ -1,7 +1,8 @@
 // Engstrom: the game. Boots the front end as the original does and runs it
 // (docs/port/frontend.md). Usage: engstrom [--game DIR] [--window WxH]
 // [--first WINDOW] [--shots DIR]; the install is given once and remembered.
-// --shots saves the screen twice a second (for looking at it later);
+// F12 saves a screenshot in screenshots/ next to the executable; --shots
+// saves the screen twice a second (for looking at it later);
 // --autopilot and --no-intro are for testing races.
 
 #include "assets/frontend/game_text.h"
@@ -17,11 +18,13 @@
 #include "play/game_folder.h"
 #include "play/race_setup.h"
 #include "play/track_session.h"
+#include "play/ui_keys.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <exception>
 #include <filesystem>
 #include <string>
@@ -72,20 +75,6 @@ bool anyDown(const platform::Devices& d) {
     return false;
 }
 
-frontend::UiKeys uiKeys(const input::Actions& ui) {
-    // Directions while held (the front end repeats them), buttons as pressed.
-    frontend::UiKeys k;
-    k.left = ui.value("LEFT") > 0.5f;
-    k.right = ui.value("RIGHT") > 0.5f;
-    k.up = ui.value("UP") > 0.5f;
-    k.down = ui.value("DOWN") > 0.5f;
-    k.start = ui.active("START");
-    k.select = ui.active("SELECT");
-    k.back = ui.active("BACK") || ui.active("BACK2");
-    for (int i = 0; i < 6; ++i) k.extra[size_t(i)] = ui.active("SELECT" + std::to_string(i + 2));
-    return k;
-}
-
 int run(int argc, char** argv) {
     Args args;
     if (!parseArgs(argc, argv, args)) {
@@ -128,6 +117,7 @@ int run(int argc, char** argv) {
     frontend::UiKeys latched;
     bool latchedPress = false;
     frontend::UiInput uiInput;
+    play::UiKeyReader keyReader;
     float nextShot = 0.0f;
     int shotCount = 0;
     if (!args.shots.empty()) std::filesystem::create_directories(args.shots);
@@ -139,6 +129,24 @@ int run(int argc, char** argv) {
         std::snprintf(name, sizeof name, "/shot_%04d.png", shotCount++);
         core::writePng(args.shots + name, image.width, image.height, image.rgba);
         if (!now) nextShot += 0.5f;
+    };
+    // F12: a screenshot in screenshots/ next to the executable, named by the time.
+    const std::filesystem::path screenshots =
+        std::filesystem::absolute(std::filesystem::path(argv[0]).parent_path()) / "screenshots";
+    const auto screenshot = [&](bool wanted) {
+        if (!wanted) return;
+        gfx::Image image = device->captureFrame();
+        for (size_t p = 3; p < image.rgba.size(); p += 4) image.rgba[p] = 255;
+        std::filesystem::create_directories(screenshots);
+        const std::time_t now = std::time(nullptr);
+        char name[64];
+        std::strftime(name, sizeof name, "engstrom_%Y%m%d_%H%M%S", std::localtime(&now));
+        std::filesystem::path path = screenshots / (std::string(name) + ".png");
+        for (int n = 2; std::filesystem::exists(path); ++n) {
+            path = screenshots / (std::string(name) + "_" + std::to_string(n) + ".png");
+        }
+        core::writePng(path.string(), image.width, image.height, image.rgba);
+        core::logInfo("screenshot: " + path.string());
     };
     std::unique_ptr<play::TrackSession> race;  // the race being run, if any
     platform::InputState input;
@@ -159,6 +167,9 @@ int run(int argc, char** argv) {
                 c.screen = settings;
                 c.autopilot = args.autopilot;
                 c.intro = args.intro;
+                c.pauseMenu = true;
+                c.uiSound = [&frontEnd](const std::string& name) { frontEnd.playSound(name); };
+                if (const std::string note = frontEnd.messageText("not_yet"); !note.empty()) c.notYet = note;
                 frontEnd.stopMusic();
                 race = std::make_unique<play::TrackSession>(*device, *window, c);
             } else {
@@ -181,6 +192,7 @@ int run(int argc, char** argv) {
             const float t = std::chrono::duration<float>(now - start).count();
             race->draw({core::Mat4::identity(), {}, 0.0f}, seconds, t, true);
             shoot(t);
+            screenshot(input.keyScreenshot);
             continue;
         }
 
@@ -188,7 +200,7 @@ int run(int argc, char** argv) {
         const bool down = anyDown(window->devices());
         const bool pressed = down && !wasDown;
         wasDown = down;
-        frontend::UiKeys keys = uiKeys(ui);
+        frontend::UiKeys keys = keyReader.read(ui);
         latched.left = latched.left || keys.left;
         latched.right = latched.right || keys.right;
         latched.up = latched.up || keys.up;
@@ -216,6 +228,7 @@ int run(int argc, char** argv) {
             frontEnd.draw(*device, float(args.width), float(args.height), t, seconds);
             device->endFrame();
             shoot(t);
+            screenshot(input.keyScreenshot);
         }
     }
     return 0;
