@@ -1,11 +1,11 @@
-#include "options_screens.h"
+#include "play/options_screens.h"
 
 #include "core/text.h"
 
 #include <algorithm>
 #include <cmath>
 
-namespace engstrom {
+namespace play {
 
 namespace {
 
@@ -29,7 +29,7 @@ std::string OptionsScreens::yesNo(bool yes) const {
     return line(yes ? kYes : kNo);
 }
 
-void OptionsScreens::showFocus(play::FrontEndWindow& w) {
+void OptionsScreens::showFocus(FrontEndWindow& w) {
     if (!focus_) return;
     for (const std::string& id : focus_->buttons()) w.screen().setHighlighted(id, focus_->focused(id));
 }
@@ -39,9 +39,10 @@ void OptionsScreens::slide(float& value, const frontend::UiKeys& held, float sec
     value = std::clamp(value + (held.right ? kSlideRate : -kSlideRate) * seconds, 0.0f, 1.0f);
 }
 
-void OptionsScreens::openMenu(play::FrontEndWindow& w) {
+void OptionsScreens::openMenu(FrontEndWindow& w, bool inRace) {
     frontend::Menu* menu = w.menus().find("MENU");
     if (!menu || menu->find("wheel") >= 0) return;  // made once; the window is kept
+    if (inRace) w.eraseMenuItem("MENU", "control");
     // CONTROLLER reads CONTROLS; STEERING WHEEL and VOICE come in before
     // DONE, each with a bar behind it.
     std::vector<std::string> captions = w.screen().menuCaptions("MENU");
@@ -69,7 +70,7 @@ void OptionsScreens::openMenu(play::FrontEndWindow& w) {
     }
 }
 
-void OptionsScreens::openPage(const std::string& kind, play::FrontEndWindow& w) {
+void OptionsScreens::openPage(const std::string& kind, FrontEndWindow& w) {
     focus_ = std::make_unique<frontend::ButtonFocus>(w.screen().window());
     snapshot_ = options_;
     const std::string k = core::toLower(kind);
@@ -109,7 +110,7 @@ void OptionsScreens::openPage(const std::string& kind, play::FrontEndWindow& w) 
     showFocus(w);
 }
 
-OptionsScreens::Result OptionsScreens::stepPage(const std::string& kind, play::FrontEndWindow& w, frontend::UiCode code,
+OptionsScreens::Result OptionsScreens::stepPage(const std::string& kind, FrontEndWindow& w, frontend::UiCode code,
                                                 const frontend::UiKeys& held, float seconds,
                                                 frontend::UiSounds& sounds) {
     if (!focus_) return Result::None;
@@ -126,9 +127,8 @@ OptionsScreens::Result OptionsScreens::stepPage(const std::string& kind, play::F
     return Result::None;
 }
 
-OptionsScreens::Result OptionsScreens::stepAudio(play::FrontEndWindow& w, frontend::UiCode code,
-                                                 const frontend::UiKeys& held, float seconds,
-                                                 frontend::UiSounds& sounds) {
+OptionsScreens::Result OptionsScreens::stepAudio(FrontEndWindow& w, frontend::UiCode code, const frontend::UiKeys& held,
+                                                 float seconds, frontend::UiSounds& sounds) {
     // The focused row's slider moves; every change is heard at once.
     if (focus_->focused("MUSIC_BUT")) slide(options_.music, held, seconds);
     if (focus_->focused("SFX_BUT")) slide(options_.sfx, held, seconds);
@@ -160,7 +160,7 @@ OptionsScreens::Result OptionsScreens::stepAudio(play::FrontEndWindow& w, fronte
     return Result::None;
 }
 
-void OptionsScreens::showGame(play::FrontEndWindow& w) {
+void OptionsScreens::showGame(FrontEndWindow& w) {
     scene::UiScreen& s = w.screen();
     s.setText("AUTO", yesNo(options_.autoGears));
     s.setText("MAP", yesNo(options_.trackMap));
@@ -170,9 +170,8 @@ void OptionsScreens::showGame(play::FrontEndWindow& w) {
     s.setValue("STEERING", steering_);
 }
 
-OptionsScreens::Result OptionsScreens::stepGame(play::FrontEndWindow& w, frontend::UiCode code,
-                                                const frontend::UiKeys& held, float seconds,
-                                                frontend::UiSounds& sounds) {
+OptionsScreens::Result OptionsScreens::stepGame(FrontEndWindow& w, frontend::UiCode code, const frontend::UiKeys& held,
+                                                float seconds, frontend::UiSounds& sounds) {
     if (focus_->focused("SENSITIVITY_BUT")) slide(steering_, held, seconds);
     // LEFT or RIGHT flips the focused row's setting at once.
     if (code == frontend::UiCode::Left || code == frontend::UiCode::Right) {
@@ -217,7 +216,7 @@ OptionsScreens::Result OptionsScreens::stepGame(play::FrontEndWindow& w, fronten
     return Result::None;
 }
 
-void OptionsScreens::showGraphics(play::FrontEndWindow& w) {
+void OptionsScreens::showGraphics(FrontEndWindow& w) {
     scene::UiScreen& s = w.screen();
     s.setValue("BRIGHT", options_.brightness);
     s.setValue("DETAIL", detail_);
@@ -228,7 +227,7 @@ void OptionsScreens::showGraphics(play::FrontEndWindow& w) {
     s.setText("DOF", yesNo(options_.depthOfField));
 }
 
-OptionsScreens::Result OptionsScreens::stepGraphics(play::FrontEndWindow& w, frontend::UiCode code,
+OptionsScreens::Result OptionsScreens::stepGraphics(FrontEndWindow& w, frontend::UiCode code,
                                                     const frontend::UiKeys& held, float seconds,
                                                     frontend::UiSounds& sounds) {
     // BRIGHTNESS is live; TRACK DETAIL waits for DONE.
@@ -289,7 +288,7 @@ OptionsScreens::Result OptionsScreens::stepGraphics(play::FrontEndWindow& w, fro
     return Result::None;
 }
 
-void OptionsScreens::showWheel(play::FrontEndWindow& w) {
+void OptionsScreens::showWheel(FrontEndWindow& w) {
     scene::UiScreen& s = w.screen();
     const auto tick = [&](const char* id, bool on) { s.setTexture(id, on ? "UI_TICKBOX_YES" : "UI_TICKBOX_NO"); };
     tick("TICK_STEERINGWHEEL", working_.useWheel);
@@ -299,9 +298,8 @@ void OptionsScreens::showWheel(play::FrontEndWindow& w) {
     s.setValue("SENSITIVITY", working_.steeringSensitivity);
 }
 
-OptionsScreens::Result OptionsScreens::stepWheel(play::FrontEndWindow& w, frontend::UiCode code,
-                                                 const frontend::UiKeys& held, float seconds,
-                                                 frontend::UiSounds& sounds) {
+OptionsScreens::Result OptionsScreens::stepWheel(FrontEndWindow& w, frontend::UiCode code, const frontend::UiKeys& held,
+                                                 float seconds, frontend::UiSounds& sounds) {
     // Everything here is a working copy until DONE; BACK leaves it.
     if (focus_->focused("STRENGTH_BUT")) slide(working_.forceFeedbackStrength, held, seconds);
     if (focus_->focused("SENSITIVITY_BUT")) slide(working_.steeringSensitivity, held, seconds);
@@ -328,8 +326,7 @@ OptionsScreens::Result OptionsScreens::stepWheel(play::FrontEndWindow& w, fronte
     return Result::None;
 }
 
-OptionsScreens::Result OptionsScreens::stepVoice(play::FrontEndWindow& w, frontend::UiCode code,
-                                                 frontend::UiSounds& sounds) {
+OptionsScreens::Result OptionsScreens::stepVoice(FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds) {
     (void)w;
     if (code == frontend::UiCode::Select && focus_->focused("DON_BUT")) {
         sounds.play("CLICK");
@@ -342,4 +339,4 @@ OptionsScreens::Result OptionsScreens::stepVoice(play::FrontEndWindow& w, fronte
     return Result::None;
 }
 
-} // namespace engstrom
+} // namespace play

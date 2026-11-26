@@ -12,6 +12,7 @@ add_library(engstrom_play STATIC
     motion_blur.cpp
     movie_player.cpp
     msg_box.cpp
+    options_screens.cpp
     pause_menu.cpp
     pixel_font.cpp
     puddle_mirror.cpp

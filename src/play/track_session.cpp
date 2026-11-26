@@ -41,6 +41,7 @@ void feedback(platform::Window& window, const physics::Vehicle& car) {
 
 TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const Config& config)
     : device_(device), window_(window), config_(config) {
+    takeOptions();
     const Config& c = config_;
     track_ = std::make_unique<scene::TrackModel>(device_, c.gameDir, c.track, c.route, c.timeOfDay, c.wet,
                                                  c.weather.atmosphere);
@@ -69,10 +70,11 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         track_->setDistanceCulling(true);  // as the game draws
         chasing_ = true;
         chase_.setWidescreen(c.widescreen);
+        driving_ = true;
         if (c.motionBlur) {
             motionBlur_ =
                 std::make_unique<MotionBlur>(device_, uint32_t(c.screen.windowWidth), uint32_t(c.screen.windowHeight));
-            if (c.exposure) exposure_ = std::make_unique<Exposure>(device_);
+            if (exposureOn()) exposure_ = std::make_unique<Exposure>(device_);
         }
         core::GameFiles files(c.gameDir);
         files.mount("scripts.dat");
@@ -160,7 +162,16 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         opening_ = std::make_unique<RaceOpening>(c.gameDir, c.track, *track_, collision_.get(), *driver_, recording_);
     }
     if (driver_ && c.pauseMenu) {
-        pause_ = std::make_unique<PauseMenu>(device_, c.screen, screen_->strings(), c.uiSound, c.notYet);
+        PauseMenu::OptionsHooks hooks;
+        if (c.options) {
+            hooks.options = c.options;
+            hooks.changed = [this] {
+                applyOptions();
+                if (config_.optionsChanged) config_.optionsChanged();
+            };
+            hooks.save = config_.saveOptions;
+        }
+        pause_ = std::make_unique<PauseMenu>(device_, c.screen, screen_->strings(), c.uiSound, c.notYet, hooks);
     }
 }
 
@@ -256,6 +267,44 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
     followed_ = -1;
     playerFinished_ = false;
     core::logInfo(play ? "results: REPLAY" : intro ? "pause: RESTART" : "results: RETRY");
+}
+
+void TrackSession::takeOptions() {
+    if (!config_.options) return;
+    const game::Options& o = *config_.options;
+    config_.screen.kph = o.kph;
+    config_.screen.trackMap = o.trackMap;
+    config_.screen.driverAids = o.driverAids;
+    config_.motionBlur = o.motionBlur;
+    config_.reflection = o.reflections;
+    config_.stickSensitivity = o.steeringSensitivity;
+    config_.sfxVolume = o.sfx;
+}
+
+bool TrackSession::exposureOn() const {
+    // The game's GLOW option (LIGHT FLARES) gates it.
+    return config_.exposure && (!config_.options || config_.options->lightFlares);
+}
+
+void TrackSession::applyOptions() {
+    takeOptions();
+    const Config& c = config_;
+    if (screen_) screen_->setOptions(c.screen.kph, c.screen.trackMap, c.screen.driverAids);
+    if (sound_) sound_->setVolume(c.sfxVolume);  // (still muted while paused)
+    if (driver_) driver_->setStickSensitivity(c.stickSensitivity);
+    if (driving_) {
+        if (c.motionBlur && !motionBlur_) {
+            motionBlur_ =
+                std::make_unique<MotionBlur>(device_, uint32_t(c.screen.windowWidth), uint32_t(c.screen.windowHeight));
+        } else if (!c.motionBlur) {
+            motionBlur_.reset();
+        }
+        if (motionBlur_ && exposureOn() && !exposure_) {
+            exposure_ = std::make_unique<Exposure>(device_);
+        } else if (!motionBlur_ || !exposureOn()) {
+            exposure_.reset();
+        }
+    }
 }
 
 bool TrackSession::paused(float seconds, Event& event) {

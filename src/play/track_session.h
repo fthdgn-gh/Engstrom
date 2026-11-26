@@ -12,6 +12,7 @@
 #include "core/math.h"
 #include "game/camera/chase_camera.h"
 #include "game/camera/tv_camera.h"
+#include "game/options/options.h"
 #include "game/race/replay.h"
 #include "game/race/track_zones.h"
 #include "game/race/weather.h"
@@ -69,8 +70,14 @@ public:
         // EXIT (off in the viewer, where Escape quits).
         bool pauseMenu = false;
         // The game's exposure (play::Exposure; needs the motion blur's
-        // image). Off until it is known that the game runs it in a race.
+        // image). Off until it is known that the game runs it in a race;
+        // with `options`, only while LIGHT FLARES is on.
         bool exposure = false;
+        // The player's options (null: the fields above as given). The race
+        // takes them at its start and as the pause's OPTIONS changes them
+        // (then `optionsChanged`; `saveOptions` as a page is left).
+        game::Options* options = nullptr;
+        std::function<void()> optionsChanged, saveOptions;
         std::function<void(const std::string&)> uiSound;  // its menus' sounds (null: none)
         std::string notYet = "Not in Engstrom yet";       // its note for what the port has not got yet
     };
@@ -135,6 +142,12 @@ private:
     // The pause menu's commands; true while it keeps the race frozen.
     bool paused(float seconds, Event& event);
     void cameras(float seconds, bool openingEnded);
+    // The player's options (Config::options) into the config and the live
+    // race: the HUD, the sound, the stick, the motion blur and exposure,
+    // the reflection.
+    void takeOptions();
+    void applyOptions();
+    bool exposureOn() const;
 
     gfx::Device& device_;
     platform::Window& window_;
@@ -164,7 +177,8 @@ private:
     game::ChaseCamera chase_;
     game::TvCamera tv_;
     bool chasing_ = false, finishCut_ = false;
-    int followed_ = -1;  // the car the cameras follow; -1 the player's
+    bool driving_ = false;  // the player drives (the motion blur is made then)
+    int followed_ = -1;     // the car the cameras follow; -1 the player's
     int frameNumber_ = 0;
     std::vector<Outcome> finishes_;
     bool playerFinished_ = false;  // the live run's player, as last seen

@@ -22,7 +22,7 @@ constexpr float kFadeIn = 1.0f;
 } // namespace
 
 PauseMenu::PauseMenu(gfx::Device& device, const ScreenSettings& settings, std::vector<std::string> strings,
-                     std::function<void(const std::string&)> sound, std::string notYet)
+                     std::function<void(const std::string&)> sound, std::string notYet, OptionsHooks options)
     : device_(device),
       settings_(settings),
       strings_(std::move(strings)),
@@ -30,7 +30,13 @@ PauseMenu::PauseMenu(gfx::Device& device, const ScreenSettings& settings, std::v
       sounds_([sound = std::move(sound)](const std::string& name) {
           if (sound) sound(name);
       }),
-      movies_(device, settings.gameDir) {
+      movies_(device, settings.gameDir),
+      optionsHooks_(std::move(options)) {
+    if (optionsHooks_.options) {
+        options_ = std::make_unique<OptionsScreens>(*optionsHooks_.options, strings_, [this] {
+            if (optionsHooks_.changed) optionsHooks_.changed();
+        });
+    }
     pause_ = std::make_unique<FrontEndWindow>(device_, settings_, "hud_pause");
     // Offline there are no FRIENDS and PLAYERS rows: the game erases them.
     pause_->eraseMenuItem("MENU", "friends");
@@ -60,11 +66,78 @@ void PauseMenu::open(const input::Actions& ui) {
     input_ = {};
     latched_ = {};
     pending_ = 0.0f;
+    replay_ = false;
+    showPause();
+    core::logInfo("race: paused");
+}
+
+void PauseMenu::showPause() {
     pause_->opened(navigator_);
     if (frontend::Menu* menu = pause_->menus().find("MENU")) menu->select(0);  // CONTINUE
-    replay_ = false;
     state_ = State::Menu;
-    core::logInfo("race: paused");
+}
+
+// OPTIONS takes the pause's place: its backdrop with the OPTIONS list on it,
+// and a page in the list's place; DONE or BACK on the list is the pause
+// again, CONTINUE selected (docs/formats/race-hud.md, "The pause").
+void PauseMenu::openOptions() {
+    if (!optionsBg_) {
+        optionsBg_ = std::make_unique<FrontEndWindow>(device_, settings_, "opts_ingame_bg");
+        optionsMenu_ = std::make_unique<FrontEndWindow>(device_, settings_, "opts_ingame_menu");
+        options_->openMenu(*optionsMenu_, true);
+    }
+    optionsBg_->opened(navigator_);
+    optionsMenu_->opened(navigator_);
+    state_ = State::Options;
+}
+
+void PauseMenu::stepOptions(frontend::UiCode code) {
+    const frontend::Menu::Step m = optionsMenu_->step(code, kFrame);
+    if (m.moved) sounds_.play("SELECT");
+    for (int i = 0; i < m.swooshes; ++i) sounds_.play("SWOOSH");
+    if (code == frontend::UiCode::Back) {
+        optionsMenu_->closing(navigator_);
+        showPause();
+        return;
+    }
+    if (code != frontend::UiCode::Select) return;
+    const frontend::Menu* menu = optionsMenu_->menus().find("MENU");
+    const frontend::MenuItem* item = menu ? menu->selectedItem() : nullptr;
+    if (!item) return;
+    sounds_.play("CLICK");
+    // The race has its own AUDIO and GAME windows; the others are the
+    // front end's.
+    const std::string action = core::toLower(item->action);
+    if (action == "audio") openPage("opts_ingame_audio", "OptionsAudio");
+    if (action == "game") openPage("opts_ingame_game", "OptionsGame");
+    if (action == "graph") openPage("opts_graphics", "OptionsGraphics");
+    if (action == "wheel") openPage("opts_wheel_dx9", "OptionsWheel");
+    if (action == "voice") openPage("opts_voice", "OptionsVoice");
+    if (action == "done") {
+        optionsMenu_->closing(navigator_);
+        showPause();
+    }
+}
+
+void PauseMenu::openPage(const std::string& window, const std::string& kind) {
+    std::unique_ptr<FrontEndWindow>& w = pages_[window];
+    if (!w) w = std::make_unique<FrontEndWindow>(device_, settings_, window);
+    optionsMenu_->closing(navigator_);
+    page_ = w.get();
+    pageKind_ = kind;
+    page_->opened(navigator_);
+    options_->openPage(kind, *page_);
+    state_ = State::OptionsPage;
+}
+
+void PauseMenu::stepPage(frontend::UiCode code) {
+    page_->step(code, kFrame);  // (its transitions)
+    if (options_->stepPage(pageKind_, *page_, code, latched_, kFrame, sounds_) == OptionsScreens::Result::None) return;
+    // Left: the options kept (the port's settings file), the list again.
+    page_->closing(navigator_);
+    if (optionsHooks_.save) optionsHooks_.save();
+    optionsMenu_->opened(navigator_);
+    state_ = State::Options;
 }
 
 void PauseMenu::askQuitReplay(const input::Actions& ui) {
@@ -128,6 +201,12 @@ PauseMenu::Command PauseMenu::step(frontend::UiCode code) {
             timer_ += kFrame;
             if (timer_ >= kFadeIn) state_ = State::Closed;
             return Command::None;
+        case State::Options:
+            stepOptions(code);
+            return Command::None;
+        case State::OptionsPage:
+            stepPage(code);
+            return Command::None;
     }
     return Command::None;
 }
@@ -155,8 +234,13 @@ PauseMenu::Command PauseMenu::stepMenu(frontend::UiCode code, float seconds) {
     if (action == "restart")
         ask(Asking::Restart, lines({kRestartRace, kProgressLost, kAreYouSure}), MsgBox::Choices::YesNo);
     if (action == "quit") ask(Asking::Abandon, lines({kQuitRace, kProgressLost, kAreYouSure}), MsgBox::Choices::YesNo);
-    // The in-race options pages are not ported yet.
-    if (action == "options") ask(Asking::NotYet, notYet_, MsgBox::Choices::Ok);
+    if (action == "options") {
+        if (options_) {
+            openOptions();
+        } else {
+            ask(Asking::NotYet, notYet_, MsgBox::Choices::Ok);
+        }
+    }
     return Command::None;
 }
 
@@ -202,6 +286,15 @@ void PauseMenu::draw(gfx::Device& device, float width, float height, float elaps
             return;
         case State::Closedown:
             closedown_->draw(device, movies_, width, height, elapsed, frameSeconds);
+            return;
+        case State::Options:
+        case State::OptionsPage:
+            optionsBg_->draw(device, movies_, width, height, elapsed, frameSeconds);
+            if (state_ == State::Options) {
+                optionsMenu_->draw(device, movies_, width, height, elapsed, frameSeconds);
+            } else {
+                page_->draw(device, movies_, width, height, elapsed, frameSeconds);
+            }
             return;
         case State::FadeIn: {
             const float alpha = std::max(0.0f, 1.0f - timer_ / kFadeIn);

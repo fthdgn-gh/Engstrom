@@ -11,11 +11,11 @@
 #include "frontend/ui_input.h"
 #include "frontend/ui_sounds.h"
 #include "game/options/options.h"
-#include "options_screens.h"
 #include "play/front_end_audio.h"
 #include "play/front_end_window.h"
 #include "play/movie_player.h"
 #include "play/msg_box.h"
+#include "play/options_screens.h"
 #include "play/screen_settings.h"
 
 #include <functional>
@@ -57,6 +57,8 @@ public:
         return m ? text(*m) : std::string();
     }
     void stopMusic() { audio_.stopMusic(); }
+    // The options changed elsewhere (a race's pause): its volumes follow.
+    void optionsChanged() { audio_.setVolumes(options_.music, options_.sfx); }
 
 private:
     struct Screen {  // the state of the window's kind of screen
@@ -86,7 +88,7 @@ private:
     play::FrontEndAudio audio_;
     play::MoviePlayer movies_;
     ArcadeScreens arcade_;
-    OptionsScreens optionsScreens_;
+    play::OptionsScreens optionsScreens_;
     std::function<void()> saveOptions_;
     frontend::UiKeys held_;  // this step's held directions
     frontend::UiSounds sounds_;

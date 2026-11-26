@@ -182,6 +182,34 @@ void RaceHud::setCarColour(int car, const float rgb[3]) {
     carColours_[size_t(car)] = {rgb[0], rgb[1], rgb[2]};
 }
 
+void RaceHud::showUnits(const RaceSession& session) {
+    window_.setText("MPH1", this->text(options_.mph ? kTextMph : kTextKph));
+    // A challenge's record panel shows its target instead, always: "TARGET"
+    // over the lap time, or the speed and its unit.
+    if (challenge_ == RaceSession::Challenge::None) return;
+    window_.setText("LR_LAPTIME1", this->text(kTextTarget));
+    const float target = session.challengeTarget();
+    if (challenge_ == RaceSession::Challenge::Speed) {
+        const int shown = int(std::lround(options_.mph ? target : target * 1.609f));
+        window_.setText("LR_TIME1", std::to_string(shown) + " " + this->text(options_.mph ? kTextMph : kTextKph));
+    } else {
+        window_.setText("LR_TIME1", formatRaceTime(target));
+    }
+}
+
+void RaceHud::setPlayerOptions(const RaceSession& session, bool mph, bool aidArrow, bool aidText) {
+    options_.mph = mph;
+    options_.aidArrow = aidArrow;
+    options_.aidText = aidText;
+    // An aid turned off goes at once.
+    if (!aidArrow) {
+        window_.setVisible("CURVEWARNING", false);
+        arrowTimer_ = arrowAlpha_ = 0.0f;
+    }
+    if (!aidText) window_.setText("DRIVERAID1", "");
+    showUnits(session);
+}
+
 void RaceHud::open(const RaceSession& session, int player) {
     // Colours: the panels take the car's panel colour, the readouts its
     // text colour, the needle and messages the larger of the two.
@@ -201,7 +229,6 @@ void RaceHud::open(const RaceSession& session, int player) {
     const float* brighter = packed(options_.panel) > packed(options_.text) ? panel : text;
     window_.setNeedleColour("REVS1", brighter);
     window_.setTextColour("MSG1", brighter);
-    window_.setText("MPH1", this->text(options_.mph ? kTextMph : kTextKph));
     // The digital readouts' font advances 12 units (at 640 wide) for every
     // character (read from the running game: 36 px at 1920).
     for (const char* id : {"TIME1", "LR_TIME1", "WR_TIME1", "BEST"}) window_.setFixedWidth(id, 12.0f);
@@ -218,19 +245,8 @@ void RaceHud::open(const RaceSession& session, int player) {
     for (const char* id : {"MSG1", "CARAHEAD", "CARBEHIND", "SPLIT1", "DRIVERAID1"}) window_.setText(id, "");
     lapRecord_ = options_.lapRecord;
     window_.setText("LR_TIME1", lapRecord_ >= kNoRecordTime ? kNoRecord : formatRaceTime(lapRecord_));
-    // A challenge's record panel shows its target instead, always: "TARGET"
-    // over the lap time, or the speed and its unit.
     challenge_ = session.challenge();
-    if (challenge_ != RaceSession::Challenge::None) {
-        window_.setText("LR_LAPTIME1", this->text(kTextTarget));
-        const float target = session.challengeTarget();
-        if (challenge_ == RaceSession::Challenge::Speed) {
-            const int shown = int(std::lround(options_.mph ? target : target * 1.609f));
-            window_.setText("LR_TIME1", std::to_string(shown) + " " + this->text(options_.mph ? kTextMph : kTextKph));
-        } else {
-            window_.setText("LR_TIME1", formatRaceTime(target));
-        }
-    }
+    showUnits(session);
     // hud_solo's speed box is the Speed challenge's (filled for type 2 only,
     //): hidden in the others (GUESS: how the game hides it).
     if (challenge_ != RaceSession::Challenge::Speed) {

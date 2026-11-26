@@ -40,6 +40,10 @@ public:
     RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene::TrackModel* track, RaceDriver* driver,
                const assets::ArcadeRace* race, const SprintSeries* series = nullptr);
 
+    // The player's options changed (the pause's OPTIONS): UNITS, TRACK MAP
+    // and DRIVER AID INFO take effect on the HUD.
+    void setOptions(bool kph, bool trackMap, bool driverAids);
+
     // english.txt's lines (empty if missing).
     const std::vector<std::string>& strings() const { return strings_; }
     // The window, if there is one (the intro's caption is drawn with it).
@@ -64,6 +68,9 @@ public:
 
 private:
     void openRaceHud(const ScreenSettings& o, const scene::TrackModel& track, const assets::ArcadeRace* race);
+    void hideMap();  // TRACK MAP off: every element with "MAP" in its name
+    bool aidArrow(bool driverAids) const;
+    bool aidText(bool driverAids) const;
     // After the player's finish (docs/formats/race-hud.md, "The finish"):
     // hud_race_complete for 5 s, then hud_race_results.
     void finish(gfx::Device& device, float opened);
@@ -85,6 +92,8 @@ private:
     gfx::Device* device_ = nullptr;
     std::string gameDir_;
     ScreenSettings options_;
+    std::string raceType_;                // the race's type ("Sprint", ...); empty: none
+    std::vector<std::string> mapHidden_;  // the MAP elements TRACK MAP off hid
     std::vector<std::string> strings_;
     std::unique_ptr<assets::CarDefs> carDefs_;
     std::unique_ptr<scene::UiScreen> complete_, results_;

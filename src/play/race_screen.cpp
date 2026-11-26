@@ -23,6 +23,7 @@ RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene
       gameDir_(o.gameDir),
       options_(o) {
     series_ = series;
+    if (race) raceType_ = race->type;
     std::string window = o.uiWindow;
     // The HUD window by race type (race-hud.md, "Who fills it"): sprints
     // hud_sprint, the challenges (TimedLap, PerfectLap, Speed) hud_solo.
@@ -53,13 +54,46 @@ RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene
     }
     if (screen_ && driver && track) openRaceHud(o, *track, race);
     // TRACK MAP off: the game hides every element whose name has "MAP".
-    if (screen_ && !o.trackMap) {
-        for (const assets::UiElement& e : screen_->window().elements) {
-            if (core::toUpper(e.id).find("MAP") != std::string::npos) screen_->setVisible(e.id, false);
-        }
-    }
+    if (!o.trackMap) hideMap();
     if (driver && (o.debugHud || !raceHud_)) debugHud_ = std::make_unique<Hud>(device);
     hudTime_ = driver ? driver->time() : 0.0f;
+}
+
+void RaceScreen::hideMap() {
+    if (!screen_) return;
+    for (const assets::UiElement& e : screen_->window().elements) {
+        if (core::toUpper(e.id).find("MAP") == std::string::npos) continue;
+        screen_->setVisible(e.id, false);
+        mapHidden_.push_back(e.id);
+    }
+}
+
+// Sprints have no arrow, the speed challenge no text.
+bool RaceScreen::aidArrow(bool driverAids) const {
+    return raceType_ != "Sprint" && driverAids;
+}
+
+bool RaceScreen::aidText(bool driverAids) const {
+    return raceType_ != "Speed" && driverAids;
+}
+
+void RaceScreen::setOptions(bool kph, bool trackMap, bool driverAids) {
+    if (raceHud_ && driver_ && (kph != options_.kph || driverAids != options_.driverAids)) {
+        raceHud_->setPlayerOptions(driver_->session(), !kph, aidArrow(driverAids), aidText(driverAids));
+    }
+    // TRACK MAP back on shows what turning it off hid (what the game does
+    // mid-race: open).
+    if (trackMap != options_.trackMap) {
+        if (!trackMap) {
+            hideMap();
+        } else if (screen_) {
+            for (const std::string& id : mapHidden_) screen_->setVisible(id, true);
+            mapHidden_.clear();
+        }
+    }
+    options_.kph = kph;
+    options_.trackMap = trackMap;
+    options_.driverAids = driverAids;
 }
 
 void RaceScreen::openRaceHud(const ScreenSettings& o, const scene::TrackModel& track, const assets::ArcadeRace* race) {
@@ -71,9 +105,9 @@ void RaceScreen::openRaceHud(const ScreenSettings& o, const scene::TrackModel& t
     game::RaceHud::Options hud;
     hud.mph = !o.kph;
     hud.fadeRecords = !race || (race->type != "Sprint" && race->type != "ShowOff");  // (Show Off: type 4, kept)
-    hud.aidArrow = (!race || race->type != "Sprint") && o.driverAids;
+    hud.aidArrow = aidArrow(o.driverAids);
     hud.splits = !race || race->type != "Sprint";
-    hud.aidText = (!race || race->type != "Speed") && o.driverAids;
+    hud.aidText = aidText(o.driverAids);
     if (series_) {
         hud.sprint = true;
         hud.heat = series_->heat;

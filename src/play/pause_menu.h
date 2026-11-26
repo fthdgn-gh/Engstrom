@@ -4,21 +4,25 @@
 // pause"): hud_pause over the frozen race with CONTINUE, RESTART, OPTIONS
 // and ABANDON RACE; the yes/no boxes of RESTART and ABANDON RACE; the black
 // LOADING screen of a restart and the fade back from it; the PLEASE WAIT
-// screen on the way out. And the replay's "Quit Replay?". The UI action map
+// screen on the way out; OPTIONS (opts_ingame_bg, its menu and the pages,
+// play::OptionsScreens). And the replay's "Quit Replay?". The UI action map
 // drives it; the race (play::TrackSession) acts on its commands.
 
 #include "frontend/navigator.h"
 #include "frontend/ui_input.h"
 #include "frontend/ui_sounds.h"
+#include "game/options/options.h"
 #include "input/actions.h"
 #include "play/front_end_window.h"
 #include "play/movie_player.h"
 #include "play/msg_box.h"
+#include "play/options_screens.h"
 #include "play/screen_settings.h"
 #include "play/ui_keys.h"
 #include "scene/ui/ui_screen.h"
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -28,9 +32,15 @@ namespace play {
 class PauseMenu {
 public:
     // `strings`: english.txt; `sound` plays a UI sound by name; `notYet`:
-    // the note for what the port does not have yet (OPTIONS).
+    // the note for what the port does not have yet. OPTIONS changes
+    // `options` (null: no pages, the note instead): `changed` as they
+    // change, `save` as a page is left.
+    struct OptionsHooks {
+        game::Options* options = nullptr;
+        std::function<void()> changed, save;
+    };
     PauseMenu(gfx::Device& device, const ScreenSettings& settings, std::vector<std::string> strings,
-              std::function<void(const std::string&)> sound, std::string notYet);
+              std::function<void(const std::string&)> sound, std::string notYet, OptionsHooks options);
 
     // PAUSE in a race: CLICK, hud_pause with CONTINUE selected. `ui`: the
     // keys down now wait to be let go (the ESC that paused is not a BACK).
@@ -57,12 +67,17 @@ public:
     void draw(gfx::Device& device, float width, float height, float elapsed, float frameSeconds);
 
 private:
-    enum class State { Closed, Menu, Box, Loading, Closedown, FadeIn };
+    enum class State { Closed, Menu, Box, Loading, Closedown, FadeIn, Options, OptionsPage };
     enum class Asking { None, Restart, Abandon, NotYet, QuitReplay };
     void ask(Asking what, const std::string& text, MsgBox::Choices choices);
     std::string lines(std::initializer_list<int> ids) const;
     Command step(frontend::UiCode code);  // one game frame (1/60 s)
     Command stepMenu(frontend::UiCode code, float seconds);
+    void showPause();  // hud_pause (again), CONTINUE selected
+    void openOptions();
+    void stepOptions(frontend::UiCode code);
+    void openPage(const std::string& window, const std::string& kind);
+    void stepPage(frontend::UiCode code);
     Command answered(MsgBox::Answer answer);
 
     gfx::Device& device_;
@@ -79,6 +94,12 @@ private:
     std::unique_ptr<FrontEndWindow> pause_, loading_, closedown_;
     std::unique_ptr<MsgBox> box_;
     std::unique_ptr<scene::UiScreen> fade_;  // closedown's black box, for the fade in
+    OptionsHooks optionsHooks_;
+    std::unique_ptr<OptionsScreens> options_;
+    std::unique_ptr<FrontEndWindow> optionsBg_, optionsMenu_;       // made as first opened
+    std::map<std::string, std::unique_ptr<FrontEndWindow>> pages_;  // by window name, made as first opened
+    FrontEndWindow* page_ = nullptr;                                // the open page
+    std::string pageKind_;                                          // its kind (OptionsAudio, ...)
     State state_ = State::Closed;
     Asking asking_ = Asking::None;
     bool replay_ = false;  // the box is the replay's (no pause menu under it)

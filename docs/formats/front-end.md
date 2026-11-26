@@ -266,12 +266,13 @@ and voice settings. The game resets the options to defaults each time the
 title screen opens (a profile then brings its own); the port, without
 profiles, keeps its file.
 
-The port's pages (`engstrom::OptionsScreens`, the windows in
-config/frontend.toml): OPTIONS from the main menu, AUDIO, GAME, GRAPHICS,
-STEERING WHEEL and VOICE with the rules above; the file is written as a
-page is left. Not yet: CONTROLS (the port's own control mapping screen is
-planned), SOUNDTRACKS (plays NO; the soundtrack is not ported), voice
-devices (None), the OPTIONS of the pause menu, the pages' help ticker.
+The port's pages (`play::OptionsScreens`; in the front end the windows in
+config/frontend.toml, in a race `play::PauseMenu`): OPTIONS from the main
+menu and from the pause menu ([race-hud.md](race-hud.md#the-pause)),
+AUDIO, GAME, GRAPHICS, STEERING WHEEL and VOICE with the rules above; the
+file is written as a page is left. Not yet: CONTROLS (the port's own
+control mapping screen is planned), SOUNDTRACKS (plays NO; the soundtrack
+is not ported), voice devices (None), the pages' help ticker.
 
 ## Open
 

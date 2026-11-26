@@ -81,6 +81,9 @@ public:
 
     // When the window opens: colours, units, what starts hidden.
     void open(const RaceSession& session, int player);
+    // The player's options changed (the pause's OPTIONS): the speed's unit
+    // and the driver aids, as open() would set them.
+    void setPlayerOptions(const RaceSession& session, bool mph, bool aidArrow, bool aidText);
     // A car's colour (its paint, 0..1) for the "behind you" triangles;
     // white until set.
     void setCarColour(int car, const float rgb[3]);
@@ -93,6 +96,7 @@ private:
     std::string text(size_t line) const;                          // a line of the string table, or ""
     void message(const std::string& text, float seconds = 2.0f);  // MSG1
     void queue(const std::string& text, float seconds);           // after the one showing
+    void showUnits(const RaceSession& session);                   // MPH1, a Speed challenge's target
 
     HudWindow& window_;
     std::vector<std::string> strings_;

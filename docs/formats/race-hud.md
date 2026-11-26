@@ -320,9 +320,16 @@ streams and sound manager get pause calls (what is heard: open).
   intro as at the start (by race type: the challenges, circuits and
   point-to-points have it; a sprint from its first heat), then a 1 s fade
   from black. RESTART never judges the race.
-- **OPTIONS**: the in-race options pages (`opts_ingame_menu`: AUDIO, GAME,
-  GRAPHICS, STEERING WHEEL, VOICE, DONE; no CONTROLLER); DONE or BACK
-  return to the pause, still frozen.
+- **OPTIONS**: `opts_ingame_bg` takes the pause's place with the in-race
+  options list on it (`opts_ingame_menu`: AUDIO, GAME, GRAPHICS, STEERING
+  WHEEL, VOICE, DONE; no CONTROLLER). AUDIO and GAME have their own race
+  windows (`opts_ingame_audio`: no SOUNDTRACKS; `opts_ingame_game`: no
+  AUTO-GEARS); GRAPHICS, STEERING WHEEL and VOICE are the front end's. The
+  pages' rules are the front end's ([front-end.md](front-end.md#options)).
+  DONE or BACK on the list return to the pause, still frozen, CONTINUE
+  selected again. No save is asked for. Units, the track map and the
+  driver aid info show on the HUD once the race goes on (the game opens
+  its driving HUD again on a resume).
 - **ABANDON RACE**: a yes/no box, english.txt 84 / 1823 / 86, "QUIT
   RACE?" / "ALL GAME PROGRESS WILL BE LOST." / "ARE YOU SURE?". YES:
   `closedown`, a black screen with PLEASE WAIT, for three updates; then the
@@ -345,9 +352,14 @@ The port: `play::PauseMenu` (the windows, the boxes, the black screens and
 the fade), run by `play::TrackSession` in the game (`Config::pauseMenu`;
 the viewer keeps Escape to quit). Paused, the scene stands still too: the
 track's animations and the effects (what the game does with them: open).
-The race's sound is muted while paused (what the game does: open). Not
-ported: OPTIONS (it shows the "not yet" note), the lap-record check (no
-save writing yet), the cheat, the loading screen's default art on the
+The race's sound is muted while paused (what the game does: open); the
+AUDIO page's SFX sets its volume for after. OPTIONS runs the front end's
+pages (`play::OptionsScreens`) on the player's options, and the race
+takes the changes at once (`TrackSession::Config::options`); they last
+through RESTART and RETRY and are written to the port's settings file as
+a page is left. TRACK MAP turned on again mid-race shows what turning it
+off hid (what the game does there: open). Not ported: the lap-record check
+(no save writing yet), the cheat, the loading screen's default art on the
 way back.
 
 Open (checks in the game): the rows and texts as above; the music and the
