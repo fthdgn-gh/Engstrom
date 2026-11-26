@@ -1,0 +1,63 @@
+#pragma once
+
+// The race list's map (arcade_race's MAP3D element; docs/formats/
+// game-modes.md, "The race list's car and map"): the whole city
+// (models.dat angel_city) with the selected race's route over it, a yellow
+// ribbon (models.dat ui_<location>_gui) that drops onto the city when the
+// race is selected, seen by a camera orbiting the route's centre. Lit by
+// atmospheres\map.atm.
+
+#include "core/game_files.h"
+#include "core/math.h"
+#include "gfx/device.h"
+#include "scene/prop_model.h"
+#include "scene/ui/ui_screen.h"
+
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace play {
+
+class RoutePreview {
+public:
+    RoutePreview(gfx::Device& device, const std::string& installDir);
+    ~RoutePreview();
+    RoutePreview(const RoutePreview&) = delete;
+    RoutePreview& operator=(const RoutePreview&) = delete;
+
+    // The routes the list offers (their locations, e.g. "Engstrom_R1"), as
+    // the window opens: their models are read.
+    void load(const std::vector<std::string>& locations);
+    // The selected race's route: shown alone, dropping in; the camera turns
+    // about its centre.
+    void select(const std::string& location);
+
+    // One step of the game's frame (1/60 s).
+    void step(float seconds);
+    // The view's draw (scene::UiScreen::setView).
+    void draw(gfx::Device& device, const scene::UiScreen::ViewRect& rect) const;
+
+private:
+    struct Route {
+        std::unique_ptr<scene::PropModel> model;
+        core::Vec3 centre;  // the camera's pivot
+    };
+    core::Vec3 orbitCamera() const;  // where the orbit puts the camera now
+
+    gfx::Device& device_;
+    core::GameFiles files_;
+    std::unique_ptr<scene::PropModel> city_;
+    std::map<std::string, Route> routes_;  // by lower-case location
+    std::string selected_;
+    gfx::Atmosphere light_;
+    float drop_ = 0;                 // the route's height above the city, cm
+    float yaw_ = 0, pitch_ = -0.8f;  // the orbit's angles
+    core::Vec3 pivot_;               // what the orbit turns about
+    core::Vec3 eye_;                 // the view's camera, easing to the orbit's
+    float viewYaw_ = 0, viewPitch_ = 0;
+    bool snap_ = true;  // the next step puts the view straight there
+};
+
+} // namespace play

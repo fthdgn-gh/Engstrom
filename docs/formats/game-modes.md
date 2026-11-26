@@ -102,6 +102,21 @@ Port: `play::TurntableView` (open: how a menu view applies its atmosphere's
 lights, whether the car reflects an environment there, the draw order's
 blending; the car looks darker than in the game's video).
 
+**The map** (`MAP3D`): the whole city (`angel_city`; its root's own mesh is a
+placeholder) and one route model per race of the series
+(`ui_<location>_gui`: a ready-made yellow ribbon, `ui_map_yellow` 236 236 0,
+blended without depth writes, and a hidden `centre` node). Only the
+selected race's route shows; on each selection it drops from 200 m to
+2.5 m above the city at 150 m a second. The camera orbits the route's
+centre at 2.4 km, pitched −0.4 rad (the game's angle; the camera above),
+turning by itself at 0.3 rad a second with no input, and glides a tenth of
+the way to its place each frame after a selection. Same lens as the car;
+near and far 3999 and 5 000 000 cm; lit by `atmospheres\map.atm` (its fog
+gives the haze). Port: `play::RoutePreview`. Open: in the game's video the
+route looks about twice as large and the city less hazy than the decoded
+distance and lens give (a closer camera or a narrower view; not traced);
+the orbit's starting heading and its input (which device turns it).
+
 The route lines of the race list come from the route table the lap records
 use ([race-hud.md](race-hud.md#lap-records)): 12 routes per district in a
 fixed order (R1–R4, their reverses, cruise, sprint, point-to-point and its

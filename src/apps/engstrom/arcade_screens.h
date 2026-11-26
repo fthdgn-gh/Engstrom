@@ -11,6 +11,7 @@
 #include "game/arcade/arcade_progress.h"
 #include "game/race/race_car.h"
 #include "play/front_end_window.h"
+#include "play/route_preview.h"
 #include "play/turntable_view.h"
 
 #include <map>
@@ -38,7 +39,7 @@ public:
     void openRaces(play::FrontEndWindow& w);
     Choice stepRaces(play::FrontEndWindow& w, frontend::UiCode code);
     // The race list's 3D views, one step of the game's frame (1/60 s): the
-    // turntable's car and its fade (the window's FADEBOX).
+    // turntable's car and its fade (the window's FADEBOX), the route map.
     void stepRaceViews(play::FrontEndWindow& w, float seconds);
 
     // The loading screen (`arcade_loading`): the series' art and a tip by
@@ -80,7 +81,8 @@ private:
     std::map<int, assets::CarLook> looks_;    // by race number
     gfx::Device& device_;
     std::unique_ptr<play::TurntableView> turntable_;  // the race list's car, made as the list first opens
-    int turntableRace_ = -1;                          // the race whose car it was last given
+    std::unique_ptr<play::RoutePreview> map_;         // the race list's map, likewise
+    int turntableRace_ = -1;                          // the race whose car and route were last shown
 };
 
 } // namespace engstrom

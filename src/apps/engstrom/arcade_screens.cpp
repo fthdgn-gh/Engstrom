@@ -135,6 +135,15 @@ void ArcadeScreens::openRaces(play::FrontEndWindow& w) {
                        [turntable](gfx::Device& d, const scene::UiScreen::ViewRect& r) { turntable->draw(d, r); });
     turntable_->restart();
     turntableRace_ = -1;
+    // The map: the city and the series' routes, drawn in MAP3D.
+    if (!map_) map_ = std::make_unique<play::RoutePreview>(device_, installDir_);
+    std::vector<std::string> locations;
+    for (int i = 0; i < 5; ++i) {
+        if (const assets::ArcadeRace* r = progress_->race(series_, i)) locations.push_back(r->location);
+    }
+    map_->load(locations);
+    play::RoutePreview* map = map_.get();
+    w.screen().setView("MAP3D", [map](gfx::Device& d, const scene::UiScreen::ViewRect& r) { map->draw(d, r); });
     std::vector<std::string> captions;
     std::vector<frontend::MenuItem> items;
     for (int i = 0; i < 5; ++i) {
@@ -225,6 +234,7 @@ void ArcadeScreens::showRace(play::FrontEndWindow& w) {
     if (turntable_ && player && r->number != turntableRace_) {
         turntableRace_ = r->number;
         turntable_->show(player->car, playerLook(*r));
+        if (map_) map_->select(r->location);
     }
     // The challenges show their target instead of the opponents.
     const bool challenge = type == "timedlap" || type == "perfectlap" || type == "speed" || type == "showoff";
@@ -263,6 +273,7 @@ const assets::CarLook& ArcadeScreens::playerLook(const assets::ArcadeRace& race)
 }
 
 void ArcadeScreens::stepRaceViews(play::FrontEndWindow& w, float seconds) {
+    if (map_) map_->step(seconds);
     if (!turntable_) return;
     turntable_->step(seconds);
     w.screen().setAlpha("FADEBOX", 1.0f - turntable_->visibility());

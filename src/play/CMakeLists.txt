@@ -19,6 +19,7 @@ add_library(engstrom_play STATIC
     race_setup.cpp
     race_sound.cpp
     replay_screen.cpp
+    route_preview.cpp
     track_effects.cpp
     track_session.cpp
     turntable_view.cpp
