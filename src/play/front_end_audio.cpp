@@ -53,10 +53,18 @@ void FrontEndAudio::playMovieSound(const video::Audio* sound) {
     movieVoice_ = 0;
     movieSound_ = 0;
     if (!sound || sound->empty()) return;
-    // As the movie has it (the game's per-movie value, 0.3 / 0.7 / 1.0 on
-    // the boot movies, is not known to be a volume: docs/formats/movies.md).
     movieSound_ = mixer_.createSound(sound->samples, sound->rate, sound->channels);
-    movieVoice_ = mixer_.play(movieSound_, {});
+    audio::VoiceParams params;
+    params.volume = movieVolume_;
+    movieVoice_ = mixer_.play(movieSound_, params);
+}
+
+void FrontEndAudio::setMovieVolume(float volume) {
+    movieVolume_ = volume;
+    if (!movieVoice_) return;
+    audio::VoiceParams params;
+    params.volume = volume;
+    mixer_.set(movieVoice_, params);
 }
 
 void FrontEndAudio::startMusic() {

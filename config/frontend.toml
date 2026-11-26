@@ -5,7 +5,8 @@
 #   [window.<name>]    kind = "<Kind>", then its settings (overlay: a window
 #                      shown over it; multiline / hide: the texts the window's
 #                      code makes Multiline / hides; movie = "<element>:<name>":
-#                      the movie its code plays in that element)
+#                      the movie its code plays in that element; movie_volume:
+#                      the volume its code gives its movie, 0..1, default 1)
 #   [message.<name>]   its settings
 #   on.<action> = "<move> [<target>]"   what an action does in that window or
 #                      message box
@@ -34,17 +35,20 @@ multiline = ["OWNERS", "NOKIA", "BINK", "DEVELOPED", "JUICEDTHQ", "ONLINE", "DOL
 # a key, Juice Games' at once while a key is held (so the key that skipped THQ
 # skips it too), the intro only on a fresh press. The menu music starts as the
 # intro closes. The intro's window names no movie: the game's code plays
-# JuicedCGI_PC in it.
+# JuicedCGI_PC in it. Their code sets the movies' volumes: THQ 0.3, Juice
+# Games 0.7, the intro 1.
 [window.splash]
 kind       = "Movie"
 next       = "juicesplash"
 skip       = "key"
 skip_delay = 0.4
+movie_volume = 0.3
 
 [window.juicesplash]
 kind = "Movie"
 next = "skippable"
 skip = "key"
+movie_volume = 0.7
 
 [window.skippable]
 kind  = "Movie"

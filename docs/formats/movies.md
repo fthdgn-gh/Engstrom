@@ -39,7 +39,7 @@ movies (`180`, `donut`, `whatis`...) five mono tracks (what each is for:
 open). The port decodes a movie's first track whole as it starts and plays
 it from the movie's start through the front end's sound
 (`video::Decoder::audio`, `play::FrontEndAudio::playMovieSound`); a movie
-that stops or gives way to another stops its sound. Open: the boot sets a
-value of 0.3 / 0.7 / 1.0 on the THQ, Juice Games and intro movies, not
-traced; if it is their volume, the port plays them too loud (it plays them
-as recorded), and which volume setting (MUSIC or SFX) applies.
+that stops or gives way to another stops its sound. The window's code
+sets its movie's volume (the Bink volume, trunc(v × 32768) each frame):
+THQ 0.3, Juice Games 0.7, the intro 1.0; no volume option (MUSIC, SFX)
+enters it (`movie_volume` in config/frontend.toml).

@@ -56,8 +56,11 @@ void FrontEnd::opened(const std::string& name) {
     w.opened(navigator_);
     Screen s;
     if (const frontend::Flow::Entry* e = flow_.window(name)) {
-        if (core::toLower(e->get("kind")) == "movie")
+        if (core::toLower(e->get("kind")) == "movie") {
             s.movieLength = movieLength(settings_.gameDir, w.screen().window());
+            // The volume the window's code gives its movie (the Bink volume).
+            audio_.setMovieVolume(e->number("movie_volume", 1.0f));
+        }
         // A bar list that follows its text list (the main menu's BACKMENU).
         if (!e->get("follow").empty()) w.menus().follow(e->get("follow"), e->get("menu", "MENU"));
         // A movie the window's code names (`movie = "<element>:<name>"`), and the
