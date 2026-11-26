@@ -20,7 +20,7 @@
 
 namespace game {
 
-// A kind of weather (config/weather.txt): the game's Clear and Wet, and
+// A kind of weather (config/weather.toml): the game's Clear and Wet, and
 // any a mod adds. Docs: docs/formats/effects.md, "Weather presets".
 struct WeatherPreset {
     std::string name;
@@ -31,9 +31,11 @@ struct WeatherPreset {
     bool wet = false;                        // wet surfaces and road sounds
 };
 
-// Presets by lower-case name, in the order given. Throws core::ParseError
-// on lines that are neither "[name]" nor "key = value".
-std::map<std::string, WeatherPreset> parseWeatherPresets(const std::string& text);
+// The presets of config/weather.toml by lower-case name. Throws
+// core::ParseError, naming `source`, on an unknown key or a value of the
+// wrong type.
+std::map<std::string, WeatherPreset> parseWeatherPresets(const std::string& text,
+                                                         const std::string& source = "weather.toml");
 
 class Weather {
 public:

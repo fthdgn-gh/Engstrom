@@ -2,7 +2,7 @@
 
 // The game's front end: the windows open, what each kind of screen does
 // with the input, the message boxes, the sounds and the music, driven by the
-// flow file (config/frontend.txt). docs/port/frontend.md; what the game does:
+// flow file (config/frontend.toml). docs/port/frontend.md; what the game does:
 // docs/formats/front-end.md.
 
 #include "arcade_screens.h"

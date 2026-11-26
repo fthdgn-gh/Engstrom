@@ -30,7 +30,7 @@ struct RaceSetup {
 };
 void setupRace(Options& o, RaceSetup& setup);
 
-// The weather preset (config/weather.txt): --weather, else the game's Wet
+// The weather preset (config/weather.toml): --weather, else the game's Wet
 // or Clear by `o.wet`. Sets `o.wet` to the preset's.
 game::WeatherPreset chooseWeather(Options& o);
 

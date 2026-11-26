@@ -1,10 +1,11 @@
 #include "assets/frontend/high_scores.h"
 
 #include "core/byte_reader.h"
+#include "core/config_file.h"
 #include "core/text.h"
 
 #include <cstddef>
-#include <sstream>
+#include <cstdlib>
 
 namespace assets {
 
@@ -36,22 +37,19 @@ std::vector<LapRecord> parseHighScores(const std::vector<uint8_t>& data) {
     return records;
 }
 
-std::vector<std::string> parseRouteList(const std::string& text) {
+std::vector<std::string> parseRouteList(const std::string& text, const std::string& source) {
     std::vector<std::string> routes;
-    std::istringstream in(text);
-    int number = 0;
-    for (std::string line; std::getline(in, line);) {
-        ++number;
-        line = core::trim(line.substr(0, line.find('#')));
-        if (line.empty()) continue;
-        std::istringstream fields(line);
-        int slot = -1;
-        std::string world;
-        if (!(fields >> slot >> world) || slot < 0 || slot >= kMaxSlots) {
-            throw core::ParseError("record-routes.txt line " + std::to_string(number) + ": expected <slot> <world>");
+    for (const auto& [key, value] : core::parseConfig(text, source)) {
+        const std::string slotText(key.str());
+        char* end = nullptr;
+        const long slot = std::strtol(slotText.c_str(), &end, 10);
+        if (slotText.empty() || *end != '\0' || slot < 0 || slot >= kMaxSlots) {
+            core::configError(value, source,
+                              "expected <slot> = \"<world>\", the slot 0 to " + std::to_string(kMaxSlots - 1));
         }
+        if (!value.is_string()) core::configError(value, source, "expected <slot> = \"<world>\"");
         if (size_t(slot) >= routes.size()) routes.resize(size_t(slot) + 1);
-        routes[size_t(slot)] = world;
+        routes[size_t(slot)] = core::configText(value);
     }
     return routes;
 }

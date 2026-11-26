@@ -76,6 +76,12 @@ target_compile_definitions(frontend_test PRIVATE ENGSTROM_CONFIG_DIR="${PROJECT_
 target_compile_options(frontend_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME frontend COMMAND frontend_test)
 
+add_executable(config_test config_test.cpp)
+target_link_libraries(config_test PRIVATE engstrom_game)
+target_compile_definitions(config_test PRIVATE ENGSTROM_CONFIG_DIR="${PROJECT_SOURCE_DIR}/config")
+target_compile_options(config_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME config COMMAND config_test)
+
 add_executable(arcade_test arcade_test.cpp)
 target_link_libraries(arcade_test PRIVATE engstrom_game)
 target_compile_options(arcade_test PRIVATE ${ENGSTROM_WARNINGS})

@@ -1,9 +1,8 @@
 #include "frontend/flow.h"
 
-#include "core/byte_reader.h"
+#include "core/config_file.h"
 #include "core/text.h"
 
-#include <cctype>
 #include <cstdlib>
 #include <sstream>
 
@@ -11,24 +10,39 @@ namespace frontend {
 
 namespace {
 
-std::vector<std::string> words(const std::string& line) {
-    // Words split at spaces; "a quoted text" is one word.
-    std::vector<std::string> out;
-    size_t i = 0;
-    while (i < line.size()) {
-        while (i < line.size() && std::isspace(static_cast<unsigned char>(line[i]))) ++i;
-        if (i >= line.size()) break;
-        if (line[i] == '"') {
-            const size_t end = line.find('"', i + 1);
-            out.push_back(line.substr(i + 1, end == std::string::npos ? std::string::npos : end - i - 1));
-            i = end == std::string::npos ? line.size() : end + 1;
-        } else {
-            const size_t start = i;
-            while (i < line.size() && !std::isspace(static_cast<unsigned char>(line[i]))) ++i;
-            out.push_back(line.substr(start, i - start));
-        }
+// "<move> [<target>]": what an action does.
+Flow::Route parseRoute(const toml::node& node, const std::string& source) {
+    const auto* text = node.as_string();
+    if (!text) core::configError(node, source, "expected \"<move> [<target>]\"");
+    std::istringstream words(text->get());
+    std::string move, target, more;
+    words >> move >> target >> more;
+    move = core::toLower(move);
+    const bool needsTarget = move != "close" && move != "quit";
+    if (needsTarget && target.empty()) core::configError(node, source, "the move '" + move + "' needs a target");
+    if (!more.empty() || (!needsTarget && !target.empty())) core::configError(node, source, "too many words");
+    Flow::Route r;
+    r.target = target;
+    if (move == "goto") {
+        r.move = Navigator::Move::SwitchTo;
+    } else if (move == "goto_after_exit") {
+        r.move = Navigator::Move::SwitchAfterExit;
+    } else if (move == "open") {
+        r.move = Navigator::Move::Open;
+    } else if (move == "close") {
+        r.move = Navigator::Move::Close;
+    } else if (move == "replace") {
+        r.move = Navigator::Move::Replace;
+    } else if (move == "overlay") {
+        r.move = Navigator::Move::Overlay;
+    } else if (move == "message") {
+        r.kind = Flow::Route::Kind::Message;
+    } else if (move == "quit") {
+        r.kind = Flow::Route::Kind::Quit;
+    } else {
+        core::configError(node, source, "unknown move '" + move + "'");
     }
-    return out;
+    return r;
 }
 
 } // namespace
@@ -46,62 +60,47 @@ float Flow::Entry::number(const std::string& key, float fallback) const {
     return end != v.c_str() ? f : fallback;
 }
 
+std::vector<std::string> Flow::Entry::list(const std::string& key) const {
+    const auto it = lists.find(core::toLower(key));
+    if (it != lists.end()) return it->second;
+    const std::string v = get(key);
+    return v.empty() ? std::vector<std::string>{} : std::vector<std::string>{v};
+}
+
 void Flow::add(const std::string& text, const std::string& source) {
-    std::istringstream in(text);
-    std::string line;
-    int number = 0;
-    while (std::getline(in, line)) {
-        ++number;
-        // A '#' outside quotes starts a comment.
-        bool quoted = false;
-        for (size_t i = 0; i < line.size(); ++i) {
-            if (line[i] == '"') quoted = !quoted;
-            if (line[i] == '#' && !quoted) {
-                line.resize(i);
-                break;
-            }
+    const toml::table file = core::parseConfig(text, source);
+    for (const auto& [group, node] : file) {
+        const bool isWindow = group.str() == "window";
+        if (!isWindow && group.str() != "message") {
+            core::configError(node, source,
+                              "expected [window.<name>] or [message.<name>], not " + std::string(group.str()));
         }
-        const std::vector<std::string> w = words(line);
-        if (w.empty()) continue;
-        const auto fail = [&](const std::string& why) {
-            throw core::ParseError(source + " line " + std::to_string(number) + ": " + why);
-        };
-        const std::string first = core::toLower(w[0]);
-        if (first == "window" || first == "message") {
-            if (w.size() < 2 || w.size() % 2 != 0) fail("expected a name and key-value pairs");
+        const auto* entries = node.as_table();
+        if (!entries) core::configError(node, source, "expected [" + std::string(group.str()) + ".<name>]");
+        for (const auto& [name, value] : *entries) {
+            const auto* table = value.as_table();
+            if (!table) core::configError(value, source, "expected a table of settings");
+            const std::string id = core::toLower(std::string(name.str()));
             Entry e;
-            e.name = w[1];
-            for (size_t i = 2; i + 1 < w.size(); i += 2) e.settings[core::toLower(w[i])] = w[i + 1];
-            (first == "window" ? windows_ : messages_)[core::toLower(w[1])] = e;
-            continue;
+            e.name = std::string(name.str());
+            for (const auto& [key, setting] : *table) {
+                const std::string k = core::toLower(std::string(key.str()));
+                if (k == "on") {
+                    const auto* actions = setting.as_table();
+                    if (!actions) core::configError(setting, source, "expected on.<action> = \"<move> [<target>]\"");
+                    for (const auto& [action, route] : *actions) {
+                        routes_[id][core::toLower(std::string(action.str()))] = parseRoute(route, source);
+                    }
+                } else if (setting.is_array()) {
+                    e.lists[k] = core::configList(setting);
+                } else if (setting.is_table()) {
+                    core::configError(setting, source, "unexpected table " + k);
+                } else {
+                    e.settings[k] = core::configText(setting);
+                }
+            }
+            if (!e.settings.empty() || !e.lists.empty()) (isWindow ? windows_ : messages_)[id] = e;
         }
-        if (w.size() < 3) fail("expected <window> <action> <move> [<target>]");
-        const std::string move = core::toLower(w[2]);
-        Route r;
-        const bool needsTarget = move != "close" && move != "quit";
-        if (needsTarget && w.size() < 4) fail("the move '" + w[2] + "' needs a target");
-        if (w.size() > 4) fail("too many words");
-        if (w.size() == 4) r.target = w[3];
-        if (move == "goto") {
-            r.move = Navigator::Move::SwitchTo;
-        } else if (move == "goto_after_exit") {
-            r.move = Navigator::Move::SwitchAfterExit;
-        } else if (move == "open") {
-            r.move = Navigator::Move::Open;
-        } else if (move == "close") {
-            r.move = Navigator::Move::Close;
-        } else if (move == "replace") {
-            r.move = Navigator::Move::Replace;
-        } else if (move == "overlay") {
-            r.move = Navigator::Move::Overlay;
-        } else if (move == "message") {
-            r.kind = Route::Kind::Message;
-        } else if (move == "quit") {
-            r.kind = Route::Kind::Quit;
-        } else {
-            fail("unknown move '" + w[2] + "'");
-        }
-        routes_[core::toLower(w[0])][core::toLower(w[1])] = r;
     }
 }
 

@@ -290,10 +290,10 @@ int main() {
     // Weather presets.
     {
         const auto presets = game::parseWeatherPresets(
-            "# comment\n[Clear]\natmosphere = dry\neffects = dry\n"
-            "camera-effects = a b\n\n[Storm]\natmosphere = storm\n"
-            "effects = wet\ncamera-effects = rain1\nambient = rain\n"
-            "wet = yes\n");
+            "# comment\n[Clear]\natmosphere = \"dry\"\neffects = \"dry\"\n"
+            "camera-effects = [\"a\", \"b\"]\n\n[Storm]\natmosphere = \"storm\"\n"
+            "effects = \"wet\"\ncamera-effects = \"rain1\"\nambient = \"rain\"\n"
+            "wet = true\n");
         const auto storm = presets.find("storm");
         check(presets.size() == 2 && storm != presets.end() && storm->second.name == "Storm" &&
                   storm->second.atmosphere == "storm" && storm->second.wet && storm->second.ambient == "rain" &&
@@ -301,11 +301,18 @@ int main() {
               "weather presets: names, keys and effect lists");
         bool threw = false;
         try {
-            game::parseWeatherPresets("[Clear]\nfog = thick\n");
+            game::parseWeatherPresets("[Clear]\nfog = \"thick\"\n");
         } catch (const core::ParseError&) {
             threw = true;
         }
         check(threw, "weather presets: an unknown key is an error");
+        threw = false;
+        try {
+            game::parseWeatherPresets("[Clear]\nwet = \"yes\"\n");
+        } catch (const core::ParseError& e) {
+            threw = std::string(e.what()).find("line 2") != std::string::npos;
+        }
+        check(threw, "weather presets: a value of the wrong type is an error at its line");
     }
 
     std::printf("%s (%d failure(s))\n", failures ? "FAILED" : "passed", failures);

@@ -30,10 +30,11 @@ struct IntroCamera {
     std::vector<IntroShot> shots;
 };
 
-// The port's config/districts.txt: the district each track's intro
-// caption names, by the track's name in lower case. '#' starts a comment;
-// lines are "<track> = <district>". Throws core::ParseError on other lines.
-std::map<std::string, std::string> parseDistricts(const std::string& text);
+// A config file of "<track>" = "<value>" (config/districts.toml: the
+// district each track's intro caption names; config/scattered-effects.toml),
+// by the track's name in lower case. Throws core::ParseError, naming
+// `source`, on a value that is not text.
+std::map<std::string, std::string> parseByTrack(const std::string& text, const std::string& source);
 
 // Throws core::ParseError on a malformed file.
 IntroCamera parseIntroCamera(const std::vector<uint8_t>& data, const std::string& name);

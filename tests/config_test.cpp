@@ -1,0 +1,90 @@
+// Tests for the port's own config files (core/config_file.h): the files in
+// config/ parse with their readers, and errors name the file and the line.
+
+#include "assets/frontend/high_scores.h"
+#include "assets/track/intro_camera.h"
+#include "core/byte_reader.h"
+#include "core/config_file.h"
+#include "game/race/weather.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <sstream>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void check(bool ok, const char* what) {
+    std::printf("%s: %s\n", ok ? "ok  " : "FAIL", what);
+    if (!ok) ++failures;
+}
+
+std::string readConfig(const std::string& name) {
+    std::ifstream in(std::string(ENGSTROM_CONFIG_DIR) + "/" + name);
+    std::stringstream text;
+    text << in.rdbuf();
+    return text.str();
+}
+
+// Runs `parse`, printing the error of a file that does not parse.
+template <typename Parse>
+bool parses(Parse parse) {
+    try {
+        parse();
+        return true;
+    } catch (const core::ParseError& e) {
+        std::printf("  %s\n", e.what());
+        return false;
+    }
+}
+
+} // namespace
+
+int main() {
+    // Errors: the file and the line.
+    std::string error;
+    try {
+        core::parseConfig("a = 1\nb = \n", "test.toml");
+    } catch (const core::ParseError& e) {
+        error = e.what();
+    }
+    check(error.rfind("test.toml line 2: ", 0) == 0, "a syntax error names the file and its line");
+    const toml::table values = core::parseConfig("list = [1, \"b\", true, 0.5]\none = \"x\"\n", "t");
+    check(core::configList(*values.get("list")) == std::vector<std::string>{"1", "b", "true", "0.5"},
+          "an array's values as text");
+    check(core::configList(*values.get("one")) == std::vector<std::string>{"x"}, "a single value is a list of one");
+
+    // The port's files.
+    check(parses([] {
+              const auto routes = assets::parseRouteList(readConfig("record-routes.toml"));
+              if (routes.size() != 109 || routes[1] != "Angel_North_R1" || routes[108] != "Speedway_P2P_rev")
+                  throw core::ParseError("record-routes.toml: not the 108 routes");
+          }),
+          "config/record-routes.toml: 108 routes by slot");
+    check(parses([] {
+              const auto districts = assets::parseByTrack(readConfig("districts.toml"), "districts.toml");
+              if (districts.size() != 9 || districts.at("engstrom district") != "San Ricardo")
+                  throw core::ParseError("districts.toml: not the 9 tracks");
+          }),
+          "config/districts.toml: 9 tracks");
+    check(parses([] {
+              const auto effects = assets::parseByTrack(readConfig("scattered-effects.toml"), "scattered-effects.toml");
+              if (effects.size() != 9 || effects.at("campbell hills") != "Leaves")
+                  throw core::ParseError("scattered-effects.toml: not the 9 tracks");
+          }),
+          "config/scattered-effects.toml: 9 tracks");
+    check(parses([] {
+              const auto presets = game::parseWeatherPresets(readConfig("weather.toml"));
+              const auto& wet = presets.at("wet");
+              if (presets.size() != 2 || !wet.wet || wet.cameraEffects.size() != 3 || wet.ambient != "rain" ||
+                  presets.at("clear").wet)
+                  throw core::ParseError("weather.toml: not Clear and Wet");
+          }),
+          "config/weather.toml: Clear and Wet");
+
+    std::printf("%s (%d failure(s))\n", failures ? "FAILED" : "passed", failures);
+    return failures ? EXIT_FAILURE : EXIT_SUCCESS;
+}

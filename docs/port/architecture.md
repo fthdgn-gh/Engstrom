@@ -192,7 +192,7 @@ Its parts:
 ## Build
 
 - C++17, CMake ≥ 3.24, Ninja.
-- SDL3 fetched by CMake (`FetchContent`) when not installed on the system.
+- SDL3, zlib and toml++ fetched by CMake (`FetchContent`) when not installed on the system.
 - Options: `ENGSTROM_GFX=sdl_gpu|gles2`, `ENGSTROM_PLATFORM=sdl3|vita`.
 - No game data or original code in the repository; the viewer takes the path
   to the user's Juiced install as an argument.

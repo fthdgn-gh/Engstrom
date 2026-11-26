@@ -75,8 +75,8 @@ Engstrom is free software: you can redistribute it and/or modify it under
 the terms of the GNU General Public License, version 3 or (at your option)
 any later version. See [LICENSE](LICENSE).
 
-Third-party code it builds with: SDL3 (zlib licence), zlib (zlib licence)
-and, for movies, FFmpeg (LGPL 2.1 or later; built from its sources by
+Third-party code it builds with: SDL3 (zlib licence), zlib (zlib licence),
+toml++ (MIT) and, for movies, FFmpeg (LGPL 2.1 or later; built from its sources by
 `tools/build_ffmpeg.sh` with none of its GPL parts, and linked statically:
 its source is at https://ffmpeg.org, version and download pinned in that
 script).

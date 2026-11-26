@@ -38,12 +38,12 @@ int main() {
     const fs::path install = root / "install", port = root / "port", mods = port / "mods";
     write(install / "Audio" / "3d" / "3d.cfg", "base");
     write(install / "audio" / "dry" / "dry.cfg", "base dry");
-    write(port / "config" / "districts.txt", "port");
+    write(port / "config" / "districts.toml", "port");
     write(mods / "alpha" / "mod.toml", "id = \"alpha\"\nname = \"Alpha\"\nversion = \"1.0\"\n");
     write(mods / "alpha" / "audio" / "3d" / "3d.cfg", "alpha");
-    write(mods / "beta" / "mod.toml", "id = \"beta\"\n[extra]\nrequires = [\"alpha\"]\n");
+    write(mods / "beta" / "mod.toml", "id = \"beta\"\nrequires = [\"alpha\"]\n[extra]\nkey = 1\n");
     write(mods / "beta" / "AUDIO" / "3D" / "3d.cfg", "beta");
-    write(mods / "beta" / "config" / "districts.txt", "beta config");
+    write(mods / "beta" / "config" / "districts.toml", "beta config");
     write(mods / "pack" / "gamma" / "mod.toml", "name = \"Gamma\"\n");
     write(mods / "broken" / "mod.toml", "this is not toml\n");
 
@@ -62,7 +62,7 @@ int main() {
     core::GameFiles files(install.string());
     check(text(files.readLoose("audio/3d/3d.cfg")) == "beta", "loose: the last mod's copy");
     check(text(files.readLoose("audio/dry/dry.cfg")) == "base dry", "loose: the game's where no mod has one");
-    check(text(core::GameFiles::readConfig("districts.txt")) == "beta config", "config: a mod's first");
+    check(text(core::GameFiles::readConfig("districts.toml")) == "beta config", "config: a mod's first");
 
     // A load order: only what it lists, in its order.
     write(mods / "load-order.txt", "# first loaded first\nbeta\nalpha\npack/gamma\nmissing\n");
@@ -88,7 +88,7 @@ int main() {
     layers.mods.clear();
     core::setLayers(layers);
     check(text(files.readLoose("audio/3d/3d.cfg")) == "base" &&
-              text(core::GameFiles::readConfig("districts.txt")) == "port",
+              text(core::GameFiles::readConfig("districts.toml")) == "port",
           "no mods: the game's files and the port's config");
 
     // Requirements and conflicts.
@@ -98,6 +98,12 @@ int main() {
                   "id = \"x\"\nrequires = [\"a\", \"b\"]\nconflicts = [\"c\"]\ndescription = \"d\"\n", m) &&
                   m.requires.size() == 2 && m.requires[1] == "b" && m.conflicts.size() == 1 && m.description == "d",
               "manifest: lists and the description");
+        core::Mod spread;
+        check(core::parseModManifest("[mod]\nother = 1\n", spread) &&
+                  core::parseModManifest("requires = [\n  \"a\",\n  \"b\",\n]\n", spread) &&
+                  spread.requires.size() == 2,
+              "manifest: other keys ignored, a list over lines");
+        check(!core::parseModManifest("id = \"x\nname = \"y\"\n", spread), "manifest: not TOML");
         const fs::path dir = root / "deps";
         write(dir / "base" / "mod.toml", "id = \"base\"\n");
         write(dir / "addon" / "mod.toml", "id = \"addon\"\nrequires = [\"base\"]\n");

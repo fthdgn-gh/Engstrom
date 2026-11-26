@@ -1,8 +1,10 @@
-# Core: files, archives, the install and mod layers, text, maths, logging.
+# Core: files, archives, the install and mod layers, config files, text, maths,
+# logging.
 
 add_library(engstrom_core STATIC
     byte_reader.cpp
     compress.cpp
+    config_file.cpp
     dat_archive.cpp
     game_files.cpp
     layers.cpp
@@ -11,5 +13,7 @@ add_library(engstrom_core STATIC
     text.cpp
 )
 target_include_directories(engstrom_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
-target_link_libraries(engstrom_core PRIVATE ZLIB::ZLIB)
+target_link_libraries(engstrom_core PUBLIC tomlplusplus::tomlplusplus PRIVATE ZLIB::ZLIB)
+# toml++ compiled once (config_file.cpp), without its writers.
+target_compile_definitions(engstrom_core PUBLIC TOML_HEADER_ONLY=0 TOML_ENABLE_FORMATTERS=0)
 target_compile_options(engstrom_core PRIVATE ${ENGSTROM_WARNINGS})

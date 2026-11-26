@@ -286,13 +286,13 @@ void testFlow() {
     Flow f;
     f.add(
         "# the game\n"
-        "window disclaimer kind Timed time 3.0 next legals\n"
-        "menu instant goto arcade_championship\n"
-        "menu quit message quit_to_windows\n"
-        "message quit_to_windows choices yesno\n"
-        "opts_menu done goto_after_exit menu\n",
+        "[window.disclaimer]\nkind = \"Timed\"\ntime = 3.0\nnext = \"legals\"\nhide = [\"A\", \"B\"]\n"
+        "[window.menu]\nkind = \"Menu\"\non.instant = \"goto arcade_championship\"\n"
+        "on.quit = \"message quit_to_windows\"\n"
+        "[message.quit_to_windows]\nchoices = \"yesno\"\nlines = [1608, 86]\non.yes = \"quit\"\n"
+        "[window.opts_menu]\non.done = \"goto_after_exit menu\"\n",
         "base");
-    f.add("menu instant goto my_arcade   # a mod's\n", "mod");
+    f.add("[window.menu.on]\ninstant = \"goto my_arcade\"   # a mod's\n", "mod");
     const auto r = f.route("MENU", "Instant");
     check(r && r->kind == Flow::Route::Kind::Move && r->target == "my_arcade", "a later file replaces a route");
     const auto q = f.route("menu", "quit");
@@ -302,16 +302,31 @@ void testFlow() {
     const Flow::Entry* w = f.window("Disclaimer");
     check(w && w->get("kind") == "Timed" && near(w->number("time", 0), 3.0f) && w->get("next") == "legals",
           "a window's settings");
+    check(w && w->list("hide") == std::vector<std::string>{"A", "B"} && w->list("next").size() == 1 &&
+              w->list("nothing").empty(),
+          "a window's lists");
+    check(f.window("menu") && f.window("menu")->get("kind") == "Menu", "routes alone keep a window's settings");
+    const Flow::Entry* m = f.message("quit_to_windows");
+    check(m && m->list("lines") == std::vector<std::string>{"1608", "86"} && f.route("quit_to_windows", "yes") &&
+              f.route("quit_to_windows", "yes")->kind == Flow::Route::Kind::Quit,
+          "a message's lines and actions");
     check(!f.route("menu", "nothing"), "an unlisted action has no route");
-    f.add("message soon choices ok text \"Not # here yet\"  # a comment\n", "quotes");
+    f.add("[message.soon]\nchoices = \"ok\"\ntext = \"Not # here yet\"  # a comment\n", "quotes");
     check(f.message("soon") && f.message("soon")->get("text") == "Not # here yet", "a quoted value, # inside it");
     bool threw = false;
     try {
-        f.add("menu instant flyaway somewhere\n", "bad");
+        f.add("[window.menu]\non.instant = \"flyaway somewhere\"\n", "bad");
     } catch (const core::ParseError&) {
         threw = true;
     }
     check(threw, "an unknown move is an error");
+    threw = false;
+    try {
+        f.add("[window.menu]\non.instant = \"goto\"\n", "bad");
+    } catch (const core::ParseError&) {
+        threw = true;
+    }
+    check(threw, "a move without its target is an error");
 }
 
 void testWindowTransitions() {
@@ -389,18 +404,18 @@ void testWindowMenus() {
 
 void testConfigFlow() {
     // The port's own flow file parses, and the main menu's entries all lead somewhere.
-    std::ifstream in(std::string(ENGSTROM_CONFIG_DIR) + "/frontend.txt");
+    std::ifstream in(std::string(ENGSTROM_CONFIG_DIR) + "/frontend.toml");
     std::stringstream text;
     text << in.rdbuf();
     Flow f;
     bool ok = !text.str().empty();
     try {
-        f.add(text.str(), "config/frontend.txt");
+        f.add(text.str(), "config/frontend.toml");
     } catch (const core::ParseError& e) {
         std::printf("%s\n", e.what());
         ok = false;
     }
-    check(ok, "config/frontend.txt parses");
+    check(ok, "config/frontend.toml parses");
     bool all = true;
     for (const char* action : {"CMSHub", "instant", "custom", "multi", "online", "options", "extras", "quit", "back"}) {
         const auto r = f.route("menu", action);

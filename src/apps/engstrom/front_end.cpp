@@ -7,7 +7,6 @@
 #include "video/decoder.h"
 
 #include <cstdlib>
-#include <sstream>
 
 namespace engstrom {
 
@@ -66,14 +65,13 @@ void FrontEnd::opened(const std::string& name) {
             s.movieLength = movieLength(settings_.gameDir, w.screen().window());
         // A bar list that follows its text list (the main menu's BACKMENU).
         if (!e->get("follow").empty()) w.menus().follow(e->get("follow"), e->get("menu", "MENU"));
-        // A movie the window's code names (`movie <element>:<name>`), and the
+        // A movie the window's code names (`movie = "<element>:<name>"`), and the
         // elements its code hides.
         const std::string movie = e->get("movie");
         if (const size_t colon = movie.find(':'); colon != std::string::npos) {
             w.setMovie(movie.substr(0, colon), movie.substr(colon + 1));
         }
-        std::stringstream hidden(e->get("hide"));
-        for (std::string id; std::getline(hidden, id, ',');) w.screen().setVisible(id, false);
+        for (const std::string& id : e->list("hide")) w.screen().setVisible(id, false);
         // A window shown over it (the loading screen's spinner).
         if (!e->get("overlay").empty()) navigator_.request(frontend::Navigator::Move::Overlay, e->get("overlay"));
         // The arcade lists fill themselves from the races and the progress.
@@ -83,8 +81,7 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "arcadeloading") arcade_.openLoading(w);
         if (kind == "arcaderesults") arcade_.openResults(w);
         // The texts the window's code makes Multiline.
-        std::stringstream ids(e->get("multiline"));
-        for (std::string id; std::getline(ids, id, ',');) w.screen().setMultiline(id, true);
+        for (const std::string& id : e->list("multiline")) w.screen().setMultiline(id, true);
     }
     screens_[core::toLower(name)] = s;
     core::logInfo("front end: " + name + " (" + std::to_string(clock_) + " s)");
@@ -99,11 +96,10 @@ void FrontEnd::closed(const std::string& name) {
 }
 
 std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
-    // `lines`: english.txt lines, comma separated, one under another; or a
-    // `text` of the port's own.
+    // `lines`: english.txt lines, one under another; or a `text` of the
+    // port's own.
     std::string out = message.get("text");
-    std::stringstream lines(message.get("lines"));
-    for (std::string n; std::getline(lines, n, ',');) {
+    for (const std::string& n : message.list("lines")) {
         const int line = std::atoi(n.c_str());
         if (line < 0 || size_t(line) >= strings_.size()) continue;
         if (!out.empty()) out += "\n";

@@ -470,7 +470,7 @@ When a race has loaded, the game puts a patch at each point
 of the FAST racing line with chance 0.3: `Leaves` (150 pieces, `leaf1`,
 alpha-tested) in Angel North Central, Campbell Hills and Angel Westside,
 `Litter` (20, `street_rubbish`, 8 texture cells) elsewhere, by the track's
-district (port: `config/scattered-effects.txt`). `Bin_Litter` sits on
+district (port: `config/scattered-effects.toml`). `Bin_Litter` sits on
 knock-over bins in Southside Beach's `.dlh`, attached to a node, which
 leaves every piece dead: it draws nothing.
 
@@ -631,8 +631,8 @@ What the game ties to wet and dry, it keeps in code: the atmosphere file
 (`_dry`/`_wet`), the effect definitions set, the camera's effects
 (`rain1`, `rainsplash1`, `rainblob1` and the `rain` loop in
 the wet; `ground_rush_street` and `ground_rush_scrub` in the dry) and the
-wet surfaces. The port keeps these in `config/weather.txt`, one `[Name]`
-block a preset (Clear and Wet as the game's), so mods can change them or
+wet surfaces. The port keeps these in `config/weather.toml`, one `[Name]`
+table a preset (Clear and Wet as the game's), so mods can change them or
 add presets (`game::WeatherPreset`; the viewer's `--weather NAME`).
 
 ### Rain (wet races)

@@ -47,7 +47,7 @@ public:
     // a mod's copy first.
     std::optional<std::vector<uint8_t>> readLoose(const std::string& relativePath) const;
 
-    // One of the port's own files (config/<name>, such as districts.txt),
+    // One of the port's own files (config/<name>, such as districts.toml),
     // a mod's config/<name> first.
     static std::optional<std::vector<uint8_t>> readConfig(const std::string& name);
 

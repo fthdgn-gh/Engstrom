@@ -44,7 +44,7 @@ public:
     void setEffectsVolume(float volume) { effectsVolume_ = volume; }
     // The weather this frame (game::Weather): the rain's intensity and the
     // road's wetness, 0..1. Heard in wet races only.
-    // The weather preset's loop on the camera (config/weather.txt's
+    // The weather preset's loop on the camera (config/weather.toml's
     // `ambient`, "rain" in the wet; empty: none), its volume the rain's
     // intensity.
     void setAmbient(const std::string& sound) { ambient_ = sound; }

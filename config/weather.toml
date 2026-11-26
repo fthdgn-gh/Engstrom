@@ -3,25 +3,25 @@
 # it is kept here where mods can change it or add presets
 # (docs/port/modding.md, "More places to mod").
 #
-# [<name>] starts a preset; then "key = value" lines:
+# [<name>] starts a preset; its keys:
 #   atmosphere     the track's atmosphere file suffix: <track>_<time>_<this>.atm
 #   effects        the effect definitions set read after effectsdefs_com.txt:
 #                  effectsdefs_<this>.txt
 #   camera-effects effects that follow the camera, by name (effectsdefs)
 #   ambient        a looping sound on the camera, by name (3d.cfg sound set),
 #                  its volume the rain's intensity
-#   wet            yes: wet surfaces, the wet road sounds, puddles
+#   wet            true: wet surfaces, the wet road sounds, puddles
 # Docs: docs/formats/effects.md, "Weather presets".
 
 [Clear]
-atmosphere     = dry
-effects        = dry
-camera-effects = ground_rush_street ground_rush_scrub
-wet            = no
+atmosphere     = "dry"
+effects        = "dry"
+camera-effects = ["ground_rush_street", "ground_rush_scrub"]
+wet            = false
 
 [Wet]
-atmosphere     = wet
-effects        = wet
-camera-effects = rain1 rainsplash1 rainblob1
-ambient        = rain
-wet            = yes
+atmosphere     = "wet"
+effects        = "wet"
+camera-effects = ["rain1", "rainsplash1", "rainblob1"]
+ambient        = "rain"
+wet            = true

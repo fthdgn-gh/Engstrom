@@ -5,6 +5,7 @@
 #include "assets/frontend/arcade_races.h"
 #include "assets/frontend/crews.h"
 #include "assets/frontend/high_scores.h"
+#include "core/byte_reader.h"
 #include "game/audio/car_sounds.h"
 #include "game/audio/engine_sound.h"
 #include "game/camera/chase_camera.h"
@@ -507,12 +508,19 @@ int main() {
         check(records.size() == 2 && !records[0].set() && records[0].holder == "-" && records[1].set() &&
                   records[1].holder == "Player" && std::fabs(records[1].time - 46.26f) < 1e-4f,
               "lap records: holder and time per route, 300 for none");
-        // The route order (config/record-routes.txt): "<slot> <world>" lines.
+        // The route order (config/record-routes.toml): <slot> = "<world>".
         const std::vector<std::string> routes =
-            assets::parseRouteList("# a comment\n1   Area_R1\n\n3 Area_R3   # and another\n");
+            assets::parseRouteList("# a comment\n1 = \"Area_R1\"\n\n3 = \"Area_R3\"   # and another\n");
         check(routes.size() == 4 && routes[0].empty() && routes[1] == "Area_R1" && routes[2].empty() &&
                   routes[3] == "Area_R3",
               "lap records: the route order's config file");
+        bool threw = false;
+        try {
+            assets::parseRouteList("first = \"Area_R1\"\n");
+        } catch (const core::ParseError&) {
+            threw = true;
+        }
+        check(threw, "lap records: a slot that is not a number is an error");
     }
 
     // The garage's HUD colours: [DialColour] panel R G B, text R G B.

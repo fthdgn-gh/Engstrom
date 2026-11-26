@@ -28,13 +28,14 @@ RaceOpening::RaceOpening(const std::string& installDir, const std::string& track
         core::logWarning("no intro camera " + camName);
     }
     // The caption: english.txt line 1798 and the track's district
-    // (config/districts.txt next to the executable).
+    // (config/districts.toml next to the executable).
     if (auto text = files.read("english.txt")) {
         const std::vector<std::string> lines = assets::parseGameText(*text);
         if (lines.size() > 1798) welcome_ = lines[1798];
     }
-    if (const auto districtsFile = core::GameFiles::readConfig("districts.txt")) {
-        const auto districts = assets::parseDistricts(std::string(districtsFile->begin(), districtsFile->end()));
+    if (const auto districtsFile = core::GameFiles::readConfig("districts.toml")) {
+        const auto districts =
+            assets::parseByTrack(std::string(districtsFile->begin(), districtsFile->end()), "districts.toml");
         const auto it = districts.find(core::toLower(track));
         if (it != districts.end()) district_ = it->second;
     }

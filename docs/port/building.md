@@ -1,6 +1,6 @@
 # Building
 
-The port builds with CMake and Ninja. zlib and SDL3 are downloaded and built
+The port builds with CMake and Ninja. zlib, SDL3 and toml++ are downloaded and built
 by CMake when they are not installed, so a compiler, CMake and Ninja are all
 you need.
 
@@ -76,7 +76,7 @@ build/src/apps/viewer/viewer track "Downtown Angel City" --route 0
 build/src/apps/viewer/viewer track "Campbell Hills" --pitch 20 --zoom 0.25 --screenshot ch.png
 # A car on the track's pole position, reflecting the track:
 build/src/apps/viewer/viewer track "Downtown Angel City" --car 350z --time eve
-# Time of day and weather: --time morn|noon|eve|night, --weather Clear|Wet (config/weather.txt)
+# Time of day and weather: --time morn|noon|eve|night, --weather Clear|Wet (config/weather.toml)
 build/src/apps/viewer/viewer track "Downtown Angel City" --time eve --weather Wet
 # A UI window of ui.dat over a car, or over a track with --track:
 build/src/apps/viewer/viewer ui hud_race --track "Campbell Hills"

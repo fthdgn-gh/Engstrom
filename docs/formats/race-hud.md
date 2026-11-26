@@ -175,7 +175,7 @@ R1–R4, their reverses, cruise, sprint, point-to-point and its reverse).
 The table is compiled into the executable and its order is in no data
 file (a track's `.tdf` lists cruise and sprint after point-to-point; the
 areas' order appears nowhere else), so the port keeps it as a config file,
-`config/record-routes.txt` (slot and world per line; the build copies
+`config/record-routes.toml` (`<slot> = "<world>"`; the build copies
 `config/` next to the executables). After each lap the best lap is checked against it
 (after the world record's check): beaten, "NEW LAP RECORD" (english.txt 32)
 and the record becomes that lap.

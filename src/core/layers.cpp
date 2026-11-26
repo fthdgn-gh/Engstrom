@@ -1,5 +1,7 @@
 #include "core/layers.h"
 
+#include "core/byte_reader.h"
+#include "core/config_file.h"
 #include "core/text.h"
 
 #include <algorithm>
@@ -63,41 +65,30 @@ std::string findIgnoringCase(const std::string& base, const std::string& relativ
     return path.string();
 }
 
-bool parseModManifest(const std::string& text, Mod& mod) {
-    std::istringstream in(text);
-    for (std::string raw; std::getline(in, raw);) {
-        const std::string line = trim(raw.substr(0, raw.find('#')));
-        if (line.empty() || line.front() == '[') continue;
-        const size_t eq = line.find('=');
-        if (eq == std::string::npos) return false;
-        const std::string key = trim(line.substr(0, eq));
-        std::string value = trim(line.substr(eq + 1));
-        if (!value.empty() && value.front() == '[') {  // a list of strings on one line
-            if (value.back() != ']') return false;
-            std::vector<std::string> list;
-            std::istringstream items(value.substr(1, value.size() - 2));
-            for (std::string item; std::getline(items, item, ',');) {
-                item = trim(item);
-                if (item.size() >= 2 && item.front() == '"' && item.back() == '"')
-                    item = item.substr(1, item.size() - 2);
-                if (!item.empty()) list.push_back(item);
-            }
-            if (key == "requires")
-            mod.
-                requires
-            = list;
-            if (key == "conflicts") mod.conflicts = list;
-            continue;
-        }
-        if (value.size() >= 2 && value.front() == '"' && value.back() == '"') {
-            value = value.substr(1, value.size() - 2);
-        }
-        if (key == "id") mod.id = value;
-        if (key == "name") mod.name = value;
-        if (key == "version") mod.version = value;
-        if (key == "author") mod.author = value;
-        if (key == "description") mod.description = value;
+bool parseModManifest(const std::string& text, Mod& mod, std::string* error) {
+    toml::table manifest;
+    try {
+        manifest = parseConfig(text, "mod.toml");
+    } catch (const ParseError& e) {
+        if (error) *error = e.what();
+        return false;
     }
+    const auto copyText = [&](const char* key, std::string& out) {
+        if (const auto* value = manifest.get(key); value && !value->is_array() && !value->is_table())
+            out = configText(*value);
+    };
+    const auto list = [&](const char* key, std::vector<std::string>& out) {
+        if (const auto* value = manifest.get(key)) out = configList(*value);
+    };
+    copyText("id", mod.id);
+    copyText("name", mod.name);
+    copyText("version", mod.version);
+    copyText("author", mod.author);
+    copyText("description", mod.description);
+    // clang-format off
+    list("requires", mod.requires);
+    // clang-format on
+    list("conflicts", mod.conflicts);
     return true;
 }
 
@@ -159,8 +150,9 @@ std::vector<Mod> findMods(const std::string& modsDir, std::vector<std::string>* 
         mod.folder = fs::absolute(folder, ec).string();
         mod.id = folder.filename().string();
         const fs::path manifest = folder / "mod.toml";
-        if (fs::exists(manifest, ec) && !parseModManifest(readText(manifest), mod)) {
-            warn(manifest.string() + ": a line it cannot read; the mod is left out");
+        std::string error;
+        if (fs::exists(manifest, ec) && !parseModManifest(readText(manifest), mod, &error)) {
+            warn(folder.string() + ": " + error + "; the mod is left out");
             return;
         }
         if (mod.name.empty()) mod.name = mod.id;

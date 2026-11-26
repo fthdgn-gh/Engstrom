@@ -63,12 +63,36 @@ port's own saves are still to come.
 
 Kinds: cars, paints, tracks and routes, races, parts (and horns), crews,
 districts, HUD windows, music, game modes. The port's own `config/` tables
-(`districts.txt`, `record-routes.txt`) are the base layer of theirs.
+(`districts.toml`, `record-routes.toml`) are the base layer of theirs.
 
 **Ids, not positions.** The game stores a fitted part as its position in its
 file (`docs/formats/car-dynamics.md`, Upgrades), which a mod adding a part
 would shift. The port's own saves store ids. Saves written in the game's
 format keep positions, for the base game's parts only.
+
+## Config files
+
+The tables the game keeps in its executable rather than its data files
+(the districts, the lap records' route order, the weather presets, the
+front end's flow...) are the port's own files in `config/`, in
+[TOML](https://toml.io): comments, `key = value`, `[tables]`, typed values
+(strings, numbers, `true`/`false`, `[lists]`). They are read with toml++
+through `core/config_file.h`, whose errors name the file and the line.
+`mod.toml` is TOML too. The game's own files keep their formats: the port
+reads them as they are.
+
+| File | Holds |
+|---|---|
+| `districts.toml` | `"<track>" = "<district>"`: the intro caption's district |
+| `scattered-effects.toml` | `"<track>" = "<effect>"`: leaves or litter along the racing line |
+| `record-routes.toml` | `<slot> = "<world>"`: the lap records' route order |
+| `weather.toml` | `[<preset>]`: what each kind of weather brings |
+| `frontend.toml` | `[window.<name>]`, `[message.<name>]`, `on.<action>`: the front end's flow |
+
+A mod's `config/<name>` replaces the port's file of that name, whole. To
+come: reading the port's file and then each mod's, so a mod's file only
+changes the windows, presets or tracks it names (`frontend::Flow` already
+takes files in turn that way).
 
 ## Formats
 
@@ -180,7 +204,7 @@ times are never compared with stock ones.
   `Min/MaxRainOffTime`, the road wetting from `MinRoadWetness` to
   `MaxRoadWetness` over `RoadWetnessTime` (docs/formats/track.md). A
   weather mod adds presets beside Clear and Wet (drizzle, storm, fog,
-  overcast): a `[Name]` block in `config/weather.txt` naming its
+  overcast): a `[Name]` table in `config/weather.toml` naming its
   atmosphere file, its effect definitions set, the effects that follow the
   camera and its ambient sound (docs/formats/effects.md, "Weather
   presets"), listed where the game offers its weather choice.

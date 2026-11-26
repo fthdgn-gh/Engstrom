@@ -1,7 +1,7 @@
 #pragma once
 
 // What an arcade race sets up: its track and route, the time of day, the
-// weather preset (config/weather.txt) and the player's car
+// weather preset (config/weather.toml) and the player's car
 // (docs/formats/game-modes.md, "Arcade").
 
 #include "assets/frontend/arcade_races.h"
@@ -16,7 +16,7 @@ namespace play {
 std::string timeOfDay(const assets::ArcadeRace& race);
 
 // A weather preset by name (any case), else the game's Clear or Wet by `wet`
-// (config/weather.txt; without it the plain Clear / Wet).
+// (config/weather.toml; without it the plain Clear / Wet).
 game::WeatherPreset weatherPreset(const std::string& name, bool wet);
 
 // The session settings of arcade race `race` (number `number`): track,

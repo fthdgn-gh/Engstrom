@@ -1,11 +1,10 @@
 #include "game/race/weather.h"
 
-#include "core/byte_reader.h"
+#include "core/config_file.h"
 #include "core/text.h"
 
 #include <algorithm>
 #include <limits>
-#include <sstream>
 
 namespace game {
 
@@ -16,46 +15,36 @@ constexpr float kRainRate = 0.5f;  // intensity a second
 
 } // namespace
 
-std::map<std::string, WeatherPreset> parseWeatherPresets(const std::string& text) {
-    const auto trim = [](const std::string& s) {
-        const size_t a = s.find_first_not_of(" \t\r"), b = s.find_last_not_of(" \t\r");
-        return a == std::string::npos ? std::string() : s.substr(a, b - a + 1);
-    };
+std::map<std::string, WeatherPreset> parseWeatherPresets(const std::string& text, const std::string& source) {
     std::map<std::string, WeatherPreset> out;
-    WeatherPreset* current = nullptr;
-    std::istringstream in(text);
-    int number = 0;
-    for (std::string line; std::getline(in, line);) {
-        ++number;
-        line = trim(line.substr(0, line.find('#')));
-        if (line.empty()) continue;
-        const std::string where = "weather.txt line " + std::to_string(number);
-        if (line.front() == '[' && line.back() == ']') {
-            const std::string name = trim(line.substr(1, line.size() - 2));
-            if (name.empty()) throw core::ParseError(where + ": empty preset name");
-            current = &out[core::toLower(name)];
-            *current = WeatherPreset{};
-            current->name = name;
-            continue;
+    for (const auto& [name, node] : core::parseConfig(text, source)) {
+        const auto* table = node.as_table();
+        if (!table) core::configError(node, source, "expected a [preset]");
+        WeatherPreset p;
+        p.name = std::string(name.str());
+        for (const auto& [key, setting] : *table) {
+            const toml::node& value = setting;
+            const std::string k = core::toLower(std::string(key.str()));
+            const auto text = [&] {
+                if (!value.is_string()) core::configError(value, source, k + ": expected a \"name\"");
+                return core::configText(value);
+            };
+            if (k == "atmosphere") {
+                p.atmosphere = text();
+            } else if (k == "effects") {
+                p.effects = text();
+            } else if (k == "camera-effects") {
+                p.cameraEffects = core::configList(value);
+            } else if (k == "ambient") {
+                p.ambient = text();
+            } else if (k == "wet") {
+                if (!value.is_boolean()) core::configError(value, source, "wet: expected true or false");
+                p.wet = value.as_boolean()->get();
+            } else {
+                core::configError(value, source, "unknown key " + k);
+            }
         }
-        const size_t eq = line.find('=');
-        if (eq == std::string::npos || !current) throw core::ParseError(where + ": expected [name] or key = value");
-        const std::string key = core::toLower(trim(line.substr(0, eq)));
-        const std::string value = trim(line.substr(eq + 1));
-        if (key == "atmosphere")
-            current->atmosphere = value;
-        else if (key == "effects")
-            current->effects = value;
-        else if (key == "camera-effects") {
-            std::istringstream words(value);
-            current->cameraEffects.clear();
-            for (std::string w; words >> w;) current->cameraEffects.push_back(w);
-        } else if (key == "ambient")
-            current->ambient = value;
-        else if (key == "wet")
-            current->wet = core::toLower(value) == "yes";
-        else
-            throw core::ParseError(where + ": unknown key " + key);
+        out[core::toLower(p.name)] = p;
     }
     return out;
 }

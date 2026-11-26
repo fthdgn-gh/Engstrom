@@ -3,15 +3,15 @@
 # game picks it in code by the track's district (Leaves in Angel North
 # Central, Campbell Hills and Angel Westside, Litter everywhere else), so it
 # is kept here, where mods can change it: the track's name as the game
-# spells it (matched in any case), '=', an effect of effectsdefs (or none).
+# spells it (matched in any case) = an effect of effectsdefs (or "none").
 # See docs/formats/effects.md, "Leaves and litter".
 
-Angel North Central = Leaves
-Campbell Hills      = Leaves
-Angel Westside      = Leaves
-Downtown Angel City = Litter
-East Angel Island   = Litter
-Engstrom District   = Litter
-Southside beach     = Litter
-West Anderson       = Litter
-Angel SuperSpeedway = Litter
+"Angel North Central" = "Leaves"
+"Campbell Hills"      = "Leaves"
+"Angel Westside"      = "Leaves"
+"Downtown Angel City" = "Litter"
+"East Angel Island"   = "Litter"
+"Engstrom District"   = "Litter"
+"Southside beach"     = "Litter"
+"West Anderson"       = "Litter"
+"Angel SuperSpeedway" = "Litter"

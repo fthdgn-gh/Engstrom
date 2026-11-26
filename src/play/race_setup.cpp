@@ -17,17 +17,17 @@ game::WeatherPreset weatherPreset(const std::string& name, bool wet) {
     preset.name = wet ? "Wet" : "Clear";
     preset.atmosphere = preset.effects = wet ? "wet" : "dry";
     preset.wet = wet;
-    if (const auto text = core::GameFiles::readConfig("weather.txt")) {
+    if (const auto text = core::GameFiles::readConfig("weather.toml")) {
         const auto presets = game::parseWeatherPresets(std::string(text->begin(), text->end()));
         const std::string wanted = core::toLower(name.empty() ? preset.name : name);
         const auto it = presets.find(wanted);
         if (it != presets.end()) {
             preset = it->second;
         } else {
-            core::logWarning("no weather preset " + wanted + " in weather.txt");
+            core::logWarning("no weather preset " + wanted + " in weather.toml");
         }
     } else {
-        core::logWarning("no config/weather.txt: the game's Clear and Wet without their camera effects");
+        core::logWarning("no config/weather.toml: the game's Clear and Wet without their camera effects");
     }
     core::logInfo("weather: " + preset.name);
     return preset;

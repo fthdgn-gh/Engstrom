@@ -40,9 +40,9 @@ const Layers& layers();
 // folder missing, a malformed manifest) go to `warnings`.
 std::vector<Mod> findMods(const std::string& modsDir, std::vector<std::string>* warnings = nullptr);
 
-// A mod.toml's keys (`key = "value"` lines; sections and other keys ignored).
-// False when the text has a line it cannot read.
-bool parseModManifest(const std::string& text, Mod& mod);
+// A mod.toml's keys (TOML, core/config_file.h; other keys ignored). False
+// when the text is not TOML, with the line and the reason in `error`.
+bool parseModManifest(const std::string& text, Mod& mod, std::string* error = nullptr);
 
 // `relativePath` under `base`, each part matched ignoring case (the game
 // names its files inconsistently). The full path, or empty.

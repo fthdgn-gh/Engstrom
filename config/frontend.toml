@@ -1,0 +1,130 @@
+# The front end's flow: which window each menu action leads to, each window's
+# screen kind and settings, and the message boxes. Format: src/frontend/flow.h;
+# what the game does: docs/formats/front-end.md.
+#
+#   [window.<name>]    kind = "<Kind>", then its settings (overlay: a window
+#                      shown over it; multiline / hide: the texts the window's
+#                      code makes Multiline / hides; movie = "<element>:<name>":
+#                      the movie its code plays in that element)
+#   [message.<name>]   its settings
+#   on.<action> = "<move> [<target>]"   what an action does in that window or
+#                      message box
+#
+# Moves: goto (switch to), goto_after_exit, open (on top), close, replace,
+# overlay, message (show the named box), quit.
+
+# --- The boot -----------------------------------------------------------------
+# The warning cannot be skipped: 3 s on screen (the game's 5 s timer runs while
+# it is still loading). The legal text 9 s, no skip; the game hides its
+# Dolby, Logitech, ESRB and Acclaim items.
+[window.disclaimer]
+kind      = "Timed"
+time      = 3.0
+next      = "legals"
+multiline = ["BOX01", "BOX02", "BOX03"]
+
+[window.legals]
+kind      = "Timed"
+time      = 9.0
+next      = "splash"
+hide      = ["DOLBY", "DOLBYLOGO", "LOGITECH", "ESRB", "ACCLAIMLOGO", "JUICEDACCLAIM"]
+multiline = ["OWNERS", "NOKIA", "BINK", "DEVELOPED", "JUICEDTHQ", "ONLINE", "DOLBY", "LOGITECH"]
+
+# The logo movies and the intro end at their end or on a key: THQ's 0.4 s after
+# a key, Juice Games' at once while a key is held (so the key that skipped THQ
+# skips it too), the intro only on a fresh press. The menu music starts as the
+# intro closes. The intro's window names no movie: the game's code plays
+# JuicedCGI_PC in it.
+[window.splash]
+kind       = "Movie"
+next       = "juicesplash"
+skip       = "key"
+skip_delay = 0.4
+
+[window.juicesplash]
+kind = "Movie"
+next = "skippable"
+skip = "key"
+
+[window.skippable]
+kind  = "Movie"
+next  = "start"
+skip  = "fresh"
+music = "after"
+movie = "SPLASH:JuicedCGI_PC"
+
+# PRESS ENTER: any key; CLICK.
+[window.start]
+kind = "PressStart"
+next = "driver"
+idle = 100
+
+# The profile manager is not ported yet (its decode is open): straight on.
+[window.driver]
+kind = "Pass"
+next = "menu"
+
+# --- The main menu ---------------------------------------------------------------
+# The orange bars (BACKMENU) follow the list (MENU) without easing: the bar jumps.
+[window.menu]
+kind   = "Menu"
+menu   = "MENU"
+follow = "BACKMENU"
+on.CMSHub  = "message not_yet"
+on.instant = "goto arcade_championship"
+on.custom  = "message not_yet"
+on.multi   = "message not_yet"
+on.online  = "message not_yet"
+on.options = "message not_yet"
+on.extras  = "message not_yet"
+on.quit    = "message quit_to_windows"
+on.back    = "message lose_progress"
+
+# "Quit to Windows" (english.txt 1608) and "ARE YOU SURE?" (86).
+[message.quit_to_windows]
+choices = "yesno"
+lines   = [1608, 86]
+on.yes  = "quit"
+
+# Back on the main menu: a warning about losing unsaved progress; YES returns
+# to the title screen. The line is chosen by its wording (which line the game
+# shows is not traced): 1528.
+[message.lose_progress]
+choices = "yesno"
+lines   = [1528]
+on.yes  = "goto start"
+
+# --- Arcade ------------------------------------------------------------------------
+# The series list and the race list of the chosen series
+# (docs/formats/game-modes.md, "Series and progress").
+[window.arcade_championship]
+kind      = "ArcadeSeries"
+on.select = "goto arcade_race"
+on.back   = "goto menu"
+
+# FADEBOX covers the turntable car until the game's code fades it away (not
+# decoded with the turntable yet): hidden so the car's name shows.
+[window.arcade_race]
+kind      = "ArcadeRaces"
+hide      = ["FADEBOX"]
+on.select = "goto arcade_loading"
+on.back   = "goto arcade_championship"
+
+# The loading screen (tip, series art); the app runs the race once it is up.
+# Back from the race: the race list, or the arcade results when the race
+# brought news (a series complete goes on to the series list).
+[window.arcade_loading]
+kind    = "ArcadeLoading"
+overlay = "arcade_loader_anim"
+on.done = "goto arcade_race"
+on.news = "goto arcade_results"
+
+[window.arcade_results]
+kind        = "ArcadeResults"
+on.ok       = "goto arcade_race"
+on.complete = "goto arcade_championship"
+
+# What the port does not have yet.
+[message.not_yet]
+choices = "ok"
+text    = "Not in Engstrom yet"

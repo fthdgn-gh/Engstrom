@@ -35,7 +35,7 @@ struct Options {
     std::string track;               // track: its name; drive: the second argument; ui: --track
     int route = 0;                   // --route n
     std::string timeOfDay = "noon";  // --time morn|noon|eve|night
-    std::string weather;             // --weather: a preset of config/weather.txt (default: the race's, else Clear)
+    std::string weather;             // --weather: a preset of config/weather.toml (default: the race's, else Clear)
     int paint = -1;                  // --paint n: a palette entry of cardefs.txt (-1: the car's own colour)
     int arcade = 0;                  // race: arcaderaces.txt's race number (replay: the replay's)
     std::string replay;              // replay: the .jrp file

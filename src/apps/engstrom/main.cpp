@@ -103,9 +103,9 @@ int run(int argc, char** argv) {
     core::setLayers(std::move(layers));
 
     frontend::Flow flow;
-    const auto flowFile = core::GameFiles::readConfig("frontend.txt");
-    if (!flowFile) throw std::runtime_error("no config/frontend.txt next to the executable");
-    flow.add(std::string(flowFile->begin(), flowFile->end()), "config/frontend.txt");
+    const auto flowFile = core::GameFiles::readConfig("frontend.toml");
+    if (!flowFile) throw std::runtime_error("no config/frontend.toml next to the executable");
+    flow.add(std::string(flowFile->begin(), flowFile->end()), "config/frontend.toml");
 
     auto window = platform::createWindow("Engstrom", args.width, args.height);
     auto device = gfx::createDevice(*window);

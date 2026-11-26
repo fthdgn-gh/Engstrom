@@ -1,32 +1,16 @@
 #include "assets/track/intro_camera.h"
 
 #include "core/byte_reader.h"
+#include "core/config_file.h"
 #include "core/text.h"
-
-#include <sstream>
 
 namespace assets {
 
-std::map<std::string, std::string> parseDistricts(const std::string& text) {
+std::map<std::string, std::string> parseByTrack(const std::string& text, const std::string& source) {
     std::map<std::string, std::string> out;
-    std::istringstream in(text);
-    std::string line;
-    int number = 0;
-    const auto trim = [](std::string s) {
-        const size_t a = s.find_first_not_of(" \t\r"), b = s.find_last_not_of(" \t\r");
-        return a == std::string::npos ? std::string() : s.substr(a, b - a + 1);
-    };
-    while (std::getline(in, line)) {
-        ++number;
-        line = trim(line.substr(0, line.find('#')));
-        if (line.empty()) continue;
-        const size_t eq = line.find('=');
-        const std::string track = eq == std::string::npos ? "" : trim(line.substr(0, eq));
-        const std::string district = eq == std::string::npos ? "" : trim(line.substr(eq + 1));
-        if (track.empty() || district.empty()) {
-            throw core::ParseError("districts.txt line " + std::to_string(number) + ": expected <track> = <district>");
-        }
-        out[core::toLower(track)] = district;
+    for (const auto& [track, value] : core::parseConfig(text, source)) {
+        if (!value.is_string()) core::configError(value, source, "expected \"<track>\" = \"<value>\"");
+        out[core::toLower(std::string(track.str()))] = core::configText(value);
     }
     return out;
 }

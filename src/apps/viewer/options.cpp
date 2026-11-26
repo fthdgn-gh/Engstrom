@@ -94,7 +94,7 @@ const std::vector<OptionSpec>& specs() {
                                                                               : "unknown time of day: " + v;
          }},
         {"--weather", "NAME", 1, kTrack | kDrive | kRace | kUi,
-         "a preset of config/weather.txt (Clear, Wet...; default: the race's, else Clear)",
+         "a preset of config/weather.toml (Clear, Wet...; default: the race's, else Clear)",
          [](Options& o, const std::string& v) { return text(o.weather, v); }},
         {"--paint", "N", 1, kCar | kTrack | kDrive | kUi, "a paint of cardefs.txt (-1: the car's own)",
          [](Options& o, const std::string& v) { return toInt(v, o.paint); }},

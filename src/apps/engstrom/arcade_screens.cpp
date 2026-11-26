@@ -35,7 +35,7 @@ ArcadeScreens::ArcadeScreens(const std::string& installDir, const std::vector<st
             races_ = assets::parseArcadeRaces(std::string(text->begin(), text->end()), "arcaderaces.txt");
         }
         if (auto defs = files.read("cardefs.txt")) cars_ = assets::parseCarDefs(*defs);
-        if (auto list = core::GameFiles::readConfig("record-routes.txt")) {
+        if (auto list = core::GameFiles::readConfig("record-routes.toml")) {
             routes_ = assets::parseRouteList(std::string(list->begin(), list->end()));
         }
     } catch (const std::exception& e) {

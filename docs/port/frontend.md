@@ -33,7 +33,7 @@ src/play/            the race as the viewer runs it today (driver, screens, effe
                      moved out of apps/viewer so the game and the viewer share it
 src/apps/engstrom/   the game: a thin main that boots the front end
 src/apps/viewer/     stays a developer tool, using play/ and frontend/
-config/frontend.txt  the flow: which menu entry opens which screen
+config/frontend.toml  the flow: which menu entry opens which screen
 ```
 
 `frontend/` sits on `scene/`, `input/` and `audio/`; it does not know the
@@ -94,24 +94,26 @@ names its kind in the flow file, so a mod can add a window and reuse a kind.
 
 ## The flow as data
 
-`config/frontend.txt` (mods add or override entries) says what each
-window's menu actions do:
+`config/frontend.toml` (a mod's copy replaces it; TOML,
+[modding.md](modding.md#config-files)) gives each window its screen kind
+and settings (times, the next window) and says what its menu actions do:
 
-```
-# window      action      move        target
-menu          instant     goto        arcade_championship
-menu          custom      goto        instant_manu
-menu          options     goto        opts_bg
-menu          extras      goto        extras
-menu          quit        message     quit_to_windows
-menu          back        message     lose_progress      # YES: goto start, NO: stay
-```
+```toml
+[window.disclaimer]   # no skip; 3 s on screen (the game's 5 s timer runs during loading)
+kind = "Timed"
+time = 3.0
+next = "legals"
 
-plus each window's screen kind and settings (times, the next window):
+[window.menu]
+kind       = "Menu"
+on.instant = "goto arcade_championship"
+on.quit    = "message quit_to_windows"
+on.back    = "message lose_progress"     # YES: goto start, NO: stay
 
-```
-window disclaimer   kind Timed   time 3.0   next legals        # no skip; 3 s on screen (the game's 5 s timer runs during loading)
-window legals       kind Timed   time 9.0   next splash        # no skip (the user's check)
+[message.lose_progress]
+choices = "yesno"
+lines   = [1528]                         # english.txt lines
+on.yes  = "goto start"
 ```
 
 Entries the port cannot run yet (career, online, multiplay) point at a

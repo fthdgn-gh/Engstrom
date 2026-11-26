@@ -168,7 +168,7 @@ at x = 60, baseline = the view's bottom − 90 (pixels), and below it, 20 px
 lower, `'` + the district + `'`, in concielian12, white. It fades in from
 2 to 3 s into the intro and out from 9 to 10 s. The district comes from the
 track (by its district, in English in every
-language); the port keeps the pairs in `config/districts.txt`. The HUD is
+language); the port keeps the pairs in `config/districts.toml`. The HUD is
 hidden during the intro and shown from mode 10 on.
 
 ## Pre-start sweep (mode 10)

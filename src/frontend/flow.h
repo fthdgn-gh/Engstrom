@@ -1,21 +1,19 @@
 #pragma once
 
-// The flow between front-end windows, as data (config/frontend.txt, and the
+// The flow between front-end windows, as data (config/frontend.toml, and the
 // same file in mods): what each menu action does, each window's screen kind
 // and settings, and the message boxes. docs/port/frontend.md, "The flow as
-// data". Lines:
+// data". A TOML file (core/config_file.h):
 //
-//   # a comment
-//   window <name> kind <Kind> [<key> <value>]...
-//   message <name> [<key> <value>]...
-//   <window> <action> <move> [<target>]
-//
-// A value with spaces is written in double quotes.
+//   [window.<name>]    kind = "<Kind>", then its settings
+//   [message.<name>]   its settings
+//   on.<action> = "<move> [<target>]"   in either: what the action does there
 //
 // Moves: goto, goto_after_exit, open, close, replace, overlay, message
-// (the target names a message), quit. Later lines replace earlier ones with
-// the same window and action (or the same window or message name), so a
-// mod's file read after the game's changes what it names.
+// (the target names a message), quit. A later file added replaces the
+// settings of the window or message with its name (a table with only `on`
+// keeps them), and its actions replace those with their names. (The app
+// adds one file for now: a mod's frontend.toml replaces the port's.)
 
 #include "frontend/navigator.h"
 
@@ -36,13 +34,16 @@ public:
     };
     struct Entry {  // a window or a message: its settings
         std::string name;
-        std::map<std::string, std::string> settings;  // lower-case keys
+        std::map<std::string, std::string> settings;            // lower-case keys; single values
+        std::map<std::string, std::vector<std::string>> lists;  // lower-case keys; arrays
         std::string get(const std::string& key, const std::string& fallback = {}) const;
         float number(const std::string& key, float fallback) const;
+        // An array's values; a single value as a list of one; none when not set.
+        std::vector<std::string> list(const std::string& key) const;
     };
 
-    // Adds a file's lines. Throws core::ParseError naming `source` and the
-    // line on a malformed one.
+    // Adds a flow file. Throws core::ParseError naming `source` and the
+    // line of what is malformed.
     void add(const std::string& text, const std::string& source);
 
     // What `action` (any case) does in `window`; none when not listed.

@@ -19,6 +19,18 @@ if(NOT ZLIB_FOUND)
     target_include_directories(zlibstatic INTERFACE ${zlib_SOURCE_DIR} ${zlib_BINARY_DIR})
 endif()
 
+# toml++: reads the port's own config files (config/*.toml, docs/port/modding.md).
+# Compiled once in core/config_file.cpp rather than header-only in every user.
+find_package(tomlplusplus CONFIG QUIET)
+if(NOT tomlplusplus_FOUND)
+    FetchContent_Declare(tomlplusplus
+        GIT_REPOSITORY https://github.com/marzer/tomlplusplus.git
+        GIT_TAG v3.4.0
+        GIT_SHALLOW TRUE
+        EXCLUDE_FROM_ALL)
+    FetchContent_MakeAvailable(tomlplusplus)
+endif()
+
 # SDL3: windowing, input and the GPU API used by the sdl_gpu backend.
 if(ENGSTROM_PLATFORM STREQUAL "sdl3" OR ENGSTROM_GFX STREQUAL "sdl_gpu")
     find_package(SDL3 CONFIG QUIET)
