@@ -43,8 +43,17 @@ def canvas():
     return Image.new("RGBA", (SIZE * SS, SIZE * SS), (0, 0, 0, 0))
 
 
+# The drawing's share of the picture: the game's key pictures leave a clear
+# margin round the key, so the prompts' slots expect one.
+CONTENT = 0.72
+
+
 def done(img, path):
-    img.resize((SIZE, SIZE), Image.LANCZOS).save(path)
+    inner = round(SIZE * CONTENT)
+    out = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    small = img.resize((inner, inner), Image.LANCZOS)
+    out.paste(small, ((SIZE - inner) // 2, (SIZE - inner) // 2), small)
+    out.save(path)
 
 
 def centred_text(d, box, text, max_size):
