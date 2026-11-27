@@ -114,6 +114,13 @@ void CarModel::draw(gfx::Device& device) const {
     }
 }
 
+void CarModel::drawSilhouette(gfx::Device& device) const {
+    for (gfx::DrawCall call : casterCalls_) {
+        call.model = placement_ * call.model;
+        device.draw(call);
+    }
+}
+
 void CarModel::drawReflection(gfx::Device& device, const core::Mat4& mirror) const {
     for (size_t i = 0; i < drawCalls_.size(); ++i) {
         if (i < hidden_.size() && hidden_[i]) continue;
@@ -349,8 +356,10 @@ void CarModel::addMesh(const std::string& meshName, const core::Mat4& transform,
     }
 
     for (const assets::D8mGroup& g : mesh.groups) {
-        // Draw only the most detailed level: groups that start at distance 0.
-        if (g.hasLodRange && g.lodMinSq > 0.0f) continue;
+        // Draw only the most detailed level: groups that start at distance 0;
+        // the shadow casters only into the projected shadow's silhouette.
+        const bool caster = (g.flags & 2) != 0;
+        if (!caster && g.hasLodRange && g.lodMinSq > 0.0f) continue;
 
         std::vector<gfx::Vertex> vertices = convertVertices(g.elements, g.stride, g.vertexCount, g.vertices.data());
         std::vector<uint16_t> indices = assets::triangleList(mesh, g);
@@ -362,6 +371,18 @@ void CarModel::addMesh(const std::string& meshName, const core::Mat4& transform,
             }
             // A mirror turns the triangles inside out: restore the winding.
             for (size_t i = 0; i + 2 < indices.size(); i += 3) std::swap(indices[i + 1], indices[i + 2]);
+        }
+        if (caster) {
+            gfx::DrawCall call;  // <silhouette>: constant white, opaque
+            call.mesh = device_.createMesh(vertices, indices);
+            call.indexCount = uint32_t(indices.size());
+            call.shading = gfx::Shading::Unlit;
+            call.doubleSided = true;
+            call.fog = false;
+            call.model = transform;
+            meshes_.push_back(call.mesh);
+            casterCalls_.push_back(call);
+            continue;
         }
         for (const gfx::Vertex& v : vertices) {
             const core::Vec3 p = transform.transformPoint({v.position[0], v.position[1], v.position[2]});

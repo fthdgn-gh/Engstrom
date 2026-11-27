@@ -409,6 +409,18 @@ float4 shade(VertexOutput input)
         float3 lit = light(texel.rgb, n, float3(1, 1, 1));
         return float4(lerp(2.0 * environment * tint.rgb, lit, texel.a), texel.a);
     }
+    else if (options.z == 12.0)
+    {
+        // The projected car shadow (Material_BlurredShadow): the vertex
+        // colour; alpha its alpha x the mean blue of four taps half a texel
+        // of the 256-square silhouette apart.
+        const float o = 0.5 / 256.0;
+        float b = albedoTexture.Sample(albedoSampler, input.uv + float2(-o, -o)).b +
+                  albedoTexture.Sample(albedoSampler, input.uv + float2(-o, o)).b +
+                  albedoTexture.Sample(albedoSampler, input.uv + float2(o, o)).b +
+                  albedoTexture.Sample(albedoSampler, input.uv + float2(o, -o)).b;
+        return float4(input.colour.rgb, input.colour.a * b * 0.25);
+    }
     else if (options.z == 10.0)
     {
         // Crowds: 2 x texture x the ambient x the Ambient-Multiplier (tint.r), saturated.

@@ -39,6 +39,11 @@ public:
     // Draws it again as `mirror` (applied after its placement) reflects it,
     // e.g. a flip in a floor: the reflection under the turntable's car.
     void drawReflection(gfx::Device& device, const core::Mat4& mirror) const;
+    // Its shadow casters (the meshes' groups flagged for it: a low-detail
+    // hull and the spoilers), constant white, as placed: the projected
+    // shadow's silhouette (scene::ProjectedShadow).
+    void drawSilhouette(gfx::Device& device) const;
+    bool hasCasters() const { return !casterCalls_.empty(); }
     // Bounds as placed (see setPlacement).
     core::Vec3 boundsMin() const override { return placedMin_; }
     core::Vec3 boundsMax() const override { return placedMax_; }
@@ -154,6 +159,7 @@ private:
     float bodyColour_[3] = {1, 1, 1};
     bool hasBodyColour_ = false;
     std::vector<gfx::DrawCall> drawCalls_;
+    std::vector<gfx::DrawCall> casterCalls_;   // drawSilhouette's
     std::vector<gfx::MeshId> lightMeshes_[3];  // brake, reverse, headlights: their meshes ...
     std::vector<size_t> lightCalls_[3];        // ... and draw calls
     bool lightsOn_[3] = {false, false, false};

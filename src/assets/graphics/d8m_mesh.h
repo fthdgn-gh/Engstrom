@@ -47,6 +47,9 @@ struct D8mGroup {
     float lodMinSq = 0.0f;     // drawn from this squared distance ...
     float lodMaxSq = 0.0f;     // ... up to this one
     bool hasLodRange = false;  // false for layout B meshes
+    // Bit 0: not drawn in the normal pass; bit 1: drawn into the projected
+    // car shadow's silhouette (docs/formats/d8m-mesh.md).
+    uint32_t flags = 0;
     std::vector<VertexElement> elements;
     uint32_t stride = 0;
     uint32_t vertexCount = 0;

@@ -339,7 +339,11 @@ public:
         // An explicit horizontal angle: the aspect that gives it with fovY.
         const float lensAspect =
             params.fovX > 0.0f ? std::tan(params.fovX * 0.5f) / std::tan(params.fovY * 0.5f) : aspect;
-        viewProjection_ = core::Mat4::perspective(params.fovY, lensAspect, params.zNear, params.zFar) * params.view;
+        const core::Mat4 projection =
+            params.orthoHalfWidth > 0.0f
+                ? core::Mat4::orthographic(params.orthoHalfWidth, params.orthoHalfHeight, params.zNear, params.zFar)
+                : core::Mat4::perspective(params.fovY, lensAspect, params.zNear, params.zFar);
+        viewProjection_ = projection * params.view;
         // Tree sprites' axes, as the game sets them per view: the camera's level right axis and
         // the axis at right angles to it and the view (C_VSC_SPRITE_X, _Y).
         {

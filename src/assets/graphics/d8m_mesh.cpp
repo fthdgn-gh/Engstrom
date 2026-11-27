@@ -108,7 +108,7 @@ D8mMesh readD8mLayoutA(core::ByteReader& r) {
         g.lodMinSq = r.f32();
         g.lodMaxSq = r.f32();
         g.hasLodRange = true;
-        r.skip(4);  // flags, always 0 so far
+        g.flags = r.u32();
         const uint32_t elementCount = r.u32();
         if (elementCount > 16) r.fail("implausible vertex declaration");
         g.elements = readVertexElements(r, elementCount);

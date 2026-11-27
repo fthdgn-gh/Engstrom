@@ -101,6 +101,7 @@ void CarVisuals::createGroundDecals(int seed) {
     for (int i = 0; i < driver_->session().carCount(); ++i) {
         const scene::CarModel* carModel = driver_->model(i);
         if (!carModel) {
+            projectedShadows_.push_back(nullptr);
             groundDecals_.push_back(nullptr);
             neonColours_.push_back({});
             headlightDecals_.push_back(nullptr);
@@ -110,6 +111,9 @@ void CarVisuals::createGroundDecals(int seed) {
         const bool hasNeon = look ? look->neon : i != driver_->session().playerIndex() && !palette.empty();
         gfx::DrawCall carNeon = neon;
         if (!hasNeon) carNeon.texture = 0;
+        projectedShadows_.push_back(carModel->hasCasters() && !shared_.track.night()
+                                        ? std::make_unique<scene::ProjectedShadow>(shared_.device)
+                                        : nullptr);
         const core::Vec3 lo = carModel->modelBoundsMin(), hi = carModel->modelBoundsMax();
         groundDecals_.push_back(std::make_unique<scene::GroundDecal>(
             shared_.device, scene::GroundDecal::shadowFootprint(lo, hi), shadow, carNeon));
@@ -154,6 +158,23 @@ scene::GroundDecal::GroundQuery CarVisuals::groundQuery() const {
     };
 }
 
+void CarVisuals::renderShadows(const core::Vec3& eye, bool widescreen) {
+    // The sun's way (LightDirection1); the car's light level taken as 1, as
+    // the decal's (docs/formats/effects.md, "Car shadow and neon").
+    const gfx::Atmosphere* atmosphere = shared_.track.atmosphere();
+    const scene::GroundDecal::GroundQuery query = groundQuery();
+    for (size_t i = 0; driver_ && i < projectedShadows_.size(); ++i) {
+        scene::ProjectedShadow* shadow = projectedShadows_[i].get();
+        const scene::CarModel* model = driver_->model(int(i));
+        if (!shadow || !model) continue;
+        if (shadows_ && atmosphere && shadow->inRange(*model, eye)) {
+            shadow->update(*model, atmosphere->lights[0].direction, 1.0f, widescreen, query);
+        } else {
+            shadow->clear();
+        }
+    }
+}
+
 void CarVisuals::drawGroundDecals(gfx::Device& device) {
     // Each frame: the shadow and neon, then the headlight beam (docs/formats/effects.md,
     // "Car shadow and neon").
@@ -162,6 +183,8 @@ void CarVisuals::drawGroundDecals(gfx::Device& device) {
         scene::GroundDecal* decal = groundDecals_[i].get();
         if (!decal) continue;
         const core::Mat4 placement = driver_->placement(int(i));
+        // The projected shadow first, as the game's list has it.
+        if (i < projectedShadows_.size() && projectedShadows_[i] && shadows_) projectedShadows_[i]->draw(device);
         decal->update(placement, query);
         if (decal->hasNeon()) {
             // Full colour at night; by day x (0.4 - 0.1 s), s the car's light

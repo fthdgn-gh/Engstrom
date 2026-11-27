@@ -15,6 +15,7 @@
 #include "play/race_driver.h"
 #include "scene/car/car_model.h"
 #include "scene/car/ground_decal.h"
+#include "scene/car/projected_shadow.h"
 #include "scene/effects/effect_material.h"
 #include "scene/effects/light_flares.h"
 #include "scene/effects/particle_effect.h"
@@ -51,7 +52,13 @@ public:
     // This frame (`seconds` long): skid marks, tyre smoke, sparks and flare
     // positions; `wetness` is the road's (game::Weather).
     void update(float seconds, float wetness);
-    // Skid marks, then each car's shadow, neon and headlight beam.
+    // Outside a frame, before it: the projected shadows' silhouettes for
+    // the cars near `eye` (with SHADOWS on). `widescreen`: the game's
+    // widescreen setting, which narrows them.
+    void renderShadows(const core::Vec3& eye, bool widescreen);
+    // The SHADOWS option: YES adds the projected shadows to the decals.
+    void setShadows(bool on) { shadows_ = on; }
+    // Skid marks, then each car's shadows, neon and headlight beam.
     void drawOnGround(gfx::Device& device, const core::Vec3& eye);
     // The tyre smoke and spray, the sparks, flakes and nitro flames.
     void drawParticles(gfx::Device& device, const scene::EffectFrame& frame);
@@ -75,6 +82,9 @@ private:
     core::Vec3 drawnShift(int i) const;
     void placeFlares();
     void drawGroundDecals(gfx::Device& device);
+    // By day only: the game's night (two shadows from lamps) is not ported.
+    std::vector<std::unique_ptr<scene::ProjectedShadow>> projectedShadows_;
+    bool shadows_ = true;
     scene::GroundDecal::GroundQuery groundQuery() const;
 
     Shared shared_;

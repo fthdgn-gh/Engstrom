@@ -136,6 +136,7 @@ int run(Options& opt, const char* argv0) {
         c.autoGears = !opt.manualGears;
         c.hardAi = opt.hardAi;
         c.trackDetail = opt.trackDetail;
+        c.shadows = !opt.noShadows;
         c.controls = opt.controls;
         c.recordAudio = opt.recordAudio;
         c.debugView = opt.debugView;

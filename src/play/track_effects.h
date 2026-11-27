@@ -55,6 +55,11 @@ public:
     // (drawn with the main view's camera).
     void drawStreaks(const View& view);
 
+    // Outside a frame, before it: the cars' projected shadows
+    // (CarVisuals::renderShadows), and the SHADOWS option that turns them on.
+    void renderShadows(const core::Vec3& eye, bool widescreen) { cars_->renderShadows(eye, widescreen); }
+    void setShadows(bool on) { cars_->setShadows(on); }
+
     // The leaves or litter on or off: the game draws none with TRACK DETAIL
     // below 0.1 (docs/formats/effects.md, "Leaves and litter").
     void setLeaves(bool on) { leaves_ = on; }

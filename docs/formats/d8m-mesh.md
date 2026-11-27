@@ -64,7 +64,7 @@ Bounds  bounds                    // whole mesh
 | 44 | Bounds | `bounds` | |
 | 4 | float | `lodMinSq` | Squared distance from which this group is drawn |
 | 4 | float | `lodMaxSq` | Squared distance up to which it is drawn (`FLT_MAX` = always) |
-| 4 | uint32 | `flags` | Always 0 so far |
+| 4 | uint32 | `flags` | In car meshes 0, 1 or 3: bit 0, not drawn in the normal pass (all such groups also start past 0 in `lodMinSq`); bit 1, a shadow caster drawn only into the projected shadow's silhouette (the chassis hull and spoilers; [effects.md](effects.md#car-shadow-and-neon)) |
 | 4 | uint32 | `elementCount` | Vertex declaration length, including the end marker |
 | 8 × n | `D3DVERTEXELEMENT9` | `elements` | Direct3D 9 vertex declaration: stream, offset (uint16), type, method, usage, usage index (bytes); ends with `{0xFF, 0, UNUSED}` |
 | 4 | uint32 | `stride` | Bytes per vertex |

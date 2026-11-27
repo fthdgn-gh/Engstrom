@@ -127,6 +127,11 @@ const std::vector<OptionSpec>& specs() {
          [](Options& o, const std::string& v) { return toFloat(v, o.brightness); }},
         {"--track-detail", "D", 2, kAll, "the game's TRACK DETAIL option, 0..1 (default 0.75): how far the track is drawn",
          [](Options& o, const std::string& v) { return toFloat(v, o.trackDetail); }},
+        {"--no-shadows", nullptr, 2, kAll, "the game's SHADOWS option off: the cars' decal shadows only",
+         [](Options& o, const std::string&) {
+             o.noShadows = true;
+             return std::string();
+         }},
         {"--no-motion-blur", nullptr, 2, kAll, "the game's MOBLUR option off: no trails at speed or with nitro",
          [](Options& o, const std::string&) {
              o.motionBlur = false;

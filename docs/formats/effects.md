@@ -464,6 +464,39 @@ plus 3 × the car's length: on a 350Z about 12.6 m wide and
 copy it never reads. In wet daytime races the headlights are on but no beam
 is laid. Port: `GroundDecal::headlightFootprint`.
 
+**Projected shadow** (SHADOWS = YES; the decal is drawn either way). Each
+car's meshes carry dedicated shadow casters: groups with bit 1 of their
+`.d8m` flags (a low-detail chassis hull, `<car>_chass`, and the spoilers),
+which the normal pass never draws. By day each frame (every car, the
+option only gates the drawing):
+
+- **Silhouette**: the casters, constant white and opaque, drawn into a
+  256 × 256 texture cleared to black, by an orthographic camera looking
+  along `LightDirection1` (not renormalised). Its axes are R = normalize(D ×
+  (1, 0, 0)) and U = R × D. It stands at C − D·(r + 5), with near 0.01 and
+  far 3r + 10, and has a half-extent of r (across × 1.333 with widescreen
+  on). C and r are the car's bounding sphere: the centre's offset from the
+  car is taken once and kept in world axes, so it does not turn with the
+  car.
+- **Receivers**: the track's collision triangles with normal.y > 0.5 whose
+  extent meets the x–z box round C ± rU ± rR, from −r to r + 300 along D
+  (no height limit). They are lifted 9 cm, at most 333 triangles.
+  Projected along D: u = 0.5 + (P − C)·U / 2r, v = 0.5 − (P − C)·R / 2r,
+  clipped to the unit square, at most 998 vertices. The widescreen
+  camera's 1.333 is not in u, so the shadow comes out narrower across.
+- **Draw** (`Material_BlurredShadow`, before the car's decal, within
+  ~100 m of the camera): black, alpha 0.25 × p × the mean blue of four
+  taps half a texel apart. Blend SRCALPHA/INVSRCALPHA, no depth writes, no
+  culling, no fog. p is the car's light level (taken as 1, as for the neon).
+  Whether the shader's tap offset really reaches it on PC is open: if not,
+  the four taps coincide.
+
+At night (`Night`) or with `WorldShadowAdditive` the game makes two such
+shadows per car, cast away from the two nearest of some scene objects in a
+grid (what they are is open), fading out 20 m from them. That grid is not
+decoded, so the port has no projected shadows at night. Port:
+`scene::ProjectedShadow`, `CarModel::drawSilhouette`.
+
 ### Leaves and litter (BASE_TYPE LEAVES)
 
 When a race has loaded, the game puts a patch at each point

@@ -3,6 +3,7 @@
 add_library(engstrom_scene STATIC
     car/car_model.cpp
     car/ground_decal.cpp
+    car/projected_shadow.cpp
     effects/effect_material.cpp
     effects/ground_rush_effect.cpp
     effects/leaves_effect.cpp

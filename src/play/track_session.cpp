@@ -210,7 +210,7 @@ void TrackSession::makeEffects() {
     effects_ = std::make_unique<TrackEffects>(device_, config_.gameDir, config_.track, *track_, config_.weather,
                                               collision_.get(), driver_.get(), std::move(cars),
                                               std::max(1, config_.raceNumber), config_.xboxEffects);
-    applyTrackDetail();
+    applySceneOptions();
     // The car's reflection again, now with the flares' reflections in it.
     if (car_) renderCarEnvironment(scene::kAllFaces);
 }
@@ -272,11 +272,12 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
     core::logInfo(play ? "results: REPLAY" : intro ? "pause: RESTART" : "results: RETRY");
 }
 
-void TrackSession::applyTrackDetail() {
+void TrackSession::applySceneOptions() {
     // TRACK DETAIL (docs/formats/track.md, "`.d8g`"): the distance pairs'
-    // scale, and no leaves below 0.1.
+    // scale, and no leaves below 0.1; SHADOWS: the projected shadows.
     track_->setDetailScale(0.66f + 1.5f * config_.trackDetail);
     if (effects_) effects_->setLeaves(config_.trackDetail >= 0.1f);
+    if (effects_) effects_->setShadows(config_.shadows);
 }
 
 void TrackSession::takeOptions() {
@@ -292,6 +293,7 @@ void TrackSession::takeOptions() {
     config_.autoGears = o.autoGears;
     config_.hardAi = o.aiDifficulty == 1;
     config_.trackDetail = o.trackDetail;
+    config_.shadows = o.shadows;
 }
 
 bool TrackSession::exposureOn() const {
@@ -303,7 +305,7 @@ void TrackSession::applyOptions() {
     takeOptions();
     const Config& c = config_;
     if (screen_) screen_->setOptions(c.screen.kph, c.screen.trackMap, c.screen.driverAids);
-    if (track_) applyTrackDetail();
+    if (track_) applySceneOptions();
     if (sound_) sound_->setVolume(c.sfxVolume);  // (still muted while paused)
     if (driver_) {
         driver_->setStickSensitivity(c.stickSensitivity);
@@ -604,6 +606,7 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
         // A wet track without a race (no ground to mirror about): no puddles.
         frame.water.wetness = !mirrored ? 0.0f : weather_ ? weather_->wetness() : 1.0f;
     }
+    if (effects_ && !frozen) effects_->renderShadows(eye, config_.widescreen);
     const bool sheltered = config_.weather.wet && zones_.inside(game::TrackZones::Kind::Tunnel, eye);
     // The motion blur (the chase camera's amounts): the scene then goes
     // to a texture, the window gets it blurred, the HUD over it.

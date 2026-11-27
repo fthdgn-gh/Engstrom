@@ -120,6 +120,10 @@ enum class Shading {
     // the reflected view x tint, the texture x the light, the texture's
     // alpha); alpha the texture's. The cars' mirrors and trim.
     Chrome,
+    // The projected car shadow (Material_BlurredShadow): the vertex colour,
+    // its alpha x the mean of the texture's blue at four taps half a texel
+    // of a 256 texture apart. docs/formats/effects.md, "Car shadow and neon".
+    BlurredShadow,
 };
 
 // Opaque handles. 0 is "none".
@@ -282,6 +286,9 @@ struct FrameParams {
     // The game sets both angles (game::CameraLens).
     float fovX = 0.0f;
     float zNear = 10.0f, zFar = 100000.0f;
+    // Above 0: an orthographic view instead, this many units each side of
+    // the view's axis across and up (the fields of view unused).
+    float orthoHalfWidth = 0.0f, orthoHalfHeight = 0.0f;
     float clearColour[4] = {0.2f, 0.22f, 0.25f, 1.0f};
     core::Vec3 lightDirection = {-0.4f, -1.0f, 0.3f};  // direction the light travels
     // With an atmosphere, lit surfaces use its lights and draw calls are fogged.

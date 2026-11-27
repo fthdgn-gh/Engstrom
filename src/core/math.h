@@ -76,6 +76,13 @@ struct Mat4 {
         return {{xScale, 0, 0, 0, 0, yScale, 0, 0, 0, 0, zRange, -zNear * zRange, 0, 0, 1, 0}};
     }
 
+    // Left-handed orthographic projection, depth 0..1 over near..far:
+    // `halfWidth` and `halfHeight` units each side of the axis.
+    static Mat4 orthographic(float halfWidth, float halfHeight, float zNear, float zFar) {
+        const float zScale = 1.0f / (zFar - zNear);
+        return {{1.0f / halfWidth, 0, 0, 0, 0, 1.0f / halfHeight, 0, 0, 0, 0, zScale, -zNear * zScale, 0, 0, 0, 1}};
+    }
+
     // Left-handed view matrix looking from `eye` at `target`.
     static Mat4 lookAt(Vec3 eye, Vec3 target, Vec3 up) {
         const Vec3 z = normalize(target - eye);
