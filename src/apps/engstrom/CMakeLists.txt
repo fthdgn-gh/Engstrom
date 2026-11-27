@@ -17,6 +17,8 @@ endif()
 target_link_libraries(engstrom PRIVATE engstrom_play engstrom_frontend engstrom_scene engstrom_game engstrom_input
                                        engstrom_platform engstrom_gfx engstrom_audio_output)
 target_compile_options(engstrom PRIVATE ${ENGSTROM_WARNINGS})
+# The target (windows-x64, ps5...): its first-run defaults, config/defaults/<target>.toml.
+target_compile_definitions(engstrom PRIVATE ENGSTROM_TARGET_NAME="${ENGSTROM_TARGET}")
 
 # On the PS5 the link makes the title (cmake/ps5/ps5.cmake).
 if(PS5)

@@ -31,7 +31,7 @@ std::string gameRegCf1() {
     return data ? std::string(data->begin(), data->end()) : std::string();
 }
 
-} // namespace
+}  // namespace
 
 int gameLanguageSetting() {
     return play::readGameRegistry().language;
@@ -48,6 +48,18 @@ game::Options loadOptions(const std::string& settingsFolder, bool* fresh) {
         }
     }
     game::Options options;
+    // The platform's own first-run choices (config/defaults/<target>.toml,
+    // the settings file's form: the PS5's graphics at their highest), then
+    // what the original game had.
+    for (const core::GameFiles::ConfigText& file :
+         core::GameFiles::readConfigLayers(std::string("defaults/") + ENGSTROM_TARGET_NAME + ".toml")) {
+        try {
+            options = game::parseOptions(file.text, file.source, options);
+            core::logInfo("options: the platform's defaults (" + file.source + ")");
+        } catch (const core::ParseError& e) {
+            core::logWarning(e.what());
+        }
+    }
     bool fromProfile = false;
     if (game::applyGameGraphics(gameRegCf1(), options)) core::logInfo("options: the graphics from the game's reg.cf1");
     // The display as the game's JuicedConfig.exe left it (Windows registry).
@@ -85,4 +97,4 @@ bool saveOptions(const std::string& settingsFolder, const game::Options& options
     return true;
 }
 
-} // namespace engstrom
+}  // namespace engstrom

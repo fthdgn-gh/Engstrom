@@ -56,9 +56,9 @@ struct Options {
     std::string voiceInput = "none", voiceOutput = "none";
 };
 
-// The options a settings file sets, over the defaults; keys it does not
-// know are skipped. Throws core::ParseError on a malformed file.
-Options parseOptions(const std::string& text, const std::string& source);
+// The options a settings file sets, over `base` (the defaults); keys it
+// does not know are skipped. Throws core::ParseError on a malformed file.
+Options parseOptions(const std::string& text, const std::string& source, const Options& base = {});
 // The settings file for `options` (TOML, sections by page).
 std::string writeOptions(const Options& options);
 
@@ -73,4 +73,4 @@ bool applyGameGraphics(const std::string& regCf1, Options& options);
 // when the data is too short to be one.
 bool applyGameSettings(const std::vector<uint8_t>& settingsDat, Options& options);
 
-} // namespace game
+}  // namespace game

@@ -1,0 +1,16 @@
+# The PS5's first-run options (over Engstrom's defaults; the settings file's
+# form, docs/port/frontend.md "Setup"). Only a fresh settings.toml takes them;
+# the player's own choices are kept after that. The console has the power
+# for the game's highest graphics, and only ever shows the full screen.
+
+[graphics]
+track-detail   = 1.0
+shadows        = true
+reflections    = 3      # HI
+motion-blur    = true
+light-flares   = true
+depth-of-field = true
+
+[display]
+fullscreen = true
+widescreen = true
