@@ -1,0 +1,83 @@
+# The game's languages (docs/formats/startup.md, "Languages"): where each
+# one's files are. `letter` picks controls_dx9_<letter>.txt, the
+# controller-prompt textures (ui_selecta_<letter>) and the speech banks
+# (audio/speech/race<letter>); `text` is the string table in scripts.dat;
+# `captions` the windows' caption folder in ui.dat with `extension`;
+# `windows` the value of the game's own language setting (JuicedConfig's
+# `language` in HKCU\Software\THQ\Juiced): 9 is English there, Windows'
+# primary language id; the others are taken to be theirs too (only
+# English's has been seen).
+# Patch 1.1 added Czech, Polish and Russian. A file a language lacks in an
+# install is taken from English.
+
+[[language]]
+id = "english"
+name = "English"
+windows = 9
+letter = "e"
+text = "english.txt"
+captions = "english"
+extension = "eng"
+
+[[language]]
+id = "french"
+name = "Français"
+windows = 12
+letter = "f"
+text = "french.txt"
+captions = "french"
+extension = "fre"
+
+[[language]]
+id = "german"
+name = "Deutsch"
+windows = 7
+letter = "g"
+text = "german.txt"
+captions = "german"
+extension = "ger"
+
+[[language]]
+id = "italian"
+name = "Italiano"
+windows = 16
+letter = "i"
+text = "italian.txt"
+captions = "italian"
+extension = "ita"
+
+[[language]]
+id = "spanish"
+name = "Español"
+windows = 10
+letter = "s"
+text = "spanish.txt"
+captions = "spanish"
+extension = "spa"
+
+[[language]]
+id = "czech"
+name = "Čeština"
+windows = 5
+letter = "c"
+text = "czech.txt"
+captions = "czech"
+extension = "czk"
+
+[[language]]
+id = "polish"
+name = "Polski"
+windows = 21
+letter = "p"
+text = "polish.txt"
+captions = "polish"
+extension = "pol"
+
+[[language]]
+id = "russian"
+name = "Русский"
+windows = 25
+letter = "r"
+text = "russian.txt"
+captions = "russian"
+extension = "rus"

@@ -1,5 +1,7 @@
 #include "scene/ui/ui_screen.h"
 
+#include "assets/frontend/languages.h"
+
 #include "assets/graphics/ddt_texture.h"
 #include "core/log.h"
 #include "core/text.h"
@@ -65,13 +67,18 @@ UiScreen::UiScreen(gfx::Device& device, const std::string& installDir, const std
     auto text = files_.read("windows\\" + lower + ".ui");
     if (!text) throw std::runtime_error("no window " + name + " in ui.dat");
     window_ = assets::parseUiWindow(std::string(text->begin(), text->end()), name);
-    static const std::map<std::string, std::string> extensions = {
-        {"english", "eng"}, {"french", "fre"}, {"german", "ger"}, {"italian", "ita"}, {"spanish", "spa"}};
-    const auto ext = extensions.find(core::toLower(language));
-    if (ext != extensions.end()) {
-        if (auto captions = files_.read("windows\\" + ext->first + "\\" + lower + "." + ext->second))
-            captions_ = assets::parseUiCaptions(*captions);
+    // The captions in the game's language (assets::language()), or a
+    // language named here; English's where the install has none.
+    assets::Language chosen = assets::language();
+    if (!language.empty()) {
+        for (const assets::Language& l : assets::loadLanguages()) {
+            if (l.id == core::toLower(language)) chosen = l;
+        }
     }
+    auto captions = files_.read("windows\\" + chosen.captions + "\\" + lower + "." + chosen.extension);
+    const assets::Language& english = assets::englishLanguage();
+    if (!captions) captions = files_.read("windows\\" + english.captions + "\\" + lower + "." + english.extension);
+    if (captions) captions_ = assets::parseUiCaptions(*captions);
     // A unit quad; each draw places it with its model matrix.
     std::vector<gfx::Vertex> v(4);
     const float corners[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
@@ -254,9 +261,11 @@ gfx::TextureId UiScreen::texture(const std::string& name) {
     if (it != textures_.end()) return it->second;
     gfx::TextureId id = 0;
     // The controller prompts (ui_selecta, ui_back...) exist only per language,
-    // ui_selecta_e.ddt for English: tried when the plain name is missing
-    // (GUESS: how the game picks the language's copy is not decoded).
+    // ui_selecta_e.ddt for English: tried when the plain name is missing, the
+    // language's letter first (GUESS: how the game picks the language's copy
+    // is not decoded).
     auto data = files_.read("textures\\" + lower + ".ddt");
+    if (!data) data = files_.read("textures\\" + lower + "_" + assets::language().letter + ".ddt");
     if (!data) data = files_.read("textures\\" + lower + "_e.ddt");
     if (data) {
         try {

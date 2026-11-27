@@ -1,6 +1,7 @@
 #include "play/race_opening.h"
 
 #include "assets/frontend/game_text.h"
+#include "assets/frontend/languages.h"
 #include "assets/track/intro_camera.h"
 #include "core/game_files.h"
 #include "core/log.h"
@@ -29,8 +30,7 @@ RaceOpening::RaceOpening(const std::string& installDir, const std::string& track
     }
     // The caption: english.txt line 1798 and the track's district
     // (config/districts.toml next to the executable).
-    if (auto text = files.read("english.txt")) {
-        const std::vector<std::string> lines = assets::parseGameText(*text);
+    if (const std::vector<std::string> lines = assets::readGameText(files); !lines.empty()) {
         if (lines.size() > 1798) welcome_ = lines[1798];
     }
     const auto districts = assets::readByTrack("districts.toml");

@@ -1,5 +1,6 @@
 #include "play/controls_screen.h"
 
+#include "assets/frontend/languages.h"
 #include "assets/frontend/ui_window.h"
 #include "core/config_file.h"
 #include "core/log.h"
@@ -51,7 +52,10 @@ ControlsScreen::ControlsScreen(core::GameFiles& files, std::string settingsFolde
       presets_(controlsPresets()) {
     // The rows and the page's own words (config/controls.toml).
     std::map<std::string, input::ActionLabel> labels;
-    if (auto text = files_.read("controls_dx9_e.txt")) labels = input::parseActionLabels({text->begin(), text->end()});
+    // The game's names for the controls, in the language (English's if it has none).
+    auto text = files_.read("controls_dx9_" + assets::language().letter + ".txt");
+    if (!text) text = files_.read("controls_dx9_e.txt");
+    if (text) labels = input::parseActionLabels({text->begin(), text->end()});
     if (auto data = core::GameFiles::readConfig("controls.toml")) {
         try {
             const toml::table config = core::parseConfig({data->begin(), data->end()}, "controls.toml");

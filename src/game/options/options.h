@@ -37,6 +37,9 @@ struct Options {
     bool speedDependentSteering = true;
     bool forceFeedback = true;
     float forceFeedbackStrength = 0.5f;
+    // The language (config/languages.toml's id); empty: as the game is set
+    // up (its own setting), else English.
+    std::string language;
     // CONTROLS: the preset driven with (the port's page: classic, modern,
     // custom...; play::controlsPresets).
     std::string controlsPreset = "classic";

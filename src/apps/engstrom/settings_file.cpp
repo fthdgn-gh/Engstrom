@@ -4,6 +4,10 @@
 #include "core/game_files.h"
 #include "core/log.h"
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -27,7 +31,17 @@ std::string gameRegCf1() {
 
 } // namespace
 
-game::Options loadOptions(const std::string& settingsFolder) {
+int gameLanguageSetting() {
+#ifdef _WIN32
+    DWORD value = 0, size = sizeof value;
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\THQ\\Juiced", L"language", RRF_RT_REG_DWORD, nullptr, &value,
+                     &size) == ERROR_SUCCESS)
+        return int(value);
+#endif
+    return -1;
+}
+
+game::Options loadOptions(const std::string& settingsFolder, bool* fresh) {
     const std::filesystem::path path = settingsPath(settingsFolder);
     if (const auto data = core::GameFiles::readFile(path.string())) {
         try {
@@ -38,6 +52,7 @@ game::Options loadOptions(const std::string& settingsFolder) {
         }
     }
     game::Options options;
+    if (fresh) *fresh = true;
     if (game::applyGameGraphics(gameRegCf1(), options)) core::logInfo("options: the graphics from the game's reg.cf1");
     saveOptions(settingsFolder, options);
     return options;

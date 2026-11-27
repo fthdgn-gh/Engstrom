@@ -10,7 +10,11 @@
 
 namespace engstrom {
 
-game::Options loadOptions(const std::string& settingsFolder);
+// `fresh`: set when there was no file (the defaults were made and written).
+game::Options loadOptions(const std::string& settingsFolder, bool* fresh = nullptr);
+// The original game's own language setting (JuicedConfig's `language`
+// value), -1 when there is none (or not on Windows).
+int gameLanguageSetting();
 // Writes them; false (logged) when the file cannot be written.
 bool saveOptions(const std::string& settingsFolder, const game::Options& options);
 

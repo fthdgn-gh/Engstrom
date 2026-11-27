@@ -7,6 +7,7 @@
 // the game's exposure in races (whether the game runs it there is open).
 
 #include "assets/frontend/game_text.h"
+#include "assets/frontend/languages.h"
 #include "core/game_files.h"
 #include "core/layers.h"
 #include "core/log.h"
@@ -122,19 +123,33 @@ int run(int argc, char** argv) {
     auto device = gfx::createDevice(*window);
     core::GameFiles files(settings.gameDir);
     files.mount("scripts.dat");
-    std::vector<std::string> strings;
-    if (auto text = files.read("english.txt")) strings = assets::parseGameText(*text);
     // The user's settings folder, or (testing) another: options, controls.
     std::string settingsDir = window->settingsFolder();
     if (!args.settings.empty()) {
         std::filesystem::create_directories(args.settings);
         settingsDir = (std::filesystem::absolute(args.settings) / "").string();
     }
-    const auto controls = input::loadControls(files, input::userControlsFile("", settingsDir));
+    // The player's options (settings.toml in the settings folder), and the
+    // language everything is read in: the options', else the original
+    // game's own setting, else English.
+    bool freshOptions = false;
+    game::Options options = engstrom::loadOptions(settingsDir, &freshOptions);
+    {
+        const std::vector<assets::Language> languages = assets::loadLanguages();
+        const int own = engstrom::gameLanguageSetting();
+        assets::setLanguage(!options.language.empty() ? assets::findLanguage(languages, options.language)
+                            : own >= 0                ? assets::findLanguage(languages, own)
+                                                      : assets::englishLanguage());
+        // The game's UNITS default: MPH in English, KPH in the others.
+        if (freshOptions && assets::language().id != "english") {
+            options.kph = true;
+            engstrom::saveOptions(settingsDir, options);
+        }
+    }
+    const std::vector<std::string> strings = assets::readGameText(files);
+    const auto controls =
+        input::loadControls(files, input::userControlsFile("", settingsDir), assets::language().letter);
     input::Actions ui(controls, "UI");
-
-    // The player's options (settings.toml in the settings folder).
-    game::Options options = engstrom::loadOptions(settingsDir);
     const auto saveOptions = [&] { engstrom::saveOptions(settingsDir, options); };
     play::ControlsScreen controlsScreen(files, settingsDir, window->devices(), strings, options);
     engstrom::FrontEnd frontEnd(*device, settings, std::move(flow), std::move(strings), args.first, options,

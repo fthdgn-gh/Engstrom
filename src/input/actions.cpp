@@ -137,7 +137,10 @@ void applyUserControls(std::vector<ActionMap>& maps, const std::vector<ActionMap
 
 std::vector<ActionMap> loadGameControls(core::GameFiles& files, const std::string& language) {
     std::vector<ActionMap> maps;
-    for (const std::string& name : {"controls_dx9_" + language + ".txt", std::string("controls_xbox.txt")}) {
+    // The language's controls file, or English's when the install has none.
+    std::string own = "controls_dx9_" + language + ".txt";
+    if (!files.read(own)) own = "controls_dx9_e.txt";
+    for (const std::string& name : {own, std::string("controls_xbox.txt")}) {
         auto data = files.read(name);
         if (!data) {
             core::logWarning("controls file not found: " + name);

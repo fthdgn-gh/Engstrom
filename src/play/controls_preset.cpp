@@ -1,5 +1,6 @@
 #include "play/controls_preset.h"
 
+#include "assets/frontend/languages.h"
 #include "core/config_file.h"
 #include "core/log.h"
 #include "input/actions.h"
@@ -46,19 +47,20 @@ std::string userControlsPath(const std::string& settingsFolder) {
 
 std::vector<input::ActionMap> loadPlayerControls(core::GameFiles& files, const std::string& name,
                                                  const std::string& settingsFolder, const std::string& explicitFile) {
-    if (!explicitFile.empty()) return input::loadControls(files, explicitFile);
+    const std::string letter = assets::language().letter;
+    if (!explicitFile.empty()) return input::loadControls(files, explicitFile, letter);
     if (name == kCustomPreset) {
         const std::string user = userControlsPath(settingsFolder);
-        return input::loadControls(files, std::ifstream(user).good() ? user : std::string());
+        return input::loadControls(files, std::ifstream(user).good() ? user : std::string(), letter);
     }
     for (const ControlsPreset& p : controlsPresets()) {
         if (p.name != name || p.file.empty()) continue;
         if (auto data = core::GameFiles::readConfig(p.file)) {
-            return input::loadControlsOver(files, {data->begin(), data->end()}, p.file);
+            return input::loadControlsOver(files, {data->begin(), data->end()}, p.file, letter);
         }
         core::logWarning("controls preset " + name + ": no " + p.file);
     }
-    return input::loadControls(files, {});
+    return input::loadControls(files, {}, letter);
 }
 
 } // namespace play

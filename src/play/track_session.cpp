@@ -1,5 +1,7 @@
 #include "play/track_session.h"
 
+#include "assets/frontend/languages.h"
+
 #include "play/controls_preset.h"
 
 #include "assets/track/track_collision.h"
@@ -84,7 +86,8 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         // takes its --controls file, or the user's controls.txt.
         const std::string folder = c.settingsFolder.empty() ? window_.settingsFolder() : c.settingsFolder;
         const auto controls = c.options ? loadPlayerControls(files, c.options->controlsPreset, folder, c.controls)
-                                        : input::loadControls(files, input::userControlsFile(c.controls, folder));
+                                        : input::loadControls(files, input::userControlsFile(c.controls, folder),
+                                                              assets::language().letter);
         actions_ = std::make_unique<input::Actions>(controls, "DRIVER1");
         uiActions_ = std::make_unique<input::Actions>(controls, "UI");
         auto cld = track_->readRouteFile(".cld");

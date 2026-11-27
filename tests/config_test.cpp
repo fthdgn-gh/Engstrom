@@ -2,6 +2,7 @@
 // config/ parse with their readers, and errors name the file and the line.
 
 #include "assets/frontend/high_scores.h"
+#include "assets/frontend/languages.h"
 #include "assets/track/intro_camera.h"
 #include "core/byte_reader.h"
 #include "core/config_file.h"
@@ -86,6 +87,17 @@ int main() {
                   throw core::ParseError("weather.toml: not Clear and Wet");
           }),
           "config/weather.toml: Clear and Wet");
+
+    {
+        // The languages: eight, each with its own letter and caption extension.
+        const auto languages = assets::parseLanguages(readConfig("languages.toml"), "languages.toml");
+        std::string letters;
+        for (const auto& l : languages) letters += l.letter;
+        check(languages.size() == 8 && letters == "efgiscpr" && languages[0].extension == "eng" &&
+                  assets::findLanguage(languages, 9).id == "english" &&
+                  assets::findLanguage(languages, "German").text == "german.txt",
+              "config/languages.toml: the game's eight, by letter");
+    }
 
     {
         // The MODERN controls preset: every control known, and no key drives

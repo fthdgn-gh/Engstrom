@@ -15,6 +15,7 @@ add_library(engstrom_assets STATIC
     frontend/arcade_races.cpp
     frontend/crews.cpp
     frontend/game_text.cpp
+    frontend/languages.cpp
     frontend/high_scores.cpp
     frontend/movie_info.cpp
     frontend/ui_window.cpp

@@ -28,7 +28,7 @@ public:
     // Loads window `name` and its captions in `language` (english, french,
     // german, italian, spanish) from ui.dat. Throws when the window is missing.
     UiScreen(gfx::Device& device, const std::string& installDir, const std::string& name,
-             const std::string& language = "english");
+             const std::string& language = {});
     ~UiScreen();
     UiScreen(const UiScreen&) = delete;
     UiScreen& operator=(const UiScreen&) = delete;

@@ -74,6 +74,7 @@ struct Options {
     bool manualGears = false;   // --manual-gears: AUTO-GEARS off
     bool hardAi = false;        // --hard-ai: A.I. DIFFICULTY HARD
     float brightness = 0.5f;    // --brightness B: the BRIGHTNESS option, 0..1
+    std::string language;       // --language ID: the game's text in that language (default English)
     float trackDetail = 0.75f;  // --track-detail D: the TRACK DETAIL option, 0..1
     bool noShadows = false;     // --no-shadows: the SHADOWS option off (no projected shadows)
     int hudColour = -1;         // --hud-colour n: a [DialColour] of cardefs.txt; -1 the car record's own

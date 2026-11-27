@@ -3,6 +3,7 @@
 #include "assets/car/car_defs.h"
 #include "assets/frontend/game_text.h"
 #include "assets/frontend/high_scores.h"
+#include "assets/frontend/languages.h"
 #include "core/game_files.h"
 #include "core/log.h"
 #include "core/text.h"
@@ -100,7 +101,7 @@ void RaceScreen::openRaceHud(const ScreenSettings& o, const scene::TrackModel& t
     core::GameFiles files(o.gameDir);
     files.mount("scripts.dat");
     std::vector<std::string> strings;
-    if (auto text = files.read("english.txt")) strings = assets::parseGameText(*text);
+    strings = assets::readGameText(files);
     strings_ = strings;
     game::RaceHud::Options hud;
     hud.mph = !o.kph;

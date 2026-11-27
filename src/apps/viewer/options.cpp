@@ -123,6 +123,8 @@ const std::vector<OptionSpec>& specs() {
              o.autopilot = true;
              return std::string();
          }},
+        {"--language", "ID", 2, kAll, "the game's text in this language (config/languages.toml: english, german...)",
+         [](Options& o, const std::string& v) { return text(o.language, v); }},
         {"--brightness", "B", 2, kAll, "the game's BRIGHTNESS option, 0..1 (default 0.5: as drawn)",
          [](Options& o, const std::string& v) { return toFloat(v, o.brightness); }},
         {"--track-detail", "D", 2, kAll, "the game's TRACK DETAIL option, 0..1 (default 0.75): how far the track is drawn",

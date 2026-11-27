@@ -38,6 +38,29 @@ first twenty option values appear at offset 0xc17a in one save; the layout
 of the rest is open). The port reads reg.cf1 once, the first time, into its
 own settings file (`game::applyGameGraphics`).
 
+## Languages
+
+Eight, the last three added by Patch #1: English, French, German,
+Italian, Spanish, Czech, Polish, Russian, by letter `e f g i s c p r`
+(the game's table "efgiscpr"). Each has its string table in `scripts.dat`
+(`english.txt`, `french.txt`, ...), its windows' captions in `ui.dat`
+(`windows\<language>\<window>.<eng|fre|ger|ita|spa|czk|pol|rus>`), its
+controls file (`controls_dx9_<letter>.txt`, the CONTROLS page's names),
+its controller prompts (`ui_selecta_<letter>`...) and its speech banks
+(`audio/speech/race<letter>`, `ui<letter>`). An English install has the
+five original languages complete; patch 1.1 adds `czech.txt` and
+`polish.txt` (568 of Czech's lines empty), and no captions, controls or
+speech for the new three; nothing for Russian. The game picks the language
+from JuicedConfig's `language` value, which is 9 for English (Windows'
+primary language id). **Open:** the other languages' values; the port
+takes them to be their Windows ids too (not seen). The default UNITS are MPH in English, KPH in the others.
+
+The port: `config/languages.toml` lists them; `assets::setLanguage` once
+at start-up (the settings' `language`, else the game's own value, else
+English); every text, caption, controls file and prompt then comes in that
+language, English's where the install lacks it (whole files, and single
+empty lines of a string table). The viewer takes `--language`.
+
 ## Start-up order
 
 1. Read the settings (above).
