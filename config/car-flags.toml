@@ -1,0 +1,9 @@
+# The car screens' flag (CARORIGIN) by the country of the car's cardefs.txt
+# MANUFACTURER line (docs/formats/car-defs.md): the game's choice, kept in
+# its executable, so kept here. A country not listed takes `other`. Its
+# maker's logo (CARLOGO) is the texture ui_<maker>.
+
+japan     = "ui_flag_japan"
+europe    = "ui_flag_euro"
+australia = "ui_flag_oz"
+other     = "ui_flag_usa"

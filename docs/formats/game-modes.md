@@ -415,7 +415,15 @@ race the game comes back to the car groups.
   done. "n BHP" is the car's power as modded. It opens on the car last
   shown in the group, or the group's last unlocked car if that one is
   locked. OK on a locked car: the `NO` sound; on an unmodified one the box
-  "AUTO-MOD CAR?" (2014): YES mods it and stays, NO goes on.
+  "AUTO-MOD CAR?" (2014): YES mods it and stays, NO goes on. On the
+  screen: the maker's logo (`ui_<maker>`, from cardefs.txt's MANUFACTURER)
+  and the country's flag (`ui_flag_japan`, `ui_flag_euro`, `ui_flag_oz`,
+  else `ui_flag_usa`; config/car-flags.toml), the car's name, "<n> bhp"
+  (english.txt 484) and its drive, FWD, RWD or 4WD (1830–1832, by the
+  game's car class); a locked car shows the red LOCKED box and text, the
+  rest as for an unlocked one. (The `<car>_logo` textures are badges on the
+  car's body, not the screen's.) A maker without a logo hides both (the
+  port's choice; the game leaves the last ones).
 - **The race type** (`instant_seltype`): RACE, SPRINT, SHOWOFF (the
   `cruise` item), SOLO; it opens on the last race's type.
 - **The setup** (`instant_setup`): one bottom menu, page after page, over
@@ -476,9 +484,7 @@ The port: `game::buildCustomRace` makes the race as an arcade race
 runs as arcade's; the locks come from the arcade progress and the
 player's save (`game::ArcadeUnlocks`, [saves.md](saves.md)); the districts are `config/custom-race.toml`'s,
 named by english.txt 576 on (Open: the game's own district captions, and
-its ninth district). Not yet: a car's logo by name (the port tries the
-textures `<car>_logo`, `<car>_logo2`: a guess), and what of the locked
-car's screen the game hides. Also the port's own: a car's starting
+its ninth district). Also the port's own: a car's starting
 colour (a random palette colour, kept for the session), and the reversed
 routes' numbers (counted among all the district's reversed routes, locked
 ones too: Open whether the game counts only those it lists). A custom

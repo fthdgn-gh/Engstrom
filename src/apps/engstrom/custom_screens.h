@@ -77,8 +77,10 @@ private:
     bool carLocked(const std::string& car) const;
     std::unique_ptr<game::ArcadeUnlocks> makeUnlocks() const;
     int carBhp(const std::string& car, int modLevel, int partsLevel);
-    void showPage(play::FrontEndWindow& w);     // the setup page's items
-    void pageChanged(play::FrontEndWindow& w);  // the highlighted item taken as the choice
+    int driveClass(const std::string& car);                 // 0 FWD, 1 RWD, 2 4WD
+    std::string flagFor(const std::string& country) const;  // config/car-flags.toml
+    void showPage(play::FrontEndWindow& w);                 // the setup page's items
+    void pageChanged(play::FrontEndWindow& w);              // the highlighted item taken as the choice
     const std::vector<std::string>& districtRoutes(int district);
     assets::CarLook carLook();
     void build();
@@ -97,6 +99,7 @@ private:
     std::unique_ptr<game::ArcadeUnlocks> unlocks_;    // as the group screen opens
     std::unique_ptr<game::PartsData> parts_;          // read when first needed
     std::map<std::string, int> bhp_;                  // by car and parts
+    std::map<std::string, int> classes_;              // by car (driveClass)
     std::map<std::string, int> paint_;                // the colour shown, by car (kept)
     std::map<std::string, int> mods_;                 // the mod level, by car (stock when the groups open)
     game::CustomChoices choices_;

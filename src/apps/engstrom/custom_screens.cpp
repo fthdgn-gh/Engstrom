@@ -159,8 +159,7 @@ void CustomScreens::openCar(play::FrontEndWindow& w) {
     for (const assets::UiElement& e : s.window().elements) {
         if (core::toUpper(e.id).find("PROT_") != std::string::npos) s.setVisible(e.id, prototypes_);
     }
-    // (CARORIGIN marks where the car stands: not drawn.)
-    for (const char* id : {"MODDING_BOX", "MODDING_TEXT", "COUNTDOWN", "CARORIGIN"}) s.setVisible(id, false);
+    for (const char* id : {"MODDING_BOX", "MODDING_TEXT", "COUNTDOWN"}) s.setVisible(id, false);
     if (!turntable_) turntable_ = std::make_unique<play::TurntableView>(device_, installDir_, widescreen_);
     play::TurntableView* turntable = turntable_.get();
     s.setView("FRAME_CAR3D",
@@ -186,6 +185,37 @@ assets::CarLook CustomScreens::carLook() {
     const std::vector<assets::CarLook> looks =
         game::arcadeLooks(one, entries, parts_->carDefs, parts_->catalogue, game::loadLookTables(installDir_));
     return looks.empty() ? assets::CarLook{} : looks[0];
+}
+
+std::string CustomScreens::flagFor(const std::string& country) const {
+    std::string flag;
+    if (auto data = core::GameFiles::readConfig("car-flags.toml")) {
+        try {
+            const toml::table config = core::parseConfig({data->begin(), data->end()}, "car-flags.toml");
+            const std::string key = core::toLower(country);
+            if (const toml::node* n = config.get(key)) flag = core::configText(*n);
+            if (flag.empty()) {
+                if (const toml::node* n = config.get("other")) flag = core::configText(*n);
+            }
+        } catch (const std::exception& e) {
+            core::logWarning(e.what());
+        }
+    }
+    return flag;
+}
+
+int CustomScreens::driveClass(const std::string& car) {
+    // The game's car class (its cornering factor for the opponents): 0
+    // FWD, 1 RWD, 2 4WD.
+    if (auto known = classes_.find(car); known != classes_.end()) return known->second;
+    int c = 0;
+    try {
+        if (!parts_) parts_ = std::make_unique<game::PartsData>(game::loadPartsData(installDir_));
+        const game::RaceCar r = game::loadRaceCar(installDir_, car, {}, parts_.get());
+        c = r.cornering > 1.05f ? 2 : r.cornering < 0.975f ? 1 : 0;
+    } catch (const std::exception&) {
+    }
+    return classes_[car] = c;
 }
 
 int CustomScreens::carBhp(const std::string& car, int modLevel, int partsLevel) {
@@ -223,18 +253,23 @@ void CustomScreens::showCar(play::FrontEndWindow& w) {
     scene::UiScreen& s = w.screen();
     const assets::CarDef* def = cars_.find(choices_.car);
     s.setText("CARNAME", def ? def->displayName : choices_.car);
-    // The maker's logo: textures <car>_logo or <car>_logo2 (GUESS: how the
-    // game names the screen's logo is not decoded); none, no box.
-    std::string logo;
-    for (const char* suffix : {"_logo", "_logo2"}) {
-        const std::string name = core::toLower(choices_.car) + suffix;
-        if (logo.empty() && uiFiles_.read("textures\\" + name + ".ddt")) logo = name;
+    // The maker's logo (ui_<maker>) and the country's flag
+    // (config/car-flags.toml), from its MANUFACTURER line; a maker the
+    // install has no logo for hides both (the port's choice).
+    const std::string maker = def ? core::toLower(def->manufacturer) : std::string();
+    const bool known = !maker.empty() && uiFiles_.read("textures\\ui_" + maker + ".ddt").has_value();
+    s.setVisible("CARLOGO", known);
+    s.setVisible("CARORIGIN", known);
+    if (known) {
+        s.setTexture("CARLOGO", "ui_" + maker);
+        s.setTexture("CARORIGIN", flagFor(def->country));
     }
-    s.setVisible("CARLOGO", !logo.empty());
-    if (!logo.empty()) s.setTexture("CARLOGO", logo);
+    // Its drive: FWD, RWD or 4WD (english.txt 1830..1832) by its class.
+    constexpr size_t kDriveTypes = 1830;
+    s.setText("DRIVE", line(kDriveTypes + size_t(driveClass(choices_.car))));
     char bhp[48];
     std::snprintf(bhp, sizeof bhp, "%d ", carBhp(choices_.car, choices_.modLevel, -1));
-    s.setText("BHP", bhp + core::toUpper(line(kBhp)));
+    s.setText("BHP", bhp + line(kBhp));
     const bool locked = carLocked(choices_.car);
     // A locked car: its LOCKED notice (Open: which of the screen's elements
     // the game hides then).
