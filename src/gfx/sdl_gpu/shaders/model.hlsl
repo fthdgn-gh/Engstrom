@@ -14,7 +14,7 @@ cbuffer VertexUniforms : register(b0, space1)
     row_major float4x4 modelViewProjection;
     row_major float4x4 model;
     float4 vertexOptions;  // x: depth bias in depth-buffer units (already scaled), y: 1 = tree sway, 2 = tree sprite,
-                           // z: 1 = the flares' occlusion test
+                           // z: 1 = the flares' occlusion test, w: 1 = cornerColours
     float4 uvTransform;    // first UV set: xy scale, zw offset
     float4 sway[4];        // gfx::Shading::Tree: sway vectors (xyz), model space
     float4 swayWeights;    // ... and their weights (the object's random vector)
@@ -22,6 +22,7 @@ cbuffer VertexUniforms : register(b0, space1)
     float4 spriteX;        // tree sprites: the camera's sprite axes (world); spriteX.w: the model's vertical scale
     float4 spriteY;
     float4 frameSize;      // the occlusion test: the frame's width and height in pixels
+    float4 cornerColours[4];  // a unit quad's corner colours, by its UVs (0,0), (1,0), (0,1), (1,1)
 };
 
 // The frame's depth, read by the flares' occlusion test (a dummy otherwise).
@@ -142,6 +143,8 @@ VertexOutput VSMain(VertexInput input)
     output.position.z -= vertexOptions.x * output.position.w;  // constant offset in depth after the divide
     output.normal = mul((float3x3)model, input.normal);
     output.colour = input.colour;
+    if (vertexOptions.w == 1.0)
+        output.colour = cornerColours[(input.uv.x > 0.5 ? 1 : 0) + (input.uv.y > 0.5 ? 2 : 0)];
     output.uv = uv;
     output.uv2 = input.uv2;
     if (vertexOptions.y != 2.0 && vertexOptions.y != 3.0) output.world = mul(model, float4(position, 1.0)).xyz;

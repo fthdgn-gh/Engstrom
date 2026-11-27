@@ -92,7 +92,9 @@ UiScreen::UiScreen(gfx::Device& device, const std::string& installDir, const std
         v[size_t(i)].uv[1] = corners[i][1];
         std::memset(v[size_t(i)].colour, 255, sizeof v[size_t(i)].colour);
     }
-    quad_ = device_.createMesh(v, {0, 1, 2, 0, 2, 3});
+    // Split along the top right - bottom left diagonal, as the game's quads
+    // (their corners in strip order, docs/formats/front-end.md).
+    quad_ = device_.createMesh(v, {0, 1, 3, 1, 2, 3});
 }
 
 UiScreen::~UiScreen() {
@@ -377,7 +379,7 @@ const UiScreen::Font* UiScreen::font(const std::string& name, int width) {
 }
 
 void UiScreen::quad(gfx::Device& device, const float c[4][2], gfx::TextureId tex, const float uv[4],
-                    const float colour[4], bool additive) const {
+                    const float colour[4], bool additive, const float (*cornerColours)[4]) const {
     // Screen pixels (y down) to clip space (-1..1, y up): the unit quad's
     // (0, 0), (1, 0) and (0, 1) corners go to c[0], c[1] and c[3].
     const auto clip = [&](const float p[2], float out[2]) {
@@ -405,6 +407,12 @@ void UiScreen::quad(gfx::Device& device, const float c[4][2], gfx::TextureId tex
     call.uvScale[0] = uv[2] - uv[0];
     call.uvScale[1] = uv[3] - uv[1];
     std::memcpy(call.tint, colour, sizeof call.tint);
+    if (cornerColours) {
+        call.shading = gfx::Shading::Prelit;
+        std::fill(call.tint, call.tint + 4, 1.0f);
+        call.cornerColoured = true;
+        std::memcpy(call.cornerColours, cornerColours, sizeof call.cornerColours);
+    }
     call.model = core::Mat4::identity();
     call.model.m[0] = x[0] - o[0];
     call.model.m[1] = y[0] - o[0];
@@ -416,9 +424,9 @@ void UiScreen::quad(gfx::Device& device, const float c[4][2], gfx::TextureId tex
 }
 
 void UiScreen::rect(gfx::Device& device, float x, float y, float w, float h, gfx::TextureId tex, const float uv[4],
-                    const float colour[4], bool additive) const {
+                    const float colour[4], bool additive, const float (*cornerColours)[4]) const {
     const float c[4][2] = {{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}};
-    quad(device, c, tex, uv, colour, additive);
+    quad(device, c, tex, uv, colour, additive, cornerColours);
 }
 
 UiScreen::Span UiScreen::span(float x, float width) const {
@@ -958,47 +966,56 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
         }
         const bool drawsBox =
             type == "box" || type == "text" || type == "meter" || type == "dial" || type == "button" || type == "menu";
-        // VertexColour (its corners, A R G B) and UVScroll (the texture's
-        // drift, its width a second): drawn in slices, the left and right
-        // corners blended across, the scrolled texture split where it wraps
-        // (the footer's animated stripe, don_ui_ani).
+        // VertexColour (its corners, A R G B), interpolated across the box,
+        // and UVScroll (the texture's drift, its width a second): the
+        // scrolled texture drawn in pieces split where it wraps (the footer's
+        // animated stripe, don_ui_ani), each with its share of the corners.
         const assets::UiProperty* scroll = e.find("UVScroll");
         bool cornered = false;
-        float left[4], right[4];
-        std::copy(colour, colour + 4, left);
-        std::copy(colour, colour + 4, right);
+        float corner[4][4];  // top left, top right, bottom left, bottom right
+        for (auto& k : corner) std::copy(colour, colour + 4, k);
         for (const assets::UiProperty& p : e.properties) {
             if (core::toLower(p.key) != "vertexcolour" || p.values.empty()) continue;
-            const std::string corner = core::toLower(p.values[0]);
-            float c[4];
-            colourOf(&p, 1, c);
-            c[3] *= alpha;
-            if (corner == "topleft") std::copy(c, c + 4, left);
-            if (corner == "topright") std::copy(c, c + 4, right);
+            const std::string name = core::toLower(p.values[0]);
+            const int at = name == "topleft"    ? 0
+                           : name == "topright" ? 1
+                           : name == "botleft"  ? 2
+                           : name == "botright" ? 3
+                                                : -1;
+            if (at < 0) continue;
+            colourOf(&p, 1, corner[at]);
+            corner[at][3] *= alpha;
             cornered = true;
         }
         const gfx::TextureId boxTexture = texName.empty() ? 0 : texture(texName);
         if (drawsBox && (cornered || (scroll && boxTexture))) {
-            constexpr int kSlices = 16;
             const float drift = scroll ? number(scroll, 0, 0.0f) * seconds : 0.0f;
-            for (int k = 0; k < kSlices; ++k) {
-                const float t0 = float(k) / kSlices, t1 = float(k + 1) / kSlices, tm = (t0 + t1) * 0.5f;
-                float c[4];
-                for (int i = 0; i < 4; ++i) c[i] = left[i] + (right[i] - left[i]) * tm;
-                if (c[3] <= 0.0f) continue;
-                // This slice's u range, shifted and brought into 0..1, split at 1.
-                float u0 = uv[0] + (uv[2] - uv[0]) * t0 - drift, u1 = uv[0] + (uv[2] - uv[0]) * t1 - drift;
-                const float base = std::floor(u0);
-                u0 -= base;
-                u1 -= base;
-                if (u1 <= 1.0f) {
-                    const float suv[4] = {u0, uv[1], u1, uv[3]};
-                    rect(device, x + w * t0, y, w * (t1 - t0), h, boxTexture, boxTexture ? suv : full, c, additive);
-                } else {
-                    const float split = t0 + (t1 - t0) * (1.0f - u0) / (u1 - u0);
-                    const float a[4] = {u0, uv[1], 1.0f, uv[3]}, b[4] = {0.0f, uv[1], u1 - 1.0f, uv[3]};
-                    rect(device, x + w * t0, y, w * (split - t0), h, boxTexture, a, c, additive);
-                    rect(device, x + w * split, y, w * (t1 - split), h, boxTexture, b, c, additive);
+            // The u range, shifted, cut at each whole number (a wrap).
+            const float uStart = uv[0] - drift, uEnd = uv[2] - drift;
+            const auto piece = [&](float t0, float t1, const float puv[4]) {
+                float pc[4][4];
+                for (int i = 0; i < 4; ++i) {
+                    pc[0][i] = corner[0][i] + (corner[1][i] - corner[0][i]) * t0;
+                    pc[1][i] = corner[0][i] + (corner[1][i] - corner[0][i]) * t1;
+                    pc[2][i] = corner[2][i] + (corner[3][i] - corner[2][i]) * t0;
+                    pc[3][i] = corner[2][i] + (corner[3][i] - corner[2][i]) * t1;
+                }
+                rect(device, x + w * t0, y, w * (t1 - t0), h, boxTexture, boxTexture ? puv : full, colour, additive,
+                     pc);
+            };
+            if (!scroll || !boxTexture || uEnd <= uStart) {
+                piece(0.0f, 1.0f, uv);
+            } else {
+                float t0 = 0.0f;
+                while (t0 < 1.0f) {
+                    const float u0 = uStart + (uEnd - uStart) * t0;
+                    const float base = std::floor(u0);
+                    const float t1 = std::min(1.0f, (base + 1.0f - uStart) / (uEnd - uStart));
+                    const float u1 = uStart + (uEnd - uStart) * t1;
+                    const float puv[4] = {u0 - base, uv[1], std::min(1.0f, u1 - base), uv[3]};
+                    if (t1 > t0) piece(t0, t1, puv);
+                    if (t1 <= t0) break;
+                    t0 = t1;
                 }
             }
         } else if (drawsBox && colour[3] > 0.0f) {

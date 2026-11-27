@@ -59,6 +59,15 @@ it opens again: the main menu reopens on the row last used.
    clears in 1 s (the game starts one entering a race).
 6. The critical and network boxes, above the fade.
 
+A window's elements draw in the file's order. Each is a quad whose corners
+go top left, top right, bottom left, bottom right, so its two triangles
+meet on the top right to bottom left diagonal. A `VertexColour` per corner
+(A R G B) is interpolated across the quad and multiplies the texture: the
+black-to-clear shade behind a menu (`MENUBG`) is one smooth quad.
+`Additive` boxes and `ADDITIVE` menu items add their colour to what is
+below: a menu's bar over the white line beside it leaves the line white,
+and over the movie it brightens with it (the 2005 recordings).
+
 ## Input
 
 The front end reads the controls file's `UI` action map. Each frame it

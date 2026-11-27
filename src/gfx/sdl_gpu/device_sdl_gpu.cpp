@@ -41,7 +41,8 @@ struct VertexUniforms {
     float viewProjection[16];
     float spriteX[4];  // tree sprites: the camera's sprite axes (world), w: the model's vertical scale
     float spriteY[4];
-    float frameSize[4];  // the flares' occlusion test: the frame in pixels
+    float frameSize[4];         // the flares' occlusion test: the frame in pixels
+    float cornerColours[4][4];  // DrawCall::cornerColours (options w = 1)
 };
 
 // Depth-buffer offset per unit of DrawCall::depthBias. Chosen so a bias of
@@ -437,15 +438,16 @@ public:
         // 3 overlays, 4 culled overlays, 5 culled triangles of a mirrored frame,
         // 6 additive without depth test, 7 additive in a pass without depth.
         SDL_BindGPUGraphicsPipeline(
-            pass_, call.overlay
-                       ? pipelines_.at({call.blend == BlendMode::Opaque ? BlendMode::Opaque : BlendMode::AlphaBlend,
-                                        call.doubleSided ? kOverlay : kOverlayCulled})
-                   : occlusion ? pipelines_.at({BlendMode::Additive, kSampledDepth})
-                   : overDepth ? pipelines_.at({BlendMode::Additive, kNoDepthTest})
-                               : pipelines_.at({call.blend, call.lines                   ? 2
-                                                            : call.doubleSided           ? 1
-                                                            : mirrored_ != call.mirrored ? kMirrored
-                                                                                         : 0}));
+            pass_, call.overlay ? pipelines_.at({call.blend == BlendMode::Opaque || call.blend == BlendMode::Additive
+                                                     ? call.blend
+                                                     : BlendMode::AlphaBlend,
+                                                 call.doubleSided ? kOverlay : kOverlayCulled})
+                   : occlusion  ? pipelines_.at({BlendMode::Additive, kSampledDepth})
+                   : overDepth  ? pipelines_.at({BlendMode::Additive, kNoDepthTest})
+                                : pipelines_.at({call.blend, call.lines                   ? 2
+                                                             : call.doubleSided           ? 1
+                                                             : mirrored_ != call.mirrored ? kMirrored
+                                                                                          : 0}));
 
         // The scissor rectangle: the view's (the whole frame outside one)
         // unless an overlay sets one.
@@ -529,6 +531,10 @@ public:
             SDL_memcpy(vu.viewProjection, viewProjection_.m, sizeof viewProjection_.m);
             vu.frameSize[0] = float(frameSize_[0]);
             vu.frameSize[1] = float(frameSize_[1]);
+        }
+        if (call.overlay && call.cornerColoured) {
+            vu.options[3] = 1.0f;
+            SDL_memcpy(vu.cornerColours, call.cornerColours, sizeof vu.cornerColours);
         }
         SDL_PushGPUVertexUniformData(cmd_, 0, &vu, sizeof vu);
 
@@ -767,8 +773,11 @@ private:
              {BlendMode::Opaque, BlendMode::AlphaTest, BlendMode::AlphaBlend, BlendMode::Additive, BlendMode::Sky}) {
             for (int variant = 0; variant <= kSampledDepth; ++variant) {
                 const bool overlay = variant == kOverlay || variant == kOverlayCulled;
-                // Overlays blend, or (a full-screen image shown as it is) not.
-                if (overlay && blend != BlendMode::AlphaBlend && blend != BlendMode::Opaque) continue;
+                // Overlays blend, add (the front end's Additive), or (a
+                // full-screen image shown as it is) neither.
+                if (overlay && blend != BlendMode::AlphaBlend && blend != BlendMode::Opaque &&
+                    blend != BlendMode::Additive)
+                    continue;
                 const bool flare = variant == kNoDepthTest || variant == kSampledDepth;
                 if (flare && blend != BlendMode::Additive) continue;
                 const bool doubleSided = variant != 0 && variant != kOverlayCulled && variant != kMirrored;

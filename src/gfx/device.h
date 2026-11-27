@@ -184,10 +184,17 @@ struct DrawCall {
     // geometry (decals). Same scale as a material's "Z-Bias" (0..1).
     float depthBias = 0.0f;
     // Drawn over the frame (HUD, text): `model` maps straight to the screen
-    // (x and y -1..1, y up), no depth test, alpha blended, no fog, and the
-    // frame's debug view does not apply. Use Shading::Unlit.
-    // Overlays are culled like other triangles unless doubleSided.
+    // (x and y -1..1, y up), no depth test, no fog, and the frame's debug
+    // view does not apply; Opaque, AlphaBlend or Additive. Use Shading::Unlit
+    // (or Prelit for cornerColoured). Overlays are culled like other
+    // triangles unless doubleSided.
     bool overlay = false;
+    // Overlays: a colour per corner of a unit quad whose first UVs are its
+    // corners, in the order (0,0), (1,0), (0,1), (1,1) of those UVs,
+    // interpolated across it (the front end's VertexColour; Shading::Prelit
+    // multiplies the texture by it).
+    bool cornerColoured = false;
+    float cornerColours[4][4] = {};
     // Overlays only: draws only inside this rectangle (x, y, width, height
     // as fractions of the frame, y down). A width of 0: the whole frame.
     float scissor[4] = {0, 0, 0, 0};

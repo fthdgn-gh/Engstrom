@@ -224,10 +224,12 @@ private:
     gfx::TextureId texture(const std::string& name);
     const Font* font(const std::string& name, int fileWidth);
     int fontWidth(float width, float height) const;  // which font files a screen uses
+    // cornerColours (optional): top left, top right, bottom left, bottom
+    // right, interpolated across the quad in place of `colour`.
     void quad(gfx::Device& device, const float corners[4][2], gfx::TextureId texture, const float uv[4],
-              const float colour[4], bool additive) const;
+              const float colour[4], bool additive, const float (*cornerColours)[4] = nullptr) const;
     void rect(gfx::Device& device, float x, float y, float w, float h, gfx::TextureId texture, const float uv[4],
-              const float colour[4], bool additive) const;
+              const float colour[4], bool additive, const float (*cornerColours)[4] = nullptr) const;
     const Font* fontFor(const assets::UiProperty* fontProp, float scaleWidth, float& scale);
     float measure(const Font& f, float scale, const std::vector<uint32_t>& cps) const;
     void drawMenu(gfx::Device& device, const assets::UiElement& e, State& s, float x, float y, float w, float h,
