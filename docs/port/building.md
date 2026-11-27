@@ -103,6 +103,27 @@ The game's testing options (developer builds only):
            --keys "6,enter,1.5,up,enter,2,shot,enter,0.6,down,0.3,pgdn,3,shot,esc,1.5,quit"
   ```
 
+### ARM64
+
+Both are cross-built from x86-64, with a toolchain file in
+`cmake/toolchains/` and FFmpeg built for the target first
+(`tools/build_ffmpeg.sh <dir>` with the cross compiler, then
+`-DENGSTROM_FFMPEG_DIR=<dir>`).
+
+- **Windows on ARM64**: llvm-mingw's `aarch64-w64-mingw32-*`
+  (`windows-arm64-llvm-mingw.cmake`); FFmpeg with
+  `CC=aarch64-w64-mingw32-clang` and `FFMPEG_CONFIGURE_EXTRA="--target-os=mingw32
+  --arch=aarch64 --enable-cross-compile"`. Built and checked to be an ARM64
+  executable; not yet run on an ARM64 machine.
+- **Linux on ARM64**: Ubuntu's `crossbuild-essential-arm64` and the arm64
+  versions of the Linux packages above (multiarch, from
+  `ports.ubuntu.com`) (`linux-aarch64.cmake`); FFmpeg with
+  `CC=aarch64-linux-gnu-gcc` (and its `ar`, `nm`, `ranlib`) and
+  `--target-os=linux --arch=aarch64 --enable-cross-compile`. With
+  `qemu-user` the tests run under QEMU through `ctest`, and the check tools
+  with `qemu-aarch64 -L /usr/aarch64-linux-gnu`: all pass, and every car
+  finishes all 75 races.
+
 ## Run
 
 The tools take the folder of your Juiced installation (the one that
