@@ -93,10 +93,13 @@ memory (nothing is length-prefixed; text fields keep the bytes after their
 | 0xb62e | 0x548 | the 9 crews: 128 bytes each, the player's crew 200 bytes more (its drivers' names, 4 × 25) |
 | 0xbb76 | 0xe0 | 4 crew mates, 56 bytes each |
 
-The phone model (0..5) is at 0x8718. A new career starts from the data
+The phone model (0..5) is at 0x8718 (seen 0 and 1 for the first and
+second choices). A new career starts from the data
 files (the player's two cars from `CMSPlayersCrewCollection.txt`, the
 crews, the crew mates) with some values drawn at random (the dealer's
-stock, a starting car's parts), so two new profiles' sections differ.
+stock, a starting car's parts), so two new profiles' sections differ
+(by 3,927 bytes in the two seen, most in the garage, the phone's unused
+contacts and the events).
 **Open:** many fields of the events, the player's per-car tables, the
 dealer's stock and the crew mates (a decode note in progress). The game
 will not load a profile without this section.

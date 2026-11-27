@@ -256,8 +256,8 @@ CAPS set a typed letter's case, how the phone's picture follows its name.
 
 **DELETE** (on a profile): "Are you sure you want to delete driver
 <name>?" (jettext), "Deleting...", then "Delete successful!" (english.txt
-1496) or "Could not delete driver."; the list is built again. **Open:**
-what the game removes on disk.
+1496) or "Could not delete driver."; the list is built again. The
+profile's folder goes, files and all.
 
 The port's profile manager lists the profiles (Engstrom's and the game's,
 sorted by folder), opens on the one last chosen (`[game] profile` in
