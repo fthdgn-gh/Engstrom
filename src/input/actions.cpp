@@ -158,19 +158,25 @@ std::string userControlsFile(const std::string& explicitFile, const std::string&
 }
 
 std::vector<ActionMap> loadControls(core::GameFiles& files, const std::string& userFile, const std::string& language) {
-    std::vector<ActionMap> maps = loadGameControls(files, language);
-    if (userFile.empty()) return maps;
+    if (userFile.empty()) return loadGameControls(files, language);
     std::ifstream in(userFile, std::ios::binary);
     if (!in) {
         core::logWarning("controls file not found: " + userFile);
-        return maps;
+        return loadGameControls(files, language);
     }
     std::stringstream text;
     text << in.rdbuf();
+    return loadControlsOver(files, text.str(), userFile, language);
+}
+
+std::vector<ActionMap> loadControlsOver(core::GameFiles& files, const std::string& overlay, const std::string& source,
+                                        const std::string& language) {
+    std::vector<ActionMap> maps = loadGameControls(files, language);
+    if (overlay.empty()) return maps;
     std::vector<std::string> unknown;
-    applyUserControls(maps, parseControls(text.str(), &unknown));
-    for (const std::string& u : unknown) core::logWarning(userFile + ": unknown control: " + u);
-    core::logInfo("controls: applied " + userFile);
+    applyUserControls(maps, parseControls(overlay, &unknown));
+    for (const std::string& u : unknown) core::logWarning(source + ": unknown control: " + u);
+    core::logInfo("controls: applied " + source);
     return maps;
 }
 

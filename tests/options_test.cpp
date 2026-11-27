@@ -59,9 +59,11 @@ int main() {
     o.voiceOutput = "Speakers \"Front\"";
     o.brightness = 0.25f;
     o.motionBlur = false;
+    o.controlsPreset = "modern";
     const game::Options again = game::parseOptions(game::writeOptions(o), "written");
     check(again.music == o.music && again.kph == o.kph && again.reflections == o.reflections &&
-              again.voiceOutput == o.voiceOutput && again.brightness == o.brightness && !again.motionBlur,
+              again.voiceOutput == o.voiceOutput && again.brightness == o.brightness && !again.motionBlur &&
+              again.controlsPreset == "modern",
           "written and read back");
 
     bool threw = false;

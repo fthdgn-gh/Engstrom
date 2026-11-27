@@ -2,17 +2,21 @@
 
 // The CONTROLS page: the port's own key and pad mapping screen, drawn in the
 // game's empty controls window (opts_ctl_pc; the game shows DirectInput's
-// dialog there). One row per driving action (config/controls.toml), a
-// keyboard and a pad column; SELECT on a cell waits for the key, button or
-// stick wanted. DONE writes the driving bindings into the user's controls
-// file (input::userControlsFile), which races read over the game's; BACK
-// leaves it as it was. docs/port/frontend.md, "Control mapping".
+// dialog there). A preset row (CLASSIC, the game's; MODERN; CUSTOM, the
+// player's: play::controlsPresets), then one row per driving action
+// (config/controls.toml) with a keyboard and a pad column; SELECT on a cell
+// waits for the key, button or stick wanted, and makes the preset CUSTOM.
+// DONE keeps the preset (game::Options) and writes CUSTOM's bindings into
+// the user's controls file, which races read over the game's; BACK leaves
+// everything as it was. docs/port/frontend.md, "Control mapping".
 
 #include "core/game_files.h"
 #include "frontend/ui_input.h"
 #include "frontend/ui_sounds.h"
+#include "game/options/options.h"
 #include "input/controls.h"
 #include "platform/platform.h"
+#include "play/controls_preset.h"
 #include "play/front_end_window.h"
 
 #include <array>
@@ -28,8 +32,10 @@ public:
     // `userFile`: where the user's controls are kept (read if there);
     // `devices`: the platform's, read while waiting for a press; `strings`:
     // english.txt (DONE, RESET TO DEFAULTS).
-    ControlsScreen(core::GameFiles& files, std::string userFile, const platform::Devices& devices,
-                   const std::vector<std::string>& strings);
+    // `options`: the player's (its controls preset; DONE sets it, the front
+    // end then saves them).
+    ControlsScreen(core::GameFiles& files, std::string settingsFolder, const platform::Devices& devices,
+                   const std::vector<std::string>& strings, game::Options& options);
 
     void open(FrontEndWindow& w);
     enum class Result { None, Done, Back };
@@ -50,7 +56,8 @@ private:
         bool second = false;
     };
 
-    void load(bool defaults);
+    void load(const std::string& preset, std::vector<input::Binding>& out) const;
+    int presetIndex() const;
     Cell cell(const Row& row, Column column) const;
     std::string cellText(const Row& row, Column column) const;
     void show(FrontEndWindow& w);
@@ -61,16 +68,20 @@ private:
     platform::GamepadFamily family() const;
 
     core::GameFiles& files_;
-    std::string userFile_;
+    std::string settingsFolder_, userFile_;
     const platform::Devices& devices_;
     std::vector<std::string> strings_;
+    game::Options& options_;
+    std::vector<ControlsPreset> presets_;
+    std::string preset_;  // on show
+    std::string presetText_ = "PRESET";
     std::vector<Row> rows_;
     std::string keyboardText_ = "KEYBOARD", padText_ = "PAD", noneText_ = "-";
     std::string pressKeyText_ = "PRESS A KEY", pressPadText_ = "PRESS A BUTTON";
     std::vector<input::Binding> bindings_;  // DRIVER1's, game's and user's together
     std::vector<input::Binding> defaults_;  // the game's alone
 
-    int focus_ = 0;  // a row, then RESET TO DEFAULTS, then DONE
+    int focus_ = -1;  // -1 the preset, then the rows, RESET TO DEFAULTS, DONE
     Column column_ = Column::Keyboard;
     bool capturing_ = false;
     float captureTime_ = 0;

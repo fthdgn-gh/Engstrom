@@ -21,8 +21,19 @@ rows = [
     { action = "RESET", label = "Reset Car" },
 ]
 
+# The presets the page offers (LEFT / RIGHT on its first row): `file` is a
+# controls file here in config/ laid over the game's bindings. CLASSIC (the
+# game's own) and CUSTOM (the player's controls.txt; a change on the page
+# starts it from the preset on show) are always there.
+presets = [
+    { name = "classic", label = "CLASSIC" },
+    { name = "modern", label = "MODERN", file = "controls-modern.txt" },
+    { name = "custom", label = "CUSTOM" },
+]
+
 # The page's own words (the game has none for them).
 [text]
+preset = "PRESET"
 keyboard = "KEYBOARD"
 pad = "PAD"
 none = "-"

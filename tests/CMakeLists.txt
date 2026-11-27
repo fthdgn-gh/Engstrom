@@ -87,7 +87,7 @@ target_compile_options(options_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME options COMMAND options_test)
 
 add_executable(config_test config_test.cpp)
-target_link_libraries(config_test PRIVATE engstrom_game)
+target_link_libraries(config_test PRIVATE engstrom_game engstrom_input)
 target_compile_definitions(config_test PRIVATE ENGSTROM_CONFIG_DIR="${PROJECT_SOURCE_DIR}/config")
 target_compile_options(config_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME config COMMAND config_test)

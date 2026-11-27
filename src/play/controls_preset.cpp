@@ -1,0 +1,64 @@
+#include "play/controls_preset.h"
+
+#include "core/config_file.h"
+#include "core/log.h"
+#include "input/actions.h"
+
+#include <fstream>
+#include <sstream>
+
+namespace play {
+
+std::vector<ControlsPreset> controlsPresets() {
+    std::vector<ControlsPreset> presets;
+    if (auto data = core::GameFiles::readConfig("controls.toml")) {
+        try {
+            const toml::table config = core::parseConfig({data->begin(), data->end()}, "controls.toml");
+            if (const toml::array* list = config["presets"].as_array()) {
+                for (const toml::node& n : *list) {
+                    const toml::table* t = n.as_table();
+                    if (!t || !t->get("name")) continue;
+                    ControlsPreset p;
+                    p.name = core::configText(*t->get("name"));
+                    p.label = t->get("label") ? core::configText(*t->get("label")) : p.name;
+                    p.file = t->get("file") ? core::configText(*t->get("file")) : std::string();
+                    presets.push_back(p);
+                }
+            }
+        } catch (const std::exception& e) {
+            core::logWarning(e.what());
+        }
+    }
+    const auto has = [&](const std::string& name) {
+        for (const ControlsPreset& p : presets) {
+            if (p.name == name) return true;
+        }
+        return false;
+    };
+    if (!has("classic")) presets.insert(presets.begin(), {"classic", "CLASSIC", {}});
+    if (!has(kCustomPreset)) presets.push_back({kCustomPreset, "CUSTOM", {}});
+    return presets;
+}
+
+std::string userControlsPath(const std::string& settingsFolder) {
+    return settingsFolder + "controls.txt";
+}
+
+std::vector<input::ActionMap> loadPlayerControls(core::GameFiles& files, const std::string& name,
+                                                 const std::string& settingsFolder, const std::string& explicitFile) {
+    if (!explicitFile.empty()) return input::loadControls(files, explicitFile);
+    if (name == kCustomPreset) {
+        const std::string user = userControlsPath(settingsFolder);
+        return input::loadControls(files, std::ifstream(user).good() ? user : std::string());
+    }
+    for (const ControlsPreset& p : controlsPresets()) {
+        if (p.name != name || p.file.empty()) continue;
+        if (auto data = core::GameFiles::readConfig(p.file)) {
+            return input::loadControlsOver(files, {data->begin(), data->end()}, p.file);
+        }
+        core::logWarning("controls preset " + name + ": no " + p.file);
+    }
+    return input::loadControls(files, {});
+}
+
+} // namespace play

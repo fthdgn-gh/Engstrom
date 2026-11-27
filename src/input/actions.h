@@ -86,5 +86,10 @@ std::string userControlsFile(const std::string& explicitFile, const std::string&
 
 std::vector<ActionMap> loadControls(core::GameFiles& files, const std::string& userFile,
                                     const std::string& language = "e");
+// The game's controls with a controls file's text applied over them (a
+// preset's or the user's; empty: the game's alone). `source` names it in
+// warnings.
+std::vector<ActionMap> loadControlsOver(core::GameFiles& files, const std::string& overlay, const std::string& source,
+                                        const std::string& language = "e");
 
 } // namespace input

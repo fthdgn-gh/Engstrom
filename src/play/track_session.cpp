@@ -1,5 +1,7 @@
 #include "play/track_session.h"
 
+#include "play/controls_preset.h"
+
 #include "assets/track/track_collision.h"
 #include "core/game_files.h"
 #include "core/log.h"
@@ -78,7 +80,11 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         }
         core::GameFiles files(c.gameDir);
         files.mount("scripts.dat");
-        const auto controls = input::loadControls(files, input::userControlsFile(c.controls, window_.settingsFolder()));
+        // The player's preset (the CONTROLS page) in the game; the viewer
+        // takes its --controls file, or the user's controls.txt.
+        const std::string folder = window_.settingsFolder();
+        const auto controls = c.options ? loadPlayerControls(files, c.options->controlsPreset, folder, c.controls)
+                                        : input::loadControls(files, input::userControlsFile(c.controls, folder));
         actions_ = std::make_unique<input::Actions>(controls, "DRIVER1");
         uiActions_ = std::make_unique<input::Actions>(controls, "UI");
         auto cld = track_->readRouteFile(".cld");

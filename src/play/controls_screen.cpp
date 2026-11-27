@@ -5,6 +5,7 @@
 #include "core/log.h"
 #include "core/text.h"
 #include "input/actions.h"
+#include "play/controls_preset.h"
 
 #include <algorithm>
 #include <cmath>
@@ -23,7 +24,7 @@ constexpr float kWaitLimit = 8.0f;                    // s a wait for a press la
 // The page's layout inside the window's empty frame (TEXTURED_SURFACE,
 // 0.151 0.208 0.695 0.609), in the wheel page's fonts and colours.
 constexpr float kLabelX = 0.17f, kKeyX = 0.45f, kPadX = 0.66f;
-constexpr float kHeadY = 0.215f, kFirstRowY = 0.255f, kRowStep = 0.037f, kRowHeight = 0.036f;
+constexpr float kPresetY = 0.215f, kHeadY = 0.257f, kFirstRowY = 0.292f, kRowStep = 0.035f, kRowHeight = 0.034f;
 
 std::string element(const std::string& type, const std::string& id, float x, float y, float width,
                     const std::string& font, const std::string& highFont) {
@@ -39,9 +40,15 @@ std::string rowId(const char* what, size_t row) {
 
 } // namespace
 
-ControlsScreen::ControlsScreen(core::GameFiles& files, std::string userFile, const platform::Devices& devices,
-                               const std::vector<std::string>& strings)
-    : files_(files), userFile_(std::move(userFile)), devices_(devices), strings_(strings) {
+ControlsScreen::ControlsScreen(core::GameFiles& files, std::string settingsFolder, const platform::Devices& devices,
+                               const std::vector<std::string>& strings, game::Options& options)
+    : files_(files),
+      settingsFolder_(std::move(settingsFolder)),
+      userFile_(userControlsPath(settingsFolder_)),
+      devices_(devices),
+      strings_(strings),
+      options_(options),
+      presets_(controlsPresets()) {
     // The rows and the page's own words (config/controls.toml).
     std::map<std::string, input::ActionLabel> labels;
     if (auto text = files_.read("controls_dx9_e.txt")) labels = input::parseActionLabels({text->begin(), text->end()});
@@ -69,6 +76,7 @@ ControlsScreen::ControlsScreen(core::GameFiles& files, std::string userFile, con
             const auto text = [&](const char* key, std::string& out) {
                 if (const toml::node* n = config["text"][key].node()) out = core::configText(*n);
             };
+            text("preset", presetText_);
             text("keyboard", keyboardText_);
             text("pad", padText_);
             text("none", noneText_);
@@ -81,21 +89,32 @@ ControlsScreen::ControlsScreen(core::GameFiles& files, std::string userFile, con
     if (rows_.empty()) core::logWarning("controls.toml: no rows; the CONTROLS page is empty");
 }
 
-void ControlsScreen::load(bool defaults) {
-    // DRIVER1's bindings, the game's maps of it together (keyboard and game
-    // devices from controls_dx9, pads from controls_xbox).
-    const std::vector<input::ActionMap> maps = input::loadControls(files_, defaults ? std::string() : userFile_);
-    std::vector<input::Binding>& out = defaults ? defaults_ : bindings_;
+void ControlsScreen::load(const std::string& preset, std::vector<input::Binding>& out) const {
+    // DRIVER1's bindings as the preset has them, the game's maps of it
+    // together (keyboard and game devices from controls_dx9, pads from
+    // controls_xbox).
+    const std::vector<input::ActionMap> maps = loadPlayerControls(files_, preset, settingsFolder_);
     out.clear();
     for (const input::ActionMap& m : maps) {
         if (m.name == kMap) out.insert(out.end(), m.bindings.begin(), m.bindings.end());
     }
 }
 
+int ControlsScreen::presetIndex() const {
+    for (size_t i = 0; i < presets_.size(); ++i) {
+        if (presets_[i].name == preset_) return int(i);
+    }
+    return 0;
+}
+
 void ControlsScreen::open(FrontEndWindow& w) {
-    load(false);
-    load(true);
-    focus_ = 0;
+    preset_ = presets_[0].name;
+    for (const ControlsPreset& p : presets_) {
+        if (p.name == options_.controlsPreset) preset_ = p.name;
+    }
+    load(preset_, bindings_);
+    load(presets_[0].name, defaults_);  // the game's own (CLASSIC)
+    focus_ = -1;
     column_ = Column::Keyboard;
     capturing_ = false;
     scene::UiScreen& s = w.screen();
@@ -103,6 +122,8 @@ void ControlsScreen::open(FrontEndWindow& w) {
         const std::string font = "concielian12 255 255 255 255", high = "concielian12 255 0 180 255";
         const std::string head = "concielian12 255 232 106 23";
         std::string ui = "[BeginUI]\n";
+        ui += element("Text", "CTL_PRESET_L", kLabelX, kPresetY, 0.27f, font, font);
+        ui += element("Button", "CTL_PRESET", kKeyX, kPresetY, 0.4f, font, high);
         ui += element("Text", "CTL_HEAD_KEY", kKeyX, kHeadY, 0.2f, head, head);
         ui += element("Text", "CTL_HEAD_PAD", kPadX, kHeadY, 0.18f, head, head);
         ui += element("Text", "CTL_PROMPT", 0.45f, 0.117f, 0.46f, font, font);
@@ -160,6 +181,9 @@ std::string ControlsScreen::cellText(const Row& row, Column column) const {
 
 void ControlsScreen::show(FrontEndWindow& w) {
     scene::UiScreen& s = w.screen();
+    s.setText("CTL_PRESET_L", presetText_);
+    s.setText("CTL_PRESET", presets_[size_t(presetIndex())].label);
+    s.setHighlighted("CTL_PRESET", focus_ == -1);
     s.setText("CTL_HEAD_KEY", keyboardText_);
     s.setText("CTL_HEAD_PAD", padText_);
     s.setText("CTL_PROMPT", capturing_ ? (column_ == Column::Keyboard ? pressKeyText_ : pressPadText_) : "");
@@ -286,11 +310,31 @@ bool ControlsScreen::save() const {
         text << in.rdbuf();
         user = input::parseControls(text.str());
     }
+    // The page's actions, and any other the preset it started from changed
+    // (MODERN moves the crew orders off WASD).
+    const auto same = [](const input::Binding& a, const input::Binding& b) {
+        return a.control.kind == b.control.kind && a.control.index == b.control.index &&
+               a.control2.kind == b.control2.kind && a.control2.index == b.control2.index && a.sign == b.sign;
+    };
+    const auto changed = [&](const std::string& action) {
+        std::vector<const input::Binding*> now, game;
+        for (const input::Binding& b : bindings_) {
+            if (b.action == action) now.push_back(&b);
+        }
+        for (const input::Binding& b : defaults_) {
+            if (b.action == action) game.push_back(&b);
+        }
+        if (now.size() != game.size()) return true;
+        for (size_t i = 0; i < now.size(); ++i) {
+            if (!same(*now[i], *game[i])) return true;
+        }
+        return false;
+    };
     const auto onPage = [&](const std::string& action) {
         for (const Row& r : rows_) {
             if (r.action == action) return true;
         }
-        return false;
+        return changed(action);
     };
     input::ActionMap* driver = nullptr;
     for (input::ActionMap& m : user) {
@@ -335,23 +379,34 @@ ControlsScreen::Result ControlsScreen::step(FrontEndWindow& w, frontend::UiCode 
             sounds.play("CLICK");
         } else if (capture(got, sign)) {
             assign(got, sign);
+            preset_ = kCustomPreset;  // a change makes it the player's own
             capturing_ = false;
             sounds.play("CLICK");
         }
         if (!capturing_) show(w);
         return Result::None;
     }
-    const int last = int(rows_.size()) + 1;  // DONE
+    // The rows: the preset (-1), the actions, RESET TO DEFAULTS, DONE.
+    const int count = int(rows_.size()) + 3;
+    const bool onRow = focus_ >= 0 && focus_ < int(rows_.size());
     switch (code) {
         case UiCode::Up:
         case UiCode::Down:
-            focus_ = (focus_ + (code == UiCode::Down ? 1 : last)) % (last + 1);
+            focus_ = (focus_ + 1 + (code == UiCode::Down ? 1 : count - 1)) % count - 1;
             sounds.play("SELECT");
             show(w);
             break;
         case UiCode::Left:
         case UiCode::Right:
-            if (focus_ < int(rows_.size())) {
+            if (focus_ == -1) {
+                // Another preset: its bindings on show. CUSTOM without a file
+                // of its own starts from what was on show.
+                const int n = int(presets_.size());
+                preset_ = presets_[size_t((presetIndex() + (code == UiCode::Right ? 1 : n - 1)) % n)].name;
+                if (preset_ != kCustomPreset || std::ifstream(userFile_).good()) load(preset_, bindings_);
+                sounds.play("SELECT");
+                show(w);
+            } else if (onRow) {
                 column_ = column_ == Column::Keyboard ? Column::Pad : Column::Keyboard;
                 sounds.play("SELECT");
                 show(w);
@@ -359,12 +414,15 @@ ControlsScreen::Result ControlsScreen::step(FrontEndWindow& w, frontend::UiCode 
             break;
         case UiCode::Select:
             sounds.play("CLICK");
-            if (focus_ < int(rows_.size())) {
+            if (onRow) {
                 startCapture();
             } else if (focus_ == int(rows_.size())) {
-                bindings_ = defaults_;  // the game's, until DONE keeps them
-            } else {
-                save();
+                bindings_ = defaults_;  // the game's own
+                preset_ = presets_[0].name;
+            } else if (focus_ == int(rows_.size()) + 1) {
+                // DONE: the preset kept; CUSTOM's bindings written.
+                options_.controlsPreset = preset_;
+                if (preset_ == kCustomPreset) save();
                 return Result::Done;
             }
             show(w);

@@ -33,6 +33,9 @@ struct Options {
     bool speedDependentSteering = true;
     bool forceFeedback = true;
     float forceFeedbackStrength = 0.5f;
+    // CONTROLS: the preset driven with (the port's page: classic, modern,
+    // custom...; play::controlsPresets).
+    std::string controlsPreset = "classic";
     // VOICE: device names, "none" for none.
     std::string voiceInput = "none", voiceOutput = "none";
 };

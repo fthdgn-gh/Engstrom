@@ -245,6 +245,7 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         if (!controls_) return;
         const play::ControlsScreen::Result r = controls_->step(window(name), code, sounds_, seconds);
         if (r == play::ControlsScreen::Result::None) return;
+        if (r == play::ControlsScreen::Result::Done && saveOptions_) saveOptions_();  // the preset
         if (auto route = flow_.route(name, r == play::ControlsScreen::Result::Done ? "done" : "back")) follow(*route);
     } else if (kind.rfind("options", 0) == 0 && kind != "optionsmenu") {
         // An options page: left by DONE or BACK, the options kept.

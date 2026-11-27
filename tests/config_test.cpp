@@ -6,10 +6,12 @@
 #include "core/byte_reader.h"
 #include "core/config_file.h"
 #include "game/race/weather.h"
+#include "input/controls.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <string>
 
@@ -84,6 +86,30 @@ int main() {
                   throw core::ParseError("weather.toml: not Clear and Wet");
           }),
           "config/weather.toml: Clear and Wet");
+
+    {
+        // The MODERN controls preset: every control known, and no key drives
+        // two actions.
+        std::vector<std::string> unknown;
+        const auto maps = input::parseControls(readConfig("controls-modern.txt"), &unknown);
+        std::map<int, std::string> keys;
+        bool clash = false;
+        for (const input::ActionMap& m : maps) {
+            for (const input::Binding& b : m.bindings) {
+                for (const input::Control& c : {b.control, b.control2}) {
+                    if (c.kind != input::Control::Kind::Key) continue;
+                    auto [it, added] = keys.emplace(c.index, b.action);
+                    clash = clash || (!added && it->second != b.action);
+                }
+            }
+        }
+        check(maps.size() == 1 && maps[0].name == "DRIVER1" && unknown.empty() && !clash && keys.size() > 20,
+              "config/controls-modern.txt: DRIVER1, every control known, no key twice");
+        const toml::table controls = core::parseConfig(readConfig("controls.toml"), "controls.toml");
+        check(controls["presets"].as_array() && controls["presets"].as_array()->size() == 3 &&
+                  controls["rows"].as_array() && controls["rows"].as_array()->size() == 13,
+              "config/controls.toml: three presets, thirteen rows");
+    }
 
     std::printf("%s (%d failure(s))\n", failures ? "FAILED" : "passed", failures);
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;

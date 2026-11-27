@@ -76,6 +76,7 @@ Options parseOptions(const std::string& text, const std::string& source) {
     read(file, "wheel", "speed-dependent-steering", o.speedDependentSteering);
     read(file, "wheel", "force-feedback", o.forceFeedback);
     read(file, "wheel", "force-feedback-strength", o.forceFeedbackStrength, 0.0f, 1.0f);
+    read(file, "controls", "preset", o.controlsPreset);
     read(file, "voice", "input", o.voiceInput);
     read(file, "voice", "output", o.voiceOutput);
     return o;
@@ -97,6 +98,7 @@ std::string writeOptions(const Options& o) {
         << "\nspeed-dependent-steering = " << yes(o.speedDependentSteering)
         << "\nforce-feedback = " << yes(o.forceFeedback) << "\nforce-feedback-strength = " << o.forceFeedbackStrength
         << "\n\n";
+    out << "[controls]\npreset = " << quoted(o.controlsPreset) << "  # the CONTROLS page's\n\n";
     out << "[voice]\ninput = " << quoted(o.voiceInput) << "\noutput = " << quoted(o.voiceOutput) << "\n";
     return out.str();
 }

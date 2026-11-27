@@ -115,7 +115,7 @@ int run(int argc, char** argv) {
     // The player's options (settings.toml in the settings folder).
     game::Options options = engstrom::loadOptions(window->settingsFolder());
     const auto saveOptions = [&] { engstrom::saveOptions(window->settingsFolder(), options); };
-    play::ControlsScreen controlsScreen(files, window->settingsFolder() + "controls.txt", window->devices(), strings);
+    play::ControlsScreen controlsScreen(files, window->settingsFolder(), window->devices(), strings, options);
     engstrom::FrontEnd frontEnd(*device, settings, std::move(flow), std::move(strings), args.first, options,
                                 saveOptions);
     frontEnd.setControlsScreen(&controlsScreen);

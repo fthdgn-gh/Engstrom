@@ -174,6 +174,17 @@ language packs can translate them ([modding.md](modding.md), "Languages").
 
 Built as `play::ControlsScreen` (window kind `OptionsControls`):
 
+- **Presets** (the first row, LEFT / RIGHT; `config/controls.toml`
+  `presets`): **CLASSIC**, the game's own bindings; **MODERN**
+  (`config/controls-modern.txt`, in the controls files' syntax: WASD,
+  SPACE handbrake, SHIFT nitro, E / Q gears; on a pad RT / LT, A handbrake,
+  X nitro, B reverse, RB / LB gears; the crew orders moved to 1-4); and
+  **CUSTOM**, the player's `controls.txt`. Changing a binding makes the
+  page CUSTOM, starting from the preset on show; RESET TO DEFAULTS goes
+  back to CLASSIC. The preset is kept in `settings.toml` (`[controls]
+  preset`) and races load it (`play::loadPlayerControls`). A mod can add a
+  preset with its own file.
+
 - **Rows**: `config/controls.toml`, the driving actions in order, steering
   as two rows (left, right). Each row's name is the game's own for that
   control, from the DirectInput sections of `controls_dx9_<language>.txt`
@@ -188,11 +199,12 @@ Built as `play::ControlsScreen` (window kind `OptionsControls`):
   Steering on the pad takes a stick (the whole axis, both rows); a
   one-way action takes a stick in the direction pushed, a trigger, or a
   button. No conflict check: a key can drive two actions.
-- **RESET TO DEFAULTS** puts the game's bindings back; **DONE** writes the
-  file (`controls.txt` in the settings folder): the user file's other maps
-  and actions kept, and for every action on the page all its bindings,
-  since a user binding of an action replaces all the game's for it.
-  **BACK** leaves without writing. Races read the file as they start.
+- **DONE** keeps the preset and, for CUSTOM, writes the file
+  (`controls.txt` in the settings folder): the user file's other maps and
+  actions kept, and for every action on the page, or that the preset
+  changed, all its bindings, since a user binding of an action replaces all
+  the game's for it. **BACK** leaves without writing. Races read them as
+  they start.
 - The keyboard horn: the game binds H only in its DirectInput section,
   which the port does not read, so the horn has no key until one is bound
   here.
