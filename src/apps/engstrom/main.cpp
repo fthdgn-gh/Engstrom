@@ -57,7 +57,7 @@ struct Args {
     std::string padPrompts;            // (testing) a pad's prompts whatever is used: letters, letters-mirrored, shapes
     bool exposure = true;              // the game's exposure in races (play::Exposure; open whether it runs)
     std::string keys;                  // (testing) scripted key presses (engstrom::KeyScript)
-    std::string settings;              // (testing) a settings folder instead of the user's
+    std::string settings;              // the user's folder instead of the usual one (platform::settingsFolder)
 };
 
 bool parseArgs(int argc, char** argv, Args& a) {
@@ -71,6 +71,8 @@ bool parseArgs(int argc, char** argv, Args& a) {
             a.windowGiven = true;
         } else if (arg == "--no-exposure") {
             a.exposure = false;
+        } else if (arg == "--settings" && hasValue) {
+            a.settings = argv[++i];
 #if ENGSTROM_DEV_TOOLS
             // Testing: not in a release build (docs/port/building.md, "Developer tools").
         } else if (arg == "--first" && hasValue) {
@@ -89,8 +91,6 @@ bool parseArgs(int argc, char** argv, Args& a) {
             a.intro = false;
         } else if (arg == "--keys" && hasValue) {
             a.keys = argv[++i];
-        } else if (arg == "--settings" && hasValue) {
-            a.settings = argv[++i];
 #endif
         } else {
             return false;
@@ -139,17 +139,17 @@ int run(int argc, char** argv) {
     Args args;
     if (!parseArgs(argc, argv, args)) {
         std::fprintf(stderr,
-                     "usage: engstrom [--game DIR] [--window WxH] [--no-exposure]\n"
+                     "usage: engstrom [--game DIR] [--window WxH] [--no-exposure] [--settings DIR]\n"
 #if ENGSTROM_DEV_TOOLS
                      "testing: [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro] [--mute] [--ui-anchored] "
-                     "[--pad-prompts "
-                     "LAYOUT] [--keys SCRIPT] "
-                     "[--settings DIR]\n"
+                     "[--pad-prompts LAYOUT] [--keys SCRIPT]\n"
 #endif
         );
         return 2;
     }
     audio::muted() = args.mute;
+    // The user's folder: --settings's, else platform::settingsFolder's choice.
+    if (!args.settings.empty()) platform::useSettingsFolder(args.settings);
     play::ScreenSettings settings;
     settings.uiAnchored = args.uiAnchored;
     settings.gameDir = play::resolveGameFolder(
@@ -164,12 +164,9 @@ int run(int argc, char** argv) {
     if (flowFiles.empty()) throw std::runtime_error("no config/frontend.toml next to the executable");
     for (const core::GameFiles::ConfigText& file : flowFiles) flow.add(file.text, file.source);
 
-    // The user's settings folder, or (testing) another: options, controls.
-    std::string settingsDir = platform::settingsFolder();
-    if (!args.settings.empty()) {
-        std::filesystem::create_directories(args.settings);
-        settingsDir = (std::filesystem::absolute(args.settings) / "").string();
-    }
+    // The user's folder: options, controls, profile copies.
+    const std::string settingsDir = platform::settingsFolder();
+    core::logInfo("user folder: " + settingsDir);
     // The player's options (settings.toml in the settings folder).
     bool freshOptions = false;
     game::Options options = engstrom::loadOptions(settingsDir, &freshOptions);

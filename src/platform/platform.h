@@ -175,8 +175,18 @@ std::unique_ptr<Window> createWindow(const std::string& title, int width, int he
 // The main display's desktop size in pixels; false when not known.
 bool desktopSize(int& width, int& height);
 
-// The user's settings folder (as Window::settingsFolder), usable before a
-// window exists.
+// The user's folder (settings, controls, Engstrom's profile copies; as
+// Window::settingsFolder), usable before a window exists. In order: the one
+// useSettingsFolder named (--settings), a `user` folder next to the
+// executable when there is one (portable), else the system's for Engstrom
+// (defaultSettingsFolder). Ends with a path separator; empty if none.
+// docs/port/building.md, "Where Engstrom keeps its files".
 std::string settingsFolder();
+void useSettingsFolder(const std::string& folder);
+
+// Backend: the system's folder for Engstrom's files (created), and the
+// executable's folder; each ends with a path separator, empty if none.
+std::string defaultSettingsFolder();
+std::string executableFolder();
 
 } // namespace platform

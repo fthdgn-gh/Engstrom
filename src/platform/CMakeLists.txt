@@ -1,7 +1,7 @@
 # Platform backend, selected with ENGSTROM_PLATFORM (docs/port/architecture.md).
 
 if(ENGSTROM_PLATFORM STREQUAL "sdl3")
-    add_library(engstrom_platform STATIC sdl3/platform_sdl3.cpp)
+    add_library(engstrom_platform STATIC settings_folder.cpp sdl3/platform_sdl3.cpp)
     target_link_libraries(engstrom_platform PUBLIC SDL3::SDL3)
 else()
     message(FATAL_ERROR "Unknown ENGSTROM_PLATFORM '${ENGSTROM_PLATFORM}'")

@@ -93,7 +93,7 @@ the device's own order.
 
 The port reads a bindings file of your own: `controls.toml` in the
 settings folder (`inputcheck` prints where it is; on Windows
-`%APPDATA%\Engstrom\Engstrom\`), as the CONTROLS page writes it, or the
+`%APPDATA%\Engstrom\`), as the CONTROLS page writes it, or the
 file given with `--controls <file>` in `viewer` and `inputcheck`. For
 every action a map lists, your bindings replace the game's bindings of
 that action; other actions keep the game's. The presets of the CONTROLS

@@ -129,8 +129,8 @@ The game's testing options (developer builds only):
 - `--pad-prompts LAYOUT`: the prompts as with a pad of that face-button
   layout in use (`letters`, `letters-mirrored`, `shapes`), whatever is
   pressed (for screenshots without a pad);
-- `--settings DIR`: a settings folder in place of the user's (options,
-  controls), so a test never touches the real one;
+- `--settings DIR` (any build, see "Where Engstrom keeps its files"):
+  for tests, a scratch folder so a test never touches the real one;
 - `--keys SCRIPT`: key presses fed through the game's own input, so only
   the game sees them and it needs no focus: comma-separated steps, a key
   name (`enter`, `esc`, `up`, `down`, `left`, `right`, `space`, `pgup`,
@@ -181,6 +181,26 @@ in (so Engstrom can be put in the game's folder), then the original
 game's install path from the Windows registry (`apppath`, then the
 installer's uninstall entry). The check tools take the folder as their
 first argument.
+
+### Where Engstrom keeps its files
+
+The user's folder holds `settings.toml`, `controls.toml`,
+`game-folder.txt` and Engstrom's copies of the game's profiles
+(`profiles\`; the game's own SAVE folder is only read). It is the first of:
+
+1. the folder given with `--settings DIR` (made if missing);
+2. a folder named `user` next to the executable, if there is one
+   (portable: make it, and everything stays with Engstrom);
+3. the system's folder for Engstrom: `%APPDATA%\Engstrom\` on Windows,
+   `~/.local/share/Engstrom/` on Linux (`$XDG_DATA_HOME`),
+   `~/Library/Application Support/Engstrom/` on macOS. Builds before
+   2026-11-28 used an `Engstrom` folder inside it; its files are moved up
+   once.
+
+The game logs which one it uses ("user folder: ..."). Other platforms'
+backends give their own system folder (`platform::defaultSettingsFolder`):
+the console ports' save data areas, the phone apps' private storage
+(architecture.md).
 
 The examples use `build/linux-x64`; on Windows the folder is
 `build/windows-x64` (and the programs end in `.exe`).

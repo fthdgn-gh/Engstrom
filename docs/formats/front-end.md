@@ -363,7 +363,7 @@ The graphics defaults come from a table by the graphics card (the port
 starts from medium reflections, the others on, detail 0.75).
 
 The port keeps the options in its own `settings.toml` (the settings
-folder: `%APPDATA%\Engstrom\Engstrom` on Windows), its graphics read
+folder: `%APPDATA%\Engstrom` on Windows), its graphics read
 from the game's `reg.cf1` the first time ([startup.md](startup.md));
 `game::Options`. Applied so far: the front end's music and UI sound
 volumes, the race's sound (SFX), units, track map, driver aid info,

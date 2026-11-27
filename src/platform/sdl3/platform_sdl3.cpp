@@ -414,12 +414,20 @@ bool desktopSize(int& width, int& height) {
     return true;
 }
 
-std::string settingsFolder() {
-    char* path = SDL_GetPrefPath("Engstrom", "Engstrom");
+std::string defaultSettingsFolder() {
+    // No organisation folder: %APPDATA%\Engstrom\ on Windows,
+    // ~/.local/share/Engstrom/ on Linux (XDG_DATA_HOME),
+    // ~/Library/Application Support/Engstrom/ on macOS.
+    char* path = SDL_GetPrefPath("", "Engstrom");
     if (!path) return {};
     std::string folder = path;
     SDL_free(path);
     return folder;
+}
+
+std::string executableFolder() {
+    const char* path = SDL_GetBasePath();  // owned by SDL
+    return path ? std::string(path) : std::string();
 }
 
 std::unique_ptr<Window> createWindow(const std::string& title, int width, int height, bool fullscreen) {

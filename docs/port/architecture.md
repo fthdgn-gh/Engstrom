@@ -93,6 +93,14 @@ are split into subfolders by area (namespaces stay one per layer:
 `core/`, `physics/`, `input/`, `audio/`, `gfx/` and `platform/` are small
 and stay flat (backends in their own subfolders).
 
+The user's folder (settings, controls, profile copies) is chosen once in
+`platform/settings_folder.cpp`: `--settings`, a portable `user` folder,
+else the backend's `defaultSettingsFolder()` (building.md, "Where Engstrom
+keeps its files"). SDL3 gives the desktop folders and the phones' private
+app storage. A console backend returns its save data area, e.g. the Vita's
+`ux0:data/Engstrom/` (homebrew) or the PS4's and PS5's save data mount,
+and the game's own files sit under their storage rules too (Targets).
+
 ## `gfx::Device`
 
 Defined in `src/gfx/device.h`. It offers only what an OpenGL ES 2-class GPU
