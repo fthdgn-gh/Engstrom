@@ -267,7 +267,10 @@ the choice. CREATE NEW DRIVER and DELETE are as above
 ([saves.md](saves.md#the-port)): the keyboard takes the PC's keys too
 (letters, SHIFT for capitals, digits, space, backspace); its SHIFT key
 makes the next letter lower case (the port's choice). The overwrite
-question comes for a name already listed, in any case.
+question comes for a name already listed, in any case; YES makes the
+port's profile of that name, which a game's profile of the name then
+stays behind. The port's options are its own (`settings.toml`), not the
+profile's, so a new profile leaves them as they are.
 
 ## Extras (`extras`)
 

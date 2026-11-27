@@ -308,7 +308,9 @@ void FrontEnd::openProfiles(play::FrontEndWindow& w) {
     std::vector<std::string> captions = {own.empty() ? std::string() : own[0]};
     items[0].caption = captions[0];
     int select = profiles_.empty() ? 0 : 1;
-    for (size_t i = 0; i < profiles_.size(); ++i) {
+    // The list shows 10 at most (the game's save code reads 11).
+    constexpr size_t kListed = 10;
+    for (size_t i = 0; i < profiles_.size() && i < kListed; ++i) {
         frontend::MenuItem item = items[0];
         item.caption = profiles_[i];
         item.action = "profile";
