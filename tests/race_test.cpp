@@ -907,6 +907,27 @@ int main() {
     }
 
     {
+        // The STEERING WHEEL page: a wheel is linear x (sensitivity + 1) and
+        // followed at once; without speed-dependent steering a pad's target
+        // does not shrink with speed.
+        physics::Vehicle car(makeCar());
+        game::PlayerInput::Raw half;
+        half.steering = 0.5f;
+        game::PlayerInput wheel(1.0f), pad(1.0f), flat(1.0f);
+        wheel.setWheel(true, true);
+        flat.setWheel(false, false);
+        const float w = wheel.update(half, car, 1.0f / 60.0f).steering;
+        float p = 0, f = 0;
+        for (int i = 0; i < 300; ++i) {  // standing still: the shrink is 1 either way
+            p = pad.update(half, car, 1.0f / 60.0f).steering;
+            f = flat.update(half, car, 1.0f / 60.0f).steering;
+        }
+        check(std::fabs(w - std::min(1.0f, 0.83f * 0.75f)) < 1e-5f && std::fabs(p - f) < 1e-5f &&
+                  std::fabs(p - 0.83f * std::pow(0.5f, 1.625f)) < 1e-4f,
+              "steering: a wheel at once and linear; a pad through its curve");
+    }
+
+    {
         // The HARD difficulty: base skill 0.75 x + 0.25, before the rubber band.
         game::Pace normal, hard;
         game::Dice dice(1);

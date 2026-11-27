@@ -243,9 +243,14 @@ WHEEL off, USE SPEED DEPENDENT STEERING on, USE FORCE FEEDBACK on, FORCE
 FEEDBACK STRENGTH and STEERING SENSITIVITY at 5 of 10 segments (so
 `s` = 0.5: `e` = 1.63, half stick steers a third). The "wheel" row above is
 then presumably the USE STEERING WHEEL option rather than the device (not
-checked in the code). The port applies the pad curve with speed
-sensitivity on and `s` = 0.5; the viewer's `--steering-sensitivity` sets
-`s`. **Open:** which input counts as "other", `SteeringSpeed`'s use, and
+checked in the code). The port takes the rows as the options set them:
+USE STEERING WHEEL gives the wheel row (the steering then follows at
+once), otherwise the pad row with speed sensitivity as USE SPEED
+DEPENDENT STEERING says; `s` from the slider (0.5 by default; the
+viewer's `--steering-sensitivity`). The device layer also builds an axis
+table, `(1 − a)·x + a·x³` with a = −0.2 when speed-dependent steering is
+on and +0.2 when off; which axis it shapes is not known, so the port does
+not apply it. **Open:** which input counts as "other", `SteeringSpeed`'s use, and
 where the options are stored (the constructor is obfuscated).
 
 ### Upgrades

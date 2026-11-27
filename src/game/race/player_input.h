@@ -22,8 +22,8 @@ public:
 
     // The driver's tunable steering settings, with the game's defaults:
     // "STEERING SPEED", steering units per second towards the stick
-    // (3x towards the centre; the game makes it instant on a wheel, which
-    // the port does not tell apart yet), and "CAR SPECIFIC SENSITIVITY",
+    // (3x towards the centre; instant with USE STEERING WHEEL), and "CAR
+    // SPECIFIC SENSITIVITY",
     // a factor on the car's SteeringFactor.
     static constexpr float kSteeringRate = 0.61f;
     static constexpr float kSensitivity = 0.83f;
@@ -36,16 +36,29 @@ public:
 
     explicit PlayerInput(float steeringFactor, float stickSensitivity = kDefaultStickSensitivity)
         : steeringFactor_(steeringFactor > 0 ? steeringFactor : 1.0f),
-          stickExponent_(0.8f + 1.65f * (1.0f - std::clamp(stickSensitivity, 0.0f, 1.0f))) {}
+          stickExponent_(0.8f + 1.65f * (1.0f - std::clamp(stickSensitivity, 0.0f, 1.0f))),
+          sensitivity_(std::clamp(stickSensitivity, 0.0f, 1.0f)) {}
 
     // Shapes `raw` for `car`; may change its gear (reverse, manual shifts).
     physics::VehicleControls update(const Raw& raw, physics::Vehicle& car, float seconds);
     void reset() { steering_ = 0.0f; }
-    void setStickSensitivity(float s) { stickExponent_ = 0.8f + 1.65f * (1.0f - std::clamp(s, 0.0f, 1.0f)); }
+    void setStickSensitivity(float s) {
+        sensitivity_ = std::clamp(s, 0.0f, 1.0f);
+        stickExponent_ = 0.8f + 1.65f * (1.0f - sensitivity_);
+    }
+    // The STEERING WHEEL page's rows: USE STEERING WHEEL (the stick taken
+    // linearly, x (sensitivity + 1), and followed at once) and USE SPEED
+    // DEPENDENT STEERING (off: no shrinking with speed).
+    void setWheel(bool wheel, bool speedDependent) {
+        wheel_ = wheel;
+        speedDependent_ = speedDependent;
+    }
 
 private:
     float steeringFactor_;
     float stickExponent_;
+    float sensitivity_ = kDefaultStickSensitivity;
+    bool wheel_ = false, speedDependent_ = true;
     float steering_ = 0.0f;
 };
 

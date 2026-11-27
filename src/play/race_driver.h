@@ -78,6 +78,7 @@ public:
         if (replay) session_.play(replay);
         setAutopilot(autopilot);
         input_ = std::make_unique<game::PlayerInput>(steeringFactor_, stickSensitivity_);
+        input_->setWheel(wheel_, speedDependent_);
         lastCount_ = -1;
         reportedFinish_ = false;
         reportTimer_ = 0.0f;
@@ -191,6 +192,12 @@ public:
     void setHardAi(bool on) {
         hardAi_ = on;
         session_.setHardAi(on);
+    }
+    // The STEERING WHEEL page's USE STEERING WHEEL and USE SPEED DEPENDENT STEERING.
+    void setWheel(bool wheel, bool speedDependent) {
+        wheel_ = wheel;
+        speedDependent_ = speedDependent;
+        input_->setWheel(wheel, speedDependent);
     }
     void setStickSensitivity(float s) {
         stickSensitivity_ = s;
@@ -352,6 +359,7 @@ private:
     bool autopilot_ = false, sprint_ = false, wet_ = false, extremeNitro_ = false;
     float aiLevel_ = 0.0f;
     bool autoGears_ = true, hardAi_ = false;
+    bool wheel_ = false, speedDependent_ = true;
     game::RaceSession::Challenge challenge_ = game::RaceSession::Challenge::None;
     float challengeTarget_ = 0.0f;
     float showOffMinutes_ = 0.0f, showOffMultiplier_ = 1.0f;

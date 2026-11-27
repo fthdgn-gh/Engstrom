@@ -25,9 +25,15 @@ physics::VehicleControls PlayerInput::update(const Raw& raw, physics::Vehicle& c
     // 140 mph), then the wheel turns towards it at a limited rate.
     // The response curve, on the stick's size (keys, always 0 or 1, pass unchanged).
     float stick = std::clamp(raw.steering, -1.0f, 1.0f);
-    if (stick != 0.0f) stick = std::copysign(std::pow(std::fabs(stick), stickExponent_), stick);
-    const float mph = std::min(std::fabs(speed) * 2.235f, 140.0f);
-    const float target = ((1.0f - mph / 140.0f) * 0.75f + 0.25f) * stick;
+    float target = 0.0f;
+    if (wheel_) {
+        // A wheel: linear, and the car's wheels follow it at once.
+        steering_ = target = (sensitivity_ + 1.0f) * stick;
+    } else {
+        if (stick != 0.0f) stick = std::copysign(std::pow(std::fabs(stick), stickExponent_), stick);
+        const float mph = std::min(std::fabs(speed) * 2.235f, 140.0f);
+        target = speedDependent_ ? ((1.0f - mph / 140.0f) * 0.75f + 0.25f) * stick : stick;
+    }
     const float change = target - steering_;
     const float rate = (stick * change <= 0.0f ? 3.0f : 1.0f) * kSteeringRate * seconds;
     steering_ += std::clamp(change, -rate, rate);

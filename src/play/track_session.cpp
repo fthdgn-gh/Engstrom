@@ -136,6 +136,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         // Headlights on at night or in the wet, set once as the car loads.
         driver_->setHeadlights(track_->night() || c.wet);
         driver_->setStickSensitivity(c.stickSensitivity);
+        driver_->setWheel(c.steeringWheel, c.speedDependentSteering);
         // Recorded (to save it, and in a race for the results menu's REPLAY).
         if (c.record || (c.race && !c.replay)) {
             recording_.race = c.raceNumber;
@@ -289,6 +290,8 @@ void TrackSession::takeOptions() {
     config_.motionBlur = o.motionBlur;
     config_.reflection = o.reflections;
     config_.stickSensitivity = o.steeringSensitivity;
+    config_.steeringWheel = o.useWheel;
+    config_.speedDependentSteering = o.speedDependentSteering;
     config_.sfxVolume = o.sfx;
     config_.autoGears = o.autoGears;
     config_.hardAi = o.aiDifficulty == 1;
@@ -309,6 +312,7 @@ void TrackSession::applyOptions() {
     if (sound_) sound_->setVolume(c.sfxVolume);  // (still muted while paused)
     if (driver_) {
         driver_->setStickSensitivity(c.stickSensitivity);
+        driver_->setWheel(c.steeringWheel, c.speedDependentSteering);
         driver_->setAutoGears(c.autoGears);
         if (!driver_->replaying()) driver_->setHardAi(c.hardAi);  // (a replay plays its own back)
     }

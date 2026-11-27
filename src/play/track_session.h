@@ -62,12 +62,13 @@ public:
         int reflection = 3;      // the game's REFLECTION option, 0-3
         float sfxVolume = 1.0f;  // the AUDIO page's SFX, 0..1
         float stickSensitivity = 0.5f;
-        bool autoGears = true;      // the GAME page's AUTO-GEARS
-        bool hardAi = false;        // its A.I. DIFFICULTY is HARD
-        float trackDetail = 0.75f;  // the GRAPHICS page's TRACK DETAIL, 0..1
-        bool shadows = true;        // the GRAPHICS page's SHADOWS: the projected shadows too
-        std::string controls;       // the user's controls file (empty: the default place)
-        std::string recordAudio;    // a WAV to save the race's sound in; empty: none
+        bool steeringWheel = false, speedDependentSteering = true;  // the STEERING WHEEL page's rows
+        bool autoGears = true;                                      // the GAME page's AUTO-GEARS
+        bool hardAi = false;                                        // its A.I. DIFFICULTY is HARD
+        float trackDetail = 0.75f;                                  // the GRAPHICS page's TRACK DETAIL, 0..1
+        bool shadows = true;      // the GRAPHICS page's SHADOWS: the projected shadows too
+        std::string controls;     // the user's controls file (empty: the default place)
+        std::string recordAudio;  // a WAV to save the race's sound in; empty: none
         gfx::DebugView debugView = gfx::DebugView::Shaded;
         ScreenSettings screen;
         // The game's pause menu on PAUSE, and "Quit Replay?" on the replay's
