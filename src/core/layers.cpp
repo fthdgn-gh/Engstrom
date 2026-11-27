@@ -37,32 +37,40 @@ const Layers& layers() {
     return current();
 }
 
-std::string findIgnoringCase(const std::string& base, const std::string& relativePath) {
-    fs::path path = base;
+namespace {
+
+// The path's parts from `index` on, under `path`: the exact name first, then
+// every other entry of the same name in another case (on a case-sensitive
+// system "Audio" and "audio" can both be there; the file may be in either).
+bool findParts(const fs::path& path, const std::vector<std::string>& parts, size_t index, fs::path& out) {
+    if (index == parts.size()) {
+        out = path;
+        return true;
+    }
     std::error_code ec;
+    const std::string& part = parts[index];
+    if (fs::exists(path / part, ec) && findParts(path / part, parts, index + 1, out)) return true;
+    const std::string wanted = toLower(part);
+    for (fs::directory_iterator it(path, ec), endIt; !ec && it != endIt; it.increment(ec)) {
+        const std::string name = it->path().filename().string();
+        if (name != part && toLower(name) == wanted && findParts(it->path(), parts, index + 1, out)) return true;
+    }
+    return false;
+}
+
+} // namespace
+
+std::string findIgnoringCase(const std::string& base, const std::string& relativePath) {
+    std::vector<std::string> parts;
     size_t start = 0;
     while (start <= relativePath.size()) {
         size_t end = relativePath.find_first_of("/\\", start);
         if (end == std::string::npos) end = relativePath.size();
-        const std::string part = relativePath.substr(start, end - start);
+        if (end > start) parts.push_back(relativePath.substr(start, end - start));
         start = end + 1;
-        if (part.empty()) continue;
-        if (fs::exists(path / part, ec)) {
-            path /= part;  // exact match (and the only kind on case-insensitive systems)
-            continue;
-        }
-        const std::string wanted = toLower(part);
-        bool found = false;
-        for (fs::directory_iterator it(path, ec), endIt; !ec && it != endIt; it.increment(ec)) {
-            if (toLower(it->path().filename().string()) == wanted) {
-                path = it->path();
-                found = true;
-                break;
-            }
-        }
-        if (!found) return {};
     }
-    return path.string();
+    fs::path found;
+    return findParts(fs::path(base), parts, 0, found) ? found.string() : std::string();
 }
 
 bool parseModManifest(const std::string& text, Mod& mod, std::string* error) {
