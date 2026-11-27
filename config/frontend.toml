@@ -11,8 +11,9 @@
 #   on.<action> = "<move> [<target>]"   what an action does in that window or
 #                      message box
 #
-# Moves: goto (switch to), goto_after_exit, open (on top), close, replace,
-# overlay, message (show the named box), quit.
+# Moves: goto (switch to; nothing when the window is already at the bottom),
+# reopen (switch to, even then), goto_after_exit, open (on top), close,
+# replace, overlay, message (show the named box), quit.
 
 # --- The boot -----------------------------------------------------------------
 # The warning cannot be skipped: 3 s on screen (the game's 5 s timer runs while
@@ -138,9 +139,10 @@ on.done = "replace opts_menu"
 on.back = "replace opts_menu"
 
 [window.opts_game_pc]
-kind    = "OptionsGame"
-on.done = "replace opts_menu"
-on.back = "replace opts_menu"
+kind        = "OptionsGame"
+on.done     = "replace opts_menu"
+on.back     = "replace opts_menu"
+on.language = "reopen opts_bg"  # its LANGUAGE row changed (Engstrom's): OPTIONS again, in the language"
 
 [window.opts_graphics]
 kind    = "OptionsGraphics"

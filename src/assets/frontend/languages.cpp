@@ -30,6 +30,7 @@ std::vector<Language> parseLanguages(const std::string& toml, const std::string&
             };
             text("id", l.id);
             text("name", l.name);
+            text("label", l.label);
             text("letter", l.letter);
             text("text", l.text);
             text("captions", l.captions);
@@ -79,6 +80,15 @@ Language findLanguage(const std::vector<Language>& languages, int windows) {
         if (l.windows == windows) return l;
     }
     return englishLanguage();
+}
+
+std::vector<Language> installedLanguages(core::GameFiles& files) {
+    std::vector<Language> out;
+    for (const Language& l : loadLanguages()) {
+        if (l.id == englishLanguage().id || files.read(l.text)) out.push_back(l);
+    }
+    if (out.empty()) out.push_back(englishLanguage());
+    return out;
 }
 
 std::vector<std::string> readGameText(core::GameFiles& files) {

@@ -252,6 +252,11 @@ void testNavigator() {
     n.step();
     n.step();
     check(log.empty(), "switching to the bottom window does nothing");
+    n.request(Navigator::Move::Reopen, "menu");
+    n.step();
+    n.step();
+    check(log == std::vector<std::string>({"-menu", "+menu"}), "reopen opens it again even so");
+    log.clear();
     bool done = false;
     n.request(Navigator::Move::SwitchAfterExit, "options");
     n.step([&] { return done; });

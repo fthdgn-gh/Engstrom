@@ -57,6 +57,7 @@ play::FrontEndWindow& FrontEnd::window(const std::string& name) {
 }
 
 void FrontEnd::opened(const std::string& name) {
+    if (stale_.erase(core::toLower(name))) windows_.erase(core::toLower(name));
     play::FrontEndWindow& w = window(name);
     w.opened(navigator_);
     Screen s;
@@ -149,6 +150,25 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
     messageName_.clear();
     const char* word = answer == play::MsgBox::Answer::Yes ? "yes" : answer == play::MsgBox::Answer::No ? "no" : "ok";
     if (auto route = flow_.route(name, word)) follow(*route);
+}
+
+void FrontEnd::changeLanguage(const std::string& page) {
+    assets::setLanguage(assets::findLanguage(assets::loadLanguages(), options_.language));
+    core::GameFiles files(settings_.gameDir);
+    files.mount("scripts.dat");
+    strings_ = assets::readGameText(files);  // in place: the screens hold it
+    if (controls_) controls_->readText(strings_);
+    // The windows read their captions as they are built: the closed ones
+    // dropped, the open ones built again when they next open.
+    for (auto it = windows_.begin(); it != windows_.end();) {
+        if (screens_.count(it->first)) {
+            stale_.insert(it->first);
+            ++it;
+        } else {
+            it = windows_.erase(it);
+        }
+    }
+    if (auto route = flow_.route(page, "language")) follow(*route);
 }
 
 void FrontEnd::follow(const frontend::Flow::Route& route) {
@@ -270,6 +290,11 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             return;
         }
         if (saveOptions_) saveOptions_();
+        if (r == play::OptionsScreens::Result::Done && !options_.language.empty() &&
+            options_.language != assets::language().id) {
+            changeLanguage(name);
+            return;
+        }
         if (auto route = flow_.route(name, r == play::OptionsScreens::Result::Done ? "done" : "back")) follow(*route);
     } else if (kind == "menu" || kind == "optionsmenu") {
         if (code != frontend::UiCode::Select && code != frontend::UiCode::Back) return;

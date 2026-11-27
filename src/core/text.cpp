@@ -29,6 +29,23 @@ std::string toUpper(std::string s) {
     return s;
 }
 
+std::string latin1ToUtf8(const std::string& s, bool upper) {
+    std::string out;
+    out.reserve(s.size());
+    for (const char ch : s) {
+        unsigned c = static_cast<unsigned char>(ch);
+        if (upper && c >= 'a' && c <= 'z') c -= 'a' - 'A';
+        if (upper && c >= 0xe0 && c <= 0xfe && c != 0xf7) c -= 0x20;  // à..þ to À..Þ (not ÷)
+        if (c < 0x80) {
+            out += char(c);
+        } else {
+            out += char(0xc0 | (c >> 6));
+            out += char(0x80 | (c & 0x3f));
+        }
+    }
+    return out;
+}
+
 void forEachKeyValue(const std::string& text,
                      const std::function<void(const std::string&, const std::string&)>& onPair) {
     size_t start = 0;

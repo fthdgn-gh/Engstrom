@@ -25,6 +25,8 @@ Flow::Route parseRoute(const toml::node& node, const std::string& source) {
     r.target = target;
     if (move == "goto") {
         r.move = Navigator::Move::SwitchTo;
+    } else if (move == "reopen") {
+        r.move = Navigator::Move::Reopen;
     } else if (move == "goto_after_exit") {
         r.move = Navigator::Move::SwitchAfterExit;
     } else if (move == "open") {

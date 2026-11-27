@@ -6,6 +6,7 @@
 // its own DONE / BACK rules, on game::Options. The front end or the pause
 // runs the windows; this fills and steps them.
 
+#include "assets/frontend/languages.h"
 #include "frontend/button_focus.h"
 #include "frontend/ui_input.h"
 #include "frontend/ui_sounds.h"
@@ -28,6 +29,12 @@ public:
     // OPTIONS (opts_menu, opts_ingame_menu): CONTROLLER reads CONTROLS, and
     // is not there in a race; STEERING WHEEL and VOICE come in before DONE.
     void openMenu(FrontEndWindow& w, bool inRace = false);
+
+    // The languages the GAME page offers (the front end's; the race's GAME
+    // window has no LANGUAGE row). Its row sits where the game's VIBRATION
+    // row is, which PC never shows; DONE keeps the choice in the options
+    // (the front end then changes the language).
+    void setLanguages(std::vector<assets::Language> languages) { languages_ = std::move(languages); }
 
     // A page (by its kind in the flow file: OptionsAudio, OptionsGame,
     // OptionsGraphics, OptionsWheel, OptionsVoice) as it opens. The race's
@@ -58,6 +65,7 @@ private:
                      frontend::UiSounds& sounds);
     Result stepVoice(FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
     void showGame(FrontEndWindow& w);
+    size_t languageIndex() const;
     void showGraphics(FrontEndWindow& w);
     void showWheel(FrontEndWindow& w);
 
@@ -69,6 +77,8 @@ private:
     game::Options working_;                         // the wheel page's copy (DONE commits it)
     float steering_ = 0.5f, detail_ = 0.75f;        // sliders kept until DONE
     float lastSfx_ = 0;                             // the SFX preview's last click
+    std::vector<assets::Language> languages_;       // the GAME page's LANGUAGE row (none: no row)
+    std::string language_;                          // its choice until DONE
 };
 
 } // namespace play

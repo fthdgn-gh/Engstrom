@@ -15,10 +15,11 @@
 namespace assets {
 
 struct Language {
-    std::string id = "english";  // english, french, ... czech, polish, russian
-    std::string name = "English";
-    int windows = 9;           // the game's own setting's value (JuicedConfig's `language`)
-    std::string letter = "e";  // controls_dx9_<letter>.txt, ui_selecta_<letter>, speech race<letter>
+    std::string id = "english";      // english, french, ... czech, polish, russian
+    std::string name = "ENGLISH";    // as the GAME page's LANGUAGE row shows it
+    std::string label = "LANGUAGE";  // that row's caption in this language
+    int windows = 9;                 // the game's own setting's value (JuicedConfig's `language`)
+    std::string letter = "e";        // controls_dx9_<letter>.txt, ui_selecta_<letter>, speech race<letter>
     std::string text = "english.txt";
     std::string captions = "english", extension = "eng";  // windows\<captions>\<window>.<extension>
 };
@@ -35,6 +36,9 @@ const Language& englishLanguage();
 // own setting; English when none has it.
 Language findLanguage(const std::vector<Language>& languages, const std::string& id);
 Language findLanguage(const std::vector<Language>& languages, int windows);
+
+// The languages this install has text for (English always).
+std::vector<Language> installedLanguages(core::GameFiles& files);
 
 // The game's string table in the current language (scripts.dat mounted on
 // `files`), or English's when the install has none for it.

@@ -3,6 +3,7 @@
 //
 //   ctest --test-dir build      (or run build/tests/input_test directly)
 
+#include "core/text.h"
 #include "input/actions.h"
 
 #include <cmath>
@@ -94,6 +95,8 @@ int main() {
     std::vector<std::string> unknown;
     const auto maps = input::parseControls(kControls, &unknown);
     check(maps.size() == 4, "four maps parsed");
+    check(core::latin1ToUtf8("R\xfc" "ckw\xe4rts", true) == "R\xc3\x9c" "CKW\xc3\x84RTS",
+          "the controls files' Latin-1 names as UTF-8 capitals");
     check(unknown.empty(), "no unsupported controls (ACTION_MAP sections are skipped, not reported)");
 
     input::Actions actions(maps, "DRIVER1");

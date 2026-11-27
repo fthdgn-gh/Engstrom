@@ -18,6 +18,10 @@ std::string toLower(std::string s);
 // ASCII upper case.
 std::string toUpper(std::string s);
 
+// Latin-1 text (the game's 8-bit files: the controls files' names) as UTF-8;
+// `upper`: its letters in capitals, the accented ones too (ü Ü).
+std::string latin1ToUtf8(const std::string& s, bool upper = false);
+
 // A whole number with commas between thousands (25,000), as the game writes
 // scores in its messages and results.
 std::string withThousands(int value);

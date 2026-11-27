@@ -6,6 +6,7 @@
 // docs/formats/front-end.md.
 
 #include "arcade_screens.h"
+#include "assets/frontend/languages.h"
 #include "frontend/flow.h"
 #include "frontend/navigator.h"
 #include "frontend/ui_input.h"
@@ -24,6 +25,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -64,6 +66,8 @@ public:
     void optionsChanged() { audio_.setVolumes(options_.music, options_.sfx); }
     // The CONTROLS page (the app makes it: it needs the devices and files).
     void setControlsScreen(play::ControlsScreen* screen) { controls_ = screen; }
+    // The languages the GAME page's LANGUAGE row offers.
+    void setLanguages(std::vector<assets::Language> languages) { optionsScreens_.setLanguages(std::move(languages)); }
     // The soundtrack (the app's): the SOUNDTRACKS page ticks and auditions it.
     void setMusicPlayer(play::MusicPlayer* music) {
         songs_ = music ? std::make_unique<play::SoundtrackScreen>(options_, *music, audio_, strings_) : nullptr;
@@ -83,6 +87,9 @@ private:
     void showMessage(const std::string& name);
     void stepMessage(frontend::UiCode code, float seconds);
     std::string text(const frontend::Flow::Entry& message) const;
+    // The options' language taken up: the text read again, the windows built
+    // again (their captions); then the page's "language" route.
+    void changeLanguage(const std::string& page);
 
     gfx::Device& device_;
     game::Options& options_;
@@ -92,6 +99,7 @@ private:
     frontend::Navigator navigator_;
     std::map<std::string, std::unique_ptr<play::FrontEndWindow>> windows_;  // built once, by lower-case name
     std::map<std::string, Screen> screens_;                                 // the open ones
+    std::set<std::string> stale_;  // open windows to build again as they next open (a new language)
     std::unique_ptr<play::MsgBox> messageBox_;
     std::string messageName_;  // the flow's message on screen
     play::FrontEndAudio audio_;

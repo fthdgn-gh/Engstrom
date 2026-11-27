@@ -38,6 +38,8 @@ public:
                    const std::vector<std::string>& strings, game::Options& options);
 
     void open(FrontEndWindow& w);
+    // The rows and the page's words read again (a new language).
+    void readText(const std::vector<std::string>& strings);
     enum class Result { None, Done, Back };
     // One step (1/60 s).
     Result step(FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds, float seconds);

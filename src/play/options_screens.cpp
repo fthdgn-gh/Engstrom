@@ -81,15 +81,22 @@ void OptionsScreens::openPage(const std::string& kind, FrontEndWindow& w) {
         s.setValue("SPEECH", options_.speech);
         lastSfx_ = options_.sfx;
     } else if (k == "optionsgame") {
-        // The vibration row never shows on PC; DONE has the focus and AUTO-GEARS
-        // and DONE meet round the end.
+        // The vibration row never shows on PC: the front end's page has the
+        // LANGUAGE row there (Engstrom's), the race's none, where AUTO-GEARS
+        // and DONE meet round the end. DONE has the focus.
+        const bool languageRow = !languages_.empty() && s.window().find("VIB_BUT");
         for (const assets::UiElement& e : s.window().elements) {
-            if (core::toUpper(e.id).find("VIB") == std::string::npos) continue;
+            if (languageRow || core::toUpper(e.id).find("VIB") == std::string::npos) continue;
             s.setVisible(e.id, false);
             focus_->setHidden(e.id, true);
         }
-        focus_->setNeighbour("AUTO_BUT", frontend::UiCode::Up, "DON_BUT");
-        focus_->setNeighbour("DON_BUT", frontend::UiCode::Down, "AUTO_BUT");
+        if (languageRow) {
+            s.setText("VIB_BUT", assets::language().label);
+            language_ = assets::language().id;
+        } else {
+            focus_->setNeighbour("AUTO_BUT", frontend::UiCode::Up, "DON_BUT");
+            focus_->setNeighbour("DON_BUT", frontend::UiCode::Down, "AUTO_BUT");
+        }
         focus_->focus("DON_BUT");
         steering_ = options_.steeringSensitivity;
         showGame(w);
@@ -170,6 +177,14 @@ void OptionsScreens::showGame(FrontEndWindow& w) {
     s.setText("AIDS", yesNo(options_.driverAids));
     s.setText("DIFF", line(options_.aiDifficulty == 0 ? kNormal : kHard));
     s.setValue("STEERING", steering_);
+    if (!languages_.empty()) s.setText("VIB", languages_[languageIndex()].name);
+}
+
+size_t OptionsScreens::languageIndex() const {
+    for (size_t i = 0; i < languages_.size(); ++i) {
+        if (languages_[i].id == language_) return i;
+    }
+    return 0;
 }
 
 OptionsScreens::Result OptionsScreens::stepGame(FrontEndWindow& w, frontend::UiCode code, const frontend::UiKeys& held,
@@ -188,6 +203,11 @@ OptionsScreens::Result OptionsScreens::stepGame(FrontEndWindow& w, frontend::UiC
             options_.driverAids = !options_.driverAids;
         } else if (focus_->focused("DIFF_BUT")) {
             options_.aiDifficulty = options_.aiDifficulty == 0 ? 1 : 0;
+        } else if (focus_->focused("VIB_BUT") && languages_.size() > 1) {
+            // The next or the previous language, round the end.
+            const size_t n = languages_.size();
+            const size_t i = languageIndex();
+            language_ = languages_[code == frontend::UiCode::Right ? (i + 1) % n : (i + n - 1) % n].id;
         } else {
             flipped = false;
         }
@@ -199,6 +219,7 @@ OptionsScreens::Result OptionsScreens::stepGame(FrontEndWindow& w, frontend::UiC
     showGame(w);
     if (code == frontend::UiCode::Select && focus_->focused("DON_BUT")) {
         options_.steeringSensitivity = steering_;  // the slider takes effect on DONE
+        if (!languages_.empty() && language_ != assets::language().id) options_.language = language_;  // as DONE
         sounds.play("CLICK");
         return Result::Done;
     }

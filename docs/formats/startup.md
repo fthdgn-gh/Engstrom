@@ -53,13 +53,24 @@ five original languages complete; patch 1.1 adds `czech.txt` and
 speech for the new three; nothing for Russian. The game picks the language
 from JuicedConfig's `language` value, which is 9 for English (Windows'
 primary language id). **Open:** the other languages' values; the port
-takes them to be their Windows ids too (not seen). The default UNITS are MPH in English, KPH in the others.
+takes them to be their Windows ids too (not seen). The default UNITS are
+MPH in English, KPH in the others.
+
+The English install's fonts (`.d8f`) lack some Czech and Polish letters:
+drawn by the port, Č, Š and Ę come out as boxes, while Á, Í, Ä, Ü and Ñ
+draw. **Open:** which letters the fonts have exactly, and how a Czech,
+Polish or Russian install draws its text (fonts of its own?).
 
 The port: `config/languages.toml` lists them; `assets::setLanguage` once
 at start-up (the settings' `language`, else the game's own value, else
 English); every text, caption, controls file and prompt then comes in that
 language, English's where the install lacks it (whole files, and single
-empty lines of a string table). The viewer takes `--language`.
+empty lines of a string table). The viewer takes `--language`. The GAME
+page has a LANGUAGE row (Engstrom's; the game sets its language outside
+the game) where the VIBRATION row is, which PC never shows; it offers the
+languages the install has text for, and DONE puts the whole front end in
+the new one at once (OPTIONS opens again in it). The controls files are
+Latin-1 and are read as such.
 
 ## Start-up order
 

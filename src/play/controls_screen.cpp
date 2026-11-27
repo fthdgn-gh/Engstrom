@@ -50,6 +50,12 @@ ControlsScreen::ControlsScreen(core::GameFiles& files, std::string settingsFolde
       strings_(strings),
       options_(options),
       presets_(controlsPresets()) {
+    readText(strings);
+}
+
+void ControlsScreen::readText(const std::vector<std::string>& strings) {
+    strings_ = strings;
+    rows_.clear();
     // The rows and the page's own words (config/controls.toml).
     std::map<std::string, input::ActionLabel> labels;
     // The game's names for the controls, in the language (English's if it has none).
@@ -67,13 +73,13 @@ ControlsScreen::ControlsScreen(core::GameFiles& files, std::string settingsFolde
                     row.action = t->get("action") ? core::configText(*t->get("action")) : std::string();
                     const std::string half = t->get("half") ? core::configText(*t->get("half")) : std::string();
                     row.half = half == "negative" ? -1 : half == "positive" ? 1 : 0;
-                    row.label = t->get("label") ? core::configText(*t->get("label")) : row.action;
-                    // The game's name for it, in its own language, where it has one.
+                    row.label = core::toUpper(t->get("label") ? core::configText(*t->get("label")) : row.action);
+                    // The game's name for it, in its own language, where it has
+                    // one (the controls files are Latin-1).
                     if (auto it = labels.find(row.action); it != labels.end()) {
                         const std::string& own = row.half > 0 ? it->second.control2 : it->second.control;
-                        if (!own.empty()) row.label = own;
+                        if (!own.empty()) row.label = core::latin1ToUtf8(own, true);
                     }
-                    row.label = core::toUpper(row.label);
                     if (!row.action.empty()) rows_.push_back(row);
                 }
             }

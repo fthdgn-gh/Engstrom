@@ -8,11 +8,15 @@
 # primary language id; the others are taken to be theirs too (only
 # English's has been seen).
 # Patch 1.1 added Czech, Polish and Russian. A file a language lacks in an
-# install is taken from English.
+# install is taken from English. `name` and `label` are Engstrom's own (the
+# game has no language choice in its menus): the GAME page's LANGUAGE row,
+# its caption in the language and the language's name, in the letters the
+# game's fonts draw (Č, Š and Ę show as boxes).
 
 [[language]]
 id = "english"
-name = "English"
+name = "ENGLISH"
+label = "LANGUAGE"
 windows = 9
 letter = "e"
 text = "english.txt"
@@ -21,7 +25,8 @@ extension = "eng"
 
 [[language]]
 id = "french"
-name = "Français"
+name = "FRANÇAIS"
+label = "LANGUE"
 windows = 12
 letter = "f"
 text = "french.txt"
@@ -30,7 +35,8 @@ extension = "fre"
 
 [[language]]
 id = "german"
-name = "Deutsch"
+name = "DEUTSCH"
+label = "SPRACHE"
 windows = 7
 letter = "g"
 text = "german.txt"
@@ -39,7 +45,8 @@ extension = "ger"
 
 [[language]]
 id = "italian"
-name = "Italiano"
+name = "ITALIANO"
+label = "LINGUA"
 windows = 16
 letter = "i"
 text = "italian.txt"
@@ -48,7 +55,8 @@ extension = "ita"
 
 [[language]]
 id = "spanish"
-name = "Español"
+name = "ESPAÑOL"
+label = "IDIOMA"
 windows = 10
 letter = "s"
 text = "spanish.txt"
@@ -57,7 +65,8 @@ extension = "spa"
 
 [[language]]
 id = "czech"
-name = "Čeština"
+name = "CESTINA"
+label = "JAZYK"
 windows = 5
 letter = "c"
 text = "czech.txt"
@@ -66,7 +75,8 @@ extension = "czk"
 
 [[language]]
 id = "polish"
-name = "Polski"
+name = "POLSKI"
+label = "JEZYK"
 windows = 21
 letter = "p"
 text = "polish.txt"
@@ -75,7 +85,8 @@ extension = "pol"
 
 [[language]]
 id = "russian"
-name = "Русский"
+name = "RUSSKIJ"
+label = "JAZYK"
 windows = 25
 letter = "r"
 text = "russian.txt"

@@ -41,7 +41,7 @@ void Navigator::step(const std::function<bool()>& exitDone) {
     Request& pending = *move_;
     // The game spends one step before switching (nothing updates in it); a
     // switch after the exit waits for it.
-    if (pending.move == Move::SwitchTo && !pending.waited) {
+    if ((pending.move == Move::SwitchTo || pending.move == Move::Reopen) && !pending.waited) {
         pending.waited = true;
         frozen_ = true;
         return;
@@ -52,13 +52,14 @@ void Navigator::step(const std::function<bool()>& exitDone) {
     move_.reset();
     const auto switchTo = [&] {
         // Nothing happens when the window is already at the bottom.
-        if (!stack_.empty() && core::toLower(stack_.front()) == core::toLower(r.name)) return;
+        if (r.move != Move::Reopen && !stack_.empty() && core::toLower(stack_.front()) == core::toLower(r.name)) return;
         closeAll();
         open(r.name);
     };
     switch (r.move) {
         case Move::SwitchTo:
         case Move::SwitchAfterExit:
+        case Move::Reopen:
             switchTo();
             break;
         case Move::Open:

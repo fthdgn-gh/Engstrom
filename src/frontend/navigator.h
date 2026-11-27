@@ -23,6 +23,7 @@ public:
         Close,            // the top window
         Replace,          // close the top window, open another
         Overlay,          // above the stack, updated with it
+        Reopen,           // as SwitchTo, even when the window is already at the bottom (Engstrom's)
     };
     // Called as windows open and close (the owner builds and drops screens).
     std::function<void(const std::string& name)> onOpen, onClose;
