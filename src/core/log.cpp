@@ -9,8 +9,24 @@ namespace core {
 namespace {
 
 std::FILE* logFile = nullptr;
-std::vector<std::string> early;       // lines before the file was opened
-constexpr size_t kEarlyLines = 1000;  // at most
+size_t written = 0;                    // bytes in the file this run
+std::vector<std::string> early;        // lines before the file was opened
+constexpr size_t kEarlyLines = 1000;   // at most
+constexpr size_t kMaxBytes = 1 << 20;  // the file's cap (1 MiB): it never grows past it
+
+void toFile(const std::string& line) {
+    if (written >= kMaxBytes) return;
+    if (written + line.size() > kMaxBytes) {
+        static const char kCut[] = "(the log stops here: it is kept under 1 MiB)\n";
+        std::fputs(kCut, logFile);
+        written = kMaxBytes;
+    } else {
+        std::fputs(line.c_str(), logFile);
+        written += line.size();
+    }
+    // Each line flushed: what was written survives a crash.
+    std::fflush(logFile);
+}
 
 } // namespace
 
@@ -19,9 +35,7 @@ void log(LogLevel level, const std::string& message) {
     std::fprintf(stderr, "%s%s\n", prefix, message.c_str());
     const std::string line = prefix + message + "\n";
     if (logFile) {
-        // Each line flushed: what was written survives a crash.
-        std::fputs(line.c_str(), logFile);
-        std::fflush(logFile);
+        toFile(line);
     } else if (early.size() < kEarlyLines) {
         early.push_back(line);
     }
@@ -30,10 +44,10 @@ void log(LogLevel level, const std::string& message) {
 bool setLogFile(const std::string& path) {
     if (logFile) std::fclose(logFile);
     logFile = std::fopen(path.c_str(), "w");
+    written = 0;
     if (!logFile) return false;
-    for (const std::string& line : early) std::fputs(line.c_str(), logFile);
+    for (const std::string& line : early) toFile(line);
     early.clear();
-    std::fflush(logFile);
     return true;
 }
 

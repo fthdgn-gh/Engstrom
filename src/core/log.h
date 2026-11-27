@@ -22,8 +22,9 @@ inline void logError(const std::string& message) {
     log(LogLevel::Error, message);
 }
 
-// Every line from now on also into `path` (started afresh, each line
-// flushed), the lines logged before it first; false if it cannot be opened.
+// Every line from now on also into `path` (started afresh each run, each
+// line flushed, never past 1 MiB), the lines logged before it first; false
+// if it cannot be opened.
 bool setLogFile(const std::string& path);
 
-}  // namespace core
+} // namespace core
