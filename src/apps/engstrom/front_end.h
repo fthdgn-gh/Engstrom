@@ -107,6 +107,9 @@ public:
     // The prompts' device (docs/port/frontend.md, "Prompts"): with a pad,
     // the windows' captions that have a pad line take it (PRESS START).
     void setPromptPad(bool pad);
+    // The pad in use was disconnected (in the menus): "Please reconnect the
+    // controller to controller port 1" (english.txt 1516), OK by any device.
+    void controllerLost() { showMessage("controller_lost"); }
     // The languages the GAME page's LANGUAGE row offers.
     void setLanguages(std::vector<assets::Language> languages) { optionsScreens_.setLanguages(std::move(languages)); }
     // The soundtrack (the app's): the SOUNDTRACKS page ticks and auditions it.

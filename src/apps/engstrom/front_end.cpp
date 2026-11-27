@@ -227,6 +227,8 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
         if (!out.empty()) out += "\n";
         out += assets::portText(key);
     }
+    // `after`: text of the port's own after the lines (the port number).
+    out += message.get("after");
     // `profile_name`: the profile DELETE asks about, and "?", after the line.
     if (message.get("profile_name") == "yes") {
         if (!out.empty() && out.back() != ' ') out += ' ';

@@ -111,6 +111,9 @@ public:
     // of it).
     enum class Event { None, Leave };
     Event update(float seconds);
+    // The pause menu opened as PAUSE opens it, at the next update (the pad
+    // in use was disconnected: docs/port/frontend.md, "Prompts").
+    void requestPause() { pauseRequested_ = true; }
 
     // The game's chase camera, or (false) the caller's own (the viewer's
     // orbit); switching to the chase camera puts it behind the car at once.
@@ -202,6 +205,7 @@ private:
     std::unique_ptr<MotionBlur> motionBlur_;
     std::unique_ptr<Exposure> exposure_;
     std::unique_ptr<PauseMenu> pause_;
+    bool pauseRequested_ = false;
     bool hudInIntro_ = false;   // resumed during the intro: the driving HUD shows over the rest of it
     bool selectWaits_ = false;  // resumed with SELECT: the opening does not take it as a skip until let go
     std::function<void(gfx::Device&)> drawCollision_;  // the viewer's collision overlay, if any

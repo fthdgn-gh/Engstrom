@@ -135,6 +135,12 @@ public:
     // pollEvents(): scripted input for tests (engstrom --keys), seen only by
     // this window; the keyboard's own keys still count.
     virtual void scriptKey(Key key, bool down) = 0;
+    // The same for a virtual pad (the letters layout), listed after the real
+    // pads once a script has used it: a button held or let go, an axis set.
+    virtual void scriptPadButton(GamepadButton button, bool down) = 0;
+    virtual void scriptPadAxis(GamepadAxis axis, float value) = 0;
+    // The virtual pad plugged in or out (out: no longer listed).
+    virtual void scriptPadConnected(bool connected) = 0;
 
     // Rumbles gamepad `index` (as in devices().gamepads): low- and
     // high-frequency motors 0..1, for `milliseconds`. Ignored when the pad

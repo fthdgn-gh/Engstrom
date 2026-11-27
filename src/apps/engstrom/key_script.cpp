@@ -25,6 +25,26 @@ platform::Key keyNamed(const std::string& word) {
     return c.kind == input::Control::Kind::Key ? platform::Key(c.index) : platform::Key::Count;
 }
 
+// A virtual pad's control by name: a button (padButton) or a trigger (padAxis).
+bool padNamed(const std::string& word, int& button, int& axis) {
+    using B = platform::GamepadButton;
+    using A = platform::GamepadAxis;
+    static const std::map<std::string, B> buttons = {
+        {"pad_a", B::South},     {"pad_b", B::East},        {"pad_x", B::West},          {"pad_y", B::North},
+        {"pad_up", B::DpadUp},   {"pad_down", B::DpadDown}, {"pad_left", B::DpadLeft},   {"pad_right", B::DpadRight},
+        {"pad_start", B::Start}, {"pad_back", B::Back},     {"pad_lb", B::LeftShoulder}, {"pad_rb", B::RightShoulder},
+    };
+    if (auto it = buttons.find(word); it != buttons.end()) {
+        button = int(it->second);
+        return true;
+    }
+    if (word == "pad_lt" || word == "pad_rt") {
+        axis = int(word == "pad_lt" ? A::LeftTrigger : A::RightTrigger);
+        return true;
+    }
+    return false;
+}
+
 } // namespace
 
 KeyScript::KeyScript(const std::string& script) {
@@ -42,6 +62,11 @@ KeyScript::KeyScript(const std::string& script) {
             s.kind = Step::Kind::Shot;
         } else if (word == "quit") {
             s.kind = Step::Kind::Quit;
+        } else if (word == "pad_unplug" || word == "pad_plug") {
+            s.kind = Step::Kind::PadConnected;
+            s.connected = word == "pad_plug";
+        } else if (padNamed(word, s.padButton, s.padAxis)) {
+            s.kind = Step::Kind::Pad;
         } else {
             s.kind = Step::Kind::Key;
             s.key = keyNamed(word);
@@ -57,7 +82,13 @@ KeyScript::Due KeyScript::update(double now, platform::Window& window) {
         window.scriptKey(held_, false);
         held_ = platform::Key::Count;
     }
-    while (next_ < steps_.size() && held_ == platform::Key::Count && now >= readyAt_) {
+    if ((heldButton_ >= 0 || heldAxis_ >= 0) && now >= releaseAt_) {
+        if (heldButton_ >= 0) window.scriptPadButton(platform::GamepadButton(heldButton_), false);
+        if (heldAxis_ >= 0) window.scriptPadAxis(platform::GamepadAxis(heldAxis_), 0.0f);
+        heldButton_ = heldAxis_ = -1;
+    }
+    while (next_ < steps_.size() && held_ == platform::Key::Count && heldButton_ < 0 && heldAxis_ < 0 &&
+           now >= readyAt_) {
         const Step& s = steps_[next_++];
         switch (s.kind) {
             case Step::Kind::Wait:
@@ -68,6 +99,17 @@ KeyScript::Due KeyScript::update(double now, platform::Window& window) {
                 held_ = s.key;
                 releaseAt_ = now + kHold;
                 readyAt_ = releaseAt_ + kGap;
+                break;
+            case Step::Kind::Pad:
+                if (s.padButton >= 0) window.scriptPadButton(platform::GamepadButton(s.padButton), true);
+                if (s.padAxis >= 0) window.scriptPadAxis(platform::GamepadAxis(s.padAxis), 1.0f);
+                heldButton_ = s.padButton;
+                heldAxis_ = s.padAxis;
+                releaseAt_ = now + kHold;
+                readyAt_ = releaseAt_ + kGap;
+                break;
+            case Step::Kind::PadConnected:
+                window.scriptPadConnected(s.connected);
                 break;
             case Step::Kind::Shot:
                 due.shot = true;

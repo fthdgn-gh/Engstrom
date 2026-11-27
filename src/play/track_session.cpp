@@ -460,7 +460,9 @@ TrackSession::Event TrackSession::update(float seconds) {
     const bool finished = me >= 0 && driver_->session().car(me).finished;
     // PAUSE opens it in a live race until the player's finish, the opening
     // included.
-    if (pause_ && live && config_.race && !finished && actions_->active("PAUSE")) {
+    const bool requested = pauseRequested_;
+    pauseRequested_ = false;
+    if (pause_ && live && config_.race && !finished && (actions_->active("PAUSE") || requested)) {
         pause_->open(*uiActions_);
         if (sound_) sound_->setMuted(true);
         if (config_.music) config_.music->setPaused(true);

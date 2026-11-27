@@ -133,7 +133,11 @@ The game's testing options (developer builds only):
   the game sees them and it needs no focus: comma-separated steps, a key
   name (`enter`, `esc`, `up`, `down`, `left`, `right`, `space`, `pgup`,
   `pgdn`, `ins`, `a`..`z`, ...) taps it, a number waits that many seconds,
-  `shot` saves a screenshot, `quit` closes the game. For example, untick
+  `shot` saves a screenshot, `quit` closes the game. A virtual pad (the
+  letters layout, listed after any real ones) is tapped with `pad_a`,
+  `pad_b`, `pad_x`, `pad_y`, `pad_up`/`down`/`left`/`right` (the D-pad),
+  `pad_start`, `pad_back`, `pad_lb`, `pad_rb`, `pad_lt`, `pad_rt`, and
+  `pad_unplug` / `pad_plug` disconnect and connect it. For example, untick
   the first soundtrack and audition the second:
 
   ```sh

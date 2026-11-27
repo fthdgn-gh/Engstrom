@@ -209,6 +209,7 @@ int run(int argc, char** argv) {
     // a pad of the layout --pad-prompts names); the windows' key prompts
     // show its pictures (docs/port/frontend.md, "Prompts").
     input::PromptDeviceTracker promptTracker;
+    size_t padsBefore = 0;  // the pads connected at the last frame
     input::PromptDevice forcedPrompts;
     const bool promptsForced = !args.padPrompts.empty();
     if (promptsForced) {
@@ -371,6 +372,18 @@ int run(int argc, char** argv) {
         window->pollEvents(input);
         promptTracker.update(window->devices());
         frontEnd.setPromptPad(promptDevice().pad);
+        // The pad in use gone (fewer pads, the prompts a pad's): a race
+        // pauses, the menus ask for it back.
+        const size_t pads = window->devices().gamepads.size();
+        if (promptTracker.device().pad && pads < padsBefore) {
+            if (race) {
+                race->requestPause();
+            } else {
+                frontEnd.controllerLost();
+            }
+            core::logInfo("input: a pad was disconnected");
+        }
+        padsBefore = pads;
         if (input.quitRequested) break;
         auto now = std::chrono::steady_clock::now();
         float seconds = std::min(0.1f, std::chrono::duration<float>(now - previous).count());

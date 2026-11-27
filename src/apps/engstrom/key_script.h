@@ -12,6 +12,13 @@
 //   <number>                                    wait that many seconds
 //   shot                                        save a screenshot (--shots, or screenshots/)
 //   quit                                        close the game
+//   pad_a, pad_b, pad_x, pad_y, pad_up, pad_down, pad_left, pad_right,
+//   pad_start, pad_back, pad_lb, pad_rb, pad_lt, pad_rt
+//                                               tap a virtual pad's button
+//                                               (letters layout; the D-pad;
+//                                               the triggers pulled)
+//   pad_unplug, pad_plug                        the virtual pad disconnected,
+//                                               connected again
 // e.g. --keys "6,enter,1.5,down,down,enter,1,shot,quit"
 
 #include "platform/platform.h"
@@ -37,14 +44,17 @@ public:
 
 private:
     struct Step {
-        enum class Kind { Key, Wait, Shot, Quit } kind = Kind::Wait;
+        enum class Kind { Key, Pad, PadConnected, Wait, Shot, Quit } kind = Kind::Wait;
+        bool connected = false;  // PadConnected
         platform::Key key = platform::Key::Count;
+        int padButton = -1, padAxis = -1;  // Pad: a button, or an axis (a trigger) pulled
         double seconds = 0;
     };
     std::vector<Step> steps_;
     size_t next_ = 0;
     double readyAt_ = 0;  // when the next step may run
     platform::Key held_ = platform::Key::Count;
+    int heldButton_ = -1, heldAxis_ = -1;  // the virtual pad's, held by a Pad step
     double releaseAt_ = 0;
 };
 

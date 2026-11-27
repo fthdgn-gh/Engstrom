@@ -271,9 +271,17 @@ used last:
 - **Texts**: a window's `captions` in the flow file can give a pad line,
   `"PRESS:24|22"`: PRESS ENTER, or PRESS START with a pad.
 
-**Open**: prompts drawn as text rather than pictures (the message box's
-"(Enter) CONTINUE"), the race HUD's prompts, and the controller lost
-messages for consoles.
+- **A pad disconnected** (the port's; the PC game has no such case): while
+  the prompts show a pad, a pad gone pauses a race (its pause menu, as
+  PAUSE opens it), and in the menus shows the consoles' line, "Please
+  reconnect the controller to controller port " (english.txt 1516) and 1
+  (`message.controller_lost`), OK by any device.
+- **Without a keyboard** everything is reached on a pad: the menus, the
+  name keyboard (its keys by the D-pad, CAPS on SELECT2), a race and its
+  pause (START). Tested with the virtual pad of `--keys` (`pad_a`...).
+
+**Open**: the race screens' prompts (results, replay) not yet looked at
+with a pad; which pad is player 1 when several are connected (the first).
 
 ## Movies
 

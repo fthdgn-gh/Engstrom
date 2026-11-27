@@ -384,3 +384,12 @@ hold = 1.0
 [message.save_failed]
 choices   = "ok"
 jet_lines = [91]
+
+# The pad in use disconnected, in the menus (the port's: the PC game never
+# shows it; docs/port/frontend.md, "Prompts"): the consoles' line, english.txt
+# 1516, "Please reconnect the controller to controller port " and 1. In a
+# race the pause menu opens instead.
+[message.controller_lost]
+choices = "ok"
+lines   = [1516]
+after   = "1."

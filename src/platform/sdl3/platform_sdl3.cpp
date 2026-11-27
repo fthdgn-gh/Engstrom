@@ -315,10 +315,24 @@ public:
     void scriptKey(Key key, bool down) override {
         if (size_t(key) < scripted_.size()) scripted_[size_t(key)] = down;
     }
+    void scriptPadButton(GamepadButton button, bool down) override {
+        scriptedPadUsed_ = true;
+        if (size_t(button) < scriptedPad_.buttons.size()) scriptedPad_.buttons[size_t(button)] = down;
+    }
+    void scriptPadAxis(GamepadAxis axis, float value) override {
+        scriptedPadUsed_ = true;
+        if (size_t(axis) < scriptedPad_.axes.size()) scriptedPad_.axes[size_t(axis)] = value;
+    }
+    void scriptPadConnected(bool connected) override {
+        scriptedPadUsed_ = connected;
+        if (!connected) scriptedPad_.buttons = {}, scriptedPad_.axes = {};
+    }
 
 private:
-    std::array<bool, size_t(Key::Count)> tapped_{};    // keys pressed since the state was last read
-    std::array<bool, size_t(Key::Count)> scripted_{};  // held by scriptKey
+    std::array<bool, size_t(Key::Count)> tapped_{};                        // keys pressed since the state was last read
+    std::array<bool, size_t(Key::Count)> scripted_{};                      // held by scriptKey
+    Gamepad scriptedPad_{"scripted pad", GamepadFamily::Letters, {}, {}};  // scriptPadButton / scriptPadAxis
+    bool scriptedPadUsed_ = false;
 
     void refreshDevices() {
         const bool* keys = SDL_GetKeyboardState(nullptr);
@@ -365,6 +379,7 @@ private:
             }
             devices_.gamepads.push_back(std::move(g));
         }
+        if (scriptedPadUsed_) devices_.gamepads.push_back(scriptedPad_);
 
         devices_.joysticks.clear();
         for (auto& [id, stick] : joysticks_) {
