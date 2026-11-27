@@ -154,17 +154,34 @@ void FrontEnd::opened(const std::string& name) {
         if (!e->get("open").empty()) navigator_.request(frontend::Navigator::Move::Open, e->get("open"));
         // The texts the window's code makes Multiline.
         for (const std::string& id : e->list("multiline")) w.screen().setMultiline(id, true);
-        // `captions`: texts the window's code fills from the game's text,
-        // "<element>:<english.txt line>" (in the language in use).
-        for (const std::string& c : e->list("captions")) {
-            const size_t colon = c.find(':');
-            if (colon == std::string::npos) continue;
-            const int line = std::atoi(c.c_str() + colon + 1);
-            if (line >= 0 && size_t(line) < strings_.size()) w.screen().setText(c.substr(0, colon), strings_[size_t(line)]);
-        }
+        applyCaptions(name);
     }
     screens_[core::toLower(name)] = s;
     core::logInfo("front end: " + name + " (" + std::to_string(clock_) + " s)");
+}
+
+void FrontEnd::applyCaptions(const std::string& name) {
+    // `captions`: texts the window's code fills from the game's text,
+    // "<element>:<english.txt line>[|<the line with a pad in use>]" (in the
+    // language in use): PRESS ENTER, or PRESS START with a pad.
+    const frontend::Flow::Entry* e = flow_.window(name);
+    if (!e) return;
+    for (const std::string& c : e->list("captions")) {
+        const size_t colon = c.find(':');
+        if (colon == std::string::npos) continue;
+        const size_t bar = c.find('|', colon);
+        int line = std::atoi(c.c_str() + colon + 1);
+        if (promptPad_ && bar != std::string::npos) line = std::atoi(c.c_str() + bar + 1);
+        if (line >= 0 && size_t(line) < strings_.size()) {
+            window(name).screen().setText(c.substr(0, colon), strings_[size_t(line)]);
+        }
+    }
+}
+
+void FrontEnd::setPromptPad(bool pad) {
+    if (pad == promptPad_) return;
+    promptPad_ = pad;
+    for (const auto& [name, screen] : screens_) applyCaptions(name);
 }
 
 void FrontEnd::closed(const std::string& name) {

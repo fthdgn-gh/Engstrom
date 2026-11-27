@@ -5,6 +5,7 @@
 
 #include "core/text.h"
 #include "input/actions.h"
+#include "input/prompt_device.h"
 
 #include <cmath>
 #include <cstdio>
@@ -89,9 +90,38 @@ Sign NEGATIVE
 
 } // namespace
 
+void testPromptDevice() {
+    // The prompts follow the last device used.
+    input::PromptDeviceTracker t;
+    platform::Devices d;
+    d.gamepads.resize(1);
+    d.gamepads[0].family = platform::GamepadFamily::Shapes;
+    check(!t.update(d) && !t.device().pad, "prompts: the keyboard at first, with one attached");
+    d.gamepads[0].buttons[size_t(platform::GamepadButton::South)] = true;
+    check(t.update(d) && t.device().pad && t.device().family == platform::GamepadFamily::Shapes,
+          "prompts: a pad's button switches to that pad");
+    check(!t.update(d), "prompts: a button held is no new press");
+    d.keys[size_t(platform::Key::A)] = true;
+    check(t.update(d) && !t.device().pad, "prompts: a key switches back to the keyboard");
+    d.gamepads[0].buttons = {};
+    d.gamepads[0].axes[size_t(platform::GamepadAxis::LeftX)] = 0.3f;
+    check(!t.update(d) && !t.device().pad, "prompts: a stick inside half way changes nothing");
+    d.gamepads[0].axes[size_t(platform::GamepadAxis::LeftX)] = -0.8f;
+    check(t.update(d) && t.device().pad, "prompts: a stick past half way switches to the pad");
+
+    input::PromptDeviceTracker console;
+    platform::Devices noKeyboard;
+    noKeyboard.keyboard = false;
+    noKeyboard.gamepads.resize(1);
+    console.update(noKeyboard);
+    check(console.device().pad, "prompts: no keyboard, a pad there: the pad from the start");
+}
+
 int main() {
     using platform::GamepadAxis;
     using platform::Key;
+
+    testPromptDevice();
 
     std::vector<std::string> unknown;
     const auto maps = input::parseControls(kControls, &unknown);
@@ -253,9 +283,9 @@ Control KEY_W
         using F = platform::GamepadFamily;
         const input::Control south{input::Control::Kind::GamepadButton, int(platform::GamepadButton::South)};
         const input::Control trigger{input::Control::Kind::GamepadAxis, int(platform::GamepadAxis::RightTrigger)};
-        check(input::displayName(south, F::Xbox) == "A" && input::displayName(south, F::PlayStation) == "CROSS" &&
-                  input::displayName(trigger, F::PlayStation) == "R2" &&
-                  input::displayName(input::parseControl("KEY_PGUP"), F::Xbox) == "PAGE UP",
+        check(input::displayName(south, F::Letters) == "A" && input::displayName(south, F::Shapes) == "CROSS" &&
+                  input::displayName(trigger, F::Shapes) == "R2" &&
+                  input::displayName(input::parseControl("KEY_PGUP"), F::Letters) == "PAGE UP",
               "controls named for the player by pad family");
     }
 

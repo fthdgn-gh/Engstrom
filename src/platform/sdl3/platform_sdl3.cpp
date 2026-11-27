@@ -325,6 +325,7 @@ private:
         for (size_t k = 0; k < size_t(Key::Count); ++k)
             devices_.keys[k] = keys[kScancodes[k]] || tapped_[k] || scripted_[k];
         tapped_ = {};
+        devices_.keyboard = SDL_HasKeyboard();
 
         devices_.gamepads.clear();
         padOrder_.clear();
@@ -336,18 +337,18 @@ private:
             switch (SDL_GetGamepadType(pad)) {
                 case SDL_GAMEPAD_TYPE_XBOX360:
                 case SDL_GAMEPAD_TYPE_XBOXONE:
-                    g.family = GamepadFamily::Xbox;
+                    g.family = GamepadFamily::Letters;
                     break;
                 case SDL_GAMEPAD_TYPE_PS3:
                 case SDL_GAMEPAD_TYPE_PS4:
                 case SDL_GAMEPAD_TYPE_PS5:
-                    g.family = GamepadFamily::PlayStation;
+                    g.family = GamepadFamily::Shapes;
                     break;
                 case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO:
                 case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
                 case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
                 case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
-                    g.family = GamepadFamily::Nintendo;
+                    g.family = GamepadFamily::LettersMirrored;
                     break;
                 default:
                     g.family = GamepadFamily::Other;

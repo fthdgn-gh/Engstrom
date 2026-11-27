@@ -422,22 +422,24 @@ std::string displayName(const Control& control, platform::GamepadFamily family, 
         }
         case Control::Kind::GamepadButton: {
             // South, East, West, North, Back, Guide, Start, sticks, shoulders, D-pad.
-            static const char* const kXbox[] = {"A",     "B",        "X",          "Y",          "VIEW",
-                                                "GUIDE", "MENU",     "LS",         "RS",         "LB",
-                                                "RB",    "D-PAD UP", "D-PAD DOWN", "D-PAD LEFT", "D-PAD RIGHT"};
-            static const char* const kPlay[] = {"CROSS", "CIRCLE",   "SQUARE",     "TRIANGLE",   "CREATE",
-                                                "PS",    "OPTIONS",  "L3",         "R3",         "L1",
-                                                "R1",    "D-PAD UP", "D-PAD DOWN", "D-PAD LEFT", "D-PAD RIGHT"};
-            static const char* const kNintendo[] = {"B",    "A",        "Y",          "X",           "MINUS",
+            static const char* const kLetters[] = {"A",     "B",        "X",          "Y",          "VIEW",
+                                                   "GUIDE", "MENU",     "LS",         "RS",         "LB",
+                                                   "RB",    "D-PAD UP", "D-PAD DOWN", "D-PAD LEFT", "D-PAD RIGHT"};
+            static const char* const kShapes[] = {"CROSS", "CIRCLE",   "SQUARE",     "TRIANGLE",   "CREATE",
+                                                  "HOME",  "OPTIONS",  "L3",         "R3",         "L1",
+                                                  "R1",    "D-PAD UP", "D-PAD DOWN", "D-PAD LEFT", "D-PAD RIGHT"};
+            static const char* const kMirrored[] = {"B",    "A",        "Y",          "X",           "MINUS",
                                                     "HOME", "PLUS",     "LEFT STICK", "RIGHT STICK", "L",
                                                     "R",    "D-PAD UP", "D-PAD DOWN", "D-PAD LEFT",  "D-PAD RIGHT"};
             if (control.index < 0 || control.index >= int(GamepadButton::Count)) return {};
-            const char* const* names = family == F::PlayStation ? kPlay : family == F::Nintendo ? kNintendo : kXbox;
+            const char* const* names = family == F::Shapes            ? kShapes
+                                       : family == F::LettersMirrored ? kMirrored
+                                                                      : kLetters;
             return names[control.index];
         }
         case Control::Kind::GamepadAxis: {
-            const bool play = family == F::PlayStation, nintendo = family == F::Nintendo;
-            const std::string lt = play ? "L2" : nintendo ? "ZL" : "LT", rt = play ? "R2" : nintendo ? "ZR" : "RT";
+            const bool shapes = family == F::Shapes, mirrored = family == F::LettersMirrored;
+            const std::string lt = shapes ? "L2" : mirrored ? "ZL" : "LT", rt = shapes ? "R2" : mirrored ? "ZR" : "RT";
             switch (GamepadAxis(control.index)) {
                 case GamepadAxis::LeftX:
                     return sign < 0 ? "LEFT STICK LEFT" : sign > 0 ? "LEFT STICK RIGHT" : "LEFT STICK";

@@ -7,8 +7,9 @@
 #                      code makes Multiline / hides; movie = "<element>:<name>":
 #                      the movie its code plays in that element; movie_volume:
 #                      the volume its code gives its movie, 0..1, default 1;
-#                      captions = ["<element>:<line>"]: texts its code fills
-#                      with english.txt lines, in the language in use)
+#                      captions = ["<element>:<line>[|<pad line>]"]: texts its
+#                      code fills with english.txt lines, in the language in
+#                      use; the pad line while a pad is in use)
 #   [message.<name>]   its settings
 #   on.<action> = "<move> [<target>]"   what an action does in that window or
 #                      message box
@@ -65,7 +66,7 @@ movie = "SPLASH:JuicedCGI_PC"
 kind     = "PressStart"
 next     = "driver"
 idle     = 100
-captions = ["PRESS:24"]  # "PRESS ENTER": the window's own caption is empty, its code sets line 24
+captions = ["PRESS:24|22"]  # PRESS ENTER (24), with a pad PRESS START (22): the element's own caption is empty
 
 # PROFILE MANAGER: CREATE NEW DRIVER and the profiles (the game's and
 # Engstrom's); one chosen is read (Load Successful), then the main menu.

@@ -18,7 +18,10 @@
 #include "frontend/flow.h"
 #include "gfx/device.h"
 #include "input/actions.h"
+#include "input/prompt_device.h"
 #include "platform/platform.h"
+#include "play/prompt_pictures.h"
+#include "scene/ui/ui_screen.h"
 #if ENGSTROM_DEV_TOOLS
 #include "key_script.h"
 #endif
@@ -50,6 +53,7 @@ struct Args {
     bool autopilot = false;            // (testing) the AI drives the player's car
     bool intro = true;                 // (testing) false: races start without their track intro
     bool mute = false;                 // (testing) no sound out (everything still plays)
+    std::string padPrompts;            // (testing) a pad's prompts whatever is used: letters, letters-mirrored, shapes
     bool exposure = true;              // the game's exposure in races (play::Exposure; open whether it runs)
     std::string keys;                  // (testing) scripted key presses (engstrom::KeyScript)
     std::string settings;              // (testing) a settings folder instead of the user's
@@ -74,6 +78,8 @@ bool parseArgs(int argc, char** argv, Args& a) {
             a.shots = argv[++i];
         } else if (arg == "--autopilot") {
             a.autopilot = true;
+        } else if (arg == "--pad-prompts" && hasValue) {
+            a.padPrompts = argv[++i];
         } else if (arg == "--mute") {
             a.mute = true;
         } else if (arg == "--no-intro") {
@@ -132,7 +138,8 @@ int run(int argc, char** argv) {
         std::fprintf(stderr,
                      "usage: engstrom [--game DIR] [--window WxH] [--no-exposure]\n"
 #if ENGSTROM_DEV_TOOLS
-                     "testing: [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro] [--mute] [--keys SCRIPT] "
+                     "testing: [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro] [--mute] [--pad-prompts "
+                     "LAYOUT] [--keys SCRIPT] "
                      "[--settings DIR]\n"
 #endif
         );
@@ -198,11 +205,31 @@ int run(int argc, char** argv) {
     const auto controls =
         input::loadControls(files, input::userControlsFile("", settingsDir), assets::language().letter);
     input::Actions ui(controls, "UI");
+    // The prompts' device: the last used, keyboard or a pad (or, testing,
+    // a pad of the layout --pad-prompts names); the windows' key prompts
+    // show its pictures (docs/port/frontend.md, "Prompts").
+    input::PromptDeviceTracker promptTracker;
+    input::PromptDevice forcedPrompts;
+    const bool promptsForced = !args.padPrompts.empty();
+    if (promptsForced) {
+        forcedPrompts.pad = true;
+        forcedPrompts.family = args.padPrompts == "shapes"             ? platform::GamepadFamily::Shapes
+                               : args.padPrompts == "letters-mirrored" ? platform::GamepadFamily::LettersMirrored
+                                                                       : platform::GamepadFamily::Letters;
+    }
+    const auto promptDevice = [&]() -> const input::PromptDevice& {
+        return promptsForced ? forcedPrompts : promptTracker.device();
+    };
+    const play::PromptPictures promptPictures(
+        controls, std::filesystem::absolute(std::filesystem::path(argv[0])).parent_path().string());
+    scene::UiScreen::setPromptPictures(
+        [&](const std::string& texture) { return promptPictures.picture(texture, promptDevice()); });
     const auto saveOptions = [&] { engstrom::saveOptions(settingsDir, options); };
     play::ControlsScreen controlsScreen(files, settingsDir, window->devices(), strings, options);
     engstrom::FrontEnd frontEnd(*device, settings, std::move(flow), std::move(strings), args.first, options,
                                 saveOptions);
     frontEnd.setControlsScreen(&controlsScreen);
+    frontEnd.setPromptPad(promptDevice().pad);
     // OPTIONS' DISPLAY: the window changed at once; drawn at its new size.
     int desktopWidth = 0, desktopHeight = 0;
     platform::desktopSize(desktopWidth, desktopHeight);
@@ -342,6 +369,8 @@ int run(int argc, char** argv) {
         scriptShot = scriptShot || due.shot;
 #endif
         window->pollEvents(input);
+        promptTracker.update(window->devices());
+        frontEnd.setPromptPad(promptDevice().pad);
         if (input.quitRequested) break;
         auto now = std::chrono::steady_clock::now();
         float seconds = std::min(0.1f, std::chrono::duration<float>(now - previous).count());

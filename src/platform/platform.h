@@ -46,14 +46,14 @@ enum class Key : uint8_t {
     // clang-format on
 };
 
-// A standard gamepad (Xbox layout; SDL maps PlayStation, Switch and other
-// pads onto it). Sticks -1..1 with +y up; triggers 0..1.
+// A standard gamepad (by position: SDL maps every pad layout onto it,
+// south, east, west, north). Sticks -1..1 with +y up; triggers 0..1.
 enum class GamepadAxis : uint8_t { LeftX, LeftY, RightX, RightY, LeftTrigger, RightTrigger, Count };
 enum class GamepadButton : uint8_t {
     South,
     East,
     West,
-    North,  // A, B, X, Y on an Xbox pad
+    North,  // A, B, X, Y on a pad with the letters layout
     Back,
     Guide,
     Start,
@@ -68,9 +68,11 @@ enum class GamepadButton : uint8_t {
     Count
 };
 
-// Whose pad it is: its buttons are named after the family (A/B/X/Y,
-// Cross/Circle/Square/Triangle, ...).
-enum class GamepadFamily : uint8_t { Xbox, PlayStation, Nintendo, Other };
+// The pad's face-button layout, which its buttons are named after:
+// letters (A bottom, B right, X left, Y top), the same letters mirrored (B
+// bottom, A right, Y left, X top), or shapes (cross, circle, square,
+// triangle). Other: as Letters.
+enum class GamepadFamily : uint8_t { Letters, Shapes, LettersMirrored, Other };
 
 struct Gamepad {
     std::string name;
@@ -89,6 +91,7 @@ struct Joystick {
 
 // The current state of every input device.
 struct Devices {
+    bool keyboard = true;  // one is attached (a console or a handheld may have none)
     std::array<bool, size_t(Key::Count)> keys{};
     std::vector<Gamepad> gamepads;
     std::vector<Joystick> joysticks;

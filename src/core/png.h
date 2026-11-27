@@ -14,4 +14,8 @@ namespace core {
 bool writePng(const std::string& path, uint32_t width, uint32_t height, const std::vector<uint8_t>& rgba,
               int compression = 6);
 
+// Reads a PNG the port ships (8-bit RGBA or RGB, not interlaced) into RGBA,
+// rows top to bottom. False (and nothing set) for anything else.
+bool readPng(const std::vector<uint8_t>& file, uint32_t& width, uint32_t& height, std::vector<uint8_t>& rgba);
+
 } // namespace core

@@ -191,7 +191,7 @@ Built as `play::ControlsScreen` (window kind `OptionsControls`):
   ('Steer Left', 'Horn'), so it follows the game's language; the file's
   `label` stands in where the game has none (Reset Car).
 - **Columns**: KEYBOARD and PAD. A pad's buttons are named after its family
-  (A/B/X/Y, CROSS/CIRCLE/SQUARE/TRIANGLE, Nintendo's B/A/Y/X), from the
+  layout (A/B/X/Y, CROSS/CIRCLE/SQUARE/TRIANGLE, or the mirrored B/A/Y/X), from the
   first pad connected; wheels and other joysticks keep the game's
   bindings (they are written back untouched).
 - **Rebinding**: SELECT on a cell, then the key, button or stick. What is
@@ -241,6 +241,39 @@ seconds (the message's `timeout`), puts the display back as it was. A
 first run takes them from the original game's registry
 ([formats/startup.md](../formats/startup.md#settings)). The page's words
 are in config/display.toml for language packs.
+
+## Prompts
+
+The game shows key prompts as pictures: the PC's keyboard keys
+(`ui_selecta_e` Enter, `ui_back_e` Esc, `ui_selectb_e` Page Down,
+`ui_selectc_e` Tab, one set per language), and texts such as PRESS ENTER.
+The PC data has no pad pictures (only whole-controller pictures of the
+console versions), but its text keeps the consoles' lines (PRESS START,
+english.txt 22). The port is played with a pad alone too (consoles,
+handhelds, a machine without a keyboard), so the prompts follow the device
+used last:
+
+- **Which device** (`input::PromptDeviceTracker`): a key newly pressed
+  switches to the keyboard; a pad's button newly pressed, or a stick or
+  trigger newly past half way, to that pad. With no keyboard attached and
+  a pad there, the pad from the start.
+- **Pictures**: `config/prompts.toml` names the UI action each prompt
+  texture stands for (`ui_selecta` SELECT, `ui_back` BACK, `ui_selectb`
+  SELECT2, `ui_selectc` SELECT3). With a pad, the prompt shows the picture
+  of the pad control that action is bound to in the controls' UI map
+  (so a rebinding shows), `data/prompts/<layout>/<control>.png`
+  (`play::PromptPictures`, through `scene::UiScreen::setPromptPictures`).
+  The layout is the pad's face buttons: `letters` (A bottom, B right, X
+  left, Y top), `letters-mirrored` (the same letters, B bottom and A
+  right), `shapes` (cross, circle, square, triangle); any other pad takes
+  `letters`. The pictures are Engstrom's own, drawn by
+  `tools/make_prompts.py`, with the buttons' common markings.
+- **Texts**: a window's `captions` in the flow file can give a pad line,
+  `"PRESS:24|22"`: PRESS ENTER, or PRESS START with a pad.
+
+**Open**: prompts drawn as text rather than pictures (the message box's
+"(Enter) CONTINUE"), the race HUD's prompts, and the controller lost
+messages for consoles.
 
 ## Movies
 

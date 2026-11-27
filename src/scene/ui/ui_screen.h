@@ -158,6 +158,11 @@ public:
     // elements whose id contains "FRAME_" (docs/formats/front-end.md, "Each
     // frame").
     void setFramesOnly(bool on) { framesOnly_ = on; }
+    // The prompt pictures for the device in use (docs/port/frontend.md,
+    // "Prompts"): for a texture name the windows use for a key prompt
+    // (ui_selecta, ui_back...), a picture file of the port's to show instead
+    // (a PNG); empty: the game's own. For every screen.
+    static void setPromptPictures(std::function<std::string(const std::string&)> resolve);
     // A menu whose rows the code fits to its box (the high scores' names):
     // a row too wide loses its last character and gains "..." until it fits.
     void setMenuFit(const std::string& id, bool on) { state(id).fitRows = on; }

@@ -1,0 +1,130 @@
+"""Draws the pad button pictures the prompts show with a pad in use
+(docs/port/frontend.md, "Prompts"): Engstrom's own plain style, a dark
+button with a white label, per pad family's layout. Nothing is taken from
+any maker's art or names; the labels are the buttons' common markings.
+
+    python tools/make_prompts.py          # writes data/prompts/<layout>/<control>.png
+
+The files are named after the control's place (south, east, west, north,
+lb, rb, lt, rt, ls, rs, back, start, dpad_up...), whatever the family calls
+it. 64 x 64, drawn at 4x and reduced. Needs Pillow.
+"""
+
+import os
+
+from PIL import Image, ImageDraw, ImageFont
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "prompts")
+SIZE, SS = 64, 4
+BUTTON = (34, 38, 48, 255)
+RIM = (235, 240, 250, 255)
+LABEL = (255, 255, 255, 255)
+
+# What each place is called, by face-button layout: letters (A bottom),
+# letters mirrored (B bottom), shapes (drawn, not written).
+FACES = {
+    "letters": {"south": "A", "east": "B", "west": "X", "north": "Y"},
+    "letters-mirrored": {"south": "B", "east": "A", "west": "Y", "north": "X"},
+    "shapes": {"south": "cross", "east": "circle", "west": "square", "north": "triangle"},
+}
+PILLS = {
+    "letters": {"lb": "LB", "rb": "RB", "lt": "LT", "rt": "RT", "ls": "LS", "rs": "RS", "back": "VIEW", "start": "MENU"},
+    "letters-mirrored": {"lb": "L", "rb": "R", "lt": "ZL", "rt": "ZR", "ls": "LS", "rs": "RS", "back": "-", "start": "+"},
+    "shapes": {"lb": "L1", "rb": "R1", "lt": "L2", "rt": "R2", "ls": "L3", "rs": "R3", "back": "CREATE",
+                    "start": "OPTIONS"},
+}
+
+
+def font(size):
+    return ImageFont.load_default(size=size)
+
+
+def canvas():
+    return Image.new("RGBA", (SIZE * SS, SIZE * SS), (0, 0, 0, 0))
+
+
+def done(img, path):
+    img.resize((SIZE, SIZE), Image.LANCZOS).save(path)
+
+
+def centred_text(d, box, text, max_size):
+    x0, y0, x1, y1 = box
+    size = max_size
+    while size > 8:
+        f = font(size)
+        l, t, r, b = d.textbbox((0, 0), text, font=f)
+        if r - l <= (x1 - x0) * 0.82 and b - t <= (y1 - y0) * 0.62:
+            break
+        size -= 2
+    l, t, r, b = d.textbbox((0, 0), text, font=f)
+    d.text(((x0 + x1) / 2 - (l + r) / 2, (y0 + y1) / 2 - (t + b) / 2), text, font=f, fill=LABEL)
+
+
+def face(label, path):
+    img = canvas()
+    d = ImageDraw.Draw(img)
+    s = SIZE * SS
+    m, rim = 3 * SS, 3 * SS
+    d.ellipse((m, m, s - m, s - m), fill=RIM)
+    d.ellipse((m + rim, m + rim, s - m - rim, s - m - rim), fill=BUTTON)
+    c, r, w = s / 2, s * 0.22, 5 * SS
+    if label == "cross":
+        d.line((c - r, c - r, c + r, c + r), fill=LABEL, width=w)
+        d.line((c - r, c + r, c + r, c - r), fill=LABEL, width=w)
+    elif label == "circle":
+        d.ellipse((c - r, c - r, c + r, c + r), outline=LABEL, width=w)
+    elif label == "square":
+        q = r * 0.85
+        d.rectangle((c - q, c - q, c + q, c + q), outline=LABEL, width=w)
+    elif label == "triangle":
+        h = r * 1.1
+        d.polygon([(c, c - h), (c + h * 1.05, c + h * 0.75), (c - h * 1.05, c + h * 0.75)], outline=LABEL, width=w)
+    else:
+        centred_text(d, (m, m, s - m, s - m), label, 30 * SS)
+    done(img, path)
+
+
+def pill(label, path):
+    img = canvas()
+    d = ImageDraw.Draw(img)
+    s = SIZE * SS
+    top, bottom, m = s * 0.22, s * 0.78, 2 * SS
+    radius = (bottom - top) / 2
+    d.rounded_rectangle((m, top, s - m, bottom), radius=radius, fill=RIM)
+    d.rounded_rectangle((m + 3 * SS, top + 3 * SS, s - m - 3 * SS, bottom - 3 * SS), radius=radius - 3 * SS, fill=BUTTON)
+    centred_text(d, (m, top, s - m, bottom), label, 26 * SS)
+    done(img, path)
+
+
+def dpad(direction, path):
+    img = canvas()
+    d = ImageDraw.Draw(img)
+    s = SIZE * SS
+    c, arm, half = s / 2, s * 0.42, s * 0.15
+    dim = (90, 96, 110, 255)
+    for name, box in {
+        "up": (c - half, c - arm, c + half, c),
+        "down": (c - half, c, c + half, c + arm),
+        "left": (c - arm, c - half, c, c + half),
+        "right": (c, c - half, c + arm, c + half),
+    }.items():
+        d.rounded_rectangle(box, radius=3 * SS, fill=LABEL if name == direction else dim)
+    d.rectangle((c - half, c - half, c + half, c + half), fill=dim)
+    done(img, path)
+
+
+def main():
+    for family in FACES:
+        folder = os.path.join(OUT, family)
+        os.makedirs(folder, exist_ok=True)
+        for place, label in FACES[family].items():
+            face(label, os.path.join(folder, place + ".png"))
+        for place, label in PILLS[family].items():
+            pill(label, os.path.join(folder, place + ".png"))
+        for direction in ("up", "down", "left", "right"):
+            dpad(direction, os.path.join(folder, "dpad_" + direction + ".png"))
+    print("written to", os.path.normpath(OUT))
+
+
+if __name__ == "__main__":
+    main()

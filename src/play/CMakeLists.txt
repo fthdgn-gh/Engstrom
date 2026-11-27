@@ -20,6 +20,7 @@ add_library(engstrom_play STATIC
     options_screens.cpp
     pause_menu.cpp
     pixel_font.cpp
+    prompt_pictures.cpp
     puddle_mirror.cpp
     race_opening.cpp
     race_screen.cpp

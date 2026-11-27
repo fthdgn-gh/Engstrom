@@ -4,6 +4,7 @@
 
 #include "assets/graphics/ddt_texture.h"
 #include "core/log.h"
+#include "core/png.h"
 #include "core/text.h"
 #include "scene/gpu_upload.h"
 
@@ -278,8 +279,41 @@ void UiScreen::setView(const std::string& id, View view) {
     views_[core::toLower(id)] = std::move(view);
 }
 
+namespace {
+
+std::function<std::string(const std::string&)>& promptPictures() {
+    static std::function<std::string(const std::string&)> resolve;
+    return resolve;
+}
+
+} // namespace
+
+void UiScreen::setPromptPictures(std::function<std::string(const std::string&)> resolve) {
+    promptPictures() = std::move(resolve);
+}
+
 gfx::TextureId UiScreen::texture(const std::string& name) {
     const std::string lower = core::toLower(name);
+    // A prompt shown for the device in use: the port's picture.
+    if (promptPictures()) {
+        if (const std::string file = promptPictures()(lower); !file.empty()) {
+            const std::string key = "file:" + file;
+            if (auto known = textures_.find(key); known != textures_.end()) return known->second;
+            gfx::TextureId id = 0;
+            uint32_t w = 0, h = 0;
+            std::vector<uint8_t> rgba;
+            const auto data = core::GameFiles::readFile(file);
+            if (data && core::readPng(*data, w, h, rgba)) {
+                id = device_.createTexture(gfx::TextureFormat::RGBA8, {{w, h, rgba.data(), rgba.size()}});
+                gfx::Sampler sampler;
+                sampler.addressU = sampler.addressV = gfx::AddressMode::Clamp;
+                samplers_[id] = sampler;
+            } else {
+                core::logWarning("prompt picture not found: " + file);
+            }
+            return textures_[key] = id;
+        }
+    }
     auto it = textures_.find(lower);
     if (it != textures_.end()) return it->second;
     gfx::TextureId id = 0;

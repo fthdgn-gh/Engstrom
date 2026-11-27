@@ -21,3 +21,6 @@ target_compile_options(engstrom PRIVATE ${ENGSTROM_WARNINGS})
 # The port's config files (config/ at the top of the repository) next to the executable.
 add_custom_command(TARGET engstrom POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/config $<TARGET_FILE_DIR:engstrom>/config)
+# The port's own pictures (data/: the pads' prompt pictures) next to it too.
+add_custom_command(TARGET engstrom POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/data $<TARGET_FILE_DIR:engstrom>/data)

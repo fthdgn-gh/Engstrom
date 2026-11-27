@@ -104,6 +104,9 @@ public:
         applyDisplay_ = std::move(apply);
         optionsScreens_.setDesktop(desktopWidth, desktopHeight);
     }
+    // The prompts' device (docs/port/frontend.md, "Prompts"): with a pad,
+    // the windows' captions that have a pad line take it (PRESS START).
+    void setPromptPad(bool pad);
     // The languages the GAME page's LANGUAGE row offers.
     void setLanguages(std::vector<assets::Language> languages) { optionsScreens_.setLanguages(std::move(languages)); }
     // The soundtrack (the app's): the SOUNDTRACKS page ticks and auditions it.
@@ -119,6 +122,7 @@ private:
     };
     play::FrontEndWindow& window(const std::string& name);
     void opened(const std::string& name);
+    void applyCaptions(const std::string& name);  // the flow's `captions` for the device in use
     void closed(const std::string& name);
     void stepScreen(const std::string& name, frontend::UiCode code, bool anyPressed, bool anyHeld, float seconds);
     void follow(const frontend::Flow::Route& route);
@@ -171,6 +175,7 @@ private:
     ProfileActions profileActions_;
     std::string deleteName_;  // the profile DELETE asks about
     std::function<bool(const assets::ArcadeSave&)> saveProgress_;
+    bool promptPad_ = false;    // the prompts show a pad's buttons
     bool savePending_ = false;  // EXTRAS' SAVE: the write the SAVING... window does
     std::function<void(const game::Options&)> applyDisplay_;
     game::Options displayBefore_;  // as the DISPLAY page opened: what NO (or no answer) goes back to

@@ -124,6 +124,9 @@ The game's testing options (developer builds only):
   without their track intro;
 - `--mute`: no sound out; everything still plays and keeps its timing,
   only silence reaches the speakers;
+- `--pad-prompts LAYOUT`: the prompts as with a pad of that face-button
+  layout in use (`letters`, `letters-mirrored`, `shapes`), whatever is
+  pressed (for screenshots without a pad);
 - `--settings DIR`: a settings folder in place of the user's (options,
   controls), so a test never touches the real one;
 - `--keys SCRIPT`: key presses fed through the game's own input, so only

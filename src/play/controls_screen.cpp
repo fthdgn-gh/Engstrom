@@ -176,7 +176,7 @@ ControlsScreen::Cell ControlsScreen::cell(const Row& row, Column column) const {
 }
 
 platform::GamepadFamily ControlsScreen::family() const {
-    return devices_.gamepads.empty() ? platform::GamepadFamily::Xbox : devices_.gamepads.front().family;
+    return devices_.gamepads.empty() ? platform::GamepadFamily::Letters : devices_.gamepads.front().family;
 }
 
 std::string ControlsScreen::cellText(const Row& row, Column column) const {
