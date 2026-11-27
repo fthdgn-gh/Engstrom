@@ -18,8 +18,8 @@ The order we stick to. Each one ends with something you can run.
 | 1 | **Foundations** | The game's files and systems understood well enough to start porting | done |
 | 2 | **Viewers** | Cars and tracks render as in the game | done (first pass) |
 | 3 | **One race, as the game plays it** | An arcade race with the game's rules, start, opponents (its AI), HUD and sound, matching the original side by side | partial |
-| 4 | **Arcade mode** | All race types, the 75 races, unlocks and `ArcadeUnlock.sav`, reached from the menus | — |
-| 5 | **Front end** | The menus from `ui.dat`, options, all 8 languages | started |
+| 4 | **Arcade mode** | All race types, the 75 races, unlocks and `ArcadeUnlock.sav`, reached from the menus | partial (series, races, unlocks and news from the menus; progress and lap records read from the player's profile and saved to the port's copy; custom race) |
+| 5 | **Front end** | The menus from `ui.dat`, options, all 8 languages | partial (boot, profile manager, main menu, options, arcade and custom race, 8 languages) |
 | 6 | **Garage** | Buying, selling and tuning cars: parts, upgrades and their effect on handling, paint, decals, wheels, neon, dyno | partial (looks only) |
 | 7 | **Career** | The crews, the calendar, races, bets, respect, crew members, money, and saves compatible with the game's | — |
 | 8 | **Audio and video** | Engine and world sounds, music, speech, movies | — |
