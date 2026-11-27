@@ -4,6 +4,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -44,6 +45,7 @@ private:
         if (frames == 0) return;
         self->buffer_.resize(frames * 2);
         self->mixer_.mix(self->buffer_.data(), frames);
+        if (muted().load(std::memory_order_relaxed)) std::fill(self->buffer_.begin(), self->buffer_.end(), 0.0f);
         SDL_PutAudioStreamData(stream, self->buffer_.data(), int(frames * 2 * sizeof(float)));
     }
 

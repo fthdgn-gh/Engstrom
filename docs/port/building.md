@@ -67,6 +67,8 @@ The game's testing options (developer builds only):
 - `--shots DIR`: save the screen twice a second;
 - `--autopilot`, `--no-intro`: the AI drives the player's car; races
   without their track intro;
+- `--mute`: no sound out; everything still plays and keeps its timing,
+  only silence reaches the speakers;
 - `--settings DIR`: a settings folder in place of the user's (options,
   controls), so a test never touches the real one;
 - `--keys SCRIPT`: key presses fed through the game's own input, so only

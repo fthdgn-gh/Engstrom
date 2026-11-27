@@ -7,6 +7,7 @@
 
 #include "audio/mixer.h"
 
+#include <atomic>
 #include <memory>
 
 namespace audio {
@@ -21,5 +22,13 @@ public:
 // outlive it), setting the mixer's output rate. Never throws: without a
 // sound device it returns an inactive output and the game runs silent.
 std::unique_ptr<Output> openOutput(Mixer& mixer);
+
+// Every output silent (testing: engstrom --mute). The mixers still mix and
+// the outputs still pull, so everything runs as with sound; only silence
+// reaches the device.
+inline std::atomic<bool>& muted() {
+    static std::atomic<bool> on{false};
+    return on;
+}
 
 } // namespace audio

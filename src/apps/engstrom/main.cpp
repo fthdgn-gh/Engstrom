@@ -7,6 +7,7 @@
 // the game's exposure in races (whether the game runs it there is open).
 
 #include "assets/frontend/game_text.h"
+#include "audio/output.h"
 #include "assets/frontend/languages.h"
 #include "core/game_files.h"
 #include "core/layers.h"
@@ -47,6 +48,7 @@ struct Args {
     std::string shots;                 // a folder for screenshots, twice a second
     bool autopilot = false;            // (testing) the AI drives the player's car
     bool intro = true;                 // (testing) false: races start without their track intro
+    bool mute = false;                 // (testing) no sound out (everything still plays)
     bool exposure = true;              // the game's exposure in races (play::Exposure; open whether it runs)
     std::string keys;                  // (testing) scripted key presses (engstrom::KeyScript)
     std::string settings;              // (testing) a settings folder instead of the user's
@@ -70,6 +72,8 @@ bool parseArgs(int argc, char** argv, Args& a) {
             a.shots = argv[++i];
         } else if (arg == "--autopilot") {
             a.autopilot = true;
+        } else if (arg == "--mute") {
+            a.mute = true;
         } else if (arg == "--no-intro") {
             a.intro = false;
         } else if (arg == "--keys" && hasValue) {
@@ -127,11 +131,12 @@ int run(int argc, char** argv) {
             stderr,
             "usage: engstrom [--game DIR] [--window WxH] [--no-exposure]\n"
 #if ENGSTROM_DEV_TOOLS
-            "testing: [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro] [--keys SCRIPT] [--settings DIR]\n"
+            "testing: [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro] [--mute] [--keys SCRIPT] [--settings DIR]\n"
 #endif
         );
         return 2;
     }
+    audio::muted() = args.mute;
     play::ScreenSettings settings;
     settings.gameDir = play::resolveGameFolder(args.game);
     settings.windowWidth = args.width;
