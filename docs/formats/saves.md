@@ -2,8 +2,9 @@
 
 The game keeps each player profile in a folder of its own under
 `%APPDATA%\THQ\Juiced\SAVE`; the lap records are apart, in `SAVE\HS\USERDATA`
-([race-hud.md](race-hud.md#lap-records)). The port reads a profile's arcade
-progress; it never writes the game's saves.
+([race-hud.md](race-hud.md#lap-records)). The port reads the game's
+profiles and writes only its own copies of them (below); it never writes
+the game's saves.
 
 ## The profile folder
 
@@ -91,16 +92,28 @@ after their 0.
 
 ## The port
 
-`assets::parseSaveSet`, `assets::parseArcadeSave`,
-`assets::parseProfileName`. The profile manager lists the profiles and
+`assets::parseSaveSet` / `writeSaveSet`, `assets::parseArcadeSave` /
+`writeArcadeSave`, `assets::parseProfileName`; `engstrom::ProfileStore`.
+
+Profiles are read from the port's own copy when there is one
+(`profiles\P<name>` in its settings folder), else from the game's folder;
+they are written only to the copy, made from the game's `juicey.dat` and
+`USERDATA` the first time. The copy is in the game's own format: written
+back unchanged it is the same file, byte for byte, so it can be put back
+in the game's folder. After each arcade race the progress goes into the
+chosen profile's copy (`ArcadeUnlock.sav`, the other sections as they
+were): each race's locked and completed, the special series, and the
+cars and routes unlocked (the save's and the progress's; nothing is locked
+again). (The game autosaves on the race list after a win, showing
+AUTOSAVING...; the port saves as the race ends, without the notice.)
+ The profile manager lists the profiles and
 reads the one chosen ([front-end.md](front-end.md#the-profile-manager-driver));
 at start the game app reads the profile named by `[game] profile` in
 `settings.toml` (the last chosen), or the only profile when there is one,
 and takes its arcade progress (`game::ArcadeProgress::load`); custom race
 offers the cars and routes the save has unlocked besides what the progress
 unlocks (`game::ArcadeUnlocks`). A file that does not check out is left
-unread (a warning in the log). What the arcade wins during a session is not
-written back (no save writing yet). On the port's first run, with one
+unread (a warning in the log). On the port's first run, with one
 profile, its options start from the profile's `settings.dat` (the volumes,
 the GAME and STEERING WHEEL pages, VOICE: `game::applyGameSettings`), as
 the graphics do from `reg.cf1`; then the language's default units are not

@@ -52,6 +52,18 @@ ArcadeUnlocks::ArcadeUnlocks(const ArcadeProgress& progress, const assets::Arcad
     }
 }
 
+void ArcadeUnlocks::store(assets::ArcadeSave& save, const std::vector<std::string>& carTable,
+                          const std::vector<std::string>& routeTable) const {
+    save.carLocked.resize(53, true);
+    save.locationLocked.resize(109, true);
+    for (size_t i = 1; i < save.carLocked.size() && i < carTable.size(); ++i) {
+        if (!carTable[i].empty() && carUnlocked(carTable[i])) save.carLocked[i] = false;
+    }
+    for (size_t i = 1; i < save.locationLocked.size() && i < routeTable.size(); ++i) {
+        if (!routeTable[i].empty() && routeUnlocked(routeTable[i])) save.locationLocked[i] = false;
+    }
+}
+
 bool ArcadeUnlocks::carUnlocked(const std::string& car) const {
     return cars_.count(core::toLower(car)) > 0;
 }

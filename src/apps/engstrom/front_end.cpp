@@ -1,6 +1,7 @@
 #include "front_end.h"
 
 #include "assets/frontend/game_text.h"
+#include "assets/frontend/high_scores.h"
 
 #include "assets/frontend/movie_info.h"
 #include "core/game_files.h"
@@ -361,6 +362,23 @@ void FrontEnd::followCustom(const std::string& name, CustomScreens::Choice c) {
     if (auto route = flow_.route(name, action)) follow(*route);
 }
 
+void FrontEnd::saveArcadeProgress() {
+    // The progress, and what it has unlocked over what the save had
+    // (docs/formats/saves.md, "The port").
+    if (!saveProgress_) return;
+    assets::ArcadeSave save = arcadeSave_ ? *arcadeSave_ : assets::ArcadeSave{};
+    arcade_.progress()->store(save);
+    const std::vector<std::string> carTable = assets::readNumberedList("car-table.toml");
+    const std::vector<std::string> routeTable = assets::readRouteList();
+    const game::ArcadeUnlocks unlocks =
+        arcadeSave_ ? game::ArcadeUnlocks(*arcade_.progress(), arcade_.races(), *arcadeSave_, carTable, routeTable)
+                    : game::ArcadeUnlocks(*arcade_.progress(), arcade_.races());
+    unlocks.store(save, carTable, routeTable);
+    arcadeSave_ = save;
+    custom_.setSave(&*arcadeSave_);
+    saveProgress_(save);
+}
+
 void FrontEnd::loadArcadeSave(const assets::ArcadeSave& save) {
     if (!arcade_.progress()->load(save)) {
         core::logWarning("arcade progress: the save's series are not arcaderaces.txt's");
@@ -541,6 +559,7 @@ void FrontEnd::raceEnded(const std::vector<game::ArcadeProgress::Result>& result
     raceWanted_ = false;
     // A custom race unlocks nothing (the arcade's rules judge only its own).
     afterRaceNews_ = !customRace_ && arcade_.finishRace(results).any();
+    if (!customRace_) saveArcadeProgress();
     afterRace_ = true;
     opened(navigator_.top());
 }

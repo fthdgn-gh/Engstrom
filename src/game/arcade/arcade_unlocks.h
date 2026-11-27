@@ -32,6 +32,11 @@ public:
     ArcadeUnlocks(const ArcadeProgress& progress, const assets::ArcadeRaces& races, const assets::ArcadeSave& save,
                   const std::vector<std::string>& carTable, const std::vector<std::string>& routeTable);
 
+    // The unlocked cars and routes into a save's locks (by the tables, as
+    // the constructor reads them); what is unlocked stays unlocked.
+    void store(assets::ArcadeSave& save, const std::vector<std::string>& carTable,
+               const std::vector<std::string>& routeTable) const;
+
     bool carUnlocked(const std::string& car) const;      // a car id, any case
     bool routeUnlocked(const std::string& world) const;  // a route's world without .wld, any case
 

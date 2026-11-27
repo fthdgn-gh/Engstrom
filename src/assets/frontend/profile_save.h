@@ -3,7 +3,8 @@
 // The game's profile saves (docs/formats/saves.md): SAVE\P<name>\ under
 // %APPDATA%\THQ\Juiced, its USERDATA (the profile's name) and juicey.dat, a
 // set of named sections (ArcadeUnlock.sav, CMSGlobal.sav, UIHelp.sav,
-// settings.dat) with a checksum. Read only: the port never writes them.
+// settings.dat) with a checksum. The port reads the game's own and writes
+// only its own copies (docs/formats/saves.md, "The port").
 
 #include <array>
 #include <cstdint>
@@ -16,6 +17,10 @@ namespace assets {
 // juicey.dat's sections by name. Throws core::ParseError when the header,
 // the directory or the checksum does not hold.
 std::map<std::string, std::vector<uint8_t>> parseSaveSet(const std::vector<uint8_t>& data);
+
+// juicey.dat from its sections: in their names' byte order (as the game's
+// writer lays them out), the directory after them, then the checksum.
+std::vector<uint8_t> writeSaveSet(const std::map<std::string, std::vector<uint8_t>>& sections);
 
 // The checksum the game keeps after the sections: from 0x5a5a5a5a5a5a5a5a,
 // each byte of the sections' data xored into the value turned left by one.
@@ -37,6 +42,8 @@ struct ArcadeSave {
     bool developerOpen = false, extremeOpen = false;
 };
 ArcadeSave parseArcadeSave(const std::vector<uint8_t>& data);
+// The section again, in the same layout.
+std::vector<uint8_t> writeArcadeSave(const ArcadeSave& save);
 
 // A profile's USERDATA: a version float, then its name in UTF-16 (as UTF-8
 // here). Empty when it is too short.

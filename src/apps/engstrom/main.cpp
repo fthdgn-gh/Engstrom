@@ -24,6 +24,7 @@
 #include "play/race_setup.h"
 #include "play/track_session.h"
 #include "play/ui_keys.h"
+#include "profile_store.h"
 #include "settings_file.h"
 
 #include <algorithm>
@@ -158,14 +159,22 @@ int run(int argc, char** argv) {
     frontEnd.setLanguages(assets::installedLanguages(files));
     // The player's arcade progress, read from the original game's profile
     // (the one last chosen, or the only one), and the profile manager's.
-    if (const auto save = engstrom::readGameArcadeSave(options.profile)) frontEnd.loadArcadeSave(*save);
-    frontEnd.setProfiles(engstrom::gameProfiles(), options.profile, [&](const std::string& name) {
-        const auto save = engstrom::readGameArcadeSave(name);
+    engstrom::ProfileStore profiles(settingsDir);
+    if (const auto save = profiles.readArcade(options.profile)) frontEnd.loadArcadeSave(*save);
+    frontEnd.setProfiles(profiles.names(), options.profile, [&](const std::string& name) {
+        const auto save = profiles.readArcade(name);
         if (!save) return false;
         frontEnd.loadArcadeSave(*save);
         options.profile = name;
         saveOptions();
         return true;
+    });
+    // The arcade's progress, after each arcade race, into the profile's
+    // Engstrom copy (the only profile, or the one chosen).
+    frontEnd.setSaveProgress([&](const assets::ArcadeSave& save) {
+        std::string name = options.profile;
+        if (name.empty() && profiles.names().size() == 1) name = profiles.names()[0];
+        if (!name.empty()) profiles.writeArcade(name, save);
     });
     // The soundtrack, made once: its playlist carries on from race to race.
     play::MusicPlayer music(settings.gameDir);

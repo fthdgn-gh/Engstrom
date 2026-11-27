@@ -42,6 +42,19 @@ bool ArcadeProgress::load(const assets::ArcadeSave& save) {
     return true;
 }
 
+void ArcadeProgress::store(assets::ArcadeSave& save) const {
+    save.series.resize(series_.size());
+    for (size_t s = 0; s < series_.size(); ++s) {
+        for (size_t r = 0; r < save.series[s].size(); ++r) {
+            const bool known = r < series_[s].races.size();
+            save.series[s][r].locked = !known || series_[s].races[r].locked;
+            save.series[s][r].completed = known && series_[s].races[r].completed;
+        }
+    }
+    save.developerOpen = developerOpen_;
+    save.extremeOpen = extremeOpen_;
+}
+
 ArcadeProgress::Kind ArcadeProgress::kind(int series) const {
     return series >= 0 && series < seriesCount() ? series_[size_t(series)].kind : Kind::Normal;
 }

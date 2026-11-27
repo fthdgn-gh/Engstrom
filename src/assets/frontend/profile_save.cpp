@@ -2,6 +2,7 @@
 
 #include "core/byte_reader.h"
 
+#include <algorithm>
 #include <cstring>
 
 namespace assets {
@@ -49,6 +50,48 @@ std::map<std::string, std::vector<uint8_t>> parseSaveSet(const std::vector<uint8
     std::memcpy(&stored, data.data() + data.size() - 8, 8);
     if (saveChecksum(data.data() + 8, directory - 8) != stored) throw core::ParseError("save: wrong checksum");
     return sections;
+}
+
+std::vector<uint8_t> writeSaveSet(const std::map<std::string, std::vector<uint8_t>>& sections) {
+    std::vector<uint8_t> out(8, 0);
+    const auto put = [&](uint32_t v) {
+        const uint8_t b[4] = {uint8_t(v), uint8_t(v >> 8), uint8_t(v >> 16), uint8_t(v >> 24)};
+        out.insert(out.end(), b, b + 4);
+    };
+    for (const auto& [name, data] : sections) out.insert(out.end(), data.begin(), data.end());
+    const uint32_t directory = uint32_t(out.size());
+    const uint32_t count = uint32_t(sections.size());
+    std::memcpy(out.data(), &count, 4);
+    std::memcpy(out.data() + 4, &directory, 4);
+    for (const auto& [name, data] : sections) {
+        uint8_t entry[kNameBytes] = {};
+        std::memcpy(entry, name.data(), std::min(name.size(), kNameBytes - 1));
+        out.insert(out.end(), entry, entry + kNameBytes);
+        put(uint32_t(data.size()));
+    }
+    const uint64_t sum = saveChecksum(out.data() + 8, directory - 8);
+    for (int i = 0; i < 8; ++i) out.push_back(uint8_t(sum >> (8 * i)));
+    return out;
+}
+
+std::vector<uint8_t> writeArcadeSave(const ArcadeSave& s) {
+    std::vector<uint8_t> out;
+    const auto put = [&](uint32_t v) {
+        const uint8_t b[4] = {uint8_t(v), uint8_t(v >> 8), uint8_t(v >> 16), uint8_t(v >> 24)};
+        out.insert(out.end(), b, b + 4);
+    };
+    for (const auto& series : s.series) {
+        for (const ArcadeSave::Race& r : series) {
+            put(r.locked ? 1 : 0);
+            put(r.completed ? 1 : 0);
+        }
+    }
+    for (int i = 0; i < kCarLocks; ++i) put(size_t(i) < s.carLocked.size() && !s.carLocked[size_t(i)] ? 0 : 1);
+    for (int i = 0; i < kLocationLocks; ++i)
+        put(size_t(i) < s.locationLocked.size() && !s.locationLocked[size_t(i)] ? 0 : 1);
+    put(s.developerOpen ? 1 : 0);
+    put(s.extremeOpen ? 1 : 0);
+    return out;
 }
 
 ArcadeSave parseArcadeSave(const std::vector<uint8_t>& data) {

@@ -22,6 +22,9 @@ public:
     // race locked or not and completed or not, the special series open.
     // False (and nothing changed) when its series count is not the races'.
     bool load(const assets::ArcadeSave& save);
+    // Its races and series into `save` (sized to the series; the locks
+    // are the caller's: ArcadeUnlocks::store).
+    void store(assets::ArcadeSave& save) const;
 
     int seriesCount() const { return int(series_.size()); }
     Kind kind(int series) const;

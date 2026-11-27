@@ -257,6 +257,20 @@ void testSave() {
           "the save's own car and route locks, beside the rules");
     check(assets::parseProfileName({0xd7, 0xa3, 0xb0, 0x3f, 'f', 0, 't', 0, 'h', 0, 0, 0}) == "fth",
           "USERDATA: the profile's name after its version");
+
+    // Written back: the same bytes as the game's writer lays them out.
+    check(assets::writeSaveSet(sections) == saveSet({{"ArcadeUnlock.sav", arcade}, {"CMSGlobal.sav", {1, 2, 3}}}) &&
+              assets::writeArcadeSave(save) == arcade,
+          "juicey.dat and ArcadeUnlock.sav written back as read (sections in name order)");
+    // The progress and its unlocks into a save: a win shows.
+    ArcadeProgress q(list);
+    q.won(0, 0);
+    assets::ArcadeSave out;
+    q.store(out);
+    game::ArcadeUnlocks(q, list).store(out, carTable, routeTable);
+    check(out.series.size() == 5 && out.series[0][0].completed && !out.series[0][0].locked && out.series[1][0].locked &&
+              out.carLocked.size() == 53 && out.carLocked[16] && out.locationLocked.size() == 109,
+          "the progress and its unlocks stored into a save");
 }
 
 int main() {
