@@ -65,15 +65,19 @@ public:
         float sfxVolume = 1.0f;  // the AUDIO page's SFX, 0..1
         float stickSensitivity = 0.5f;
         bool steeringWheel = false, speedDependentSteering = true;  // the STEERING WHEEL page's rows
-        bool forceFeedback = true;                                  // USE FORCE FEEDBACK
-        float feedbackStrength = 0.5f;                              // FORCE FEEDBACK STRENGTH
-        bool autoGears = true;                                      // the GAME page's AUTO-GEARS
-        bool hardAi = false;                                        // its A.I. DIFFICULTY is HARD
-        float trackDetail = 0.75f;                                  // the GRAPHICS page's TRACK DETAIL, 0..1
-        bool shadows = true;         // the GRAPHICS page's SHADOWS: the projected shadows too
-        std::string controls;        // the user's controls file (empty: the default place)
-        std::string settingsFolder;  // where the user's settings are (empty: the window's)
-        std::string recordAudio;     // a WAV to save the race's sound in; empty: none
+        // A lap or Show Off score to check against the route's record
+        // (docs/formats/race-hud.md, "Lap records"): the route's world, the
+        // player's car, the score. None: records are not kept.
+        std::function<void(const std::string& world, const std::string& car, float score)> submitRecord;
+        bool forceFeedback = true;      // USE FORCE FEEDBACK
+        float feedbackStrength = 0.5f;  // FORCE FEEDBACK STRENGTH
+        bool autoGears = true;          // the GAME page's AUTO-GEARS
+        bool hardAi = false;            // its A.I. DIFFICULTY is HARD
+        float trackDetail = 0.75f;      // the GRAPHICS page's TRACK DETAIL, 0..1
+        bool shadows = true;            // the GRAPHICS page's SHADOWS: the projected shadows too
+        std::string controls;           // the user's controls file (empty: the default place)
+        std::string settingsFolder;     // where the user's settings are (empty: the window's)
+        std::string recordAudio;        // a WAV to save the race's sound in; empty: none
         gfx::DebugView debugView = gfx::DebugView::Shaded;
         ScreenSettings screen;
         // The game's pause menu on PAUSE, and "Quit Replay?" on the replay's
@@ -162,6 +166,10 @@ private:
     // the reflection.
     // The wheel's force feedback or a pad's motors this frame (`racing`:
     // the player drives; otherwise the wheel rests).
+    // The game's lap-record checks: the results' first update (the best
+    // lap; Show Off its score) and a YES to the pause's RESTART or ABANDON.
+    void submitBestLap();
+    void submitShowOff(float score);
     void updateFeedback(float seconds, bool racing);
     void takeOptions();
     void applyOptions();

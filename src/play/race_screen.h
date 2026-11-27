@@ -44,6 +44,14 @@ public:
     // and DRIVER AID INFO take effect on the HUD.
     void setOptions(bool kph, bool trackMap, bool driverAids);
 
+    // A results window that has just opened, once (the game's lap-record
+    // check runs on its first update): the race's or Show Off's.
+    enum class Results { None, Race, ShowOff };
+    Results takeResultsOpened() {
+        const Results r = resultsJustOpened_;
+        resultsJustOpened_ = Results::None;
+        return r;
+    }
     // english.txt's lines (empty if missing).
     const std::vector<std::string>& strings() const { return strings_; }
     // The window, if there is one (the intro's caption is drawn with it).
@@ -100,6 +108,7 @@ private:
     float finishedAt_ = -1.0f, completeOpened_ = 0.0f, resultsOpened_ = 0.0f;
     bool leftHeld_ = true, rightHeld_ = true, upHeld_ = true, downHeld_ = true,
          selectHeld_ = true;  // a press, not a hold
+    Results resultsJustOpened_ = Results::None;
 };
 
 } // namespace play

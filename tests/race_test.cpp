@@ -548,6 +548,21 @@ int main() {
         check(records.size() == 2 && !records[0].set() && records[0].holder == "-" && records[1].set() &&
                   records[1].holder == "Player" && std::fabs(records[1].time - 46.26f) < 1e-4f,
               "lap records: holder and time per route, 300 for none");
+        // A new record: the game's test, and the entry written back.
+        check(assets::beatsRecord(false, 45.0f, 46.26f) && !assets::beatsRecord(false, 46.26f, 46.26f) &&
+                  !assets::beatsRecord(false, 0.5f, 300.0f) && assets::beatsRecord(true, 1001.0f, 1000.0f) &&
+                  !assets::beatsRecord(true, 1000.0f, 1000.0f),
+              "lap records: a lap below the record (and at least 1 s), a Show Off score above it");
+        std::vector<std::string> table(109);
+        table[9] = "Angel_North_cruise01";
+        std::vector<uint8_t> fresh = assets::emptyHighScores(table);
+        check(assets::putHighScore(fresh, 1, "fthdgn", 44.5f, 16), "lap records: an entry set");
+        const std::vector<assets::LapRecord> back = assets::parseHighScores(fresh);
+        int32_t car = 0;
+        std::memcpy(&car, fresh.data() + 8 + 40 + 0x24, 4);
+        check(back.size() == 109 && back[1].holder == "fthdgn" && back[1].time == 44.5f && car == 16 &&
+                  back[2].holder == "-" && back[2].time == 300.0f && back[9].time == 0.0f,
+              "lap records: an empty table as the game starts one, a record written into it");
         // The route order (config/record-routes.toml): <slot> = "<world>".
         const std::vector<std::string> routes =
             assets::parseRouteList("# a comment\n1 = \"Area_R1\"\n\n3 = \"Area_R3\"   # and another\n");

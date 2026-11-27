@@ -218,7 +218,7 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
     }
     if (const game::ShowOff* so = session.showOff()) {
         // hud_cruise_results when it opens: the final score, RETRY,
-        // REPLAY, CONTINUE (the records table is not ported).
+        // REPLAY, CONTINUE (its top score checked as a record: TrackSession).
         if (!results_) {
             results_ = std::make_unique<scene::UiScreen>(device, gameDir_, "hud_cruise_results");
             if (options_.uiAnchored) results_->setLayout(scene::UiScreen::Layout::Anchored);
@@ -229,6 +229,7 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
                 results_->setVisible(id, false);
             }
             results_->setText("SCORE", core::withThousands(int(so->score())));
+            resultsJustOpened_ = Results::ShowOff;
             results_->setSelected("MENU", 2);  // CONTINUE, as the other results
         }
         return;
@@ -270,6 +271,7 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
     if (challenge) return;
     if (!results_) {
         results_ = std::make_unique<scene::UiScreen>(device, gameDir_, "hud_race_results");
+        resultsJustOpened_ = Results::Race;
         if (options_.uiAnchored) results_->setLayout(scene::UiScreen::Layout::Anchored);
         if (options_.uiScaledText) results_->setTextSize(scene::UiScreen::TextSize::Scaled);
         resultsOpened_ = opened;

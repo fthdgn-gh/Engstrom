@@ -37,6 +37,15 @@ public:
     // other sections kept as they are). False when it cannot be written.
     bool writeArcade(const std::string& name, const assets::ArcadeSave& save);
 
+    // The lap records (SAVE\HS\USERDATA): Engstrom's copy if there is one,
+    // else the game's; empty when there is neither.
+    std::string recordsPath() const;
+    // A finished lap or Show Off score on route `world` by `holder` in car
+    // `car` (an id): when it beats the route's record (assets::beatsRecord),
+    // it goes into Engstrom's copy (made from the game's file, or empty, the
+    // first time). True when it was a new record and written.
+    bool submitRecord(const std::string& world, const std::string& car, float score, const std::string& holder);
+
 private:
     struct Profile {
         std::string name;

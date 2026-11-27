@@ -1,5 +1,6 @@
 #include "profile_store.h"
 
+#include "assets/frontend/high_scores.h"
 #include "core/game_files.h"
 #include "core/log.h"
 #include "core/text.h"
@@ -127,6 +128,52 @@ std::optional<assets::ArcadeSave> ProfileStore::readArcade(const std::string& na
         core::logWarning(std::string("profile: ") + e.what());
         return std::nullopt;
     }
+}
+
+std::string ProfileStore::recordsPath() const {
+    const fs::path own = ownFolder() / "HS" / "USERDATA";
+    std::error_code ec;
+    if (fs::exists(own, ec)) return own.string();
+    const fs::path game = gameSaves().empty() ? fs::path() : gameSaves() / "HS" / "USERDATA";
+    return !game.empty() && fs::exists(game, ec) ? game.string() : std::string();
+}
+
+bool ProfileStore::submitRecord(const std::string& world, const std::string& car, float score,
+                                const std::string& holder) {
+    const std::vector<std::string> routes = assets::readRouteList();
+    size_t slot = 0;
+    for (size_t i = 1; i < routes.size(); ++i) {
+        if (core::toLower(routes[i]) == core::toLower(world)) slot = i;
+    }
+    if (slot == 0) return false;
+    std::vector<uint8_t> file;
+    if (const std::string path = recordsPath(); !path.empty()) {
+        if (auto data = core::GameFiles::readFile(path)) file = *data;
+    }
+    std::vector<assets::LapRecord> records;
+    try {
+        records = assets::parseHighScores(file);
+    } catch (const std::exception&) {
+        file = assets::emptyHighScores(routes);
+        records = assets::parseHighScores(file);
+    }
+    const bool cruise = core::toLower(world).find("cruise") != std::string::npos;
+    if (slot >= records.size() || !assets::beatsRecord(cruise, score, records[slot].time)) return false;
+    int carId = 0;
+    const std::vector<std::string> cars = assets::readNumberedList("car-table.toml");
+    for (size_t i = 1; i < cars.size(); ++i) {
+        if (core::toLower(cars[i]) == core::toLower(car)) carId = int(i);
+    }
+    assets::putHighScore(file, slot, holder.empty() ? "-" : holder, score, carId);
+    const fs::path folder = ownFolder() / "HS";
+    std::error_code ec;
+    fs::create_directories(folder, ec);
+    if (ec || !writeFile(folder / "USERDATA", file)) {
+        core::logWarning("lap records: cannot write " + (folder / "USERDATA").string());
+        return false;
+    }
+    core::logInfo("lap records: " + world + " " + std::to_string(score) + " by " + holder + " saved");
+    return true;
 }
 
 bool ProfileStore::writeArcade(const std::string& name, const assets::ArcadeSave& save) {

@@ -106,6 +106,9 @@ were): each race's locked and completed, the special series, and the
 cars and routes unlocked (the save's and the progress's; nothing is locked
 again). (The game autosaves on the race list after a win, showing
 AUTOSAVING...; the port saves as the race ends, without the notice.)
+The lap records go the same way: the port's copy of `SAVE\HS\USERDATA` in
+`profiles\HS`, written when a race sets a new one
+([race-hud.md](race-hud.md#lap-records)).
  The profile manager lists the profiles and
 reads the one chosen ([front-end.md](front-end.md#the-profile-manager-driver));
 at start the game app reads the profile named by `[game] profile` in

@@ -190,8 +190,30 @@ name; "-" for none; the rest uninitialised), the lap time (float seconds;
 a set record seen, 0 in the empty ones). Checked against a 1.1 save with
 one record set (Engstrom route 1, 46.27 s, shown by the HUD as 00:46:26
 and read from the running game's table, slot 49); reader
-`assets::parseHighScores`; the viewer's `--records <file>`. The port does
-not write them yet (saves are later work).
+`assets::parseHighScores`; the viewer's `--records <file>`.
+
+**A new record** (the 4 bytes after the time are the holder's car: its
+place in the game's car table, `config/car-table.toml`). The game checks
+and keeps one at three moments, with no name entry (the holder is the
+profile's name, at most 15 characters):
+
+- the race results' first update: the best lap of the player's car (a
+  sprint's results have their own check, not decoded);
+- Show Off's results' first update: the whole part of the score;
+- a YES to the pause's RESTART or ABANDON: the best lap so far.
+
+A lap is a record when it is below the route's and at least 1 s; a Show
+Off score when it is above the route's (equal is not). The record goes
+into the table at once and a save step follows (the window
+`newhighscore_cms`; the file is written by `savehighscores`).
+
+The port: the HUD shows the records from its own copy of the file
+(`profiles\HS\USERDATA` in its settings folder), else the game's; a new
+record (`assets::beatsRecord`, `assets::putHighScore`) is written to its
+copy, made from the game's file the first time (or empty, as the game's
+table starts: `assets::emptyHighScores`); the game's file is never
+written ([saves.md](saves.md)). Not yet: a sprint's and a challenge's
+results' checks.
 
 ## HUD colours
 

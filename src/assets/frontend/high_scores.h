@@ -20,6 +20,19 @@ struct LapRecord {
 // The records in file order. Throws core::ParseError on a file of the wrong size.
 std::vector<LapRecord> parseHighScores(const std::vector<uint8_t>& data);
 
+// A records file with none set, as the game's table starts: every entry
+// "-", 300 s (a cruise route: a top score of 0), car 0; the header 0.
+// `routes`: the route table (readRouteList), a cruise route by its name.
+std::vector<uint8_t> emptyHighScores(const std::vector<std::string>& routes);
+// Whether `score` is a new record over `stored` (the game's test): on a
+// cruise route a Show Off score strictly above it; else a lap strictly
+// below it and of at least 1 s.
+bool beatsRecord(bool cruise, float score, float stored);
+// Sets entry `slot` of a records file: the holder (at most 15 characters,
+// stored as UTF-16), the time or score, and the holder's car (its place in
+// the game's car table, config/car-table.toml). False if `slot` is out of it.
+bool putHighScore(std::vector<uint8_t>& file, size_t slot, const std::string& holder, float score, int car);
+
 // config/record-routes.toml: <slot> = "<world>". Returns the worlds by slot
 // (empty where a slot is not listed). Throws core::ParseError, naming
 // `source`, on a malformed entry.

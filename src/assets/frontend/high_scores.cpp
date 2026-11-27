@@ -5,8 +5,11 @@
 #include "core/game_files.h"
 #include "core/text.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cstddef>
 #include <cstdlib>
+#include <cstring>
 
 namespace assets {
 
@@ -69,6 +72,56 @@ std::vector<std::string> readNumberedList(const std::string& configName) {
         }
     }
     return routes;
+}
+
+namespace {
+
+constexpr size_t kEntries = 109;  // the route table's
+
+bool cruiseRoute(const std::string& world) {
+    std::string lower = world;
+    for (char& ch : lower) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+    return lower.find("cruise") != std::string::npos;
+}
+
+} // namespace
+
+std::vector<uint8_t> emptyHighScores(const std::vector<std::string>& routes) {
+    std::vector<uint8_t> file(kHeader + kEntry * kEntries, 0);
+    for (size_t i = 0; i < kEntries; ++i) {
+        const bool cruise = i < routes.size() && cruiseRoute(routes[i]);
+        putHighScore(file, i, "-", cruise ? 0.0f : 300.0f, 0);
+    }
+    return file;
+}
+
+bool beatsRecord(bool cruise, float score, float stored) {
+    return cruise ? score > stored : score < stored && score >= 1.0f;
+}
+
+bool putHighScore(std::vector<uint8_t>& file, size_t slot, const std::string& holder, float score, int car) {
+    if (file.size() < kHeader + kEntry * kEntries || slot >= kEntries) return false;
+    uint8_t* e = file.data() + kHeader + kEntry * slot;
+    std::fill(e, e + kEntry, uint8_t(0));
+    // The name in UTF-16, at most 15 characters and its 0 (the game leaves
+    // whatever was in its buffer after them; the port 0).
+    size_t n = 0;
+    for (size_t i = 0; i < holder.size() && n < 15;) {
+        uint32_t ch = static_cast<unsigned char>(holder[i]);
+        int extra = ch >= 0xf0 ? 3 : ch >= 0xe0 ? 2 : ch >= 0xc0 ? 1 : 0;
+        if (extra) ch &= 0x3fu >> extra;
+        ++i;
+        for (; extra > 0 && i < holder.size(); --extra, ++i)
+            ch = (ch << 6) | (static_cast<unsigned char>(holder[i]) & 0x3fu);
+        if (ch > 0xffff) ch = '?';
+        e[2 * n] = uint8_t(ch);
+        e[2 * n + 1] = uint8_t(ch >> 8);
+        ++n;
+    }
+    std::memcpy(e + 0x20, &score, 4);
+    const int32_t id = car;
+    std::memcpy(e + 0x24, &id, 4);
+    return true;
 }
 
 } // namespace assets

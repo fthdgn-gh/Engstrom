@@ -301,6 +301,19 @@ void TrackSession::applySceneOptions() {
     if (effects_) effects_->setShadows(config_.shadows);
 }
 
+void TrackSession::submitBestLap() {
+    // The player's best lap (none: 0, never a record).
+    if (!config_.submitRecord || !config_.race || !driver_) return;
+    const game::RaceSession& s = driver_->session();
+    if (s.playerIndex() < 0) return;
+    const float best = s.car(s.playerIndex()).race.bestLap();
+    if (best > 0.0f) config_.submitRecord(config_.race->location, config_.car, best);
+}
+
+void TrackSession::submitShowOff(float score) {
+    if (config_.submitRecord && config_.race) config_.submitRecord(config_.race->location, config_.car, score);
+}
+
 void TrackSession::updateFeedback(float seconds, bool racing) {
     // docs/formats/force-feedback.md. A wheel (USE STEERING WHEEL) gets the
     // game's effects while the player drives (not on autopilot), from 10 s
@@ -404,12 +417,14 @@ bool TrackSession::paused(float seconds, Event& event) {
     // The pause menu, while it is up (docs/formats/race-hud.md, "The pause").
     switch (pause_->update(*uiActions_, seconds)) {
         case PauseMenu::Command::Leave:
+            if (!replayScreen_ && !config_.replay) submitBestLap();  // ABANDON's YES
             event = Event::Leave;
             return true;
         case PauseMenu::Command::Restart:
-            if (config_.music) config_.music->setPaused(false);  // the same track goes on
-            restart(nullptr, true);                              // (it moves from the next frame)
-            selectWaits_ = true;                                 // the YES's SELECT does not skip the new intro
+            if (!replayScreen_ && !config_.replay) submitBestLap();  // RESTART's YES
+            if (config_.music) config_.music->setPaused(false);      // the same track goes on
+            restart(nullptr, true);                                  // (it moves from the next frame)
+            selectWaits_ = true;                                     // the YES's SELECT does not skip the new intro
             return true;
         case PauseMenu::Command::Resume:
             // The replay's sound follows its screen; the race's comes back.
@@ -510,6 +525,18 @@ TrackSession::Event TrackSession::update(float seconds) {
     const bool nowFinished = me >= 0 && driver_->session().car(me).finished;
     if (live && nowFinished && !playerFinished_ && !sprint) finishes_.push_back(outcome());
     playerFinished_ = nowFinished;
+    // A results window just opened: the lap-record check (the race's best
+    // lap; Show Off's score, whole).
+    switch (screen_->takeResultsOpened()) {
+        case RaceScreen::Results::Race:
+            if (live) submitBestLap();
+            break;
+        case RaceScreen::Results::ShowOff:
+            if (live && driver_->session().showOff()) submitShowOff(std::trunc(driver_->session().showOff()->score()));
+            break;
+        case RaceScreen::Results::None:
+            break;
+    }
     const RaceScreen::Choice choice = replayScreen_ ? RaceScreen::Choice::None : screen_->menu(*uiActions_);
     if (choice == RaceScreen::Choice::Continue) {
         if (live && sprint) finishes_.push_back(outcome());  // the final standings

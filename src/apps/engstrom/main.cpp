@@ -265,6 +265,14 @@ int run(int argc, char** argv) {
                 c.options = &options;
                 c.optionsChanged = [&frontEnd] { frontEnd.optionsChanged(); };
                 c.saveOptions = saveOptions;
+                // The lap records: shown from Engstrom's copy (else the game's
+                // file), a new one written to the copy, held by the profile.
+                c.screen.records = profiles.recordsPath();
+                c.submitRecord = [&](const std::string& world, const std::string& car, float score) {
+                    std::string holder = options.profile;
+                    if (holder.empty() && profiles.names().size() == 1) holder = profiles.names()[0];
+                    profiles.submitRecord(world, car, score, holder);
+                };
                 c.autopilot = args.autopilot;
                 c.intro = args.intro;
                 c.pauseMenu = true;
