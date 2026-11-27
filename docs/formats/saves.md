@@ -77,10 +77,10 @@ said:
 | 0x060 | 15 bytes of text (the crew's name in the one file seen) |
 | 0x151 | 16 bytes: the SOUNDTRACKS ticks (**Open:** which bit is which track) |
 | 0x161 | the number of soundtracks seen |
-| 0x21d, 0x221 | USE FORCE FEEDBACK, players 1 and 2 |
-| 0x225, 0x229 | SPEED DEPENDENT STEERING, 0 = ticked |
-| 0x22d, 0x231 | FORCE FEEDBACK strength (floats) |
-| 0x23d, 0x241 | STEERING SENSITIVITY (floats) |
+| 0x21d | USE FORCE FEEDBACK (0x221: a second value, not decoded) |
+| 0x225 | SPEED DEPENDENT STEERING, 0 = ticked (0x229: a second value) |
+| 0x22d | FORCE FEEDBACK strength (a float; 0x231: a second one) |
+| 0x23d | STEERING SENSITIVITY (a float; 0x241: a second one) |
 | 0x289 | A.I. DIFFICULTY: 0 normal, 1 hard |
 | 0x28d, 0x2cd | VOICE: the input and output devices' names (64 bytes each, 0-ended) |
 
