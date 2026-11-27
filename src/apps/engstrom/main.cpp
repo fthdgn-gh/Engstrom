@@ -152,12 +152,18 @@ int run(int argc, char** argv) {
     if (!args.settings.empty()) platform::useSettingsFolder(args.settings);
     // The log in it too (the only one a console shows), before anything can fail.
     if (!platform::settingsFolder().empty()) core::setLogFile(platform::settingsFolder() + "engstrom.log");
+    // The program's own folder (config/, data/ beside it): the system's word
+    // for it, else argv[0]'s (a console title may be started with no argv[0]).
+    std::string programFolder = platform::executableFolder();
+    if (programFolder.empty() && argc > 0 && argv[0]) {
+        programFolder = std::filesystem::absolute(std::filesystem::path(argv[0])).parent_path().string();
+    }
+    core::logInfo("Engstrom starting: program folder " + programFolder + ", " + std::to_string(argc) + " argument(s)");
     play::ScreenSettings settings;
     settings.uiAnchored = args.uiAnchored;
-    settings.gameDir = play::resolveGameFolder(
-        args.game, std::filesystem::absolute(std::filesystem::path(argv[0])).parent_path().string());
+    settings.gameDir = play::resolveGameFolder(args.game, programFolder);
     core::Layers layers;
-    layers.portDir = std::filesystem::absolute(std::filesystem::path(argv[0]).parent_path()).string();
+    layers.portDir = programFolder;
     core::setLayers(std::move(layers));
 
     frontend::Flow flow;
@@ -232,8 +238,7 @@ int run(int argc, char** argv) {
     const auto promptDevice = [&]() -> const input::PromptDevice& {
         return promptsForced ? forcedPrompts : promptTracker.device();
     };
-    const play::PromptPictures promptPictures(
-        controls, std::filesystem::absolute(std::filesystem::path(argv[0])).parent_path().string());
+    const play::PromptPictures promptPictures(controls, programFolder);
     scene::UiScreen::setPromptPictures(
         [&](const std::string& texture) { return promptPictures.picture(texture, promptDevice()); });
     const auto saveOptions = [&] { engstrom::saveOptions(settingsDir, options); };
@@ -338,8 +343,7 @@ int run(int argc, char** argv) {
         if (!now) nextShot += 0.5f;
     };
     // F12: a screenshot in screenshots/ next to the executable, named by the time.
-    const std::filesystem::path screenshots =
-        std::filesystem::absolute(std::filesystem::path(argv[0]).parent_path()) / "screenshots";
+    const std::filesystem::path screenshots = std::filesystem::path(programFolder) / "screenshots";
     const auto screenshot = [&](bool wanted) {
         if (!wanted) return;
         gfx::Image image = device->captureFrame();
