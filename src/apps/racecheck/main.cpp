@@ -88,6 +88,7 @@ int main(int argc, char** argv) {
                     session.addCar(e.car + (e.player ? "*" : ""), car.dynamics, showOff && e.player,
                                    std::move(car.shapes), e.skill, e.driver != 0, car.upgrades, e.parts);
                     session.setDamageShape(session.carCount() - 1, car.damage);
+                    session.setDriverTraits(session.carCount() - 1, e.aggression, car.cornering);
                 }
                 if (showOff) session.setAutopilot(true);
                 // Generous time: every lap at 8 m/s plus a minute.

@@ -91,9 +91,12 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         if (!cld) throw std::runtime_error("the route has no collision (.cld)");
         collision_ = std::make_unique<physics::CollisionMesh>(assets::parseTrackCollision(*cld, "cld"));
         core::logInfo("collision: " + std::to_string(collision_->data().triangles.size()) + " triangles");
-        std::vector<game::RaceEntry> entries = {{c.car, true, 0, 1.0f, {}, {}}};  // free driving: one car
-        int laps = 1000;                                                          // and no end
-        std::vector<assets::CarLook> looks;                                       // how the race dresses its cars
+        game::RaceEntry alone;  // free driving: one car
+        alone.car = c.car;
+        alone.player = true;
+        std::vector<game::RaceEntry> entries = {alone};
+        int laps = 1000;                     // and no end
+        std::vector<assets::CarLook> looks;  // how the race dresses its cars
         if (c.race) {
             const game::PartsData parts = game::loadPartsData(c.gameDir);
             entries = game::arcadeEntries(*c.race, game::loadCrews(c.gameDir), &parts.catalogue);

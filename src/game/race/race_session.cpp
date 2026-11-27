@@ -244,6 +244,7 @@ void RaceSession::step() {
         s.racing = phase_ != Phase::Countdown;
         s.sprint = sprint_;
         s.place = car.place;
+        s.player = car.player;
         const int player = playerIndex();
         s.playerPlace = player >= 0 ? cars_[size_t(player)].place : 0;
         s.aiLevel = aiLevel_;

@@ -25,6 +25,36 @@ private:
     std::minstd_rand random_;
 };
 
+// The driver's mood: attacking (mode 2), steady (1) or easing off (0), and
+// a meter that fills while it attacks and drains otherwise. A crew's driver
+// picks its mode from the cars around it and the meter; a generic driver
+// stays steady. docs/formats/opponents.md, "Driver modes".
+class DriverMode {
+public:
+    struct Input {
+        bool named = false;
+        float aggression = 50;  // the crew file's value (35..90)
+        float gapAhead = -1;    // m to the nearest car ahead on the lap; < 0: none
+        float gapBehind = -1;   // m to the nearest car behind; < 0: none
+        int place = 1;
+        int playerPlace = 0;  // 0 with no player in the race
+        float speed = 0;      // m/s
+        bool sprint = false;
+        bool finished = false;
+    };
+    void start(bool named, Dice& dice);
+    void update(const Input& in, float seconds);
+    int mode() const { return mode_; }
+    float meter() const { return meter_; }
+    // Seconds of steering between mistakes, on average.
+    float mistakeInterval() const;
+
+private:
+    int mode_ = 2;
+    float meter_ = 0, above_ = 0;  // the meter; seconds it has been above 1.9
+    float decide_ = 1;             // s to the next decision
+};
+
 // The skill a driver brings to this frame, and how much of the throttle.
 class Pace {
 public:
@@ -36,12 +66,14 @@ public:
         int playerPlace = 0;  // 0 with no player in the race
         float aiLevel = 0;    // the race's AILevel, hundredths of skill
         bool hard = false;    // the HARD difficulty
+        int mode = 2;         // DriverMode's
         const std::vector<CarNearby>* cars = nullptr;
     };
     // Sets this frame's skill (which the next frame's speed uses) and scales
     // this frame's throttle.
     void update(const Input& in, Dice& dice, float seconds, float& throttle);
     float skill() const { return skill_; }
+    void setFull() { skill_ = 1.0f; }  // the player's own car
 
 private:
     float skill_ = 1;
@@ -59,16 +91,16 @@ public:
         bool named = false;
         int place = 1;
         int playerPlace = 0;
-        bool hard = false;  // the HARD difficulty
+        bool hard = false;    // the HARD difficulty
+        float every = 40.5f;  // DriverMode's interval
     };
     // Overrides the decision while a mistake lasts.
     void update(DriverDecision& d, const Input& in, Dice& dice, float seconds);
 
 private:
-    float left_ = 0;       // the mistake's time left plus the calm after it
-    bool spin_ = false;    // a spin (else a wobble)
-    float side_ = 1;       // the way it was steering when it began
-    float every_ = 40.5f;  // s of steering between mistakes, on average
+    float left_ = 0;     // the mistake's time left plus the calm after it
+    bool spin_ = false;  // a spin (else a wobble)
+    float side_ = 1;     // the way it was steering when it began
 };
 
 // When to fire the nitro: on straights at full throttle without sliding,

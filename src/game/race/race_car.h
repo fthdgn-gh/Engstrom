@@ -22,6 +22,9 @@ struct RaceCar {
     physics::VehicleShapes shapes;  // empty meshes if the archive lacks them
     physics::VehicleUpgrades upgrades;
     DamageShape damage;  // what its deformer registers (RaceSession::setDamageShape)
+    // An opponent driving it takes bends at this share of its speed for them
+    // (config/car-classes.toml; docs/formats/opponents.md, "Car classes").
+    float cornering = 1.0f;
 };
 
 // What fitting parts needs: the parts and the car definitions (STOCKTURBO).
@@ -53,6 +56,7 @@ struct RaceEntry {
     float skill = 1.0f;      // the AI's base skill, 0..1 (1: the player's own car)
     FittedParts parts;       // its performance parts and horn
     std::string driverName;  // the crew's driver (its leader), "" for the player
+    float aggression = 50;   // its crew driver's aggression (the crew file's value)
 };
 // With `catalogue`, every car gets parts by its mod level (game::arcadeParts),
 // drawn in grid order from a generator seeded with the race's number (the
@@ -60,6 +64,10 @@ struct RaceEntry {
 // round 1..6 from 1. Without, every car is stock.
 std::vector<RaceEntry> arcadeEntries(const assets::ArcadeRace& race, const std::vector<assets::Crew>& crews,
                                      const assets::PartCatalogue* catalogue = nullptr);
+
+// A car's cornering share for the opponents (config/car-classes.toml, else
+// from its driven wheels).
+float carCornering(const std::string& car, const assets::CarDynamics& dynamics);
 
 // The crews from the install's scripts.dat (empty if the file is missing).
 std::vector<assets::Crew> loadCrews(const std::string& installDir);

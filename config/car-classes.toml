@@ -1,0 +1,43 @@
+# The opponents' cornering by car (docs/formats/opponents.md, "Car
+# classes"): the game keeps a class for each car in its code, and an
+# opponent's speed for a bend is multiplied by its class's factor. Rear-driven
+# cars take the bends at 0.95 of the speed, front-driven ones at 1, and these
+# four-wheel-drive or turbo cars at 1.1. Keyed by car id (cars/<id>.dat,
+# any case). A car not listed (a mod's) takes 0.95 when only its rear
+# wheels drive, 1.1 when both axles do, else 1.
+
+[cornering]
+"3000gt" = 1.1
+"eclipse" = 1.1
+"evo6" = 1.1
+"evo8" = 1.1
+"gtr" = 1.1
+"imp" = 1.1
+"wrx2" = 1.1
+
+"300zx" = 0.95
+"350z" = 0.95
+"ac_nsx" = 0.95
+"camaro" = 0.95
+"camaro70" = 0.95
+"charger" = 0.95
+"falcon" = 0.95
+"monaro" = 0.95
+"mr2" = 0.95
+"mrs" = 0.95
+"mustang2" = 0.95
+"mustang68" = 0.95
+"mx5" = 0.95
+"nsx" = 0.95
+"rx7" = 0.95
+"rx8" = 0.95
+"s2000" = 0.95
+"supra" = 0.95
+"trans" = 0.95
+"vette_2" = 0.95
+"vette_zo6" = 0.95
+"viper" = 0.95
+
+# Not in the game's table (class 0): 1, whatever their drive.
+"commodore" = 1.0
+"xrx8" = 1.0

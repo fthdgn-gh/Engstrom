@@ -65,6 +65,34 @@ physics::VehicleControls AiDriver::drive(physics::Vehicle& car, const Situation&
     n.first = first;
     nitro_.update(car, n, dice_, seconds);
 
+    // The player's own car drives at skill 1: no mode, rubber band or
+    // mistakes (docs/formats/opponents.md, "Skill and the rubber band").
+    if (s.player) {
+        pace_.setFull();
+        return c;
+    }
+    // The driver's mode, from the nearest cars ahead and behind on the lap.
+    if (!modeStarted_) {
+        mode_.start(named, dice_);
+        modeStarted_ = true;
+    }
+    DriverMode::Input d;
+    d.named = named;
+    d.aggression = aggression;
+    if (s.neighbours) {
+        for (const CarNearby& n : *s.neighbours) {
+            const float m = std::fabs(n.gap) * 0.01f;
+            float& nearest = n.gap > 0.0f ? d.gapAhead : d.gapBehind;
+            if (nearest < 0.0f || m < nearest) nearest = m;
+        }
+    }
+    d.place = s.place;
+    d.playerPlace = s.playerPlace;
+    d.speed = std::sqrt(core::dot(car.velocity(), car.velocity()));
+    d.sprint = s.sprint;
+    d.finished = progress.finished();
+    mode_.update(d, seconds);
+
     Pace::Input p;
     p.baseSkill = baseSkill;
     p.named = named;
@@ -73,6 +101,7 @@ physics::VehicleControls AiDriver::drive(physics::Vehicle& car, const Situation&
     p.playerPlace = s.playerPlace;
     p.aiLevel = s.aiLevel;
     p.hard = s.hard;
+    p.mode = mode_.mode();
     p.cars = s.neighbours;
     pace_.update(p, dice_, seconds, next_.throttle);
 
@@ -84,6 +113,7 @@ physics::VehicleControls AiDriver::drive(physics::Vehicle& car, const Situation&
     m.place = s.place;
     m.playerPlace = s.playerPlace;
     m.hard = s.hard;
+    m.every = mode_.mistakeInterval();
     mistakes_.update(next_, m, dice_, seconds);
     return c;
 }
@@ -122,6 +152,7 @@ void AiDriver::speed(const physics::Vehicle& car, const Situation& s, float seco
 
     bend_ = bendMeasure(LinePlace::of(line, progress), car.velocity(), (1.0f - pace_.skill()) + kBendHorizon);
     float target = cornerSpeed(bend_, pace_.skill(), s.minCornerSpeed);
+    if (bend_ >= 0.2f) target *= cornering;  // the car's class (no limit on a straight)
     if (progress.finished()) target = std::clamp(target, 0.0f, kFinishedSpeed);
 
     const float forward = car.forwardSpeed();

@@ -110,10 +110,21 @@ and, stopped behind it (under 4 mph after the first 1.25 s), a 1.5 s
 0.9 while it lasts). A car alongside and ahead on the lap: no throttle, and
 brake 1 when touching it (not in a Sprint; the game prints "Backing_off").
 
-Not ported yet in speed: the throttle ramp (a traction limiter on a wheel-spin flag
-not decoded), car classes (×0.95, ×1.1 for some cars, not mapped),
-the finishers' staggered stop, and the grid (the race holds the cars; the
-game revs their engines with a random blip).
+**Car classes**: in a bend (`B ≥ 0.2`) the target speed is multiplied by
+the car's class, from a table in the game's code by car: ×0.95 for the
+rear-driven cars, ×1 for the front-driven, ×1.1 for the Evo 6 and 8, GT-R,
+Impreza, WRX, Eclipse and 3000GT (`config/car-classes.toml`; a car not
+listed, a mod's, by which wheels drive). Not on a straight, and not the
+finished cars' 50 m/s.
+
+The game's throttle ramp (a traction limiter against wheelspin) resets on
+a value that the code never fills, so it leaves the throttle alone; not
+ported (a live read could still find otherwise). Not ported yet: an
+oversteer correction (`2(R − F)²` of the rear's extra slide added to the
+steering by the yaw rate's sign; which way it turns is open), the
+finishers' staggered stop, and the grid (the game holds the cars with the
+handbrake in first gear and revs their engines with a random blip; it may
+first roll them 15 m: open).
 
 ## Skill and the rubber band
 
@@ -127,14 +138,15 @@ sets the skill the next frame's speed uses (`S` and the horizon `T`):
    skill aggression`, in hundredths), so arcade driver n is crew n's leader:
    1 T.K. 0.50, 2 Biggi Mombassa 0.55, 3 Sue Yen 0.60, 4 Maria 0.60, 5 Jack
    Walker 0.70 (all five read), 6 Melody 0.75, 7 Poppa Zee 0.80, 8 Carlos
-   Carillos 0.90 (from the file). The player's own car gets 1. The hard
+   Carillos 0.90 (from the file). The player's own car gets 1 and nothing
+   below: no mode, rubber band or mistakes (the AI drives it on autopilot
+   and after its finish). The hard
    difficulty option makes it `0.75·base + 0.25`. With no player in
    the race, generic drivers lose 0.1.
-2. **Driver mode** (from the record each frame; after 5 s raced):
-   mode 0 −0.2 and throttle ×0.96 (×0.98 named), mode 1 throttle ×0.99, mode
-   2 +0.28 (generic) or **+0.2 (named: a crew's driver)**. The drivers start
-   a race in mode 2 (read: every car's skill rose by 0.2 at 5 s) and can drop
-   to mode 1 later (one did); when is not decoded, so the port keeps mode 2.
+2. **Driver mode** (below; after 5 s raced): mode 0 −0.2 and throttle
+   ×0.96 (×0.98 named), mode 1 throttle ×0.99, mode 2 +0.28 (generic) or
+   **+0.2 (named: a crew's driver)**; on hard a crew's driver's throttle
+   cuts are skipped.
 3. **The rubber band**: about every 20 s (a chance of `0.05·dt` a frame) the
    car samples its place and its gap to the player (the player's lap
    distance less its own, m). Placed behind the player: skill `+0.35 ×
@@ -168,12 +180,43 @@ and ahead on the lap: the other line from it (unless the 3 s lock is on);
 else `FAST`, lock off. A change is only made with that car at least 8 m
 away; it starts the 3 s lock and restarts the pull towards the line.
 
+## Driver modes
+
+Each driver is attacking (mode 2), steady (1) or easing off (0), with a
+**meter** 0..2. A crew's driver starts attacking, a generic one steady,
+the meter at 0. A crew's driver decides 1-5 s into the race (random), then
+every 0.2 s (at once again after a change), from the nearest cars on the
+lap ahead (A) and behind (B), in m (1000 for none):
+
+- **alone** (none ahead, nobody within 100 m behind): easing off;
+- **a fight** (a car within 50 m, either side; with both within 90 m, or
+  the one ahead within 50 m and nobody within 90 m behind; and always in
+  a Sprint): attacking while the meter is below 1.75; steady once it has
+  been above 1.99, and above 1.9 for more than 5 s;
+- **otherwise**: attacking below a meter of 0.5, steady to 1.5, easing
+  off above.
+
+The meter, each frame: attacking it rises `f × 1.4 / aggression` a second
+(aggression as the crew file gives it, 35..90); steady it falls
+`0.0005 × aggression`, easing off three times that. The pressure `f`:
+`2 − 0.04 × the gap ahead` (m) within 25 m, else 1 / the car's place; 2.5
+for a car ahead of the player at over 20 m/s with someone within 15 m
+behind; × 0.3 for a crew's driver behind the player. (The game reads the
+gap behind as unsigned, so a car behind only counts within a metre.) It
+stays 0 after the finish. So in a fight the meter fills and mistakes come
+quicker; a leader alone eases off; a driver far from anyone settles
+around a meter of 0.5, between attacking and steady.
+
+A teammate close behind forces 10 s of easing off; arcade drivers have no
+teammates. Port: `game::DriverMode`.
+
 ## Mistakes
 
 Last in the frame, overriding the rest; not for the player's car. About
-once per *n* seconds of steering, *n* set each frame from the driver's mode
-and meter, mode 2 `(2 − meter)·20 + 0.5`, read as **40.5 s** (meter 0; how
-the meter rises is not decoded, the port keeps 40.5): when
+once per *n* seconds of steering, *n* from the driver's mode and meter:
+attacking `(2 − meter)·20 + 0.5` (40.5 s at 0), steady
+`(2 − meter)·100 + 12`, easing off 200; with the meter above 1.9 (not
+easing off) 0.5. A generic driver's are ten times rarer. When
 steering more than 0.1 at over 10 m/s and a random draw allows
 (`rand·interval < dt`), a **wobble** (0.3 s: steering 0.2 against the turn,
 handbrake 0.7, throttle 0.7, brake 0.5) or, one time in eleven, a **spin**

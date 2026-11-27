@@ -89,7 +89,7 @@ the feature they belong to.
 | Race types: Speed, PerfectLap, TimedLap | done | done | [formats/game-modes.md](formats/game-modes.md#challenges-timedlap-perfectlap-speed): the end rules, hud_solo's target, the finish texts |
 | Race type: Sprint (drag) | done | done | [formats/game-modes.md](formats/game-modes.md#sprint): manual gears, shift messages, three heats with points |
 | Race type: ShowOff | done | partial | [formats/game-modes.md](formats/game-modes.md#show-off): the moves, chain, combo, specials, HUD and finish; bonus zones and the crowd open |
-| Opponents (the game's AI) | partial | partial | Ported ([formats/opponents.md](formats/opponents.md)): line choice, steering, speed, traffic, the crew drivers' skills, driver mode 2, rubber band, mistakes, reversing, reset, nitro; the switch to mode 1 not decoded |
+| Opponents (the game's AI) | partial | partial | Ported ([formats/opponents.md](formats/opponents.md)): line choice, steering, speed, traffic, the crew drivers' skills, driver modes and their meter, car classes, rubber band, mistakes, reversing, reset, nitro; the oversteer correction, the grid's hold and a physics change by car class (open, needs a live read) not yet |
 | Respect points, bets, pink slips | — | — | |
 | Replays | partial | partial | The port records its own input replays (`tests/replays/`, on autopilot); the results' REPLAY plays the race under `hud_replay` with its controls and cameras ([formats/race-hud.md](formats/race-hud.md#the-replay)); saving replays and the attract demo open |
 

@@ -7,11 +7,24 @@ namespace game {
 
 namespace {
 
+// Driver modes.
+constexpr float kRise = 1.4f;          // the meter's rise a second while attacking, over the aggression
+constexpr float kFall = 0.0005f;       // its fall a second while steady, times the aggression (x3 easing off)
+constexpr float kFar = 90.0f;          // m: the cars around, near and far
+constexpr float kAlone = 100.0f;       // m: nobody this near behind (and none ahead): ease off
+constexpr float kFight = 50.0f;        // m: a car this near: a fight
+constexpr float kNone = 1000.0f;       // m: no car
+constexpr float kDecision = 0.2f;      // s between decisions
+constexpr float kHot = 1.9f;           // meter: mistakes come at once
+constexpr float kDefend = 15.0f;       // m behind: a car pressing a driver ahead of the player
+constexpr float kDefendSpeed = 20.0f;  // m/s
+
 // Pace.
 constexpr float kNoPlayer = 0.1f;          // skill off with no player in the race (generic drivers)
 constexpr float kModeStart = 5.0f;         // s of racing before the driver mode counts
 constexpr float kAttackNamed = 0.2f;       // mode 2 ("high aggression"): skill added, named drivers ...
 constexpr float kAttackGeneric = 0.28f;    // ... and generic ones
+constexpr float kEaseSkill = 0.2f;         // mode 0 (easing off): skill taken off
 constexpr float kSampleRate = 0.05f;       // looks at the player a second, on average
 constexpr int kNoPlayerPlace = 4;          // the player's place when there is none
 constexpr float kHardSkill = 0.75f;        // HARD: the base skill x this ...
@@ -33,9 +46,10 @@ constexpr float kWobbleTime = 0.3f;     // s
 constexpr float kSpinChance = 0.09f;    // of mistakes
 constexpr float kMistakeSpeed = 10.0f;  // m/s: no mistakes slower
 constexpr float kMistakeSteering = 0.1f;
-constexpr float kNamedRarer = 10.0f;  // a named driver with the player ahead
-constexpr float kHardRarer = 5.0f;    // a named driver on HARD (on top of the above)
-constexpr float kSpunDown = 5.0f;     // m/s: the spin is over
+constexpr float kNamedRarer = 10.0f;    // a named driver with the player ahead
+constexpr float kHardRarer = 5.0f;      // a named driver on HARD (on top of the above)
+constexpr float kGenericRarer = 10.0f;  // a generic driver
+constexpr float kSpunDown = 5.0f;       // m/s: the spin is over
 
 // Nitro.
 constexpr float kFullTank = 15.0f;  // s
@@ -43,12 +57,92 @@ constexpr float kRationLaps = 15.0f;
 
 } // namespace
 
+void DriverMode::start(bool named, Dice& dice) {
+    mode_ = named ? 2 : 1;
+    meter_ = above_ = 0.0f;
+    decide_ = float(int(dice.roll() * 4.999f) + 1);  // 1..5 s
+}
+
+void DriverMode::update(const Input& in, float seconds) {
+    // A crew's driver decides every 0.2 s (at once again after a change).
+    if (in.named) {
+        decide_ -= seconds;
+        if (decide_ <= 0.0f) {
+            const float a = in.gapAhead < 0.0f ? kNone : in.gapAhead;
+            const float b = in.gapBehind < 0.0f ? kNone : in.gapBehind;
+            int situation = 1;
+            if (a > kFar) {
+                if (b > kFar && in.gapAhead < 0.0f && b > kAlone) {
+                    situation = 0;
+                } else if (b < kFight) {
+                    situation = 2;
+                }
+            } else if ((b < kFar && (a < kFight || b < kFight)) || (b > kFar && a < kFight)) {
+                situation = 2;
+            }
+            if (in.sprint) situation = 2;
+            int mode = mode_;
+            if (situation == 0) {
+                mode = 0;
+            } else if (situation == 1) {
+                mode = meter_ < 0.5f ? 2 : meter_ <= 1.5f ? 1 : 0;
+            } else if (meter_ < 1.75f) {
+                mode = 2;
+            } else if (meter_ > 1.99f && above_ > 5.0f) {
+                mode = 1;
+            }
+            decide_ = mode != mode_ ? -1.0f : kDecision;
+            mode_ = mode;
+        }
+    }
+
+    // The meter: filling while attacking, faster under pressure; draining
+    // otherwise. The pressure from the nearer of the car ahead (its gap
+    // counted twice) and the car behind (the game reads that gap unsigned,
+    // so only a car within a metre counts).
+    above_ = meter_ > kHot ? above_ + seconds : 0.0f;
+    const float aggression = std::max(in.aggression, 1.0f);
+    if (mode_ == 2) {
+        const float ahead = in.gapAhead < 0.0f ? 10000.0f : 2.0f * std::trunc(in.gapAhead);
+        const float behind = in.gapBehind < 0.0f || in.gapBehind >= 1.0f ? 10000.0f : 0.0f;
+        const float d = std::min(ahead, behind);
+        float f = d <= 50.0f ? 2.0f - 0.02f * d : 1.0f / float(std::max(in.place, 1));
+        const int playerPlace = in.playerPlace > 0 ? in.playerPlace : 8;
+        if (in.place < playerPlace && in.speed > kDefendSpeed && in.gapBehind >= 0.0f && in.gapBehind < kDefend)
+            f = 2.5f;
+        if (in.named && in.playerPlace > 0 && in.place > in.playerPlace) f *= 0.3f;
+        meter_ += f * kRise / aggression * seconds;
+    } else {
+        meter_ -= (mode_ == 0 ? 3.0f : 1.0f) * kFall * aggression * seconds;
+    }
+    meter_ = in.finished ? 0.0f : std::clamp(meter_, 0.0f, 2.0f);
+}
+
+float DriverMode::mistakeInterval() const {
+    if (meter_ > kHot && mode_ != 0) return 0.5f;
+    return mode_ == 1 ? (2.0f - meter_) * 100.0f + 12.0f : mode_ == 2 ? (2.0f - meter_) * 20.0f + 0.5f : 200.0f;
+}
+
 void Pace::update(const Input& in, Dice& dice, float seconds, float& throttle) {
     skill_ = in.hard ? in.baseSkill * kHardSkill + kHardSkillFloor : in.baseSkill;
     if (in.playerPlace == 0 && !in.named) skill_ -= kNoPlayer;
-    // The driver mode: every driver attacks once the race is under way
-    // (docs: the switch to the calmer mode is not decoded).
-    if (in.raceTime > kModeStart) skill_ += in.named ? kAttackNamed : kAttackGeneric;
+    // The driver mode, once the race is 5 s old: attacking adds skill;
+    // steady and easing off take some throttle (a crew's driver's only on
+    // NORMAL), easing off skill too.
+    if (in.raceTime > kModeStart) {
+        if (in.mode == 2) {
+            skill_ += in.named ? kAttackNamed : kAttackGeneric;
+        } else if (in.mode == 0) {
+            skill_ -= kEaseSkill;
+            if (!in.named) {
+                throttle *= 0.96f;
+            } else if (!in.hard) {
+                throttle *= 0.98f;
+            }
+        } else if (!in.named || !in.hard) {
+            throttle *= 0.99f;
+        }
+    }
 
     // Now and then it looks at where it is against the player.
     if (dice.roll() < seconds * kSampleRate) {
@@ -84,7 +178,8 @@ void Pace::update(const Input& in, Dice& dice, float seconds, float& throttle) {
 void Mistakes::update(DriverDecision& d, const Input& in, Dice& dice, float seconds) {
     if (left_ == 0.0f) {
         // Ready for one: a chance each frame while steering at speed.
-        float every = every_;
+        float every = in.every;
+        if (!in.named) every *= kGenericRarer;  // (an exhausted one's forced spins: not ported)
         if (in.named && in.playerPlace > 0 && in.playerPlace < in.place) every *= kNamedRarer;
         if (in.named && in.hard) every *= kHardRarer;
         if (std::fabs(d.steering) > kMistakeSteering && in.speed > kMistakeSpeed && dice.roll() * every < seconds) {

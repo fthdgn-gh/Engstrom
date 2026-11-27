@@ -118,6 +118,7 @@ std::unique_ptr<Race> setUp(const std::string& installDir, const assets::ArcadeR
         session.addCar(e.car + (e.player ? "*" : ""), car.dynamics, e.player, std::move(car.shapes), e.skill,
                        e.driver != 0, car.upgrades, e.parts);
         session.setDamageShape(session.carCount() - 1, car.damage);
+        session.setDriverTraits(session.carCount() - 1, e.aggression, car.cornering);
     }
     return r;
 }

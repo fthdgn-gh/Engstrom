@@ -928,6 +928,33 @@ int main() {
     }
 
     {
+        // Driver modes: a crew's driver alone eases off; in a fight it
+        // attacks and its meter fills, faster with a car close ahead; out of
+        // it, past a meter of 0.5, it settles to steady.
+        game::Dice dice(3);
+        game::DriverMode alone, fight;
+        alone.start(true, dice);
+        fight.start(true, dice);
+        game::DriverMode::Input in;
+        in.named = true;
+        in.aggression = 60;
+        in.place = 2;
+        for (int i = 0; i < 6 * 60; ++i) alone.update(in, 1.0f / 60.0f);
+        in.gapAhead = 10;
+        for (int i = 0; i < 6 * 60; ++i) fight.update(in, 1.0f / 60.0f);
+        // 6 s attacking at f = 2 - 0.04 x 10 = 1.6: 1.6 x 1.4 / 60 x 6.
+        check(alone.mode() == 0 && fight.mode() == 2 && std::fabs(fight.meter() - 0.224f) < 0.01f,
+              "driver modes: alone eases off; a fight attacks, the meter filling");
+        in.gapAhead = 200;
+        in.gapBehind = 95;
+        for (int i = 0; i < 60 * 60; ++i) fight.update(in, 1.0f / 60.0f);
+        check(fight.mode() == 1 || fight.mode() == 2, "driver modes: out of a fight it settles about 0.5");
+        check(std::fabs(fight.mistakeInterval() - ((2.0f - fight.meter()) * (fight.mode() == 1 ? 100.0f : 20.0f) +
+                                                   (fight.mode() == 1 ? 12.0f : 0.5f))) < 1e-4f,
+              "driver modes: the mistakes' interval by mode and meter");
+    }
+
+    {
         // The HARD difficulty: base skill 0.75 x + 0.25, before the rubber band.
         game::Pace normal, hard;
         game::Dice dice(1);

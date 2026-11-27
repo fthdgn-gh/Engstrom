@@ -52,6 +52,7 @@ public:
         float averageSlide = 0;         // the car's wheels' average slide (the wheel effects')
         int raceLaps = 1;               // the race's laps
         bool extremeNitro = false;      // an ExtremeNitro race: nitro whenever at full throttle
+        bool player = false;            // the player's own car (the autopilot, or after its finish)
     };
 
     // The controls for this step: the previous frame's decision, shaped as
@@ -78,7 +79,11 @@ public:
 
     float baseSkill = kDefaultSkill;
     bool named = false;                            // a crew's driver, not a generic one
+    float aggression = 50;                         // the crew file's value: how fast its meter fills and drains
+    float cornering = 1;                           // its car's share of a bend's speed
     float skill() const { return pace_.skill(); }  // this frame's: base, driver mode and rubber band
+    int mode() const { return mode_.mode(); }      // 2 attacking, 1 steady, 0 easing off
+    float meter() const { return mode_.meter(); }
 
 private:
     const ProgressLine& drivenLine(const Situation& s) const;
@@ -94,6 +99,8 @@ private:
     Traffic traffic_;
     Pace pace_;
     Mistakes mistakes_;
+    DriverMode mode_;
+    bool modeStarted_ = false;
     NitroPolicy nitro_;
     Recovery recovery_;
 };

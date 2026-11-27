@@ -352,6 +352,7 @@ private:
                                               c.car.upgrades, e.parts);
             session_.setDamageShape(index, c.car.damage);
             session_.setDriver(index, e.driver, e.driverName);
+            session_.setDriverTraits(index, e.aggression, c.car.cornering);
             roll_.push_back({});
         }
     }

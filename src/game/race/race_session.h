@@ -140,6 +140,12 @@ public:
     int lastFinisher() const;
     // Names a car's driver and crew (see Car::crew).
     void setDriver(int index, int crew, const std::string& name);
+    // An opponent's temperament: its crew driver's aggression, and its car's
+    // cornering share (game::RaceCar::cornering).
+    void setDriverTraits(int index, float aggression, float cornering) {
+        cars_[size_t(index)].ai.aggression = aggression;
+        cars_[size_t(index)].ai.cornering = cornering;
+    }
     int leader() const { return leader_; }          // the car last announced, -1 if none
     float raceDistance() const { return finish_; }  // cm, from the start line to the finish
     const RouteLine& line() const { return line_; }

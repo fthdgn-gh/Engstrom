@@ -1,6 +1,7 @@
 #include "game/race/race_car.h"
 
 #include "assets/car/collision_shape.h"
+#include "core/config_file.h"
 #include "core/game_files.h"
 #include "core/log.h"
 #include "core/text.h"
@@ -30,6 +31,29 @@ PartsData loadPartsData(const std::string& installDir) {
     return d;
 }
 
+float carCornering(const std::string& car, const assets::CarDynamics& dynamics) {
+    if (auto data = core::GameFiles::readConfig("car-classes.toml")) {
+        try {
+            const toml::table config = core::parseConfig({data->begin(), data->end()}, "car-classes.toml");
+            if (const toml::table* table = config["cornering"].as_table()) {
+                for (const auto& [key, value] : *table) {
+                    if (core::toLower(std::string(key.str())) != core::toLower(car)) continue;
+                    if (auto f = value.value<double>()) return float(*f);
+                }
+            }
+        } catch (const std::exception& e) {
+            core::logWarning(e.what());
+        }
+    }
+    // Not listed: by which wheels drive (front 0, 1; rear 2, 3).
+    bool front = false, rear = false;
+    for (const assets::DynamicsWheel& w : dynamics.wheels) {
+        if (w.drive == 0) continue;
+        (w.id >= 2 ? rear : front) = true;
+    }
+    return rear && front ? 1.1f : rear ? 0.95f : 1.0f;
+}
+
 RaceCar loadRaceCar(const std::string& installDir, const std::string& car, const FittedParts& parts,
                     const PartsData* data) {
     core::GameFiles files(installDir);
@@ -52,6 +76,7 @@ RaceCar loadRaceCar(const std::string& installDir, const std::string& car, const
         if (auto mesh = files.read(core::toLower(c.file))) *shape = assets::parseCollisionShape(*mesh, c.file);
     }
     r.damage = loadDamageShape(files, car);
+    r.cornering = carCornering(car, r.dynamics);
     if (data) {
         const assets::CarDef* def = data->carDefs.find(car);
         applyParts(parts, data->catalogue, def && def->stockTurbo, r.dynamics, r.upgrades);
@@ -66,9 +91,13 @@ std::vector<RaceEntry> arcadeEntries(const assets::ArcadeRace& race, const std::
     std::minstd_rand random(uint32_t(race.number) * 2654435761u + 1u);
     int horn = 1;
     for (const auto& c : race.cars) {
-        RaceEntry e{c.car, c.driver == 0, c.driver, 1.0f, {}, {}};
+        RaceEntry e;
+        e.car = c.car;
+        e.player = c.driver == 0;
+        e.driver = c.driver;
         if (const assets::CrewDriver* leader = c.driver > 0 ? assets::crewLeader(crews, c.driver) : nullptr) {
             e.skill = leader->skill / 100.0f;
+            e.aggression = leader->aggression;
             e.driverName = leader->name;
         }
         if (catalogue) e.parts = arcadeParts(*catalogue, c.modLevel, random, horn);
