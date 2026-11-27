@@ -230,12 +230,18 @@ viewer an arcade race plays the intro and the pre-start sweep first and
 starts the session when the race camera takes over, with 4 s left
 (`RaceSession::startCountdown`, [cameras.md](cameras.md#track-intro-mode-9)).
 
-**The grid** (single player): every `Car` line of the race
-(`player` or the driver, the car, the
-mod level, in file order) goes on the next `GRIDPOINT` of the `.spl`, the first line on the
-first point. The player's line is first in all 75 races, so the player
-starts on the first grid point. The port does the same
-(`game::arcadeEntries`).
+**The grid** (single player): the cars are made from the race's `Car`
+lines in file order (`player` or the driver, the car, the mod level; the
+player's line is first in all 75 races) and then placed on the `.spl`'s
+`GRIDPOINT`s backwards: of N cars, car i (from 0) takes point N − 1 − i.
+So **the player starts on the last point** and the last line's car on the
+first (the front: race 1's grid in the original shows the player behind
+the others). In a Sprint every car moves up one point a heat, the car on
+the first point round to the last (point `(N − 1 − i + heat) mod N`, heat
+from 0); the results never reorder it. The heats reset the cars in place;
+RESTART goes back to the first heat's grid. In the career each car takes
+point i instead. Port: `RaceSession::placeOnGrid` (a replay keeps its
+heat).
 
 **Not decoded yet:**
 
@@ -277,7 +283,8 @@ Race type 6, a drag:
   CHANGE" (79), above "LATE CHANGE" (80); feedback only. No shift light (the
   HUD hides `GEARLIGHT1`), no driving aids or splits.
 - **AI**: nitro on straights from 5 m/s, in short bursts; at most 4 cars.
-- **Heats**: three offline, "HEAT n / 3" (554) for 4 s at each start. Each
+- **Heats**: three offline, the grid moving round a point each heat (see
+  "The grid"), "HEAT n / 3" (554) for 4 s at each start. Each
   heat gives 6, 4 and 2 points to the first three; points and race time
   carry over. At the finish the camera stays on the chase view and
   `hud_sprint_results` opens at once: a row per car, its place, driver,

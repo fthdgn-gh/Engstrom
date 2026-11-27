@@ -43,9 +43,9 @@ PartsData loadPartsData(const std::string& installDir);
 RaceCar loadRaceCar(const std::string& installDir, const std::string& car, const FittedParts& parts = {},
                     const PartsData* data = nullptr);
 
-// The cars of an arcade race in grid order (the first GRIDPOINT first): every
-// Car line in file order, as the game does. The player's line is
-// first in all 75 races, so the player starts on the first grid point. The
+// The cars of an arcade race: every Car line in file order, as the game
+// makes them (the player's line first in all 75 races). Where each starts
+// is RaceSession::placeOnGrid's (the player on the last grid point). The
 // viewer and replaycheck both use this, so replays meet the same grid.
 // Each opponent is its crew's leader (arcade driver n = crew n), with that
 // driver's base skill (cmscrews.txt; docs/formats/opponents.md).

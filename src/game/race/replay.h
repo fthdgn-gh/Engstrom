@@ -10,7 +10,7 @@
 // sees the very values the live run used), the gear and gearbox mode, and
 // whether the car was put back on the line. File (.jrp): "JRPL", version,
 // race number, step count, body size, (version 2) the start hold as a
-// float, (version 3) flags (1: autopilot), then the steps run-length coded
+// float, (version 3) flags (1: autopilot; bits 1-2: the Sprint heat), then the steps run-length coded
 // and deflated. With the autopilot the AI drove the player's car: the steps
 // only give the length, a replay lets the AI drive it again.
 
@@ -47,6 +47,7 @@ struct Replay {
     // when it was skipped (RaceSession::startCountdown).
     float startHold = 6.0f;
     bool autopilot = false;  // the AI drove the player's car (RaceSession::setAutopilot)
+    int heat = 0;            // a Sprint's heat (0..3), which sets the grid
     std::vector<ReplayStep> steps;
 
     float seconds() const;  // steps x the session's step

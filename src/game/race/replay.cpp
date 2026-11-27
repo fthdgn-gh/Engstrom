@@ -96,7 +96,7 @@ bool Replay::save(const std::string& path) const {
     uint32_t hold;
     std::memcpy(&hold, &startHold, 4);
     put32(file, hold);
-    put32(file, autopilot ? 1u : 0u);
+    put32(file, (autopilot ? 1u : 0u) | uint32_t(heat & 3) << 1);
     const std::vector<uint8_t> packed = core::deflate(body);
     file.insert(file.end(), packed.begin(), packed.end());
     std::ofstream out(path, std::ios::binary);
@@ -125,7 +125,11 @@ std::optional<Replay> Replay::load(const std::string& path, std::string* error) 
         const uint32_t hold = get32(&file[20]);
         std::memcpy(&r.startHold, &hold, 4);
     }
-    if (version >= 3) r.autopilot = (get32(&file[24]) & 1u) != 0;
+    if (version >= 3) {
+        const uint32_t flags = get32(&file[24]);
+        r.autopilot = (flags & 1u) != 0;
+        r.heat = int(flags >> 1 & 3u);
+    }
     const auto body = core::inflate(std::vector<uint8_t>(file.begin() + ptrdiff_t(header), file.end()), bodySize);
     if (!body) return fail("damaged");
     for (size_t p = 0; p + 4 + kStepBytes <= body->size(); p += 4 + kStepBytes) {

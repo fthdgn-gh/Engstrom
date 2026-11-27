@@ -63,13 +63,19 @@ int RaceSession::addCar(const std::string& name, const assets::CarDynamics& dyna
     car.ai.baseSkill = skill;
     car.ai.named = named;
     const size_t slot = cars_.size();
+    placeAt(car, slot);  // until placeOnGrid: the next point
+    cars_.push_back(std::move(car));
+    return int(slot);
+}
+
+void RaceSession::placeAt(Car& car, size_t point) {
     core::Vec3 p{0, 0, 0};
     float heading = 0.0f;
-    if (slot < grid_.size()) {
-        p = {grid_[slot].position[0], grid_[slot].position[1], grid_[slot].position[2]};
-        heading = grid_[slot].heading;
-    } else if (!line_.empty()) {  // more cars than grid slots: queue behind along the line
-        const float back = -800.0f * float(slot - grid_.size() + 1);
+    if (point < grid_.size()) {
+        p = {grid_[point].position[0], grid_[point].position[1], grid_[point].position[2]};
+        heading = grid_[point].heading;
+    } else if (!line_.empty()) {  // more cars than grid points: queue behind along the line
+        const float back = -800.0f * float(point - grid_.size() + 1);
         p = line_.pointAt(back);
         const core::Vec3 d = line_.directionAt(back);
         heading = std::atan2(d.x, d.z);
@@ -77,8 +83,15 @@ int RaceSession::addCar(const std::string& name, const assets::CarDynamics& dyna
     car.vehicle->place({p.x, groundAt(ground_, p.x, p.z, p.y) + 5.0f, p.z}, heading);
     car.progress.reset(line_, positionOf(*car.vehicle), {std::sin(heading), 0.0f, std::cos(heading)});
     car.lastPlacement = car.vehicle->placement();
-    cars_.push_back(std::move(car));
-    return int(slot);
+}
+
+void RaceSession::placeOnGrid(int heat) {
+    const size_t n = cars_.size();
+    for (size_t i = 0; i < n; ++i) {
+        size_t point = n - 1 - i;
+        if (sprint_) point = (point + size_t(std::max(heat, 0))) % n;
+        placeAt(cars_[i], point);
+    }
 }
 
 int RaceSession::playerIndex() const {

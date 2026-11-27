@@ -135,6 +135,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
             driver_->setAiLevel(c.race->aiLevel);
         }
         if (c.replay) {
+            driver_->setHeat(c.replay->heat);
             driver_->startCountdown(c.replay->startHold);
             driver_->play(c.replay);
             if (c.from > 0) {
@@ -245,11 +246,15 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
     // RESTART ("The pause"): from the start of the opening, as the race
     // began, and a sprint from its first heat.
     const float hold = play ? play->startHold : game::RaceSession::kSkippedIntro;
+    // The grid: the heat's (a RESTART from the pause starts the series again).
+    if (intro) sprintSeries_.heat = 0;
+    driver_->setHeat(sprintSeries_.heat);
     driver_->restart(hold, play);
     if (!play) {
         recording_ = game::Replay{};
         recording_.race = config_.raceNumber;
         recording_.startHold = hold;
+        recording_.heat = sprintSeries_.heat;
         driver_->record(&recording_);
     }
     opening_.reset();

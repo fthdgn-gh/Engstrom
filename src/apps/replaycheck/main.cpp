@@ -88,7 +88,7 @@ struct Race {
 };
 
 std::unique_ptr<Race> setUp(const std::string& installDir, const assets::ArcadeRaces& races, int number,
-                            float startHold) {
+                            float startHold, int heat = 0) {
     const assets::ArcadeRace* race = races.find(number);
     if (!race) throw std::runtime_error("no arcade race " + std::to_string(number));
     auto r = std::make_unique<Race>();
@@ -120,6 +120,7 @@ std::unique_ptr<Race> setUp(const std::string& installDir, const assets::ArcadeR
         session.setDamageShape(session.carCount() - 1, car.damage);
         session.setDriverTraits(session.carCount() - 1, e.aggression, car.cornering);
     }
+    session.placeOnGrid(heat);
     return r;
 }
 
@@ -150,7 +151,7 @@ game::Replay recordAutopilot(const std::string& installDir, const assets::Arcade
 }
 
 Run run(const std::string& installDir, const assets::ArcadeRaces& races, const game::Replay& replay) {
-    const std::unique_ptr<Race> race = setUp(installDir, races, replay.race, replay.startHold);
+    const std::unique_ptr<Race> race = setUp(installDir, races, replay.race, replay.startHold, replay.heat);
     game::RaceSession& session = *race->session;
     session.play(&replay);
 

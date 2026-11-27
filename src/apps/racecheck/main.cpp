@@ -90,6 +90,7 @@ int main(int argc, char** argv) {
                     session.setDamageShape(session.carCount() - 1, car.damage);
                     session.setDriverTraits(session.carCount() - 1, e.aggression, car.cornering);
                 }
+                session.placeOnGrid();
                 if (showOff) session.setAutopilot(true);
                 // Generous time: every lap at 8 m/s plus a minute.
                 const float limit = session.raceDistance() / 100.0f / 8.0f + 60.0f;

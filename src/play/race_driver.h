@@ -49,6 +49,7 @@ public:
             }
         }
         addCars();
+        session_.placeOnGrid(heat_);
         // The models bin their body's vertices as the damage bins its hits.
         for (size_t i = 0; i < models_.size(); ++i) {
             if (scene::CarModel* m = models_[i] ? models_[i].get() : playerModel_) m->enableDents(game::dentCell);
@@ -70,6 +71,7 @@ public:
         session_ = game::RaceSession(route_, ground_, laps_, countdown_ ? game::RaceSession::kCountdown : 0.0f);
         addCars();
         session_.setSprint(sprint_);
+        session_.placeOnGrid(replay ? replay->heat : heat_);
         session_.setWet(wet_);
         session_.setExtremeNitro(extremeNitro_);
         session_.setChallenge(challenge_, challengeTarget_);
@@ -167,7 +169,14 @@ public:
     void setSprint(bool sprint) {
         sprint_ = sprint;
         session_.setSprint(sprint);
+        session_.placeOnGrid(heat_);
     }
+    // A Sprint's heat (from 0): the grid moves round one point a heat.
+    void setHeat(int heat) {
+        heat_ = heat;
+        session_.placeOnGrid(heat_);
+    }
+    int heat() const { return heat_; }
     void setWet(bool wet) {
         wet_ = wet;
         session_.setWet(wet);
@@ -372,6 +381,7 @@ private:
     bool autopilot_ = false, sprint_ = false, wet_ = false, extremeNitro_ = false;
     float aiLevel_ = 0.0f;
     bool autoGears_ = true, hardAi_ = false;
+    int heat_ = 0;
     bool wheel_ = false, speedDependent_ = true;
     game::RaceSession::Challenge challenge_ = game::RaceSession::Challenge::None;
     float challengeTarget_ = 0.0f;

@@ -156,7 +156,7 @@ public:
     float advisorySpeed() const { return advisorySpeed_; }
 
     // A Sprint (drag) race, the game's mode 6: the AI steers round the car
-    // ahead there and does not back off.
+    // ahead there and does not back off. (Place the cars after it.)
     void setSprint(bool sprint) { sprint_ = sprint; }
     bool sprint() const { return sprint_; }
     void setWet(bool wet) { wet_ = wet; }                  // the race's weather: wet sand drags less
@@ -241,6 +241,12 @@ public:
     float drawnSteer(int car, int wheel) const;
     physics::Vehicle& vehicle(int i) { return *cars_[size_t(i)].vehicle; }
     int playerIndex() const;
+    // Every car onto its grid point for the start, as the game places them
+    // (docs/formats/game-modes.md, "The grid"): in entry order the player
+    // first takes the last point, the last car the first; in a Sprint
+    // everyone moves up one point a heat (`heat` from 0), the front car
+    // round to the back. Before the race starts (and again on a restart).
+    void placeOnGrid(int heat = 0);
     // Car indices by place, first to last.
     std::vector<int> order() const;
     int position(int car) const { return cars_[size_t(car)].place; }  // 1 = leading
@@ -287,7 +293,8 @@ private:
     };
     SplitStamp splitStamps_[RaceProgress::kSplits];
     void stampSplit(int car);
-    void knock(Car& car, bool human);  // the damage of this step's knock
+    void knock(Car& car, bool human);      // the damage of this step's knock
+    void placeAt(Car& car, size_t point);  // on grid point `point` (or queued behind)
     CornerWarning cornerWarning_;
     float advisorySpeed_ = 500.0f;
     bool sprint_ = false;
