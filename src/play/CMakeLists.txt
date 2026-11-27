@@ -18,6 +18,7 @@ add_library(engstrom_play STATIC
     movie_player.cpp
     msg_box.cpp
     options_screens.cpp
+    panic_marks.cpp
     pause_menu.cpp
     pixel_font.cpp
     prompt_pictures.cpp

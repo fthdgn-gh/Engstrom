@@ -114,7 +114,8 @@ physics::VehicleControls AiDriver::drive(physics::Vehicle& car, const Situation&
     m.playerPlace = s.playerPlace;
     m.hard = s.hard;
     m.every = mode_.mistakeInterval();
-    mistakes_.update(next_, m, dice_, seconds);
+    const Mistakes::Began began = mistakes_.update(next_, m, dice_, seconds);
+    if (began != Mistakes::Began::None) mode_.afterMistake(named, began == Mistakes::Began::Spin);
     return c;
 }
 

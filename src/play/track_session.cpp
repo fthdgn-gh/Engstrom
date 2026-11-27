@@ -13,6 +13,7 @@
 #include "game/race/race_track.h"
 #include "game/race/show_off_zones.h"
 #include "input/controls.h"
+#include "play/panic_marks.h"
 #include "scene/environment.h"
 
 #include <algorithm>
@@ -794,6 +795,18 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
             const float total = std::max(lastRace_.seconds(), game::RaceSession::kStep);
             replayScreen_->draw(device_, width, height, elapsed, driver_->time() / total);
         } else {
+            // The marks over opponents under pressure, under the HUD (not
+            // in replays, the intro or with the HUD hidden).
+            if (driver_ && showHud && !inIntro && screen_->window()) {
+                PanicView pv;
+                pv.view = view;
+                pv.fovY = frame.fovY;
+                pv.fovX =
+                    frame.fovX > 0.0f ? frame.fovX : 2.0f * std::atan(std::tan(frame.fovY * 0.5f) * width / height);
+                pv.width = width;
+                pv.height = height;
+                drawPanicMarks(device_, *screen_->window(), driver_->session(), pv);
+            }
             screen_->draw(device_, showHud, inIntro && !hudInIntro_, elapsed);
         }
         if (inIntro && screen_->window()) opening_->drawCaption(device_, *screen_->window(), width, height);

@@ -46,6 +46,11 @@ public:
     void update(const Input& in, float seconds);
     int mode() const { return mode_; }
     float meter() const { return meter_; }
+    // A mistake began: a crew's driver over 1.9 eases off (mode 0, the meter
+    // 0.5 down, no decision for 5 s; after a spin it decides again at once);
+    // a generic driver's spin empties its meter. docs/formats/opponents.md,
+    // "Panic".
+    void afterMistake(bool named, bool spin);
     // Seconds of steering between mistakes, on average.
     float mistakeInterval() const;
 
@@ -112,8 +117,10 @@ public:
         bool hard = false;    // the HARD difficulty
         float every = 40.5f;  // DriverMode's interval
     };
-    // Overrides the decision while a mistake lasts.
-    void update(DriverDecision& d, const Input& in, Dice& dice, float seconds);
+    // Overrides the decision while a mistake lasts. Returns which mistake
+    // began this step, if one did.
+    enum class Began { None, Wobble, Spin };
+    Began update(DriverDecision& d, const Input& in, Dice& dice, float seconds);
 
 private:
     float left_ = 0;     // the mistake's time left plus the calm after it

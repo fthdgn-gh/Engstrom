@@ -883,6 +883,11 @@ void UiScreen::drawText(gfx::Device& device, float width, float height, const st
     if (f) glyphs(device, *f, 1.0f, x, baseline, codePoints(s), rgba, 0.0f);
 }
 
+float UiScreen::textWidth(float width, float height, const std::string& fontName, const std::string& s) {
+    const Font* f = font(fontName, fontWidth(std::max(width, 1.0f), std::max(height, 1.0f)));
+    return f ? measure(*f, 1.0f, codePoints(s)) : 0.0f;
+}
+
 void UiScreen::draw(gfx::Device& device, float width, float height, float seconds) {
     frameTime_ = lastDraw_ < 0.0f ? 0.0f : std::clamp(seconds - lastDraw_, 0.0f, 0.1f);
     lastDraw_ = seconds;

@@ -16,6 +16,7 @@ constexpr float kFight = 50.0f;        // m: a car this near: a fight
 constexpr float kNone = 1000.0f;       // m: no car
 constexpr float kDecision = 0.2f;      // s between decisions
 constexpr float kHot = 1.9f;           // meter: mistakes come at once
+constexpr float kMistakeHold = 5.0f;   // s a crew's driver keeps mode 0 after a mistake
 constexpr float kDefend = 15.0f;       // m behind: a car pressing a driver ahead of the player
 constexpr float kDefendSpeed = 20.0f;  // m/s
 
@@ -148,6 +149,19 @@ void DriverMode::update(const Input& in, float seconds) {
     meter_ = in.finished ? 0.0f : std::clamp(meter_, 0.0f, 2.0f);
 }
 
+void DriverMode::afterMistake(bool named, bool spin) {
+    decide_ = 0.0f;
+    if (named && meter_ > kHot) {
+        mode_ = 0;
+        meter_ -= 0.5f;
+        decide_ = kMistakeHold;
+    }
+    if (spin) {
+        decide_ = 0.0f;
+        if (!named) meter_ = 0.0f;
+    }
+}
+
 float DriverMode::mistakeInterval() const {
     if (meter_ > kHot && mode_ != 0) return 0.5f;
     return mode_ == 1 ? (2.0f - meter_) * 100.0f + 12.0f : mode_ == 2 ? (2.0f - meter_) * 20.0f + 0.5f : 200.0f;
@@ -205,7 +219,7 @@ void Pace::update(const Input& in, Dice& dice, float seconds, float& throttle) {
     throttle = std::clamp(throttle, 0.0f, 1.0f);
 }
 
-void Mistakes::update(DriverDecision& d, const Input& in, Dice& dice, float seconds) {
+Mistakes::Began Mistakes::update(DriverDecision& d, const Input& in, Dice& dice, float seconds) {
     if (left_ == 0.0f) {
         // Ready for one: a chance each frame while steering at speed.
         float every = in.every;
@@ -216,11 +230,12 @@ void Mistakes::update(DriverDecision& d, const Input& in, Dice& dice, float seco
             spin_ = dice.roll() < kSpinChance;
             left_ = (spin_ ? kSpinTime : kWobbleTime) + kCalm;
             side_ = d.steering > 0.0f ? 1.0f : -1.0f;
+            return spin_ ? Began::Spin : Began::Wobble;
         }
-        return;
+        return Began::None;
     }
     left_ = std::max(0.0f, left_ - seconds);
-    if (left_ <= kCalm) return;
+    if (left_ <= kCalm) return Began::None;
     if (spin_) {
         d.steering = side_;
         d.handbrake = 1.0f;
@@ -232,6 +247,7 @@ void Mistakes::update(DriverDecision& d, const Input& in, Dice& dice, float seco
         d.throttle = 0.7f;
         d.brake = 0.5f;
     }
+    return Began::None;
 }
 
 void NitroPolicy::update(physics::Vehicle& car, const Input& in, Dice& dice, float seconds) {

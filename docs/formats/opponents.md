@@ -240,6 +240,35 @@ ten times more rarely while the player is ahead, and five times more
 rarely on hard (both together: fifty). Not ported: forced spins of
 exhausted generic drivers.
 
+### Panic
+
+The meter (Driver modes) is the "panic": a driver attacking with a car
+within 15 m behind fills it fastest, and at 1.9 its mistakes come about
+every half second of steering. When a mistake begins:
+
+- a named driver with the meter over 1.9 eases off: mode 0, the meter
+  0.5 down, and no mode decision for 5 s;
+- after a spin the decision comes at once instead, and a generic
+  driver's meter empties.
+
+**The mark.** While a car's meter is 1.9 or more (every car but the
+player's, crew mates included), a "!" in the HUD's font `goodtime11` (at
+the screen's font width) floats over it:
+
+- **Place:** its baseline 120 cm above the car's body position, projected
+  onto the screen and centred across that point.
+- **Colour:** red 230 and blue 0. Green is (2 − meter)·236 (orange-red at
+  1.9 and up), and 236 (yellow) on every other 60 Hz step: it flashes.
+- **Alpha:** 1 − depth/10000 cm, so it is gone beyond 100 m and behind
+  the camera.
+- **When not drawn:** in replays, and the port also leaves it out in the
+  intro and with the HUD hidden.
+
+Its first mistake takes the meter below 1.9, so the mark shows briefly,
+then again once the meter fills back. The game swaps it for name tags for
+2 s after some controller buttons (which ones is not decoded; not ported).
+`play::drawPanicMarks`.
+
 **The difficulty** (A.I. DIFFICULTY, GAME page: NORMAL or HARD) is read
 live each frame, so a change in the pause's OPTIONS takes at once. Hard
 changes the base skill, the rubber band and the mistakes as above; it

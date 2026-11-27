@@ -181,6 +181,8 @@ public:
     // the pen starting at `x` on `baseline` (pixels).
     void drawText(gfx::Device& device, float width, float height, const std::string& fontName, float x, float baseline,
                   const std::string& text, const float rgba[4]);
+    // drawText's width of `text`, pixels.
+    float textWidth(float width, float height, const std::string& fontName, const std::string& text);
 
 private:
     struct State {
