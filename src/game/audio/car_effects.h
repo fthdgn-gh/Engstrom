@@ -101,9 +101,15 @@ public:
     // contacts of the step before. `wet`: the race's weather.
     void apply(physics::Vehicle& car, float seconds, bool wet);
     float level() const { return level_; }  // the drag factor
+    // The last step's chance of a jolt (a wheel on sand or grass: speed / 5
+    // x the step, at most 1; 0 when none is) and whether one came.
+    float joltChance() const { return joltChance_; }
+    bool jolted() const { return jolted_; }
 
 private:
     float level_ = 0;
+    float joltChance_ = 0;
+    bool jolted_ = false;
     std::minstd_rand random_;
 };
 

@@ -312,6 +312,7 @@ void RaceSession::step() {
         car.vehicle->step(kStep, c, ground_, vehicles);
         car.effects.update(*car.vehicle, kStep, car.player);
         knock(car, human);
+        if (car.player) padStep(car, human);
         car.progress.update(line_, positionOf(*car.vehicle));
 
         // The game's count (docs/formats/game-modes.md, "Race progress"): laps
@@ -435,6 +436,39 @@ void RaceSession::challengeStep(Car& car) {
     }
 }
 
+void RaceSession::padStep(Car& car, bool human) {
+    // The pad's rules for the human's car (docs/formats/force-feedback.md):
+    // the landings and upshifts it notices, then the motors, held.
+    const physics::Vehicle& v = *car.vehicle;
+    int down = 0;
+    for (const CarEffects::Wheel& w : car.effects.wheels()) down += w.contact ? 1 : 0;
+    const bool touchdown = down > car.wheelsDown;
+    car.wheelsDown = down;
+    if (v.gear() > car.lastGear) car.upshiftSteps = 2;
+    car.lastGear = v.gear();
+    const bool upshift = car.upshiftSteps > 0;
+    if (car.upshiftSteps > 0) --car.upshiftSteps;
+    if (!human || phase_ == Phase::Countdown) return;
+    PadCar p;
+    p.forwardSpeed = std::fabs(v.forwardSpeed());
+    p.averageSpin = car.effects.averageSpin();
+    p.averageSlide = car.effects.averageSlide();
+    p.averageLateral = car.effects.averageLateral();
+    p.bodyContact = car.bodyContact;
+    p.crash = car.crash;
+    p.touchdown = touchdown;
+    p.upshift = upshift;
+    p.autoGearsOption = autoGears_;
+    p.steeringDamaged = car.damage.steeringDamaged();
+    p.nitro = v.nitroOn();
+    p.extremeNitro = extremeNitro_;
+    p.joltChance = car.offroad.joltChance();
+    p.jolt = car.offroad.jolted();
+    const PadRumble r = padRules_.step(p, kStep);
+    padRumble_.low = std::max(padRumble_.low, r.low);
+    padRumble_.high = std::max(padRumble_.high, r.high);
+}
+
 void RaceSession::knock(Car& car, bool human) {
     // A hard knock dents the car and the one it hit (docs/formats/damage.md, "Knocks"): not before
     // 0.25 s of racing, not once finished.
@@ -442,7 +476,8 @@ void RaceSession::knock(Car& car, bool human) {
     const float impulse = car.effects.knockImpulse();
     // The crash the force feedback reads: gone with a step of no contact or
     // only a light knock (below 50).
-    if (v.contactCount() == 0 || impulse < kLightKnock) car.crash = 0.0f;
+    car.bodyContact = v.contactCount() > 0 && impulse >= kLightKnock;
+    if (!car.bodyContact) car.crash = 0.0f;
     if (impulse <= 0.0f || phase_ == Phase::Countdown || clock_ <= 0.25f || car.finished) return;
     if (v.contactCount() == 0) return;
     const physics::Vehicle::BodyContactDetail contact = v.contactDetail(car.damage.pickContact(v.contactCount()));
@@ -456,6 +491,8 @@ void RaceSession::knock(Car& car, bool human) {
         if (o.vehicle.get() == contact.other) other = &o.damage;
     }
     const bool dented = car.damage.knock(k, !human, other);
+    // Contacts going on without a new damaging knock: it falls 5 a second.
+    if (!dented && car.crash > 0.0f) car.crash = std::max(0.0f, car.crash - 5.0f * kStep);
     if (dented) {
         car.crash = kCrashJolt;
         const float length = std::sqrt(core::dot(contact.point, contact.point));

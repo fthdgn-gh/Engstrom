@@ -46,8 +46,9 @@ Values are truncated to whole numbers as the game converts them.
 | Nitro | triangle, in the road's place | while it fires: `(nitro DATAVAL·140 − 110)·20·K`, period 30 ms |
 
 The crash value is the last damaging knock's ([damage.md](damage.md)):
-50 after any knock that dents, kept while contacts of 50 or more go on,
-cleared by a step with no contact or a lighter knock; the side is the hit
+50 after any knock that dents, falling 5 a second while contacts of 50 or
+more go on without a new one, cleared by a step with no contact or a
+lighter knock; the side is the hit
 point's (from the centre of gravity, the car's frame: within 0.95 of
 straight ahead, the front; of straight back, the back). The jolts are sent
 again every frame while it lasts (in the game they add up within 150 ms;
@@ -60,26 +61,36 @@ the suspension heights and the road's rumble.
 
 ## A pad's motors
 
-The game also works out two rumble values a frame, each the highest of
-its rules, and then drops them on PC (the Xbox version's design). The
-port drives a pad's two motors with them:
+The game also works out two rumble values each step for the human's car,
+each the highest of its rules, and then drops them on PC (the Xbox
+version's design). The port drives a pad's two motors with them on the
+game's 1/60 s step (the most of each since the frame before): A the heavy
+motor, B the light one (the port's choice). The rules, in order (v the
+forward speed, m/s):
 
 | Rule | Motor |
 |---|---|
-| average slide over 0.3 | the light motor ≥ it |
-| average spin over 0.3 | the light motor ≥ it |
-| average sideways slip over 0.05 | the light motor ≥ it + 0.2 |
-| a crash | the heavy motor ≥ its value |
-| nitro firing | both full |
+| the four wheels' slide above 0.3 | B ≥ it |
+| their spin above 0.3 | B ≥ it |
+| their sideways slip above 0.05 | B ≥ it + 0.2 |
+| a body contact of impulse 50 or more this step | B ≥ clamp(0.025·v, 0, 1) |
+| the crash value (above) | A ≥ it |
+| more wheels on the ground than the step before (a landing, a kerb) | A full |
+| nitro firing | both full; in an Extreme Nitrous race 0.2 |
+| a gear up this step or the one before, v above 2, the AUTO-GEARS option off (the option, not the race's gearbox) | A full |
+| the steering damaged, v above 10 | a 3 s cycle: its second half A ≥ clamp(0.04·(v − 10), 0, 0.7) |
+| a wheel on sand or grass | B ≥ its jolt chance (speed / 5 × the step); a jolt that step: A full |
 
-Not ported yet: the rules on contact speed, the manual gearbox, the surface
-timer and the off-road jolts. Which value is which motor is the port's
-choice.
+The rules about contacts, crashes, landings, gears, damage and the road
+are the pad's only (with USE STEERING WHEEL they are skipped). **Open:**
+which value the Xbox gives which motor, and whether wet tarmac counts as
+a surface for the jolts.
 
 ## The port
 
-`game::WheelFeedback` (the effects) and `game::padRumble` (the motors),
-from `game::FeedbackCar` (`RaceDriver::feedbackCar`); the race sends them
+`game::WheelFeedback` (the effects, from `game::FeedbackCar`:
+`RaceDriver::feedbackCar`) and `game::PadRumbleRules` (the motors, stepped
+by `RaceSession`); the race sends them
 through `platform::ForceFeedback` (SDL haptic: spring, damper, constant,
 square and triangle in slots updated in place) and `Window::rumble`, each
 frame drawn. With USE STEERING WHEEL off a pad gets the motors instead;

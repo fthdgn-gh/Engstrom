@@ -7,16 +7,16 @@ namespace game {
 
 namespace {
 
-constexpr float kFlat = 0.5f;             // a contact on steeper ground makes no effects
-constexpr float kCrunch = 0.085f;         // m of compression in a step (the player's car)
-constexpr float kImpulseMin = 50.0f;      // cm/s: lighter knocks make nothing
+constexpr float kFlat = 0.5f;         // a contact on steeper ground makes no effects
+constexpr float kCrunch = 0.085f;     // m of compression in a step (the player's car)
+constexpr float kImpulseMin = 50.0f;  // cm/s: lighter knocks make nothing
 constexpr float kImpulseMax = 100000.0f;
 constexpr float kCrashScale = 0.0004f;    // the crash amount per cm/s of impulse
 constexpr float kScrapePerSpeed = 0.04f;  // the scrape level per m/s
 constexpr float kScrapeDecay = 5.0f;      // per second
 constexpr float kPitchPerSpeed = 200.0f;  // skid and scrape pitch per m/s
 constexpr float kPitchBase = 30000.0f;
-constexpr float kPitchSpread = 8000.0f;   // the skid's random offset, +-4000
+constexpr float kPitchSpread = 8000.0f;  // the skid's random offset, +-4000
 
 float clamp01(float v) {
     return std::clamp(v, 0.0f, 1.0f);
@@ -130,6 +130,8 @@ void OffroadDrag::apply(physics::Vehicle& car, float seconds, bool wet) {
     const core::Vec3 v = car.localVelocity();
     const float speed = std::sqrt(core::dot(v, v));
     const float chance = clamp01(speed / 5.0f * seconds);
+    joltChance_ = 0.0f;
+    jolted_ = false;
     core::Vec3 force, torque;
     for (int i = 0; i < car.wheelCount() && i < 4; ++i) {
         const physics::Vehicle::WheelInfo& info = car.wheelInfo(i);
@@ -138,6 +140,7 @@ void OffroadDrag::apply(physics::Vehicle& car, float seconds, bool wet) {
             level_ = 0.0f;
             continue;
         }
+        joltChance_ = chance;
         const float target = kFactor[std::clamp(info.surfaceType, 0, 2) + (wet ? 3 : 0)];
         if (target < 0.0f && target < level_) level_ -= 0.1f;
         const float k = i < 2 ? level_ * 0.3f : level_;
@@ -146,6 +149,7 @@ void OffroadDrag::apply(physics::Vehicle& car, float seconds, bool wet) {
             (void)random_();  // two draws the game discards
             (void)random_();
             const float jolt = (float(random_() % 32768) / 32767.0f - 0.5f) * 500.0f;
+            jolted_ = true;
             f = f + core::Vec3{jolt, jolt, jolt};
         }
         const core::Vec3 r = info.centre * 0.01f;  // m

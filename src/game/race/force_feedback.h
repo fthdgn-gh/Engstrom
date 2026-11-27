@@ -56,12 +56,38 @@ private:
     bool started_ = false;
 };
 
-// A pad's two motors, 0..1: `low` the crashes and the nitro, `high` the
-// tyres' slip and the nitro (the game's rule table; which motor is which is
-// the port's choice).
+// A pad's two motors, 0..1: `low` the knocks (the game's A), `high` the
+// tyres' slip and the road (its B); which motor is which is the port's
+// choice.
 struct PadRumble {
     float low = 0, high = 0;
 };
-PadRumble padRumble(const FeedbackCar& car);
+
+// What the pad's rules read of the player's car each 1/60 s step
+// (docs/formats/force-feedback.md, "A pad's motors").
+struct PadCar {
+    float forwardSpeed = 0;  // m/s, its size
+    float averageSpin = 0, averageSlide = 0, averageLateral = 0;
+    bool bodyContact = false;     // a body contact of impulse 50 or more this step
+    float crash = 0;              // RaceSession::Car::crash
+    bool touchdown = false;       // more wheels on the ground than the step before
+    bool upshift = false;         // a gear up this step or the one before
+    bool autoGearsOption = true;  // the AUTO-GEARS option (not the race's gearbox)
+    bool steeringDamaged = false;
+    bool nitro = false;         // firing
+    bool extremeNitro = false;  // an Extreme Nitrous race
+    float joltChance = 0;       // game::OffroadDrag::joltChance
+    bool jolt = false;
+};
+
+// The game's rule table, one step at a time (its steering-damage pulse
+// keeps a timer).
+class PadRumbleRules {
+public:
+    PadRumble step(const PadCar& car, float seconds);
+
+private:
+    float damageTimer_ = 0;
+};
 
 } // namespace game

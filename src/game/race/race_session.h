@@ -12,6 +12,7 @@
 #include "game/audio/car_effects.h"
 #include "game/race/car_damage.h"
 #include "game/race/fitted_parts.h"
+#include "game/race/force_feedback.h"
 #include "game/race/race_progress.h"
 #include "game/race/replay.h"
 #include "game/race/route_line.h"
@@ -83,6 +84,10 @@ public:
         // frame).
         float crash = 0;
         core::Vec3 crashDirection;
+        bool bodyContact = false;  // this step: a body contact of impulse 50 or more
+        int wheelsDown = 0;        // wheels on the ground, the step before
+        int lastGear = 0;
+        int upshiftSteps = 0;  // a gear up in the last two steps
     };
     // After an AI car is put back on its line, none is for this long (the
     // race manager's shared cooldown).
@@ -90,6 +95,14 @@ public:
     // The crash value a damaging knock leaves (its last hit's: the hits'
     // size), and the knock below which a step clears it.
     static constexpr float kCrashJolt = 50.0f, kLightKnock = 50.0f;
+
+    // The player's pad motors (game::PadRumbleRules, stepped with the race):
+    // the most of each since the last call.
+    PadRumble takePadRumble() {
+        const PadRumble r = padRumble_;
+        padRumble_ = {};
+        return r;
+    }
 
     // `laps` of the route's loop; on a route with a ROUTETYPE POINT2POINT
     // finish, one run out to that finish whatever `laps` says, as the game
@@ -303,6 +316,7 @@ private:
     };
     SplitStamp splitStamps_[RaceProgress::kSplits];
     void stampSplit(int car);
+    void padStep(Car& car, bool human);
     void knock(Car& car, bool human);      // the damage of this step's knock
     void placeAt(Car& car, size_t point);  // on grid point `point` (or queued behind)
     CornerWarning cornerWarning_;
@@ -340,6 +354,8 @@ private:
     std::vector<Car> cars_;
     Phase phase_ = Phase::Countdown;
     float clock_;  // race time; negative during the countdown
+    PadRumbleRules padRules_;
+    PadRumble padRumble_;
     float accumulator_ = 0;
     physics::VehicleControls playerControls_;
     bool recoverRequested_ = false;

@@ -192,11 +192,34 @@ void testForceFeedback() {
     check(e.jolt == game::WheelEffects::Jolt::Side && e.joltMagnitude == 1.0f, "a crash from the right: a side jolt");
     car.contact[0] = car.contact[1] = false;
     check(wheel.update(car, 0.5f, 1.0f / 60.0f).airborne, "both front wheels off: airborne");
-    game::FeedbackCar pad;
+    game::PadRumbleRules rules;
+    game::PadCar pad;
     pad.averageSlide = 0.6f;
     pad.crash = 50.0f;
-    const game::PadRumble r = game::padRumble(pad);
+    game::PadRumble r = rules.step(pad, 1.0f / 60.0f);
     check(r.high == 0.6f && r.low == 1.0f, "a pad: the slide on one motor, the crash on the other");
+    // An Extreme Nitrous race's nitro a fifth; a jolt off the road full.
+    game::PadCar nitro;
+    nitro.nitro = nitro.extremeNitro = true;
+    r = rules.step(nitro, 1.0f / 60.0f);
+    game::PadCar sand;
+    sand.joltChance = 0.067f;
+    sand.jolt = true;
+    const game::PadRumble j = rules.step(sand, 1.0f / 60.0f);
+    check(r.low == 0.2f && r.high == 0.2f && j.low == 1.0f && std::fabs(j.high - 0.067f) < 1e-6f,
+          "a pad: Extreme Nitrous at 0.2, an off-road jolt");
+    // A damaged steering's pulse: off for 1.5 s, then on, by speed.
+    game::PadRumbleRules pulse;
+    game::PadCar damaged;
+    damaged.steeringDamaged = true;
+    damaged.forwardSpeed = 20.0f;
+    float first = -1.0f, later = -1.0f;
+    for (int i = 0; i < 120; ++i) {
+        const float low = pulse.step(damaged, 1.0f / 60.0f).low;
+        if (i == 10) first = low;
+        if (i == 100) later = low;
+    }
+    check(first == 0.0f && std::fabs(later - 0.4f) < 1e-5f, "a pad: the damaged steering's pulse, 0.04 (v - 10)");
 }
 
 int main() {

@@ -77,7 +77,7 @@ the feature they belong to.
 | Slipstream | done | done | [formats/car-dynamics.md](formats/car-dynamics.md); the position the game measures from (centre of gravity assumed) not checked |
 | Input: keyboard, gamepads, wheels, the game's actions and bindings | done | done | [formats/controls.md](formats/controls.md) |
 | Steering: stick curve, slider default, speed-sensitive option | done | partial | Defaults from the game's WHEEL OPTIONS (sensitivity 5/10, speed dependent on); the WHEEL OPTIONS page's toggles in effect |
-| Force feedback | done | partial | [formats/force-feedback.md](formats/force-feedback.md): the wheel's spring, damper, body roll, road and nitro rumble and crash jolts; a pad's motors from the same car (some rules to come); untested on a real wheel |
+| Force feedback | done | partial | [formats/force-feedback.md](formats/force-feedback.md): the wheel's spring, damper, body roll, road and nitro rumble and crash jolts; a pad's motors by the game's rule table; untested on a real wheel |
 
 ## Races
 

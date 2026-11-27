@@ -234,6 +234,8 @@ public:
     const game::RaceSession& session() const { return session_; }
     game::RaceSession::Phase phase() const { return session_.phase(); }
 
+    // The player's pad motors since the last call (game::PadRumbleRules).
+    game::PadRumble takePadRumble() { return session_.takePadRumble(); }
     // The player's car as the force feedback reads it (game::WheelFeedback).
     game::FeedbackCar feedbackCar() const {
         const game::RaceSession::Car& car = session_.car(std::max(0, session_.playerIndex()));

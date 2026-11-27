@@ -356,7 +356,7 @@ void TrackSession::updateFeedback(float seconds, bool racing) {
     // A pad: the two motors while driving (the game computes them, the PC
     // version drops them).
     if (!driving) return;
-    const game::PadRumble r = game::padRumble(driver_->feedbackCar());
+    const game::PadRumble r = driver_->takePadRumble();
     if (r.low > 0.0f || r.high > 0.0f) window_.rumble(0, r.low, r.high, 100);
 }
 

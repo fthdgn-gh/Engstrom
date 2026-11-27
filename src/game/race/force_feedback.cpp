@@ -78,21 +78,34 @@ WheelEffects WheelFeedback::update(const FeedbackCar& car, float strength, float
     return e;
 }
 
-PadRumble padRumble(const FeedbackCar& c) {
-    // docs/formats/force-feedback.md, "A pad's motors": each the highest of
-    // its rules this step.
-    PadRumble r;
-    if (c.averageSlide > 0.3f) r.high = std::max(r.high, c.averageSlide);
-    if (c.averageSpin > 0.3f) r.high = std::max(r.high, c.averageSpin);
-    if (c.averageLateral > 0.05f) r.high = std::max(r.high, c.averageLateral + 0.2f);
-    r.low = std::max(r.low, c.crash);
+PadRumble PadRumbleRules::step(const PadCar& c, float seconds) {
+    // docs/formats/force-feedback.md, "A pad's motors": each motor the
+    // highest of its rules this step, in the game's order.
+    float a = 0.0f, b = 0.0f;
+    const auto raise = [](float& m, float v) { m = std::max(m, v); };
+    if (c.averageSlide > 0.3f) raise(b, c.averageSlide);
+    if (c.averageSpin > 0.3f) raise(b, c.averageSpin);
+    if (c.averageLateral > 0.05f) raise(b, c.averageLateral + 0.2f);
+    if (c.bodyContact) raise(b, clamp01(0.025f * c.forwardSpeed));
+    raise(a, c.crash);
+    if (c.touchdown) raise(a, 1.0f);
     if (c.nitro) {
-        r.low = std::max(r.low, 1.0f);
-        r.high = std::max(r.high, 1.0f);
+        const float k = c.extremeNitro ? 0.2f : 1.0f;
+        raise(a, k);
+        raise(b, k);
     }
-    r.low = clamp01(r.low);
-    r.high = clamp01(r.high);
-    return r;
+    if (c.upshift && c.forwardSpeed > 2.0f && !c.autoGearsOption) raise(a, 1.0f);
+    if (c.steeringDamaged && c.forwardSpeed > 10.0f) {
+        // A pulse: 1.5 s on, 1.5 s off.
+        damageTimer_ += seconds;
+        if (damageTimer_ > 3.0f) damageTimer_ = 0.0f;
+        if (damageTimer_ > 1.5f) raise(a, std::clamp(0.04f * (c.forwardSpeed - 10.0f), 0.0f, 0.7f));
+    }
+    if (c.joltChance > 0.0f) {
+        raise(b, c.joltChance);
+        if (c.jolt) raise(a, 1.0f);
+    }
+    return {clamp01(a), clamp01(b)};
 }
 
 } // namespace game
