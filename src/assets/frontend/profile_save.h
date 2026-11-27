@@ -1,0 +1,45 @@
+#pragma once
+
+// The game's profile saves (docs/formats/saves.md): SAVE\P<name>\ under
+// %APPDATA%\THQ\Juiced, its USERDATA (the profile's name) and juicey.dat, a
+// set of named sections (ArcadeUnlock.sav, CMSGlobal.sav, UIHelp.sav,
+// settings.dat) with a checksum. Read only: the port never writes them.
+
+#include <array>
+#include <cstdint>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace assets {
+
+// juicey.dat's sections by name. Throws core::ParseError when the header,
+// the directory or the checksum does not hold.
+std::map<std::string, std::vector<uint8_t>> parseSaveSet(const std::vector<uint8_t>& data);
+
+// The checksum the game keeps after the sections: from 0x5a5a5a5a5a5a5a5a,
+// each byte of the sections' data xored into the value turned left by one.
+uint64_t saveChecksum(const uint8_t* data, size_t size);
+
+// ArcadeUnlock.sav: per series (in arcaderaces.txt's order) and race,
+// locked and completed; then the car locks (by the game's car table,
+// config/car-table.toml), the location locks (by its route table,
+// config/record-routes.toml), and whether the developer and Extreme
+// Nitrous series are open. Throws core::ParseError when its size does not
+// fit a whole number of series.
+struct ArcadeSave {
+    struct Race {
+        bool locked = true, completed = false;
+    };
+    std::vector<std::array<Race, 5>> series;
+    std::vector<bool> carLocked;       // 53
+    std::vector<bool> locationLocked;  // 109
+    bool developerOpen = false, extremeOpen = false;
+};
+ArcadeSave parseArcadeSave(const std::vector<uint8_t>& data);
+
+// A profile's USERDATA: a version float, then its name in UTF-16 (as UTF-8
+// here). Empty when it is too short.
+std::string parseProfileName(const std::vector<uint8_t>& data);
+
+} // namespace assets

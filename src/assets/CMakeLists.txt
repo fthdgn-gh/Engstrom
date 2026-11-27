@@ -16,6 +16,7 @@ add_library(engstrom_assets STATIC
     frontend/crews.cpp
     frontend/car_groups.cpp
     frontend/game_text.cpp
+    frontend/profile_save.cpp
     frontend/languages.cpp
     frontend/high_scores.cpp
     frontend/movie_info.cpp

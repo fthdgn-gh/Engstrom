@@ -26,6 +26,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -69,6 +70,8 @@ public:
     void optionsChanged() { audio_.setVolumes(options_.music, options_.sfx); }
     // The CONTROLS page (the app makes it: it needs the devices and files).
     void setControlsScreen(play::ControlsScreen* screen) { controls_ = screen; }
+    // The player's arcade progress from the original game's profile.
+    void loadArcadeSave(const assets::ArcadeSave& save);
     // The languages the GAME page's LANGUAGE row offers.
     void setLanguages(std::vector<assets::Language> languages) { optionsScreens_.setLanguages(std::move(languages)); }
     // The soundtrack (the app's): the SOUNDTRACKS page ticks and auditions it.
@@ -111,7 +114,8 @@ private:
     play::MoviePlayer movies_;
     ArcadeScreens arcade_;
     CustomScreens custom_;
-    bool customRace_ = false;  // the race wanted (or run) is a custom race's
+    bool customRace_ = false;                       // the race wanted (or run) is a custom race's
+    std::optional<assets::ArcadeSave> arcadeSave_;  // the original game's profile's
     play::OptionsScreens optionsScreens_;
     play::ControlsScreen* controls_ = nullptr;
     std::unique_ptr<play::SoundtrackScreen> songs_;

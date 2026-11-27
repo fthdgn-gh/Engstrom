@@ -6,6 +6,7 @@
 // session (the player's own progress lives in the profile, not read yet).
 
 #include "assets/frontend/arcade_races.h"
+#include "assets/frontend/profile_save.h"
 
 #include <vector>
 
@@ -17,6 +18,10 @@ public:
 
     // Fresh: every race locked but the first series' races 1 to 4.
     explicit ArcadeProgress(const assets::ArcadeRaces& races);
+    // The player's own progress (their profile's ArcadeUnlock.sav): each
+    // race locked or not and completed or not, the special series open.
+    // False (and nothing changed) when its series count is not the races'.
+    bool load(const assets::ArcadeSave& save);
 
     int seriesCount() const { return int(series_.size()); }
     Kind kind(int series) const;

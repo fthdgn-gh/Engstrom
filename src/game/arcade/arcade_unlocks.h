@@ -14,16 +14,23 @@
 // (Open: a car the game also unlocks with race 5; not known which.)
 
 #include "assets/frontend/arcade_races.h"
+#include "assets/frontend/profile_save.h"
 #include "game/arcade/arcade_progress.h"
 
 #include <set>
 #include <string>
+#include <vector>
 
 namespace game {
 
 class ArcadeUnlocks {
 public:
     ArcadeUnlocks(const ArcadeProgress& progress, const assets::ArcadeRaces& races);
+    // The same, and what the player's save has unlocked: its car locks by
+    // the game's car table (`carTable`, config/car-table.toml), its location
+    // locks by its route table (`routeTable`, config/record-routes.toml).
+    ArcadeUnlocks(const ArcadeProgress& progress, const assets::ArcadeRaces& races, const assets::ArcadeSave& save,
+                  const std::vector<std::string>& carTable, const std::vector<std::string>& routeTable);
 
     bool carUnlocked(const std::string& car) const;      // a car id, any case
     bool routeUnlocked(const std::string& world) const;  // a route's world without .wld, any case

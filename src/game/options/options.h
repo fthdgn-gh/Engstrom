@@ -40,6 +40,9 @@ struct Options {
     // The language (config/languages.toml's id); empty: as the game is set
     // up (its own setting), else English.
     std::string language;
+    // The original game's profile whose progress the port reads (its name);
+    // empty: the only one there is.
+    std::string profile;
     // CONTROLS: the preset driven with (the port's page: classic, modern,
     // custom...; play::controlsPresets).
     std::string controlsPreset = "classic";

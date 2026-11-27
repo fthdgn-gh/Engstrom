@@ -1,5 +1,6 @@
 #include "custom_screens.h"
 
+#include "assets/frontend/high_scores.h"
 #include "core/config_file.h"
 #include "core/game_files.h"
 #include "core/log.h"
@@ -67,6 +68,12 @@ const std::vector<std::string>& CustomScreens::groupCars() const {
     return size_t(choices_.group) < groups_.size() ? groups_[size_t(choices_.group)] : none;
 }
 
+std::unique_ptr<game::ArcadeUnlocks> CustomScreens::makeUnlocks() const {
+    if (!save_) return std::make_unique<game::ArcadeUnlocks>(progress_, races_);
+    return std::make_unique<game::ArcadeUnlocks>(progress_, races_, *save_, assets::readNumberedList("car-table.toml"),
+                                                 assets::readRouteList());
+}
+
 bool CustomScreens::carLocked(const std::string& car) const {
     return !unlocks_ || !unlocks_->carUnlocked(car);
 }
@@ -75,7 +82,7 @@ bool CustomScreens::carLocked(const std::string& car) const {
 
 void CustomScreens::openGroups(play::FrontEndWindow& w) {
     // What the arcade has unlocked so far; every car back to stock.
-    unlocks_ = std::make_unique<game::ArcadeUnlocks>(progress_, races_);
+    unlocks_ = makeUnlocks();
     mods_.clear();
     frontend::Menu* menu = w.menus().find("MENU");
     if (menu && firstVisit_) {
@@ -137,7 +144,7 @@ CustomScreens::Choice CustomScreens::stepGroups(play::FrontEndWindow& w, fronten
 // --- The car ------------------------------------------------------------------------
 
 void CustomScreens::openCar(play::FrontEndWindow& w) {
-    if (!unlocks_) unlocks_ = std::make_unique<game::ArcadeUnlocks>(progress_, races_);
+    if (!unlocks_) unlocks_ = makeUnlocks();
     const std::vector<std::string>& cars = groupCars();
     if (carSlot_ >= cars.size()) carSlot_ = 0;
     // A locked car gives way to the group's last unlocked one.
@@ -324,7 +331,7 @@ const std::vector<std::string>& CustomScreens::districtRoutes(int district) {
 }
 
 void CustomScreens::openSetup(play::FrontEndWindow& w) {
-    if (!unlocks_) unlocks_ = std::make_unique<game::ArcadeUnlocks>(progress_, races_);
+    if (!unlocks_) unlocks_ = makeUnlocks();
     game::resetCustomSetup(choices_);
     page_ = CustomPage::District;
     w.screen().setVisible("LOCKED_TRACK", false);

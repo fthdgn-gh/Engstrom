@@ -45,6 +45,9 @@ public:
         Go,      // the setup is done: the race
     };
 
+    // The player's save (its own car and route locks besides the rules).
+    void setSave(const assets::ArcadeSave* save) { save_ = save; }
+
     void openGroups(play::FrontEndWindow& w);
     Choice stepGroups(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
     void openCar(play::FrontEndWindow& w);
@@ -69,6 +72,7 @@ private:
     void showGroup(play::FrontEndWindow& w);
     void showCar(play::FrontEndWindow& w);
     bool carLocked(const std::string& car) const;
+    std::unique_ptr<game::ArcadeUnlocks> makeUnlocks() const;
     int carBhp(const std::string& car, int modLevel, int partsLevel);
     void showPage(play::FrontEndWindow& w);     // the setup page's items
     void pageChanged(play::FrontEndWindow& w);  // the highlighted item taken as the choice
@@ -82,6 +86,7 @@ private:
     bool widescreen_ = true;
     const game::ArcadeProgress& progress_;
     const assets::ArcadeRaces& races_;
+    const assets::ArcadeSave* save_ = nullptr;
     assets::CarGroups groups_;
     assets::CarDefs cars_;
     std::vector<std::string> districts_;              // track archives (config/custom-race.toml)

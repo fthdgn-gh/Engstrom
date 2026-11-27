@@ -3,11 +3,13 @@
 // lists made here (no game files).
 
 #include "assets/frontend/car_groups.h"
+#include "assets/frontend/profile_save.h"
 #include "game/arcade/arcade_progress.h"
 #include "game/arcade/arcade_unlocks.h"
 #include "game/custom/custom_race.h"
 
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 using game::ArcadeProgress;
@@ -189,8 +191,77 @@ void testCustomRace() {
           "ArcadeUnlock.txt: cars by group");
 }
 
+// A save set as the game writes juicey.dat: the sections, their directory,
+// the checksum.
+std::vector<uint8_t> saveSet(const std::vector<std::pair<std::string, std::vector<uint8_t>>>& sections) {
+    std::vector<uint8_t> out(8);
+    for (const auto& s : sections) out.insert(out.end(), s.second.begin(), s.second.end());
+    const uint32_t count = uint32_t(sections.size()), directory = uint32_t(out.size());
+    std::memcpy(out.data(), &count, 4);
+    std::memcpy(out.data() + 4, &directory, 4);
+    for (const auto& s : sections) {
+        uint8_t entry[0x84] = {};
+        std::memcpy(entry, s.first.data(), s.first.size());
+        const uint32_t size = uint32_t(s.second.size());
+        std::memcpy(entry + 0x80, &size, 4);
+        out.insert(out.end(), entry, entry + sizeof entry);
+    }
+    const uint64_t sum = assets::saveChecksum(out.data() + 8, directory - 8);
+    const auto* b = reinterpret_cast<const uint8_t*>(&sum);
+    out.insert(out.end(), b, b + 8);
+    return out;
+}
+
+void testSave() {
+    // ArcadeUnlock.sav for five series: all locked, but series 1's first
+    // race completed; the developer series open.
+    std::vector<uint32_t> v;
+    for (int s = 0; s < 5; ++s) {
+        for (int r = 0; r < 5; ++r) {
+            v.push_back(s == 0 && r < 4 ? 0 : 1);
+            v.push_back(s == 0 && r == 0 ? 1 : 0);
+        }
+    }
+    for (int i = 0; i < 53; ++i) v.push_back(i == 16 ? 0 : 1);   // the punto (car table place 16) unlocked
+    for (int i = 0; i < 109; ++i) v.push_back(i == 13 ? 0 : 1);  // Campbell_R1 (route table slot 13)
+    v.push_back(1);
+    v.push_back(0);
+    std::vector<uint8_t> arcade(v.size() * 4);
+    std::memcpy(arcade.data(), v.data(), arcade.size());
+    const std::vector<uint8_t> file = saveSet({{"CMSGlobal.sav", {1, 2, 3}}, {"ArcadeUnlock.sav", arcade}});
+    const auto sections = assets::parseSaveSet(file);
+    check(sections.size() == 2 && sections.at("ArcadeUnlock.sav").size() == arcade.size(),
+          "juicey.dat: its sections by name");
+    std::vector<uint8_t> broken = file;
+    broken[9] ^= 1;
+    bool refused = false;
+    try {
+        assets::parseSaveSet(broken);
+    } catch (const std::exception&) {
+        refused = true;
+    }
+    check(refused, "a changed byte fails the checksum");
+    const assets::ArcadeSave save = assets::parseArcadeSave(sections.at("ArcadeUnlock.sav"));
+    check(save.series.size() == 5 && save.series[0][0].completed && !save.series[0][3].locked &&
+              save.series[0][4].locked && save.developerOpen && !save.extremeOpen,
+          "ArcadeUnlock.sav: races, flags; the series count from its size");
+
+    const assets::ArcadeRaces list = races();
+    ArcadeProgress p(list);
+    check(p.load(save) && p.completed(0, 0) && p.shown(3) && !p.shown(4), "the progress taken from the save");
+    std::vector<std::string> carTable(53), routeTable(109);
+    carTable[16] = "punto";
+    routeTable[13] = "Campbell_R1";
+    const game::ArcadeUnlocks u(p, list, save, carTable, routeTable);
+    check(u.carUnlocked("PUNTO") && u.routeUnlocked("campbell_r1") && u.routeUnlocked("route0"),
+          "the save's own car and route locks, beside the rules");
+    check(assets::parseProfileName({0xd7, 0xa3, 0xb0, 0x3f, 'f', 0, 't', 0, 'h', 0, 0, 0}) == "fth",
+          "USERDATA: the profile's name after its version");
+}
+
 int main() {
     testFresh();
+    testSave();
     testWins();
     testPassed();
     testUnlocks();

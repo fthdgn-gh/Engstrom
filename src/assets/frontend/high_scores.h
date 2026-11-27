@@ -27,5 +27,7 @@ std::vector<std::string> parseRouteList(const std::string& text, const std::stri
 // The port's record-routes.toml and the mods' after it: each sets the slots
 // it lists.
 std::vector<std::string> readRouteList();
+// The same for another list in that form (car-table.toml).
+std::vector<std::string> readNumberedList(const std::string& configName);
 
 } // namespace assets

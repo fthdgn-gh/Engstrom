@@ -56,8 +56,12 @@ std::vector<std::string> parseRouteList(const std::string& text, const std::stri
 }
 
 std::vector<std::string> readRouteList() {
+    return readNumberedList("record-routes.toml");
+}
+
+std::vector<std::string> readNumberedList(const std::string& configName) {
     std::vector<std::string> routes;
-    for (const core::GameFiles::ConfigText& layer : core::GameFiles::readConfigLayers("record-routes.toml")) {
+    for (const core::GameFiles::ConfigText& layer : core::GameFiles::readConfigLayers(configName)) {
         const std::vector<std::string> some = parseRouteList(layer.text, layer.source);
         if (some.size() > routes.size()) routes.resize(some.size());
         for (size_t i = 0; i < some.size(); ++i) {

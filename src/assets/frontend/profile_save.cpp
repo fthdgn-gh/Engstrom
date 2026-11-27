@@ -1,0 +1,100 @@
+#include "assets/frontend/profile_save.h"
+
+#include "core/byte_reader.h"
+
+#include <cstring>
+
+namespace assets {
+
+namespace {
+
+constexpr size_t kEntry = 0x84;  // a directory entry: 0x80 bytes of name, then the size
+constexpr size_t kNameBytes = 0x80;
+constexpr int kCarLocks = 53, kLocationLocks = 109;
+
+uint32_t u32(const std::vector<uint8_t>& d, size_t at) {
+    uint32_t v;
+    std::memcpy(&v, d.data() + at, 4);
+    return v;
+}
+
+} // namespace
+
+uint64_t saveChecksum(const uint8_t* data, size_t size) {
+    uint64_t h = 0x5a5a5a5a5a5a5a5aull;
+    for (size_t i = 0; i < size; ++i) h = ((h << 1) | (h >> 63)) ^ data[i];
+    return h;
+}
+
+std::map<std::string, std::vector<uint8_t>> parseSaveSet(const std::vector<uint8_t>& data) {
+    // [count][directory offset] sections... directory (count entries) checksum
+    if (data.size() < 16) throw core::ParseError("save: too short");
+    const uint32_t count = u32(data, 0), directory = u32(data, 4);
+    if (directory < 8 || uint64_t(directory) + uint64_t(count) * kEntry + 8 != data.size())
+        throw core::ParseError("save: the directory does not end the file");
+    std::map<std::string, std::vector<uint8_t>> sections;
+    size_t at = 8;
+    for (uint32_t i = 0; i < count; ++i) {
+        const size_t entry = directory + i * kEntry;
+        const char* name = reinterpret_cast<const char*>(data.data() + entry);
+        const std::string key(name, strnlen(name, kNameBytes));
+        const uint32_t size = u32(data, entry + kNameBytes);
+        if (at + size > directory) throw core::ParseError("save: section " + key + " runs past the directory");
+        sections[key] =
+            std::vector<uint8_t>(data.begin() + std::ptrdiff_t(at), data.begin() + std::ptrdiff_t(at + size));
+        at += size;
+    }
+    if (at != directory) throw core::ParseError("save: the sections do not fill the space before the directory");
+    uint64_t stored;
+    std::memcpy(&stored, data.data() + data.size() - 8, 8);
+    if (saveChecksum(data.data() + 8, directory - 8) != stored) throw core::ParseError("save: wrong checksum");
+    return sections;
+}
+
+ArcadeSave parseArcadeSave(const std::vector<uint8_t>& data) {
+    // int32 each: per series 5 x (locked, completed); the locks; two flags.
+    constexpr size_t kFixed = (kCarLocks + kLocationLocks + 2) * 4, kSeries = 5 * 2 * 4;
+    if (data.size() < kFixed || (data.size() - kFixed) % kSeries != 0)
+        throw core::ParseError("ArcadeUnlock.sav: size " + std::to_string(data.size()) + " fits no series count");
+    ArcadeSave s;
+    size_t at = 0;
+    const auto next = [&] {
+        const uint32_t v = u32(data, at);
+        at += 4;
+        return v;
+    };
+    s.series.resize((data.size() - kFixed) / kSeries);
+    for (auto& series : s.series) {
+        for (ArcadeSave::Race& r : series) {
+            r.locked = next() != 0;
+            r.completed = next() != 0;
+        }
+    }
+    for (int i = 0; i < kCarLocks; ++i) s.carLocked.push_back(next() != 0);
+    for (int i = 0; i < kLocationLocks; ++i) s.locationLocked.push_back(next() != 0);
+    s.developerOpen = next() != 0;
+    s.extremeOpen = next() != 0;
+    return s;
+}
+
+std::string parseProfileName(const std::vector<uint8_t>& data) {
+    std::string name;
+    for (size_t i = 4; i + 1 < data.size(); i += 2) {
+        const uint32_t c = uint32_t(data[i]) | (uint32_t(data[i + 1]) << 8);
+        if (c == 0) break;
+        // As UTF-8.
+        if (c < 0x80) {
+            name += char(c);
+        } else if (c < 0x800) {
+            name += char(0xc0 | (c >> 6));
+            name += char(0x80 | (c & 0x3f));
+        } else {
+            name += char(0xe0 | (c >> 12));
+            name += char(0x80 | ((c >> 6) & 0x3f));
+            name += char(0x80 | (c & 0x3f));
+        }
+    }
+    return name;
+}
+
+} // namespace assets

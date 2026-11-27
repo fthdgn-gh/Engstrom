@@ -3,6 +3,7 @@
 #include "core/byte_reader.h"
 #include "core/game_files.h"
 #include "core/log.h"
+#include "core/text.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -39,6 +40,47 @@ int gameLanguageSetting() {
         return int(value);
 #endif
     return -1;
+}
+
+std::optional<assets::ArcadeSave> readGameArcadeSave(const std::string& name) {
+    namespace fs = std::filesystem;
+    const char* appData = std::getenv("APPDATA");
+    if (!appData) return std::nullopt;
+    const fs::path saves = fs::path(appData) / "THQ" / "Juiced" / "SAVE";
+    std::error_code ec;
+    if (!fs::is_directory(saves, ec)) return std::nullopt;
+    // A profile is a folder whose name starts with P; its USERDATA names it.
+    std::vector<std::pair<std::string, fs::path>> profiles;
+    for (const auto& entry : fs::directory_iterator(saves, ec)) {
+        const std::string folder = entry.path().filename().string();
+        if (!entry.is_directory() || folder.empty() || (folder[0] != 'P' && folder[0] != 'p')) continue;
+        const auto userData = core::GameFiles::readFile((entry.path() / "USERDATA").string());
+        if (!userData) continue;
+        profiles.emplace_back(assets::parseProfileName(*userData), entry.path());
+    }
+    const fs::path* folder = nullptr;
+    for (const auto& [profile, path] : profiles) {
+        if (!name.empty() && core::toLower(profile) == core::toLower(name)) folder = &path;
+    }
+    if (name.empty() && profiles.size() == 1) folder = &profiles[0].second;
+    if (!folder) {
+        if (!profiles.empty()) {
+            core::logInfo("profiles: " + std::to_string(profiles.size()) +
+                          " in the game's saves; [game] profile names the one to read");
+        }
+        return std::nullopt;
+    }
+    const auto data = core::GameFiles::readFile((*folder / "juicey.dat").string());
+    if (!data) return std::nullopt;
+    try {
+        const auto sections = assets::parseSaveSet(*data);
+        const auto arcade = sections.find("ArcadeUnlock.sav");
+        if (arcade == sections.end()) return std::nullopt;
+        return assets::parseArcadeSave(arcade->second);
+    } catch (const std::exception& e) {
+        core::logWarning("profile " + folder->filename().string() + ": " + e.what());
+        return std::nullopt;
+    }
 }
 
 game::Options loadOptions(const std::string& settingsFolder, bool* fresh) {

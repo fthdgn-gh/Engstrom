@@ -156,6 +156,8 @@ int run(int argc, char** argv) {
                                 saveOptions);
     frontEnd.setControlsScreen(&controlsScreen);
     frontEnd.setLanguages(assets::installedLanguages(files));
+    // The player's arcade progress, read from the original game's profile.
+    if (const auto save = engstrom::readGameArcadeSave(options.profile)) frontEnd.loadArcadeSave(*save);
     // The soundtrack, made once: its playlist carries on from race to race.
     play::MusicPlayer music(settings.gameDir);
     music.setPlaylist(options.soundtracksOff);

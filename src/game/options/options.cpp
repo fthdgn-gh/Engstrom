@@ -90,6 +90,7 @@ Options parseOptions(const std::string& text, const std::string& source) {
     read(file, "wheel", "force-feedback-strength", o.forceFeedbackStrength, 0.0f, 1.0f);
     read(file, "controls", "preset", o.controlsPreset);
     read(file, "game", "language", o.language);
+    read(file, "game", "profile", o.profile);
     read(file, "voice", "input", o.voiceInput);
     read(file, "voice", "output", o.voiceOutput);
     return o;
@@ -106,7 +107,9 @@ std::string writeOptions(const Options& o) {
     out << "[game]\nauto-gears = " << yes(o.autoGears) << "\ntrack-map = " << yes(o.trackMap)
         << "\nkph = " << yes(o.kph) << "\ndriver-aids = " << yes(o.driverAids) << "\nai-difficulty = " << o.aiDifficulty
         << "  # 0 normal, 1 hard\nsteering-sensitivity = " << o.steeringSensitivity
-        << "\nlanguage = " << quoted(o.language) << "  # config/languages.toml's id; empty: the game's own\n\n";
+        << "\nlanguage = " << quoted(o.language)
+        << "  # config/languages.toml's id; empty: the game's own\nprofile = " << quoted(o.profile)
+        << "  # the game's profile to read progress from; empty: the only one\n\n";
     out << "[graphics]\nbrightness = " << o.brightness << "\ntrack-detail = " << o.trackDetail
         << "\nshadows = " << yes(o.shadows) << "\nreflections = " << o.reflections
         << "  # 0 off, 1 low, 2 medium, 3 high\nmotion-blur = " << yes(o.motionBlur)

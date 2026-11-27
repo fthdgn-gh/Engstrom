@@ -208,6 +208,16 @@ void FrontEnd::followCustom(const std::string& name, CustomScreens::Choice c) {
     if (auto route = flow_.route(name, action)) follow(*route);
 }
 
+void FrontEnd::loadArcadeSave(const assets::ArcadeSave& save) {
+    if (!arcade_.progress()->load(save)) {
+        core::logWarning("arcade progress: the save's series are not arcaderaces.txt's");
+        return;
+    }
+    arcadeSave_ = save;
+    custom_.setSave(&*arcadeSave_);
+    core::logInfo("arcade progress: from the game's profile");
+}
+
 void FrontEnd::follow(const frontend::Flow::Route& route) {
     switch (route.kind) {
         case frontend::Flow::Route::Kind::Move:

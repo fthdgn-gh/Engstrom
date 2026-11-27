@@ -29,6 +29,19 @@ ArcadeProgress::ArcadeProgress(const assets::ArcadeRaces& races) {
     }
 }
 
+bool ArcadeProgress::load(const assets::ArcadeSave& save) {
+    if (save.series.size() != series_.size()) return false;
+    for (size_t s = 0; s < series_.size(); ++s) {
+        for (size_t r = 0; r < series_[s].races.size() && r < save.series[s].size(); ++r) {
+            series_[s].races[r].locked = save.series[s][r].locked;
+            series_[s].races[r].completed = save.series[s][r].completed;
+        }
+    }
+    developerOpen_ = save.developerOpen;
+    extremeOpen_ = save.extremeOpen;
+    return true;
+}
+
 ArcadeProgress::Kind ArcadeProgress::kind(int series) const {
     return series >= 0 && series < seriesCount() ? series_[size_t(series)].kind : Kind::Normal;
 }
