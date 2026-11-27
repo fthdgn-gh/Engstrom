@@ -26,6 +26,22 @@ namespace {
 
 #include "shaders/compiled_shaders.inc"
 
+namespace {
+// One shader stage as compiled for each GPU backend (tools/compile_shaders.py).
+struct ShaderCode {
+    const unsigned char* spirv;
+    size_t spirvSize;
+    const unsigned char* dxil;
+    size_t dxilSize;
+    const unsigned char* msl;  // Metal source text
+    size_t mslSize;
+};
+#define ENGSTROM_SHADER(name)                                                                                         \
+    ShaderCode {                                                                                                      \
+        k##name##Spirv, sizeof k##name##Spirv, k##name##Dxil, sizeof k##name##Dxil, k##name##Msl, sizeof k##name##Msl \
+    }
+} // namespace
+
 struct UploadedMesh {
     SDL_GPUBuffer* vertices = nullptr;
     SDL_GPUBuffer* indices = nullptr;
@@ -84,7 +100,8 @@ struct FragmentUniforms {
 class SdlGpuDevice final : public Device {
 public:
     explicit SdlGpuDevice(platform::Window& window) : window_(static_cast<SDL_Window*>(window.nativeHandle())) {
-        device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXIL, debugMode(), nullptr);
+        device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_MSL,
+                                      debugMode(), nullptr);
         if (!device_) fail("SDL_CreateGPUDevice");
         if (!SDL_ClaimWindowForGPUDevice(device_, window_)) fail("SDL_ClaimWindowForGPUDevice");
         buffers_ = std::make_unique<GpuBuffers>(device_);
@@ -688,8 +705,8 @@ private:
 #endif
     }
 
-    SDL_GPUShader* createShader(SDL_GPUShaderStage stage, const unsigned char* spirv, size_t spirvSize,
-                                const unsigned char* dxil, size_t dxilSize, Uint32 samplers, Uint32 uniformBuffers) {
+    SDL_GPUShader* createShader(SDL_GPUShaderStage stage, const ShaderCode& code, Uint32 samplers,
+                                Uint32 uniformBuffers) {
         SDL_GPUShaderCreateInfo info{};
         info.stage = stage;
         info.num_samplers = samplers;
@@ -697,16 +714,21 @@ private:
         const SDL_GPUShaderFormat formats = SDL_GetGPUShaderFormats(device_);
         if (formats & SDL_GPU_SHADERFORMAT_SPIRV) {
             info.format = SDL_GPU_SHADERFORMAT_SPIRV;
-            info.code = spirv;
-            info.code_size = spirvSize;
+            info.code = code.spirv;
+            info.code_size = code.spirvSize;
             info.entrypoint = stage == SDL_GPU_SHADERSTAGE_VERTEX ? "VSMain" : "PSMain";
         } else if (formats & SDL_GPU_SHADERFORMAT_DXIL) {
             info.format = SDL_GPU_SHADERFORMAT_DXIL;
-            info.code = dxil;
-            info.code_size = dxilSize;
+            info.code = code.dxil;
+            info.code_size = code.dxilSize;
+            info.entrypoint = stage == SDL_GPU_SHADERSTAGE_VERTEX ? "VSMain" : "PSMain";
+        } else if (formats & SDL_GPU_SHADERFORMAT_MSL) {
+            info.format = SDL_GPU_SHADERFORMAT_MSL;
+            info.code = code.msl;
+            info.code_size = code.mslSize;
             info.entrypoint = stage == SDL_GPU_SHADERSTAGE_VERTEX ? "VSMain" : "PSMain";
         } else {
-            throw std::runtime_error("gfx: no compiled shaders for this GPU backend (Metal is not supported yet)");
+            throw std::runtime_error("gfx: no compiled shaders for this GPU backend");
         }
         SDL_GPUShader* shader = SDL_CreateGPUShader(device_, &info);
         if (!shader) fail("SDL_CreateGPUShader");
@@ -716,12 +738,8 @@ private:
     // The frame to the window through the brightness ramp (present.hlsl).
     void present() {
         if (!presentPipeline_) {
-            SDL_GPUShader* vs =
-                createShader(SDL_GPU_SHADERSTAGE_VERTEX, kPresentVertexSpirv, sizeof kPresentVertexSpirv,
-                             kPresentVertexDxil, sizeof kPresentVertexDxil, 0, 0);
-            SDL_GPUShader* fs =
-                createShader(SDL_GPU_SHADERSTAGE_FRAGMENT, kPresentFragmentSpirv, sizeof kPresentFragmentSpirv,
-                             kPresentFragmentDxil, sizeof kPresentFragmentDxil, 1, 1);
+            SDL_GPUShader* vs = createShader(SDL_GPU_SHADERSTAGE_VERTEX, ENGSTROM_SHADER(PresentVertex), 0, 0);
+            SDL_GPUShader* fs = createShader(SDL_GPU_SHADERSTAGE_FRAGMENT, ENGSTROM_SHADER(PresentFragment), 1, 1);
             SDL_GPUColorTargetDescription target{};
             target.format = SDL_GetGPUSwapchainTextureFormat(device_, window_);
             SDL_GPUGraphicsPipelineCreateInfo info{};
@@ -755,10 +773,8 @@ private:
     }
 
     void createPipelines() {
-        SDL_GPUShader* vs = createShader(SDL_GPU_SHADERSTAGE_VERTEX, kModelVertexSpirv, sizeof kModelVertexSpirv,
-                                         kModelVertexDxil, sizeof kModelVertexDxil, 1, 1);
-        SDL_GPUShader* fs = createShader(SDL_GPU_SHADERSTAGE_FRAGMENT, kModelFragmentSpirv, sizeof kModelFragmentSpirv,
-                                         kModelFragmentDxil, sizeof kModelFragmentDxil, 6, 1);
+        SDL_GPUShader* vs = createShader(SDL_GPU_SHADERSTAGE_VERTEX, ENGSTROM_SHADER(ModelVertex), 1, 1);
+        SDL_GPUShader* fs = createShader(SDL_GPU_SHADERSTAGE_FRAGMENT, ENGSTROM_SHADER(ModelFragment), 6, 1);
 
         const SDL_GPUVertexBufferDescription buffer{0, sizeof(Vertex), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0};
         const SDL_GPUVertexAttribute attributes[] = {

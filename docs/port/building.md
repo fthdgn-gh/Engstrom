@@ -63,6 +63,10 @@ own folder, `build/<preset>`:
 | `linux-x64-release` | Linux x64, the game alone |
 | `linux-arm64` | Linux ARM64, developer build (cross-built; the tests run under QEMU) |
 | `linux-arm64-release` | Linux ARM64, the game alone (cross-built) |
+| `macos-arm64` | macOS on Apple silicon, developer build |
+| `macos-arm64-release` | macOS on Apple silicon, the game alone |
+| `macos-x64` | macOS on Intel, developer build (builds on Apple silicon too; the tests need an Intel Mac or Rosetta) |
+| `macos-x64-release` | macOS on Intel, the game alone |
 
 ```sh
 cmake --preset linux-x64          # configure: build/linux-x64
@@ -304,5 +308,25 @@ The SDL GPU backend's shaders are written in HLSL
 python -I tools/compile_shaders.py
 ```
 
-It produces SPIR-V (Vulkan: Linux, Windows) and DXIL (Direct3D 12: Windows).
-**Open:** Metal shaders for macOS, which need SDL_shadercross.
+It produces SPIR-V (Vulkan: Linux, Windows), DXIL (Direct3D 12: Windows)
+and Metal source (MSL 2.1, macOS), the last made from the SPIR-V by
+`spirv-cross` (also in the Vulkan SDK) with each texture, sampler and
+constant buffer at its HLSL register number, the slots SDL's Metal backend
+binds. On a Mac, `python3 -I tools/check_msl.py` compiles the embedded
+Metal shaders with Apple's compiler (CI does).
+
+## Builds on GitHub
+
+`.github/workflows/build.yml` builds every target on each push to `main`,
+each pull request and on demand (Actions, "Build", "Run workflow"):
+Windows x64 and ARM64 (llvm-mingw, FFmpeg in MSYS2), Linux x64 and ARM64
+(native runners), macOS Apple silicon and Intel (the Intel one built on
+Apple silicon). Each runs the developer build, its tests where the runner
+can run them (not Windows ARM64 or macOS Intel), checks the Metal shaders
+on macOS, then the release build, uploaded as the artifact
+`engstrom-<target>` (the game, `config/`, `data/`, the licence). FFmpeg
+is cached per target until `tools/build_ffmpeg.sh` changes.
+
+The macOS builds are plain programs, not signed app bundles: a downloaded
+one needs its quarantine flag removed (`xattr -dr com.apple.quarantine
+engstrom`) before it runs.

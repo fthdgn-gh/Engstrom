@@ -26,6 +26,11 @@ if(_engstrom_platform STREQUAL "darwin")
     set(_engstrom_platform macos)
 endif()
 string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" _engstrom_arch)
+# macOS builds for the architecture asked for, which may not be the host's
+# (an Intel build on Apple silicon).
+if(APPLE AND CMAKE_OSX_ARCHITECTURES)
+    string(TOLOWER "${CMAKE_OSX_ARCHITECTURES}" _engstrom_arch)
+endif()
 if(_engstrom_arch MATCHES "^(x86_64|amd64|x64)$")
     set(_engstrom_arch x64)
 elseif(_engstrom_arch MATCHES "^(aarch64|arm64)$")

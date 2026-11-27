@@ -16,7 +16,9 @@
 # Usage (a POSIX shell with make and nasm: MSYS2 on Windows):
 #   tools/build_ffmpeg.sh [install-dir]   default: build/deps/ffmpeg-<target>
 # Toolchain: CC, AR, NM, RANLIB from the environment; FFMPEG_CONFIGURE_EXTRA
-# for cross builds (e.g. --target-os=mingw32 --arch=x86_64 --enable-cross-compile).
+# for cross builds (e.g. --target-os=mingw32 --arch=x86_64 --enable-cross-compile;
+# an Intel Mac build on Apple silicon: CC="cc -arch x86_64" with
+# --arch=x86_64 --enable-cross-compile).
 # CMake finds the default install dir by itself (the target's, as above);
 # another with -DENGSTROM_FFMPEG_DIR=<install-dir>.
 #
@@ -30,7 +32,8 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
 # The target, as the build folders name it (<platform>-<arch>), from the
 # compiler: windows-x64, windows-arm64, linux-x64, linux-arm64, macos-arm64...
-machine=$("${CC:-cc}" -dumpmachine)
+# (unquoted: CC may carry flags, e.g. "cc -arch x86_64")
+machine=$(${CC:-cc} -dumpmachine)
 case "$machine" in
     x86_64-* | amd64-*) arch=x64 ;;
     aarch64-* | arm64-*) arch=arm64 ;;
@@ -52,7 +55,9 @@ echo "FFmpeg $VERSION for $TARGET into $PREFIX"
 mkdir -p "$WORK"
 if [ ! -d "$SRC" ]; then
     curl -fL -o "$WORK/ffmpeg-$VERSION.tar.xz" "https://ffmpeg.org/releases/ffmpeg-$VERSION.tar.xz"
-    echo "$SHA256  $WORK/ffmpeg-$VERSION.tar.xz" | sha256sum -c - || { rm -f "$WORK/ffmpeg-$VERSION.tar.xz"; exit 1; }
+    # sha256sum (GNU), else shasum (macOS).
+    if command -v sha256sum >/dev/null 2>&1; then sum="sha256sum"; else sum="shasum -a 256"; fi
+    echo "$SHA256  $WORK/ffmpeg-$VERSION.tar.xz" | $sum -c - || { rm -f "$WORK/ffmpeg-$VERSION.tar.xz"; exit 1; }
     tar -C "$WORK" -xJf "$WORK/ffmpeg-$VERSION.tar.xz"
 fi
 
@@ -78,6 +83,6 @@ cd "$BUILD"
     --cc="${CC:-cc}" --ar="${AR:-ar}" --nm="${NM:-nm}" --ranlib="${RANLIB:-ranlib}" \
     $FFMPEG_CONFIGURE_EXTRA
 
-make -j"$(nproc 2>/dev/null || echo 4)"
+make -j"$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)"
 make install
 echo "FFmpeg $VERSION installed in $PREFIX"

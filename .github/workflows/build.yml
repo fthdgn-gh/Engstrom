@@ -1,0 +1,126 @@
+# Builds every target (docs/port/building.md): the developer build with its
+# tests where the runner can run them, then the release build, uploaded as
+# an artifact per target (the game, its config and data, the licence).
+# FFmpeg is built once per target and kept in the cache until
+# tools/build_ffmpeg.sh changes.
+
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: windows-x64, os: windows-latest, tests: true }
+          - { target: windows-arm64, os: windows-latest, tests: false }
+          - { target: linux-x64, os: ubuntu-24.04, tests: true }
+          - { target: linux-arm64, os: ubuntu-24.04-arm, tests: true }
+          - { target: macos-arm64, os: macos-15, tests: true }
+          - { target: macos-x64, os: macos-15, tests: false }
+    env:
+      LLVM_MINGW: "20261006"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: CMake and Ninja
+        uses: lukka/get-cmake@latest
+
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config nasm python3 zlib1g-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxkbcommon-dev \
+            libwayland-dev wayland-protocols libegl-dev libdrm-dev libgbm-dev \
+            libasound2-dev libpulse-dev libudev-dev libdbus-1-dev
+
+      - name: macOS packages
+        if: runner.os == 'macOS'
+        run: brew install nasm
+
+      - name: llvm-mingw
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $name = "llvm-mingw-$env:LLVM_MINGW-ucrt-x86_64"
+          Invoke-WebRequest "https://github.com/mstorsjo/llvm-mingw/releases/download/$env:LLVM_MINGW/$name.zip" -OutFile llvm-mingw.zip
+          Expand-Archive llvm-mingw.zip -DestinationPath C:\
+          "C:\$name\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: MSYS2 (FFmpeg's build)
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MSYS
+          update: false
+          install: make nasm diffutils
+          path-type: inherit
+
+      - name: FFmpeg cache
+        id: ffmpeg
+        uses: actions/cache@v4
+        with:
+          path: build/deps/ffmpeg-${{ matrix.target }}
+          key: ffmpeg-${{ matrix.target }}-${{ hashFiles('tools/build_ffmpeg.sh') }}
+
+      - name: FFmpeg
+        if: steps.ffmpeg.outputs.cache-hit != 'true' && runner.os != 'Windows'
+        shell: bash
+        run: |
+          if [ "${{ matrix.target }}" = macos-x64 ]; then
+            export CC="cc -arch x86_64" FFMPEG_CONFIGURE_EXTRA="--arch=x86_64 --enable-cross-compile --target-os=darwin"
+          fi
+          sh tools/build_ffmpeg.sh
+
+      - name: FFmpeg (Windows)
+        if: steps.ffmpeg.outputs.cache-hit != 'true' && runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          if [ "${{ matrix.target }}" = windows-arm64 ]; then cc=aarch64-w64-mingw32-clang arch=aarch64; else cc=x86_64-w64-mingw32-clang arch=x86_64; fi
+          CC=$cc AR=llvm-ar NM=llvm-nm RANLIB=llvm-ranlib \
+            FFMPEG_CONFIGURE_EXTRA="--target-os=mingw32 --arch=$arch --enable-cross-compile" sh tools/build_ffmpeg.sh
+
+      - name: Developer build
+        run: |
+          cmake --preset ${{ matrix.target }}
+          cmake --build --preset ${{ matrix.target }}
+
+      - name: Tests
+        if: matrix.tests
+        run: ctest --preset ${{ matrix.target }}
+
+      - name: Metal shaders
+        if: runner.os == 'macOS'
+        run: python3 -I tools/check_msl.py
+
+      - name: Release build
+        run: |
+          cmake --preset ${{ matrix.target }}-release
+          cmake --build --preset ${{ matrix.target }}-release
+
+      - name: Package
+        shell: bash
+        run: |
+          out=build/${{ matrix.target }}-release/src/apps/engstrom
+          mkdir -p dist/engstrom
+          cp -R "$out/config" "$out/data" dist/engstrom/
+          cp "$out"/engstrom* dist/engstrom/
+          cp LICENSE README.md dist/engstrom/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engstrom-${{ matrix.target }}
+          path: dist/engstrom
