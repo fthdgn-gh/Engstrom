@@ -16,6 +16,9 @@
 #include "gfx/device.h"
 #include "input/actions.h"
 #include "platform/platform.h"
+#if ENGSTROM_DEV_TOOLS
+#include "key_script.h"
+#endif
 #include "play/game_folder.h"
 #include "play/race_setup.h"
 #include "play/track_session.h"
@@ -41,6 +44,8 @@ struct Args {
     bool autopilot = false;            // (testing) the AI drives the player's car
     bool intro = true;                 // (testing) false: races start without their track intro
     bool exposure = true;              // the game's exposure in races (play::Exposure; open whether it runs)
+    std::string keys;                  // (testing) scripted key presses (engstrom::KeyScript)
+    std::string settings;              // (testing) a settings folder instead of the user's
 };
 
 bool parseArgs(int argc, char** argv, Args& a) {
@@ -51,6 +56,10 @@ bool parseArgs(int argc, char** argv, Args& a) {
             a.game = argv[++i];
         } else if (arg == "--window" && hasValue) {
             if (std::sscanf(argv[++i], "%dx%d", &a.width, &a.height) != 2) return false;
+        } else if (arg == "--no-exposure") {
+            a.exposure = false;
+#if ENGSTROM_DEV_TOOLS
+            // Testing: not in a release build (docs/port/building.md, "Developer tools").
         } else if (arg == "--first" && hasValue) {
             a.first = argv[++i];
         } else if (arg == "--shots" && hasValue) {
@@ -59,8 +68,11 @@ bool parseArgs(int argc, char** argv, Args& a) {
             a.autopilot = true;
         } else if (arg == "--no-intro") {
             a.intro = false;
-        } else if (arg == "--no-exposure") {
-            a.exposure = false;
+        } else if (arg == "--keys" && hasValue) {
+            a.keys = argv[++i];
+        } else if (arg == "--settings" && hasValue) {
+            a.settings = argv[++i];
+#endif
         } else {
             return false;
         }
@@ -85,8 +97,11 @@ int run(int argc, char** argv) {
     if (!parseArgs(argc, argv, args)) {
         std::fprintf(
             stderr,
-            "usage: engstrom [--game DIR] [--window WxH] [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro]\n"
-            "       [--no-exposure]\n");
+            "usage: engstrom [--game DIR] [--window WxH] [--no-exposure]\n"
+#if ENGSTROM_DEV_TOOLS
+            "testing: [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro] [--keys SCRIPT] [--settings DIR]\n"
+#endif
+        );
         return 2;
     }
     play::ScreenSettings settings;
@@ -109,19 +124,26 @@ int run(int argc, char** argv) {
     files.mount("scripts.dat");
     std::vector<std::string> strings;
     if (auto text = files.read("english.txt")) strings = assets::parseGameText(*text);
-    const auto controls = input::loadControls(files, input::userControlsFile("", window->settingsFolder()));
+    // The user's settings folder, or (testing) another: options, controls.
+    std::string settingsDir = window->settingsFolder();
+    if (!args.settings.empty()) {
+        std::filesystem::create_directories(args.settings);
+        settingsDir = (std::filesystem::absolute(args.settings) / "").string();
+    }
+    const auto controls = input::loadControls(files, input::userControlsFile("", settingsDir));
     input::Actions ui(controls, "UI");
 
     // The player's options (settings.toml in the settings folder).
-    game::Options options = engstrom::loadOptions(window->settingsFolder());
-    const auto saveOptions = [&] { engstrom::saveOptions(window->settingsFolder(), options); };
-    play::ControlsScreen controlsScreen(files, window->settingsFolder(), window->devices(), strings, options);
+    game::Options options = engstrom::loadOptions(settingsDir);
+    const auto saveOptions = [&] { engstrom::saveOptions(settingsDir, options); };
+    play::ControlsScreen controlsScreen(files, settingsDir, window->devices(), strings, options);
     engstrom::FrontEnd frontEnd(*device, settings, std::move(flow), std::move(strings), args.first, options,
                                 saveOptions);
     frontEnd.setControlsScreen(&controlsScreen);
     // The soundtrack, made once: its playlist carries on from race to race.
     play::MusicPlayer music(settings.gameDir);
     music.setPlaylist(options.soundtracksOff);
+    frontEnd.setMusicPlayer(&music);
 
     // The front end steps at 1/60 s, as the game's frame; drawing follows the screen.
     constexpr float kStep = 1.0f / 60.0f;
@@ -166,7 +188,28 @@ int run(int argc, char** argv) {
     };
     std::unique_ptr<play::TrackSession> race;  // the race being run, if any
     platform::InputState input;
+    // (Testing) the scripted keys, fed in before each frame's events.
+    bool scriptShot = false, scriptQuit = false;
+#if ENGSTROM_DEV_TOOLS
+    engstrom::KeyScript keyScript(args.keys);
+#endif
+    const auto takeScriptShot = [&](float t) {
+        if (!scriptShot) return;
+        scriptShot = false;
+        if (args.shots.empty()) {
+            screenshot(true);
+        } else {
+            shoot(t, true);
+        }
+    };
     while (!frontEnd.quit()) {
+        if (scriptQuit) break;  // (a frame after: a shot just asked for is taken)
+#if ENGSTROM_DEV_TOOLS
+        const engstrom::KeyScript::Due due =
+            keyScript.update(std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(), *window);
+        scriptQuit = due.quit;
+        scriptShot = scriptShot || due.shot;
+#endif
         window->pollEvents(input);
         if (input.quitRequested) break;
         auto now = std::chrono::steady_clock::now();
@@ -190,6 +233,7 @@ int run(int argc, char** argv) {
                 c.intro = args.intro;
                 c.pauseMenu = true;
                 c.music = &music;
+                c.settingsFolder = settingsDir;
                 c.exposure = args.exposure;
                 c.uiSound = [&frontEnd](const std::string& name) { frontEnd.playSound(name); };
                 if (const std::string note = frontEnd.messageText("not_yet"); !note.empty()) c.notYet = note;
@@ -216,6 +260,7 @@ int run(int argc, char** argv) {
             race->draw({core::Mat4::identity(), {}, 0.0f}, seconds, t, true);
             shoot(t);
             screenshot(input.keyScreenshot);
+            takeScriptShot(t);
             continue;
         }
 
@@ -253,6 +298,7 @@ int run(int argc, char** argv) {
             device->endFrame();
             shoot(t);
             screenshot(input.keyScreenshot);
+            takeScriptShot(t);
         }
     }
     return 0;

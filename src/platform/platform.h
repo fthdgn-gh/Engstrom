@@ -123,6 +123,11 @@ public:
     // Device state as of the last pollEvents().
     virtual const Devices& devices() const = 0;
 
+    // Holds `key` down (or lets it go) as if pressed, from the next
+    // pollEvents(): scripted input for tests (engstrom --keys), seen only by
+    // this window; the keyboard's own keys still count.
+    virtual void scriptKey(Key key, bool down) = 0;
+
     // Rumbles gamepad `index` (as in devices().gamepads): low- and
     // high-frequency motors 0..1, for `milliseconds`. Ignored when the pad
     // has no motors.

@@ -282,12 +282,18 @@ public:
 
     void* nativeHandle() const override { return window_; }
 
+    void scriptKey(Key key, bool down) override {
+        if (size_t(key) < scripted_.size()) scripted_[size_t(key)] = down;
+    }
+
 private:
-    std::array<bool, size_t(Key::Count)> tapped_{};  // keys pressed since the state was last read
+    std::array<bool, size_t(Key::Count)> tapped_{};    // keys pressed since the state was last read
+    std::array<bool, size_t(Key::Count)> scripted_{};  // held by scriptKey
 
     void refreshDevices() {
         const bool* keys = SDL_GetKeyboardState(nullptr);
-        for (size_t k = 0; k < size_t(Key::Count); ++k) devices_.keys[k] = keys[kScancodes[k]] || tapped_[k];
+        for (size_t k = 0; k < size_t(Key::Count); ++k)
+            devices_.keys[k] = keys[kScancodes[k]] || tapped_[k] || scripted_[k];
         tapped_ = {};
 
         devices_.gamepads.clear();

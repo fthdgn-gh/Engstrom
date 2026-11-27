@@ -8,6 +8,16 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# Developer tools: the viewer and the check tools, the tests, and the game's
+# testing options (--keys, --settings, --shots...). On by default, off for a
+# Release build: a release is the game alone (docs/port/building.md).
+if(CMAKE_BUILD_TYPE STREQUAL "Release")
+    set(ENGSTROM_DEV_TOOLS_DEFAULT OFF)
+else()
+    set(ENGSTROM_DEV_TOOLS_DEFAULT ON)
+endif()
+option(ENGSTROM_DEV_TOOLS "Build the developer tools and testing options" ${ENGSTROM_DEV_TOOLS_DEFAULT})
+
 set(ENGSTROM_PLATFORM "sdl3" CACHE STRING "Platform backend (sdl3)")
 set(ENGSTROM_GFX "sdl_gpu" CACHE STRING "Graphics backend (sdl_gpu)")
 set(ENGSTROM_AUDIO "sdl3" CACHE STRING "Audio output backend (sdl3)")
@@ -25,5 +35,7 @@ endif()
 
 add_subdirectory(src)
 
-enable_testing()
-add_subdirectory(tests)
+if(ENGSTROM_DEV_TOOLS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()

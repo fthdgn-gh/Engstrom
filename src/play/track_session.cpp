@@ -82,7 +82,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         files.mount("scripts.dat");
         // The player's preset (the CONTROLS page) in the game; the viewer
         // takes its --controls file, or the user's controls.txt.
-        const std::string folder = window_.settingsFolder();
+        const std::string folder = c.settingsFolder.empty() ? window_.settingsFolder() : c.settingsFolder;
         const auto controls = c.options ? loadPlayerControls(files, c.options->controlsPreset, folder, c.controls)
                                         : input::loadControls(files, input::userControlsFile(c.controls, folder));
         actions_ = std::make_unique<input::Actions>(controls, "DRIVER1");

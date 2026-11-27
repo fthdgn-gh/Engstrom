@@ -5,6 +5,11 @@ add_executable(engstrom
     arcade_screens.cpp
     settings_file.cpp
 )
+# The testing options (--keys and the like) only in a developer build.
+if(ENGSTROM_DEV_TOOLS)
+    target_sources(engstrom PRIVATE key_script.cpp)
+    target_compile_definitions(engstrom PRIVATE ENGSTROM_DEV_TOOLS=1)
+endif()
 target_link_libraries(engstrom PRIVATE engstrom_play engstrom_frontend engstrom_scene engstrom_game engstrom_input
                                        engstrom_platform engstrom_gfx engstrom_audio_output)
 target_compile_options(engstrom PRIVATE ${ENGSTROM_WARNINGS})

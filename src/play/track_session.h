@@ -67,9 +67,10 @@ public:
         bool autoGears = true;                                      // the GAME page's AUTO-GEARS
         bool hardAi = false;                                        // its A.I. DIFFICULTY is HARD
         float trackDetail = 0.75f;                                  // the GRAPHICS page's TRACK DETAIL, 0..1
-        bool shadows = true;      // the GRAPHICS page's SHADOWS: the projected shadows too
-        std::string controls;     // the user's controls file (empty: the default place)
-        std::string recordAudio;  // a WAV to save the race's sound in; empty: none
+        bool shadows = true;         // the GRAPHICS page's SHADOWS: the projected shadows too
+        std::string controls;        // the user's controls file (empty: the default place)
+        std::string settingsFolder;  // where the user's settings are (empty: the window's)
+        std::string recordAudio;     // a WAV to save the race's sound in; empty: none
         gfx::DebugView debugView = gfx::DebugView::Shaded;
         ScreenSettings screen;
         // The game's pause menu on PAUSE, and "Quit Replay?" on the replay's

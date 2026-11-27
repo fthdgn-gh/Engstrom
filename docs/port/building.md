@@ -49,6 +49,38 @@ CC=x86_64-w64-mingw32-clang AR=llvm-ar NM=llvm-nm RANLIB=llvm-ranlib FFMPEG_CONF
 
 FFmpeg is LGPL 2.1 or later; this build enables none of its GPL parts.
 
+### Developer tools and a release
+
+`ENGSTROM_DEV_TOOLS` (on by default, off for `-DCMAKE_BUILD_TYPE=Release`)
+builds the viewer, the check tools (`assetcheck`, `inputcheck`,
+`racecheck`, `replaycheck`, `soundcheck`), the tests, and the game's testing
+options. A release build is `engstrom` alone, and it takes only `--game`,
+`--window` and `--no-exposure`:
+
+```sh
+cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
+```
+
+The game's testing options (developer builds only):
+
+- `--first WINDOW`: start at that front-end window (e.g. `opts_bg`);
+- `--shots DIR`: save the screen twice a second;
+- `--autopilot`, `--no-intro`: the AI drives the player's car; races
+  without their track intro;
+- `--settings DIR`: a settings folder in place of the user's (options,
+  controls), so a test never touches the real one;
+- `--keys SCRIPT`: key presses fed through the game's own input, so only
+  the game sees them and it needs no focus: comma-separated steps, a key
+  name (`enter`, `esc`, `up`, `down`, `left`, `right`, `space`, `pgup`,
+  `pgdn`, `ins`, `a`..`z`, ...) taps it, a number waits that many seconds,
+  `shot` saves a screenshot, `quit` closes the game. For example, untick
+  the first soundtrack and audition the second:
+
+  ```sh
+  engstrom --first opts_bg --settings out/test-settings \
+           --keys "6,enter,1.5,up,enter,2,shot,enter,0.6,down,0.3,pgdn,3,shot,esc,1.5,quit"
+  ```
+
 ## Run
 
 The tools take the folder of your Juiced installation (the one that
