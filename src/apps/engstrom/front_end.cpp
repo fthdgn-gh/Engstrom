@@ -86,7 +86,9 @@ void FrontEnd::opened(const std::string& name) {
         // OPTIONS: its menu, and each page. The backdrop opens its window on
         // top (`open`).
         if (kind == "optionsmenu") optionsScreens_.openMenu(w);
-        if (kind == "optionscontrols") {
+        if (kind == "optionssongs") {
+            if (songs_) songs_->open(w);
+        } else if (kind == "optionscontrols") {
             if (controls_) controls_->open(w);
         } else if (kind.rfind("options", 0) == 0 && kind != "optionsmenu") {
             optionsScreens_.openPage(kind, w);
@@ -102,6 +104,9 @@ void FrontEnd::opened(const std::string& name) {
 void FrontEnd::closed(const std::string& name) {
     window(name).closing(navigator_);
     screens_.erase(core::toLower(name));
+    if (const frontend::Flow::Entry* e = flow_.window(name); e && core::toLower(e->get("kind")) == "optionssongs") {
+        if (songs_) songs_->close();
+    }
     if (const frontend::Flow::Entry* e = flow_.window(name)) {
         if (core::toLower(e->get("music")) == "after") audio_.startMusic();
     }
@@ -176,6 +181,7 @@ void FrontEnd::step(frontend::UiCode code, const frontend::UiKeys& held, bool an
     if (name.empty()) return;
     play::FrontEndWindow& w = window(name);
     const frontend::Menu::Step m = w.step(code, seconds);
+    lastMoved_ = m.moved;
     if (m.moved) sounds_.play("SELECT");
     for (int i = 0; i < m.swooshes; ++i) sounds_.play("SWOOSH");
     stepScreen(name, code, anyPressed, anyHeld, seconds);
@@ -240,6 +246,13 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         sounds_.play("CLICK");
         // A series just completed goes back to the series list.
         if (auto route = flow_.route(name, arcade_.news().seriesComplete ? "complete" : "ok")) follow(*route);
+    } else if (kind == "optionssongs") {
+        // SOUNDTRACKS: ticks kept as they change; DONE or BACK back to AUDIO.
+        if (!songs_) return;
+        const auto r = songs_->step(window(name), code, lastMoved_, sounds_, seconds);
+        if (r == play::SoundtrackScreen::Result::None) return;
+        if (saveOptions_) saveOptions_();
+        if (auto route = flow_.route(name, r == play::SoundtrackScreen::Result::Done ? "done" : "back")) follow(*route);
     } else if (kind == "optionscontrols") {
         // The port's controls page: DONE keeps the bindings, BACK leaves them.
         if (!controls_) return;
@@ -252,6 +265,10 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         const play::OptionsScreens::Result r =
             optionsScreens_.stepPage(kind, window(name), code, held_, seconds, sounds_);
         if (r == play::OptionsScreens::Result::None) return;
+        if (r == play::OptionsScreens::Result::Songs) {
+            if (auto route = flow_.route(name, "songs")) follow(*route);
+            return;
+        }
         if (saveOptions_) saveOptions_();
         if (auto route = flow_.route(name, r == play::OptionsScreens::Result::Done ? "done" : "back")) follow(*route);
     } else if (kind == "menu" || kind == "optionsmenu") {

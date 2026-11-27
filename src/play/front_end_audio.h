@@ -34,6 +34,8 @@ public:
     void setMovieVolume(float volume);
     // The AUDIO page's MUSIC (the menu music) and SFX (the UI sounds), 0..1.
     void setVolumes(float music, float sfx);
+    // The menu music's share of MUSIC, 0..1 (SOUNDTRACKS' audition fades it).
+    void setMusicShare(float share);
 
 private:
     void loadBank(const std::string& installDir, const std::string& bank);
@@ -46,6 +48,8 @@ private:
     audio::VoiceId movieVoice_ = 0;
     float movieVolume_ = 1.0f;
     float musicVolume_ = 1.0f, sfxVolume_ = 1.0f;
+    float musicShare_ = 1.0f;
+    void applyMusicVolume();
 };
 
 } // namespace play

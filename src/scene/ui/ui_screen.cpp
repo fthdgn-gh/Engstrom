@@ -493,7 +493,10 @@ void UiScreen::drawMenu(gfx::Device& device, const assets::UiElement& e, State& 
     };
     std::vector<Item> items;
     if (s.hasItems) {
-        for (const std::string& text : s.items) items.push_back({text, {}, {}, false});
+        for (size_t i = 0; i < s.items.size(); ++i) {
+            const std::string tex = i < s.itemTextures.size() ? s.itemTextures[i] : std::string();
+            items.push_back({s.items[i], tex, tex, false});
+        }
     } else {
         for (const assets::UiProperty& p : e.properties) {
             const std::string key = core::toLower(p.key);

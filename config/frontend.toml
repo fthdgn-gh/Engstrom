@@ -124,8 +124,16 @@ kind    = "OptionsControls"
 on.done = "replace opts_menu"
 on.back = "replace opts_menu"
 
+[window.opts_songlist]
+kind    = "OptionsSongs"
+menu    = "SONGMENU"
+follow  = "TICKMENU"
+on.done = "replace opts_audio"
+on.back = "replace opts_audio"
+
 [window.opts_audio]
 kind    = "OptionsAudio"
+on.songs = "replace opts_songlist"  # its SOUNDTRACKS row
 on.done = "replace opts_menu"
 on.back = "replace opts_menu"
 

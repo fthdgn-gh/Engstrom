@@ -154,9 +154,11 @@ OptionsScreens::Result OptionsScreens::stepAudio(FrontEndWindow& w, frontend::Ui
         sounds.play("CLICK");
         return Result::Done;
     }
-    // SOUNDTRACKS: the song list is not ported (the game's answer when its
-    // music is off).
-    if (focus_->focused("PLAYLIST")) sounds.play("NO");
+    // SOUNDTRACKS: its page (play::SoundtrackScreen).
+    if (focus_->focused("PLAYLIST")) {
+        sounds.play("CLICK");
+        return Result::Songs;
+    }
     return Result::None;
 }
 

@@ -132,7 +132,12 @@ void PauseMenu::openPage(const std::string& window, const std::string& kind) {
 
 void PauseMenu::stepPage(frontend::UiCode code) {
     page_->step(code, kFrame);  // (its transitions)
-    if (options_->stepPage(pageKind_, *page_, code, latched_, kFrame, sounds_) == OptionsScreens::Result::None) return;
+    const OptionsScreens::Result r = options_->stepPage(pageKind_, *page_, code, latched_, kFrame, sounds_);
+    if (r == OptionsScreens::Result::None) return;
+    if (r == OptionsScreens::Result::Songs) {  // no song list in a race
+        sounds_.play("NO");
+        return;
+    }
     // Left: the options kept (the port's settings file), the list again.
     page_->closing(navigator_);
     if (optionsHooks_.save) optionsHooks_.save();

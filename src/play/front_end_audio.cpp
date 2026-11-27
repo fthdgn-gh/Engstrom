@@ -64,9 +64,19 @@ void FrontEndAudio::playMovieSound(const video::Audio* sound) {
 void FrontEndAudio::setVolumes(float music, float sfx) {
     musicVolume_ = music;
     sfxVolume_ = sfx;
+    applyMusicVolume();
+}
+
+void FrontEndAudio::setMusicShare(float share) {
+    musicShare_ = share;
+    applyMusicVolume();
+}
+
+void FrontEndAudio::applyMusicVolume() {
     if (!music_) return;
     audio::VoiceParams params;
-    params.volume = music;
+    params.loop = true;  // (the settings are set whole: it keeps looping)
+    params.volume = musicVolume_ * musicShare_;
     mixer_.set(music_, params);
 }
 
@@ -84,7 +94,7 @@ void FrontEndAudio::startMusic() {
     if (it == named_.end()) return;
     audio::VoiceParams p;
     p.loop = true;
-    p.volume = musicVolume_;
+    p.volume = musicVolume_ * musicShare_;
     music_ = mixer_.play(it->second, p);
 }
 

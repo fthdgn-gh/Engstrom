@@ -89,8 +89,8 @@ race to race:
 
 Port: `play::MusicPlayer` (decodes a track on a worker thread; its own
 mixer and output), races through `TrackSession::Config::music`; the
-unticked tracks are `soundtracks-off` in `settings.toml`. Not ported yet:
-the SOUNDTRACKS page, the car select's song, Show Off's crowd volume, the
+unticked tracks are `soundtracks-off` in `settings.toml`; the SOUNDTRACKS
+page is `play::SoundtrackScreen`. Not ported yet: the car select's song, Show Off's crowd volume, the
 speech duck (no speech yet). The game's shuffle seed is open.
 
 ## Engine sound tables (`<car>.rev`, `<car>.vol`)

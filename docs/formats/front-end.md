@@ -272,8 +272,9 @@ menu and from the pause menu ([race-hud.md](race-hud.md#the-pause)),
 AUDIO, GAME, GRAPHICS, STEERING WHEEL and VOICE with the rules above; the
 file is written as a page is left; CONTROLS is the port's own mapping
 page ([port/frontend.md](../port/frontend.md#control-mapping-a-screen-of-our-own)).
-Not yet: SOUNDTRACKS (plays NO; the soundtrack
-is not ported), voice devices (None), the pages' help ticker.
+SOUNDTRACKS is its own page (`play::SoundtrackScreen`: ticks and the
+audition; leaving makes a new playlist). Not yet: voice devices (None),
+the pages' help ticker.
 
 ## Open
 

@@ -16,8 +16,10 @@
 #include "play/front_end_window.h"
 #include "play/movie_player.h"
 #include "play/msg_box.h"
+#include "play/music_player.h"
 #include "play/options_screens.h"
 #include "play/screen_settings.h"
+#include "play/soundtrack_screen.h"
 
 #include <functional>
 #include <map>
@@ -62,6 +64,10 @@ public:
     void optionsChanged() { audio_.setVolumes(options_.music, options_.sfx); }
     // The CONTROLS page (the app makes it: it needs the devices and files).
     void setControlsScreen(play::ControlsScreen* screen) { controls_ = screen; }
+    // The soundtrack (the app's): the SOUNDTRACKS page ticks and auditions it.
+    void setMusicPlayer(play::MusicPlayer* music) {
+        songs_ = music ? std::make_unique<play::SoundtrackScreen>(options_, *music, audio_, strings_) : nullptr;
+    }
 
 private:
     struct Screen {  // the state of the window's kind of screen
@@ -93,6 +99,8 @@ private:
     ArcadeScreens arcade_;
     play::OptionsScreens optionsScreens_;
     play::ControlsScreen* controls_ = nullptr;
+    std::unique_ptr<play::SoundtrackScreen> songs_;
+    bool lastMoved_ = false;  // this step's menus moved
     std::function<void()> saveOptions_;
     frontend::UiKeys held_;  // this step's held directions
     frontend::UiSounds sounds_;

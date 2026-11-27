@@ -36,7 +36,8 @@ public:
     // One step of a page (1/60 s): `code` this step's input, `held` the
     // directions held now (the sliders move while one is). Done or Back:
     // the page is left (back to OPTIONS).
-    enum class Result { None, Done, Back };
+    // Songs: AUDIO's SOUNDTRACKS row (the front end opens its page).
+    enum class Result { None, Done, Back, Songs };
     Result stepPage(const std::string& kind, FrontEndWindow& w, frontend::UiCode code, const frontend::UiKeys& held,
                     float seconds, frontend::UiSounds& sounds);
 

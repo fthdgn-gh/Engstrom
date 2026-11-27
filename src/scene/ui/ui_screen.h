@@ -68,6 +68,11 @@ public:
         state(id).hasItems = true;
         state(id).items = std::move(items);
     }
+    // The code-set items' textures, item by item (a tick menu's yes / no;
+    // "" none), drawn selected or not alike.
+    void setMenuItemTextures(const std::string& id, std::vector<std::string> textures) {
+        state(id).itemTextures = std::move(textures);
+    }
     // Takes a menu's items with that action word (any case) out of the
     // window, as the game's code erases items (the pause menu's online rows).
     void eraseMenuItem(const std::string& id, const std::string& action);
@@ -170,6 +175,7 @@ private:
         std::string text;
         float value = 0.0f;
         std::string texture;
+        std::vector<std::string> itemTextures;  // setMenuItemTextures
         bool hasColour = false, hasTextColour = false, hasNeedleColour = false, hasRect = false;
         float colour[4] = {}, textColour[4] = {}, needleColour[4] = {};
         float alpha = 1.0f;

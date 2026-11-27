@@ -7,6 +7,7 @@ add_library(engstrom_play STATIC
     controls_preset.cpp
     controls_screen.cpp
     music_player.cpp
+    soundtrack_screen.cpp
     exposure.cpp
     front_end_audio.cpp
     front_end_window.cpp
