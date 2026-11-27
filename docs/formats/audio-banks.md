@@ -57,8 +57,13 @@ reads them.
 A single ASF container with WMA audio covering every entry in the bank. Entry
 *k* plays from `start` for `duration` seconds. The game opens it through DirectShow (`AddSourceFilter`, pin `Output`
 or `Raw Audio 0`) and seeks with `IMediaSeeking` in
-`TIME_FORMAT_MEDIA_TIME`. How the port decodes it (FFmpeg, or a one-off
-conversion) is decided when music and speech are ported.
+`TIME_FORMAT_MEDIA_TIME`. Both banks are WMA 2 (`wmav2`): the music
+44,100 Hz stereo at 128 kb/s, 25 entries over 108 minutes, each starting in
+silence; the speech mono at 48 kb/s. The port decodes an entry's stretch
+with FFmpeg (`video::decodeAudio`: seek a second early, then trim by the
+blocks' timestamps; an ASF packet's blocks share one, so blocks follow on
+from the last and a timestamp only moves one forward). `soundcheck
+<juiced> music track01` plays one; `--wav` saves it.
 
 ## Engine sound tables (`<car>.rev`, `<car>.vol`)
 

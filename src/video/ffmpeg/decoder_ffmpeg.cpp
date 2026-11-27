@@ -13,6 +13,8 @@ extern "C" {
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstdlib>
 
 namespace video {
 
@@ -83,37 +85,7 @@ public:
 
     Audio audio() override {
         // A second reading of the file, for its sound only, decoded whole.
-        Audio out;
-        AVFormatContext* format = nullptr;
-        if (avformat_open_input(&format, path_.c_str(), nullptr, nullptr) < 0) return out;
-        AVCodecContext* codec = nullptr;
-        AVPacket* packet = av_packet_alloc();
-        AVFrame* frame = av_frame_alloc();
-        const AVCodec* decoder = nullptr;
-        const int stream = avformat_find_stream_info(format, nullptr) >= 0
-                               ? av_find_best_stream(format, AVMEDIA_TYPE_AUDIO, -1, -1, &decoder, 0)
-                               : -1;
-        if (stream >= 0 && decoder && packet && frame) codec = avcodec_alloc_context3(decoder);
-        if (codec && avcodec_parameters_to_context(codec, format->streams[stream]->codecpar) >= 0 &&
-            avcodec_open2(codec, decoder, nullptr) >= 0) {
-            out.rate = uint32_t(codec->sample_rate);
-            out.channels = std::clamp(codec->ch_layout.nb_channels, 1, 2);
-            const auto drain = [&] {
-                while (avcodec_receive_frame(codec, frame) == 0) appendSamples(*frame, out.channels, out.samples);
-            };
-            while (av_read_frame(format, packet) >= 0) {
-                if (packet->stream_index == stream && avcodec_send_packet(codec, packet) >= 0) drain();
-                av_packet_unref(packet);
-            }
-            avcodec_send_packet(codec, nullptr);
-            drain();
-        }
-        av_frame_free(&frame);
-        av_packet_free(&packet);
-        avcodec_free_context(&codec);
-        avformat_close_input(&format);
-        if (out.samples.empty()) return {};
-        return out;
+        return decodeAudio(path_, 0.0, 1e12);
     }
 
     uint32_t width() const override { return uint32_t(codec_->width); }
@@ -192,6 +164,80 @@ private:
 };
 
 } // namespace
+
+Audio decodeAudio(const std::string& path, double start, double seconds) {
+    av_log_set_level(AV_LOG_ERROR);  // not ASF's notes on its timestamps
+    Audio out;
+    AVFormatContext* format = nullptr;
+    if (avformat_open_input(&format, path.c_str(), nullptr, nullptr) < 0) return out;
+    AVCodecContext* codec = nullptr;
+    AVPacket* packet = av_packet_alloc();
+    AVFrame* frame = av_frame_alloc();
+    const AVCodec* decoder = nullptr;
+    const int stream = avformat_find_stream_info(format, nullptr) >= 0
+                           ? av_find_best_stream(format, AVMEDIA_TYPE_AUDIO, -1, -1, &decoder, 0)
+                           : -1;
+    if (stream >= 0 && decoder && packet && frame) codec = avcodec_alloc_context3(decoder);
+    if (codec && avcodec_parameters_to_context(codec, format->streams[stream]->codecpar) >= 0 &&
+        avcodec_open2(codec, decoder, nullptr) >= 0) {
+        out.rate = uint32_t(codec->sample_rate);
+        out.channels = std::clamp(codec->ch_layout.nb_channels, 1, 2);
+        const AVRational base = format->streams[stream]->time_base;
+        // Seek a second before the start (ASF seeks land a little late);
+        // the blocks are then trimmed to the stretch by their timestamps,
+        // sample by sample.
+        if (start > 0.0) {
+            const auto at = int64_t(std::max(0.0, start - 1.0) / av_q2d(base));
+            av_seek_frame(format, stream, at, AVSEEK_FLAG_BACKWARD);
+        }
+        const auto first = int64_t(std::llround(start * out.rate));
+        const auto end = seconds >= 1e11 ? INT64_MAX : first + int64_t(std::llround(seconds * out.rate));
+        std::vector<int16_t> block;
+        bool done = false;
+        // Blocks follow on from the last. A timestamp places one only where
+        // it disagrees by more than 0.1 s (an ASF packet's blocks share its
+        // timestamp); after a seek nothing is placed until one has one.
+        int64_t cursor = 0;
+        bool placed = start <= 0.0;
+        const auto drain = [&] {
+            while (!done && avcodec_receive_frame(codec, frame) == 0) {
+                const int64_t pts = frame->best_effort_timestamp;
+                if (pts == AV_NOPTS_VALUE && !placed) continue;
+                int64_t at = cursor;
+                if (pts != AV_NOPTS_VALUE) {
+                    const auto stamped = int64_t(std::llround(double(pts) * av_q2d(base) * out.rate));
+                    if (!placed || stamped - cursor > int64_t(out.rate) / 10) at = stamped;  // forward only
+                }
+                placed = true;
+                block.clear();
+                appendSamples(*frame, out.channels, block);
+                const int64_t count = int64_t(block.size()) / out.channels;
+                const int64_t from = std::clamp<int64_t>(first - at, 0, count);
+                const int64_t to = std::clamp<int64_t>(end - at, 0, count);
+                if (to > from) {
+                    out.samples.insert(out.samples.end(), block.begin() + from * out.channels,
+                                       block.begin() + to * out.channels);
+                }
+                cursor = at + count;
+                if (cursor >= end) done = true;
+            }
+        };
+        while (!done && av_read_frame(format, packet) >= 0) {
+            if (packet->stream_index == stream && avcodec_send_packet(codec, packet) >= 0) drain();
+            av_packet_unref(packet);
+        }
+        if (!done) {
+            avcodec_send_packet(codec, nullptr);
+            drain();
+        }
+    }
+    av_frame_free(&frame);
+    av_packet_free(&packet);
+    avcodec_free_context(&codec);
+    avformat_close_input(&format);
+    if (out.samples.empty()) return {};
+    return out;
+}
 
 std::unique_ptr<Decoder> open(const std::string& path) {
     auto d = std::make_unique<FfmpegDecoder>();

@@ -6,6 +6,7 @@
 #   Bink 1 (the game's movies) .bik
 #   WebM / Matroska: VP8, VP9 video; Opus, Vorbis audio (for mods)
 #   Ogg: Theora video; Vorbis, Opus audio (for mods)
+#   ASF: WMA 2 audio (the game's music and speech banks, <bank>.dsb)
 #
 # Usage (a POSIX shell with make and nasm: MSYS2 on Windows):
 #   tools/build_ffmpeg.sh [install-dir]          default: build/ffmpeg
@@ -43,8 +44,8 @@ cd "$BUILD"
     --disable-everything \
     --disable-avdevice --disable-avfilter \
     --enable-avcodec --enable-avformat --enable-avutil --enable-swscale --enable-swresample \
-    --enable-decoder=bink,binkaudio_rdft,binkaudio_dct,vp8,vp9,theora,vorbis,opus \
-    --enable-demuxer=bink,matroska,ogg \
+    --enable-decoder=bink,binkaudio_rdft,binkaudio_dct,vp8,vp9,theora,vorbis,opus,wmav2 \
+    --enable-demuxer=bink,matroska,ogg,asf \
     --enable-parser=vp8,vp9,vorbis,opus \
     --enable-protocol=file \
     --cc="${CC:-cc}" --ar="${AR:-ar}" --nm="${NM:-nm}" --ranlib="${RANLIB:-ranlib}" \

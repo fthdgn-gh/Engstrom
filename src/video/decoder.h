@@ -42,6 +42,14 @@ public:
     virtual Audio audio() = 0;
 };
 
+// A stretch of a file's sound: its first sound track from `start` seconds
+// for `seconds` (to its end if longer than what is left), as stereo when it
+// has more than two channels. The game's streamed sound banks (the music
+// and the speech, <bank>.dsb: ASF with WMA 2) hold all their entries in one
+// file, each a stretch of it (docs/formats/audio-banks.md). Empty when it
+// cannot be read or the build has no FFmpeg.
+Audio decodeAudio(const std::string& path, double start, double seconds);
+
 // Opens a movie file; null when it cannot be read, is of a kind the build
 // does not decode, or the build has no movie support.
 std::unique_ptr<Decoder> open(const std::string& path);
