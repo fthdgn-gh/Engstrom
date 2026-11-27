@@ -276,8 +276,8 @@ other movie lists (`videos`, `vid_extras`) or the replay loader.
 
 The port: `engstrom::ExtrasScreens`, the codes in `config/cheats.toml`; the
 high scores from its own copy of the records file, else the game's; PINT's
-unlock is saved with the arcade progress ([saves.md](saves.md)). Not yet:
-the PLAYER column's "...".
+unlock is saved with the arcade progress ([saves.md](saves.md));
+`UiScreen::setMenuFit` cuts the PLAYER column's names.
 
 ## The main menu (`menu`)
 

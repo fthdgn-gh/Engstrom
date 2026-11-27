@@ -154,6 +154,9 @@ public:
     // elements whose id contains "FRAME_" (docs/formats/front-end.md, "Each
     // frame").
     void setFramesOnly(bool on) { framesOnly_ = on; }
+    // A menu whose rows the code fits to its box (the high scores' names):
+    // a row too wide loses its last character and gains "..." until it fits.
+    void setMenuFit(const std::string& id, bool on) { state(id).fitRows = on; }
     // A text the window's code makes Multiline: lines at line feeds, wrapped
     // at the rectangle's width, from its top (no window file says so).
     void setMultiline(const std::string& id, bool on) { state(id).multiline = on; }
@@ -175,6 +178,7 @@ private:
         int highlight = -1;  // 1 highlighted, 0 not, -1 as the file says
         bool hasText = false;
         bool multiline = false;        // set by the window's code: line feeds break lines, long lines wrap
+        bool fitRows = false;          // a menu's rows cut to its box ("...")
         mutable float textScroll = 0;  // an Autoscroll text's offset, pixels (it rises 30 a second)
         gfx::TextureId movie = 0;      // a Movie element's current picture
         std::string text;

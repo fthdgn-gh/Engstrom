@@ -628,8 +628,20 @@ void UiScreen::drawMenu(gfx::Device& device, const assets::UiElement& e, State& 
         const bool selectedRow = i == sel;
         const Font* f = selectedRow ? high : font;
         const float fs = selectedRow ? highScale : fontScale;
-        const std::vector<uint32_t> cps = codePoints(it.caption);
-        const float capWidth = f && !it.caption.empty() ? measure(*f, fs, cps) : 0.0f;
+        std::vector<uint32_t> cps = codePoints(it.caption);
+        if (state(e.id).fitRows && f && measure(*f, fs, cps) > bw) {
+            // Cut to the box: the last character off and "..." on until it fits.
+            const std::vector<uint32_t> dots = {'.', '.', '.'};
+            std::vector<uint32_t> cut = cps;
+            std::vector<uint32_t> tried;
+            do {
+                if (!cut.empty()) cut.pop_back();
+                tried = cut;
+                tried.insert(tried.end(), dots.begin(), dots.end());
+            } while (!cut.empty() && measure(*f, fs, tried) > bw);
+            cps = tried;
+        }
+        const float capWidth = f && !cps.empty() ? measure(*f, fs, cps) : 0.0f;
         float x = alignMode == 1   ? bx + 10.0f
                   : alignMode == 2 ? bx + bw - 10.0f - capWidth - float(count * textXOffset)
                                    : cx - capWidth * 0.5f;

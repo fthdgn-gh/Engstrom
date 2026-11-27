@@ -113,6 +113,7 @@ void ExtrasScreens::showDistrict(play::FrontEndWindow& w) {
             items.push_back(item);
         }
         w.screen().setMenuItems(ids[c], columns[c]);
+        if (c == 1) w.screen().setMenuFit(ids[c], true);  // the holders' names cut to the column
         if (m) {
             m->setItems(items);
             m->select(std::max(keep, 0));  // the row kept as the district changes
