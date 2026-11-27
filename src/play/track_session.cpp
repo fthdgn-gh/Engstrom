@@ -187,6 +187,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
 TrackSession::~TrackSession() {
     effects_.reset();  // it refers to the track and the cars
     if (environment_) device_.destroyTexture(environment_);
+    if (blackQuad_) device_.destroyMesh(blackQuad_);
 }
 
 void TrackSession::renderCarEnvironment(unsigned faces) {
@@ -532,10 +533,19 @@ void TrackSession::cameras(float seconds, bool openingEnded) {
         t.lineDistance = session.car(target).progress.lineDistance();
         t.line = &session.line();
         t.walls = collision_.get();
+        // The slipstream pair: the car it is in the slipstream of, and one in
+        // its own (the game keeps the last such).
+        int ahead = session.car(target).slipstreamOf, behind = -1;
         for (int i = 0; i < session.carCount(); ++i) {
             const core::Mat4 p = session.car(i).vehicle->placement();
             t.others.push_back({p.m[3], p.m[7], p.m[11]});
-            if (i != target && session.car(i).slipstreamOf == target) t.chased = true;
+            if (i != target && session.car(i).slipstreamOf == target) {
+                t.chased = true;
+                behind = i;
+            }
+        }
+        for (int i : {ahead, behind}) {
+            if (i >= 0 && i != target && i < session.carCount()) t.partners.push_back(t.others[size_t(i)]);
         }
         t.chaseLens = chase_.lensScale();
         tv_.update(t, seconds);
@@ -657,6 +667,8 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
         drawing = device_.beginFrame(toWindow);
         if (drawing) motionBlur_->present(gain);
     }
+    // The road shot with a car right over the camera: black (cameras.md, "TV shots").
+    if (drawing && tvShot && tv_.black()) drawBlack();
     if (sound_) sound_->update(eye, view, weather_.get(), sheltered);
     if (!drawing) return;
     // The HUD shows from the sweep on (the game hides it in the intro, but
@@ -673,6 +685,30 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     }
     if (pause_) pause_->draw(device_, width, height, elapsed, seconds);
     device_.endFrame();
+}
+
+void TrackSession::drawBlack() {
+    if (!blackQuad_) {
+        const auto corner = [](float x, float y) {
+            gfx::Vertex v{};
+            v.position[0] = x;
+            v.position[1] = y;
+            v.normal[2] = 1;
+            v.colour[3] = 255;  // black, opaque
+            return v;
+        };
+        blackQuad_ =
+            device_.createMesh({corner(-1, 1), corner(1, 1), corner(-1, -1), corner(1, -1)}, {0, 1, 2, 2, 1, 3});
+    }
+    gfx::DrawCall call;
+    call.mesh = blackQuad_;
+    call.indexCount = 6;
+    call.shading = gfx::Shading::Prelit;
+    call.blend = gfx::BlendMode::Opaque;
+    call.overlay = true;
+    call.fog = false;
+    call.doubleSided = true;
+    device_.draw(call);
 }
 
 } // namespace play

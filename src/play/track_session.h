@@ -153,6 +153,8 @@ private:
     // the reflection.
     void takeOptions();
     void applyOptions();
+    void drawBlack();  // the whole view black (the TV road shot's)
+    gfx::MeshId blackQuad_ = 0;
     void applySceneOptions();
     bool exposureOn() const;
 

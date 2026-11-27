@@ -216,8 +216,13 @@ the near chase and stops the director.
   0.3 rad up, FOV scale 1.2; a car passing close kicks a rumble, and the
   screen goes black while one is over it.
 
-The port: `game::TvCamera`. Not ported: the cut transition (hard cuts), the
-slipstream partners in the framing, mode 13's black screen, the sound dips;
+The shots look at the followed car averaged with its slipstream pair (the
+car it is in the slipstream of, and the one in its own), a change eased in
+over 2 s as `(1 − cos πt)/2`; in mode 13 the view goes black while a car is
+within 0.3 of the near radius of the camera (the HUD draws an opaque quad;
+the port blacks the whole view, the quad's rect being open).
+The port: `game::TvCamera`. Not ported: the cut transition (hard cuts),
+the sound dips;
 the car's size for the "too close" tests is a GUESS (250 cm).
 
 ## Open

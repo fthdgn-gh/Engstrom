@@ -33,9 +33,12 @@ public:
         float lineDistance = 0;                   // where it is along `line`, cm
         const RouteLine* line = nullptr;          // the racing line (FAST)
         const physics::CollisionMesh* walls = nullptr;
-        std::vector<core::Vec3> others;  // the other cars' points
-        bool chased = false;             // a car is in the followed car's slipstream (mode 5 looks back)
-        float chaseLens = 1.0f;          // the chase camera's zoom (mode 5 takes it)
+        std::vector<core::Vec3> others;  // every car's point, in the race's order
+        // The cars in a slipstream pair with it (the one it is in the
+        // slipstream of, the one in its slipstream): the shots frame them too.
+        std::vector<core::Vec3> partners;
+        bool chased = false;     // a car is in the followed car's slipstream (mode 5 looks back)
+        float chaseLens = 1.0f;  // the chase camera's zoom (mode 5 takes it)
     };
 
     // The player finished: the director starts (near chase for 5 s).
@@ -61,6 +64,9 @@ public:
     core::Vec3 position() const { return eye_; }
     core::Mat4 viewMatrix() const;
     float lensScale() const { return lens_; }
+    // The road shot (13) with a car right over the camera: the view is
+    // black (the HUD's black quad).
+    bool black() const { return black_; }
 
 private:
     struct Random {  // the MSVC runtime's rand(), with srand
@@ -73,6 +79,14 @@ private:
     };
 
     void pick(const Inputs& in);
+    // Where the shots look: the car, or the middle of its slipstream pair,
+    // a change eased in over 2 s.
+    void updateLook(const Inputs& in, float dt);
+    core::Vec3 lookPoint(const Inputs& in) const;
+    core::Vec3 lookFrom_, lookTo_, lookShown_;
+    size_t lookCount_ = 0;
+    float lookEase_ = 0;  // 1 -> 0
+    bool black_ = false;
     void placeTrackside(const Inputs& in);  // mode 11
     void placeTracking(const Inputs& in);   // mode 12
     void placeRoad(const Inputs& in);       // mode 13

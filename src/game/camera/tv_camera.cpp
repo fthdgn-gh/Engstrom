@@ -59,6 +59,8 @@ void TvCamera::update(const Inputs& in, float seconds) {
     random_.seed = counter_ + uint32_t(std::lround(shotTime_ * 10000.0f));
     random_.next();
     shotTime_ += dt;
+    black_ = false;
+    updateLook(in, dt);
     // (The game starts a 0.5 s cut transition here and picks the next shot
     // a frame later; the port cuts at once.)
     if (shotTime_ > shotLength_) pick(in);
@@ -79,6 +81,28 @@ void TvCamera::update(const Inputs& in, float seconds) {
         default:
             break;
     }
+}
+
+void TvCamera::updateLook(const Inputs& in, float dt) {
+    // The car's point averaged with its slipstream partners'. A change of
+    // the pair, or a jump of over 1 m, eases from what was shown to the new
+    // middle over (1 - cos pi t) / 2, t falling 0.5 a second.
+    core::Vec3 sum = carPoint(in);
+    for (const core::Vec3& p : in.partners) sum = sum + p;
+    const core::Vec3 offset = sum * (1.0f / float(in.partners.size() + 1)) - carPoint(in);
+    if (in.partners.size() != lookCount_ || length(offset - lookTo_) > 100.0f) {
+        lookFrom_ = lookShown_;
+        lookEase_ = 1.0f;
+        lookCount_ = in.partners.size();
+    }
+    lookTo_ = offset;
+    lookEase_ = std::max(0.0f, lookEase_ - 0.5f * dt);
+    const float w = (1.0f - std::cos(3.14159265f * lookEase_)) * 0.5f;
+    lookShown_ = lookTo_ + (lookFrom_ - lookTo_) * w;
+}
+
+core::Vec3 TvCamera::lookPoint(const Inputs& in) const {
+    return carPoint(in) + lookShown_;
 }
 
 void TvCamera::pick(const Inputs& in) {
@@ -204,7 +228,7 @@ void TvCamera::placeTrackside(const Inputs& in) {
         s -= 0.1f;
     }
     lens_ = std::clamp(random_.unit(), 0.1f, 0.8f);
-    snapLook(p + core::Vec3{0, 50, 0});
+    snapLook(lookPoint(in) + core::Vec3{0, 50, 0});
 }
 
 void TvCamera::trackside(const Inputs& in, float dt) {
@@ -220,7 +244,7 @@ void TvCamera::trackside(const Inputs& in, float dt) {
     const float u = e4_ + f0_ * (std::sin(ec_) + 1.0f) * 0.5f;
     eye_.y = e8_ + 250.0f * u;
     ec_ = std::min(ec_ + dt, kPi * 0.5f);
-    smoothLook(car + core::Vec3{0, 50, 0}, dt);
+    smoothLook(lookPoint(in) + core::Vec3{0, 50, 0}, dt);
 }
 
 void TvCamera::placeTracking(const Inputs& in) {
@@ -266,9 +290,9 @@ void TvCamera::tracking(const Inputs& in, float dt) {
     const float r = lift(in, dt);
     eye_ = eye_ + core::Vec3{r, r, r};  // (the game adds it to all three axes)
     if (!blend_) {
-        snapLook(c + core::Vec3{0, 50, 0});
+        snapLook(lookPoint(in) + core::Vec3{0, 50, 0});
     } else {
-        smoothLook(c + core::Vec3{0, 50, 0}, dt);
+        smoothLook(lookPoint(in) + core::Vec3{0, 50, 0}, dt);
     }
     blend_ = true;
     lens_ = 0.7f;
@@ -303,7 +327,8 @@ void TvCamera::road(const Inputs& in, float dt) {
             f0_ = std::clamp(a, 0.0f, 1.0f);
             ec_ = 1.0f;
         }
-        break;  // the first car near
+        if (d <= 0.3f * kCarRadius) black_ = true;  // right over the camera
+        break;                                      // the first car near
     }
     roll_ = std::sin(e8_) * f0_ * ec_ * 0.05f;
     pitch_ = 0.3f + 0.25f * std::sin(0.7f * e8_) * f0_ * ec_ * 0.05f;
