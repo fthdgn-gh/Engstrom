@@ -46,6 +46,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       sounds_([this](const std::string& name) { audio_.play(name); }) {
     audio_.setVolumes(options_.music, options_.sfx);
     movies_.setSoundOut([this](const video::Audio* sound) { audio_.playMovieSound(sound); });
+    movies_.setAudioTrack(assets::language().movieTrack);
     navigator_.onOpen = [this](const std::string& name) { opened(name); };
     navigator_.onClose = [this](const std::string& name) { closed(name); };
     navigator_.request(frontend::Navigator::Move::SwitchTo, first);
@@ -81,14 +82,24 @@ void FrontEnd::opened(const std::string& name) {
         if (!e->get("overlay").empty()) navigator_.request(frontend::Navigator::Move::Overlay, e->get("overlay"));
         // The arcade lists fill themselves from the races and the progress.
         const std::string kind = core::toLower(e->get("kind"));
-        if (kind == "arcadeseries") arcade_.openSeries(w);
+        if (kind == "arcadeseries") {
+            arcade_.openSeries(w);
+            arcadeTutorialAsked_ = false;  // the question comes again on this visit
+        }
         if (kind == "arcaderaces") arcade_.openRaces(w);
         if (kind == "arcadeloading") arcade_.openLoading(w, afterRace_);
         // Custom race's screens.
         if (kind == "customgroups") custom_.openGroups(w);
         if (kind == "customcar") custom_.openCar(w);
         if (kind == "customtype") custom_.openType(w);
-        if (kind == "customsetup") custom_.openSetup(w);
+        if (kind == "customsetup") {
+            custom_.openSetup(w);
+            if (custom_.askTutorial()) {
+                tutorialReturn_ = name;
+                showMessage("showoff_tutorial");
+            }
+        }
+        if (kind == "tutorial") openTutorial(w);
         if (kind == "customloading") custom_.openLoading(w);
         if (kind == "arcaderesults") arcade_.openResults(w);
         // OPTIONS: its menu, and each page. The backdrop opens its window on
@@ -114,6 +125,11 @@ void FrontEnd::closed(const std::string& name) {
     screens_.erase(core::toLower(name));
     if (const frontend::Flow::Entry* e = flow_.window(name); e && core::toLower(e->get("kind")) == "optionssongs") {
         if (songs_) songs_->close();
+    }
+    // The tutorial videos stop with their window (the windows they go back
+    // to have no movie of their own to take over).
+    if (const frontend::Flow::Entry* e = flow_.window(name); e && core::toLower(e->get("kind")) == "tutorial") {
+        movies_.stop();
     }
     if (const frontend::Flow::Entry* e = flow_.window(name)) {
         if (core::toLower(e->get("music")) == "after") audio_.startMusic();
@@ -156,6 +172,16 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
     messageBox_.reset();
     messageName_.clear();
     const char* word = answer == play::MsgBox::Answer::Yes ? "yes" : answer == play::MsgBox::Answer::No ? "no" : "ok";
+    // VIEW SHOWOFF TUTORIAL?: the videos, or on (the arcade's race loads;
+    // the custom race's setup stays).
+    if (name == "showoff_tutorial") {
+        if (answer == play::MsgBox::Answer::Yes) {
+            navigator_.request(frontend::Navigator::Move::SwitchTo, "vid_tutorial");
+        } else if (tutorialReturn_ != navigator_.top() && !tutorialReturn_.empty()) {
+            navigator_.request(frontend::Navigator::Move::SwitchTo, tutorialReturn_);
+        }
+        return;
+    }
     // AUTO-MOD CAR?: the car screen takes the answer.
     if (name == "custom_automod" && !navigator_.top().empty()) {
         followCustom(navigator_.top(),
@@ -170,6 +196,7 @@ void FrontEnd::changeLanguage(const std::string& page) {
     core::GameFiles files(settings_.gameDir);
     files.mount("scripts.dat");
     strings_ = assets::readGameText(files);  // in place: the screens hold it
+    movies_.setAudioTrack(assets::language().movieTrack);
     if (controls_) controls_->readText(strings_);
     // The windows read their captions as they are built: the closed ones
     // dropped, the open ones built again when they next open.
@@ -182,6 +209,42 @@ void FrontEnd::changeLanguage(const std::string& page) {
         }
     }
     if (auto route = flow_.route(page, "language")) follow(*route);
+}
+
+void FrontEnd::openTutorial(play::FrontEndWindow& w) {
+    // SHOWOFF TUTORIAL VIDEOS (docs/formats/movies.md, "The Show Off
+    // tutorials"): it opens on WHAT IS SHOWOFF?, playing it, looped, at the
+    // SFX volume.
+    if (frontend::Menu* menu = w.menus().find("MENU")) menu->select(0);
+    // COVER is never drawn: the game shows it and hides it again at once.
+    w.screen().setVisible("COVER", false);
+    playTutorial(w, "what");
+}
+
+void FrontEnd::playTutorial(play::FrontEndWindow& w, const std::string& item) {
+    std::string movie = item == "boot" ? "bootleg" : item == "what" ? "whatis" : item;
+    // Spanish has its own WHAT IS SHOWOFF? (when the install has it).
+    if (item == "what" && assets::language().id == "spanish") {
+        if (core::GameFiles(settings_.gameDir).findLayered("movies/whatis_spanish.bik")) movie = "whatis_spanish";
+    }
+    movies_.stop();  // from its start, the same one too
+    w.setMovie("MOVIE", movie, true);
+    audio_.setMovieVolume(options_.sfx);
+}
+
+void FrontEnd::stepTutorial(play::FrontEndWindow& w, frontend::UiCode code) {
+    if (code != frontend::UiCode::Select && code != frontend::UiCode::Back) return;
+    const frontend::Menu* menu = w.menus().find("MENU");
+    const frontend::MenuItem* item = menu ? menu->selectedItem() : nullptr;
+    const std::string action = item ? core::toLower(item->action) : std::string();
+    sounds_.play("CLICK");
+    if (code == frontend::UiCode::Select && !action.empty() && action != "done") {
+        playTutorial(w, action);
+        return;
+    }
+    // DONE or BACK: back where it was asked (the arcade's race then loads;
+    // the movie stops as the window closes).
+    if (!tutorialReturn_.empty()) navigator_.request(frontend::Navigator::Move::SwitchTo, tutorialReturn_);
 }
 
 void FrontEnd::followCustom(const std::string& name, CustomScreens::Choice c) {
@@ -293,6 +356,16 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         if (c == ArcadeScreens::Choice::Locked) sounds_.play("NO");
         if (c != ArcadeScreens::Choice::Back && c != ArcadeScreens::Choice::Enter) return;
         sounds_.play("CLICK");
+        // A Show Off race: VIEW SHOWOFF TUTORIAL? once per visit of the
+        // series list; either way the race then loads.
+        const assets::ArcadeRace* race = arcade_.chosenRace();
+        if (kind == "arcaderaces" && c == ArcadeScreens::Choice::Enter && race &&
+            core::toLower(race->type) == "showoff" && !arcadeTutorialAsked_) {
+            arcadeTutorialAsked_ = true;
+            if (auto route = flow_.route(name, "select")) tutorialReturn_ = route->target;
+            showMessage("showoff_tutorial");
+            return;
+        }
         if (auto route = flow_.route(name, c == ArcadeScreens::Choice::Back ? "back" : "select")) follow(*route);
     } else if (kind == "customgroups" || kind == "customcar" || kind == "customtype" || kind == "customsetup") {
         play::FrontEndWindow& w = window(name);
@@ -301,6 +374,8 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                                         : kind == "customtype" ? custom_.stepType(w, code, sounds_)
                                                                : custom_.stepSetup(w, code, sounds_);
         followCustom(name, c);
+    } else if (kind == "tutorial") {
+        stepTutorial(window(name), code);
     } else if (kind == "arcadeloading" || kind == "customloading") {
         // On the way back from a race: the game shows it for three frames,
         // then loads the front end (the port has nothing to load) and goes on

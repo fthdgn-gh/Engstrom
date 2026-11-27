@@ -96,6 +96,10 @@ private:
     // The options' language taken up: the text read again, the windows built
     // again (their captions); then the page's "language" route.
     void changeLanguage(const std::string& page);
+    // The Show Off tutorial videos (`vid_tutorial`).
+    void openTutorial(play::FrontEndWindow& w);
+    void playTutorial(play::FrontEndWindow& w, const std::string& item);
+    void stepTutorial(play::FrontEndWindow& w, frontend::UiCode code);
     // A custom race screen's choice: its sound, its message, its route.
     void followCustom(const std::string& name, CustomScreens::Choice c);
 
@@ -115,6 +119,8 @@ private:
     ArcadeScreens arcade_;
     CustomScreens custom_;
     bool customRace_ = false;                       // the race wanted (or run) is a custom race's
+    bool arcadeTutorialAsked_ = false;              // VIEW SHOWOFF TUTORIAL? asked on this visit of the series list
+    std::string tutorialReturn_;                    // where the tutorial videos go back to
     std::optional<assets::ArcadeSave> arcadeSave_;  // the original game's profile's
     play::OptionsScreens optionsScreens_;
     play::ControlsScreen* controls_ = nullptr;

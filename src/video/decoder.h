@@ -39,7 +39,10 @@ public:
     virtual bool frameAt(double t, Frame& out) = 0;
     // The movie's sound, all of it: its first sound track, as stereo when
     // it has more than two channels. Empty when it has none.
-    virtual Audio audio() = 0;
+    // The movie's sound, decoded whole: with several tracks the one whose
+    // id is `track` (Bink keeps one per language: docs/formats/movies.md;
+    // none when it has no such track), a single track whatever `track`.
+    virtual Audio audio(int track = 0) = 0;
 };
 
 // A stretch of a file's sound: its first sound track from `start` seconds
@@ -48,7 +51,7 @@ public:
 // and the speech, <bank>.dsb: ASF with WMA 2) hold all their entries in one
 // file, each a stretch of it (docs/formats/audio-banks.md). Empty when it
 // cannot be read or the build has no FFmpeg.
-Audio decodeAudio(const std::string& path, double start, double seconds);
+Audio decodeAudio(const std::string& path, double start, double seconds, int track = -1);
 
 // Opens a movie file; null when it cannot be read, is of a kind the build
 // does not decode, or the build has no movie support.

@@ -58,6 +58,9 @@ public:
     void openType(play::FrontEndWindow& w);
     Choice stepType(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
     void openSetup(play::FrontEndWindow& w);
+    // VIEW SHOWOFF TUTORIAL?: asked as a Show Off's setup opens, once for
+    // each time SHOWOFF is chosen; true when it is to be asked now.
+    bool askTutorial();
     Choice stepSetup(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
     // The car screen's turntable and the setup's map, each frame drawn.
     void stepViews(play::FrontEndWindow& w, float seconds);
@@ -112,6 +115,7 @@ private:
     core::GameFiles uiFiles_;  // ui.dat (the logos)
     std::unique_ptr<assets::ArcadeRace> race_;
     int generalTip_ = -1;
+    bool tutorialAsked_ = false;
     size_t carSlot_ = 0;  // the car shown, in its group (kept when the group changes; 0 past its end)
     uint32_t seed_ = 1;   // the player's car's draws (its dress and parts), new with each mod
 };

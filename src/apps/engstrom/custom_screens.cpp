@@ -317,6 +317,7 @@ CustomScreens::Choice CustomScreens::stepType(play::FrontEndWindow& w, frontend:
                     : a == "cruise" ? CustomType::ShowOff
                     : a == "solo"   ? CustomType::Solo
                                     : CustomType::Race;
+    if (choices_.type == CustomType::ShowOff) tutorialAsked_ = false;  // asked again for each pick
     return Choice::Enter;
 }
 
@@ -328,6 +329,12 @@ const std::vector<std::string>& CustomScreens::districtRoutes(int district) {
     std::vector<std::string> worlds;
     if (size_t(district) < districts_.size()) worlds = game::trackRoutes(installDir_, districts_[size_t(district)]);
     return routes_[district] = worlds;
+}
+
+bool CustomScreens::askTutorial() {
+    if (choices_.type != CustomType::ShowOff || tutorialAsked_) return false;
+    tutorialAsked_ = true;
+    return true;
 }
 
 void CustomScreens::openSetup(play::FrontEndWindow& w) {

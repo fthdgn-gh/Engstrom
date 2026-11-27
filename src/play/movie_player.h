@@ -39,6 +39,8 @@ public:
     // without sound give nothing.
     using SoundOut = std::function<void(const video::Audio* sound)>;
     void setSoundOut(SoundOut out) { soundOut_ = std::move(out); }
+    // The sound track movies play from (the language's: assets::Language).
+    void setAudioTrack(int track) { track_ = track; }
 
 private:
     gfx::Device& device_;
@@ -51,6 +53,7 @@ private:
     double time_ = 0;
     bool looped_ = false;
     SoundOut soundOut_;
+    int track_ = 0;
     video::Audio sound_;  // the movie's sound (empty: none)
 };
 

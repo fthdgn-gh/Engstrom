@@ -34,12 +34,37 @@ can put a movie of the same name in another format in its `movies` folder:
 `.webm` (VP8, VP9), `.ogv` (Theora) and `.mkv` are tried before `.bik`.
 **Sound**: the boot movies carry a stereo Bink audio track (`THQ` and
 `juicegames` 48 kHz, `JuicedCGI_PC` 44.1 kHz, the intro's music); the
-menus' backgrounds (`hub_01` and the other `*_01`) have none; the tutorial
-movies (`180`, `donut`, `whatis`...) five mono tracks (what each is for:
-open). The port decodes a movie's first track whole as it starts and plays
-it from the movie's start through the front end's sound
-(`video::Decoder::audio`, `play::FrontEndAudio::playMovieSound`); a movie
-that stops or gives way to another stops its sound. The window's code
-sets its movie's volume (the Bink volume, trunc(v × 32768) each frame):
-THQ 0.3, Juice Games 0.7, the intro 1.0; no volume option (MUSIC, SFX)
-enters it (`movie_volume` in config/frontend.toml).
+menus' backgrounds (`hub_01` and the other `*_01`) have none; the Show Off
+tutorials (`whatis`, `180`, `bootleg`...) five mono tracks, one per
+language: Bink picks the track whose **id** is the language's number (0
+English, 1 French, 2 German, 3 Italian, 4 Spanish; the files store them in
+the order 0 1 3 4 2); a file with a single track plays it in every
+language; a language without a track (Czech, Polish, Russian) plays none.
+The port decodes the language's track whole as a movie starts and plays it
+from the movie's start through the front end's sound
+(`video::Decoder::audio`, `assets::Language::movieTrack`,
+`play::FrontEndAudio::playMovieSound`); a movie that stops or gives way to
+another stops its sound. The window's code sets its movie's volume (the
+Bink volume, trunc(v × 32768) each frame): THQ 0.3, Juice Games 0.7, the
+intro 1.0, with no volume option in it (`movie_volume` in
+config/frontend.toml); the tutorials play at the SFX option.
+
+### The Show Off tutorials
+
+`vid_tutorial` (SHOWOFF TUTORIAL VIDEOS): a bottom menu of WHAT IS
+SHOWOFF?, 180 SPIN, BOOTLEG TURN, 360 SPIN, DONUT, J TURN, DRIFTING,
+BOOMERANG, MOVE COMBINATIONS and DONE over its movie. It opens on the
+first, playing `whatis` (`whatis_spanish` in Spanish; this install has no
+such file, so the port falls back on `whatis`). SELECT plays the item's
+movie (`whatis`, `180`, `bootleg`, `360`, `donut`, `jturn`, `drift`,
+`boomerang`, `combo`), looped, from its start (the same one again too);
+moving along the menu changes nothing. DONE or BACK goes back to the
+window that asked. Its COVER box is never seen (shown and hidden at once).
+
+It is reached by "VIEW SHOWOFF TUTORIAL?" (yes / no):
+
+- **Arcade**: choosing a Show Off race asks it once per visit of the
+  series list; either way the race then loads (after the videos too).
+- **Custom race**: the setup asks it as it opens, once each time SHOWOFF
+  is chosen; after the videos the setup opens again from its first page.
+- The extras' VIDEOS and the career's race setup also open it (not ported).

@@ -218,6 +218,17 @@ kind    = "CustomSetup"
 on.go   = "goto custom_loader"
 on.back = "goto instant_seltype"
 
+# VIEW SHOWOFF TUTORIAL? (the arcade's Show Off races, the custom race's
+# SHOWOFF) and the videos: what each item plays, and the way back, are the
+# code's (docs/formats/movies.md, "The Show Off tutorials").
+[message.showoff_tutorial]
+choices = "yesno"
+lines   = [1911]
+
+[window.vid_tutorial]
+kind = "Tutorial"
+menu = "MENU"
+
 [window.custom_loader]
 kind    = "CustomLoading"
 overlay = "custom_loader_anim"

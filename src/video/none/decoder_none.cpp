@@ -8,7 +8,7 @@ std::unique_ptr<Decoder> open(const std::string&) {
     return nullptr;
 }
 
-Audio decodeAudio(const std::string&, double, double) {
+Audio decodeAudio(const std::string&, double, double, int) {
     return {};
 }
 

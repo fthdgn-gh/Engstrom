@@ -475,7 +475,7 @@ The port: `game::buildCustomRace` makes the race as an arcade race
 runs as arcade's; the locks come from the arcade progress and the
 player's save (`game::ArcadeUnlocks`, [saves.md](saves.md)); the districts are `config/custom-race.toml`'s,
 named by english.txt 576 on (Open: the game's own district captions, and
-its ninth district). Not yet: the show off tutorial question, a car's logo by name (the port tries the
+its ninth district). Not yet: a car's logo by name (the port tries the
 textures `<car>_logo`, `<car>_logo2`: a guess), and what of the locked
 car's screen the game hides. Also the port's own: a car's starting
 colour (a random palette colour, kept for the session), and the reversed

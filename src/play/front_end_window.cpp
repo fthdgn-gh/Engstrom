@@ -21,6 +21,11 @@ void FrontEndWindow::setMovie(const std::string& id, const std::string& movie) {
     movies_[core::toLower(id)] = movie;
 }
 
+void FrontEndWindow::setMovie(const std::string& id, const std::string& movie, bool looped) {
+    movies_[core::toLower(id)] = movie;
+    looped_[core::toLower(id)] = looped;
+}
+
 std::string FrontEndWindow::movie() const {
     for (const assets::UiElement& e : screen_->window().elements) {
         if (core::toLower(e.type) != "movie") continue;
@@ -103,7 +108,8 @@ void FrontEndWindow::draw(gfx::Device& device, MoviePlayer& movies, float width,
         const assets::UiProperty* m = e.find("Movie");
         const std::string name = set != movies_.end() ? set->second : m && !m->values.empty() ? m->values[0] : "";
         if (name.empty()) continue;
-        const bool looped = e.find("Looped") != nullptr;
+        const auto loop = looped_.find(core::toLower(e.id));
+        const bool looped = loop != looped_.end() ? loop->second : e.find("Looped") != nullptr;
         screen_->setMovieTexture(e.id, movies.play(name, looped) ? movies.texture() : 0);
     }
     screen_->draw(device, width, height, seconds);

@@ -36,6 +36,7 @@ std::vector<Language> parseLanguages(const std::string& toml, const std::string&
             text("captions", l.captions);
             text("extension", l.extension);
             if (const toml::node* v = t->get("windows")) l.windows = int(v->value_or<int64_t>(9));
+            if (const toml::node* v = t->get("movie-track")) l.movieTrack = int(v->value_or<int64_t>(0));
             out.push_back(l);
         }
     }

@@ -7,7 +7,9 @@
 # `language` in HKCU\Software\THQ\Juiced): 9 is English there, Windows'
 # primary language id; the others are taken to be theirs too (only
 # English's has been seen).
-# Patch 1.1 added Czech, Polish and Russian. A file a language lacks in an
+# `movie-track`: the game's number for the language (the order of the
+# letters), which picks a movie's sound track where it has one per
+# language (the Show Off tutorials: 0..4). Patch 1.1 added Czech, Polish and Russian. A file a language lacks in an
 # install is taken from English. `name` and `label` are Engstrom's own (the
 # game has no language choice in its menus): the GAME page's LANGUAGE row,
 # its caption in the language and the language's name, in the letters the
@@ -22,6 +24,7 @@ letter = "e"
 text = "english.txt"
 captions = "english"
 extension = "eng"
+movie-track = 0
 
 [[language]]
 id = "french"
@@ -32,6 +35,7 @@ letter = "f"
 text = "french.txt"
 captions = "french"
 extension = "fre"
+movie-track = 1
 
 [[language]]
 id = "german"
@@ -42,6 +46,7 @@ letter = "g"
 text = "german.txt"
 captions = "german"
 extension = "ger"
+movie-track = 2
 
 [[language]]
 id = "italian"
@@ -52,6 +57,7 @@ letter = "i"
 text = "italian.txt"
 captions = "italian"
 extension = "ita"
+movie-track = 3
 
 [[language]]
 id = "spanish"
@@ -62,6 +68,7 @@ letter = "s"
 text = "spanish.txt"
 captions = "spanish"
 extension = "spa"
+movie-track = 4
 
 [[language]]
 id = "czech"
@@ -72,6 +79,7 @@ letter = "c"
 text = "czech.txt"
 captions = "czech"
 extension = "czk"
+movie-track = 5
 
 [[language]]
 id = "polish"
@@ -82,6 +90,7 @@ letter = "p"
 text = "polish.txt"
 captions = "polish"
 extension = "pol"
+movie-track = 6
 
 [[language]]
 id = "russian"
@@ -92,3 +101,4 @@ letter = "r"
 text = "russian.txt"
 captions = "russian"
 extension = "rus"
+movie-track = 7

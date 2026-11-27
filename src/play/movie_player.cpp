@@ -40,7 +40,7 @@ bool MoviePlayer::play(const std::string& name, bool looped) {
     time_ = 0.0;
     if (soundOut_) {
         const auto before = std::chrono::steady_clock::now();
-        sound_ = decoder_->audio();
+        sound_ = decoder_->audio(track_);
         if (!sound_.empty()) {
             const double ms =
                 std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - before).count();

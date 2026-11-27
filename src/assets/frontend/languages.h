@@ -22,6 +22,7 @@ struct Language {
     std::string letter = "e";        // controls_dx9_<letter>.txt, ui_selecta_<letter>, speech race<letter>
     std::string text = "english.txt";
     std::string captions = "english", extension = "eng";  // windows\<captions>\<window>.<extension>
+    int movieTrack = 0;  // the sound track of a movie with one per language (the game's language number)
 };
 
 // The languages in config/languages.toml (English alone if it is missing).

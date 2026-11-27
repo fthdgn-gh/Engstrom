@@ -83,9 +83,9 @@ public:
         return packet_ && frame_;
     }
 
-    Audio audio() override {
+    Audio audio(int track) override {
         // A second reading of the file, for its sound only, decoded whole.
-        return decodeAudio(path_, 0.0, 1e12);
+        return decodeAudio(path_, 0.0, 1e12, track);
     }
 
     uint32_t width() const override { return uint32_t(codec_->width); }
@@ -165,7 +165,7 @@ private:
 
 } // namespace
 
-Audio decodeAudio(const std::string& path, double start, double seconds) {
+Audio decodeAudio(const std::string& path, double start, double seconds, int track) {
     av_log_set_level(AV_LOG_ERROR);  // not ASF's notes on its timestamps
     Audio out;
     AVFormatContext* format = nullptr;
@@ -174,9 +174,24 @@ Audio decodeAudio(const std::string& path, double start, double seconds) {
     AVPacket* packet = av_packet_alloc();
     AVFrame* frame = av_frame_alloc();
     const AVCodec* decoder = nullptr;
-    const int stream = avformat_find_stream_info(format, nullptr) >= 0
-                           ? av_find_best_stream(format, AVMEDIA_TYPE_AUDIO, -1, -1, &decoder, 0)
-                           : -1;
+    int stream = avformat_find_stream_info(format, nullptr) >= 0
+                     ? av_find_best_stream(format, AVMEDIA_TYPE_AUDIO, -1, -1, &decoder, 0)
+                     : -1;
+    // Several tracks (a Bink movie's languages): the one with the id asked
+    // for, else none.
+    if (stream >= 0 && track >= 0) {
+        std::vector<int> audio;
+        for (unsigned i = 0; i < format->nb_streams; ++i) {
+            if (format->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO) audio.push_back(int(i));
+        }
+        if (audio.size() > 1) {
+            stream = -1;
+            for (int i : audio) {
+                if (format->streams[i]->id == track) stream = i;
+            }
+            decoder = stream >= 0 ? avcodec_find_decoder(format->streams[stream]->codecpar->codec_id) : nullptr;
+        }
+    }
     if (stream >= 0 && decoder && packet && frame) codec = avcodec_alloc_context3(decoder);
     if (codec && avcodec_parameters_to_context(codec, format->streams[stream]->codecpar) >= 0 &&
         avcodec_open2(codec, decoder, nullptr) >= 0) {

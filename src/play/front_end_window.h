@@ -28,6 +28,8 @@ public:
     frontend::WindowTransitions& transitions() { return *transitions_; }
     // A Movie element's movie when the window's code names it (the intro's).
     void setMovie(const std::string& id, const std::string& movie);
+    // The same, looped or not whatever the element says (the window's code sets it).
+    void setMovie(const std::string& id, const std::string& movie, bool looped);
     // The movie the window plays (its first Movie element's); empty: none.
     std::string movie() const;
     // Takes the items with `action` out of menu `menu`: from the drawing and
@@ -55,6 +57,7 @@ private:
     std::unique_ptr<frontend::WindowMenus> menus_;
     std::unique_ptr<frontend::WindowTransitions> transitions_;
     std::map<std::string, std::string> movies_;  // by lower-case element id
+    std::map<std::string, bool> looped_;         // set by the code, by element
 };
 
 } // namespace play
