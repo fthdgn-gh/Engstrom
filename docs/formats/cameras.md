@@ -92,7 +92,10 @@ Ported in `game::ChaseCamera` (the shake in `game::CameraShake`, with its own
 random numbers).
 
 - **Zoom**: the target is 1.8 with nitro (the car's nitro state),
-  else 1 + 0.0093 × the forward speed (m/s) up to 1.5; each frame the zoom
+  else 1 + 0.0093 × the forward speed (m/s) up to 1.5, over a base of 1
+  that a shove of the car's acceleration `a` above 10 raises to
+  min(1 + 0.8·a, 1.35) (the port takes `a` along the nose, m/s²; the
+  game's value's frame is open); each frame the zoom
   steps (target − zoom) × dt × rate × 60, rate 0.02 with nitro, else 0.01. In
   widescreen the excess over 1 shrinks 2.5% a frame (so the result depends on
   the frame rate; the port takes 60 a second). The field of view is the zoom

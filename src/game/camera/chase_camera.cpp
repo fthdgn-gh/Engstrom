@@ -171,15 +171,18 @@ void ChaseCamera::update(const core::Mat4& car, float speed, float seconds, cons
 
 void ChaseCamera::updateLens(const Inputs& in, float speed, float dt) {
     // The zoom: towards 1.8 with nitro (at 0.02), else 1 + 0.0093 x the
-    // forward speed up to 1.5 (at 0.01); a step of (target - zoom) x dt x
+    // forward speed up to 1.5 (at 0.01), over a base of 1 that a hard shove
+    // raises; a step of (target - zoom) x dt x
     // rate x 60. In widescreen the excess over 1 shrinks 2.5% a frame (at 60
     // a second here: the game's is per frame, so frame-rate dependent).
+    // A shove of more than 10 m/s^2 widens it first (to 1.35).
     float target = 1.0f, rate = 0.01f;
     if (in.nitro) {
         target = 1.8f;
         rate = 0.02f;
-    } else if (in.forwardSpeed > 0.0f) {
-        target = std::min(1.0f + in.forwardSpeed * 0.0186428f * 0.5f, 1.5f);
+    } else {
+        if (in.acceleration > 10.0f) target = std::min(in.acceleration * 0.8f + 1.0f, 1.35f);
+        if (in.forwardSpeed > 0.0f) target = std::min(target + in.forwardSpeed * 0.0186428f * 0.5f, 1.5f);
     }
     const float step = (target - zoom_) * dt * rate * 60.0f;
     zoom_ = std::fabs(step) > std::fabs(target - zoom_) ? target : zoom_ + step;
