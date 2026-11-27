@@ -5,7 +5,7 @@
       <stop offset="0" stop-color="rgb(8, 14, 34)"/><stop offset="1" stop-color="rgb(2, 4, 12)"/>
     </linearGradient>
     <linearGradient id="streak" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="512" y2="0"><stop offset="0.0" stop-color="rgb(30, 90, 255)"/><stop offset="0.35" stop-color="rgb(40, 200, 255)"/><stop offset="0.62" stop-color="rgb(255, 140, 20)"/><stop offset="1.0" stop-color="rgb(255, 60, 30)"/></linearGradient>
-    <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+    <linearGradient id="chrome" gradientUnits="userSpaceOnUse" x1="0" y1="92.0" x2="0" y2="392.0">
       <stop offset="0" stop-color="rgb(255, 255, 255)"/><stop offset="1" stop-color="rgb(150, 170, 200)"/>
     </linearGradient>
     <clipPath id="tile"><rect width="512" height="512" rx="96"/></clipPath>

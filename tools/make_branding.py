@@ -196,6 +196,9 @@ def write_svg(path, W, Hb, shapes, slit_y, lines, bar):
         p = [(x, y), (x + length, y - t * 0.3), (x + length, y + t * 0.3 + 0.25), (x + length * 0.15, y + t)]
         streak_svg.append(f'<polygon points="{pts(p)}" fill="url(#streak)" opacity="{a * 0.55:.2f}"/>')
     letters = "\n    ".join(f'<polygon points="{pts(p)}"/>' for p in shapes)
+    # One chrome gradient over the whole word (as the PNG), not one per shape.
+    chrome_top = min(y for p in shapes for _, y in p)
+    chrome_bottom = max(y for p in shapes for _, y in p)
     stops = "".join(f'<stop offset="{t}" stop-color="rgb{c}"/>' for t, c in STREAK_STOPS)
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{Hb}" viewBox="0 0 {W} {Hb}">
   <title>Engstrom</title>
@@ -204,7 +207,7 @@ def write_svg(path, W, Hb, shapes, slit_y, lines, bar):
       <stop offset="0" stop-color="rgb{NIGHT_TOP}"/><stop offset="1" stop-color="rgb{NIGHT_BOTTOM}"/>
     </linearGradient>
     <linearGradient id="streak" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="{W}" y2="0">{stops}</linearGradient>
-    <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+    <linearGradient id="chrome" gradientUnits="userSpaceOnUse" x1="0" y1="{chrome_top:.1f}" x2="0" y2="{chrome_bottom:.1f}">
       <stop offset="0" stop-color="rgb{CHROME_TOP}"/><stop offset="1" stop-color="rgb{CHROME_BOTTOM}"/>
     </linearGradient>
     <filter id="blur" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
@@ -279,6 +282,8 @@ def icon(path_png, path_svg, path_ico):
         f'<polygon points="{pts([(x, y), (x + l, y - t * 0.3), (x + l, y + t * 0.3 + 0.25), (x + l * 0.15, y + t)])}" '
         f'fill="url(#streak)" opacity="{a * 0.6:.2f}"/>' for x, y, l, t, a in lines)
     letters = "".join(f'<polygon points="{pts(p)}"/>' for p in shapes)
+    chrome_top = min(y for p in shapes for _, y in p)
+    chrome_bottom = max(y for p in shapes for _, y in p)
     bar_svg = pts([(x / SS, y / SS) for x, y in bar])
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{S}" height="{S}" viewBox="0 0 {S} {S}">
   <title>Engstrom</title>
@@ -287,7 +292,7 @@ def icon(path_png, path_svg, path_ico):
       <stop offset="0" stop-color="rgb{NIGHT_TOP}"/><stop offset="1" stop-color="rgb{NIGHT_BOTTOM}"/>
     </linearGradient>
     <linearGradient id="streak" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="{S}" y2="0">{stops}</linearGradient>
-    <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+    <linearGradient id="chrome" gradientUnits="userSpaceOnUse" x1="0" y1="{chrome_top:.1f}" x2="0" y2="{chrome_bottom:.1f}">
       <stop offset="0" stop-color="rgb{CHROME_TOP}"/><stop offset="1" stop-color="rgb{CHROME_BOTTOM}"/>
     </linearGradient>
     <clipPath id="tile"><rect width="{S}" height="{S}" rx="96"/></clipPath>
