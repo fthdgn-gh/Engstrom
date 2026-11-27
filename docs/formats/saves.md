@@ -53,9 +53,11 @@ The series count is not stored: (size − 656) / 40, 15 for the game's
 arcade races. The series follow `arcaderaces.txt`'s order
 ([game-modes.md](game-modes.md#series-and-progress)).
 
-**Open:** the one profile seen has everything unlocked (every lock 0, both
-special series open, race 1 completed), the state the game's unlock-all
-cheat leaves; a fresh profile's file has not been read yet.
+The one profile seen has everything unlocked (every lock 0, both special
+series open, race 1 completed): its player used the game's unlock-all
+cheat, which leaves exactly that. **Open:** a fresh profile's file has not
+been read yet (its defaults are as the arcade's code sets them,
+[game-modes.md](game-modes.md#series-and-progress)).
 
 ## `settings.dat`
 
