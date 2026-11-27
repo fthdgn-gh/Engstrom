@@ -326,6 +326,14 @@ can run them (not Windows ARM64 or macOS Intel), checks the Metal shaders
 on macOS, then the release build, uploaded as the artifact
 `engstrom-<target>` (the game, `config/`, `data/`, the licence).
 
+Each artifact carries a build provenance attestation (pushes and manual
+runs; not pull requests): a signed record of the workflow, commit and
+runner that made its zip. To check a download:
+
+```sh
+gh attestation verify engstrom-<target>.zip -R fthdgn-gh/Engstrom
+```
+
 Kept between runs, so a run rebuilds only what changed:
 
 - FFmpeg, per target, until `tools/build_ffmpeg.sh` changes;

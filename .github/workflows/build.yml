@@ -15,6 +15,8 @@ on:
 
 permissions:
   contents: read
+  id-token: write      # the attestation's signing identity (Sigstore, through GitHub's OIDC)
+  attestations: write  # storing it with the repository
 
 jobs:
   build:
@@ -146,7 +148,20 @@ jobs:
           fi
           cp LICENSE README.md dist/engstrom/
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload
+        id: upload
+        uses: actions/upload-artifact@v4
         with:
           name: engstrom-${{ matrix.target }}
           path: dist/engstrom
+
+      # Build provenance for the artifact as downloaded (its zip): which
+      # workflow, commit and runner made it. Checked with
+      #   gh attestation verify engstrom-<target>.zip -R <owner>/Engstrom
+      # Not for pull requests (a fork's run gets no signing token).
+      - name: Attest
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: engstrom-${{ matrix.target }}.zip
+          subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
