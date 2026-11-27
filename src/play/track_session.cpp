@@ -529,6 +529,7 @@ TrackSession::Event TrackSession::update(float seconds) {
     // lap; Show Off's score, whole).
     switch (screen_->takeResultsOpened()) {
         case RaceScreen::Results::Race:
+        case RaceScreen::Results::Sprint:  // every heat
             if (live) submitBestLap();
             break;
         case RaceScreen::Results::ShowOff:

@@ -45,8 +45,9 @@ public:
     void setOptions(bool kph, bool trackMap, bool driverAids);
 
     // A results window that has just opened, once (the game's lap-record
-    // check runs on its first update): the race's or Show Off's.
-    enum class Results { None, Race, ShowOff };
+    // check runs as it opens): the race's, a sprint heat's or Show Off's
+    // (a challenge's checks none).
+    enum class Results { None, Race, Sprint, ShowOff };
     Results takeResultsOpened() {
         const Results r = resultsJustOpened_;
         resultsJustOpened_ = Results::None;

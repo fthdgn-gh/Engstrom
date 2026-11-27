@@ -176,6 +176,7 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
         if (!results_) {
             finishedAt_ = now;
             results_ = std::make_unique<scene::UiScreen>(device, gameDir_, "hud_sprint_results");
+            resultsJustOpened_ = Results::Sprint;
             if (options_.uiAnchored) results_->setLayout(scene::UiScreen::Layout::Anchored);
             if (options_.uiScaledText) results_->setTextSize(scene::UiScreen::TextSize::Scaled);
             resultsOpened_ = opened;

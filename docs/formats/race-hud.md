@@ -197,8 +197,9 @@ place in the game's car table, `config/car-table.toml`). The game checks
 and keeps one at three moments, with no name entry (the holder is the
 profile's name, at most 15 characters):
 
-- the race results' first update: the best lap of the player's car (a
-  sprint's results have their own check, not decoded);
+- the race results' first update: the best lap of the player's car (not
+  in a sprint);
+- a sprint heat's results: that heat's best lap (every heat);
 - Show Off's results' first update: the whole part of the score;
 - a YES to the pause's RESTART or ABANDON: the best lap so far.
 
@@ -212,8 +213,8 @@ The port: the HUD shows the records from its own copy of the file
 record (`assets::beatsRecord`, `assets::putHighScore`) is written to its
 copy, made from the game's file the first time (or empty, as the game's
 table starts: `assets::emptyHighScores`); the game's file is never
-written ([saves.md](saves.md)). Not yet: a sprint's and a challenge's
-results' checks.
+written ([saves.md](saves.md)). A challenge's results check no record
+(nothing else in the game submits one).
 
 ## HUD colours
 
