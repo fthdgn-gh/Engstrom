@@ -18,6 +18,11 @@ target_link_libraries(engstrom PRIVATE engstrom_play engstrom_frontend engstrom_
                                        engstrom_platform engstrom_gfx engstrom_audio_output)
 target_compile_options(engstrom PRIVATE ${ENGSTROM_WARNINGS})
 
+# On the PS5 the link makes the title (cmake/ps5/ps5.cmake).
+if(PS5)
+    engstrom_ps5_title(engstrom)
+endif()
+
 # Its icon (docs/branding/, made by tools/make_branding.py): a resource in
 # the Windows executable; on macOS the game is an app bundle with the .icns.
 if(WIN32)

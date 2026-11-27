@@ -11,7 +11,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # Developer tools: the viewer and the check tools, the tests, and the game's
 # testing options (--keys, --settings, --shots...). On by default, off for a
 # Release build: a release is the game alone (docs/port/building.md).
-if(CMAKE_BUILD_TYPE STREQUAL "Release")
+if(CMAKE_BUILD_TYPE STREQUAL "Release" OR PS5)
     set(ENGSTROM_DEV_TOOLS_DEFAULT OFF)
 else()
     set(ENGSTROM_DEV_TOOLS_DEFAULT ON)
@@ -37,6 +37,11 @@ elseif(_engstrom_arch MATCHES "^(aarch64|arm64)$")
     set(_engstrom_arch arm64)
 endif()
 set(ENGSTROM_TARGET "${_engstrom_platform}-${_engstrom_arch}")
+# The PS5 (homebrew, the payload SDK's toolchain): its own target and setup.
+if(PS5)
+    set(ENGSTROM_TARGET ps5)
+    include(cmake/ps5/ps5.cmake)
+endif()
 message(STATUS "Target: ${ENGSTROM_TARGET}")
 
 set(ENGSTROM_PLATFORM "sdl3" CACHE STRING "Platform backend (sdl3)")

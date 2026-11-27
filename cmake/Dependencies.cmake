@@ -32,7 +32,10 @@ if(NOT tomlplusplus_FOUND)
 endif()
 
 # SDL3: windowing, input and the GPU API used by the sdl_gpu backend.
-if(ENGSTROM_PLATFORM STREQUAL "sdl3" OR ENGSTROM_GFX STREQUAL "sdl_gpu")
+if(PS5)
+    # The PS5's: SDL with the console's drivers (cmake/ps5/ps5.cmake).
+    add_subdirectory(${ENGSTROM_PS5_SDL_DIR} ${CMAKE_BINARY_DIR}/sdl EXCLUDE_FROM_ALL)
+elseif(ENGSTROM_PLATFORM STREQUAL "sdl3" OR ENGSTROM_GFX STREQUAL "sdl_gpu")
     find_package(SDL3 CONFIG QUIET)
     if(NOT SDL3_FOUND)
         FetchContent_Declare(SDL3
