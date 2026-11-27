@@ -4,6 +4,8 @@
 
 #include "video/decoder.h"
 
+#include "core/log.h"
+
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
@@ -19,6 +21,18 @@ extern "C" {
 namespace video {
 
 namespace {
+
+// A step that failed, in the log with FFmpeg's reason: false.
+bool failed(const char* step, const std::string& path, int code = 0) {
+    std::string reason;
+    if (code < 0) {
+        char text[AV_ERROR_MAX_STRING_SIZE] = {};
+        av_strerror(code, text, sizeof text);
+        reason = std::string(": ") + text;
+    }
+    core::logWarning(std::string("ffmpeg: ") + step + " failed for " + path + reason);
+    return false;
+}
 
 // One decoded block of sound, appended to `out` as 16-bit samples of
 // `channels` (the first two of the block's).
@@ -63,14 +77,18 @@ public:
 
     bool open(const std::string& path) {
         path_ = path;
-        if (avformat_open_input(&format_, path.c_str(), nullptr, nullptr) < 0) return false;
-        if (avformat_find_stream_info(format_, nullptr) < 0) return false;
+        if (const int e = avformat_open_input(&format_, path.c_str(), nullptr, nullptr); e < 0) {
+            return failed("opening", path, e);
+        }
+        if (const int e = avformat_find_stream_info(format_, nullptr); e < 0) return failed("reading streams", path, e);
         const AVCodec* codec = nullptr;
         stream_ = av_find_best_stream(format_, AVMEDIA_TYPE_VIDEO, -1, -1, &codec, 0);
-        if (stream_ < 0 || !codec) return false;
+        if (stream_ < 0 || !codec) return failed("finding a video stream", path, stream_);
         codec_ = avcodec_alloc_context3(codec);
-        if (!codec_ || avcodec_parameters_to_context(codec_, format_->streams[stream_]->codecpar) < 0) return false;
-        if (avcodec_open2(codec_, codec, nullptr) < 0) return false;
+        if (!codec_ || avcodec_parameters_to_context(codec_, format_->streams[stream_]->codecpar) < 0) {
+            return failed("setting up the decoder", path);
+        }
+        if (const int e = avcodec_open2(codec_, codec, nullptr); e < 0) return failed("opening the decoder", path, e);
         packet_ = av_packet_alloc();
         frame_ = av_frame_alloc();
         timeBase_ = av_q2d(format_->streams[stream_]->time_base);
@@ -169,7 +187,10 @@ Audio decodeAudio(const std::string& path, double start, double seconds, int tra
     av_log_set_level(AV_LOG_ERROR);  // not ASF's notes on its timestamps
     Audio out;
     AVFormatContext* format = nullptr;
-    if (avformat_open_input(&format, path.c_str(), nullptr, nullptr) < 0) return out;
+    if (const int e = avformat_open_input(&format, path.c_str(), nullptr, nullptr); e < 0) {
+        failed("opening", path, e);
+        return out;
+    }
     AVCodecContext* codec = nullptr;
     AVPacket* packet = av_packet_alloc();
     AVFrame* frame = av_frame_alloc();
@@ -192,9 +213,12 @@ Audio decodeAudio(const std::string& path, double start, double seconds, int tra
             decoder = stream >= 0 ? avcodec_find_decoder(format->streams[stream]->codecpar->codec_id) : nullptr;
         }
     }
+    // (No audio stream is no failure: many movies are silent.)
     if (stream >= 0 && decoder && packet && frame) codec = avcodec_alloc_context3(decoder);
-    if (codec && avcodec_parameters_to_context(codec, format->streams[stream]->codecpar) >= 0 &&
-        avcodec_open2(codec, decoder, nullptr) >= 0) {
+    const bool opened = codec && avcodec_parameters_to_context(codec, format->streams[stream]->codecpar) >= 0 &&
+                        avcodec_open2(codec, decoder, nullptr) >= 0;
+    if (stream >= 0 && decoder && !opened) failed("opening the audio decoder", path);
+    if (opened) {
         out.rate = uint32_t(codec->sample_rate);
         out.channels = std::clamp(codec->ch_layout.nb_channels, 1, 2);
         const AVRational base = format->streams[stream]->time_base;
@@ -250,7 +274,10 @@ Audio decodeAudio(const std::string& path, double start, double seconds, int tra
     av_packet_free(&packet);
     avcodec_free_context(&codec);
     avformat_close_input(&format);
-    if (out.samples.empty()) return {};
+    if (out.samples.empty()) {
+        if (opened) core::logWarning("ffmpeg: no sound decoded from " + path);
+        return {};
+    }
     return out;
 }
 
