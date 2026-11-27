@@ -162,8 +162,10 @@ void RaceSession::playerStep() {
         // Live: the controls quantized as a recording stores them, so a
         // replay feeds the car exactly what this run did. The gearbox as
         // AUTO-GEARS says, but a sprint is manual gears only (english 73
-        // "Manual gears only in sprint mode").
-        car.automatic = autoGears_ && !sprint_;
+        // "Manual gears only in sprint mode"). Past the finish the AI drives
+        // it with the automatic its own cars have (a choice: whether the
+        // game's option still holds then is not decoded).
+        car.automatic = (autoGears_ && !sprint_) || cars_[size_t(player)].finished;
         s = ReplayStep::from(playerControls_);
         if (recoverRequested_) {
             s.flags |= ReplayStep::kRecover;

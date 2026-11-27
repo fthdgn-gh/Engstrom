@@ -14,6 +14,7 @@
 #include "game/hud/race_hud.h"
 #include "game/race/car_value.h"
 #include "game/race/fitted_parts.h"
+#include "game/race/player_input.h"
 #include "game/race/race_session.h"
 #include "game/race/replay.h"
 #include "game/race/track_zones.h"
@@ -876,6 +877,33 @@ int main() {
         float aiNitro = 15;
         medium.update(steering, aiNitro, turbo, true, true, false);
         check(aiNitro == 15.0f, "damage: ... the local player's only");
+    }
+
+    {
+        // AUTO-GEARS: the player's gearbox follows the option every step; a
+        // Sprint is manual whatever it says; with it on the gear buttons do
+        // nothing.
+        const auto gearbox = [&](bool autoGears, bool sprint) {
+            game::RaceSession session(route, &ground, 1);
+            session.addCar("me", makeCar(), true);
+            session.setAutoGears(autoGears);
+            session.setSprint(sprint);
+            for (int frame = 0; frame < 30; ++frame) session.update(1.0f / 60.0f, physics::VehicleControls{});
+            return session.car(0).vehicle->automatic;
+        };
+        check(gearbox(true, false) && !gearbox(false, false) && !gearbox(true, true),
+              "AUTO-GEARS: automatic as the option says, manual in a Sprint");
+        game::PlayerInput input(1.0f);
+        physics::Vehicle car(makeCar());
+        game::PlayerInput::Raw shift;
+        shift.gearUp = true;
+        car.setGear(3);
+        car.automatic = true;
+        input.update(shift, car, 1.0f / 60.0f);
+        const int automaticGear = car.gear();
+        car.automatic = false;
+        input.update(shift, car, 1.0f / 60.0f);
+        check(automaticGear == 3 && car.gear() == 4, "AUTO-GEARS: the gear buttons shift only with it off");
     }
 
     {

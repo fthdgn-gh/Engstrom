@@ -207,7 +207,9 @@ the tyre contact's forces in `src/physics/vehicle.cpp`.
 - **Which gearbox**: the player's is set every frame from the AUTO-GEARS
   option (GAME page), and is manual in a Sprint whatever it says. With it
   on, the gear buttons do nothing; with it off they shift up and down. An AI
-  car's is automatic.
+  car's is automatic. Past the finish, when the AI drives the player's car,
+  the port makes its gearbox automatic too (whether the game's option still
+  holds then is not decoded).
 
 ### Driver input
 
