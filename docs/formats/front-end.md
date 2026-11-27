@@ -214,7 +214,7 @@ about losing unsaved progress (back on the main menu).
 | `splash` | movie `THQ` | its end, or 0.4 s after a key |
 | `juicesplash` | movie `juicegames` (the Juice Games logo, then Intel's "Runs great on Pentium 4") | its end, or a key (a key still held from the THQ movie skips it at once) |
 | `skippable` | movie `JuicedCGI_PC`, the intro (99.7 s) | its end, or a fresh key press; the menu music starts as it closes |
-| `start` | the looping `hub_01` movie, "PRESS ENTER" | any key (`CLICK`) opens the profile manager; 100 s idle plays an attract demo (`attracts\attract1`, then `attract2`, alternating) |
+| `start` | the looping `hub_01` movie, "PRESS ENTER" (the `PRESS` text has no caption of its own: the code sets english.txt line 24; it fades in after 0.75 s over 0.75 s and then stays, steady) | any key (`CLICK`) opens the profile manager; 100 s idle plays an attract demo (`attracts\attract1`, then `attract2`, alternating) |
 | `driver` | PROFILE MANAGER: CREATE NEW DRIVER and the profiles | a profile chosen and loaded ("Load Successful") opens the main menu; CREATE NEW DRIVER the name entry (`keyboard`, up to 10 profiles); back returns to `start` |
 
 The front-end music is `audio\ui\music1`, a 9.7 s loop (the video's music
