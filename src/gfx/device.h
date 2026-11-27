@@ -359,6 +359,10 @@ public:
     virtual bool beginFrame(const FrameParams& params) = 0;
     virtual void draw(const DrawCall& call) = 0;
     virtual void endFrame() = 0;
+    // The game's BRIGHTNESS option, 0..1: a gamma ramp over everything the
+    // window shows (docs/formats/effects.md, "Brightness"); 0.5 shows the
+    // frames as drawn. captureFrame() reads them before it.
+    virtual void setBrightness(float brightness) = 0;
 
     // A 3D view inside the frame being drawn (a UI window's 3d element):
     // from beginView on, draws go to `rect` (x, y, width, height as

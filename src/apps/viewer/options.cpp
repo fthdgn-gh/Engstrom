@@ -123,6 +123,8 @@ const std::vector<OptionSpec>& specs() {
              o.autopilot = true;
              return std::string();
          }},
+        {"--brightness", "B", 2, kAll, "the game's BRIGHTNESS option, 0..1 (default 0.5: as drawn)",
+         [](Options& o, const std::string& v) { return toFloat(v, o.brightness); }},
         {"--no-motion-blur", nullptr, 2, kAll, "the game's MOBLUR option off: no trails at speed or with nitro",
          [](Options& o, const std::string&) {
              o.motionBlur = false;

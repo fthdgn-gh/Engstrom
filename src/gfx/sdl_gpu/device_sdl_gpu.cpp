@@ -9,6 +9,7 @@
 #include "platform/platform.h"
 
 #include <SDL3/SDL.h>
+#include <algorithm>
 #include <cmath>
 
 #include <map>
@@ -110,6 +111,7 @@ public:
         buffers_->releaseAll();
         for (auto& [key, sampler] : samplers_) SDL_ReleaseGPUSampler(device_, sampler);
         for (auto& [key, pipeline] : pipelines_) SDL_ReleaseGPUGraphicsPipeline(device_, pipeline);
+        if (presentPipeline_) SDL_ReleaseGPUGraphicsPipeline(device_, presentPipeline_);
         if (depthTexture_) SDL_ReleaseGPUTexture(device_, depthTexture_);
         for (auto& [size, depth] : offscreenDepths_) SDL_ReleaseGPUTexture(device_, depth);
         if (colourTexture_) SDL_ReleaseGPUTexture(device_, colourTexture_);
@@ -597,9 +599,13 @@ public:
         SDL_DrawGPUIndexedPrimitives(pass_, call.indexCount, 1, call.firstIndex, 0, 0);
     }
 
+    void setBrightness(float brightness) override { brightness_ = std::clamp(brightness, 0.0f, 1.0f); }
+
     void endFrame() override {
         if (pass_) SDL_EndGPURenderPass(pass_);
-        if (cmd_ && swapchain_) {
+        if (cmd_ && swapchain_ && brightness_ != 0.5f) {
+            present();
+        } else if (cmd_ && swapchain_) {
             SDL_GPUBlitInfo blit{};
             blit.source = {colourTexture_, 0, 0, 0, 0, targetWidth_, targetHeight_};
             blit.destination = {swapchain_, 0, 0, 0, 0, targetWidth_, targetHeight_};
@@ -694,6 +700,47 @@ private:
         SDL_GPUShader* shader = SDL_CreateGPUShader(device_, &info);
         if (!shader) fail("SDL_CreateGPUShader");
         return shader;
+    }
+
+    // The frame to the window through the brightness ramp (present.hlsl).
+    void present() {
+        if (!presentPipeline_) {
+            SDL_GPUShader* vs =
+                createShader(SDL_GPU_SHADERSTAGE_VERTEX, kPresentVertexSpirv, sizeof kPresentVertexSpirv,
+                             kPresentVertexDxil, sizeof kPresentVertexDxil, 0, 0);
+            SDL_GPUShader* fs =
+                createShader(SDL_GPU_SHADERSTAGE_FRAGMENT, kPresentFragmentSpirv, sizeof kPresentFragmentSpirv,
+                             kPresentFragmentDxil, sizeof kPresentFragmentDxil, 1, 1);
+            SDL_GPUColorTargetDescription target{};
+            target.format = SDL_GetGPUSwapchainTextureFormat(device_, window_);
+            SDL_GPUGraphicsPipelineCreateInfo info{};
+            info.vertex_shader = vs;
+            info.fragment_shader = fs;
+            info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+            info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+            info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+            info.target_info.color_target_descriptions = &target;
+            info.target_info.num_color_targets = 1;
+            presentPipeline_ = SDL_CreateGPUGraphicsPipeline(device_, &info);
+            SDL_ReleaseGPUShader(device_, vs);
+            SDL_ReleaseGPUShader(device_, fs);
+            if (!presentPipeline_) fail("SDL_CreateGPUGraphicsPipeline");
+        }
+        SDL_GPUColorTargetInfo colour{};
+        colour.texture = swapchain_;
+        colour.load_op = SDL_GPU_LOADOP_DONT_CARE;
+        colour.store_op = SDL_GPU_STOREOP_STORE;
+        SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd_, &colour, 1, nullptr);
+        SDL_BindGPUGraphicsPipeline(pass, presentPipeline_);
+        Sampler nearest;
+        nearest.minFilter = nearest.magFilter = nearest.mipFilter = Filter::Nearest;
+        nearest.addressU = nearest.addressV = AddressMode::Clamp;
+        const SDL_GPUTextureSamplerBinding binding{colourTexture_, samplerFor(nearest)};
+        SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
+        const float ramp[4] = {1.0f + (brightness_ - 0.5f) * 0.15f, 0, 0, 0};
+        SDL_PushGPUFragmentUniformData(cmd_, 0, ramp, sizeof ramp);
+        SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+        SDL_EndGPURenderPass(pass);
     }
 
     void createPipelines() {
@@ -857,6 +904,8 @@ private:
         0, 0, 1};  // the camera's forward axis, world space  // where draws go, pixels: the frame, or a view
     bool depthAttached_ = false;  // the pass has the depth buffer attached
     SDL_GPUTexture* swapchain_ = nullptr;
+    SDL_GPUGraphicsPipeline* presentPipeline_ = nullptr;  // made when first needed
+    float brightness_ = 0.5f;
     Uint32 targetWidth_ = 0, targetHeight_ = 0;
 
     std::map<std::pair<BlendMode, int>, SDL_GPUGraphicsPipeline*> pipelines_;

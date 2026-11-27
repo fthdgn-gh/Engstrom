@@ -242,6 +242,7 @@ int run(int argc, char** argv) {
         if (device->beginFrame(frame)) {
             const float t = std::chrono::duration<float>(now - start).count();
             frontEnd.draw(*device, float(args.width), float(args.height), t, seconds);
+            device->setBrightness(options.brightness);  // live, as the GRAPHICS page moves it
             device->endFrame();
             shoot(t);
             screenshot(input.keyScreenshot);

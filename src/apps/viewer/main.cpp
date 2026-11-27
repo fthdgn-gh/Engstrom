@@ -92,6 +92,7 @@ int run(Options& opt, const char* argv0) {
 
     auto window = platform::createWindow("Engstrom viewer", opt.windowWidth, opt.windowHeight);
     auto device = gfx::createDevice(*window);
+    device->setBrightness(opt.brightness);
     // A car alone reflects the garage; on a track everything is the
     // session's (play::TrackSession).
     const gfx::TextureId garage = trackMode ? 0 : scene::loadEnvironmentMap(*device, opt.gameDir, "garage_env");

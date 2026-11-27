@@ -761,6 +761,19 @@ game's video of arcade race 1 on the grid closely (mean luma 141 against
 the video; `engstrom --no-exposure` turns it off) while the flag's reading
 is open; the glow is not ported.
 
+### Brightness
+
+The GRAPHICS page's BRIGHTNESS `b` (0..1, default 0.5) is a hardware gamma
+ramp over everything on screen, menus too: for each 8-bit level `i`,
+`ramp[i] = min((256·i)^g, 65535)` of 65535, with `g = 1 + (b − 0.5)·0.15`
+(within 0.01..2). It is strong at the ends: at 1 the levels from 119
+up are white; at 0 white comes out at 43 %. The game loads it only when
+the slider has moved, so at 0.5 the screen is as drawn; it changes live
+while the row has focus. The game does it only in full screen with a card
+that can (a windowed game ignores the slider); the port does it always.
+Port: `gfx::Device::setBrightness` (a last pass to the window); screenshots
+are taken before it, as the game's are.
+
 ## Car glass (`Material_CarGlass`), read from its shaders
 
 Vertex shader (`vs_1_1`):
