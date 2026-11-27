@@ -46,6 +46,31 @@ std::map<std::string, std::string> parseBankSounds(const std::string& cfg) {
     return sounds;
 }
 
+std::map<std::string, std::string> parseBankTitles(const std::string& cfg) {
+    std::map<std::string, std::string> titles;
+    std::string name, title;
+    std::istringstream in(cfg);
+    for (std::string line; std::getline(in, line);) {
+        line = core::trim(line);
+        const size_t space = line.find_first_of(" \t");
+        const std::string key = core::toLower(line.substr(0, space));
+        std::string value = space == std::string::npos ? "" : core::trim(line.substr(space));
+        if (key == "[beginss]") {
+            name.clear();
+            title.clear();
+        } else if (key == "name") {
+            name = core::toLower(value);
+        } else if (key == "displayname") {
+            if (value.size() >= 2 && value.front() == '"' && value.back() == '"')
+                value = value.substr(1, value.size() - 2);
+            title = value;
+        } else if (key == "[endss]" && !name.empty() && !title.empty()) {
+            titles[name] = title;
+        }
+    }
+    return titles;
+}
+
 AudioBank parseAudioBank(const std::vector<uint8_t>& data, bool streamed, const std::string& name) {
     core::ByteReader r(data, name);
     const uint32_t count = r.u32();

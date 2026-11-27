@@ -35,6 +35,9 @@ struct AudioBank {
 // A bank's .cfg: the sounds the game asks for by name ([BeginSS] name ...
 // sample ... [EndSS]), mapped to the sample each plays, both lower case.
 std::map<std::string, std::string> parseBankSounds(const std::string& cfg);
+// The titles a bank's .cfg gives its sounds (displayname "Artist - Title";
+// the music's), by lower-case sound name, as written.
+std::map<std::string, std::string> parseBankTitles(const std::string& cfg);
 
 // `streamed`: the bank has a .dsb next to it. Throws core::ParseError on a
 // malformed bank, or a sample that is not 16-bit PCM in one or two channels.

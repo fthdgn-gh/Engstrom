@@ -129,7 +129,7 @@ the feature they belong to.
 |---|---|---|---|
 | Engine and car sounds | partial | partial | [formats/audio-banks.md](formats/audio-banks.md): engines, transmission, turbo, nitro, gears, pops, road noise, horns, the start's airhorn, skids, scrapes, crashes, the crunch, the wet road and the rain (with the weather's bursts, its fade with the camera's height, silent in tunnels) ported (`game::EngineSound`, `game::CarSounds`, `game::CarEffects`, `game::RaceAudio`); Doppler (the game's own, factors read live); the aircraft's sounds on their moving objects; the tunnels' reverb send (EAX) open |
 | World sounds, 3D positioning | — | partial | DirectSound + EAX in the game; the port's software mixer (`audio::Mixer`) and SDL3 output |
-| Music (streamed WMA) | partial | — | Seeking via DirectShow decoded |
+| Music (streamed WMA) | partial | partial | The race soundtrack ([formats/audio-banks.md](formats/audio-banks.md#the-soundtrack), `play::MusicPlayer`); the SOUNDTRACKS page and the car select song not yet |
 | Speech (crew, announcer) | partial | — | Banks read |
 | Movies | done | partial | The boot's logos and intro, the menus' backgrounds; their sound not yet |
 

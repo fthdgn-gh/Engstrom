@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstring>
 #include <sstream>
+#include <vector>
 
 namespace game {
 
@@ -42,6 +43,16 @@ void read(const toml::table& file, const char* section, const char* key, std::st
     if (const auto* s = n ? n->as_string() : nullptr) out = s->get();
 }
 
+void read(const toml::table& file, const char* section, const char* key, std::vector<std::string>& out) {
+    const toml::node* n = find(file, section, key);
+    const toml::array* a = n ? n->as_array() : nullptr;
+    if (!a) return;
+    out.clear();
+    for (const toml::node& v : *a) {
+        if (const auto* s = v.as_string()) out.push_back(s->get());
+    }
+}
+
 std::string quoted(const std::string& s) {
     std::string out = "\"";
     for (const char c : s) {
@@ -59,6 +70,7 @@ Options parseOptions(const std::string& text, const std::string& source) {
     read(file, "audio", "music", o.music, 0.0f, 1.0f);
     read(file, "audio", "sfx", o.sfx, 0.0f, 1.0f);
     read(file, "audio", "speech", o.speech, 0.0f, 1.0f);
+    read(file, "audio", "soundtracks-off", o.soundtracksOff);
     read(file, "game", "auto-gears", o.autoGears);
     read(file, "game", "track-map", o.trackMap);
     read(file, "game", "kph", o.kph);
@@ -86,7 +98,10 @@ std::string writeOptions(const Options& o) {
     std::ostringstream out;
     const auto yes = [](bool b) { return b ? "true" : "false"; };
     out << "# Engstrom's options (the OPTIONS pages). Volumes and sliders 0..1.\n\n";
-    out << "[audio]\nmusic = " << o.music << "\nsfx = " << o.sfx << "\nspeech = " << o.speech << "\n\n";
+    out << "[audio]\nmusic = " << o.music << "\nsfx = " << o.sfx << "\nspeech = " << o.speech;
+    out << "\nsoundtracks-off = [";  // the SOUNDTRACKS page's unticked tracks
+    for (size_t i = 0; i < o.soundtracksOff.size(); ++i) out << (i ? ", " : "") << quoted(o.soundtracksOff[i]);
+    out << "]\n\n";
     out << "[game]\nauto-gears = " << yes(o.autoGears) << "\ntrack-map = " << yes(o.trackMap)
         << "\nkph = " << yes(o.kph) << "\ndriver-aids = " << yes(o.driverAids) << "\nai-difficulty = " << o.aiDifficulty
         << "  # 0 normal, 1 hard\nsteering-sensitivity = " << o.steeringSensitivity << "\n\n";

@@ -23,7 +23,8 @@ struct VoiceParams {
     float pitch = 1.0f;   // playback rate over the sound's own (2: an octave up)
     float pan = 0.0f;     // -1 left .. 1 right (DirectSound's law: the far side turned down)
     bool loop = false;
-    float start = 0.0f;  // play(): where it starts, a fraction of the sound (0..1)
+    float start = 0.0f;   // play(): where it starts, a fraction of the sound (0..1)
+    bool paused = false;  // held where it is, silent
 };
 
 class Mixer {

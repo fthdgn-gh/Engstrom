@@ -182,6 +182,12 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         }
         pause_ = std::make_unique<PauseMenu>(device_, c.screen, screen_->strings(), c.uiSound, c.notYet, hooks);
     }
+    // The soundtrack's next track, as the race has loaded (before the intro).
+    if (c.music && driver_ && c.race) {
+        c.music->setVolume(c.options ? c.options->music : 0.9f);
+        c.music->setPaused(false);
+        c.music->next();
+    }
 }
 
 TrackSession::~TrackSession() {
@@ -317,6 +323,7 @@ void TrackSession::applyOptions() {
     if (screen_) screen_->setOptions(c.screen.kph, c.screen.trackMap, c.screen.driverAids);
     if (track_) applySceneOptions();
     if (sound_) sound_->setVolume(c.sfxVolume);  // (still muted while paused)
+    if (c.music && c.options) c.music->setVolume(c.options->music);
     if (driver_) {
         driver_->setStickSensitivity(c.stickSensitivity);
         driver_->setWheel(c.steeringWheel, c.speedDependentSteering);
@@ -345,12 +352,14 @@ bool TrackSession::paused(float seconds, Event& event) {
             event = Event::Leave;
             return true;
         case PauseMenu::Command::Restart:
-            restart(nullptr, true);  // (it moves from the next frame)
-            selectWaits_ = true;     // the YES's SELECT does not skip the new intro
+            if (config_.music) config_.music->setPaused(false);  // the same track goes on
+            restart(nullptr, true);                              // (it moves from the next frame)
+            selectWaits_ = true;                                 // the YES's SELECT does not skip the new intro
             return true;
         case PauseMenu::Command::Resume:
             // The replay's sound follows its screen; the race's comes back.
             if (sound_ && !replayScreen_) sound_->setMuted(false);
+            if (config_.music) config_.music->setPaused(false);
             if (replayScreen_) replayScreen_->holdKeys(*uiActions_);  // the NO's SELECT is not an icon's
             if (opening_ && opening_->inIntro()) hudInIntro_ = true;
             selectWaits_ = true;
@@ -366,6 +375,8 @@ TrackSession::Event TrackSession::update(float seconds) {
     if (!driver_) return Event::None;
     actions_->update(window_.devices(), seconds);
     uiActions_->update(window_.devices(), seconds);
+    // A track at its end: the next, at once.
+    if (config_.music && config_.music->update()) config_.music->next();
     // The pause: nothing of the race moves while it is up (the race, its
     // clock and countdown, the opening's cameras, the replay).
     Event event = Event::None;
@@ -378,6 +389,7 @@ TrackSession::Event TrackSession::update(float seconds) {
     if (pause_ && live && config_.race && !finished && actions_->active("PAUSE")) {
         pause_->open(*uiActions_);
         if (sound_) sound_->setMuted(true);
+        if (config_.music) config_.music->setPaused(true);
         return Event::None;
     }
     // After a resume by SELECT the opening waits for it to be let go (it

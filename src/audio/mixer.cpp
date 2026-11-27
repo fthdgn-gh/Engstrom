@@ -107,6 +107,11 @@ void Mixer::mix(float* out, size_t frames) {
     std::lock_guard<std::mutex> lock(mutex_);
     for (auto it = voices_.begin(); it != voices_.end();) {
         Voice& v = it->second;
+        if (v.params.paused) {  // held where it is; no ramp from its old gains on resuming
+            v.started = false;
+            ++it;
+            continue;
+        }
         const Sound& s = sounds_.at(v.sound);
         const size_t length = s.samples.size() / size_t(s.channels);  // frames
         const bool stereo = s.channels == 2;

@@ -119,6 +119,9 @@ int run(int argc, char** argv) {
     engstrom::FrontEnd frontEnd(*device, settings, std::move(flow), std::move(strings), args.first, options,
                                 saveOptions);
     frontEnd.setControlsScreen(&controlsScreen);
+    // The soundtrack, made once: its playlist carries on from race to race.
+    play::MusicPlayer music(settings.gameDir);
+    music.setPlaylist(options.soundtracksOff);
 
     // The front end steps at 1/60 s, as the game's frame; drawing follows the screen.
     constexpr float kStep = 1.0f / 60.0f;
@@ -186,6 +189,7 @@ int run(int argc, char** argv) {
                 c.autopilot = args.autopilot;
                 c.intro = args.intro;
                 c.pauseMenu = true;
+                c.music = &music;
                 c.exposure = args.exposure;
                 c.uiSound = [&frontEnd](const std::string& name) { frontEnd.playSound(name); };
                 if (const std::string note = frontEnd.messageText("not_yet"); !note.empty()) c.notYet = note;
@@ -204,6 +208,7 @@ int run(int argc, char** argv) {
                     results.push_back({o.finished, o.place, o.sprintStanding, o.showOffScore, o.challengeFailed});
                 }
                 race.reset();
+                music.stop();  // leaving the race stops the soundtrack (the menu loop comes back)
                 frontEnd.raceEnded(results);
                 continue;
             }

@@ -65,6 +65,34 @@ blocks' timestamps; an ASF packet's blocks share one, so blocks follow on
 from the last and a timestamp only moves one forward). `soundcheck
 <juiced> music track01` plays one; `--wav` saves it.
 
+## The soundtrack
+
+The music bank (`audio/music`, loose files) has 25 tracks; `music.cfg`'s
+`displayname` is each one's title ("Artist - Title", the SOUNDTRACKS
+page's). The player is made once per run, so its place carries over from
+race to race:
+
+- **Playlist**: the ticked tracks (SOUNDTRACKS; all by default, new ones
+  ticked) shuffled; each start takes the next, wrapping round without a new
+  shuffle. With none ticked there is no soundtrack. It is rebuilt when the
+  ticks change (or a profile loads); the place in it is kept.
+- **A race** starts the next track as it has loaded (before the intro), at
+  the MUSIC volume alone (not × SFX). A track at its end: the next in the
+  same frame, no cross-fade. The pause menu and the restarts hold the track
+  and go on with it; leaving the race stops it, and the menu loop
+  (`ui/music1`) comes back.
+- In Show Off with SFX above 0.5 the soundtrack's volume is MUSIC × the
+  crowd's level; a speech line ducks it to half 0.3 s before the line.
+- The front end plays `music1`; choosing a car fades it into the next
+  soundtrack song (car select), and SOUNDTRACKS' AUDITION TRACK plays one
+  from its start, cross-faded with `music1` at 3.15 a second.
+
+Port: `play::MusicPlayer` (decodes a track on a worker thread; its own
+mixer and output), races through `TrackSession::Config::music`; the
+unticked tracks are `soundtracks-off` in `settings.toml`. Not ported yet:
+the SOUNDTRACKS page, the car select's song, Show Off's crowd volume, the
+speech duck (no speech yet). The game's shuffle seed is open.
+
 ## Engine sound tables (`<car>.rev`, `<car>.vol`)
 
 Read from `audio/cars/<car>/` as raw little-endian floats,

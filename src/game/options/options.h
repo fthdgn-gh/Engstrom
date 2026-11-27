@@ -7,12 +7,16 @@
 // graphics start from the game's reg.cf1 when there is one.
 
 #include <string>
+#include <vector>
 
 namespace game {
 
 struct Options {
     // AUDIO: volumes 0..1.
     float music = 0.9f, sfx = 0.75f, speech = 1.0f;
+    // SOUNDTRACKS: the music bank's tracks not to play (their names, track01
+    // ...); new tracks start ticked, as the game's.
+    std::vector<std::string> soundtracksOff;
     // GAME.
     bool autoGears = true;
     bool trackMap = true;
