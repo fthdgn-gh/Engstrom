@@ -43,7 +43,7 @@ the feature they belong to.
 | Car definitions, parts, paints (`cardefs.txt`) | partial | partial | [formats/car-defs.md](formats/car-defs.md); upgrade catalogues open |
 | Car handling (`dynamic_*.txt`) | done | done | [formats/car-dynamics.md](formats/car-dynamics.md) |
 | UI windows (`.ui`), captions and fonts (`.d8f`) | done | partial | [formats/ui-windows.md](formats/ui-windows.md); drawn (boxes, text with Multiline, dials, meters, menus, movies, the race map), stretched or anchored, with their transitions; tickers, sliders, other 3D views not yet |
-| Text in 8 languages (1.1 adds Czech, Polish, Russian) | ported | — | `config/languages.toml`; English where an install lacks a file or line |
+| Text in 8 languages (1.1 adds Czech, Polish, Russian) | done | done | [formats/startup.md](formats/startup.md) "Languages"; `config/languages.toml`; English where an install lacks a file or line; the in-game language choice not yet |
 | Cameras (`.cam`) | done | done | Track intros: all 107 read; [formats/cameras.md](formats/cameras.md) |
 | Audio banks | done | done | [formats/audio-banks.md](formats/audio-banks.md); sampled banks read and playable (`soundcheck`), streamed (WMA) not decoded |
 | Movies (Bink 1) | done | partial | [formats/movies.md](formats/movies.md); played through a small static FFmpeg (Bink, and WebM / Ogg for mods); their sound not yet |
