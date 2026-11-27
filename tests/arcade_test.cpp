@@ -271,6 +271,13 @@ void testSave() {
     check(out.series.size() == 5 && out.series[0][0].completed && !out.series[0][0].locked && out.series[1][0].locked &&
               out.carLocked.size() == 53 && out.carLocked[16] && out.locationLocked.size() == 109,
           "the progress and its unlocks stored into a save");
+    // A new profile's USERDATA and folder.
+    const std::vector<uint8_t> userData = assets::writeProfileName("test");
+    check(userData == std::vector<uint8_t>{0xd7, 0xa3, 0xb0, 0x3f, 't', 0, 'e', 0, 's', 0, 't', 0, 0, 0} &&
+              assets::parseProfileName(userData) == "test",
+          "USERDATA: 1.38, the name in UTF-16, then 0");
+    check(assets::profileFolderName("my crew") == "Pmy_crew" && assets::profileFolderName("abc") == "Pabc",
+          "a profile's folder: P and the name, spaces as _");
 }
 
 int main() {

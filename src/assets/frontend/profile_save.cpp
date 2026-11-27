@@ -140,4 +140,27 @@ std::string parseProfileName(const std::vector<uint8_t>& data) {
     return name;
 }
 
+std::vector<uint8_t> writeProfileName(const std::string& name) {
+    const float version = 1.38f;
+    uint32_t bits = 0;
+    std::memcpy(&bits, &version, 4);
+    std::vector<uint8_t> out;
+    for (int i = 0; i < 4; ++i) out.push_back(uint8_t(bits >> (8 * i)));
+    for (const char c : name) {
+        out.push_back(uint8_t(c));
+        out.push_back(0);
+    }
+    out.push_back(0);
+    out.push_back(0);
+    return out;
+}
+
+std::string profileFolderName(const std::string& name) {
+    std::string folder = "P" + name;
+    for (char& c : folder) {
+        if (c == ' ') c = '_';
+    }
+    return folder;
+}
+
 } // namespace assets

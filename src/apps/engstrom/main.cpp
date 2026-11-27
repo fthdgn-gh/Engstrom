@@ -12,6 +12,7 @@
 #include "core/layers.h"
 #include "core/log.h"
 #include "core/png.h"
+#include "core/text.h"
 #include "front_end.h"
 #include "frontend/flow.h"
 #include "gfx/device.h"
@@ -28,6 +29,7 @@
 #include "settings_file.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -92,6 +94,30 @@ bool anyDown(const platform::Devices& d) {
         if (std::any_of(j.buttons.begin(), j.buttons.end(), [](bool b) { return b; })) return true;
     }
     return false;
+}
+
+// The keys pressed this frame that type (the name keyboard): letters (with
+// SHIFT upper case), digits, space and backspace.
+void typeKeys(const platform::Devices& d, std::array<bool, size_t(platform::Key::Count)>& wasDown,
+              engstrom::FrontEnd& frontEnd) {
+    using platform::Key;
+    const auto pressed = [&](Key k) {
+        const size_t i = size_t(k);
+        const bool now = i < d.keys.size() && d.keys[i];
+        const bool fresh = now && !wasDown[i];
+        wasDown[i] = now;
+        return fresh;
+    };
+    const auto down = [&](Key k) { return size_t(k) < d.keys.size() && d.keys[size_t(k)]; };
+    const bool shift = down(Key::LeftShift) || down(Key::RightShift);
+    for (int i = 0; i < 26; ++i) {
+        if (pressed(Key(int(Key::A) + i))) frontEnd.type(char((shift ? 'A' : 'a') + i));
+    }
+    for (int i = 0; i < 10; ++i) {
+        if (pressed(Key(int(Key::Num0) + i))) frontEnd.type(char('0' + i));
+    }
+    if (pressed(Key::Space)) frontEnd.type(' ');
+    if (pressed(Key::Backspace)) frontEnd.type('\b');
 }
 
 int run(int argc, char** argv) {
@@ -160,22 +186,48 @@ int run(int argc, char** argv) {
     // The player's arcade progress, read from the original game's profile
     // (the one last chosen, or the only one), and the profile manager's.
     engstrom::ProfileStore profiles(settingsDir);
-    if (const auto save = profiles.readArcade(options.profile)) frontEnd.loadArcadeSave(*save);
-    frontEnd.setProfiles(profiles.names(), options.profile, [&](const std::string& name) {
+    // The profile in use: the one last chosen, else the only one; none
+    // after it is deleted, until one is chosen or made.
+    std::string current = options.profile;
+    if (current.empty() && profiles.names().size() == 1) current = profiles.names()[0];
+    if (const auto save = profiles.readArcade(current)) frontEnd.loadArcadeSave(*save);
+    const auto takeUp = [&](const std::string& name) {
+        current = name;
+        options.profile = name;
+        saveOptions();
+    };
+    engstrom::FrontEnd::ProfileActions actions;
+    actions.names = [&] { return profiles.names(); };
+    actions.load = [&](const std::string& name) {
         const auto save = profiles.readArcade(name);
         if (!save) return false;
         frontEnd.loadArcadeSave(*save);
-        options.profile = name;
-        saveOptions();
+        takeUp(name);
         return true;
-    });
-    // The arcade's progress, after each arcade race, into the profile's
-    // Engstrom copy (the only profile, or the one chosen).
+    };
+    actions.exists = [&](const std::string& name) { return profiles.exists(name); };
+    actions.create = [&](const std::string& name, const std::string& crew, int logo, int phone,
+                         const assets::ArcadeSave& arcade) {
+        if (!profiles.create({name, crew, logo, phone}, arcade)) return false;
+        frontEnd.loadArcadeSave(arcade);
+        takeUp(name);
+        return true;
+    };
+    actions.remove = [&](const std::string& name) {
+        if (!profiles.remove(name)) return false;
+        if (core::toLower(name) == core::toLower(current)) {
+            current.clear();
+            options.profile.clear();
+            saveOptions();
+        }
+        return true;
+    };
+    frontEnd.setProfiles(std::move(actions), current);
+    // The arcade's progress, after each arcade race, into the profile in
+    // use (its Engstrom copy).
     frontEnd.setRecordsPath([&] { return profiles.recordsPath(); });
     frontEnd.setSaveProgress([&](const assets::ArcadeSave& save) {
-        std::string name = options.profile;
-        if (name.empty() && profiles.names().size() == 1) name = profiles.names()[0];
-        if (!name.empty()) profiles.writeArcade(name, save);
+        if (!current.empty()) profiles.writeArcade(current, save);
     });
     // The soundtrack, made once: its playlist carries on from race to race.
     play::MusicPlayer music(settings.gameDir);
@@ -223,7 +275,8 @@ int run(int argc, char** argv) {
         core::writePng(path.string(), image.width, image.height, image.rgba);
         core::logInfo("screenshot: " + path.string());
     };
-    std::unique_ptr<play::TrackSession> race;  // the race being run, if any
+    std::unique_ptr<play::TrackSession> race;                    // the race being run, if any
+    std::array<bool, size_t(platform::Key::Count)> typedDown{};  // the keys down last frame (typing)
     platform::InputState input;
     // (Testing) the scripted keys, fed in before each frame's events.
     bool scriptShot = false, scriptQuit = false;
@@ -270,9 +323,7 @@ int run(int argc, char** argv) {
                 // file), a new one written to the copy, held by the profile.
                 c.screen.records = profiles.recordsPath();
                 c.submitRecord = [&](const std::string& world, const std::string& car, float score) {
-                    std::string holder = options.profile;
-                    if (holder.empty() && profiles.names().size() == 1) holder = profiles.names()[0];
-                    profiles.submitRecord(world, car, score, holder);
+                    profiles.submitRecord(world, car, score, current);
                 };
                 c.autopilot = args.autopilot;
                 c.intro = args.intro;
@@ -310,6 +361,7 @@ int run(int argc, char** argv) {
         }
 
         ui.update(window->devices(), seconds);
+        typeKeys(window->devices(), typedDown, frontEnd);
         const bool down = anyDown(window->devices());
         const bool pressed = down && !wasDown;
         wasDown = down;

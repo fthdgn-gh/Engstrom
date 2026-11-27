@@ -37,6 +37,8 @@ public:
     void eraseMenuItem(const std::string& menu, const std::string& action);
     // The same for a list's last row (a bar list that follows a text list).
     void eraseLastMenuItem(const std::string& menu);
+    // The same for the row at `index`.
+    void eraseMenuItemAt(const std::string& menu, size_t index);
 
     // The window opened: its transitions play from the start, its menus get
     // their selections back and slide in again.

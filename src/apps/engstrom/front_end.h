@@ -23,6 +23,7 @@
 #include "play/options_screens.h"
 #include "play/screen_settings.h"
 #include "play/soundtrack_screen.h"
+#include "profile_screens.h"
 
 #include <functional>
 #include <map>
@@ -71,13 +72,24 @@ public:
     void optionsChanged() { audio_.setVolumes(options_.music, options_.sfx); }
     // The CONTROLS page (the app makes it: it needs the devices and files).
     void setControlsScreen(play::ControlsScreen* screen) { controls_ = screen; }
-    // The profile manager (`driver`): the original game's profiles, the one
-    // last chosen, and how to load one (false: it could not be read).
-    void setProfiles(std::vector<std::string> names, std::string chosen, std::function<bool(const std::string&)> load) {
-        profiles_ = std::move(names);
+    // The profile manager (`driver`): the profiles (the game's and
+    // Engstrom's), the one last chosen, and what it does with them.
+    struct ProfileActions {
+        std::function<std::vector<std::string>()> names;
+        std::function<bool(const std::string&)> load;  // read and taken up; false: it could not be read
+        std::function<bool(const std::string&)> exists;
+        // CREATE NEW DRIVER's: the name, the crew's name, logo and phone, the
+        // fresh arcade progress; taken up as the profile in use.
+        std::function<bool(const std::string&, const std::string&, int, int, const assets::ArcadeSave&)> create;
+        std::function<bool(const std::string&)> remove;  // DELETE
+    };
+    void setProfiles(ProfileActions actions, std::string chosen) {
+        profileActions_ = std::move(actions);
         chosenProfile_ = std::move(chosen);
-        loadProfile_ = std::move(load);
+        profiles_ = profileActions_.names ? profileActions_.names() : std::vector<std::string>{};
     }
+    // A key typed (the name keyboard): a character, or '\b' backspace.
+    void type(char c);
     // Where the lap records are read from now (the HI-SCORES viewer).
     void setRecordsPath(std::function<std::string()> path) { recordsPath_ = std::move(path); }
     // Where the arcade progress goes after an arcade race (the chosen
@@ -114,6 +126,10 @@ private:
     void applyCheat(const std::string& effect);
     void openProfiles(play::FrontEndWindow& w);
     void stepProfiles(play::FrontEndWindow& w, frontend::UiCode code);
+    // CREATE NEW DRIVER's screens, and its save.
+    void stepCreate(const std::string& name, const std::string& kind, frontend::UiCode code);
+    void saveNewProfile();
+    void askName(ProfileScreens::Entry entry, bool keepName = false);
     void readJetText();
     void openTutorial(play::FrontEndWindow& w);
     void playTutorial(play::FrontEndWindow& w, const std::string& item);
@@ -137,12 +153,14 @@ private:
     ArcadeScreens arcade_;
     CustomScreens custom_;
     ExtrasScreens extras_;
+    ProfileScreens profileScreens_;
     bool customRace_ = false;            // the race wanted (or run) is a custom race's
     bool arcadeTutorialAsked_ = false;   // VIEW SHOWOFF TUTORIAL? asked on this visit of the series list
     std::string tutorialReturn_;         // where the tutorial videos go back to
-    std::vector<std::string> profiles_;  // the game's profiles (the profile manager)
+    std::vector<std::string> profiles_;  // the profile manager's list
     std::string chosenProfile_;
-    std::function<bool(const std::string&)> loadProfile_;
+    ProfileActions profileActions_;
+    std::string deleteName_;  // the profile DELETE asks about
     std::function<void(const assets::ArcadeSave&)> saveProgress_;
     std::function<std::string()> recordsPath_;
     std::vector<std::string> jetText_;              // jettext<letter>.txt by line (the save messages)

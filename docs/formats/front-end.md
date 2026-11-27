@@ -227,16 +227,47 @@ PROFILE), the list CREATE NEW DRIVER then the profiles of the game's save
 folder ([saves.md](saves.md)), the bar DELETE (SELECT3) / OK / BACK.
 SELECT on a profile loads it and shows "Load Successful" (jettext's PC
 block), then the main menu; a profile that cannot be read shows "Load
-failed! Save game is corrupt". CREATE NEW DRIVER opens the name entry
-(`keyboard`; at most 10 profiles); DELETE asks "Are you sure you want to
-delete driver ..."; BACK returns to `start`. **Open:** the order of the
-list (the folders' order on disk?), the title's blinking.
+failed! Save game is corrupt". BACK returns to `start`. **Open:** the
+order of the list (the folders' order on disk?), the title's blinking.
 
-The port's profile manager lists the profiles (`engstrom::gameProfiles`,
+**CREATE NEW DRIVER** (with 10 drivers already: "There are too many
+drivers! Please delete an existing driver.", english.txt 1625) goes
+through four screens, then the save:
+
+| Step | Window | What | BACK |
+|---|---|---|---|
+| 1 | `keyboard` | NEW DRIVER NAME (472), starting from "Player" (167) | the list |
+| 2 | `cmschooselogo` | CREW LOGO: 19 logos (the window's 20 but `ui_chooselogo_19`) | the name again, as entered |
+| 3 | `cmsmobilechoose` | CHOOSE PHONE: MOTOROLA V980, V525, SHARP 902, GX30, SONY ERICSSON V800, K700I | the logo |
+| 4 | `keyboard` | NEW CREW NAME (473), starting from "MyCrew" (169) | the phone |
+| 5 | `saveprofile` | "Please wait...", then "Save Successful" and the main menu | none |
+
+The keyboard: names of 1 to 15 characters, letters and digits (the crew's
+name a space too); a key not allowed plays NO, DONE on an empty name only
+NO. The first key replaces the starting text; the PC's backspace there
+wipes all of it, the on-screen BKSPC one letter. DONE refuses a name that
+holds a word of `profanities.txt` and none of `nonprofanities.txt` (the
+name in lower case, letters and digits only): "Illegal name." (1738). A
+driver of the same name: "Driver already exists. Overwrite previous
+Driver?"; NO goes back to the name. The new profile is the one in use
+afterwards, with every option at its default and the arcade fresh.
+**Open:** what the game counts as the same name (case), how SHIFT and
+CAPS set a typed letter's case, how the phone's picture follows its name.
+
+**DELETE** (on a profile): "Are you sure you want to delete driver
+<name>?" (jettext), "Deleting...", then "Delete successful!" (english.txt
+1496) or "Could not delete driver."; the list is built again. **Open:**
+what the game removes on disk.
+
+The port's profile manager lists the profiles (Engstrom's and the game's,
 sorted by folder), opens on the one last chosen (`[game] profile` in
 settings.toml, else the first), loads its arcade progress and remembers
-the choice. CREATE NEW DRIVER and DELETE write the game's saves, so they
-say "Not in Engstrom yet".
+the choice. CREATE NEW DRIVER and DELETE are as above
+(`engstrom::ProfileScreens`), written to the port's own folders only
+([saves.md](saves.md#the-port)): the keyboard takes the PC's keys too
+(letters, SHIFT for capitals, digits, space, backspace); its SHIFT key
+makes the next letter lower case (the port's choice). The overwrite
+question comes for a name already listed, in any case.
 
 ## Extras (`extras`)
 

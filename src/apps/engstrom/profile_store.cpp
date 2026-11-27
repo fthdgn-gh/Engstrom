@@ -1,6 +1,7 @@
 #include "profile_store.h"
 
 #include "assets/frontend/high_scores.h"
+#include "core/config_file.h"
 #include "core/game_files.h"
 #include "core/log.h"
 #include "core/text.h"
@@ -69,12 +70,16 @@ std::vector<ProfileStore::Profile> ProfileStore::profiles() const {
         return std::any_of(out.begin(), out.end(),
                            [&](const Profile& p) { return core::toLower(p.name) == core::toLower(name); });
     };
+    const std::vector<std::string> hide = hidden();
+    const auto isHidden = [&](const std::string& name) {
+        return std::find(hide.begin(), hide.end(), core::toLower(name)) != hide.end();
+    };
     for (const auto& [name, folder] : scan(ownFolder())) {
         if (!known(name)) out.push_back({name, folder, true});
     }
     if (!gameSaves().empty()) {
         for (const auto& [name, folder] : scan(gameSaves())) {
-            if (!known(name)) out.push_back({name, folder, false});
+            if (!known(name) && !isHidden(name)) out.push_back({name, folder, false});
         }
     }
     std::sort(out.begin(), out.end(),
@@ -87,6 +92,97 @@ std::vector<std::string> ProfileStore::names() const {
     std::vector<std::string> out;
     for (const Profile& p : profiles()) out.push_back(p.name);
     return out;
+}
+
+bool ProfileStore::exists(const std::string& name) const {
+    return !name.empty() && find(name).has_value();
+}
+
+std::vector<std::string> ProfileStore::hidden() const {
+    // profiles\hidden.toml: the game's profiles deleted in Engstrom.
+    std::vector<std::string> out;
+    const auto data = core::GameFiles::readFile((ownFolder() / "hidden.toml").string());
+    if (!data) return out;
+    try {
+        const toml::table t = core::parseConfig({data->begin(), data->end()}, "hidden.toml");
+        if (const toml::node* list = t.get("hidden")) {
+            for (const std::string& n : core::configList(*list)) out.push_back(core::toLower(n));
+        }
+    } catch (const std::exception& e) {
+        core::logWarning(std::string("profiles: ") + e.what());
+    }
+    return out;
+}
+
+bool ProfileStore::setHidden(const std::vector<std::string>& names) {
+    std::string text =
+        "# The original game's profiles deleted in Engstrom: left out of its list\n"
+        "# (their files in the game's save folder are untouched).\nhidden = [";
+    for (size_t i = 0; i < names.size(); ++i) text += (i ? ", \"" : "\"") + names[i] + "\"";
+    text += "]\n";
+    std::error_code ec;
+    fs::create_directories(ownFolder(), ec);
+    return !ec && writeFile(ownFolder() / "hidden.toml", {text.begin(), text.end()});
+}
+
+bool ProfileStore::create(const NewProfile& profile, const assets::ArcadeSave& arcade) {
+    // Names are the keyboard's letters and digits (the crew's spaces too),
+    // so they are safe in a folder's name and in TOML strings.
+    const fs::path folder = ownFolder() / assets::profileFolderName(profile.name);
+    std::error_code ec;
+    if (fs::exists(folder, ec)) fs::remove_all(folder, ec);
+    fs::create_directories(folder, ec);
+    if (ec) {
+        core::logWarning("profile " + profile.name + ": cannot make " + folder.string());
+        return false;
+    }
+    const std::map<std::string, std::vector<uint8_t>> sections = {
+        {"ArcadeUnlock.sav", assets::writeArcadeSave(arcade)},
+        {"UIHelp.sav", std::vector<uint8_t>(assets::kUiHelpSize, 0)},
+    };
+    const std::string details =
+        "# Engstrom: what this profile's juicey.dat cannot hold yet (its\n"
+        "# settings.dat and CMSGlobal.sav are not written; docs/formats/saves.md).\n"
+        "crew = \"" +
+        profile.crew + "\"\nlogo = " + std::to_string(profile.logo) +
+        "  # 0..18\nphone = " + std::to_string(profile.phone) + "  # 0..5\n";
+    if (!writeFile(folder / "USERDATA", assets::writeProfileName(profile.name)) ||
+        !writeFile(folder / "juicey.dat", assets::writeSaveSet(sections)) ||
+        !writeFile(folder / "profile.toml", {details.begin(), details.end()})) {
+        core::logWarning("profile " + profile.name + ": cannot write " + folder.string());
+        return false;
+    }
+    core::logInfo("profile " + profile.name + ": made in " + folder.string());
+    return true;
+}
+
+bool ProfileStore::remove(const std::string& name) {
+    const auto profile = find(name);
+    if (!profile) return false;
+    if (profile->own) {
+        // Only ever a folder of Engstrom's own.
+        if (profile->folder.parent_path() != ownFolder()) return false;
+        std::error_code ec;
+        fs::remove_all(profile->folder, ec);
+        if (ec) {
+            core::logWarning("profile " + name + ": cannot delete " + profile->folder.string());
+            return false;
+        }
+        core::logInfo("profile " + name + ": Engstrom's copy deleted");
+    }
+    // The game's profile of the name (the copy's source, or the profile
+    // itself): hidden from the list, its files untouched.
+    bool inGame = false;
+    if (!gameSaves().empty()) {
+        for (const auto& [n, folder] : scan(gameSaves())) inGame = inGame || core::toLower(n) == core::toLower(name);
+    }
+    if (inGame) {
+        std::vector<std::string> hide = hidden();
+        if (std::find(hide.begin(), hide.end(), core::toLower(name)) == hide.end()) hide.push_back(core::toLower(name));
+        if (!setHidden(hide)) return false;
+        core::logInfo("profile " + name + ": the game's hidden in Engstrom (its files untouched)");
+    }
+    return true;
 }
 
 std::optional<ProfileStore::Profile> ProfileStore::find(const std::string& name) const {

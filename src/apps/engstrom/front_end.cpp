@@ -45,6 +45,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       arcade_(device, settings.gameDir, strings_, settings.widescreen),
       custom_(device, settings.gameDir, strings_, settings.widescreen, *arcade_.progress(), arcade_.races()),
       extras_(strings_, [this] { return recordsPath_ ? recordsPath_() : std::string(); }),
+      profileScreens_(strings_, settings.gameDir),
       optionsScreens_(options, strings_, [this] { optionsChanged(); }),
       saveOptions_(std::move(saveOptions)),
       sounds_([this](const std::string& name) { audio_.play(name); }) {
@@ -112,6 +113,17 @@ void FrontEnd::opened(const std::string& name) {
         }
         if (kind == "tutorial") openTutorial(w);
         if (kind == "profiles") openProfiles(w);
+        if (kind == "keyboard") profileScreens_.openKeyboard(w);
+        if (kind == "chooselogo") profileScreens_.openLogo(w);
+        if (kind == "choosephone") profileScreens_.openPhone(w);
+        if (kind == "saveprofile") {
+            // A driver of the name already: the game asks to overwrite.
+            if (profileActions_.exists && profileActions_.exists(profileScreens_.name())) {
+                showMessage("profile_exists");
+            } else {
+                saveNewProfile();
+            }
+        }
         if (kind == "hiscores") extras_.openHiScores(w);
         if (kind == "credits") extras_.openCredits(w);
         if (kind == "cheats") extras_.openCheats(w);
@@ -173,6 +185,11 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
         if (!out.empty()) out += "\n";
         out += jetText_[size_t(line)];
     }
+    // `profile_name`: the profile DELETE asks about, and "?", after the line.
+    if (message.get("profile_name") == "yes") {
+        if (!out.empty() && out.back() != ' ') out += ' ';
+        out += deleteName_ + "?";
+    }
     return out;
 }
 
@@ -207,6 +224,29 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
         } else if (tutorialReturn_ != navigator_.top() && !tutorialReturn_.empty()) {
             navigator_.request(frontend::Navigator::Move::SwitchTo, tutorialReturn_);
         }
+        return;
+    }
+    // CREATE NEW DRIVER: overwrite the driver of the name? NO: the name again.
+    if (name == "profile_exists") {
+        if (answer == play::MsgBox::Answer::Yes) {
+            saveNewProfile();
+        } else {
+            askName(ProfileScreens::Entry::Driver);
+        }
+        return;
+    }
+    // DELETE: the profile asked about, gone.
+    if (name == "profile_delete" && answer == play::MsgBox::Answer::Yes) {
+        const bool done = profileActions_.remove && profileActions_.remove(deleteName_);
+        if (done && core::toLower(deleteName_) == core::toLower(chosenProfile_)) chosenProfile_.clear();
+        if (profileActions_.names) profiles_ = profileActions_.names();
+        showMessage(done ? "profile_deleted" : "profile_delete_failed");
+        return;
+    }
+    // The list again (built anew: its rows are the profiles there are now).
+    if (name == "profile_deleted" || name == "profile_delete_failed") {
+        stale_.insert("driver");
+        navigator_.request(frontend::Navigator::Move::Reopen, "driver");
         return;
     }
     // AUTO-MOD CAR?: the car screen takes the answer.
@@ -296,25 +336,99 @@ void FrontEnd::stepProfiles(play::FrontEndWindow& w, frontend::UiCode code) {
         if (auto route = flow_.route(navigator_.top(), "back")) follow(*route);
         return;
     }
-    // CREATE NEW DRIVER and DELETE write the game's saves: not in the port.
+    // DELETE (on a profile): asked first.
     if (code == frontend::UiCode::Select3 && item && item->action == "profile") {
         sounds_.play("CLICK");
-        showMessage("not_yet");
+        deleteName_ = profiles_[size_t(item->value)];
+        showMessage("profile_delete");
         return;
     }
     if (code != frontend::UiCode::Select || !item) return;
-    sounds_.play("CLICK");
+    // CREATE NEW DRIVER: the name first; 10 drivers are the most.
     if (item->action != "profile") {
-        showMessage("not_yet");
+        constexpr size_t kMostDrivers = 10;
+        if (profiles_.size() >= kMostDrivers) {
+            sounds_.play("CLICK");
+            showMessage("profile_too_many");
+            return;
+        }
+        sounds_.play("CLICK");
+        profileScreens_.start();
+        askName(ProfileScreens::Entry::Driver);
         return;
     }
+    sounds_.play("CLICK");
     const std::string name = profiles_[size_t(item->value)];
-    if (loadProfile_ && loadProfile_(name)) {
+    if (profileActions_.load && profileActions_.load(name)) {
         chosenProfile_ = name;
         showMessage("profile_loaded");
     } else {
         showMessage("profile_load_failed");
     }
+}
+
+void FrontEnd::askName(ProfileScreens::Entry entry, bool keepName) {
+    profileScreens_.ask(entry, keepName);
+    navigator_.request(frontend::Navigator::Move::Reopen, "keyboard");
+}
+
+void FrontEnd::stepCreate(const std::string& name, const std::string& kind, frontend::UiCode code) {
+    // The order: the name, the logo, the phone, the crew's name, the save;
+    // BACK goes the other way (the name again from the logo, as entered).
+    play::FrontEndWindow& w = window(name);
+    using C = ProfileScreens::Choice;
+    using E = ProfileScreens::Entry;
+    const auto go = [&](const std::string& to) { navigator_.request(frontend::Navigator::Move::SwitchTo, to); };
+    if (kind == "keyboard") {
+        const C c = profileScreens_.stepKeyboard(w, code, sounds_);
+        const bool driver = profileScreens_.asking() == E::Driver;
+        if (c == C::Back) {
+            sounds_.play("CLICK");
+            go(driver ? "driver" : "cmsmobilechoose");
+        } else if (c == C::Illegal) {
+            showMessage("profile_illegal_name");
+        } else if (c == C::Done) {
+            go(driver ? "cmschooselogo" : "saveprofile");
+        }
+    } else if (kind == "chooselogo") {
+        const C c = profileScreens_.stepLogo(w, code);
+        if (c != C::None) sounds_.play("CLICK");
+        if (c == C::Back) askName(E::Driver, true);
+        if (c == C::Done) go("cmsmobilechoose");
+    } else if (kind == "choosephone") {
+        const C c = profileScreens_.stepPhone(w, code);
+        if (c != C::None) sounds_.play("CLICK");
+        if (c == C::Back) go("cmschooselogo");
+        if (c == C::Done) askName(E::Crew);
+    }
+}
+
+void FrontEnd::saveNewProfile() {
+    // A new profile's arcade: as fresh progress leaves it (the first
+    // series' races 1-4 open, their cars and routes unlocked).
+    game::ArcadeProgress fresh(arcade_.races());
+    assets::ArcadeSave save;
+    fresh.store(save);
+    const std::vector<std::string> carTable = assets::readNumberedList("car-table.toml");
+    const std::vector<std::string> routeTable = assets::readRouteList();
+    game::ArcadeUnlocks(fresh, arcade_.races()).store(save, carTable, routeTable);
+    const std::string& name = profileScreens_.name();
+    if (profileActions_.create &&
+        profileActions_.create(name, profileScreens_.crew(), profileScreens_.logo(), profileScreens_.phone(), save)) {
+        chosenProfile_ = name;
+        if (profileActions_.names) profiles_ = profileActions_.names();
+        showMessage("profile_saved");
+    } else {
+        showMessage("profile_save_failed");
+    }
+}
+
+void FrontEnd::type(char c) {
+    // Only the name keyboard takes typed keys, and not under a message.
+    if (messageBox_ || navigator_.top().empty()) return;
+    const frontend::Flow::Entry* e = flow_.window(navigator_.top());
+    if (!e || core::toLower(e->get("kind")) != "keyboard") return;
+    profileScreens_.type(window(navigator_.top()), c, sounds_);
 }
 
 void FrontEnd::openTutorial(play::FrontEndWindow& w) {
@@ -514,6 +628,8 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         stepTutorial(window(name), code);
     } else if (kind == "profiles") {
         stepProfiles(window(name), code);
+    } else if (kind == "keyboard" || kind == "chooselogo" || kind == "choosephone") {
+        stepCreate(name, kind, code);
     } else if (kind == "hiscores" || kind == "credits" || kind == "cheats") {
         play::FrontEndWindow& w = window(name);
         const ExtrasScreens::Choice c = kind == "hiscores"  ? extras_.stepHiScores(w, code)

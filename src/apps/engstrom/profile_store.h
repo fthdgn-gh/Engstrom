@@ -5,7 +5,8 @@
 // own copies of them in its settings folder (profiles\P<name>). A profile
 // is read from Engstrom's copy when there is one, else from the game's;
 // it is written only to Engstrom's copy, made from the game's files the
-// first time. The game's own saves are never written.
+// first time. The game's own saves are never written: a game profile
+// deleted is only hidden from Engstrom's list.
 
 #include "assets/frontend/profile_save.h"
 
@@ -23,8 +24,26 @@ public:
     explicit ProfileStore(std::string settingsFolder);
 
     // The profiles' names, Engstrom's copies and the game's together (one
-    // each), in their folders' order; at most 11, as the game lists.
+    // each, the hidden ones left out), in their folders' order; at most 11,
+    // as the game's save code reads (its list shows 10).
     std::vector<std::string> names() const;
+    bool exists(const std::string& name) const;  // any case
+
+    // A new profile (CREATE NEW DRIVER): its name, its crew's name, logo
+    // (0..18) and phone (0..5).
+    struct NewProfile {
+        std::string name, crew;
+        int logo = 0, phone = 0;
+    };
+    // Made in Engstrom's folders (one of the same name replaced): USERDATA,
+    // juicey.dat with `arcade` and an empty UIHelp.sav, and profile.toml
+    // with what juicey.dat cannot hold yet (the crew; its settings.dat and
+    // CMSGlobal.sav are not written: docs/formats/saves.md). False when it
+    // cannot be written.
+    bool create(const NewProfile& profile, const assets::ArcadeSave& arcade);
+    // DELETE: Engstrom's copy removed; a profile of the game's is hidden
+    // (its files untouched). False when it cannot be done.
+    bool remove(const std::string& name);
 
     using Sections = std::map<std::string, std::vector<uint8_t>>;
     // Profile `name`'s juicey.dat sections (any case; empty: the only
@@ -55,6 +74,8 @@ private:
     std::vector<Profile> profiles() const;
     std::optional<Profile> find(const std::string& name) const;
     std::filesystem::path ownFolder() const;
+    std::vector<std::string> hidden() const;  // lower case
+    bool setHidden(const std::vector<std::string>& names);
 
     std::string settingsFolder_;
 };

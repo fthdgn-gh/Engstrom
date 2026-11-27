@@ -48,5 +48,12 @@ std::vector<uint8_t> writeArcadeSave(const ArcadeSave& save);
 // A profile's USERDATA: a version float, then its name in UTF-16 (as UTF-8
 // here). Empty when it is too short.
 std::string parseProfileName(const std::vector<uint8_t>& data);
+// The same written for `name` (ASCII), with the game's version 1.38.
+std::vector<uint8_t> writeProfileName(const std::string& name);
+// The profile's folder: P and the name, spaces as _ (the game's rule).
+std::string profileFolderName(const std::string& name);
+// UIHelp.sav: one 32-bit value per CMS help screen, 13; a new profile's
+// all 0 (docs/formats/saves.md).
+inline constexpr size_t kUiHelpSize = 13 * 4;
 
 } // namespace assets

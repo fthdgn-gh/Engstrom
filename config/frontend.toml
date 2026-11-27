@@ -64,14 +64,70 @@ kind = "PressStart"
 next = "driver"
 idle = 100
 
-# PROFILE MANAGER: CREATE NEW DRIVER and the game's profiles; one chosen is
-# read (Load Successful), then the main menu. Creating and deleting write
-# the game's saves: not in the port.
+# PROFILE MANAGER: CREATE NEW DRIVER and the profiles (the game's and
+# Engstrom's); one chosen is read (Load Successful), then the main menu.
+# DELETE (SELECT3) asks first. Engstrom writes only its own profiles: a
+# game's profile deleted is hidden from the list (docs/formats/saves.md).
 [window.driver]
 kind    = "Profiles"
 menu    = "MENU"
 follow  = "BACKMENU"
 on.back = "goto start"
+
+# CREATE NEW DRIVER: the name (keyboard), the crew logo, the phone, the
+# crew's name (keyboard again), then the save. The code moves between them.
+[window.keyboard]
+kind = "Keyboard"
+
+[window.cmschooselogo]
+kind = "ChooseLogo"
+
+[window.cmsmobilechoose]
+kind = "ChoosePhone"
+
+[window.saveprofile]
+kind = "SaveProfile"
+
+# "There are too many drivers! Please delete an existing driver." (english 1625).
+[message.profile_too_many]
+choices = "ok"
+lines   = [1625]
+
+# "Illegal name." (english 1738): a bad word in the name.
+[message.profile_illegal_name]
+choices = "ok"
+lines   = [1738]
+
+# jettext's PC block: "Driver already exists. Overwrite previous Driver?"
+[message.profile_exists]
+choices   = "yesno"
+jet_lines = [82]
+
+# "Save Successful", then the main menu; "Save failed! Data write error".
+[message.profile_saved]
+choices   = "ok"
+jet_lines = [87]
+on.ok     = "goto menu"
+
+[message.profile_save_failed]
+choices   = "ok"
+jet_lines = [91]
+on.ok     = "goto driver"
+
+# DELETE: "Are you sure you want to delete driver <name>?", then "Delete
+# successful!" (english 1496) or "Could not delete driver."
+[message.profile_delete]
+choices      = "yesno"
+jet_lines    = [95]
+profile_name = "yes"
+
+[message.profile_deleted]
+choices = "ok"
+lines   = [1496]
+
+[message.profile_delete_failed]
+choices   = "ok"
+jet_lines = [97]
 
 # jettext's PC block: "Load Successful", "Load failed! Save game is corrupt".
 [message.profile_loaded]
