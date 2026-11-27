@@ -5,7 +5,7 @@ diagonals here (no font), so the SVG and the PNG look the same everywhere.
     python tools/make_branding.py            # writes docs/branding/
 
 Outputs: banner.svg, banner.png (1280 x 320), icon.svg, icon.png (512),
-icon.ico (16..256). Needs Pillow.
+icon.ico (16..256), icon.icns (macOS, 16..1024). Needs Pillow.
 """
 
 import math
@@ -233,7 +233,7 @@ def write_svg(path, W, Hb, shapes, slit_y, lines, bar):
 
 
 # --- the icon ---------------------------------------------------------------------------------
-def icon(path_png, path_svg, path_ico):
+def icon(path_png, path_svg, path_ico, path_icns):
     S = 512
     size = (S * SS, S * SS)
     img = Image.new("RGBA", size, (0, 0, 0, 0))
@@ -273,6 +273,8 @@ def icon(path_png, path_svg, path_ico):
     out = img.resize((S, S), Image.LANCZOS)
     out.save(path_png)
     out.save(path_ico, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    # macOS: from the drawing at 1024 (Pillow makes the smaller sizes).
+    img.resize((1024, 1024), Image.LANCZOS).save(path_icns)
 
     def pts(p):
         return " ".join(f"{x:.1f},{y:.1f}" for x, y in p)
@@ -316,7 +318,8 @@ def icon(path_png, path_svg, path_ico):
 def main():
     os.makedirs(OUT, exist_ok=True)
     banner(os.path.join(OUT, "banner.png"), os.path.join(OUT, "banner.svg"))
-    icon(os.path.join(OUT, "icon.png"), os.path.join(OUT, "icon.svg"), os.path.join(OUT, "icon.ico"))
+    icon(os.path.join(OUT, "icon.png"), os.path.join(OUT, "icon.svg"), os.path.join(OUT, "icon.ico"),
+         os.path.join(OUT, "icon.icns"))
     print("written to", os.path.normpath(OUT))
 
 

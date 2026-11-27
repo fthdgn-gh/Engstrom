@@ -18,9 +18,30 @@ target_link_libraries(engstrom PRIVATE engstrom_play engstrom_frontend engstrom_
                                        engstrom_platform engstrom_gfx engstrom_audio_output)
 target_compile_options(engstrom PRIVATE ${ENGSTROM_WARNINGS})
 
+# Its icon (docs/branding/, made by tools/make_branding.py): a resource in
+# the Windows executable; on macOS the game is an app bundle with the .icns.
+if(WIN32)
+    enable_language(RC)
+    set(ENGSTROM_ICON_ICO "${PROJECT_SOURCE_DIR}/docs/branding/icon.ico")
+    configure_file(engstrom.rc.in ${CMAKE_CURRENT_BINARY_DIR}/engstrom.rc @ONLY)
+    target_sources(engstrom PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/engstrom.rc)
+elseif(APPLE)
+    set(_icns "${PROJECT_SOURCE_DIR}/docs/branding/icon.icns")
+    target_sources(engstrom PRIVATE ${_icns})
+    set_source_files_properties(${_icns} PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    set_target_properties(engstrom PROPERTIES
+        MACOSX_BUNDLE TRUE
+        OUTPUT_NAME Engstrom
+        MACOSX_BUNDLE_BUNDLE_NAME Engstrom
+        MACOSX_BUNDLE_GUI_IDENTIFIER org.engstrom.Engstrom
+        MACOSX_BUNDLE_ICON_FILE icon.icns)
+endif()
+
 # The port's config files (config/ at the top of the repository) next to the executable.
 add_custom_command(TARGET engstrom POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/config $<TARGET_FILE_DIR:engstrom>/config)
 # The port's own pictures (data/: the pads' prompt pictures) next to it too.
 add_custom_command(TARGET engstrom POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/data $<TARGET_FILE_DIR:engstrom>/data)
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/data $<TARGET_FILE_DIR:engstrom>/data
+    COMMAND ${CMAKE_COMMAND} -E copy ${PROJECT_SOURCE_DIR}/docs/branding/icon.png $<TARGET_FILE_DIR:engstrom>/data/icon.png)
+# (On macOS $<TARGET_FILE_DIR> is the bundle's Contents/MacOS, where the game looks.)

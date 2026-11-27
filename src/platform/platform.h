@@ -162,6 +162,9 @@ public:
     // A window of `width` x `height`, or the full screen at the desktop's
     // own mode.
     virtual void setDisplay(int width, int height, bool fullscreen) = 0;
+    // The window's icon (title bar, task bar, dock where the system takes
+    // it from the window): `rgba` is width x height pixels, 4 bytes each.
+    virtual void setIcon(int width, int height, const uint8_t* rgba) = 0;
 
     // Backend-specific handle for the graphics backend (SDL_Window* for sdl3).
     virtual void* nativeHandle() const = 0;

@@ -1,0 +1,3 @@
+// Windows resources of the game (CMake fills in the path): its icon, which
+// Explorer and the task bar show (docs/branding/icon.ico).
+1 ICON "@ENGSTROM_ICON_ICO@"

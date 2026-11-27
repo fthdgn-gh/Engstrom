@@ -177,6 +177,13 @@ int run(int argc, char** argv) {
         args.height = options.windowHeight;
     }
     auto window = platform::createWindow("Engstrom", args.width, args.height, fullscreen);
+    // Its icon: Engstrom's own (docs/branding/icon.png, copied to data/).
+    if (const auto png =
+            core::GameFiles::readFile((std::filesystem::path(core::layers().portDir) / "data" / "icon.png").string())) {
+        uint32_t w = 0, h = 0;
+        std::vector<uint8_t> rgba;
+        if (core::readPng(*png, w, h, rgba)) window->setIcon(int(w), int(h), rgba.data());
+    }
     if (fullscreen) {
         // Drawn at the screen's own size.
         int w = 0, h = 0;

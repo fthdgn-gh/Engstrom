@@ -296,6 +296,13 @@ public:
     void pixelSize(int& width, int& height) const override {
         if (!SDL_GetWindowSizeInPixels(window_, &width, &height)) width = height = 0;
     }
+    void setIcon(int width, int height, const uint8_t* rgba) override {
+        SDL_Surface* surface =
+            SDL_CreateSurfaceFrom(width, height, SDL_PIXELFORMAT_RGBA32, const_cast<uint8_t*>(rgba), width * 4);
+        if (!surface) return;
+        SDL_SetWindowIcon(window_, surface);
+        SDL_DestroySurface(surface);
+    }
     void setDisplay(int width, int height, bool fullscreen) override {
         SDL_SetWindowFullscreen(window_, fullscreen);
         if (!fullscreen) SDL_SetWindowSize(window_, width, height);

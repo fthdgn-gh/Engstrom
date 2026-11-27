@@ -327,6 +327,10 @@ on macOS, then the release build, uploaded as the artifact
 `engstrom-<target>` (the game, `config/`, `data/`, the licence). FFmpeg
 is cached per target until `tools/build_ffmpeg.sh` changes.
 
-The macOS builds are plain programs, not signed app bundles: a downloaded
-one needs its quarantine flag removed (`xattr -dr com.apple.quarantine
-engstrom`) before it runs.
+On macOS the game is an app bundle, `Engstrom.app` (its icon, and
+`config/` and `data/` beside the program in `Contents/MacOS`). It is not
+signed with a developer identity, so a downloaded one needs its quarantine
+flag removed (`xattr -dr com.apple.quarantine Engstrom.app`) before it
+runs. On Windows the icon is a resource in `engstrom.exe`; everywhere the
+window takes it from `data/icon.png` (docs/branding/, made by
+`tools/make_branding.py`).
