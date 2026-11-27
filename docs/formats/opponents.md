@@ -122,9 +122,23 @@ a value that the code never fills, so it leaves the throttle alone; not
 ported (a live read could still find otherwise). Not ported yet: an
 oversteer correction (`2(R − F)²` of the rear's extra slide added to the
 steering by the yaw rate's sign; which way it turns is open), the
-finishers' staggered stop, and the grid (the game holds the cars with the
-handbrake in first gear and revs their engines with a random blip; it may
-first roll them 15 m: open).
+finishers' staggered stop, and the grid's roll-out (by the code every car
+first rolls 15 m at throttle 0.4 before the hold: open until read live).
+
+## The grid
+
+Before the go the game holds each AI car (handbrake, brake, clutch open in
+first gear) and blips its engine: each driver draws an "on" blip of
+0.5-0.95 throttle lasting 0.1-0.325 s and an "off" of 0-0.36 for
+0.1-0.325 s (each from `rand % 10`). When a blip's time is up the next is
+off if `(rand % 10)/11` is at most a chance, else the other one. Over the
+last 8 s, with `k = (8 − time to go)/8`, the chance is `0.7 − k` and every
+frame the on blip gains `k/75` throttle and `k/100` s, so by the go the on
+blips are full throttle and long. The throttle goes on the car squared,
+as the AI's always does. The game adds its bumps once a frame; the port
+once per 1/60 s. Which blip a driver starts on is open (the port: off).
+Port: `game::GridRevs`, with the cars held in neutral (the engine revs
+free, as with the game's open clutch).
 
 ## Skill and the rubber band
 

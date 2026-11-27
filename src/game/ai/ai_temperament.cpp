@@ -57,6 +57,36 @@ constexpr float kRationLaps = 15.0f;
 
 } // namespace
 
+void GridRevs::start(Dice& dice) {
+    const auto tenth = [&] { return float(int(dice.roll() * 9.999f)); };  // the game's rand() % 10
+    value_[0] = 0.5f + 0.05f * tenth();
+    time_[0] = 0.1f + 0.025f * tenth();
+    value_[1] = 0.04f * tenth();
+    time_[1] = 0.1f + 0.025f * tenth();
+    pair_ = 1;
+    timer_ = 0.0f;
+    chance_ = 0.7f;
+}
+
+float GridRevs::update(float countdown, float seconds, Dice& dice) {
+    timer_ -= seconds;
+    if (timer_ <= 0.0f) {
+        const float draw = float(int(dice.roll() * 9.999f)) / 11.0f;
+        pair_ = draw <= chance_ ? 1 : 1 - pair_;
+        timer_ = time_[pair_];
+    }
+    // The last 8 s: the on blips grow (a step of 1/60 s, as the game's
+    // frames), the switches to off thin out.
+    if (countdown < 8.0f) {
+        const float k = (8.0f - countdown) / 8.0f;
+        chance_ = std::max(0.0f, 0.7f - k);
+        const float steps = seconds * 60.0f;
+        value_[0] += k / 75.0f * steps;
+        time_[0] += k / 100.0f * steps;
+    }
+    return std::clamp(value_[pair_], 0.0f, 1.0f);
+}
+
 void DriverMode::start(bool named, Dice& dice) {
     mode_ = named ? 2 : 1;
     meter_ = above_ = 0.0f;

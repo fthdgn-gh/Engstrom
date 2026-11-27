@@ -55,6 +55,24 @@ private:
     float decide_ = 1;             // s to the next decision
 };
 
+// The engine blips a driver gives on the grid: on (0.5..0.95 throttle for
+// 0.1..0.325 s) and off (0..0.36), switching at random, the on blips longer
+// and harder and the switches to off rarer over the last 8 s.
+// docs/formats/opponents.md, "The grid".
+class GridRevs {
+public:
+    void start(Dice& dice);
+    // One step of `seconds`, `countdown` s before the go: the throttle (0..1,
+    // before the pedal's squaring).
+    float update(float countdown, float seconds, Dice& dice);
+
+private:
+    float value_[2] = {}, time_[2] = {};  // on, off
+    int pair_ = 1;
+    float timer_ = 0;
+    float chance_ = 0.7f;  // of switching to off rather than over
+};
+
 // The skill a driver brings to this frame, and how much of the throttle.
 class Pace {
 public:

@@ -83,6 +83,16 @@ public:
     float cornering = 1;                           // its car's share of a bend's speed
     float skill() const { return pace_.skill(); }  // this frame's: base, driver mode and rubber band
     int mode() const { return mode_.mode(); }      // 2 attacking, 1 steady, 0 easing off
+    // On the grid, `countdown` s before the go: the engine blip's throttle,
+    // shaped as the pedal (squared).
+    float gridThrottle(float countdown, float seconds) {
+        if (!revsStarted_) {
+            revs_.start(dice_);
+            revsStarted_ = true;
+        }
+        const float t = revs_.update(countdown, seconds, dice_);
+        return t * t;
+    }
     float meter() const { return mode_.meter(); }
 
 private:
@@ -101,6 +111,8 @@ private:
     Mistakes mistakes_;
     DriverMode mode_;
     bool modeStarted_ = false;
+    GridRevs revs_;
+    bool revsStarted_ = false;
     NitroPolicy nitro_;
     Recovery recovery_;
 };

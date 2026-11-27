@@ -955,6 +955,24 @@ int main() {
     }
 
     {
+        // The grid: blips on and off; over the last 8 s the on blips come
+        // to full throttle.
+        game::Dice dice(5);
+        game::GridRevs revs;
+        revs.start(dice);
+        int switches = 0;
+        float last = -1.0f, early = 0.0f, late = 0.0f;
+        for (int i = 0; i < 12 * 60; ++i) {
+            const float countdown = 12.0f - float(i) / 60.0f;
+            const float t = revs.update(countdown, 1.0f / 60.0f, dice);
+            if (last >= 0.0f && t != last) ++switches;
+            last = t;
+            (countdown > 8.0f ? early : late) = std::max(countdown > 8.0f ? early : late, t);
+        }
+        check(switches > 10 && early < 0.96f && late == 1.0f, "grid revs: blips on and off, full on by the go");
+    }
+
+    {
         // The HARD difficulty: base skill 0.75 x + 0.25, before the rubber band.
         game::Pace normal, hard;
         game::Dice dice(1);

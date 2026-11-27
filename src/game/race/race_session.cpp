@@ -262,8 +262,9 @@ void RaceSession::step() {
                                   car.vehicle->forwardSpeed());
         }
         if (phase_ == Phase::Countdown) {
-            c.brake = 1.0f;  // held on the line
-            if (car.player) c.throttle = playerControls_.throttle;
+            c.brake = 1.0f;  // held on the line (in neutral: the engine revs free)
+            // The player revs as it likes; the AI blips its engine.
+            c.throttle = car.player ? playerControls_.throttle : car.ai.gridThrottle(-clock_, kStep);
             c.steering = car.player ? playerControls_.steering : 0.0f;
         } else if (car.player && !car.finished && !autopilot_) {
             c = playerControls_;
