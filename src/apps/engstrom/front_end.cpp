@@ -1,5 +1,7 @@
 #include "front_end.h"
 
+#include "assets/frontend/game_text.h"
+
 #include "assets/frontend/movie_info.h"
 #include "core/game_files.h"
 #include "core/log.h"
@@ -47,6 +49,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
     audio_.setVolumes(options_.music, options_.sfx);
     movies_.setSoundOut([this](const video::Audio* sound) { audio_.playMovieSound(sound); });
     movies_.setAudioTrack(assets::language().movieTrack);
+    readJetText();
     navigator_.onOpen = [this](const std::string& name) { opened(name); };
     navigator_.onClose = [this](const std::string& name) { closed(name); };
     navigator_.request(frontend::Navigator::Move::SwitchTo, first);
@@ -100,6 +103,7 @@ void FrontEnd::opened(const std::string& name) {
             }
         }
         if (kind == "tutorial") openTutorial(w);
+        if (kind == "profiles") openProfiles(w);
         if (kind == "customloading") custom_.openLoading(w);
         if (kind == "arcaderesults") arcade_.openResults(w);
         // OPTIONS: its menu, and each page. The backdrop opens its window on
@@ -145,6 +149,13 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
         if (line < 0 || size_t(line) >= strings_.size()) continue;
         if (!out.empty()) out += "\n";
         out += strings_[size_t(line)];
+    }
+    // `jet_lines`: jettext<letter>.txt lines (the save messages; its PC block).
+    for (const std::string& n : message.list("jet_lines")) {
+        const int line = std::atoi(n.c_str());
+        if (line < 0 || size_t(line) >= jetText_.size()) continue;
+        if (!out.empty()) out += "\n";
+        out += jetText_[size_t(line)];
     }
     return out;
 }
@@ -196,6 +207,7 @@ void FrontEnd::changeLanguage(const std::string& page) {
     core::GameFiles files(settings_.gameDir);
     files.mount("scripts.dat");
     strings_ = assets::readGameText(files);  // in place: the screens hold it
+    readJetText();
     movies_.setAudioTrack(assets::language().movieTrack);
     if (controls_) controls_->readText(strings_);
     // The windows read their captions as they are built: the closed ones
@@ -209,6 +221,84 @@ void FrontEnd::changeLanguage(const std::string& page) {
         }
     }
     if (auto route = flow_.route(page, "language")) follow(*route);
+}
+
+void FrontEnd::readJetText() {
+    // The save messages' file, in the language (English's if it has none):
+    // one quoted message a line, comments (#) and all, by line number.
+    core::GameFiles files(settings_.gameDir);
+    files.mount("scripts.dat");
+    auto data = files.read("jettext" + assets::language().letter + ".txt");
+    if (!data) data = files.read("jettexte.txt");
+    jetText_.clear();
+    if (!data) return;
+    for (std::string line : assets::parseGameText(*data)) jetText_.push_back(line);
+}
+
+void FrontEnd::openProfiles(play::FrontEndWindow& w) {
+    // PROFILE MANAGER (docs/formats/front-end.md, "The profile manager"):
+    // CREATE NEW DRIVER, then the game's profiles; it opens on the one last
+    // chosen (else the first).
+    constexpr size_t kTitle = 2017;
+    if (kTitle < strings_.size()) w.screen().setText("TITLE", strings_[kTitle]);
+    for (const assets::UiElement& e : w.screen().window().elements) {
+        if (core::toUpper(e.id).find("DATE") != std::string::npos) w.screen().setVisible(e.id, false);
+    }
+    frontend::Menu* menu = w.menus().find("MENU");
+    if (!menu || menu->items().empty()) return;
+    // CREATE NEW DRIVER: the window's own row, its caption from its language file.
+    std::vector<frontend::MenuItem> items = {menu->items()[0]};
+    const std::vector<std::string> own = w.screen().menuCaptions("MENU");
+    std::vector<std::string> captions = {own.empty() ? std::string() : own[0]};
+    items[0].caption = captions[0];
+    int select = profiles_.empty() ? 0 : 1;
+    for (size_t i = 0; i < profiles_.size(); ++i) {
+        frontend::MenuItem item = items[0];
+        item.caption = profiles_[i];
+        item.action = "profile";
+        item.value = float(i);
+        item.enabled = true;
+        items.push_back(item);
+        captions.push_back(profiles_[i]);
+        if (core::toLower(profiles_[i]) == core::toLower(chosenProfile_)) select = int(i) + 1;
+    }
+    w.screen().setMenuItems("MENU", captions);
+    menu->setItems(items);
+    menu->select(select);
+    if (frontend::Menu* bars = w.menus().find("BACKMENU"); bars && !bars->items().empty()) {
+        std::vector<frontend::MenuItem> barItems(items.size(), bars->items()[0]);
+        for (size_t i = 1; i < items.size(); ++i) w.screen().duplicateMenuItem("BACKMENU", 0);
+        bars->setItems(barItems);
+    }
+}
+
+void FrontEnd::stepProfiles(play::FrontEndWindow& w, frontend::UiCode code) {
+    const frontend::Menu* menu = w.menus().find("MENU");
+    const frontend::MenuItem* item = menu ? menu->selectedItem() : nullptr;
+    if (code == frontend::UiCode::Back) {
+        sounds_.play("CLICK");
+        if (auto route = flow_.route(navigator_.top(), "back")) follow(*route);
+        return;
+    }
+    // CREATE NEW DRIVER and DELETE write the game's saves: not in the port.
+    if (code == frontend::UiCode::Select3 && item && item->action == "profile") {
+        sounds_.play("CLICK");
+        showMessage("not_yet");
+        return;
+    }
+    if (code != frontend::UiCode::Select || !item) return;
+    sounds_.play("CLICK");
+    if (item->action != "profile") {
+        showMessage("not_yet");
+        return;
+    }
+    const std::string name = profiles_[size_t(item->value)];
+    if (loadProfile_ && loadProfile_(name)) {
+        chosenProfile_ = name;
+        showMessage("profile_loaded");
+    } else {
+        showMessage("profile_load_failed");
+    }
 }
 
 void FrontEnd::openTutorial(play::FrontEndWindow& w) {
@@ -376,6 +466,8 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         followCustom(name, c);
     } else if (kind == "tutorial") {
         stepTutorial(window(name), code);
+    } else if (kind == "profiles") {
+        stepProfiles(window(name), code);
     } else if (kind == "arcadeloading" || kind == "customloading") {
         // On the way back from a race: the game shows it for three frames,
         // then loads the front end (the port has nothing to load) and goes on

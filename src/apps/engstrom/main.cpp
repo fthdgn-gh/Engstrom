@@ -156,8 +156,17 @@ int run(int argc, char** argv) {
                                 saveOptions);
     frontEnd.setControlsScreen(&controlsScreen);
     frontEnd.setLanguages(assets::installedLanguages(files));
-    // The player's arcade progress, read from the original game's profile.
+    // The player's arcade progress, read from the original game's profile
+    // (the one last chosen, or the only one), and the profile manager's.
     if (const auto save = engstrom::readGameArcadeSave(options.profile)) frontEnd.loadArcadeSave(*save);
+    frontEnd.setProfiles(engstrom::gameProfiles(), options.profile, [&](const std::string& name) {
+        const auto save = engstrom::readGameArcadeSave(name);
+        if (!save) return false;
+        frontEnd.loadArcadeSave(*save);
+        options.profile = name;
+        saveOptions();
+        return true;
+    });
     // The soundtrack, made once: its playlist carries on from race to race.
     play::MusicPlayer music(settings.gameDir);
     music.setPlaylist(options.soundtracksOff);

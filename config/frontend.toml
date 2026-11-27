@@ -64,10 +64,24 @@ kind = "PressStart"
 next = "driver"
 idle = 100
 
-# The profile manager is not ported yet (its decode is open): straight on.
+# PROFILE MANAGER: CREATE NEW DRIVER and the game's profiles; one chosen is
+# read (Load Successful), then the main menu. Creating and deleting write
+# the game's saves: not in the port.
 [window.driver]
-kind = "Pass"
-next = "menu"
+kind    = "Profiles"
+menu    = "MENU"
+follow  = "BACKMENU"
+on.back = "goto start"
+
+# jettext's PC block: "Load Successful", "Load failed! Save game is corrupt".
+[message.profile_loaded]
+choices   = "ok"
+jet_lines = [86]
+on.ok     = "goto menu"
+
+[message.profile_load_failed]
+choices   = "ok"
+jet_lines = [93]
 
 # --- The main menu ---------------------------------------------------------------
 # The orange bars (BACKMENU) follow the list (MENU) without easing: the bar jumps.

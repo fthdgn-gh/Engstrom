@@ -220,6 +220,24 @@ about losing unsaved progress (back on the main menu).
 The front-end music is `audio\ui\music1`, a 9.7 s loop (the video's music
 repeats every 9.66 s).
 
+### The profile manager (`driver`)
+
+Title "Profile Manager" (english.txt 2017, not the window's own LOAD
+PROFILE), the list CREATE NEW DRIVER then the profiles of the game's save
+folder ([saves.md](saves.md)), the bar DELETE (SELECT3) / OK / BACK.
+SELECT on a profile loads it and shows "Load Successful" (jettext's PC
+block), then the main menu; a profile that cannot be read shows "Load
+failed! Save game is corrupt". CREATE NEW DRIVER opens the name entry
+(`keyboard`; at most 10 profiles); DELETE asks "Are you sure you want to
+delete driver ..."; BACK returns to `start`. **Open:** the order of the
+list (the folders' order on disk?), the title's blinking.
+
+The port's profile manager lists the profiles (`engstrom::gameProfiles`,
+sorted by folder), opens on the one last chosen (`[game] profile` in
+settings.toml, else the first), loads its arcade progress and remembers
+the choice. CREATE NEW DRIVER and DELETE write the game's saves, so they
+say "Not in Engstrom yet".
+
 ## The main menu (`menu`)
 
 Eight items over the looping `hub_01` movie: CAREER (`CMSHub`), ARCADE
@@ -263,8 +281,8 @@ motion blur, reflections, steering sensitivity, and LIGHT FLARES gating
 the exposure. Stored, not applied yet: speech, auto gears, the
 difficulty, brightness, track detail, shadows, depth of field, the wheel
 and voice settings. The game resets the options to defaults each time the
-title screen opens (a profile then brings its own); the port, without
-profiles, keeps its file.
+title screen opens (a profile then brings its own); the port keeps its
+own file (on its first run started from the profile's, [saves.md](saves.md)).
 
 The port's pages (`play::OptionsScreens`; in the front end the windows in
 config/frontend.toml, in a race `play::PauseMenu`): OPTIONS from the main

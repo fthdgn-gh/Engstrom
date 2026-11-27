@@ -92,8 +92,10 @@ after their 0.
 ## The port
 
 `assets::parseSaveSet`, `assets::parseArcadeSave`,
-`assets::parseProfileName`. The game app reads the profile named by
-`[game] profile` in `settings.toml`, or the only profile when there is one,
+`assets::parseProfileName`. The profile manager lists the profiles and
+reads the one chosen ([front-end.md](front-end.md#the-profile-manager-driver));
+at start the game app reads the profile named by `[game] profile` in
+`settings.toml` (the last chosen), or the only profile when there is one,
 and takes its arcade progress (`game::ArcadeProgress::load`); custom race
 offers the cars and routes the save has unlocked besides what the progress
 unlocks (`game::ArcadeUnlocks`). A file that does not check out is left

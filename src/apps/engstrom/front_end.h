@@ -70,6 +70,13 @@ public:
     void optionsChanged() { audio_.setVolumes(options_.music, options_.sfx); }
     // The CONTROLS page (the app makes it: it needs the devices and files).
     void setControlsScreen(play::ControlsScreen* screen) { controls_ = screen; }
+    // The profile manager (`driver`): the original game's profiles, the one
+    // last chosen, and how to load one (false: it could not be read).
+    void setProfiles(std::vector<std::string> names, std::string chosen, std::function<bool(const std::string&)> load) {
+        profiles_ = std::move(names);
+        chosenProfile_ = std::move(chosen);
+        loadProfile_ = std::move(load);
+    }
     // The player's arcade progress from the original game's profile.
     void loadArcadeSave(const assets::ArcadeSave& save);
     // The languages the GAME page's LANGUAGE row offers.
@@ -97,6 +104,9 @@ private:
     // again (their captions); then the page's "language" route.
     void changeLanguage(const std::string& page);
     // The Show Off tutorial videos (`vid_tutorial`).
+    void openProfiles(play::FrontEndWindow& w);
+    void stepProfiles(play::FrontEndWindow& w, frontend::UiCode code);
+    void readJetText();
     void openTutorial(play::FrontEndWindow& w);
     void playTutorial(play::FrontEndWindow& w, const std::string& item);
     void stepTutorial(play::FrontEndWindow& w, frontend::UiCode code);
@@ -118,9 +128,13 @@ private:
     play::MoviePlayer movies_;
     ArcadeScreens arcade_;
     CustomScreens custom_;
-    bool customRace_ = false;                       // the race wanted (or run) is a custom race's
-    bool arcadeTutorialAsked_ = false;              // VIEW SHOWOFF TUTORIAL? asked on this visit of the series list
-    std::string tutorialReturn_;                    // where the tutorial videos go back to
+    bool customRace_ = false;            // the race wanted (or run) is a custom race's
+    bool arcadeTutorialAsked_ = false;   // VIEW SHOWOFF TUTORIAL? asked on this visit of the series list
+    std::string tutorialReturn_;         // where the tutorial videos go back to
+    std::vector<std::string> profiles_;  // the game's profiles (the profile manager)
+    std::string chosenProfile_;
+    std::function<bool(const std::string&)> loadProfile_;
+    std::vector<std::string> jetText_;              // jettext<letter>.txt by line (the save messages)
     std::optional<assets::ArcadeSave> arcadeSave_;  // the original game's profile's
     play::OptionsScreens optionsScreens_;
     play::ControlsScreen* controls_ = nullptr;

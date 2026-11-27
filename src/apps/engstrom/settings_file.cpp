@@ -9,6 +9,7 @@
 #include <windows.h>
 #endif
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -45,25 +46,38 @@ int gameLanguageSetting() {
 
 namespace {
 
+// The profiles: a folder of SAVE whose name starts with P, named by its
+// USERDATA; in the folders' order (as listed), at most 11 as the game's.
+std::vector<std::pair<std::string, std::filesystem::path>> profileFolders() {
+    namespace fs = std::filesystem;
+    std::vector<std::pair<std::string, fs::path>> profiles;
+    const char* appData = std::getenv("APPDATA");
+    if (!appData) return profiles;
+    const fs::path saves = fs::path(appData) / "THQ" / "Juiced" / "SAVE";
+    std::error_code ec;
+    if (!fs::is_directory(saves, ec)) return profiles;
+    std::vector<fs::path> folders;
+    for (const auto& entry : fs::directory_iterator(saves, ec)) {
+        const std::string folder = entry.path().filename().string();
+        if (entry.is_directory() && !folder.empty() && (folder[0] == 'P' || folder[0] == 'p'))
+            folders.push_back(entry.path());
+    }
+    std::sort(folders.begin(), folders.end());
+    for (const fs::path& folder : folders) {
+        const auto userData = core::GameFiles::readFile((folder / "USERDATA").string());
+        if (!userData) continue;
+        profiles.emplace_back(assets::parseProfileName(*userData), folder);
+        if (profiles.size() == 11) break;
+    }
+    return profiles;
+}
+
 // The sections of the original game's profile `name` (any case; empty: the
 // only profile there is); none when there is no such profile or its file
 // does not check out.
 std::optional<std::map<std::string, std::vector<uint8_t>>> readGameProfile(const std::string& name) {
     namespace fs = std::filesystem;
-    const char* appData = std::getenv("APPDATA");
-    if (!appData) return std::nullopt;
-    const fs::path saves = fs::path(appData) / "THQ" / "Juiced" / "SAVE";
-    std::error_code ec;
-    if (!fs::is_directory(saves, ec)) return std::nullopt;
-    // A profile is a folder whose name starts with P; its USERDATA names it.
-    std::vector<std::pair<std::string, fs::path>> profiles;
-    for (const auto& entry : fs::directory_iterator(saves, ec)) {
-        const std::string folder = entry.path().filename().string();
-        if (!entry.is_directory() || folder.empty() || (folder[0] != 'P' && folder[0] != 'p')) continue;
-        const auto userData = core::GameFiles::readFile((entry.path() / "USERDATA").string());
-        if (!userData) continue;
-        profiles.emplace_back(assets::parseProfileName(*userData), entry.path());
-    }
+    const std::vector<std::pair<std::string, fs::path>> profiles = profileFolders();
     const fs::path* folder = nullptr;
     for (const auto& [profile, path] : profiles) {
         if (!name.empty() && core::toLower(profile) == core::toLower(name)) folder = &path;
@@ -87,6 +101,12 @@ std::optional<std::map<std::string, std::vector<uint8_t>>> readGameProfile(const
 }
 
 } // namespace
+
+std::vector<std::string> gameProfiles() {
+    std::vector<std::string> names;
+    for (const auto& [name, folder] : profileFolders()) names.push_back(name);
+    return names;
+}
 
 std::optional<assets::ArcadeSave> readGameArcadeSave(const std::string& name) {
     const auto sections = readGameProfile(name);
