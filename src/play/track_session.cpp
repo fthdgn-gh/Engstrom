@@ -13,6 +13,7 @@
 #include "game/race/race_track.h"
 #include "game/race/show_off_zones.h"
 #include "input/controls.h"
+#include "platform/platform.h"
 #include "play/panic_marks.h"
 #include "scene/environment.h"
 
@@ -27,14 +28,24 @@ namespace {
 
 constexpr float kPi = 3.14159265f;
 
+// The memory left after a step of loading a race, where the system tells
+// (the PS5's title heap): what each step costs.
+void logMemory(const char* step) {
+    if (const std::string memory = platform::memoryNote(); !memory.empty()) {
+        core::logInfo(std::string("race load: ") + step + ", " + memory);
+    }
+}
+
 } // namespace
 
 TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const Config& config)
     : device_(device), window_(window), config_(config) {
     takeOptions();
     const Config& c = config_;
+    logMemory("start");
     track_ = std::make_unique<scene::TrackModel>(device_, c.gameDir, c.track, c.route, c.timeOfDay, c.wet,
                                                  c.weather.atmosphere);
+    logMemory("track");
     // On a track the car reflects a cube rendered around it (the game
     // re-renders it as the car moves); the puddles' mirror in wet weather.
     if (!c.car.empty()) environment_ = device_.createRenderCube(128);
@@ -50,6 +61,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         // As a race loads a car: headlights on at night or in the wet; a race
         // then switches the rest each frame (boh-model.md, "Lights").
         car_->setLights(false, false, track_->night() || c.wet);
+        logMemory("player's car");
         renderCarEnvironment(scene::kAllFaces);
     }
 
@@ -101,6 +113,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         }
         driver_ = std::make_unique<RaceDriver>(device_, c.gameDir, track_->route(), collision_.get(), entries, laps,
                                                c.race != nullptr, car_.get(), &looks);
+        logMemory("the race's cars");
         driver_->setAutopilot(c.autopilot);
         driver_->setAutoGears(c.autoGears);
         driver_->setHardAi(c.hardAi);
@@ -154,6 +167,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         weather_ = std::make_unique<game::Weather>(&atm, uint32_t(std::max(1, c.raceNumber)));
     }
     makeEffects();
+    logMemory("effects");
     if (driver_ && c.sound) {
         sound_ = std::make_unique<RaceSound>(c.gameDir, *driver_, c.weather, c.wet, c.recordAudio);
         sound_->setVolume(c.sfxVolume);
