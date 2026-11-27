@@ -94,7 +94,8 @@ public:
     void setRecordsPath(std::function<std::string()> path) { recordsPath_ = std::move(path); }
     // Where the arcade progress goes after an arcade race (the chosen
     // profile's Engstrom copy); not set: nowhere.
-    void setSaveProgress(std::function<void(const assets::ArcadeSave&)> save) { saveProgress_ = std::move(save); }
+    // (False: it could not be written, or there is no profile in use.)
+    void setSaveProgress(std::function<bool(const assets::ArcadeSave&)> save) { saveProgress_ = std::move(save); }
     // The player's arcade progress from the original game's profile.
     void loadArcadeSave(const assets::ArcadeSave& save);
     // The languages the GAME page's LANGUAGE row offers.
@@ -122,7 +123,7 @@ private:
     // again (their captions); then the page's "language" route.
     void changeLanguage(const std::string& page);
     // The Show Off tutorial videos (`vid_tutorial`).
-    void saveArcadeProgress();
+    bool saveArcadeProgress();
     void applyCheat(const std::string& effect);
     void openProfiles(play::FrontEndWindow& w);
     void stepProfiles(play::FrontEndWindow& w, frontend::UiCode code);
@@ -161,7 +162,8 @@ private:
     std::string chosenProfile_;
     ProfileActions profileActions_;
     std::string deleteName_;  // the profile DELETE asks about
-    std::function<void(const assets::ArcadeSave&)> saveProgress_;
+    std::function<bool(const assets::ArcadeSave&)> saveProgress_;
+    bool savePending_ = false;  // EXTRAS' SAVE: the write the SAVING... window does
     std::function<std::string()> recordsPath_;
     std::vector<std::string> jetText_;              // jettext<letter>.txt by line (the save messages)
     std::optional<assets::ArcadeSave> arcadeSave_;  // the original game's profile's

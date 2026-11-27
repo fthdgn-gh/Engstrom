@@ -7,8 +7,8 @@
 // the game's exposure in races (whether the game runs it there is open).
 
 #include "assets/frontend/game_text.h"
-#include "audio/output.h"
 #include "assets/frontend/languages.h"
+#include "audio/output.h"
 #include "core/game_files.h"
 #include "core/layers.h"
 #include "core/log.h"
@@ -127,11 +127,11 @@ void typeKeys(const platform::Devices& d, std::array<bool, size_t(platform::Key:
 int run(int argc, char** argv) {
     Args args;
     if (!parseArgs(argc, argv, args)) {
-        std::fprintf(
-            stderr,
-            "usage: engstrom [--game DIR] [--window WxH] [--no-exposure]\n"
+        std::fprintf(stderr,
+                     "usage: engstrom [--game DIR] [--window WxH] [--no-exposure]\n"
 #if ENGSTROM_DEV_TOOLS
-            "testing: [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro] [--mute] [--keys SCRIPT] [--settings DIR]\n"
+                     "testing: [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro] [--mute] [--keys SCRIPT] "
+                     "[--settings DIR]\n"
 #endif
         );
         return 2;
@@ -231,9 +231,8 @@ int run(int argc, char** argv) {
     // The arcade's progress, after each arcade race, into the profile in
     // use (its Engstrom copy).
     frontEnd.setRecordsPath([&] { return profiles.recordsPath(); });
-    frontEnd.setSaveProgress([&](const assets::ArcadeSave& save) {
-        if (!current.empty()) profiles.writeArcade(current, save);
-    });
+    frontEnd.setSaveProgress(
+        [&](const assets::ArcadeSave& save) { return !current.empty() && profiles.writeArcade(current, save); });
     // The soundtrack, made once: its playlist carries on from race to race.
     play::MusicPlayer music(settings.gameDir);
     music.setPlaylist(options.soundtracksOff);

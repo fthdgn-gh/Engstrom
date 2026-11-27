@@ -284,7 +284,13 @@ other movie lists (`videos`, `vid_extras`) or the replay loader.
 - **SAVE** saves the profile, asking "Are you sure you want to save?"
   (english.txt 1504), or, with autosave off, "Do you want to enable Autosave
   and save your driver?" (1503) and the row reads ENABLE AUTOSAVE (1550).
-  The port saves by itself after each race: "Not in Engstrom yet".
+  YES opens `autosave` on top with "SAVING..." (1611; autosave switched
+  on if it was off) while the save runs. **Open:** the game's save job
+  in that window (its boxes, how long it stays). The port's autosave is
+  always on (it saves after each race), so the row stays SAVE; YES shows
+  "SAVING..." for a second (the port's choice), writes the profile in use
+  (its own copy, [saves.md](saves.md#the-port)) and goes back, or shows
+  "Save failed! Data write error" with no profile in use.
 - **HI-SCORES** (`viewhiscores`): a district at the bottom (english.txt
   576–584; LEFT / RIGHT, no wrap; it opens on the first), and that
   district's twelve routes in the route table's order, with or without a

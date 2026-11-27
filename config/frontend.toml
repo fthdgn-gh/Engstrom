@@ -306,14 +306,15 @@ on.done = "goto instant_manu"
 
 # --- Extras --------------------------------------------------------------------------
 # docs/formats/front-end.md, "Extras": the game's code takes the REPLAYS row
-# (and a bar) away; SAVE is the profile's save (the port saves by itself).
+# (and a bar) away; SAVE asks, then saves the profile in use (the port's
+# autosave is always on, so the row stays SAVE).
 [window.extras]
 kind        = "Menu"
 menu        = "MENU"
 follow      = "BACKMENU"
 erase       = ["replay"]
 on.videos   = "goto vid_tutorial"
-on.save     = "message not_yet"
+on.save     = "message save_confirm"
 on.hiscores = "goto viewhiscores"
 on.credits  = "goto credits"
 on.cheats   = "goto CMSCheats"
@@ -347,3 +348,20 @@ on.back = "goto extras"
 [message.not_yet]
 choices = "ok"
 text    = "Not in Engstrom yet"
+
+# EXTRAS' SAVE: "Are you sure you want to save?" (english.txt 1504); YES:
+# "SAVING..." on top while the profile is written (held `hold` s: the
+# port's choice), then back; "Save failed! Data write error" (jettext) if it
+# cannot be written or no profile is in use.
+[message.save_confirm]
+choices = "yesno"
+lines   = [1504]
+on.yes  = "open autosave"
+
+[window.autosave]
+kind = "Saving"
+hold = 1.0
+
+[message.save_failed]
+choices   = "ok"
+jet_lines = [91]

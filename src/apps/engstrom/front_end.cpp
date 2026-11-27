@@ -113,6 +113,13 @@ void FrontEnd::opened(const std::string& name) {
         }
         if (kind == "tutorial") openTutorial(w);
         if (kind == "profiles") openProfiles(w);
+        // EXTRAS' SAVE: "SAVING..." (english.txt 1611) while the profile is written.
+        if (kind == "saving") {
+            constexpr size_t kSaving = 1611;
+            if (kSaving < strings_.size()) w.screen().setText("TEXT", strings_[kSaving]);
+            w.screen().setVisible("PROGRESS_BAR", false);
+            savePending_ = true;
+        }
         if (kind == "keyboard") profileScreens_.openKeyboard(w);
         if (kind == "chooselogo") profileScreens_.openLogo(w);
         if (kind == "choosephone") profileScreens_.openPhone(w);
@@ -506,10 +513,10 @@ void FrontEnd::applyCheat(const std::string& effect) {
     saveArcadeProgress();
 }
 
-void FrontEnd::saveArcadeProgress() {
+bool FrontEnd::saveArcadeProgress() {
     // The progress, and what it has unlocked over what the save had
     // (docs/formats/saves.md, "The port").
-    if (!saveProgress_) return;
+    if (!saveProgress_) return false;
     assets::ArcadeSave save = arcadeSave_ ? *arcadeSave_ : assets::ArcadeSave{};
     arcade_.progress()->store(save);
     const std::vector<std::string> carTable = assets::readNumberedList("car-table.toml");
@@ -520,7 +527,7 @@ void FrontEnd::saveArcadeProgress() {
     unlocks.store(save, carTable, routeTable);
     arcadeSave_ = save;
     custom_.setSave(&*arcadeSave_);
-    saveProgress_(save);
+    return saveProgress_(save);
 }
 
 void FrontEnd::loadArcadeSave(const assets::ArcadeSave& save) {
@@ -628,6 +635,15 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         followCustom(name, c);
     } else if (kind == "tutorial") {
         stepTutorial(window(name), code);
+    } else if (kind == "saving") {
+        // The write once the window has been up `hold` seconds (the port's
+        // choice: the game's own save job is not decoded), then away.
+        if (savePending_ && s.time >= e->number("hold", 0.0f)) {
+            savePending_ = false;
+            const bool saved = saveArcadeProgress();
+            navigator_.request(frontend::Navigator::Move::Close, {});
+            if (!saved) showMessage("save_failed");
+        }
     } else if (kind == "profiles") {
         stepProfiles(window(name), code);
     } else if (kind == "keyboard" || kind == "chooselogo" || kind == "choosephone") {
