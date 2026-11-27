@@ -76,10 +76,20 @@ public:
         // Where the car was before the last step, for drawing between steps.
         core::Mat4 lastPlacement = core::Mat4::identity();
         std::array<float, 4> lastLift{}, lastSteer{};
+        // The last damaging knock (the force feedback's jolt,
+        // docs/formats/force-feedback.md): 50 from it on while contacts go
+        // on, 0 once a step has none or only a light one; where it hit
+        // (the contact's point from the centre of gravity, unit, the car's
+        // frame).
+        float crash = 0;
+        core::Vec3 crashDirection;
     };
     // After an AI car is put back on its line, none is for this long (the
     // race manager's shared cooldown).
     static constexpr float kResetCooldown = 5.0f;  // seconds
+    // The crash value a damaging knock leaves (its last hit's: the hits'
+    // size), and the knock below which a step clears it.
+    static constexpr float kCrashJolt = 50.0f, kLightKnock = 50.0f;
 
     // `laps` of the route's loop; on a route with a ROUTETYPE POINT2POINT
     // finish, one run out to that finish whatever `laps` says, as the game

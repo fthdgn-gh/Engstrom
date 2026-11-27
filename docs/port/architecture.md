@@ -154,20 +154,19 @@ The port keeps the game's vocabulary and replaces the device layer:
   version's layout, with analogue triggers) for gamepads.
 
 Implemented: `platform::Devices` (keys, SDL gamepads, other joysticks),
-`Window::rumble`, `platform::ForceFeedback` (SDL haptic: constant, spring
-and vibration effects on numbered channels, overall gain),
+`Window::rumble`, `platform::ForceFeedback` (SDL haptic: spring, damper,
+constant, square and triangle effects in numbered slots, overall gain),
 `Window::settingsFolder`, `src/input/` (`parseControls`, `input::Actions`
 per player seat, user bindings files in the game's syntax, by default
 `controls.txt` in the settings folder), `inputcheck` (`--ffb` test pattern),
 `tests/input_test.cpp`, and the viewer's `drive` mode.
 
-Force feedback follows the game's design: a condition, a constant and a
-periodic effect, each created on a channel or updated in place every
-frame. The player's car drives a
-centring spring on channel 0 scaled by speed, a constant force and a
-periodic effect from a per-wheel value. The port's wheels get the same
-calls once the car's handling is ported; until then the viewer's drive mode
-plays a speed-scaled spring.
+Force feedback follows the game's design
+([../formats/force-feedback.md](../formats/force-feedback.md)): conditions
+(a spring and a damper), a constant and periodic effects (square jolts, a
+triangle rumble), each in a slot updated in place every frame, from the
+player's car (`game::WheelFeedback`); a pad gets two motors from the same
+car (`game::padRumble`).
 
 ## The viewer
 

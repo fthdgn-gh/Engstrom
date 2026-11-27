@@ -7,6 +7,7 @@
 
 #include "assets/car/car_defs.h"
 #include "core/log.h"
+#include "game/race/force_feedback.h"
 #include "game/race/player_input.h"
 #include "game/race/race_car.h"
 #include "game/race/race_session.h"
@@ -41,6 +42,14 @@ public:
             cars_.push_back({e, game::loadRaceCar(installDir, e.car, e.parts, &parts)});
             if (e.player) {
                 steeringFactor_ = cars_.back().car.dynamics.steeringFactor;
+                // Its suspension and nitro parts' DATAVALs (the force feedback's).
+                using C = assets::PartCategory;
+                const auto value = [&](C c) {
+                    const assets::PerformancePart* part = parts.catalogue.find(c, e.parts[c]);
+                    return part ? part->value : 0.0f;
+                };
+                suspensionPart_ = value(C::Suspension);
+                nitroPart_ = value(C::Nitro);
                 models_.push_back(nullptr);
             } else {
                 // Dressed as the race dresses it (game::arcadeLooks), if given.
@@ -225,6 +234,31 @@ public:
     const game::RaceSession& session() const { return session_; }
     game::RaceSession::Phase phase() const { return session_.phase(); }
 
+    // The player's car as the force feedback reads it (game::WheelFeedback).
+    game::FeedbackCar feedbackCar() const {
+        const game::RaceSession::Car& car = session_.car(std::max(0, session_.playerIndex()));
+        const physics::Vehicle& v = *car.vehicle;
+        game::FeedbackCar f;
+        const core::Vec3 velocity = v.localVelocity();
+        f.speed = std::sqrt(core::dot(velocity, velocity));
+        const auto& wheels = car.effects.wheels();
+        for (size_t i = 0; i < wheels.size(); ++i) {
+            f.spin[i] = wheels[i].spin;
+            f.slide[i] = wheels[i].slide;
+            f.contact[i] = wheels[i].contact;
+            f.surface[i] = std::max(wheels[i].surface, 0);
+            if (int(i) < v.wheelCount()) f.suspension[i] = v.wheelInfo(int(i)).lift;
+        }
+        f.averageSpin = car.effects.averageSpin();
+        f.averageSlide = car.effects.averageSlide();
+        f.averageLateral = car.effects.averageLateral();
+        f.suspensionPart = suspensionPart_;
+        f.nitroPart = nitroPart_;
+        f.nitro = v.nitroOn() && v.rpm() > 0.0f;
+        f.crash = car.crash;
+        f.crashDirection = car.crashDirection;
+        return f;
+    }
     const physics::Vehicle& player() const { return *session_.car(std::max(0, session_.playerIndex())).vehicle; }
     // Car i where it is drawn this frame, between physics steps
     // (RaceSession::drawnPlacement); the camera, models and effects use it.
@@ -377,6 +411,7 @@ private:
     bool countdown_;
     std::vector<Car> cars_;
     float steeringFactor_ = 1.0f;
+    float suspensionPart_ = 0, nitroPart_ = 0;  // the player's parts' DATAVALs (0: none)
     float stickSensitivity_ = game::PlayerInput::kDefaultStickSensitivity;
     bool autopilot_ = false, sprint_ = false, wet_ = false, extremeNitro_ = false;
     float aiLevel_ = 0.0f;

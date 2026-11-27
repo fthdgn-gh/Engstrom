@@ -84,51 +84,65 @@ public:
         if (features_ & SDL_HAPTIC_GAIN) SDL_SetHapticGain(haptic_, int(std::clamp(gain, 0.0f, 1.0f) * 100.0f));
     }
 
-    void constant(int channel, float force) override {
+    void condition(int slot, Condition kind, float coefficient, float saturation) override {
+        const Uint16 type = kind == Condition::Spring ? SDL_HAPTIC_SPRING : SDL_HAPTIC_DAMPER;
+        if (!(features_ & type)) return;
+        SDL_HapticEffect e{};
+        e.condition.type = type;
+        e.condition.direction = steering();
+        e.condition.length = SDL_HAPTIC_INFINITY;
+        const Sint16 c = level(std::clamp(coefficient, 0.0f, 1.0f));
+        const Uint16 sat = Uint16(std::clamp(saturation, 0.0f, 1.0f) * 65535.0f);
+        e.condition.right_coeff[0] = e.condition.left_coeff[0] = c;
+        e.condition.right_sat[0] = e.condition.left_sat[0] = sat;
+        play(slot, e);
+    }
+
+    void constant(int slot, float force, float milliseconds) override {
         if (!(features_ & SDL_HAPTIC_CONSTANT)) return;
         SDL_HapticEffect e{};
         e.constant.type = SDL_HAPTIC_CONSTANT;
         e.constant.direction = steering();
-        e.constant.length = SDL_HAPTIC_INFINITY;
+        e.constant.length = length(milliseconds);
         e.constant.level = level(force);
-        play(channel, e);
+        play(slot, e, milliseconds > 0.0f);
     }
 
-    void spring(int channel, float strength, float centre) override {
-        if (!(features_ & SDL_HAPTIC_SPRING)) return;
+    void periodic(int slot, Wave wave, float magnitude, float periodMs, float milliseconds, float fadeMs) override {
+        const Uint16 type = wave == Wave::Square ? SDL_HAPTIC_SQUARE : SDL_HAPTIC_TRIANGLE;
+        if (!(features_ & type)) return;
         SDL_HapticEffect e{};
-        e.condition.type = SDL_HAPTIC_SPRING;
-        e.condition.direction = steering();
-        e.condition.length = SDL_HAPTIC_INFINITY;
-        const Sint16 coefficient = level(std::clamp(strength, 0.0f, 1.0f));
-        e.condition.right_sat[0] = e.condition.left_sat[0] = 0xFFFF;
-        e.condition.right_coeff[0] = e.condition.left_coeff[0] = coefficient;
-        e.condition.center[0] = level(centre);
-        play(channel, e);
-    }
-
-    void vibration(int channel, float magnitude, float periodMs) override {
-        if (!(features_ & SDL_HAPTIC_SINE)) return;
-        SDL_HapticEffect e{};
-        e.periodic.type = SDL_HAPTIC_SINE;
+        e.periodic.type = type;
         e.periodic.direction = steering();
-        e.periodic.length = SDL_HAPTIC_INFINITY;
+        e.periodic.length = length(milliseconds);
         e.periodic.period = Uint16(std::clamp(periodMs, 1.0f, 65535.0f));
         e.periodic.magnitude = level(std::clamp(magnitude, 0.0f, 1.0f));
-        play(channel, e);
+        e.periodic.fade_length = Uint16(std::clamp(fadeMs, 0.0f, 65535.0f));
+        play(slot, e, milliseconds > 0.0f);
     }
 
-    void stop(int channel) override {
-        if (auto it = effects_.find(channel); it != effects_.end()) SDL_StopHapticEffect(haptic_, it->second.id);
+    void stop(int slot) override {
+        if (auto it = effects_.find(slot); it != effects_.end() && it->second.running) {
+            SDL_StopHapticEffect(haptic_, it->second.id);
+            it->second.running = false;
+        }
     }
 
-    void stopAll() override { SDL_StopHapticEffects(haptic_); }
+    void stopAll() override {
+        SDL_StopHapticEffects(haptic_);
+        for (auto& [slot, e] : effects_) e.running = false;
+    }
 
 private:
     struct Effect {
         int id = -1;
         Uint16 type = 0;
+        bool running = false;
     };
+
+    static Uint32 length(float milliseconds) {
+        return milliseconds > 0.0f ? Uint32(milliseconds) : SDL_HAPTIC_INFINITY;
+    }
 
     static SDL_HapticDirection steering() {
         SDL_HapticDirection d{};
@@ -136,12 +150,17 @@ private:
         return d;
     }
 
-    // Creates the channel's effect, or updates it in place if it has the same
-    // type (as the game does every frame), and keeps it running.
-    void play(int channel, const SDL_HapticEffect& e) {
+    // Creates the slot's effect, or updates it in place if it has the same
+    // type (as the game does every frame), and keeps it running; a timed
+    // one (`restart`) starts again with each call, as the game's jolts do.
+    void play(int channel, const SDL_HapticEffect& e, bool restart = false) {
         auto it = effects_.find(channel);
         if (it != effects_.end() && it->second.type == e.type) {
             SDL_UpdateHapticEffect(haptic_, it->second.id, &e);
+            if (!it->second.running || restart) {
+                SDL_RunHapticEffect(haptic_, it->second.id, 1);
+                it->second.running = true;
+            }
             return;
         }
         if (it != effects_.end()) {
@@ -153,7 +172,7 @@ private:
             SDL_Log("input: force effect on channel %d failed: %s", channel, SDL_GetError());
             return;
         }
-        effects_[channel] = {id, e.type};
+        effects_[channel] = {id, e.type, true};
         SDL_RunHapticEffect(haptic_, id, 1);
     }
 

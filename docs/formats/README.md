@@ -12,7 +12,8 @@ written up), or *unknown*.
 How the game starts, where it keeps its settings, its command-line switches
 and its hidden split-screen mode: [startup.md](startup.md). The player's
 profiles (`juicey.dat`) and the arcade progress in them:
-[saves.md](saves.md).
+[saves.md](saves.md). What a force-feedback wheel and a pad feel:
+[force-feedback.md](force-feedback.md).
 
 ## Containers
 

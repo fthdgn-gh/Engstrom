@@ -94,22 +94,27 @@ struct Devices {
     std::vector<Joystick> joysticks;
 };
 
-// Force feedback on a wheel, in the game's own vocabulary: effects play on
-// numbered channels (the game uses a few, e.g. channel 0 for the centring
-// spring) and are updated in place while they run. Forces are -1..1, positive
-// to the right. See docs/port/architecture.md, "Input".
+// Force feedback on a wheel, in the game's own vocabulary (DirectInput's
+// effects): each effect sits in a numbered slot and is updated in place
+// while it runs. Levels are 0..1 (the game's 0..10000), forces -1..1,
+// positive to the right. See docs/formats/force-feedback.md.
 class ForceFeedback {
 public:
     virtual ~ForceFeedback() = default;
     virtual std::string deviceName() const = 0;
     virtual void setGain(float gain) = 0;  // overall strength 0..1
-    // A steady push (the game: aligning torque, impacts).
-    virtual void constant(int channel, float force) = 0;
-    // A spring pulling towards `centre` with `strength` 0..1 (centring).
-    virtual void spring(int channel, float strength, float centre = 0.0f) = 0;
-    // A vibration of `magnitude` 0..1 with a period in milliseconds (road surface).
-    virtual void vibration(int channel, float magnitude, float periodMs) = 0;
-    virtual void stop(int channel) = 0;
+    // A condition on the steering: a spring pulling to the centre, or a
+    // damper resisting speed; `coefficient` and `saturation` 0..1.
+    enum class Condition { Spring, Damper };
+    virtual void condition(int slot, Condition kind, float coefficient, float saturation) = 0;
+    // A steady push; for `milliseconds` (0: until changed or stopped).
+    virtual void constant(int slot, float force, float milliseconds = 0.0f) = 0;
+    // A periodic push of `magnitude` 0..1, its period in milliseconds; for
+    // `milliseconds` (0: until stopped), fading out over `fadeMs` at its end.
+    enum class Wave { Square, Triangle };
+    virtual void periodic(int slot, Wave wave, float magnitude, float periodMs, float milliseconds = 0.0f,
+                          float fadeMs = 0.0f) = 0;
+    virtual void stop(int slot) = 0;
     virtual void stopAll() = 0;
 };
 

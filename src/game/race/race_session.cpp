@@ -440,6 +440,9 @@ void RaceSession::knock(Car& car, bool human) {
     // 0.25 s of racing, not once finished.
     const physics::Vehicle& v = *car.vehicle;
     const float impulse = car.effects.knockImpulse();
+    // The crash the force feedback reads: gone with a step of no contact or
+    // only a light knock (below 50).
+    if (v.contactCount() == 0 || impulse < kLightKnock) car.crash = 0.0f;
     if (impulse <= 0.0f || phase_ == Phase::Countdown || clock_ <= 0.25f || car.finished) return;
     if (v.contactCount() == 0) return;
     const physics::Vehicle::BodyContactDetail contact = v.contactDetail(car.damage.pickContact(v.contactCount()));
@@ -452,10 +455,14 @@ void RaceSession::knock(Car& car, bool human) {
     for (Car& o : cars_) {
         if (o.vehicle.get() == contact.other) other = &o.damage;
     }
-    // A PerfectLap ends on the player's first such crash.
-    if (car.damage.knock(k, !human, other) && car.player && challenge_ == Challenge::PerfectLap) {
-        finishCar(car, Crashed);
+    const bool dented = car.damage.knock(k, !human, other);
+    if (dented) {
+        car.crash = kCrashJolt;
+        const float length = std::sqrt(core::dot(contact.point, contact.point));
+        car.crashDirection = contact.point * (1.0f / (length + 1.19e-7f));
     }
+    // A PerfectLap ends on the player's first such crash.
+    if (dented && car.player && challenge_ == Challenge::PerfectLap) finishCar(car, Crashed);
 }
 
 void RaceSession::stampSplit(int index) {

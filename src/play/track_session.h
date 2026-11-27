@@ -13,6 +13,7 @@
 #include "game/camera/chase_camera.h"
 #include "game/camera/tv_camera.h"
 #include "game/options/options.h"
+#include "game/race/force_feedback.h"
 #include "game/race/replay.h"
 #include "game/race/track_zones.h"
 #include "game/race/weather.h"
@@ -64,6 +65,8 @@ public:
         float sfxVolume = 1.0f;  // the AUDIO page's SFX, 0..1
         float stickSensitivity = 0.5f;
         bool steeringWheel = false, speedDependentSteering = true;  // the STEERING WHEEL page's rows
+        bool forceFeedback = true;                                  // USE FORCE FEEDBACK
+        float feedbackStrength = 0.5f;                              // FORCE FEEDBACK STRENGTH
         bool autoGears = true;                                      // the GAME page's AUTO-GEARS
         bool hardAi = false;                                        // its A.I. DIFFICULTY is HARD
         float trackDetail = 0.75f;                                  // the GRAPHICS page's TRACK DETAIL, 0..1
@@ -157,6 +160,9 @@ private:
     // The player's options (Config::options) into the config and the live
     // race: the HUD, the sound, the stick, the motion blur and exposure,
     // the reflection.
+    // The wheel's force feedback or a pad's motors this frame (`racing`:
+    // the player drives; otherwise the wheel rests).
+    void updateFeedback(float seconds, bool racing);
     void takeOptions();
     void applyOptions();
     void drawBlack();             // the whole view black (the TV road shot's)
@@ -199,6 +205,11 @@ private:
     int frameNumber_ = 0;
     std::vector<Outcome> finishes_;
     bool playerFinished_ = false;  // the live run's player, as last seen
+    // The force feedback's slots (the game's: two conditions, the push,
+    // the rumble, the jolts) and its state.
+    static constexpr int kSpring = 0, kDamper = 1, kPush = 2, kRumble = 3, kJolt = 4, kJoltPush = 5;
+    game::WheelFeedback wheelFeedback_;
+    bool feedbackAtRest_ = false;
 };
 
 } // namespace play

@@ -14,6 +14,7 @@
 #include "game/hud/race_hud.h"
 #include "game/race/car_value.h"
 #include "game/race/fitted_parts.h"
+#include "game/race/force_feedback.h"
 #include "game/race/player_input.h"
 #include "game/race/race_session.h"
 #include "game/race/replay.h"
@@ -163,7 +164,43 @@ struct FakeHudWindow : game::HudWindow {
 
 } // namespace
 
+// The force feedback's formulas (docs/formats/force-feedback.md).
+void testForceFeedback() {
+    game::FeedbackCar car;
+    car.contact = {true, true, true, true};
+    // Level, gripping, default strength: K = 1.
+    check(std::fabs(game::feedbackScale(car, 0.5f) - 1.0f) < 1e-6f, "force feedback: K is 1 on a level, gripping car");
+    car.spin[0] = car.spin[1] = 1.0f;
+    check(std::fabs(game::feedbackScale(car, 0.5f) - 0.5f) < 1e-6f, "the front wheels spinning halve it");
+    car.spin = {};
+    game::WheelFeedback wheel;
+    car.speed = 4.0f;
+    game::WheelEffects e = wheel.update(car, 0.5f, 1.0f / 60.0f);
+    check(std::fabs(e.springCoefficient - 0.375f) < 1e-4f && std::fabs(e.springSaturation - 0.05f) < 1e-4f &&
+              std::fabs(e.damper - 0.28f) < 1e-4f && !e.rumble && !e.airborne &&
+              e.jolt == game::WheelEffects::Jolt::None,
+          "the spring (937.5 v, 125 K v) and the damper (3.5 (20 - v) x 50 K) at 4 m/s");
+    car.surface[1] = 1;
+    car.speed = 10.0f;
+    e = wheel.update(car, 0.5f, 1.0f / 60.0f);
+    check(e.rumble && std::fabs(e.rumbleMagnitude - 0.3f) < 1e-4f && e.rumblePeriodMs == 110.0f &&
+              std::fabs(e.damper - 0.175f) < 1e-4f,
+          "off tarmac: the triangle rumble, 3000 K, 200 - 9 v ms");
+    car.crash = 50.0f;
+    car.crashDirection = {1.0f, 0.0f, 0.0f};
+    e = wheel.update(car, 0.5f, 1.0f / 60.0f);
+    check(e.jolt == game::WheelEffects::Jolt::Side && e.joltMagnitude == 1.0f, "a crash from the right: a side jolt");
+    car.contact[0] = car.contact[1] = false;
+    check(wheel.update(car, 0.5f, 1.0f / 60.0f).airborne, "both front wheels off: airborne");
+    game::FeedbackCar pad;
+    pad.averageSlide = 0.6f;
+    pad.crash = 50.0f;
+    const game::PadRumble r = game::padRumble(pad);
+    check(r.high == 0.6f && r.low == 1.0f, "a pad: the slide on one motor, the crash on the other");
+}
+
 int main() {
+    testForceFeedback();
     // The line: a stadium of 2 x 150 m + 2 x pi x 40 m.
     const assets::RouteSpline route = makeRoute();
     const game::RouteLine line(route, "FAST");

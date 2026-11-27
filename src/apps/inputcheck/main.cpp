@@ -40,9 +40,9 @@ void testForceFeedback(platform::Window& window, double now, int& phase) {
         std::printf("force feedback on '%s': %s\n", ffb->deviceName().c_str(), kNames[current]);
         phase = current;
     }
-    if (current == 0) ffb->spring(0, 0.6f);
+    if (current == 0) ffb->condition(0, platform::ForceFeedback::Condition::Spring, 0.6f, 1.0f);
     if (current == 1) ffb->constant(1, std::sin(float(now) * 3.0f) * 0.5f);
-    if (current == 2) ffb->vibration(2, 0.3f, 40.0f);
+    if (current == 2) ffb->periodic(2, platform::ForceFeedback::Wave::Triangle, 0.3f, 40.0f);
 }
 
 } // namespace

@@ -25,22 +25,6 @@ namespace {
 
 constexpr float kPi = 3.14159265f;
 
-// The player's car's feel in the hands: rumble with wheel slip (spinning or
-// locking tyres, ABS / ASR), and on a wheel a centring spring that stiffens
-// with speed, as the game's force-feedback spring (channel 0) does.
-void feedback(platform::Window& window, const physics::Vehicle& car) {
-    const float speed = std::fabs(car.forwardSpeed());  // m/s
-    float slip = 0.0f;
-    for (int i = 0; i < car.wheelCount(); ++i) {
-        if (car.wheelInfo(i).contact) slip = std::max(slip, std::fabs(car.wheelInfo(i).slip));
-    }
-    const float effort = std::min(1.0f, slip * 2.0f) * std::min(1.0f, speed / 5.0f);
-    if (effort > 0.1f || car.absActive()) window.rumble(0, 0.5f * effort, car.absActive() ? 0.6f : 0.2f, 100);
-    if (platform::ForceFeedback* ffb = window.forceFeedback()) {
-        ffb->spring(0, 0.15f + 0.6f * std::min(1.0f, speed / 30.0f));
-    }
-}
-
 } // namespace
 
 TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const Config& config)
@@ -202,6 +186,13 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
 }
 
 TrackSession::~TrackSession() {
+    // Back to the menus: a wheel rests on the firm spring, as in the game's.
+    if (config_.steeringWheel) {
+        if (platform::ForceFeedback* ffb = window_.forceFeedback()) {
+            ffb->stopAll();
+            ffb->condition(kSpring, platform::ForceFeedback::Condition::Spring, 0.5f, 0.5f);
+        }
+    }
     effects_.reset();  // it refers to the track and the cars
     if (environment_) device_.destroyTexture(environment_);
     if (blackQuad_) device_.destroyMesh(blackQuad_);
@@ -310,6 +301,52 @@ void TrackSession::applySceneOptions() {
     if (effects_) effects_->setShadows(config_.shadows);
 }
 
+void TrackSession::updateFeedback(float seconds, bool racing) {
+    // docs/formats/force-feedback.md. A wheel (USE STEERING WHEEL) gets the
+    // game's effects while the player drives (not on autopilot), from 10 s
+    // before the go, with USE FORCE FEEDBACK; at rest (the pause, the
+    // finish, a replay) a firm spring. A pad gets the motors.
+    using FF = platform::ForceFeedback;
+    const bool driving = racing && !config_.autopilot && driver_->session().countdown() < 10.0f;
+    if (config_.steeringWheel) {
+        FF* ffb = window_.forceFeedback();
+        if (!ffb) return;
+        if (!driving || !config_.forceFeedback) {
+            if (!feedbackAtRest_) {
+                ffb->stopAll();
+                if (!driving) ffb->condition(kSpring, FF::Condition::Spring, 0.5f, 0.5f);
+                feedbackAtRest_ = true;
+                wheelFeedback_.reset();
+            }
+            return;
+        }
+        feedbackAtRest_ = false;
+        const game::WheelEffects e = wheelFeedback_.update(driver_->feedbackCar(), config_.feedbackStrength, seconds);
+        if (e.jolt == game::WheelEffects::Jolt::Side) ffb->constant(kJoltPush, e.joltMagnitude, 150.0f);
+        if (e.jolt == game::WheelEffects::Jolt::Front || e.jolt == game::WheelEffects::Jolt::Rear)
+            ffb->periodic(kJolt, FF::Wave::Square, e.joltMagnitude, 75.0f, 150.0f, 20.0f);
+        if (e.airborne) {
+            // Both front wheels off the ground: all but the jolts stop.
+            for (int slot : {kSpring, kDamper, kPush, kRumble}) ffb->stop(slot);
+            return;
+        }
+        ffb->condition(kSpring, FF::Condition::Spring, e.springCoefficient, e.springSaturation);
+        ffb->condition(kDamper, FF::Condition::Damper, e.damper, 1.0f);
+        ffb->constant(kPush, e.push);
+        if (e.rumble) {
+            ffb->periodic(kRumble, FF::Wave::Triangle, e.rumbleMagnitude, e.rumblePeriodMs);
+        } else {
+            ffb->stop(kRumble);
+        }
+        return;
+    }
+    // A pad: the two motors while driving (the game computes them, the PC
+    // version drops them).
+    if (!driving) return;
+    const game::PadRumble r = game::padRumble(driver_->feedbackCar());
+    if (r.low > 0.0f || r.high > 0.0f) window_.rumble(0, r.low, r.high, 100);
+}
+
 void TrackSession::takeOptions() {
     if (!config_.options) return;
     const game::Options& o = *config_.options;
@@ -320,6 +357,8 @@ void TrackSession::takeOptions() {
     config_.reflection = o.reflections;
     config_.stickSensitivity = o.steeringSensitivity;
     config_.steeringWheel = o.useWheel;
+    config_.forceFeedback = o.forceFeedback;
+    config_.feedbackStrength = o.forceFeedbackStrength;
     config_.speedDependentSteering = o.speedDependentSteering;
     config_.sfxVolume = o.sfx;
     config_.autoGears = o.autoGears;
@@ -396,7 +435,10 @@ TrackSession::Event TrackSession::update(float seconds) {
     // The pause: nothing of the race moves while it is up (the race, its
     // clock and countdown, the opening's cameras, the replay).
     Event event = Event::None;
-    if (pause_ && paused(seconds, event)) return event;
+    if (pause_ && paused(seconds, event)) {
+        updateFeedback(seconds, false);  // the pause: the wheel at rest
+        return event;
+    }
     const bool live = !replayScreen_ && !config_.replay;
     const int me = driver_->session().playerIndex();
     const bool finished = me >= 0 && driver_->session().car(me).finished;
@@ -493,7 +535,7 @@ TrackSession::Event TrackSession::update(float seconds) {
         restart(&lastRace_);
     }
     driver_->setPlayerHorn(actions_->value("DRIVER_HORN") > 0.5f);
-    feedback(window_, driver_->player());
+    updateFeedback(seconds, live && !playerFinished_);
     if (!config_.race && frameNumber_ % 30 == 0) {
         const physics::Vehicle& car = driver_->player();
         core::logInfo("speed " + std::to_string(int(std::fabs(car.forwardSpeed()) * 3.6f)) + " km/h, gear " +
