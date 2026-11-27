@@ -21,8 +21,8 @@ void CameraShake::update(const Car& car, float seconds) {
     // nitro; with probability 10 A dt a frame a big jolt, else the drift.
     const float v = car.speed * 0.01f;
     const float nitro = car.nitro ? 1.0f : 0.0f;
-    const float p = car.nitro ? 0.5f : 0.2f + 0.001f * car.speed;
-    const float pace = (car.nitro ? 0.02f : 0.2f) * 2.0f / (0.01f + v);
+    const float p = car.p >= 0.0f ? car.p : car.nitro ? 0.5f : 0.2f + 0.001f * car.speed;
+    const float pace = (car.nitro ? 0.02f : 0.2f) * car.q / (0.01f + v);
     const float size = (car.slip + 1.4f * nitro + 1.5f * v) * p;
     const bool jolt = roll() * 0.1f < size * seconds;
     const float drift = 1.0f / (1.0f + v);

@@ -61,12 +61,14 @@ void CarVisuals::drawParticles(gfx::Device& device, const scene::EffectFrame& fr
             draw(*e);
         }
         for (const auto& e : car.wheels) draw(e);
-        for (const auto& e : car.nitro) draw(e);
+        if (&car - sparks_.data() != hidden_) {
+            for (const auto& e : car.nitro) draw(e);
+        }
     }
     // The nitro flame meshes, where they show.
     for (size_t i = 0; i < sparks_.size() && driver_; ++i) {
         const scene::CarModel* model = driver_->model(int(i));
-        if (!model) continue;
+        if (!model || int(i) == hidden_) continue;
         const core::Mat4 placement = model->placement();
         for (int x = 0; x < 2; ++x) {
             if (!sparks_[i].flameShown[size_t(x)]) continue;
@@ -167,7 +169,7 @@ void CarVisuals::renderShadows(const core::Vec3& eye, bool widescreen) {
         scene::ProjectedShadow* shadow = projectedShadows_[i].get();
         const scene::CarModel* model = driver_->model(int(i));
         if (!shadow || !model) continue;
-        if (shadows_ && atmosphere && shadow->inRange(*model, eye)) {
+        if (shadows_ && int(i) != hidden_ && atmosphere && shadow->inRange(*model, eye)) {
             shadow->update(*model, atmosphere->lights[0].direction, 1.0f, widescreen, query);
         } else {
             shadow->clear();
@@ -181,7 +183,7 @@ void CarVisuals::drawGroundDecals(gfx::Device& device) {
     const scene::GroundDecal::GroundQuery query = groundQuery();
     for (size_t i = 0; driver_ && i < groundDecals_.size(); ++i) {
         scene::GroundDecal* decal = groundDecals_[i].get();
-        if (!decal) continue;
+        if (!decal || int(i) == hidden_) continue;
         const core::Mat4 placement = driver_->placement(int(i));
         // The projected shadow first, as the game's list has it.
         if (i < projectedShadows_.size() && projectedShadows_[i] && shadows_) projectedShadows_[i]->draw(device);

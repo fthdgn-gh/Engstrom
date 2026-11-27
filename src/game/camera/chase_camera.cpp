@@ -36,12 +36,63 @@ void ChaseCamera::setView(View v) {
 }
 
 void ChaseCamera::nextView() {
-    setView(view_ == View::Near ? View::Far : View::Near);
+    setView(view_ == View::Near ? View::Far : view_ == View::Far ? View::InCar : View::Near);
+}
+
+void ChaseCamera::updateInCar(const core::Mat4& car, const Inputs& in, float dt) {
+    // docs/formats/cameras.md, "In-car view": the eye rigid on the car at
+    // (0, 90, 90), or looking back from (0, 90, -85); the glance snaps a
+    // quarter turn each way; a lean eases (3 a second) towards 0.005 rad per
+    // m/s^2 of acceleration in pitch and 0.1 per rad/s of roll rate in roll,
+    // each within -0.08..0.12; the shake as the chase camera's at 0.35, 1.2.
+    constexpr core::Vec3 kEye{0, 90, 90}, kEyeBack{0, 90, -85};
+    float heading = 0.0f;
+    if (in.rearView) {
+        heading = kPi;
+    } else if (in.pan != 0.0f) {
+        heading = in.pan < 0.0f ? kPi * 0.5f : -kPi * 0.5f;  // as the chase camera's pan: -stick
+    }
+    const core::Vec3 target{std::clamp(0.005f * in.acceleration, -0.08f, 0.12f), 0.0f,
+                            std::clamp(0.1f * in.rollRate, -0.08f, 0.12f)};
+    lean_ = lean_ + (target - lean_) * std::min(1.0f, 3.0f * dt);
+    const float yaw = heading + shake_.yaw(), pitch = lean_.x + shake_.pitch(), roll = lean_.z;
+    // The camera in the car's frame: turned (heading positive towards -x),
+    // then tilted up by the pitch and rolled; then the car's placement.
+    const float ch = std::cos(yaw), sh = std::sin(yaw), cp = std::cos(pitch), sp = std::sin(pitch);
+    const float cr = std::cos(roll), sr = std::sin(roll);
+    const core::Vec3 forward{-sh * cp, sp, ch * cp};
+    const core::Vec3 right0{ch, 0.0f, sh};  // level, at right angles to the heading
+    const core::Vec3 up0 = core::cross(forward, right0);
+    const core::Vec3 right = right0 * cr + up0 * sr, up = up0 * cr - right0 * sr;
+    const core::Vec3 eye = car.transformPoint(in.rearView ? kEyeBack : kEye);
+    const auto toWorld = [&](core::Vec3 v) {
+        return core::Vec3{car.m[0] * v.x + car.m[1] * v.y + car.m[2] * v.z,
+                          car.m[4] * v.x + car.m[5] * v.y + car.m[6] * v.z,
+                          car.m[8] * v.x + car.m[9] * v.y + car.m[10] * v.z};
+    };
+    const core::Vec3 f = core::normalize(toWorld(forward)), r = core::normalize(toWorld(right)),
+                     u = core::normalize(toWorld(up));
+    inCarView_ = {{r.x, r.y, r.z, -core::dot(r, eye), u.x, u.y, u.z, -core::dot(u, eye), f.x, f.y, f.z,
+                   -core::dot(f, eye), 0, 0, 0, 1}};
+    position_ = eye;
+    heading_ = -std::atan2(f.x, f.z);
+    pitch_ = std::asin(std::clamp(f.y, -1.0f, 1.0f));
 }
 
 void ChaseCamera::update(const core::Mat4& car, float speed, float seconds, const Inputs& in,
                          const physics::CollisionMesh* walls) {
     const float dt = std::max(seconds, 0.0f);
+    if (view_ == View::InCar) {
+        nitro_ = in.nitro;
+        rearView_ = in.rearView;
+        updateLens(in, speed, dt);
+        CameraShake::Car shake{in.slip, in.nitro, speed};
+        shake.p = 0.35f;
+        shake.q = 1.2f;
+        shake_.update(shake, dt);
+        updateInCar(car, in, dt);
+        return;
+    }
 
     // The pan eases towards the stick and, with the stick centred, also
     // returns to the middle at a steady rate.
@@ -141,6 +192,7 @@ void ChaseCamera::updateLens(const Inputs& in, float speed, float dt) {
 }
 
 core::Mat4 ChaseCamera::viewMatrix() const {
+    if (view_ == View::InCar) return inCarView_;
     // The game's heading turns the other way from x: 0 looks along +z, a
     // positive one towards -x (heading = atan2(x, -z) of the offset faces the car).
     // The shake tilts it (added to the heading and pitch).

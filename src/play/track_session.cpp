@@ -522,6 +522,14 @@ void TrackSession::cameras(float seconds, bool openingEnded) {
         lateral = std::max(lateral, std::fabs(w.lateral));
     }
     in.slip = spin + slide + lateral;
+    // The in-car view's lean: the acceleration along the nose (from the
+    // speed's change over the frame) and the roll rate.
+    if (seconds > 0.0f) {
+        in.acceleration = target == lastFollowed_ ? (car.forwardSpeed() - lastForwardSpeed_) / seconds : 0.0f;
+        lastForwardSpeed_ = car.forwardSpeed();
+        lastFollowed_ = target;
+    }
+    in.rollRate = car.localAngularVelocity().z;
     const core::Vec3 v = car.velocity();
     chase_.update(driver_->placement(target), std::sqrt(core::dot(v, v)), seconds, in, collision_.get());
     if (tv_.active() && me >= 0) {
@@ -626,6 +634,11 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
         // A wet track without a race (no ground to mirror about): no puddles.
         frame.water.wetness = !mirrored ? 0.0f : weather_ ? weather_->wetness() : 1.0f;
     }
+    // The in-car view hides the car it is in (cameras.md, "In-car view").
+    const int hidden = chasing_ && !tvShot && !openingCamera && chase_.inCar() && driver_
+                           ? (followed_ >= 0 ? followed_ : driver_->session().playerIndex())
+                           : -1;
+    if (effects_) effects_->hideCar(hidden);
     if (effects_ && !frozen) effects_->renderShadows(eye, config_.widescreen);
     const bool sheltered = config_.weather.wet && zones_.inside(game::TrackZones::Kind::Tunnel, eye);
     // The motion blur (the chase camera's amounts): the scene then goes
@@ -639,8 +652,9 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     }
     if (!device_.beginFrame(frame)) return;
     track_->draw(device_);
-    if (car_) car_->draw(device_);
-    if (driver_) driver_->drawOpponents(device_);
+    const bool playerHidden = driver_ && hidden >= 0 && hidden == driver_->session().playerIndex();
+    if (car_ && !playerHidden) car_->draw(device_);
+    if (driver_) driver_->drawOpponents(device_, hidden);
     if (effects_) {
         TrackEffects::View v;
         v.eye = eye;

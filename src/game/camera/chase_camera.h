@@ -21,10 +21,10 @@ namespace game {
 
 class ChaseCamera {
 public:
-    // The trailing distances (modes 0, 1, 2). CHANGE_CAMERA cycles Near, Far
-    // and the game's mode 6 (an in-car view, not ported); Farthest is not on
-    // the cycle.
-    enum class View { Near = 0, Far = 1, Farthest = 2 };
+    // The trailing distances (modes 0, 1, 2) and the in-car view (mode 6,
+    // docs/formats/cameras.md "In-car view"). CHANGE_CAMERA cycles Near, Far,
+    // InCar; Farthest is not on the cycle.
+    enum class View { Near = 0, Far = 1, Farthest = 2, InCar = 6 };
 
     struct Inputs {
         float pan = 0.0f;       // DRIVER_CAMERA_PAN, -1..1
@@ -35,6 +35,9 @@ public:
         bool nitro = false;
         float forwardSpeed = 0.0f;
         float slip = 0.0f;  // the three maxima added
+        // For the in-car view's lean: the car's acceleration along its nose
+        // (m/s^2) and its roll rate (rad/s, its local angular velocity's z).
+        float acceleration = 0.0f, rollRate = 0.0f;
     };
 
     // `car`: the car's placement (model frame to track, cm); `speed` m/s.
@@ -44,8 +47,9 @@ public:
 
     void setView(View v);
     View view() const { return view_; }
-    void nextView();               // CHANGE_CAMERA, without the in-car view
-    void snap() { snap_ = true; }  // jump to the target offset on the next update
+    void nextView();                                     // CHANGE_CAMERA: Near, Far, InCar
+    bool inCar() const { return view_ == View::InCar; }  // its own car is not drawn then
+    void snap() { snap_ = true; }                        // jump to the target offset on the next update
 
     core::Vec3 position() const { return position_; }
     float heading() const { return heading_; }  // 0 looks along +z, positive towards -x
@@ -78,6 +82,10 @@ private:
     core::Vec3 offset_;  // the camera's current offset from the car
     core::Vec3 position_;
     float heading_ = 0.0f, pitch_ = 0.0f;
+    // The in-car view: rigid on the car, its view built whole.
+    void updateInCar(const core::Mat4& car, const Inputs& in, float dt);
+    core::Vec3 lean_;  // pitch, yaw, roll, eased
+    core::Mat4 inCarView_ = core::Mat4::identity();
 };
 
 } // namespace game

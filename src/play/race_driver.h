@@ -126,9 +126,10 @@ public:
     // Car i's model (the player's is the viewer's).
     const scene::CarModel* model(int i) const { return models_[size_t(i)] ? models_[size_t(i)].get() : playerModel_; }
 
-    void drawOpponents(gfx::Device& device) const {
-        for (const auto& m : models_) {
-            if (m) m->draw(device);
+    // The AI's cars; `hidden`: one not to draw (the in-car view's own).
+    void drawOpponents(gfx::Device& device, int hidden = -1) const {
+        for (size_t i = 0; i < models_.size(); ++i) {
+            if (models_[i] && int(i) != hidden) models_[i]->draw(device);
         }
     }
 

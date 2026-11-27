@@ -58,6 +58,9 @@ public:
     void renderShadows(const core::Vec3& eye, bool widescreen);
     // The SHADOWS option: YES adds the projected shadows to the decals.
     void setShadows(bool on) { shadows_ = on; }
+    // A car whose decals, shadows, beam and nitro effects are not drawn (the
+    // in-car view's own; -1: none).
+    void setHidden(int car) { hidden_ = car; }
     // Skid marks, then each car's shadows, neon and headlight beam.
     void drawOnGround(gfx::Device& device, const core::Vec3& eye);
     // The tyre smoke and spray, the sparks, flakes and nitro flames.
@@ -85,6 +88,7 @@ private:
     // By day only: the game's night (two shadows from lamps) is not ported.
     std::vector<std::unique_ptr<scene::ProjectedShadow>> projectedShadows_;
     bool shadows_ = true;
+    int hidden_ = -1;
     scene::GroundDecal::GroundQuery groundQuery() const;
 
     Shared shared_;

@@ -15,16 +15,17 @@ Each frame the race camera does what its mode says.
 | Mode | What |
 |---|---|
 | 0, 1, 2, 7 | Chase camera: near, far, farthest (7 not seen used) |
-| 3, 4 | Not decoded (also tests walls) |
-| 5, 6 | In-car views (6 is on the `CHANGE_CAMERA` cycle) |
+| 3, 4 | Side cameras on the car (below); no way to them was found on PC |
+| 5, 6 | Bumper and in-car views (below; 6 is on the `CHANGE_CAMERA` cycle, 5 is a TV shot) |
 | 9 | Track intro: plays `<route>_intro.cam`, then the start timer gets 6 s and the camera mode 10 ([game-modes.md](game-modes.md#race-progress)) |
 | 10 | The pre-start sweep across the grid (below) |
 | 8, 11–15 | Not decoded (replay, finish and the like) |
 
 **Input** (every frame, from the player's actions):
 
-- `CHANGE_CAMERA` (action 23) cycles mode 0 → 1 → 6 → 0; a mode change
-  makes the next update start afresh.
+- `CHANGE_CAMERA` (action 23) cycles mode 0 → 1 → 6 → 0 (from 3 or 4: to
+  0); a mode change makes the next update start afresh. A press while the
+  start timer is above 4 s sets it to 4 and the cycle still runs.
 - `REAR_VIEW` (20) looks back in modes 0, 1, 2, 5 and 6.
 - `DRIVER_CAMERA_PAN` (57) pans: the angle eases towards
   −stick × 1 rad at 3 /s and, with the stick centred, also returns to the
@@ -32,6 +33,41 @@ Each frame the race camera does what its mode says.
 
 Action indices are into a table of 66 action names; a player's
 binding table is read at (index + 1) × 4.
+
+## In-car view (mode 6) and the car-mounted views
+
+The camera is fixed to the car's model (the model origin: the centre of
+gravity less its offset), rigid, with no lag; every car the same:
+
+| Mode | Eye (cm, car frame) | Looking back |
+|---|---|---|
+| 3, 4 | (±105, 70, −10) | (none: rear view is off in these modes) |
+| 5 | (0, 40, 130) | (0, 40, −85), turned round |
+| 6 | (0, 90, 90) | (0, 90, −85), turned round |
+
+Modes 5 and 6, each frame:
+
+- **Lens**: the chase camera's zoom (1.8 with nitro, at most 1.3 looking
+  back), no distance term.
+- **Glance**: `DRIVER_CAMERA_PAN` snaps the view a quarter turn each way
+  (not eased); not while looking back.
+- **Lean**: eases at 3 × dt towards a pitch of 0.005 rad per m/s² of the
+  car's acceleration and a roll of 0.1 per rad/s of its roll rate, each
+  within −0.08..0.12.
+- **Shake**: the chase camera's, with its size scale a constant 0.35 and
+  its pace 1.2 (the chase: 0.2 + 0.001 × speed, or 0.5 with nitro, and 2);
+  a crash jolt 1.6 times the chase's.
+- **Hidden**: the view's own car: its model, ground decal, shadows,
+  headlight beam and nitro effects. There is no cockpit or dashboard.
+- No wall test, no depth of field; the motion blur runs. Switching in or
+  out resets nothing (zoom, lean, shake carry on).
+
+Modes 3 and 4: the lens at scale 1, a shake of 0.005 × speed and pace 1,
+no glance or lean, nothing hidden.
+
+The port: `game::ChaseCamera` view `InCar` (mode 6). The acceleration is
+taken from the forward speed's change over the frame (the game's own
+value's frame is open); not ported: the crash jolt, modes 3 and 4.
 
 ## Chase camera
 

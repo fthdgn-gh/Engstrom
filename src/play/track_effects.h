@@ -59,6 +59,8 @@ public:
     // (CarVisuals::renderShadows), and the SHADOWS option that turns them on.
     void renderShadows(const core::Vec3& eye, bool widescreen) { cars_->renderShadows(eye, widescreen); }
     void setShadows(bool on) { cars_->setShadows(on); }
+    // The in-car view's own car: none of its decals, shadows or flames (-1: none).
+    void hideCar(int car) { cars_->setHidden(car); }
 
     // The leaves or litter on or off: the game draws none with TRACK DETAIL
     // below 0.1 (docs/formats/effects.md, "Leaves and litter").

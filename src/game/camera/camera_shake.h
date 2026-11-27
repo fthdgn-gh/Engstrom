@@ -16,6 +16,10 @@ public:
         float slip = 0;  // the wheels' largest spin, slide and lateral share, added
         bool nitro = false;
         float speed = 0;  // m/s
+        // The camera's own scale on the shake's size and pace: the chase
+        // camera's (p < 0) is 0.2 + 0.001 x speed (0.5 with nitro) and 2;
+        // the in-car view's 0.35 and 1.2.
+        float p = -1.0f, q = 2.0f;
     };
     void update(const Car& car, float seconds);
 
