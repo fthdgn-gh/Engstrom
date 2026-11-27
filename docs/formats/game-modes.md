@@ -238,7 +238,9 @@ So **the player starts on the last point** and the last line's car on the
 first (the front: race 1's grid in the original shows the player behind
 the others). In a Sprint every car moves up one point a heat, the car on
 the first point round to the last (point `(N − 1 − i + heat) mod N`, heat
-from 0); the results never reorder it. The heats reset the cars in place;
+from 0); the results never reorder it. A sprint route's grid points are
+lanes side by side (a short race, so an equal start), so each heat every
+driver takes the next lane over. The heats reset the cars in place;
 RESTART goes back to the first heat's grid. In the career each car takes
 point i instead. Port: `RaceSession::placeOnGrid` (a replay keeps its
 heat).
