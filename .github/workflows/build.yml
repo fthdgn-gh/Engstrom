@@ -1,8 +1,9 @@
 # Builds every target (docs/port/building.md): the developer build with its
 # tests where the runner can run them, then the release build, uploaded as
 # an artifact per target (the game, its config and data, the licence).
-# FFmpeg is built once per target and kept in the cache until
-# tools/build_ffmpeg.sh changes.
+# Kept between runs: FFmpeg per target until tools/build_ffmpeg.sh changes,
+# the compiled objects (ccache) per target, llvm-mingw by version, MSYS2's
+# packages.
 
 name: Build
 
@@ -31,12 +32,21 @@ jobs:
           - { target: macos-x64, os: macos-15, tests: false }
     env:
       LLVM_MINGW: "20261006"
+      # CMake runs every compile through ccache (both builds, all libraries).
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
 
     steps:
       - uses: actions/checkout@v4
 
       - name: CMake and Ninja
         uses: lukka/get-cmake@latest
+
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ${{ matrix.target }}
+          max-size: 1G
 
       - name: Linux packages
         if: runner.os == 'Linux'
@@ -51,14 +61,24 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install nasm
 
+      - name: llvm-mingw cache
+        if: runner.os == 'Windows'
+        uses: actions/cache@v4
+        with:
+          path: C:\llvm-mingw
+          key: llvm-mingw-${{ env.LLVM_MINGW }}
+
       - name: llvm-mingw
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $name = "llvm-mingw-$env:LLVM_MINGW-ucrt-x86_64"
-          Invoke-WebRequest "https://github.com/mstorsjo/llvm-mingw/releases/download/$env:LLVM_MINGW/$name.zip" -OutFile llvm-mingw.zip
-          Expand-Archive llvm-mingw.zip -DestinationPath C:\
-          "C:\$name\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          if (-not (Test-Path C:\llvm-mingw\bin)) {
+            $name = "llvm-mingw-$env:LLVM_MINGW-ucrt-x86_64"
+            Invoke-WebRequest "https://github.com/mstorsjo/llvm-mingw/releases/download/$env:LLVM_MINGW/$name.zip" -OutFile llvm-mingw.zip
+            Expand-Archive llvm-mingw.zip -DestinationPath C:\
+            Rename-Item "C:\$name" C:\llvm-mingw
+          }
+          "C:\llvm-mingw\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
 
       - name: MSYS2 (FFmpeg's build)
         if: runner.os == 'Windows'
@@ -68,6 +88,7 @@ jobs:
           update: false
           install: make nasm diffutils
           path-type: inherit
+          cache: true
 
       - name: FFmpeg cache
         id: ffmpeg

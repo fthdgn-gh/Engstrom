@@ -324,8 +324,15 @@ Windows x64 and ARM64 (llvm-mingw, FFmpeg in MSYS2), Linux x64 and ARM64
 Apple silicon). Each runs the developer build, its tests where the runner
 can run them (not Windows ARM64 or macOS Intel), checks the Metal shaders
 on macOS, then the release build, uploaded as the artifact
-`engstrom-<target>` (the game, `config/`, `data/`, the licence). FFmpeg
-is cached per target until `tools/build_ffmpeg.sh` changes.
+`engstrom-<target>` (the game, `config/`, `data/`, the licence).
+
+Kept between runs, so a run rebuilds only what changed:
+
+- FFmpeg, per target, until `tools/build_ffmpeg.sh` changes;
+- the compiled objects, per target, through ccache (CMake's
+  `CMAKE_C/CXX_COMPILER_LAUNCHER`): ours and SDL3's, zlib's and toml++'s,
+  for both builds;
+- llvm-mingw, by version, and MSYS2's packages (Windows).
 
 On macOS the game is an app bundle, `Engstrom.app` (its icon, and
 `config/` and `data/` beside the program in `Contents/MacOS`). It is not
