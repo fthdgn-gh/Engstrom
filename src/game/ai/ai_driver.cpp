@@ -72,6 +72,7 @@ physics::VehicleControls AiDriver::drive(physics::Vehicle& car, const Situation&
     p.place = s.place;
     p.playerPlace = s.playerPlace;
     p.aiLevel = s.aiLevel;
+    p.hard = s.hard;
     p.cars = s.neighbours;
     pace_.update(p, dice_, seconds, next_.throttle);
 
@@ -82,6 +83,7 @@ physics::VehicleControls AiDriver::drive(physics::Vehicle& car, const Situation&
     m.named = named;
     m.place = s.place;
     m.playerPlace = s.playerPlace;
+    m.hard = s.hard;
     mistakes_.update(next_, m, dice_, seconds);
     return c;
 }

@@ -204,6 +204,15 @@ const std::vector<OptionSpec>& specs() {
         {"--record-input", "FILE", 4, kRace, "save the player's input as a replay (.jrp)",
          [](Options& o, const std::string& v) { return text(o.recordInput, v); }},
         // Driving and races
+        {"--manual-gears", nullptr, 5, kDriving, "the game's AUTO-GEARS option off: shift with the gear keys",
+         [](Options& o, const std::string&) {
+             o.manualGears = true;
+             return std::string();
+         }},
+        {"--hard-ai", nullptr, 5, kRace, "the game's A.I. DIFFICULTY option HARD", [](Options& o, const std::string&) {
+             o.hardAi = true;
+             return std::string();
+         }},
         {"--kph", nullptr, 5, kDriving, "the HUD's speed in km/h", [](Options& o, const std::string&) {
              o.kph = true;
              return std::string();

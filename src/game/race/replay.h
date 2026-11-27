@@ -27,9 +27,11 @@ struct ReplayStep {
     uint16_t throttle = 0, brake = 0;  // 0..65535 for 0..1
     int16_t steering = 0;              // -32767..32767 for -1..1
     int8_t gear = 2;                   // physics::Vehicle::gear()
-    uint8_t flags = 0;                 // kHandbrake | kNitro | kAutomatic | kRecover
+    uint8_t flags = 0;                 // kHandbrake | kNitro | kAutomatic | kRecover | kHardAi
 
-    static constexpr uint8_t kHandbrake = 1, kNitro = 2, kAutomatic = 4, kRecover = 8;
+    // kHardAi: the A.I. DIFFICULTY option was HARD in this step (the game
+    // reads it live, so the pause's OPTIONS can change it mid-race).
+    static constexpr uint8_t kHandbrake = 1, kNitro = 2, kAutomatic = 4, kRecover = 8, kHardAi = 16;
 
     static ReplayStep from(const physics::VehicleControls& c);
     physics::VehicleControls controls() const;

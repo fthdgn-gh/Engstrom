@@ -6,8 +6,7 @@
 namespace game {
 
 physics::VehicleControls PlayerInput::update(const Raw& raw, physics::Vehicle& car, float seconds) {
-    if (raw.gearUp || raw.gearDown) {  // a manual shift turns the automatic off
-        car.automatic = false;
+    if (!car.automatic && (raw.gearUp || raw.gearDown)) {  // shifts only with manual gears
         car.setGear(car.gear() + (raw.gearUp ? 1 : -1));
     }
     const float speed = car.forwardSpeed();

@@ -136,6 +136,10 @@ void RaceSession::playerStep() {
         // the line; a recording keeps the count of steps and the flag.
         recoverRequested_ = false;
         playerControls_ = s.controls();  // none (the grid's revving included)
+        if (playing_ && stepIndex_ < playing_->steps.size()) {
+            hardAi_ = (playing_->steps[stepIndex_].flags & ReplayStep::kHardAi) != 0;
+        }
+        if (hardAi_) s.flags |= ReplayStep::kHardAi;
         if (recording_) {
             recording_->autopilot = true;
             recording_->steps.push_back(s);
@@ -152,13 +156,14 @@ void RaceSession::playerStep() {
         }
         if (s.flags & ReplayStep::kRecover) recover(player);
         car.automatic = (s.flags & ReplayStep::kAutomatic) != 0;
+        hardAi_ = (s.flags & ReplayStep::kHardAi) != 0;
         car.setGear(s.gear);
     } else {
         // Live: the controls quantized as a recording stores them, so a
-        // replay feeds the car exactly what this run did. A sprint is manual
-        // gears only (the game turns automatic off in race type 6; english
-        // 73 "Manual gears only in sprint mode").
-        if (sprint_) car.automatic = false;
+        // replay feeds the car exactly what this run did. The gearbox as
+        // AUTO-GEARS says, but a sprint is manual gears only (english 73
+        // "Manual gears only in sprint mode").
+        car.automatic = autoGears_ && !sprint_;
         s = ReplayStep::from(playerControls_);
         if (recoverRequested_) {
             s.flags |= ReplayStep::kRecover;
@@ -166,6 +171,7 @@ void RaceSession::playerStep() {
         }
         s.gear = int8_t(car.gear());
         if (car.automatic) s.flags |= ReplayStep::kAutomatic;
+        if (hardAi_) s.flags |= ReplayStep::kHardAi;
         if (recording_) recording_->steps.push_back(s);
     }
     recoverRequested_ = false;
@@ -239,6 +245,7 @@ void RaceSession::step() {
         const int player = playerIndex();
         s.playerPlace = player >= 0 ? cars_[size_t(player)].place : 0;
         s.aiLevel = aiLevel_;
+        s.hard = hardAi_;
         s.done = car.finished && progressLines_[0].pointToPoint();
         s.averageSlide = car.effects.averageSlide();
         s.raceLaps = laps_;

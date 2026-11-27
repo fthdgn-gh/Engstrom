@@ -104,6 +104,8 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         driver_ = std::make_unique<RaceDriver>(device_, c.gameDir, track_->route(), collision_.get(), entries, laps,
                                                c.race != nullptr, car_.get(), &looks);
         driver_->setAutopilot(c.autopilot);
+        driver_->setAutoGears(c.autoGears);
+        driver_->setHardAi(c.hardAi);
         if (c.race) {
             driver_->setSprint(c.race->type == "Sprint");
             driver_->setWet(c.wet);
@@ -279,6 +281,8 @@ void TrackSession::takeOptions() {
     config_.reflection = o.reflections;
     config_.stickSensitivity = o.steeringSensitivity;
     config_.sfxVolume = o.sfx;
+    config_.autoGears = o.autoGears;
+    config_.hardAi = o.aiDifficulty == 1;
 }
 
 bool TrackSession::exposureOn() const {
@@ -291,7 +295,11 @@ void TrackSession::applyOptions() {
     const Config& c = config_;
     if (screen_) screen_->setOptions(c.screen.kph, c.screen.trackMap, c.screen.driverAids);
     if (sound_) sound_->setVolume(c.sfxVolume);  // (still muted while paused)
-    if (driver_) driver_->setStickSensitivity(c.stickSensitivity);
+    if (driver_) {
+        driver_->setStickSensitivity(c.stickSensitivity);
+        driver_->setAutoGears(c.autoGears);
+        if (!driver_->replaying()) driver_->setHardAi(c.hardAi);  // (a replay plays its own back)
+    }
     if (driving_) {
         if (c.motionBlur && !motionBlur_) {
             motionBlur_ =

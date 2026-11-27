@@ -6,6 +6,7 @@
 #include "assets/frontend/crews.h"
 #include "assets/frontend/high_scores.h"
 #include "core/byte_reader.h"
+#include "game/ai/ai_temperament.h"
 #include "game/audio/car_sounds.h"
 #include "game/audio/engine_sound.h"
 #include "game/camera/chase_camera.h"
@@ -875,6 +876,23 @@ int main() {
         float aiNitro = 15;
         medium.update(steering, aiNitro, turbo, true, true, false);
         check(aiNitro == 15.0f, "damage: ... the local player's only");
+    }
+
+    {
+        // The HARD difficulty: base skill 0.75 x + 0.25, before the rubber band.
+        game::Pace normal, hard;
+        game::Dice dice(1);
+        game::Pace::Input in;
+        in.baseSkill = 0.6f;
+        in.named = true;
+        in.playerPlace = 1;
+        in.place = 1;  // ahead (no gap sampled): no rubber band
+        float throttle = 1;
+        normal.update(in, dice, 0.0f, throttle);
+        in.hard = true;
+        hard.update(in, dice, 0.0f, throttle);
+        check(std::fabs(normal.skill() - 0.6f) < 1e-6f && std::fabs(hard.skill() - 0.7f) < 1e-6f,
+              "AI: HARD raises the base skill to 0.75 x + 0.25");
     }
 
     std::printf("%s (%d failure(s))\n", failures ? "FAILED" : "passed", failures);

@@ -157,6 +157,14 @@ public:
     void setExtremeNitro(bool on) { extremeNitro_ = on; }  // the arcade race's ExtremeNitro
     // The race's AILevel (the arcade file's, in hundredths of skill).
     void setAiLevel(float level) { aiLevel_ = level; }
+    // The player's AUTO-GEARS option: the player's gearbox is automatic
+    // while it is on, except in a Sprint (manual only). The game sets it
+    // every frame; with it on the gear buttons do nothing.
+    void setAutoGears(bool on) { autoGears_ = on; }
+    // The A.I. DIFFICULTY option HARD (docs/formats/opponents.md); a replay
+    // plays it back as recorded.
+    void setHardAi(bool on) { hardAi_ = on; }
+    bool hardAi() const { return hardAi_; }
 
     // Show Off (game::ShowOff, the game's race type 4): `minutes` of play
     // for the player's car alone; laps end nothing, time up ends the run.
@@ -289,6 +297,7 @@ private:
     void finishCar(Car& car, int reason);  // ends the car's race
     float resetCooldown_ = 0;
     float aiLevel_ = 0;
+    bool autoGears_ = true, hardAi_ = false;
     std::vector<assets::GridPoint> grid_;
     const physics::CollisionMesh* ground_;
     int laps_;

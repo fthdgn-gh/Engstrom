@@ -70,6 +70,8 @@ public:
             session_.setShowOffZones(showOffAreas_);
         }
         session_.setAiLevel(aiLevel_);
+        session_.setAutoGears(autoGears_);
+        session_.setHardAi(hardAi_);
         session_.startCountdown(startHold);
         replaying_ = replay != nullptr;
         recording_ = false;
@@ -181,6 +183,14 @@ public:
     void setAiLevel(float level) {
         aiLevel_ = level;
         session_.setAiLevel(level);
+    }
+    void setAutoGears(bool on) {
+        autoGears_ = on;
+        session_.setAutoGears(on);
+    }
+    void setHardAi(bool on) {
+        hardAi_ = on;
+        session_.setHardAi(on);
     }
     void setStickSensitivity(float s) {
         stickSensitivity_ = s;
@@ -341,6 +351,7 @@ private:
     float stickSensitivity_ = game::PlayerInput::kDefaultStickSensitivity;
     bool autopilot_ = false, sprint_ = false, wet_ = false, extremeNitro_ = false;
     float aiLevel_ = 0.0f;
+    bool autoGears_ = true, hardAi_ = false;
     game::RaceSession::Challenge challenge_ = game::RaceSession::Challenge::None;
     float challengeTarget_ = 0.0f;
     float showOffMinutes_ = 0.0f, showOffMultiplier_ = 1.0f;

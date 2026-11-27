@@ -138,8 +138,9 @@ sets the skill the next frame's speed uses (`S` and the horizon `T`):
 3. **The rubber band**: about every 20 s (a chance of `0.05·dt` a frame) the
    car samples its place and its gap to the player (the player's lap
    distance less its own, m). Placed behind the player: skill `+0.35 ×
-   min(gap, 100)/100`. Otherwise, with the player `g` m behind: from 10 m to
-   150 m back, `p` rises from 0 to 0.3; skill `−p`, throttle `×(1 − 0.2p)`.
+   min(gap, 100)/100` (0.5 on hard). Otherwise, with the player `g` m
+   behind: from 10 m to 150 m back, `p` rises from 0 to 0.3 (0.1 on hard);
+   skill `−p`, throttle `×(1 − 0.2p)`.
    (No player: the player's place counts as 4 and the gap stays 0.)
 4. **`AILevel`** (the arcade file's, stored ×0.01): skill
    `+AILevel/100`; when negative also throttle `×(1 + 0.25·AILevel/100)`. So
@@ -178,8 +179,15 @@ steering more than 0.1 at over 10 m/s and a random draw allows
 handbrake 0.7, throttle 0.7, brake 0.5) or, one time in eleven, a **spin**
 (1.2 s: full lock into the turn, handbrake 1, brake 0; over when slower
 than 5 m/s), then 5 s without. A named driver (the arcade's are) makes them
-ten times more rarely while the player is ahead. Not ported: forced spins
-of exhausted generic drivers and the hard difficulty (five times rarer).
+ten times more rarely while the player is ahead, and five times more
+rarely on hard (both together: fifty). Not ported: forced spins of
+exhausted generic drivers.
+
+**The difficulty** (A.I. DIFFICULTY, GAME page: NORMAL or HARD) is read
+live each frame, so a change in the pause's OPTIONS takes at once. Hard
+changes the base skill, the rubber band and the mistakes as above; it
+also drops the driver modes' throttle cuts for crew drivers and speeds up
+a throttle ramp that is not ported. A replay keeps it per step.
 
 ## Recovery
 

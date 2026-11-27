@@ -132,6 +132,8 @@ int run(Options& opt, const char* argv0) {
         c.record = !opt.recordInput.empty();
         c.reflection = opt.reflection;
         c.stickSensitivity = opt.stickSensitivity;
+        c.autoGears = !opt.manualGears;
+        c.hardAi = opt.hardAi;
         c.controls = opt.controls;
         c.recordAudio = opt.recordAudio;
         c.debugView = opt.debugView;

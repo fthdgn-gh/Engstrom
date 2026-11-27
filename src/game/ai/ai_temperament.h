@@ -35,6 +35,7 @@ public:
         int place = 1;        // this car's place
         int playerPlace = 0;  // 0 with no player in the race
         float aiLevel = 0;    // the race's AILevel, hundredths of skill
+        bool hard = false;    // the HARD difficulty
         const std::vector<CarNearby>* cars = nullptr;
     };
     // Sets this frame's skill (which the next frame's speed uses) and scales
@@ -58,6 +59,7 @@ public:
         bool named = false;
         int place = 1;
         int playerPlace = 0;
+        bool hard = false;  // the HARD difficulty
     };
     // Overrides the decision while a mistake lasts.
     void update(DriverDecision& d, const Input& in, Dice& dice, float seconds);

@@ -204,6 +204,10 @@ the tyre contact's forces in `src/physics/vehicle.cpp`.
   kick-down); kick-down at throttle > 0.6 below `0.75 × PowerRangeMax`; down
   off throttle below `0.6 × PowerRangeMax` (0.5 s apart). `PowerRangeMin` is
   not read.
+- **Which gearbox**: the player's is set every frame from the AUTO-GEARS
+  option (GAME page), and is manual in a Sprint whatever it says. With it
+  on, the gear buttons do nothing; with it off they shift up and down. An AI
+  car's is automatic.
 
 ### Driver input
 

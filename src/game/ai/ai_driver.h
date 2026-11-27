@@ -48,6 +48,7 @@ public:
         int playerPlace = 0;            // the player's place, 0 with no player in the race
         bool done = false;              // past a point-to-point finish (no reset then)
         float aiLevel = 0;              // the race's AILevel (arcade file, hundredths of skill)
+        bool hard = false;              // the A.I. DIFFICULTY option is HARD
         float averageSlide = 0;         // the car's wheels' average slide (the wheel effects')
         int raceLaps = 1;               // the race's laps
         bool extremeNitro = false;      // an ExtremeNitro race: nitro whenever at full throttle

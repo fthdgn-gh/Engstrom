@@ -14,9 +14,13 @@ constexpr float kAttackNamed = 0.2f;       // mode 2 ("high aggression"): skill 
 constexpr float kAttackGeneric = 0.28f;    // ... and generic ones
 constexpr float kSampleRate = 0.05f;       // looks at the player a second, on average
 constexpr int kNoPlayerPlace = 4;          // the player's place when there is none
+constexpr float kHardSkill = 0.75f;        // HARD: the base skill x this ...
+constexpr float kHardSkillFloor = 0.25f;   // ... plus this
 constexpr float kCatchUp = 0.35f;          // skill added behind the player, in full 100 m back
+constexpr float kHardCatchUp = 0.5f;       // ... on HARD
 constexpr float kCatchUpRange = 100.0f;    // m
 constexpr float kEaseOff = 0.3f;           // skill taken off far ahead of the player
+constexpr float kHardEaseOff = 0.1f;       // ... on HARD
 constexpr float kEaseOffFrom = 10.0f;      // m ahead of the player where easing off starts ...
 constexpr float kEaseOffFull = 150.0f;     // ... and is full
 constexpr float kEaseOffThrottle = 0.2f;   // of it off the throttle too
@@ -30,6 +34,7 @@ constexpr float kSpinChance = 0.09f;    // of mistakes
 constexpr float kMistakeSpeed = 10.0f;  // m/s: no mistakes slower
 constexpr float kMistakeSteering = 0.1f;
 constexpr float kNamedRarer = 10.0f;  // a named driver with the player ahead
+constexpr float kHardRarer = 5.0f;    // a named driver on HARD (on top of the above)
 constexpr float kSpunDown = 5.0f;     // m/s: the spin is over
 
 // Nitro.
@@ -39,7 +44,7 @@ constexpr float kRationLaps = 15.0f;
 } // namespace
 
 void Pace::update(const Input& in, Dice& dice, float seconds, float& throttle) {
-    skill_ = in.baseSkill;
+    skill_ = in.hard ? in.baseSkill * kHardSkill + kHardSkillFloor : in.baseSkill;
     if (in.playerPlace == 0 && !in.named) skill_ -= kNoPlayer;
     // The driver mode: every driver attacks once the race is under way
     // (docs: the switch to the calmer mode is not decoded).
@@ -56,13 +61,15 @@ void Pace::update(const Input& in, Dice& dice, float seconds, float& throttle) {
     const int playerPlace = in.playerPlace > 0 ? in.playerPlace : kNoPlayerPlace;
     if (playerPlace < sampledPlace_) {
         // Behind the player: catch up.
-        skill_ += sampledGap_ <= kCatchUpRange ? sampledGap_ / kCatchUpRange * kCatchUp : kCatchUp;
+        const float catchUp = in.hard ? kHardCatchUp : kCatchUp;
+        skill_ += sampledGap_ <= kCatchUpRange ? sampledGap_ / kCatchUpRange * catchUp : catchUp;
     } else {
         // Ahead: ease off the further the player is behind.
         const float behind = -sampledGap_;
-        float ease = kEaseOff;
+        const float most = in.hard ? kHardEaseOff : kEaseOff;
+        float ease = most;
         if (behind <= kEaseOffFull)
-            ease = behind > kEaseOffFrom ? (behind - kEaseOffFrom) / (kEaseOffFull - kEaseOffFrom) * kEaseOff : 0.0f;
+            ease = behind > kEaseOffFrom ? (behind - kEaseOffFrom) / (kEaseOffFull - kEaseOffFrom) * most : 0.0f;
         throttle *= 1.0f - ease * kEaseOffThrottle;
         skill_ -= ease;
     }
@@ -79,6 +86,7 @@ void Mistakes::update(DriverDecision& d, const Input& in, Dice& dice, float seco
         // Ready for one: a chance each frame while steering at speed.
         float every = every_;
         if (in.named && in.playerPlace > 0 && in.playerPlace < in.place) every *= kNamedRarer;
+        if (in.named && in.hard) every *= kHardRarer;
         if (std::fabs(d.steering) > kMistakeSteering && in.speed > kMistakeSpeed && dice.roll() * every < seconds) {
             spin_ = dice.roll() < kSpinChance;
             left_ = (spin_ ? kSpinTime : kWobbleTime) + kCalm;
