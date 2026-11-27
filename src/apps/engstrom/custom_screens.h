@@ -1,0 +1,114 @@
+#pragma once
+
+// Custom race's screens (docs/formats/game-modes.md, "Custom race"): the
+// car group (`instant_manu`), the car (`instant_selcar`), the race type
+// (`instant_seltype`), the setup wizard (`instant_setup`) and the loading
+// screen (`custom_loader`). The choices build the race (game::buildCustomRace);
+// what is unlocked follows the arcade's progress (game::ArcadeUnlocks).
+
+#include "assets/car/car_defs.h"
+#include "assets/frontend/arcade_races.h"
+#include "assets/frontend/car_groups.h"
+#include "core/game_files.h"
+#include "frontend/ui_input.h"
+#include "frontend/ui_sounds.h"
+#include "game/arcade/arcade_progress.h"
+#include "game/custom/custom_race.h"
+#include "game/race/race_car.h"
+#include "play/front_end_window.h"
+#include "play/route_preview.h"
+#include "play/turntable_view.h"
+
+#include <map>
+#include <memory>
+#include <random>
+#include <string>
+#include <vector>
+
+namespace engstrom {
+
+class CustomScreens {
+public:
+    // `progress`, `races`: the arcade's (what it has unlocked).
+    CustomScreens(gfx::Device& device, const std::string& installDir, const std::vector<std::string>& strings,
+                  bool widescreen, const game::ArcadeProgress& progress, const assets::ArcadeRaces& races);
+    ~CustomScreens();
+
+    // What a screen's step asks of the front end.
+    enum class Choice {
+        None,
+        Back,    // the screen before
+        Enter,   // on to the next screen
+        Locked,  // the NO sound
+        AskMod,  // the car screen asks AUTO-MOD CAR? (answerMod)
+        NotYet,  // a choice the port does not have (SOLO)
+        Go,      // the setup is done: the race
+    };
+
+    void openGroups(play::FrontEndWindow& w);
+    Choice stepGroups(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
+    void openCar(play::FrontEndWindow& w);
+    Choice stepCar(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
+    // AUTO-MOD CAR? answered: yes mods the car and stays on the screen; no
+    // goes on (Enter).
+    Choice answerMod(play::FrontEndWindow& w, bool yes);
+    void openType(play::FrontEndWindow& w);
+    Choice stepType(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
+    void openSetup(play::FrontEndWindow& w);
+    Choice stepSetup(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
+    // The car screen's turntable and the setup's map, each frame drawn.
+    void stepViews(play::FrontEndWindow& w, float seconds);
+    void openLoading(play::FrontEndWindow& w);
+
+    // The race the setup built (after Go).
+    const assets::ArcadeRace* race() const { return race_ ? race_.get() : nullptr; }
+
+private:
+    std::string line(size_t n) const;
+    const std::vector<std::string>& groupCars() const;
+    void showGroup(play::FrontEndWindow& w);
+    void showCar(play::FrontEndWindow& w);
+    bool carLocked(const std::string& car) const;
+    int carBhp(const std::string& car, int modLevel, int partsLevel);
+    void showPage(play::FrontEndWindow& w);     // the setup page's items
+    void pageChanged(play::FrontEndWindow& w);  // the highlighted item taken as the choice
+    const std::vector<std::string>& districtRoutes(int district);
+    assets::CarLook carLook();
+    void build();
+
+    gfx::Device& device_;
+    std::string installDir_;
+    const std::vector<std::string>& strings_;
+    bool widescreen_ = true;
+    const game::ArcadeProgress& progress_;
+    const assets::ArcadeRaces& races_;
+    assets::CarGroups groups_;
+    assets::CarDefs cars_;
+    std::vector<std::string> districts_;              // track archives (config/custom-race.toml)
+    std::map<int, std::vector<std::string>> routes_;  // by district: its .tdf's worlds
+    std::unique_ptr<game::ArcadeUnlocks> unlocks_;    // as the group screen opens
+    std::unique_ptr<game::PartsData> parts_;          // read when first needed
+    std::map<std::string, int> bhp_;                  // by car and parts
+    std::map<std::string, int> paint_;                // the colour shown, by car (kept)
+    std::map<std::string, int> mods_;                 // the mod level, by car (stock when the groups open)
+    game::CustomChoices choices_;
+    bool firstVisit_ = true;
+    bool prototypes_ = false;  // PROTOTYPE-MOD offered
+    std::unique_ptr<play::TurntableView> turntable_;
+    std::unique_ptr<play::RoutePreview> map_;
+    std::string shownCar_;  // the turntable's (car and dress)
+    // The setup: its page, the districts and routes it lists.
+    game::CustomPage page_ = game::CustomPage::District;
+    std::vector<int> listedDistricts_;
+    std::vector<std::string> listedRoutes_;
+    int lastDistrict_ = 0;  // the district page starts on it
+    int lastSelected_ = -1;
+    std::minstd_rand random_;
+    core::GameFiles uiFiles_;  // ui.dat (the logos)
+    std::unique_ptr<assets::ArcadeRace> race_;
+    int generalTip_ = -1;
+    size_t carSlot_ = 0;  // the car shown, in its group (kept when the group changes; 0 past its end)
+    uint32_t seed_ = 1;   // the player's car's draws (its dress and parts), new with each mod
+};
+
+} // namespace engstrom

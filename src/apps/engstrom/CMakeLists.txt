@@ -3,6 +3,7 @@ add_executable(engstrom
     main.cpp
     front_end.cpp
     arcade_screens.cpp
+    custom_screens.cpp
     settings_file.cpp
 )
 # The testing options (--keys and the like) only in a developer build.

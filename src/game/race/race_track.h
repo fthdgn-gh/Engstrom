@@ -9,6 +9,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace game {
 
@@ -17,6 +18,10 @@ struct RouteLocation {
     int route = 0;      // index in the track's .tdf
     std::string world;  // as the .tdf spells it, e.g. "Engstrom_R1.wld"
 };
+
+// A track's routes in its .tdf's order: their worlds without .wld. `track`
+// is an archive's name in tracks/ (any case); none when it is missing.
+std::vector<std::string> trackRoutes(const std::string& installDir, const std::string& track);
 
 // The route whose world is `location` (+ ".wld"), any case.
 std::optional<RouteLocation> findRoute(const std::string& installDir, const std::string& location);

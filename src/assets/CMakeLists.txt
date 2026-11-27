@@ -14,6 +14,7 @@ add_library(engstrom_assets STATIC
     effects/surface_effects.cpp
     frontend/arcade_races.cpp
     frontend/crews.cpp
+    frontend/car_groups.cpp
     frontend/game_text.cpp
     frontend/languages.cpp
     frontend/high_scores.cpp

@@ -1,0 +1,533 @@
+#include "custom_screens.h"
+
+#include "core/config_file.h"
+#include "core/game_files.h"
+#include "core/log.h"
+#include "core/text.h"
+#include "game/race/car_looks.h"
+#include "game/race/car_value.h"
+#include "game/race/fitted_parts.h"
+#include "game/race/race_track.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+
+namespace engstrom {
+
+namespace {
+
+// english.txt lines (docs/formats/game-modes.md, "Custom race").
+constexpr size_t kDistricts = 576, kRoute = 126, kReversed = 127, kPointToPoint = 150, kLaps = 175, kLap = 1940,
+                 kCars = 65, kTimes = 67, kWeathers = 71, kAllCars = 1910, kBhp = 484;
+constexpr int kAllCarsGroup = 7;
+
+using game::CustomPage;
+using game::CustomType;
+
+} // namespace
+
+CustomScreens::CustomScreens(gfx::Device& device, const std::string& installDir,
+                             const std::vector<std::string>& strings, bool widescreen,
+                             const game::ArcadeProgress& progress, const assets::ArcadeRaces& races)
+    : device_(device),
+      installDir_(installDir),
+      strings_(strings),
+      widescreen_(widescreen),
+      progress_(progress),
+      races_(races),
+      random_(std::random_device{}()),
+      uiFiles_(installDir) {
+    core::GameFiles files(installDir);
+    files.mount("scripts.dat");
+    try {
+        if (auto text = files.read("arcadeunlock.txt")) {
+            groups_ = assets::parseCarGroups(std::string(text->begin(), text->end()), "arcadeunlock.txt");
+        }
+        if (auto defs = files.read("cardefs.txt")) cars_ = assets::parseCarDefs(*defs);
+        if (auto data = core::GameFiles::readConfig("custom-race.toml")) {
+            const toml::table config = core::parseConfig({data->begin(), data->end()}, "custom-race.toml");
+            if (const toml::node* list = config.get("districts")) districts_ = core::configList(*list);
+        }
+    } catch (const std::exception& e) {
+        core::logWarning(std::string("custom race: ") + e.what());
+    }
+    seed_ = uint32_t(random_());
+    uiFiles_.mount("ui.dat");
+}
+
+CustomScreens::~CustomScreens() = default;
+
+std::string CustomScreens::line(size_t n) const {
+    return n < strings_.size() ? strings_[n] : std::string();
+}
+
+const std::vector<std::string>& CustomScreens::groupCars() const {
+    static const std::vector<std::string> none;
+    return size_t(choices_.group) < groups_.size() ? groups_[size_t(choices_.group)] : none;
+}
+
+bool CustomScreens::carLocked(const std::string& car) const {
+    return !unlocks_ || !unlocks_->carUnlocked(car);
+}
+
+// --- The car group ------------------------------------------------------------------
+
+void CustomScreens::openGroups(play::FrontEndWindow& w) {
+    // What the arcade has unlocked so far; every car back to stock.
+    unlocks_ = std::make_unique<game::ArcadeUnlocks>(progress_, races_);
+    mods_.clear();
+    frontend::Menu* menu = w.menus().find("MENU");
+    if (menu && firstVisit_) {
+        // The first visit opens on the first group with an unlocked car.
+        firstVisit_ = false;
+        for (size_t g = 0; g < groups_.size(); ++g) {
+            const auto& cars = groups_[g];
+            if (std::any_of(cars.begin(), cars.end(), [&](const std::string& c) { return !carLocked(c); })) {
+                menu->select(int(g));
+                break;
+            }
+        }
+    }
+    showGroup(w);
+}
+
+void CustomScreens::showGroup(play::FrontEndWindow& w) {
+    const frontend::Menu* menu = w.menus().find("MENU");
+    if (!menu) return;
+    choices_.group = std::max(menu->selected(), 0);
+    // CARS IN GROUP: the group's cars, the locked ones disabled; ALL CARS
+    // one line of its own.
+    std::vector<std::string> captions;
+    std::vector<frontend::MenuItem> items;
+    const auto add = [&](const std::string& caption, bool enabled) {
+        captions.push_back(caption);
+        frontend::MenuItem item;
+        item.caption = caption;
+        item.action = "none";
+        item.enabled = enabled;
+        items.push_back(item);
+    };
+    if (choices_.group == kAllCarsGroup) {
+        add(line(kAllCars), true);
+    } else {
+        for (const std::string& car : groupCars()) {
+            const assets::CarDef* def = cars_.find(car);
+            add(def ? def->displayName : car, !carLocked(car));
+        }
+    }
+    w.screen().setMenuItems("CARMENU", captions);
+    if (frontend::Menu* list = w.menus().find("CARMENU")) {
+        list->setItems(items);
+        list->select(0);
+    }
+}
+
+CustomScreens::Choice CustomScreens::stepGroups(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds&) {
+    const int before = choices_.group;
+    showGroup(w);
+    // The car list only shows: it keeps its first row.
+    if (before == choices_.group) {
+        if (frontend::Menu* list = w.menus().find("CARMENU")) list->select(0);
+    }
+    if (code == frontend::UiCode::Back) return Choice::Back;
+    return code == frontend::UiCode::Select ? Choice::Enter : Choice::None;
+}
+
+// --- The car ------------------------------------------------------------------------
+
+void CustomScreens::openCar(play::FrontEndWindow& w) {
+    const std::vector<std::string>& cars = groupCars();
+    if (carSlot_ >= cars.size()) carSlot_ = 0;
+    // A locked car gives way to the group's last unlocked one.
+    if (!cars.empty() && carLocked(cars[carSlot_])) {
+        for (size_t i = 0; i < cars.size(); ++i) {
+            if (!carLocked(cars[i])) carSlot_ = i;
+        }
+    }
+    // PROTOTYPE-MOD once every normal arcade race is done.
+    prototypes_ = progress_.allNormalDone();
+    scene::UiScreen& s = w.screen();
+    for (const assets::UiElement& e : s.window().elements) {
+        if (core::toUpper(e.id).find("PROT_") != std::string::npos) s.setVisible(e.id, prototypes_);
+    }
+    // (CARORIGIN marks where the car stands: not drawn.)
+    for (const char* id : {"MODDING_BOX", "MODDING_TEXT", "COUNTDOWN", "CARORIGIN"}) s.setVisible(id, false);
+    if (!turntable_) turntable_ = std::make_unique<play::TurntableView>(device_, installDir_, widescreen_);
+    play::TurntableView* turntable = turntable_.get();
+    s.setView("FRAME_CAR3D",
+              [turntable](gfx::Device& d, const scene::UiScreen::ViewRect& r) { turntable->draw(d, r); });
+    turntable_->restart();
+    shownCar_.clear();
+    showCar(w);
+}
+
+assets::CarLook CustomScreens::carLook() {
+    // The player's car as the race will dress it: the same draws (seed_).
+    assets::ArcadeRace one;
+    assets::ArcadeRaceCar player;
+    player.car = choices_.car;
+    player.modLevel = choices_.modLevel;
+    player.paint = choices_.paint;
+    one.cars.push_back(player);
+    one.decal = one.wheel = -1;  // the car's own
+    one.seed = seed_;
+    if (!parts_) parts_ = std::make_unique<game::PartsData>(game::loadPartsData(installDir_));
+    const std::vector<game::RaceEntry> entries = game::arcadeEntries(one, {}, &parts_->catalogue);
+    const std::vector<assets::CarLook> looks =
+        game::arcadeLooks(one, entries, parts_->carDefs, parts_->catalogue, game::loadLookTables(installDir_));
+    return looks.empty() ? assets::CarLook{} : looks[0];
+}
+
+int CustomScreens::carBhp(const std::string& car, int modLevel, int partsLevel) {
+    const std::string key = car + "/" + std::to_string(modLevel) + "/" + std::to_string(partsLevel);
+    if (auto known = bhp_.find(key); known != bhp_.end()) return known->second;
+    if (!parts_) parts_ = std::make_unique<game::PartsData>(game::loadPartsData(installDir_));
+    // Every part of a level does the same to the engine: any draw will do.
+    game::FittedParts parts;
+    std::minstd_rand random(1);
+    int horn = 1;
+    if (partsLevel >= 0) {
+        parts = game::randomParts(parts_->catalogue, false, partsLevel, random, horn);
+    } else {
+        parts = game::arcadeParts(parts_->catalogue, modLevel, random, horn);
+    }
+    int bhp = 0;
+    try {
+        const game::RaceCar c = game::loadRaceCar(installDir_, car, parts, parts_.get());
+        bhp = game::carBhp(c.dynamics, c.upgrades.turbo);
+    } catch (const std::exception&) {
+    }
+    return bhp_[key] = bhp;
+}
+
+void CustomScreens::showCar(play::FrontEndWindow& w) {
+    const std::vector<std::string>& cars = groupCars();
+    if (cars.empty()) return;
+    choices_.car = cars[carSlot_ % cars.size()];
+    choices_.modLevel = mods_[choices_.car];
+    const int paints = int(cars_.paints.size());
+    auto colour = paint_.find(choices_.car);
+    if (colour == paint_.end())
+        colour = paint_.emplace(choices_.car, paints > 0 ? int(random_() % unsigned(paints)) : 0).first;
+    choices_.paint = colour->second;
+    scene::UiScreen& s = w.screen();
+    const assets::CarDef* def = cars_.find(choices_.car);
+    s.setText("CARNAME", def ? def->displayName : choices_.car);
+    // The maker's logo: textures <car>_logo or <car>_logo2 (GUESS: how the
+    // game names the screen's logo is not decoded); none, no box.
+    std::string logo;
+    for (const char* suffix : {"_logo", "_logo2"}) {
+        const std::string name = core::toLower(choices_.car) + suffix;
+        if (logo.empty() && uiFiles_.read("textures\\" + name + ".ddt")) logo = name;
+    }
+    s.setVisible("CARLOGO", !logo.empty());
+    if (!logo.empty()) s.setTexture("CARLOGO", logo);
+    char bhp[48];
+    std::snprintf(bhp, sizeof bhp, "%d ", carBhp(choices_.car, choices_.modLevel, -1));
+    s.setText("BHP", bhp + core::toUpper(line(kBhp)));
+    const bool locked = carLocked(choices_.car);
+    // A locked car: its LOCKED notice (Open: which of the screen's elements
+    // the game hides then).
+    s.setVisible("LOCKED", locked);
+    s.setVisible("LOCKED_TEXT", locked);
+    const std::string shown = choices_.car + "/" + std::to_string(choices_.paint) + "/" +
+                              std::to_string(choices_.modLevel) + "/" + std::to_string(seed_);
+    if (turntable_ && shown != shownCar_) {
+        shownCar_ = shown;
+        turntable_->show(choices_.car, carLook());
+    }
+}
+
+CustomScreens::Choice CustomScreens::stepCar(play::FrontEndWindow& w, frontend::UiCode code,
+                                             frontend::UiSounds& sounds) {
+    using C = frontend::UiCode;
+    const std::vector<std::string>& cars = groupCars();
+    const int paints = std::max(int(cars_.paints.size()), 1);
+    const bool locked = carLocked(choices_.car);
+    switch (code) {
+        case C::Up:
+        case C::Down:
+            paint_[choices_.car] = (choices_.paint + (code == C::Up ? 1 : paints - 1)) % paints;
+            sounds.play("CLICK");
+            break;
+        case C::Left:
+        case C::Right:
+            if (!cars.empty()) carSlot_ = (carSlot_ + (code == C::Right ? 1 : cars.size() - 1)) % cars.size();
+            sounds.play("SELECT");
+            break;
+        case C::Select2:  // AUTO-MOD: every category a part of level 2
+        case C::Select3:  // CLEAR MODS
+        case C::Select4:  // PROTOTYPE-MOD: the best parts
+            if (locked || (code == C::Select4 && !prototypes_)) break;
+            mods_[choices_.car] = code == C::Select2 ? 2 : code == C::Select3 ? 0 : 4;
+            seed_ = uint32_t(random_());
+            break;
+        case C::Select:
+            if (locked) return Choice::Locked;
+            if (choices_.modLevel == 0) return Choice::AskMod;
+            return Choice::Enter;
+        case C::Back:
+            return Choice::Back;
+        default:
+            break;
+    }
+    showCar(w);
+    return Choice::None;
+}
+
+CustomScreens::Choice CustomScreens::answerMod(play::FrontEndWindow& w, bool yes) {
+    if (!yes) return Choice::Enter;
+    mods_[choices_.car] = 2;
+    seed_ = uint32_t(random_());
+    showCar(w);
+    return Choice::None;
+}
+
+// --- The race type --------------------------------------------------------------------
+
+void CustomScreens::openType(play::FrontEndWindow& w) {
+    // It opens on the type of the last race.
+    frontend::Menu* menu = w.menus().find("MENU");
+    if (!menu) return;
+    const char* action = choices_.type == CustomType::Sprint    ? "sprint"
+                         : choices_.type == CustomType::ShowOff ? "cruise"
+                         : choices_.type == CustomType::Solo    ? "solo"
+                                                                : "race";
+    if (const int i = menu->find(action); i >= 0) menu->select(i);
+}
+
+CustomScreens::Choice CustomScreens::stepType(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds&) {
+    if (code == frontend::UiCode::Back) return Choice::Back;
+    if (code != frontend::UiCode::Select) return Choice::None;
+    const frontend::Menu* menu = w.menus().find("MENU");
+    const frontend::MenuItem* item = menu ? menu->selectedItem() : nullptr;
+    if (!item) return Choice::None;
+    const std::string a = core::toLower(item->action);
+    // SOLO: how its run goes is not decoded yet.
+    if (a == "solo") return Choice::NotYet;
+    choices_.type = a == "sprint" ? CustomType::Sprint : a == "cruise" ? CustomType::ShowOff : CustomType::Race;
+    return Choice::Enter;
+}
+
+// --- The setup --------------------------------------------------------------------------
+
+const std::vector<std::string>& CustomScreens::districtRoutes(int district) {
+    auto known = routes_.find(district);
+    if (known != routes_.end()) return known->second;
+    std::vector<std::string> worlds;
+    if (size_t(district) < districts_.size()) worlds = game::trackRoutes(installDir_, districts_[size_t(district)]);
+    return routes_[district] = worlds;
+}
+
+void CustomScreens::openSetup(play::FrontEndWindow& w) {
+    game::resetCustomSetup(choices_);
+    page_ = CustomPage::District;
+    w.screen().setVisible("LOCKED_TRACK", false);
+    // The districts with a route of the type; the map shows their routes.
+    listedDistricts_.clear();
+    std::vector<std::string> shown;
+    for (int d = 0; d < int(districts_.size()); ++d) {
+        const std::vector<std::string>& worlds = districtRoutes(d);
+        if (!game::districtOffers(worlds, choices_.type, *unlocks_)) continue;
+        listedDistricts_.push_back(d);
+        for (const std::string& r : worlds) {
+            if (unlocks_->routeUnlocked(r)) shown.push_back(r);
+        }
+    }
+    if (!map_) map_ = std::make_unique<play::RoutePreview>(device_, installDir_, widescreen_);
+    map_->load(shown);
+    play::RoutePreview* map = map_.get();
+    w.screen().setView("MAP3D", [map](gfx::Device& d, const scene::UiScreen::ViewRect& r) { map->draw(d, r); });
+    showPage(w);
+}
+
+void CustomScreens::showPage(play::FrontEndWindow& w) {
+    std::vector<std::string> captions;
+    std::vector<frontend::MenuItem> items;
+    int select = 0;
+    const auto add = [&](const std::string& caption, float value) {
+        captions.push_back(caption);
+        frontend::MenuItem item;
+        item.caption = caption;
+        item.value = value;
+        item.action = "choice";
+        items.push_back(item);
+    };
+    const auto count = [](int n, const std::string& word) { return std::to_string(n) + " " + word; };
+    switch (page_) {
+        case CustomPage::District:
+            for (size_t i = 0; i < listedDistricts_.size(); ++i) {
+                add(line(kDistricts + size_t(listedDistricts_[i])), float(listedDistricts_[i]));
+                if (listedDistricts_[i] == lastDistrict_) select = int(i);
+            }
+            break;
+        case CustomPage::Route: {
+            // ROUTE n (its place in the .tdf), ROUTE n Reversed (counted
+            // among the reversed), POINT-TO-POINT (Reversed).
+            const std::vector<std::string>& worlds = districtRoutes(choices_.district.empty() ? 0 : lastDistrict_);
+            listedRoutes_ = game::customRoutes(worlds, choices_.type, *unlocks_);
+            int reversedCount = 0;
+            for (size_t i = 0; i < worlds.size(); ++i) {
+                const std::string& r = worlds[i];
+                const bool rev = game::routeReversed(r);
+                if (rev) ++reversedCount;
+                if (std::find(listedRoutes_.begin(), listedRoutes_.end(), r) == listedRoutes_.end()) continue;
+                std::string caption;
+                if (game::routeKind(r) == game::RouteKind::PointToPoint) {
+                    caption = line(kPointToPoint) + (rev ? " " + line(kReversed) : "");
+                } else {
+                    caption = line(kRoute) + " " + std::to_string(rev ? reversedCount : int(i) + 1) +
+                              (rev ? " " + line(kReversed) : "");
+                }
+                if (core::toLower(r) == core::toLower(choices_.route)) select = int(items.size());
+                add(caption, float(i));
+            }
+            break;
+        }
+        case CustomPage::Laps:
+            for (int n = 1; n <= 6; ++n) add(count(n, line(n == 1 ? kLap : kLaps)), float(n));
+            select = choices_.laps - 1;
+            break;
+        case CustomPage::TimeOfDay:
+            for (int i = 0; i < 4; ++i) add(line(kTimes + size_t(i)), float(i + 1));
+            select = choices_.timeOfDay - 1;
+            break;
+        case CustomPage::Weather:
+            for (int i = 0; i < 2; ++i) add(line(kWeathers + size_t(i)), float(i + 1));
+            select = choices_.wet ? 1 : 0;
+            break;
+        case CustomPage::Cars: {
+            const int most = game::maxCustomOpponents(choices_.type, choices_.timeOfDay, choices_.wet);
+            for (int i = 1; i <= most; ++i) add(count(i + 1, line(kCars)), float(i));
+            select = choices_.opponents > most ? most - 1 : choices_.opponents - 1;
+            break;
+        }
+        case CustomPage::Go:
+            break;
+    }
+    w.screen().setMenuItems("MENU", captions);
+    if (frontend::Menu* menu = w.menus().find("MENU")) {
+        menu->setItems(items);
+        menu->select(std::clamp(select, 0, std::max(int(items.size()) - 1, 0)));
+    }
+    lastSelected_ = -1;
+    pageChanged(w);
+}
+
+void CustomScreens::pageChanged(play::FrontEndWindow& w) {
+    // The highlighted item is the choice at once (a page's start included).
+    const frontend::Menu* menu = w.menus().find("MENU");
+    const frontend::MenuItem* item = menu ? menu->selectedItem() : nullptr;
+    if (!item || menu->selected() == lastSelected_) return;
+    lastSelected_ = menu->selected();
+    const int value = int(item->value);
+    switch (page_) {
+        case CustomPage::District: {
+            lastDistrict_ = value;
+            choices_.district = size_t(value) < districts_.size() ? districts_[size_t(value)] : "";
+            // The map: the district's first route of the type.
+            const std::vector<std::string>& worlds = districtRoutes(value);
+            const game::RouteKind kind = choices_.type == CustomType::Sprint    ? game::RouteKind::Sprint
+                                         : choices_.type == CustomType::ShowOff ? game::RouteKind::Cruise
+                                                                                : game::RouteKind::Circuit;
+            if (auto r = game::firstRouteOf(worlds, kind); r && map_) map_->select(*r);
+            break;
+        }
+        case CustomPage::Route: {
+            const std::vector<std::string>& worlds = districtRoutes(lastDistrict_);
+            if (size_t(value) < worlds.size()) choices_.route = worlds[size_t(value)];
+            if (map_) map_->select(choices_.route);
+            break;
+        }
+        case CustomPage::Laps:
+            choices_.laps = value;
+            break;
+        case CustomPage::TimeOfDay:
+            choices_.timeOfDay = value;
+            break;
+        case CustomPage::Weather:
+            choices_.wet = value == 2;
+            break;
+        case CustomPage::Cars:
+            choices_.opponents = value;
+            break;
+        case CustomPage::Go:
+            break;
+    }
+}
+
+CustomScreens::Choice CustomScreens::stepSetup(play::FrontEndWindow& w, frontend::UiCode code,
+                                               frontend::UiSounds& sounds) {
+    pageChanged(w);
+    if (code == frontend::UiCode::Back) {
+        sounds.play("CLICK");
+        const auto previous = game::previousCustomPage(choices_.type, page_);
+        if (!previous) return Choice::Back;
+        page_ = *previous;
+        showPage(w);
+        return Choice::None;
+    }
+    if (code != frontend::UiCode::Select) return Choice::None;
+    const frontend::Menu* menu = w.menus().find("MENU");
+    if (!menu || !menu->selectedItem()) return Choice::None;
+    sounds.play("CLICK");
+    const bool p2p = game::routeKind(choices_.route) == game::RouteKind::PointToPoint;
+    const CustomPage next = game::nextCustomPage(choices_.type, page_, p2p);
+    if (next != CustomPage::Go) {
+        page_ = next;
+        showPage(w);
+        return Choice::None;
+    }
+    // Sprint and Show Off take the district's route of their kind.
+    if (choices_.type == CustomType::Sprint || choices_.type == CustomType::ShowOff) {
+        const auto route =
+            game::firstRouteOf(districtRoutes(lastDistrict_),
+                               choices_.type == CustomType::Sprint ? game::RouteKind::Sprint : game::RouteKind::Cruise);
+        if (!route) return Choice::Locked;
+        choices_.route = *route;
+    }
+    build();
+    return Choice::Go;
+}
+
+void CustomScreens::build() {
+    const auto bhp = [this](const std::string& car, int modLevel, int partsLevel) {
+        return carBhp(car, modLevel, partsLevel);
+    };
+    race_ = std::make_unique<assets::ArcadeRace>(
+        game::buildCustomRace(choices_, groupCars(), int(cars_.paints.size()), bhp, random_));
+    race_->seed = seed_;  // the player's car as the car screen showed it
+    std::string grid;
+    for (const assets::ArcadeRaceCar& c : race_->cars) grid += " " + c.car;
+    core::logInfo("custom race: " + race_->type + " " + race_->location + ", " + std::to_string(race_->laps) +
+                  " laps," + grid);
+}
+
+void CustomScreens::stepViews(play::FrontEndWindow& w, float seconds) {
+    if (map_) map_->step(seconds);
+    if (turntable_) {
+        turntable_->step(seconds);
+        w.screen().setAlpha("CARFADE", 1.0f - turntable_->visibility());
+    }
+}
+
+// --- Loading --------------------------------------------------------------------------
+
+void CustomScreens::openLoading(play::FrontEndWindow& w) {
+    // The tip by the race's type (as the arcade's loading screen).
+    constexpr size_t kSprintTip = 73, kGeneralTips = 1849, kShowOffTips[3] = {77, 1878, 1879};
+    size_t tip;
+    if (choices_.type == CustomType::Sprint) {
+        tip = kSprintTip;
+    } else if (choices_.type == CustomType::ShowOff) {
+        tip = kShowOffTips[std::rand() % 3];
+    } else {
+        generalTip_ = generalTip_ < 0 ? std::rand() % 13 : (generalTip_ + 1) % 13;
+        tip = kGeneralTips + size_t(generalTip_);
+    }
+    w.screen().setText("TIP_MSG", line(tip));
+    w.screen().setMultiline("TIP_MSG", true);
+}
+
+} // namespace engstrom

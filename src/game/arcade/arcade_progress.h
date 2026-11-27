@@ -57,6 +57,9 @@ public:
     };
     static bool passed(const assets::ArcadeRace& race, const Result& result);
 
+    // Every normal race completed (custom race then offers PROTOTYPE-MOD).
+    bool allNormalDone() const;
+
     int lastSeries() const { return lastSeries_; }  // the series list reopens on it
     void setLastSeries(int series) { lastSeries_ = series; }
 
@@ -72,7 +75,6 @@ private:
     std::vector<Series> series_;
     bool developerOpen_ = false, extremeOpen_ = false;
     int lastSeries_ = 0;
-    bool allNormalDone() const;
 };
 
 } // namespace game

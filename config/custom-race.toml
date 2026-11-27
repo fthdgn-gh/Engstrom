@@ -1,0 +1,17 @@
+# Custom race's districts (docs/formats/game-modes.md, "Custom race"), in the
+# order of the game's district table, which is in its executable, not in a
+# data file: the track archive each opens (tracks/<name>.dat, any case). The
+# screen names them by english.txt 576 + position, as the arcade does (Open:
+# the table's own captions). The table's ninth entry is not known for
+# certain (Open; Angel SuperSpeedway?), so it is left out.
+
+districts = [
+    "Angel North Central",
+    "Campbell Hills",
+    "Downtown Angel City",
+    "East Angel Island",
+    "Engstrom District",
+    "Southside Beach",
+    "West Anderson",
+    "Angel Westside",
+]

@@ -59,6 +59,7 @@ public:
     int race() const { return race_; }
     const assets::ArcadeRace* chosenRace() const { return progress_ ? progress_->race(series_, race_) : nullptr; }
     game::ArcadeProgress* progress() { return progress_.get(); }
+    const assets::ArcadeRaces& races() const { return races_; }
 
 private:
     std::string line(size_t n) const;

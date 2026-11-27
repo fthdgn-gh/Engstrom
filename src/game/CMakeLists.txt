@@ -8,6 +8,7 @@ add_library(engstrom_game STATIC
     ai/ai_traffic.cpp
     ai/race_line_geometry.cpp
     arcade/arcade_progress.cpp
+    arcade/arcade_unlocks.cpp
     audio/car_effects.cpp
     audio/car_sounds.cpp
     audio/engine_sound.cpp
@@ -16,6 +17,7 @@ add_library(engstrom_game STATIC
     camera/chase_camera.cpp
     camera/track_intro.cpp
     camera/tv_camera.cpp
+    custom/custom_race.cpp
     hud/race_hud.cpp
     options/options.cpp
     race/car_damage.cpp

@@ -88,7 +88,7 @@ std::vector<RaceEntry> arcadeEntries(const assets::ArcadeRace& race, const std::
                                      const assets::PartCatalogue* catalogue) {
     // Every Car line in file order, the player's included, as the game does.
     std::vector<RaceEntry> entries;
-    std::minstd_rand random(uint32_t(race.number) * 2654435761u + 1u);
+    std::minstd_rand random(uint32_t(race.number) * 2654435761u + 1u + race.seed * 40503u);
     int horn = 1;
     for (const auto& c : race.cars) {
         RaceEntry e;
@@ -100,7 +100,10 @@ std::vector<RaceEntry> arcadeEntries(const assets::ArcadeRace& race, const std::
             e.aggression = leader->aggression;
             e.driverName = leader->name;
         }
-        if (catalogue) e.parts = arcadeParts(*catalogue, c.modLevel, random, horn);
+        if (catalogue) {
+            e.parts = c.partsLevel >= 0 ? randomParts(*catalogue, false, c.partsLevel, random, horn)
+                                        : arcadeParts(*catalogue, c.modLevel, random, horn);
+        }
         // The player's rims are the race's (CarWheel: a wheels.txt index),
         // in its record's wheel slot as in the game (no effect on the physics).
         if (e.player && race.wheel >= 0) e.parts.slot[size_t(assets::PartCategory::Wheel)] = race.wheel;

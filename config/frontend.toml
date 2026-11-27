@@ -77,7 +77,7 @@ menu   = "MENU"
 follow = "BACKMENU"
 on.CMSHub  = "message not_yet"
 on.instant = "goto arcade_championship"
-on.custom  = "message not_yet"
+on.custom  = "goto instant_manu"
 on.multi   = "message not_yet"
 on.online  = "message not_yet"
 on.options = "goto opts_bg"
@@ -186,6 +186,42 @@ on.news = "goto arcade_results"
 kind        = "ArcadeResults"
 on.ok       = "goto arcade_race"
 on.complete = "goto arcade_championship"
+
+# --- Custom race ------------------------------------------------------------------
+# docs/formats/game-modes.md, "Custom race": the car group, the car, the race
+# type, the setup pages, the loading screen; back from the race: the groups.
+[window.instant_manu]
+kind      = "CustomGroups"
+menu      = "MENU"
+follow    = "BACKMENU"
+on.select = "goto instant_selcar"
+on.back   = "goto menu"
+
+[window.instant_selcar]
+kind      = "CustomCar"
+on.select = "goto instant_seltype"
+on.back   = "goto instant_manu"
+
+[message.custom_automod]
+choices = "yesno"
+lines   = [2014]
+
+[window.instant_seltype]
+kind      = "CustomType"
+menu      = "MENU"
+follow    = "BACKMENU"
+on.select = "goto instant_setup"
+on.back   = "goto instant_selcar"
+
+[window.instant_setup]
+kind    = "CustomSetup"
+on.go   = "goto custom_loader"
+on.back = "goto instant_seltype"
+
+[window.custom_loader]
+kind    = "CustomLoading"
+overlay = "custom_loader_anim"
+on.done = "goto instant_manu"
 
 # What the port does not have yet.
 [message.not_yet]

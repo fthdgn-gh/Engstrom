@@ -27,6 +27,22 @@ std::vector<std::string> trackArchives(const std::string& installDir) {
 
 } // namespace
 
+std::vector<std::string> trackRoutes(const std::string& installDir, const std::string& track) {
+    std::vector<std::string> worlds;
+    for (const std::string& archive : trackArchives(installDir)) {
+        if (core::toLower(archive) != core::toLower(track)) continue;
+        core::GameFiles files(installDir);
+        files.mount("tracks/" + archive + ".dat");
+        auto tdf = files.read(core::toLower(archive) + ".tdf");
+        if (!tdf) break;
+        for (const assets::TrackRoute& r : assets::parseTdf(*tdf, archive).routes) {
+            worlds.push_back(r.world.substr(0, r.world.rfind('.')));
+        }
+        break;
+    }
+    return worlds;
+}
+
 std::optional<RouteLocation> findRoute(const std::string& installDir, const std::string& location) {
     const std::string world = core::toLower(location) + ".wld";
     for (const std::string& track : trackArchives(installDir)) {

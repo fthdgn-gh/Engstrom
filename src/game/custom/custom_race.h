@@ -1,0 +1,80 @@
+#pragma once
+
+// Custom race (docs/formats/game-modes.md, "Custom race"): the choices its
+// screens make, the order of its setup pages, what each page offers, and
+// the race they build. The game's one single-player race outside arcade
+// and career; it unlocks nothing.
+
+#include "assets/frontend/arcade_races.h"
+#include "game/arcade/arcade_unlocks.h"
+
+#include <functional>
+#include <optional>
+#include <random>
+#include <string>
+#include <vector>
+
+namespace game {
+
+enum class CustomType { Race, Sprint, ShowOff, Solo };
+
+// The setup wizard's pages. Go: the race starts.
+enum class CustomPage { District, Route, Laps, TimeOfDay, Weather, Cars, Go };
+
+// A route's kind by its world's name: "cruise" a Show Off route, "sprint"
+// a sprint, "_p2p" a point-to-point, else a circuit (any case).
+enum class RouteKind { Circuit, PointToPoint, Sprint, Cruise };
+RouteKind routeKind(const std::string& world);
+bool routeReversed(const std::string& world);  // "_rev" (any case)
+
+struct CustomChoices {
+    int group = 0;     // 0..7 (GROUP G .. GROUP A, ALL CARS)
+    std::string car;   // a car id
+    int paint = 0;     // the palette's colour (cardefs.txt), the car screen's UP / DOWN
+    int modLevel = 0;  // 0 stock, 2 AUTO-MOD (parts of level 2), 4 PROTOTYPE-MOD (the best)
+    CustomType type = CustomType::Race;
+    std::string district;  // a track archive's name, e.g. "Engstrom District"
+    std::string route;     // its world without .wld
+    int laps = 3;          // 1..6 (race)
+    int timeOfDay = 1;     // 1 morning, 2 afternoon, 3 evening, 4 night
+    bool wet = false;
+    int opponents = 5;  // race 1..5, sprint 1..3
+};
+
+// The page SELECT moves to from `page`; a race on a point-to-point route
+// skips its laps.
+CustomPage nextCustomPage(CustomType type, CustomPage page, bool pointToPoint);
+// The page BACK moves to; none: back to the race-type screen.
+std::optional<CustomPage> previousCustomPage(CustomType type, CustomPage page);
+
+// The cars page offers 1..this many opponents: 5 (3 for a sprint), 3 at
+// night or in the wet.
+int maxCustomOpponents(CustomType type, int timeOfDay, bool wet);
+// As the setup opens: 3 laps for a race; 5 opponents for a race, 3 for a
+// sprint, none for the others.
+void resetCustomSetup(CustomChoices& choices);
+
+// The district `worlds` (its .tdf's routes, without .wld) has an unlocked
+// route for the type: a sprint route, a cruise route, else a circuit or
+// point-to-point.
+bool districtOffers(const std::vector<std::string>& worlds, CustomType type, const ArcadeUnlocks& unlocks);
+// The route page's list: the unlocked circuits and point-to-points (no
+// point-to-point for SOLO), in the .tdf's order.
+std::vector<std::string> customRoutes(const std::vector<std::string>& worlds, CustomType type,
+                                      const ArcadeUnlocks& unlocks);
+// Sprint and Show Off take the district's first route of their kind.
+std::optional<std::string> firstRouteOf(const std::vector<std::string>& worlds, RouteKind kind);
+
+// The race the choices make, as an arcade race (number 0): the player's
+// car, then the opponents, each a random car of `groupCars` (any lock
+// state, the same car allowed twice) driven by crew 1, 2, ... (their
+// leaders); stock when the player's car is stock, all the best parts when
+// it has the prototype mod, else parts of a random level 0..2; a random
+// palette colour of `paints`. A car more than 1 bhp above the player's is
+// drawn again, 20 times at most in all. `bhp(car, modLevel, partsLevel)`
+// gives a car's power with such parts.
+using CustomBhp = std::function<int(const std::string& car, int modLevel, int partsLevel)>;
+assets::ArcadeRace buildCustomRace(const CustomChoices& choices, const std::vector<std::string>& groupCars, int paints,
+                                   const CustomBhp& bhp, std::minstd_rand& random);
+
+} // namespace game

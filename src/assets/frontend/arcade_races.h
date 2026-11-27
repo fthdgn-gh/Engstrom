@@ -6,6 +6,7 @@
 
 #include "assets/car/car_defs.h"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,11 @@ struct ArcadeRaceCar {
     int driver = 0;    // 0 the player, 1.. opponents (crews listed in the file's header)
     std::string car;   // car id (cars/<id>.dat, dynamic_<id>.txt)
     int modLevel = 0;  // 0 stock .. 3, 4 prototype
+    // Custom race only (game::buildCustomRace): every category a part of
+    // this level (0 Street .. 2 Competition) in place of the mod level's
+    // parts, and the car's colour from the palette (cardefs.txt), -1 none.
+    int partsLevel = -1;
+    int paint = -1;
 };
 
 struct ArcadeRace {
@@ -34,6 +40,7 @@ struct ArcadeRace {
     Paint paint;  // the player's car colour (CarColour)
     int decal = 0, wheel = 0;
     float decalColour[3] = {}, wheelColour[3] = {}, neonColour[3] = {};  // 0-1
+    uint32_t seed = 0;  // custom race: its draws (parts, dress) vary by it; arcade races 0
 
     const ArcadeRaceCar* player() const;
 };

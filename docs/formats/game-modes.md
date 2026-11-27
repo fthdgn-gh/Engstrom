@@ -1,4 +1,4 @@
-# Game modes: Arcade, Career, Quick Race
+# Game modes: Arcade, Career, Custom Race
 
 The game's three single-player modes all end in the same thing: a race
 setup (a route, cars, laps, time of day, weather) run by the race code.
@@ -7,7 +7,7 @@ setup (a route, cars, laps, time of day, weather) run by the race code.
 `assetcheck`) and run (`game::RaceSession`): `viewer race <n>`
 drives one, `racecheck <folder>` runs all 75 without graphics with every car
 on the stand-in AI, and every car finishes every race. **Open:** the game's
-own race and AI code, Career (CMS), Quick Race, unlocks and saves.
+own race and AI code, Career (CMS), Custom Race, unlocks and saves.
 
 ## Arcade (`arcaderaces.txt`)
 
@@ -392,7 +392,78 @@ The executable's career screens are `CMS*` UI windows (`CMSHub`,
 | `cmscareerchallenges.txt` | Milestones: cash, respect with named crews, owning a car |
 | `cmsflyers.txt` | Race flyers' fonts and colours |
 
-## Quick Race
+## Custom race
 
-No data file: the executable's "custom" race (`custom`, `custom_loader`)
-is presumably assembled from the menu's choices into the same race setup.
+The main menu's CUSTOM RACE is the game's one single-player race outside
+arcade and career (there is no separate quick race: the `instant` and
+`instant_selgears` windows have no code). It unlocks nothing; after the
+race the game comes back to the car groups.
+
+- **The car group** (`instant_manu`): GROUP G .. GROUP A and ALL CARS, the
+  groups of `arcadeunlock.txt` by position (`Level` starts one, `Car <id>`
+  adds a car; the file's `; H` .. comments are one letter off the menu).
+  CARS IN GROUP lists the highlighted group's cars, the locked ones
+  disabled; ALL CARS reads "ALL CARS" (english.txt 1910). The first visit
+  opens on the first group with an unlocked car. Opening it puts every car
+  back to stock.
+- **The car** (`instant_selcar`): LEFT / RIGHT the group's cars (round the
+  end), UP / DOWN the colour (the palette of `cardefs.txt`), SELECT2
+  (Page Down) AUTO-MOD: every category a part of level 2 (Competition),
+  SELECT3 (Tab) CLEAR MODS, SELECT4 (F2) PROTOTYPE-MOD: the best parts,
+  offered (the `PROT_` elements) only once every normal arcade race is
+  done. "n BHP" is the car's power as modded. It opens on the car last
+  shown in the group, or the group's last unlocked car if that one is
+  locked. OK on a locked car: the `NO` sound; on an unmodified one the box
+  "AUTO-MOD CAR?" (2014): YES mods it and stays, NO goes on.
+- **The race type** (`instant_seltype`): RACE, SPRINT, SHOWOFF (the
+  `cruise` item), SOLO; it opens on the last race's type.
+- **The setup** (`instant_setup`): one bottom menu, page after page, over
+  the city map; the highlighted item is the choice at once.
+
+  | Type | Pages (SELECT) |
+  |---|---|
+  | RACE | district, route, laps, time of day, weather, cars (a point-to-point route skips the laps) |
+  | SPRINT | district, time of day, weather, cars |
+  | SOLO | district, route, time of day, weather |
+  | SHOWOFF | district |
+
+  BACK goes a page back (a race's time of day back to the laps, even after
+  a point-to-point route), from the first page to the race type. The
+  districts are those with an unlocked route of the type (a sprint route,
+  a cruise route, else a circuit or point-to-point); the routes, the
+  district's `.tdf` routes but cruise and sprint ones, unlocked, no
+  point-to-point for SOLO: "ROUTE n" (its place in the `.tdf`), "ROUTE n
+  Reversed" (counted among the reversed ones), "POINT-TO-POINT
+  (Reversed)". Laps 1..6 (3 to start), time MORNING .. NIGHT and weather
+  CLEAR / WET (the last ones chosen; MORNING and CLEAR the first time),
+  cars 2..6 ("n CARS"; 5 opponents to start), 2..4 for a sprint, at night
+  or in the wet; a sprint starts on 3 opponents. A sprint or show off
+  takes the district's first sprint or cruise route. Each race type then
+  runs as arcade's: a race is a circuit race of its laps (also on a
+  point-to-point route: Open how the game ends that), a sprint three
+  heats with manual gears, a show off its 3 minutes.
+- **The grid**: the player, then one opponent per car chosen, driven by
+  crew 1, 2, ... (their leaders, as arcade's drivers). Each is a random car
+  of the player's group (locked ones too; a car may come twice): stock
+  behind a stock car, the best parts behind a prototype-modded one, else
+  every category a part of a random level 0..2; a random palette colour.
+  A car more than 1 bhp above the player's is drawn again, 20 times at
+  most in all.
+- **Unlocked**: the game keeps its own car and route locks, set as the
+  arcade goes on; a normal series open unlocks the routes and player cars
+  of its races 1-4 and its `[UnlockTracks]` block's `Track` routes, its race
+  5 unlocked that race's route, its race 5 won the block's `BonusTrack`
+  routes, and a race completed the car driven in it. (Open: a car race 5's
+  unlocking also unlocks.)
+- **Loading**: `custom_loader` with the spinner (`custom_loader_anim`) and
+  a tip as arcade's (a sprint's, a show off's, else the general ones).
+
+The port: `game::buildCustomRace` makes the race as an arcade race
+(number 0, the parts levels and colours on its car lines) and the race
+runs as arcade's; the locks come from the session's arcade progress
+(`game::ArcadeUnlocks`); the districts are `config/custom-race.toml`'s,
+named by english.txt 576 on (Open: the game's own district captions, and
+its ninth district). Not yet: SOLO (how its run goes is not decoded), the
+show off tutorial question, a car's logo by name (the port tries the
+textures `<car>_logo`, `<car>_logo2`: a guess), and what of the locked
+car's screen the game hides.

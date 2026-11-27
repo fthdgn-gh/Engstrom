@@ -1,0 +1,207 @@
+#include "game/custom/custom_race.h"
+
+#include "core/text.h"
+
+namespace game {
+
+namespace {
+
+bool contains(const std::string& text, const char* word) {
+    return core::toLower(text).find(word) != std::string::npos;
+}
+
+} // namespace
+
+RouteKind routeKind(const std::string& world) {
+    if (contains(world, "cruise")) return RouteKind::Cruise;
+    if (contains(world, "sprint")) return RouteKind::Sprint;
+    if (contains(world, "_p2p")) return RouteKind::PointToPoint;
+    return RouteKind::Circuit;
+}
+
+bool routeReversed(const std::string& world) {
+    return contains(world, "_rev");
+}
+
+CustomPage nextCustomPage(CustomType type, CustomPage page, bool pointToPoint) {
+    using P = CustomPage;
+    switch (type) {
+        case CustomType::Race:
+            switch (page) {
+                case P::District:
+                    return P::Route;
+                case P::Route:
+                    return pointToPoint ? P::TimeOfDay : P::Laps;
+                case P::Laps:
+                    return P::TimeOfDay;
+                case P::TimeOfDay:
+                    return P::Weather;
+                case P::Weather:
+                    return P::Cars;
+                default:
+                    return P::Go;
+            }
+        case CustomType::Sprint:
+            switch (page) {
+                case P::District:
+                    return P::TimeOfDay;
+                case P::TimeOfDay:
+                    return P::Weather;
+                case P::Weather:
+                    return P::Cars;
+                default:
+                    return P::Go;
+            }
+        case CustomType::Solo:
+            switch (page) {
+                case P::District:
+                    return P::Route;
+                case P::Route:
+                    return P::TimeOfDay;
+                case P::TimeOfDay:
+                    return P::Weather;
+                default:
+                    return P::Go;
+            }
+        case CustomType::ShowOff:
+            break;
+    }
+    return P::Go;
+}
+
+std::optional<CustomPage> previousCustomPage(CustomType type, CustomPage page) {
+    using P = CustomPage;
+    switch (type) {
+        case CustomType::Race:
+            switch (page) {
+                case P::Route:
+                    return P::District;
+                case P::Laps:
+                    return P::Route;
+                case P::TimeOfDay:
+                    return P::Laps;  // after a point-to-point route too
+                case P::Weather:
+                    return P::TimeOfDay;
+                case P::Cars:
+                    return P::Weather;
+                default:
+                    return std::nullopt;
+            }
+        case CustomType::Sprint:
+            switch (page) {
+                case P::TimeOfDay:
+                    return P::District;
+                case P::Weather:
+                    return P::TimeOfDay;
+                case P::Cars:
+                    return P::Weather;
+                default:
+                    return std::nullopt;
+            }
+        case CustomType::Solo:
+            switch (page) {
+                case P::Route:
+                    return P::District;
+                case P::TimeOfDay:
+                    return P::Route;
+                case P::Weather:
+                    return P::TimeOfDay;
+                default:
+                    return std::nullopt;
+            }
+        case CustomType::ShowOff:
+            break;
+    }
+    return std::nullopt;
+}
+
+int maxCustomOpponents(CustomType type, int timeOfDay, bool wet) {
+    const int cars = (type == CustomType::Sprint || timeOfDay == 4 || wet) ? 4 : 6;
+    return cars - 1;  // less the player
+}
+
+void resetCustomSetup(CustomChoices& c) {
+    if (c.type == CustomType::Race) c.laps = 3;
+    c.opponents = c.type == CustomType::Race ? 5 : c.type == CustomType::Sprint ? 3 : 0;
+}
+
+bool districtOffers(const std::vector<std::string>& worlds, CustomType type, const ArcadeUnlocks& unlocks) {
+    for (const std::string& w : worlds) {
+        if (!unlocks.routeUnlocked(w)) continue;
+        const RouteKind k = routeKind(w);
+        if (type == CustomType::Sprint    ? k == RouteKind::Sprint
+            : type == CustomType::ShowOff ? k == RouteKind::Cruise
+                                          : k == RouteKind::Circuit || k == RouteKind::PointToPoint)
+            return true;
+    }
+    return false;
+}
+
+std::vector<std::string> customRoutes(const std::vector<std::string>& worlds, CustomType type,
+                                      const ArcadeUnlocks& unlocks) {
+    std::vector<std::string> out;
+    for (const std::string& w : worlds) {
+        const RouteKind k = routeKind(w);
+        if (k == RouteKind::Cruise || k == RouteKind::Sprint || !unlocks.routeUnlocked(w)) continue;
+        if (type == CustomType::Solo && k == RouteKind::PointToPoint) continue;
+        out.push_back(w);
+    }
+    return out;
+}
+
+std::optional<std::string> firstRouteOf(const std::vector<std::string>& worlds, RouteKind kind) {
+    for (const std::string& w : worlds) {
+        if (routeKind(w) == kind) return w;
+    }
+    return std::nullopt;
+}
+
+assets::ArcadeRace buildCustomRace(const CustomChoices& c, const std::vector<std::string>& groupCars, int paints,
+                                   const CustomBhp& bhp, std::minstd_rand& random) {
+    assets::ArcadeRace race;
+    race.number = 0;
+    race.seed = uint32_t(random());
+    race.type = c.type == CustomType::Sprint ? "Sprint" : c.type == CustomType::ShowOff ? "ShowOff" : "Circuit";
+    race.location = c.route;
+    race.laps = c.type == CustomType::Race ? c.laps : 1;
+    static const char* const kTimes[] = {"Morning", "Afternoon", "Evening", "Night"};
+    race.time = kTimes[(c.timeOfDay >= 1 && c.timeOfDay <= 4 ? c.timeOfDay : 1) - 1];
+    race.weather = c.wet ? "Wet" : "Dry";
+    race.decal = race.wheel = -1;  // the cars' own (no arcade livery)
+
+    assets::ArcadeRaceCar player;
+    player.driver = 0;
+    player.car = c.car;
+    player.modLevel = c.modLevel;
+    player.paint = c.paint;
+    race.cars.push_back(player);
+    if (groupCars.empty()) return race;
+
+    const int playerBhp = bhp(c.car, c.modLevel, -1);
+    int redraws = 20;
+    const int opponents = c.type == CustomType::Race || c.type == CustomType::Sprint ? c.opponents : 0;
+    for (int i = 0; i < opponents; ++i) {
+        assets::ArcadeRaceCar o;
+        o.driver = i + 1;
+        for (;;) {
+            o.car = groupCars[size_t(random() % groupCars.size())];
+            o.modLevel = 0;
+            o.partsLevel = -1;
+            if (c.modLevel >= 4) {
+                o.modLevel = 4;
+            } else if (c.modLevel > 0) {
+                o.partsLevel = int(random() % 3);
+            }
+            o.paint = paints > 0 ? int(random() % unsigned(paints)) : -1;
+            if (redraws > 0 && bhp(o.car, o.modLevel, o.partsLevel) > playerBhp + 1) {
+                --redraws;
+                continue;
+            }
+            break;
+        }
+        race.cars.push_back(o);
+    }
+    return race;
+}
+
+} // namespace game

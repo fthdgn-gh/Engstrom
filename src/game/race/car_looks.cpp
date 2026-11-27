@@ -73,7 +73,7 @@ std::vector<CarLook> arcadeLooks(const assets::ArcadeRace& race, const std::vect
     const int raceA = (race.number - 1) / 5, raceB = (race.number - 1) % 5;
     // The draws: a generator of their own, after the parts' (the game's
     // rand() sequence is not reproduced).
-    std::minstd_rand random(uint32_t(race.number) * 2246822519u + 7u);
+    std::minstd_rand random(uint32_t(race.number) * 2246822519u + 7u + race.seed * 40503u);
     std::vector<CarLook> looks;
     int opponent = 0;
     for (const RaceEntry& e : entries) {
@@ -89,11 +89,15 @@ std::vector<CarLook> arcadeLooks(const assets::ArcadeRace& race, const std::vect
             if (c.driver == e.driver && c.car == e.car) line = &c;
         }
         const int level = line ? line->modLevel : 0;
-        if (level > 0) randomise(look, *def, level >= 4, tables, random);
+        // (A custom race's parts level dresses the car too.)
+        if (level > 0 || (line && line->partsLevel >= 0)) randomise(look, *def, level >= 4, tables, random);
         // Rims and exhaust: the fitted parts' (wheels.txt, exhausts.txt SHAPE).
         look.rim = shape(catalogue, PartCategory::Wheel, e.parts.slot[size_t(PartCategory::Wheel)]);
         look.exhaust = shape(catalogue, PartCategory::Exhaust, e.parts.slot[size_t(PartCategory::Exhaust)]);
 
+        // A custom race's colour (the palette's).
+        const bool ownPaint = line && line->paint >= 0 && size_t(line->paint) < defs.paints.size();
+        if (ownPaint) look.paint = defs.paints[size_t(line->paint)];
         if (e.player) {
             // The race's livery and a bonnet by its number.
             if (race.hasPaint) look.paint = race.paint;
@@ -111,7 +115,7 @@ std::vector<CarLook> arcadeLooks(const assets::ArcadeRace& race, const std::vect
             if (look.neon) std::copy(race.neonColour, race.neonColour + 3, look.neonColour);
             const int bonnets = int(assets::partList(*def, 2).meshes.size());
             if (bonnets > 0) look.slots[2] = ((raceA + 1) * (raceB + 1)) % bonnets;
-        } else if (!defs.paints.empty()) {
+        } else if (!ownPaint && !defs.paints.empty()) {
             // A palette colour by the race and the car (GUESS:
             // the counter is the opponent's place in the race's list).
             const int i = opponent++;

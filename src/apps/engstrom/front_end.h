@@ -7,6 +7,7 @@
 
 #include "arcade_screens.h"
 #include "assets/frontend/languages.h"
+#include "custom_screens.h"
 #include "frontend/flow.h"
 #include "frontend/navigator.h"
 #include "frontend/ui_input.h"
@@ -49,7 +50,9 @@ public:
 
     // A race to run: its loading screen is up (the app loads and runs it,
     // then calls raceEnded).
-    const assets::ArcadeRace* raceWanted() const { return raceWanted_ ? arcade_.chosenRace() : nullptr; }
+    const assets::ArcadeRace* raceWanted() const {
+        return !raceWanted_ ? nullptr : customRace_ ? custom_.race() : arcade_.chosenRace();
+    }
     // Back from the race: the arcade judges it and the front end goes on
     // (the loading screen again, then the race list, or the arcade results
     // when it brought news; the menu music starts again with them).
@@ -90,6 +93,8 @@ private:
     // The options' language taken up: the text read again, the windows built
     // again (their captions); then the page's "language" route.
     void changeLanguage(const std::string& page);
+    // A custom race screen's choice: its sound, its message, its route.
+    void followCustom(const std::string& name, CustomScreens::Choice c);
 
     gfx::Device& device_;
     game::Options& options_;
@@ -105,6 +110,8 @@ private:
     play::FrontEndAudio audio_;
     play::MoviePlayer movies_;
     ArcadeScreens arcade_;
+    CustomScreens custom_;
+    bool customRace_ = false;  // the race wanted (or run) is a custom race's
     play::OptionsScreens optionsScreens_;
     play::ControlsScreen* controls_ = nullptr;
     std::unique_ptr<play::SoundtrackScreen> songs_;

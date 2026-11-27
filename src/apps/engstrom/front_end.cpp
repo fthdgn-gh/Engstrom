@@ -40,6 +40,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       audio_(settings.gameDir),
       movies_(device, settings.gameDir),
       arcade_(device, settings.gameDir, strings_, settings.widescreen),
+      custom_(device, settings.gameDir, strings_, settings.widescreen, *arcade_.progress(), arcade_.races()),
       optionsScreens_(options, strings_, [this] { optionsChanged(); }),
       saveOptions_(std::move(saveOptions)),
       sounds_([this](const std::string& name) { audio_.play(name); }) {
@@ -83,6 +84,12 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "arcadeseries") arcade_.openSeries(w);
         if (kind == "arcaderaces") arcade_.openRaces(w);
         if (kind == "arcadeloading") arcade_.openLoading(w, afterRace_);
+        // Custom race's screens.
+        if (kind == "customgroups") custom_.openGroups(w);
+        if (kind == "customcar") custom_.openCar(w);
+        if (kind == "customtype") custom_.openType(w);
+        if (kind == "customsetup") custom_.openSetup(w);
+        if (kind == "customloading") custom_.openLoading(w);
         if (kind == "arcaderesults") arcade_.openResults(w);
         // OPTIONS: its menu, and each page. The backdrop opens its window on
         // top (`open`).
@@ -149,6 +156,12 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
     messageBox_.reset();
     messageName_.clear();
     const char* word = answer == play::MsgBox::Answer::Yes ? "yes" : answer == play::MsgBox::Answer::No ? "no" : "ok";
+    // AUTO-MOD CAR?: the car screen takes the answer.
+    if (name == "custom_automod" && !navigator_.top().empty()) {
+        followCustom(navigator_.top(),
+                     custom_.answerMod(window(navigator_.top()), answer == play::MsgBox::Answer::Yes));
+        return;
+    }
     if (auto route = flow_.route(name, word)) follow(*route);
 }
 
@@ -169,6 +182,30 @@ void FrontEnd::changeLanguage(const std::string& page) {
         }
     }
     if (auto route = flow_.route(page, "language")) follow(*route);
+}
+
+void FrontEnd::followCustom(const std::string& name, CustomScreens::Choice c) {
+    using C = CustomScreens::Choice;
+    switch (c) {
+        case C::None:
+            return;
+        case C::Locked:
+            sounds_.play("NO");
+            return;
+        case C::AskMod:
+            sounds_.play("CLICK");
+            showMessage("custom_automod");
+            return;
+        case C::NotYet:
+            sounds_.play("CLICK");
+            showMessage("not_yet");
+            return;
+        default:
+            break;
+    }
+    sounds_.play("CLICK");
+    const char* action = c == C::Back ? "back" : c == C::Go ? "go" : "select";
+    if (auto route = flow_.route(name, action)) follow(*route);
 }
 
 void FrontEnd::follow(const frontend::Flow::Route& route) {
@@ -247,7 +284,14 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         if (c != ArcadeScreens::Choice::Back && c != ArcadeScreens::Choice::Enter) return;
         sounds_.play("CLICK");
         if (auto route = flow_.route(name, c == ArcadeScreens::Choice::Back ? "back" : "select")) follow(*route);
-    } else if (kind == "arcadeloading") {
+    } else if (kind == "customgroups" || kind == "customcar" || kind == "customtype" || kind == "customsetup") {
+        play::FrontEndWindow& w = window(name);
+        const CustomScreens::Choice c = kind == "customgroups" ? custom_.stepGroups(w, code, sounds_)
+                                        : kind == "customcar"  ? custom_.stepCar(w, code, sounds_)
+                                        : kind == "customtype" ? custom_.stepType(w, code, sounds_)
+                                                               : custom_.stepSetup(w, code, sounds_);
+        followCustom(name, c);
+    } else if (kind == "arcadeloading" || kind == "customloading") {
         // On the way back from a race: the game shows it for three frames,
         // then loads the front end (the port has nothing to load) and goes on
         // once it has come in: the menu music and the race list (or the
@@ -260,7 +304,10 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             if (auto route = flow_.route(name, afterRaceNews_ ? "news" : "done")) follow(*route);
             return;
         }
-        if (s.time > 0.1f) raceWanted_ = true;
+        if (s.time > 0.1f) {
+            raceWanted_ = true;
+            customRace_ = kind == "customloading";
+        }
     } else if (kind == "arcaderesults") {
         if (code != frontend::UiCode::Select && code != frontend::UiCode::Back) return;
         sounds_.play("CLICK");
@@ -315,7 +362,8 @@ void FrontEnd::raceEnded(const std::vector<game::ArcadeProgress::Result>& result
     // art and a new tip, as the game's way back to the front end
     // (docs/formats/game-modes.md, "Series and progress").
     raceWanted_ = false;
-    afterRaceNews_ = arcade_.finishRace(results).any();
+    // A custom race unlocks nothing (the arcade's rules judge only its own).
+    afterRaceNews_ = !customRace_ && arcade_.finishRace(results).any();
     afterRace_ = true;
     opened(navigator_.top());
 }
@@ -326,7 +374,9 @@ void FrontEnd::draw(gfx::Device& device, float width, float height, float second
     // game's steps: on a screen faster than 60 Hz they would judder.
     const std::string top = navigator_.top();
     const frontend::Flow::Entry* e = top.empty() ? nullptr : flow_.window(top);
-    if (e && core::toLower(e->get("kind")) == "arcaderaces") arcade_.stepRaceViews(window(top), frameSeconds);
+    const std::string topKind = e ? core::toLower(e->get("kind")) : std::string();
+    if (topKind == "arcaderaces") arcade_.stepRaceViews(window(top), frameSeconds);
+    if (topKind == "customcar" || topKind == "customsetup") custom_.stepViews(window(top), frameSeconds);
     const bool boxOpen = messageBox_ != nullptr;
     for (const std::string& name : navigator_.stack()) {
         play::FrontEndWindow& w = window(name);
