@@ -5,6 +5,7 @@
 #include "core/text.h"
 
 #include <cctype>
+#include <cstdint>
 
 namespace engstrom {
 

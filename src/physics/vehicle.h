@@ -21,6 +21,7 @@
 #include "physics/tyre.h"
 
 #include <array>
+#include <cstdint>
 #include <vector>
 
 namespace physics {

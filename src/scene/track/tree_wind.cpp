@@ -1,6 +1,7 @@
 #include "scene/track/tree_wind.h"
 
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <random>
 

@@ -7,6 +7,7 @@
 #include "core/text.h"
 #include "game/race/damage_shape.h"
 
+#include <cstdint>
 #include <stdexcept>
 
 namespace game {

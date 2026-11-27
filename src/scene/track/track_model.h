@@ -21,6 +21,7 @@
 #include "scene/track/sun.h"
 #include "scene/track/tree_wind.h"
 
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>

@@ -4,6 +4,7 @@
 // captions (windows\<language>\<name>.<ext>). Format:
 // docs/formats/ui-windows.md.
 
+#include <cstdint>
 #include <string>
 #include <vector>
 

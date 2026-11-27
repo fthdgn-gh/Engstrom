@@ -1,5 +1,6 @@
 #include "core/byte_reader.h"
 
+#include <cstdint>
 #include <cstring>
 
 namespace core {

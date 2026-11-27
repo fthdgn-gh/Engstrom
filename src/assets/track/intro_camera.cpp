@@ -5,6 +5,8 @@
 #include "core/game_files.h"
 #include "core/text.h"
 
+#include <cstdint>
+
 namespace assets {
 
 std::map<std::string, std::string> parseByTrack(const std::string& text, const std::string& source) {

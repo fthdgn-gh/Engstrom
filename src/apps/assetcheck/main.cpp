@@ -29,6 +29,7 @@
 #include "physics/vehicle.h"
 
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>

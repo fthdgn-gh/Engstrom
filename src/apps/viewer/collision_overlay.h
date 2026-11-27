@@ -11,6 +11,7 @@
 #include "gfx/device.h"
 #include "physics/collision_mesh.h"
 
+#include <cstdint>
 #include <vector>
 
 namespace viewer {

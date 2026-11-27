@@ -1,5 +1,6 @@
 #include "scene/gpu_upload.h"
 
+#include <cstdint>
 #include <cstring>
 
 namespace scene {

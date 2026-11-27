@@ -15,6 +15,7 @@
 #include "core/game_files.h"
 #include "gfx/device.h"
 
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>

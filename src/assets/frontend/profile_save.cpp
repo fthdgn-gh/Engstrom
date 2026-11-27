@@ -3,6 +3,7 @@
 #include "core/byte_reader.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
 
 namespace assets {

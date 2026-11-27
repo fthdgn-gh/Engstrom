@@ -5,6 +5,7 @@
 #include "core/text.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <limits>
 
 namespace game {

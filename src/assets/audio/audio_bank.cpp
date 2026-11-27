@@ -3,6 +3,7 @@
 #include "core/byte_reader.h"
 #include "core/text.h"
 
+#include <cstdint>
 #include <cstring>
 #include <sstream>
 

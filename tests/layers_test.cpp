@@ -122,12 +122,12 @@ int main() {
         core::Mod m;
         check(core::parseModManifest(
                   "id = \"x\"\nrequires = [\"a\", \"b\"]\nconflicts = [\"c\"]\ndescription = \"d\"\n", m) &&
-                  m.requires.size() == 2 && m.requires[1] == "b" && m.conflicts.size() == 1 && m.description == "d",
+                  m.needs.size() == 2 && m.needs[1] == "b" && m.conflicts.size() == 1 && m.description == "d",
               "manifest: lists and the description");
         core::Mod spread;
         check(core::parseModManifest("[mod]\nother = 1\n", spread) &&
                   core::parseModManifest("requires = [\n  \"a\",\n  \"b\",\n]\n", spread) &&
-                  spread.requires.size() == 2,
+                  spread.needs.size() == 2,
               "manifest: other keys ignored, a list over lines");
         check(!core::parseModManifest("id = \"x\nname = \"y\"\n", spread), "manifest: not TOML");
         const fs::path dir = root / "deps";

@@ -2,6 +2,7 @@
 
 // .boh model hierarchies. Format: docs/formats/boh-model.md
 
+#include <cstdint>
 #include <map>
 #include <string>
 #include <vector>

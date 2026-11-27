@@ -11,6 +11,7 @@
 
 #include "core/dat_archive.h"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>

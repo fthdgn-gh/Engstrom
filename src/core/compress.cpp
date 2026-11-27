@@ -1,5 +1,6 @@
 #include "core/compress.h"
 
+#include <cstdint>
 #include <zlib.h>
 
 namespace core {

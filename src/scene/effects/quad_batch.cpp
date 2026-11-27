@@ -1,6 +1,7 @@
 #include "scene/effects/quad_batch.h"
 
 #include <cmath>
+#include <cstdint>
 #include <limits>
 
 namespace scene {

@@ -19,6 +19,7 @@
 #include "play/route_preview.h"
 #include "play/turntable_view.h"
 
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <random>

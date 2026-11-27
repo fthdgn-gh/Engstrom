@@ -2,6 +2,8 @@
 
 #include "core/text.h"
 
+#include <cstdint>
+
 namespace game {
 
 namespace {

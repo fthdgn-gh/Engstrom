@@ -1,5 +1,7 @@
 #include "core/text.h"
 
+#include <cstdint>
+
 namespace core {
 
 std::string trim(const std::string& s) {

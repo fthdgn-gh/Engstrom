@@ -1,5 +1,6 @@
 #include "core/png.h"
 
+#include <cstdint>
 #include <zlib.h>
 
 #include <fstream>

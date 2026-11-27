@@ -1,6 +1,7 @@
 #include "collision_overlay.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <set>
 #include <utility>
 

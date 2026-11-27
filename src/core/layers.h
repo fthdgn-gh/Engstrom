@@ -18,7 +18,7 @@ struct Mod {
     std::string author;       // `author`
     std::string description;  // `description`
     std::vector<std::string>
-        requires;                        // `requires = ["id", ...]`: mods it needs, loaded before it
+        needs;                           // `requires = ["id", ...]`: mods it needs, loaded before it
     std::vector<std::string> conflicts;  // `conflicts = ["id", ...]`: mods it cannot run with
     std::string folder;                  // its folder, absolute
 };

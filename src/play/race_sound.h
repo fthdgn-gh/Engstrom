@@ -13,6 +13,7 @@
 #include "play/race_driver.h"
 #include "scene/track/track_model.h"
 
+#include <cstdint>
 #include <memory>
 #include <mutex>
 #include <string>

@@ -2,6 +2,8 @@
 
 #include "core/text.h"
 
+#include <cstdint>
+
 namespace assets {
 
 std::vector<std::string> parseGameText(const std::vector<uint8_t>& data) {

@@ -1,6 +1,7 @@
 #include "play/puddle_mirror.h"
 
 #include <cmath>
+#include <cstdint>
 
 namespace play {
 

@@ -10,6 +10,7 @@
 
 #include "assets/frontend/profile_save.h"
 
+#include <cstdint>
 #include <filesystem>
 #include <map>
 #include <optional>

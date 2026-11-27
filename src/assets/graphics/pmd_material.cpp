@@ -2,6 +2,7 @@
 
 #include "core/text.h"
 
+#include <cstdint>
 #include <cstdlib>
 
 namespace assets {

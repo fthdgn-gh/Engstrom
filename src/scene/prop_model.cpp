@@ -8,6 +8,7 @@
 #include "scene/gpu_upload.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <stdexcept>
 
 namespace scene {

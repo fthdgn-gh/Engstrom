@@ -1,6 +1,7 @@
 #include "play/pixel_font.h"
 
 #include <cctype>
+#include <cstdint>
 #include <cstring>
 #include <map>
 #include <vector>

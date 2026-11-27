@@ -2,6 +2,8 @@
 
 #include "core/byte_reader.h"
 
+#include <cstdint>
+
 namespace assets {
 
 namespace {

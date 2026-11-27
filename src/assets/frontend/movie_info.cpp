@@ -2,6 +2,8 @@
 
 #include "core/byte_reader.h"
 
+#include <cstdint>
+
 namespace assets {
 
 std::optional<MovieInfo> readMovieInfo(const std::vector<uint8_t>& data) {

@@ -86,7 +86,7 @@ bool parseModManifest(const std::string& text, Mod& mod, std::string* error) {
     copyText("author", mod.author);
     copyText("description", mod.description);
     // clang-format off
-    list("requires", mod.requires);
+    list("requires", mod.needs);
     // clang-format on
     list("conflicts", mod.conflicts);
     return true;
@@ -106,7 +106,7 @@ void checkRequirements(std::vector<Mod>& mods, const std::function<void(const st
     for (bool changed = true; changed;) {
         changed = false;
         for (size_t i = 0; i < mods.size() && !changed; ++i) {
-            for (const std::string& need : mods[i].requires) {
+            for (const std::string& need : mods[i].needs) {
                 const int at = position(need);
                 if (at < 0) {
                     warn(mods[i].id + " needs " + need + ", which is not enabled; it is left out");
@@ -129,7 +129,7 @@ void checkRequirements(std::vector<Mod>& mods, const std::function<void(const st
         }
     }
     for (size_t i = 0; i < mods.size(); ++i) {
-        for (const std::string& need : mods[i].requires) {
+        for (const std::string& need : mods[i].needs) {
             if (position(need) > int(i)) warn(mods[i].id + " needs " + need + " loaded before it");
         }
     }

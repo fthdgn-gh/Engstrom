@@ -21,6 +21,7 @@
 #include "scene/effects/particle_effect.h"
 #include "scene/effects/quad_batch.h"
 
+#include <cstdint>
 #include <random>
 #include <vector>
 

@@ -13,6 +13,7 @@
 #include "game/race/race_session.h"
 
 #include <array>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <random>

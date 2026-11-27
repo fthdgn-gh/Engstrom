@@ -10,6 +10,7 @@
 #include "core/math.h"
 #include "gfx/device.h"
 
+#include <cstdint>
 #include <map>
 #include <string>
 #include <vector>

@@ -1,5 +1,6 @@
 #include "gfx/sdl_gpu/gpu_buffers.h"
 
+#include <cstdint>
 #include <stdexcept>
 #include <string>
 

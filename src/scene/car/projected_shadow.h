@@ -14,6 +14,7 @@
 #include "scene/car/car_model.h"
 #include "scene/car/ground_decal.h"
 
+#include <cstdint>
 #include <vector>
 
 namespace scene {

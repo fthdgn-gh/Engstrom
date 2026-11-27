@@ -12,6 +12,7 @@
 #include "gfx/device.h"
 #include "scene/model.h"
 
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <optional>

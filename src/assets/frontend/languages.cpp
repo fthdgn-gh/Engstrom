@@ -6,6 +6,7 @@
 #include "core/log.h"
 #include "core/text.h"
 
+#include <cstdint>
 #include <map>
 
 namespace assets {
