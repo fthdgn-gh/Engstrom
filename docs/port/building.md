@@ -197,14 +197,27 @@ The user's folder holds `settings.toml`, `controls.toml`,
    (portable: make it, and everything stays with Engstrom);
 3. the system's folder for Engstrom: `%APPDATA%\Engstrom\` on Windows,
    `~/.local/share/Engstrom/` on Linux (`$XDG_DATA_HOME`),
-   `~/Library/Application Support/Engstrom/` on macOS. Builds before
-   2026-11-28 used an `Engstrom` folder inside it; its files are moved up
-   once.
+   `~/Library/Application Support/Engstrom/` on macOS, `/data/engstrom/`
+   on the PS5. Builds before 2026-11-28 used an `Engstrom` folder inside
+   it; its files are moved up once.
 
 The game logs which one it uses ("user folder: ..."). Other platforms'
 backends give their own system folder (`platform::defaultSettingsFolder`):
 the console ports' save data areas, the phone apps' private storage
 (architecture.md).
+
+The original game's saves (to bring its profiles over) are read, never
+written: on Windows from its own folder (`%APPDATA%\THQ\Juiced\SAVE`),
+elsewhere from a copy of that folder put in the user's folder as
+`game-saves/`.
+
+**PS5** (homebrew): Engstrom itself (the program, `config/`, `data/`) is
+the title's folder, `/data/homebrew/<title id>/`, replaced by an update.
+The game's files go in `/data/engstrom/`, beside the settings and saves
+(their names never clash), so reinstalling or updating Engstrom keeps
+them; the search after the remembered folder and the title's own:
+`/data/engstrom`, then `/mnt/usb0/engstrom`, `/mnt/usb1/engstrom`
+(`platform::gameFolderHints`).
 
 The examples use `build/linux-x64`; on Windows the folder is
 `build/windows-x64` (and the programs end in `.exe`).

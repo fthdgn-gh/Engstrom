@@ -7,6 +7,8 @@
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
+#include <utility>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -40,19 +42,21 @@ std::string resolveGameFolder(const std::string& given, const std::string& execu
         return folder;
     }
     // Else the first of these that holds the game: the one remembered,
-    // Engstrom's own folder (put in the game's), the game's registry hints.
+    // Engstrom's own folder (put in the game's), the system's places for it
+    // (the PS5's /data/engstrom...), the game's registry hints.
     std::string rememberedFolder;
     if (!remembered.empty()) {
         std::ifstream in(remembered);
         std::getline(in, rememberedFolder);
     }
     const GameRegistry registry = readGameRegistry();
-    const std::pair<std::string, const char*> candidates[] = {
+    std::vector<std::pair<std::string, const char*>> candidates = {
         {rememberedFolder, "remembered"},
         {executableFolder, "Engstrom's own folder"},
-        {registry.appPath, "the game's registry (apppath)"},
-        {registry.installLocation, "the game's uninstall entry"},
     };
+    for (const std::string& hint : platform::gameFolderHints()) candidates.push_back({hint, "the system's place"});
+    candidates.push_back({registry.appPath, "the game's registry (apppath)"});
+    candidates.push_back({registry.installLocation, "the game's uninstall entry"});
     for (const auto& [folder, where] : candidates) {
         if (folder.empty()) continue;
         if (holdsJuiced(folder)) {

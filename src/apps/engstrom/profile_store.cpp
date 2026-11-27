@@ -5,6 +5,7 @@
 #include "core/game_files.h"
 #include "core/log.h"
 #include "core/text.h"
+#include "platform/platform.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -40,8 +41,12 @@ std::vector<std::pair<std::string, fs::path>> scan(const fs::path& saves) {
 }
 
 fs::path gameSaves() {
-    const char* appData = std::getenv("APPDATA");
-    return appData ? fs::path(appData) / "THQ" / "Juiced" / "SAVE" : fs::path();
+    // The original game's saves, read only: its own folder on Windows; on
+    // the other systems a copy of it the player put in Engstrom's user
+    // folder (game-saves/; docs/port/building.md, "Where Engstrom keeps its files").
+    if (const char* appData = std::getenv("APPDATA")) return fs::path(appData) / "THQ" / "Juiced" / "SAVE";
+    const std::string user = platform::settingsFolder();
+    return user.empty() ? fs::path() : fs::path(user) / "game-saves";
 }
 
 bool writeFile(const fs::path& path, const std::vector<uint8_t>& data) {

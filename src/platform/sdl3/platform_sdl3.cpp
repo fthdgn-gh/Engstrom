@@ -422,6 +422,12 @@ bool desktopSize(int& width, int& height) {
 }
 
 std::string defaultSettingsFolder() {
+#ifdef __PROSPERO__
+    // The PS5 (homebrew): beside the game files, outside the title's folder,
+    // so reinstalling or updating Engstrom keeps them.
+    SDL_CreateDirectory("/data/engstrom");
+    return "/data/engstrom/";
+#else
     // No organisation folder: %APPDATA%\Engstrom\ on Windows,
     // ~/.local/share/Engstrom/ on Linux (XDG_DATA_HOME),
     // ~/Library/Application Support/Engstrom/ on macOS.
@@ -430,11 +436,23 @@ std::string defaultSettingsFolder() {
     std::string folder = path;
     SDL_free(path);
     return folder;
+#endif
 }
 
 std::string executableFolder() {
     const char* path = SDL_GetBasePath();  // owned by SDL
     return path ? std::string(path) : std::string();
+}
+
+std::vector<std::string> gameFolderHints() {
+#ifdef __PROSPERO__
+    // The PS5: /data/engstrom itself (the user's folder; the game's files
+    // and Engstrom's share no names), then the first USB drives' engstrom
+    // folders. (The title's own folder is tried before these.)
+    return {"/data/engstrom", "/mnt/usb0/engstrom", "/mnt/usb1/engstrom"};
+#else
+    return {};
+#endif
 }
 
 std::unique_ptr<Window> createWindow(const std::string& title, int width, int height, bool fullscreen) {

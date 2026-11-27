@@ -191,5 +191,9 @@ void useSettingsFolder(const std::string& folder);
 // executable's folder; each ends with a path separator, empty if none.
 std::string defaultSettingsFolder();
 std::string executableFolder();
+// Backend: where the system expects the player to have put the Juiced files,
+// in the order to try (the PS5's /data/engstrom...); none on a
+// desktop, where the player names the folder or Engstrom finds it.
+std::vector<std::string> gameFolderHints();
 
 } // namespace platform
