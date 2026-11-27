@@ -39,7 +39,7 @@ public:
     // The desktop's size, for the DISPLAY page (its full screen, and the
     // largest window it offers).
     void setDesktop(int width, int height) { desktopWidth_ = width, desktopHeight_ = height; }
-    // config/display.toml's [text] `key` (the DISPLAY page's own words).
+    // The DISPLAY page's own words (config/strings.toml "display.<key>").
     std::string displayText(const std::string& key) const;
     // The DISPLAY page's DONE changed the display (the front end applies it
     // and asks to keep it).

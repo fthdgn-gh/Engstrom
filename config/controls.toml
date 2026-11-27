@@ -32,11 +32,5 @@ presets = [
     { name = "custom", label = "CUSTOM" },
 ]
 
-# The page's own words (the game has none for them).
-[text]
-preset = "PRESET"
-keyboard = "KEYBOARD"
-pad = "PAD"
-none = "-"
-press_key = "PRESS A KEY (ESC: CANCEL)"
-press_pad = "PRESS A BUTTON OR MOVE A STICK (ESC: CANCEL)"
+# The page's own words (the game has none for them) are in config/strings.toml
+# ("controls.*", the presets' "controls.preset.<name>"), per language.

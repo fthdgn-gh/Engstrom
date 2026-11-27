@@ -22,6 +22,7 @@ std::vector<ControlsPreset> controlsPresets() {
                     ControlsPreset p;
                     p.name = core::configText(*t->get("name"));
                     p.label = t->get("label") ? core::configText(*t->get("label")) : p.name;
+                    p.label = assets::portText("controls.preset." + p.name, p.label);  // in the language
                     p.file = t->get("file") ? core::configText(*t->get("file")) : std::string();
                     presets.push_back(p);
                 }
@@ -36,8 +37,10 @@ std::vector<ControlsPreset> controlsPresets() {
         }
         return false;
     };
-    if (!has("classic")) presets.insert(presets.begin(), {"classic", "CLASSIC", {}});
-    if (!has(kCustomPreset)) presets.push_back({kCustomPreset, "CUSTOM", {}});
+    if (!has("classic")) presets.insert(presets.begin(), {"classic", assets::portText("controls.preset.classic"), {}});
+    if (!has(kCustomPreset)) {
+        presets.push_back({kCustomPreset, assets::portText(std::string("controls.preset.") + kCustomPreset), {}});
+    }
     return presets;
 }
 

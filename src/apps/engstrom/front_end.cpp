@@ -197,10 +197,10 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
         if (!out.empty()) out += "\n";
         out += jetText_[size_t(line)];
     }
-    // `display_line`: config/display.toml's text of that key.
-    if (const std::string key = message.get("display_line"); !key.empty()) {
+    // `port_line`: Engstrom's own text of that name (config/strings.toml).
+    if (const std::string key = message.get("port_line"); !key.empty()) {
         if (!out.empty()) out += "\n";
-        out += optionsScreens_.displayText(key);
+        out += assets::portText(key);
     }
     // `profile_name`: the profile DELETE asks about, and "?", after the line.
     if (message.get("profile_name") == "yes") {

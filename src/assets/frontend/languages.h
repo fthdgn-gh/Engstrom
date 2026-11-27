@@ -38,6 +38,10 @@ const Language& englishLanguage();
 Language findLanguage(const std::vector<Language>& languages, const std::string& id);
 Language findLanguage(const std::vector<Language>& languages, int windows);
 
+// Engstrom's own text `key` (config/strings.toml and the mods' over it) in
+// the current language, else in English, else `fallback` (empty: the key).
+std::string portText(const std::string& key, const std::string& fallback = {});
+
 // The languages this install has text for (English always).
 std::vector<Language> installedLanguages(core::GameFiles& files);
 

@@ -267,17 +267,7 @@ OptionsScreens::Result OptionsScreens::stepGame(FrontEndWindow& w, frontend::UiC
 // --- DISPLAY (Engstrom's) -----------------------------------------------------------
 
 std::string OptionsScreens::displayText(const std::string& key) const {
-    // config/display.toml [text] (a mod's over the port's).
-    std::string out;
-    for (const core::GameFiles::ConfigText& file : core::GameFiles::readConfigLayers("display.toml")) {
-        try {
-            const toml::table t = core::parseConfig(file.text, file.source);
-            if (const toml::node* n = t["text"][key].node()) out = core::configText(*n);
-        } catch (const std::exception& e) {
-            core::logWarning(e.what());
-        }
-    }
-    return out.empty() ? key : out;
+    return assets::portText("display." + key);
 }
 
 void OptionsScreens::openDisplay(FrontEndWindow& w) {

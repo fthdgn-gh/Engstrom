@@ -83,8 +83,9 @@ void ControlsScreen::readText(const std::vector<std::string>& strings) {
                     if (!row.action.empty()) rows_.push_back(row);
                 }
             }
+            // The page's own words (config/strings.toml "controls.<key>").
             const auto text = [&](const char* key, std::string& out) {
-                if (const toml::node* n = config["text"][key].node()) out = core::configText(*n);
+                out = assets::portText(std::string("controls.") + key, out);
             };
             text("preset", presetText_);
             text("keyboard", keyboardText_);

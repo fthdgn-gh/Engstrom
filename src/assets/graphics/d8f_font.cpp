@@ -6,10 +6,45 @@
 
 namespace assets {
 
+namespace {
+
+// An accented Latin letter's base letter (0: none): U+00C0..U+017F, the
+// letters of the game's languages (Czech and Polish among them).
+uint32_t baseLetter(uint32_t code) {
+    // U+00C0..U+00FF, then U+0100..U+017F, one base letter each ('.' none).
+    static const char kLatin1[] =
+        "AAAAAAACEEEEIIII"
+        "DNOOOOO.OUUUUY.s"
+        "aaaaaaaceeeeiiii"
+        "dnooooo.ouuuuy.y";
+    static const char kExtendedA[] =
+        "AaAaAaCcCcCcCcDd"
+        "DdEeEeEeEeEeGgGg"
+        "GgGgHhHhIiIiIiIi"
+        "IiIiJjKkkLlLlLlL"
+        "lLlNnNnNnnNnOoOo"
+        "OoOoRrRrRrSsSsSs"
+        "SsTtTtTtUuUuUuUu"
+        "UuUuWwYyYZzZzZzs";
+    char c = '.';
+    if (code >= 0xc0 && code <= 0xff) c = kLatin1[code - 0xc0];
+    if (code >= 0x100 && code <= 0x17f) c = kExtendedA[code - 0x100];
+    return c == '.' ? 0 : uint32_t(static_cast<unsigned char>(c));
+}
+
+} // namespace
+
 const D8fGlyph* D8fFont::find(uint32_t code) const {
     // The game keeps the glyphs in a map by code.
     for (const D8fGlyph& g : glyphs) {
         if (g.code == code) return &g;
+    }
+    // A letter the font lacks: its base letter if the font has that (the
+    // port's choice: Ś as S rather than a box; the game draws the box).
+    if (const uint32_t base = baseLetter(code); base != 0 && base != code) {
+        for (const D8fGlyph& g : glyphs) {
+            if (g.code == base) return &g;
+        }
     }
     return fallbackIndex < glyphs.size() ? &glyphs[fallbackIndex] : nullptr;
 }

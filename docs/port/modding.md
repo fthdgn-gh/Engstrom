@@ -151,7 +151,13 @@ those files, its speech and its subtitles.
 
 - **Names, not line numbers.** Each line the port uses gets a stable name
   (`hud.slow_down`), the game's number kept as an alias. Translations and
-  new strings (a mode's own) are added by name and never clash.
+  new strings (a mode's own) are added by name and never clash. Built so
+  far for the port's own words: `config/strings.toml`, a table per
+  language (config/languages.toml's ids), texts by name (`display.title`,
+  `controls.press_key`, `not_yet`); a language without a text takes
+  English's; a mod's `strings.toml` adds or replaces texts by name
+  (`assets::portText`). The flow file's messages name one with
+  `port_line`. Key and button names (SPACE, PAGE UP, L1) stay as they are.
 - **Fonts beyond the game's.** The `.d8f` fonts are pictures of a fixed set
   of characters (Latin with accents, and what Patch 1.1 added for Czech,
   Polish and Russian). The port also takes TrueType/OpenType fonts,

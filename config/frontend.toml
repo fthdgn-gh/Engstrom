@@ -231,7 +231,7 @@ on.back = "replace opts_menu"
 
 [message.display_keep]
 choices      = "yesno"
-display_line = "keep"
+port_line    = "display.keep"
 timeout      = 15.0
 
 [window.opts_wheel_dx9]
@@ -362,7 +362,7 @@ on.back = "goto extras"
 # What the port does not have yet.
 [message.not_yet]
 choices = "ok"
-text    = "Not in Engstrom yet"
+port_line = "not_yet"
 
 # EXTRAS' SAVE: "Are you sure you want to save?" (english.txt 1504); YES:
 # "SAVING..." on top while the profile is written (held `hold` s: the

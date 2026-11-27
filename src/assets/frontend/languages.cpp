@@ -2,8 +2,11 @@
 
 #include "assets/frontend/game_text.h"
 #include "core/config_file.h"
+#include "core/game_files.h"
 #include "core/log.h"
 #include "core/text.h"
+
+#include <map>
 
 namespace assets {
 
@@ -58,6 +61,32 @@ std::vector<Language> loadLanguages() {
 void setLanguage(const Language& language) {
     current() = language;
     core::logInfo("language: " + language.id);
+}
+
+std::string portText(const std::string& key, const std::string& fallback) {
+    // Each language's table read once (the port's file, then each mod's).
+    static std::map<std::string, std::map<std::string, std::string>> tables;
+    const auto table = [](const std::string& id) -> const std::map<std::string, std::string>& {
+        auto known = tables.find(id);
+        if (known != tables.end()) return known->second;
+        std::map<std::string, std::string> texts;
+        for (const core::GameFiles::ConfigText& file : core::GameFiles::readConfigLayers("strings.toml")) {
+            try {
+                const toml::table t = core::parseConfig(file.text, file.source);
+                if (const toml::table* lang = t[id].as_table()) {
+                    for (const auto& [name, value] : *lang) texts[std::string(name.str())] = core::configText(value);
+                }
+            } catch (const std::exception& e) {
+                core::logWarning(e.what());
+            }
+        }
+        return tables[id] = std::move(texts);
+    };
+    for (const std::string& id : {language().id, std::string("english")}) {
+        const auto& texts = table(id);
+        if (auto it = texts.find(key); it != texts.end()) return it->second;
+    }
+    return fallback.empty() ? key : fallback;
 }
 
 const Language& language() {

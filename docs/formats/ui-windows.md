@@ -156,7 +156,10 @@ byte with `src/assets/d8f_font.*`, checked by `assetcheck`). Little-endian:
 
 Character sets: letters, digits and punctuation in a font-specific order,
 then accented letters (including Œ, œ and „, past 255); the digital fonts
-(`ds_digital48`, `ds_digital72`) have digits only.
+(`ds_digital48`, `ds_digital72`) have digits only. The fonts seen have no
+Czech or Polish letters such as Č, Ř, Ś, Ę or Ł: the game draws the
+fallback glyph (a box) for them. The port draws the base letter instead
+(Ś as S) when the font has it, and the box otherwise (Cyrillic).
 
 ## Drawing a window (the port)
 

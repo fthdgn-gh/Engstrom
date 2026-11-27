@@ -7,14 +7,4 @@
 # and the desktop's own. Full screen is always the desktop's size.
 resolutions = ["1280x720", "1366x768", "1600x900", "1920x1080", "2560x1440", "3840x2160"]
 
-# The page's own words (the game has none for them); a language pack can
-# replace them.
-[text]
-menu       = "DISPLAY"
-title      = "DISPLAY OPTIONS"
-resolution = "RESOLUTION"
-mode       = "DISPLAY"
-widescreen = "WIDESCREEN"
-window     = "WINDOW"
-fullscreen = "FULL SCREEN"
-keep       = "Keep this display? It goes back in 15 seconds."
+# The page's words are in config/strings.toml ("display.*"), per language.

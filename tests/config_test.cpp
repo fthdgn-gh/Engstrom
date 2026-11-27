@@ -124,6 +124,21 @@ int main() {
               "config/controls.toml: three presets, thirteen rows");
     }
 
+    {
+        // Engstrom's own words: every language of languages.toml has every
+        // English text.
+        const toml::table strings = core::parseConfig(readConfig("strings.toml"), "strings.toml");
+        const toml::table* english = strings["english"].as_table();
+        bool complete = english && !english->empty();
+        for (const assets::Language& l : assets::parseLanguages(readConfig("languages.toml"), "languages.toml")) {
+            const toml::table* own = strings[l.id].as_table();
+            complete = complete && own;
+            if (!own || !english) continue;
+            for (const auto& [key, value] : *english) complete = complete && own->contains(key.str());
+        }
+        check(complete, "config/strings.toml: every language has every English text");
+    }
+
     std::printf("%s (%d failure(s))\n", failures ? "FAILED" : "passed", failures);
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }
