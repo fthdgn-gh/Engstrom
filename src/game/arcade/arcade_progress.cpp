@@ -42,6 +42,13 @@ bool ArcadeProgress::load(const assets::ArcadeSave& save) {
     return true;
 }
 
+void ArcadeProgress::unlockAll() {
+    for (Series& s : series_) {
+        for (Race& r : s.races) r.locked = false;
+    }
+    developerOpen_ = extremeOpen_ = true;
+}
+
 void ArcadeProgress::store(assets::ArcadeSave& save) const {
     save.series.resize(series_.size());
     for (size_t s = 0; s < series_.size(); ++s) {

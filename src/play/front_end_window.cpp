@@ -50,6 +50,17 @@ void FrontEndWindow::eraseMenuItem(const std::string& menu, const std::string& a
     m->select(selected);
 }
 
+void FrontEndWindow::eraseLastMenuItem(const std::string& menu) {
+    frontend::Menu* m = menus_->find(menu);
+    if (!m || m->items().empty()) return;
+    screen_->eraseMenuItemAt(menu, m->items().size() - 1);
+    std::vector<frontend::MenuItem> items = m->items();
+    items.pop_back();
+    const int selected = m->selected();
+    m->setItems(std::move(items));
+    m->select(selected);
+}
+
 void FrontEndWindow::opened(const frontend::Navigator& navigator) {
     transitions_->restart();
     menus_->opened(navigator, name_);

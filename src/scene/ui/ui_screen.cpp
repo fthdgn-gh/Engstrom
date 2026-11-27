@@ -145,6 +145,21 @@ void UiScreen::eraseMenuItem(const std::string& id, const std::string& action) {
     }
 }
 
+void UiScreen::eraseMenuItemAt(const std::string& id, size_t index) {
+    for (assets::UiElement& e : window_.elements) {
+        if (core::toLower(e.id) != core::toLower(id)) continue;
+        size_t n = 0;
+        for (auto it = e.properties.begin(); it != e.properties.end(); ++it) {
+            const std::string key = core::toLower(it->key);
+            if (key != "additem" && key != "addtextureditem") continue;
+            if (n++ == index) {
+                e.properties.erase(it);
+                return;
+            }
+        }
+    }
+}
+
 void UiScreen::duplicateMenuItem(const std::string& id, size_t index) {
     for (assets::UiElement& e : window_.elements) {
         if (core::toLower(e.id) != core::toLower(id)) continue;
@@ -433,9 +448,22 @@ void UiScreen::text(gfx::Device& device, const assets::UiElement& e, const State
     }
     // Multiline (set by the window's code): lines split at line feeds and
     // wrapped at the rectangle's width, at the last space; from the top, a
-    // line height apart.
+    // line height apart. With Autoscroll (the credits) the block starts at
+    // the rectangle's bottom and rises 30 pixels a second, clipped to the
+    // rectangle; once it has all gone past the top it starts again.
+    const bool autoscroll = e.find("Autoscroll") != nullptr;
+    float savedClip[4];
+    std::copy(clip_, clip_ + 4, savedClip);
+    if (autoscroll) {
+        state.textScroll += frameTime_ * 30.0f;
+        clip_[0] = left / width_;
+        clip_[1] = top / height_;
+        clip_[2] = w / width_;
+        clip_[3] = height / height_;
+    }
     const float limit = std::trunc(w);
-    float baseline = top + lineHeight;
+    const float firstBaseline = autoscroll ? top + height + lineHeight - state.textScroll : top + lineHeight;
+    float baseline = firstBaseline;
     std::vector<uint32_t> line;
     int taken = 0, space = -1;
     const auto flush = [&] {
@@ -468,6 +496,10 @@ void UiScreen::text(gfx::Device& device, const assets::UiElement& e, const State
         flush();
     }
     flush();
+    if (autoscroll) {
+        if (height + (baseline - firstBaseline) < state.textScroll) state.textScroll = 0.0f;
+        std::copy(savedClip, savedClip + 4, clip_);
+    }
 }
 
 const UiScreen::Font* UiScreen::fontFor(const assets::UiProperty* fp, float scaleWidth, float& scale) {

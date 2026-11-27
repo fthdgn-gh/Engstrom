@@ -8,6 +8,7 @@
 #include "arcade_screens.h"
 #include "assets/frontend/languages.h"
 #include "custom_screens.h"
+#include "extras_screens.h"
 #include "frontend/flow.h"
 #include "frontend/navigator.h"
 #include "frontend/ui_input.h"
@@ -77,6 +78,8 @@ public:
         chosenProfile_ = std::move(chosen);
         loadProfile_ = std::move(load);
     }
+    // Where the lap records are read from now (the HI-SCORES viewer).
+    void setRecordsPath(std::function<std::string()> path) { recordsPath_ = std::move(path); }
     // Where the arcade progress goes after an arcade race (the chosen
     // profile's Engstrom copy); not set: nowhere.
     void setSaveProgress(std::function<void(const assets::ArcadeSave&)> save) { saveProgress_ = std::move(save); }
@@ -108,6 +111,7 @@ private:
     void changeLanguage(const std::string& page);
     // The Show Off tutorial videos (`vid_tutorial`).
     void saveArcadeProgress();
+    void applyCheat(const std::string& effect);
     void openProfiles(play::FrontEndWindow& w);
     void stepProfiles(play::FrontEndWindow& w, frontend::UiCode code);
     void readJetText();
@@ -132,6 +136,7 @@ private:
     play::MoviePlayer movies_;
     ArcadeScreens arcade_;
     CustomScreens custom_;
+    ExtrasScreens extras_;
     bool customRace_ = false;            // the race wanted (or run) is a custom race's
     bool arcadeTutorialAsked_ = false;   // VIEW SHOWOFF TUTORIAL? asked on this visit of the series list
     std::string tutorialReturn_;         // where the tutorial videos go back to
@@ -139,6 +144,7 @@ private:
     std::string chosenProfile_;
     std::function<bool(const std::string&)> loadProfile_;
     std::function<void(const assets::ArcadeSave&)> saveProgress_;
+    std::function<std::string()> recordsPath_;
     std::vector<std::string> jetText_;              // jettext<letter>.txt by line (the save messages)
     std::optional<assets::ArcadeSave> arcadeSave_;  // the original game's profile's
     play::OptionsScreens optionsScreens_;

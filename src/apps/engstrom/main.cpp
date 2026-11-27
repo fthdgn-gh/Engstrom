@@ -171,6 +171,7 @@ int run(int argc, char** argv) {
     });
     // The arcade's progress, after each arcade race, into the profile's
     // Engstrom copy (the only profile, or the one chosen).
+    frontEnd.setRecordsPath([&] { return profiles.recordsPath(); });
     frontEnd.setSaveProgress([&](const assets::ArcadeSave& save) {
         std::string name = options.profile;
         if (name.empty() && profiles.names().size() == 1) name = profiles.names()[0];

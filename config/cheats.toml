@@ -1,0 +1,12 @@
+# The CHEATS page's codes (docs/formats/front-end.md, "Extras"): four
+# characters (A-Z or .), what they do, and the game's text line said when
+# they are entered. The game's table (in its executable) has eight, but on
+# PC only PINT can be typed: the others start with "1", which the page's
+# letters cannot show. So PINT alone is listed; a mod may add more.
+# Effects: unlock-arcade (every arcade race, car and route unlocked, the
+# developer and Extreme Nitrous series open).
+
+[[cheat]]
+code    = "PINT"
+effect  = "unlock-arcade"
+message = 395

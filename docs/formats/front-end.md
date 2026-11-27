@@ -238,11 +238,52 @@ settings.toml, else the first), loads its arcade progress and remembers
 the choice. CREATE NEW DRIVER and DELETE write the game's saves, so they
 say "Not in Engstrom yet".
 
+## Extras (`extras`)
+
+The main menu's EXTRAS: SHOWOFF TUTORIAL VIDEOS, SAVE, HI-SCORES, CREDITS,
+CHEATS, DONE (the window's REPLAYS row, with one of its bars, is taken away
+by the code each time it opens). VIDEOS opens the tutorials
+([movies.md](movies.md#the-show-off-tutorials)), which come back here;
+DONE and BACK return to the main menu. Nothing on PC reaches the window's
+other movie lists (`videos`, `vid_extras`) or the replay loader.
+
+- **SAVE** saves the profile, asking "Are you sure you want to save?"
+  (english.txt 1504), or, with autosave off, "Do you want to enable Autosave
+  and save your driver?" (1503) and the row reads ENABLE AUTOSAVE (1550).
+  The port saves by itself after each race: "Not in Engstrom yet".
+- **HI-SCORES** (`viewhiscores`): a district at the bottom (english.txt
+  576–584; LEFT / RIGHT, no wrap; it opens on the first), and that
+  district's twelve routes in the route table's order, with or without a
+  record: ROUTE (586–593 "Route 1".."Route 4 (R)", 599 Showoff, 600
+  Sprint, 601 Point-to-point, 1972 its reverse), PLAYER (the holder, "..."
+  where it does not fit), TIME/SCORE (a lap time as the HUD writes it,
+  `--:--:--` for none; Show Off's score with thousands separators), CAR
+  (english.txt 211 + the car's place in the car table, `-` for none). UP /
+  DOWN move the four columns together; the row stays as the district
+  changes. **Open:** the ROUTE header sits mostly off the screen in the
+  data.
+- **CREDITS**: four pages (english.txt 780–873, 874–1099, 1100–1310,
+  1311–1484), one line each, rising from the bottom of the text box at 30
+  pixels a second and starting again once all has gone past the top (the
+  text's `Autoscroll`); MORE the next page, round; BACK the extras.
+- **CHEATS** (`CMSCheats`): four letters, A–Z and `.` with UP / DOWN,
+  LEFT / RIGHT between them (round), the focused one between its arrows;
+  ACCEPT checks them: a code plays WARNING and says its line, then the
+  extras; anything else "Invalid Cheat Code." (1507). Of the game's eight
+  codes only PINT can be typed (the others start with "1"): every arcade
+  race, car and route unlocked and both special series open, "Arcade /
+  Custom mode Unlocked" (395).
+
+The port: `engstrom::ExtrasScreens`, the codes in `config/cheats.toml`; the
+high scores from its own copy of the records file, else the game's; PINT's
+unlock is saved with the arcade progress ([saves.md](saves.md)). Not yet:
+the PLAYER column's "...".
+
 ## The main menu (`menu`)
 
 Eight items over the looping `hub_01` movie: CAREER (`CMSHub`), ARCADE
 (`instant`), CUSTOM RACE (`custom`), MULTIPLAY (`multi`), ONLINE
-(`online`), OPTIONS (`options`), EXTRAS (`extras`), QUIT (`quit`). Each
+(`online`), OPTIONS (`options`), EXTRAS (`extras`, below), QUIT (`quit`). Each
 choice plays `CLICK` and switches to: career, the arcade's series list
 (`arcade_championship`), the custom race (`instant_manu`), the LAN search,
 online, the options (`opts_bg`), the extras. QUIT asks "Quit to Windows /

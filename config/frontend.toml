@@ -95,7 +95,7 @@ on.custom  = "goto instant_manu"
 on.multi   = "message not_yet"
 on.online  = "message not_yet"
 on.options = "goto opts_bg"
-on.extras  = "message not_yet"
+on.extras  = "goto extras"
 on.quit    = "message quit_to_windows"
 on.back    = "message lose_progress"
 
@@ -247,6 +247,45 @@ menu = "MENU"
 kind    = "CustomLoading"
 overlay = "custom_loader_anim"
 on.done = "goto instant_manu"
+
+# --- Extras --------------------------------------------------------------------------
+# docs/formats/front-end.md, "Extras": the game's code takes the REPLAYS row
+# (and a bar) away; SAVE is the profile's save (the port saves by itself).
+[window.extras]
+kind        = "Menu"
+menu        = "MENU"
+follow      = "BACKMENU"
+erase       = ["replay"]
+on.videos   = "goto vid_tutorial"
+on.save     = "message not_yet"
+on.hiscores = "goto viewhiscores"
+on.credits  = "goto credits"
+on.cheats   = "goto CMSCheats"
+on.done     = "goto menu"
+on.back     = "goto menu"
+
+[window.viewhiscores]
+kind    = "HiScores"
+on.back = "goto extras"
+
+[window.CMSCheats]
+kind    = "Cheats"
+on.back = "goto extras"
+
+# A code entered: its line (cheats.toml), then back to the extras; else
+# "Invalid Cheat Code." (1507) and the page stays.
+[message.cheat_applied]
+choices    = "ok"
+cheat_line = "yes"
+on.ok      = "goto extras"
+
+[message.cheat_invalid]
+choices = "ok"
+lines   = [1507]
+
+[window.credits]
+kind    = "Credits"
+on.back = "goto extras"
 
 # What the port does not have yet.
 [message.not_yet]

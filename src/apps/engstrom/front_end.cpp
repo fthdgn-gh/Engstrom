@@ -44,6 +44,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       movies_(device, settings.gameDir),
       arcade_(device, settings.gameDir, strings_, settings.widescreen),
       custom_(device, settings.gameDir, strings_, settings.widescreen, *arcade_.progress(), arcade_.races()),
+      extras_(strings_, [this] { return recordsPath_ ? recordsPath_() : std::string(); }),
       optionsScreens_(options, strings_, [this] { optionsChanged(); }),
       saveOptions_(std::move(saveOptions)),
       sounds_([this](const std::string& name) { audio_.play(name); }) {
@@ -72,6 +73,12 @@ void FrontEnd::opened(const std::string& name) {
             s.movieLength = movieLength(settings_.gameDir, w.screen().window());
             // The volume the window's code gives its movie (the Bink volume).
             audio_.setMovieVolume(e->number("movie_volume", 1.0f));
+        }
+        // Rows the window's code erases (`erase`: action words), each with a
+        // bar of the list that follows it.
+        for (const std::string& action : e->list("erase")) {
+            w.eraseMenuItem(e->get("menu", "MENU"), action);
+            if (!e->get("follow").empty()) w.eraseLastMenuItem(e->get("follow"));
         }
         // A bar list that follows its text list (the main menu's BACKMENU).
         if (!e->get("follow").empty()) w.menus().follow(e->get("follow"), e->get("menu", "MENU"));
@@ -105,6 +112,9 @@ void FrontEnd::opened(const std::string& name) {
         }
         if (kind == "tutorial") openTutorial(w);
         if (kind == "profiles") openProfiles(w);
+        if (kind == "hiscores") extras_.openHiScores(w);
+        if (kind == "credits") extras_.openCredits(w);
+        if (kind == "cheats") extras_.openCheats(w);
         if (kind == "customloading") custom_.openLoading(w);
         if (kind == "arcaderesults") arcade_.openResults(w);
         // OPTIONS: its menu, and each page. The backdrop opens its window on
@@ -150,6 +160,11 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
         if (line < 0 || size_t(line) >= strings_.size()) continue;
         if (!out.empty()) out += "\n";
         out += strings_[size_t(line)];
+    }
+    // `cheat_line`: the line of the cheat just entered.
+    if (message.get("cheat_line") == "yes" && extras_.cheatMessage() > 0 &&
+        size_t(extras_.cheatMessage()) < strings_.size()) {
+        out += strings_[size_t(extras_.cheatMessage())];
     }
     // `jet_lines`: jettext<letter>.txt lines (the save messages; its PC block).
     for (const std::string& n : message.list("jet_lines")) {
@@ -362,6 +377,19 @@ void FrontEnd::followCustom(const std::string& name, CustomScreens::Choice c) {
     if (auto route = flow_.route(name, action)) follow(*route);
 }
 
+void FrontEnd::applyCheat(const std::string& effect) {
+    // unlock-arcade: every race, car and route of the arcade unlocked, both
+    // special series open (the game's unlock-all); saved with the progress.
+    if (effect != "unlock-arcade") return;
+    arcade_.progress()->unlockAll();
+    assets::ArcadeSave save = arcadeSave_ ? *arcadeSave_ : assets::ArcadeSave{};
+    save.carLocked.assign(53, false);
+    save.locationLocked.assign(109, false);
+    arcadeSave_ = save;
+    custom_.setSave(&*arcadeSave_);
+    saveArcadeProgress();
+}
+
 void FrontEnd::saveArcadeProgress() {
     // The progress, and what it has unlocked over what the save had
     // (docs/formats/saves.md, "The port").
@@ -486,6 +514,24 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         stepTutorial(window(name), code);
     } else if (kind == "profiles") {
         stepProfiles(window(name), code);
+    } else if (kind == "hiscores" || kind == "credits" || kind == "cheats") {
+        play::FrontEndWindow& w = window(name);
+        const ExtrasScreens::Choice c = kind == "hiscores"  ? extras_.stepHiScores(w, code)
+                                        : kind == "credits" ? extras_.stepCredits(w, code, sounds_)
+                                                            : extras_.stepCheats(w, code, sounds_);
+        if (c == ExtrasScreens::Choice::Applied) {
+            applyCheat(extras_.cheatEffect());
+            showMessage("cheat_applied");
+            return;
+        }
+        if (c == ExtrasScreens::Choice::Invalid) {
+            showMessage("cheat_invalid");
+            return;
+        }
+        if (c == ExtrasScreens::Choice::Back) {
+            sounds_.play("CLICK");
+            if (auto route = flow_.route(name, "back")) follow(*route);
+        }
     } else if (kind == "arcadeloading" || kind == "customloading") {
         // On the way back from a race: the game shows it for three frames,
         // then loads the front end (the port has nothing to load) and goes on
@@ -548,7 +594,11 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             action = item->action;
         }
         sounds_.play("CLICK");
-        if (auto route = flow_.route(name, action)) follow(*route);
+        if (auto route = flow_.route(name, action)) {
+            // The tutorial videos go back to the window they were opened from.
+            if (route->target == "vid_tutorial") tutorialReturn_ = name;
+            follow(*route);
+        }
     }
 }
 

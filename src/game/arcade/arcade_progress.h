@@ -65,6 +65,10 @@ public:
     };
     static bool passed(const assets::ArcadeRace& race, const Result& result);
 
+    // The unlock-all cheat: every race unlocked (none completed by it), the
+    // developer and Extreme Nitrous series open.
+    void unlockAll();
+
     // Every normal race completed (custom race then offers PROTOTYPE-MOD).
     bool allNormalDone() const;
 

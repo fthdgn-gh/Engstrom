@@ -233,6 +233,9 @@ default is that; the viewer's `--hud-colour N` picks a garage entry.
 Menus are drawn as the game draws them ([front-end.md](front-end.md#how-a-menu-is-drawn)),
 and a window's transitions when its owner plays them (`UiScreen::setLooks`).
 Corner colours shade boxes with or without a texture (left to right only).
+A text the code makes Multiline with `Autoscroll` (the credits) starts at
+its box's bottom and rises 30 pixels a second, clipped to the box, and
+starts again once its last line has gone past the top.
 Not drawn yet: `3d` elements other than the race map, movies, tickers,
 sliders, colour charts, the vertical part of corner shading.
 

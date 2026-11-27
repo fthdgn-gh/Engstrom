@@ -79,6 +79,10 @@ public:
     // Copies a menu's item `index` (its AddItem or AddTexturedItem line) in
     // after itself (code adding rows; the options menu's bars).
     void duplicateMenuItem(const std::string& id, size_t index);
+    // Removes a menu's row `index` (the bars of a list, which have no action).
+    void eraseMenuItemAt(const std::string& id, size_t index);
+    // An Autoscroll text from its start again (its block at the bottom).
+    void restartScroll(const std::string& id) { state(id).textScroll = 0.0f; }
     // A menu's items' captions as the window's language file gives them.
     std::vector<std::string> menuCaptions(const std::string& id) const;
     // A menu's items' actions (each AddItem's third word, lower case, e.g.
@@ -170,8 +174,9 @@ private:
         bool visible = true;
         int highlight = -1;  // 1 highlighted, 0 not, -1 as the file says
         bool hasText = false;
-        bool multiline = false;    // set by the window's code: line feeds break lines, long lines wrap
-        gfx::TextureId movie = 0;  // a Movie element's current picture
+        bool multiline = false;        // set by the window's code: line feeds break lines, long lines wrap
+        mutable float textScroll = 0;  // an Autoscroll text's offset, pixels (it rises 30 a second)
+        gfx::TextureId movie = 0;      // a Movie element's current picture
         std::string text;
         float value = 0.0f;
         std::string texture;

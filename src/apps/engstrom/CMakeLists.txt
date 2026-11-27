@@ -4,6 +4,7 @@ add_executable(engstrom
     front_end.cpp
     arcade_screens.cpp
     custom_screens.cpp
+    extras_screens.cpp
     profile_store.cpp
     settings_file.cpp
 )
