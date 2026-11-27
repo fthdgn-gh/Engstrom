@@ -6,6 +6,7 @@
 // graphics in reg.cf1 and the rest in the profile); on the first run the
 // graphics start from the game's reg.cf1 when there is one.
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -60,5 +61,11 @@ std::string writeOptions(const Options& options);
 // formats/startup.md, "Settings"), applied to `options`. False (and
 // nothing changed) when the data is not such a file.
 bool applyGameGraphics(const std::string& regCf1, Options& options);
+
+// The rest of the game's options from a profile's settings.dat (a section
+// of juicey.dat; docs/formats/saves.md, "settings.dat"): the volumes, the
+// GAME page, the STEERING WHEEL page, VOICE. False (and nothing changed)
+// when the data is too short to be one.
+bool applyGameSettings(const std::vector<uint8_t>& settingsDat, Options& options);
 
 } // namespace game

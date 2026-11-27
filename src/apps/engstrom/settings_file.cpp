@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <map>
 
 namespace engstrom {
 
@@ -42,7 +43,12 @@ int gameLanguageSetting() {
     return -1;
 }
 
-std::optional<assets::ArcadeSave> readGameArcadeSave(const std::string& name) {
+namespace {
+
+// The sections of the original game's profile `name` (any case; empty: the
+// only profile there is); none when there is no such profile or its file
+// does not check out.
+std::optional<std::map<std::string, std::vector<uint8_t>>> readGameProfile(const std::string& name) {
     namespace fs = std::filesystem;
     const char* appData = std::getenv("APPDATA");
     if (!appData) return std::nullopt;
@@ -73,12 +79,24 @@ std::optional<assets::ArcadeSave> readGameArcadeSave(const std::string& name) {
     const auto data = core::GameFiles::readFile((*folder / "juicey.dat").string());
     if (!data) return std::nullopt;
     try {
-        const auto sections = assets::parseSaveSet(*data);
-        const auto arcade = sections.find("ArcadeUnlock.sav");
-        if (arcade == sections.end()) return std::nullopt;
-        return assets::parseArcadeSave(arcade->second);
+        return assets::parseSaveSet(*data);
     } catch (const std::exception& e) {
         core::logWarning("profile " + folder->filename().string() + ": " + e.what());
+        return std::nullopt;
+    }
+}
+
+} // namespace
+
+std::optional<assets::ArcadeSave> readGameArcadeSave(const std::string& name) {
+    const auto sections = readGameProfile(name);
+    if (!sections) return std::nullopt;
+    const auto arcade = sections->find("ArcadeUnlock.sav");
+    if (arcade == sections->end()) return std::nullopt;
+    try {
+        return assets::parseArcadeSave(arcade->second);
+    } catch (const std::exception& e) {
+        core::logWarning(std::string("profile: ") + e.what());
         return std::nullopt;
     }
 }
@@ -94,8 +112,17 @@ game::Options loadOptions(const std::string& settingsFolder, bool* fresh) {
         }
     }
     game::Options options;
-    if (fresh) *fresh = true;
+    bool fromProfile = false;
     if (game::applyGameGraphics(gameRegCf1(), options)) core::logInfo("options: the graphics from the game's reg.cf1");
+    // The rest from the game's profile (the only one, on a first run).
+    if (const auto sections = readGameProfile("")) {
+        const auto settings = sections->find("settings.dat");
+        if (settings != sections->end() && game::applyGameSettings(settings->second, options)) {
+            core::logInfo("options: the rest from the game's profile");
+            fromProfile = true;
+        }
+    }
+    if (fresh) *fresh = !fromProfile;
     saveOptions(settingsFolder, options);
     return options;
 }

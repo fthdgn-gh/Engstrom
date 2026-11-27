@@ -57,6 +57,36 @@ arcade races. The series follow `arcaderaces.txt`'s order
 special series open, race 1 completed), the state the game's unlock-all
 cheat leaves; a fresh profile's file has not been read yet.
 
+## `settings.dat`
+
+The profile's options (the graphics are in `reg.cf1` instead,
+[startup.md](startup.md)), 0x30d bytes of fields; 32-bit values unless
+said:
+
+| Offset | Contents |
+|---|---|
+| 0x000, 0x004, 0x008 | MUSIC, SFX, SPEECH (floats 0..1) |
+| 0x00c | sound mode |
+| 0x010, 0x014, 0x018 | custom race: time limit (float, minutes), laps, cars |
+| 0x024 | USE STEERING WHEEL |
+| 0x028, 0x02c, 0x030, 0x034 | TRACK MAP, DRIVER AID INFO, AUTO-GEARS, AUTO-GEARS (player 2) |
+| 0x038, 0x03c | the race camera, players 1 and 2 |
+| 0x040 | UNITS: 0 KPH |
+| 0x048 | four controller action-map numbers |
+| 0x058, 0x05c | custom race: the last time of day (1..4), weather (1 clear, 2 wet) |
+| 0x060 | 15 bytes of text (the crew's name in the one file seen) |
+| 0x151 | 16 bytes: the SOUNDTRACKS ticks (**Open:** which bit is which track) |
+| 0x161 | the number of soundtracks seen |
+| 0x21d, 0x221 | USE FORCE FEEDBACK, players 1 and 2 |
+| 0x225, 0x229 | SPEED DEPENDENT STEERING, 0 = ticked |
+| 0x22d, 0x231 | FORCE FEEDBACK strength (floats) |
+| 0x23d, 0x241 | STEERING SENSITIVITY (floats) |
+| 0x289 | A.I. DIFFICULTY: 0 normal, 1 hard |
+| 0x28d, 0x2cd | VOICE: the input and output devices' names (64 bytes each, 0-ended) |
+
+The rest holds fields not decoded yet; text fields keep leftover bytes
+after their 0.
+
 ## The port
 
 `assets::parseSaveSet`, `assets::parseArcadeSave`,
@@ -66,4 +96,8 @@ and takes its arcade progress (`game::ArcadeProgress::load`); custom race
 offers the cars and routes the save has unlocked besides what the progress
 unlocks (`game::ArcadeUnlocks`). A file that does not check out is left
 unread (a warning in the log). What the arcade wins during a session is not
-written back (no save writing yet).
+written back (no save writing yet). On the port's first run, with one
+profile, its options start from the profile's `settings.dat` (the volumes,
+the GAME and STEERING WHEEL pages, VOICE: `game::applyGameSettings`), as
+the graphics do from `reg.cf1`; then the language's default units are not
+applied.

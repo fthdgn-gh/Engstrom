@@ -87,6 +87,23 @@ int main() {
     game::Options h;
     check(!game::applyGameGraphics(broken, h) && h.reflections == 2, "reg.cf1: a bad checksum is ignored");
 
+    // A profile's settings.dat: the fields at their offsets.
+    std::vector<uint8_t> dat(0x30d, 0);
+    const auto put = [&](size_t at, uint32_t v) { std::memcpy(dat.data() + at, &v, 4); };
+    put(0x000, bits(0.25f));  // MUSIC
+    put(0x030, 0);            // AUTO-GEARS off
+    put(0x040, 0);            // UNITS: KPH
+    put(0x225, 1);            // speed dependent steering unticked
+    put(0x23d, bits(0.75f));  // STEERING SENSITIVITY
+    put(0x289, 1);            // A.I. DIFFICULTY: HARD
+    std::memcpy(dat.data() + 0x28d, "none", 4);
+    game::Options s;
+    check(game::applyGameSettings(dat, s) && s.music == 0.25f && !s.autoGears && s.kph && !s.speedDependentSteering &&
+              s.steeringSensitivity == 0.75f && s.aiDifficulty == 1 && s.voiceInput == "none",
+          "settings.dat: the game's options");
+    game::Options t;
+    check(!game::applyGameSettings(std::vector<uint8_t>(16), t) && t.music == 0.9f, "settings.dat: too short, ignored");
+
     std::printf("%s (%d failure(s))\n", failures ? "FAILED" : "passed", failures);
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }
