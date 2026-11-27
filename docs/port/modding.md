@@ -218,6 +218,11 @@ times are never compared with stock ones.
   mod code later.
 - **Routes:** a new route on an existing map is a `.spl` file (racing
   lines and grid). An in-game route editor would make them easy to make.
+- **Free roam:** drive a district freely: every layer and the collision of
+  all its routes at once, starting on its show off route, no clock. Later
+  perhaps districts joined, the gaps between them new roads (content of
+  the mod's own). First step: load one district that way in the viewer and
+  see what is drivable, and whether the districts share one map frame.
 - **Accessibility:** colour-blind HUD palettes, bigger text, subtitles,
   control layouts.
 - **Rules:** ghosts and leaderboards for Time Trial, championships of
