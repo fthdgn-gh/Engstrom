@@ -65,7 +65,8 @@ std::vector<std::string> customRoutes(const std::vector<std::string>& worlds, Cu
 // Sprint and Show Off take the district's first route of their kind.
 std::optional<std::string> firstRouteOf(const std::vector<std::string>& worlds, RouteKind kind);
 
-// The race the choices make, as an arcade race (number 0): the player's
+// The race the choices make, as an arcade race (number 0, `custom`; a
+// show off always morning and dry): the player's
 // car, then the opponents, each a random car of `groupCars` (any lock
 // state, the same car allowed twice) driven by crew 1, 2, ... (their
 // leaders); stock when the player's car is stock, all the best parts when

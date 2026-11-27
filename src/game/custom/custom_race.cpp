@@ -160,13 +160,15 @@ assets::ArcadeRace buildCustomRace(const CustomChoices& c, const std::vector<std
                                    const CustomBhp& bhp, std::minstd_rand& random) {
     assets::ArcadeRace race;
     race.number = 0;
+    race.custom = true;
     race.seed = uint32_t(random());
     race.type = c.type == CustomType::Sprint ? "Sprint" : c.type == CustomType::ShowOff ? "ShowOff" : "Circuit";
     race.location = c.route;
     race.laps = c.type == CustomType::Race ? c.laps : 1;
     static const char* const kTimes[] = {"Morning", "Afternoon", "Evening", "Night"};
-    race.time = kTimes[(c.timeOfDay >= 1 && c.timeOfDay <= 4 ? c.timeOfDay : 1) - 1];
-    race.weather = c.wet ? "Wet" : "Dry";
+    const bool showOff = c.type == CustomType::ShowOff;  // always morning and dry
+    race.time = kTimes[(!showOff && c.timeOfDay >= 1 && c.timeOfDay <= 4 ? c.timeOfDay : 1) - 1];
+    race.weather = c.wet && !showOff ? "Wet" : "Dry";
     race.decal = race.wheel = -1;  // the cars' own (no arcade livery)
 
     assets::ArcadeRaceCar player;

@@ -137,6 +137,7 @@ CustomScreens::Choice CustomScreens::stepGroups(play::FrontEndWindow& w, fronten
 // --- The car ------------------------------------------------------------------------
 
 void CustomScreens::openCar(play::FrontEndWindow& w) {
+    if (!unlocks_) unlocks_ = std::make_unique<game::ArcadeUnlocks>(progress_, races_);
     const std::vector<std::string>& cars = groupCars();
     if (carSlot_ >= cars.size()) carSlot_ = 0;
     // A locked car gives way to the group's last unlocked one.
@@ -171,6 +172,7 @@ assets::CarLook CustomScreens::carLook() {
     player.paint = choices_.paint;
     one.cars.push_back(player);
     one.decal = one.wheel = -1;  // the car's own
+    one.custom = true;
     one.seed = seed_;
     if (!parts_) parts_ = std::make_unique<game::PartsData>(game::loadPartsData(installDir_));
     const std::vector<game::RaceEntry> entries = game::arcadeEntries(one, {}, &parts_->catalogue);
@@ -321,6 +323,7 @@ const std::vector<std::string>& CustomScreens::districtRoutes(int district) {
 }
 
 void CustomScreens::openSetup(play::FrontEndWindow& w) {
+    if (!unlocks_) unlocks_ = std::make_unique<game::ArcadeUnlocks>(progress_, races_);
     game::resetCustomSetup(choices_);
     page_ = CustomPage::District;
     w.screen().setVisible("LOCKED_TRACK", false);

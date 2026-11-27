@@ -98,7 +98,7 @@ std::vector<CarLook> arcadeLooks(const assets::ArcadeRace& race, const std::vect
         // A custom race's colour (the palette's).
         const bool ownPaint = line && line->paint >= 0 && size_t(line->paint) < defs.paints.size();
         if (ownPaint) look.paint = defs.paints[size_t(line->paint)];
-        if (e.player) {
+        if (e.player && !race.custom) {
             // The race's livery and a bonnet by its number.
             if (race.hasPaint) look.paint = race.paint;
             if (race.decal >= 0) {

@@ -12,6 +12,13 @@ ArcadeUnlocks::ArcadeUnlocks(const ArcadeProgress& progress, const assets::Arcad
     const auto addRoute = [&](const assets::ArcadeRace* r) {
         if (r) routes_.insert(core::toLower(r->location));
     };
+    // A series' [UnlockTracks] block: the one numbered series + 1.
+    const auto block = [&](int s) -> const assets::ArcadeUnlock* {
+        for (const assets::ArcadeUnlock& b : races.unlocks) {
+            if (b.level == s + 1) return &b;
+        }
+        return nullptr;
+    };
     for (int s = 0; s < progress.seriesCount(); ++s) {
         const bool normal = progress.kind(s) == ArcadeProgress::Kind::Normal;
         if (normal && progress.open(s)) {
@@ -19,13 +26,13 @@ ArcadeUnlocks::ArcadeUnlocks(const ArcadeProgress& progress, const assets::Arcad
                 addRoute(progress.race(s, i));
                 addCar(progress.race(s, i));
             }
-            if (size_t(s) < races.unlocks.size()) {
-                for (const std::string& t : races.unlocks[size_t(s)].tracks) routes_.insert(core::toLower(t));
+            if (const assets::ArcadeUnlock* b = block(s)) {
+                for (const std::string& t : b->tracks) routes_.insert(core::toLower(t));
             }
         }
         if (normal && !progress.locked(s, kFinal)) addRoute(progress.race(s, kFinal));
-        if (normal && progress.completed(s, kFinal) && size_t(s) < races.unlocks.size()) {
-            for (const std::string& t : races.unlocks[size_t(s)].bonusTracks) routes_.insert(core::toLower(t));
+        if (const assets::ArcadeUnlock* b = block(s); normal && b && progress.completed(s, kFinal)) {
+            for (const std::string& t : b->bonusTracks) routes_.insert(core::toLower(t));
         }
         for (int i = 0; i <= kFinal; ++i) {
             if (progress.completed(s, i)) addCar(progress.race(s, i));

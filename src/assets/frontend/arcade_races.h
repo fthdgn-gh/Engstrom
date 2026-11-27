@@ -41,6 +41,7 @@ struct ArcadeRace {
     int decal = 0, wheel = 0;
     float decalColour[3] = {}, wheelColour[3] = {}, neonColour[3] = {};  // 0-1
     uint32_t seed = 0;  // custom race: its draws (parts, dress) vary by it; arcade races 0
+    bool custom = false;  // a custom race's (game::buildCustomRace): no arcade livery or bonnet
 
     const ArcadeRaceCar* player() const;
 };

@@ -435,7 +435,8 @@ race the game comes back to the car groups.
   point-to-point for SOLO: "ROUTE n" (its place in the `.tdf`), "ROUTE n
   Reversed" (counted among the reversed ones), "POINT-TO-POINT
   (Reversed)". Laps 1..6 (3 to start), time MORNING .. NIGHT and weather
-  CLEAR / WET (the last ones chosen; MORNING and CLEAR the first time),
+  CLEAR / WET (the last ones chosen; MORNING and CLEAR the first time; a
+  show off is always morning and clear),
   cars 2..6 ("n CARS"; 5 opponents to start), 2..4 for a sprint, at night
   or in the wet; a sprint starts on 3 opponents. A sprint or show off
   takes the district's first sprint or cruise route. Each race type then
@@ -466,4 +467,8 @@ named by english.txt 576 on (Open: the game's own district captions, and
 its ninth district). Not yet: SOLO (how its run goes is not decoded), the
 show off tutorial question, a car's logo by name (the port tries the
 textures `<car>_logo`, `<car>_logo2`: a guess), and what of the locked
-car's screen the game hides.
+car's screen the game hides. Also the port's own: a car's starting
+colour (a random palette colour, kept for the session), and the reversed
+routes' numbers (counted among all the district's reversed routes, locked
+ones too: Open whether the game counts only those it lists). A custom
+race's replay records race 0, so it cannot be loaded again by number.
