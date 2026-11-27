@@ -67,8 +67,12 @@ public:
     bool slidingIn() const { return revealed_ < float(items_.size()); }
     float revealed() const { return revealed_; }  // rows slid in so far (up to the item count)
     // The selected caption's alpha: it dims to a quarter and back about
-    // every two thirds of a second.
+    // every two thirds of a second (always 1 without its animation).
     float captionAlpha() const;
+    // The selected row drawn like the others: no dim, no ghosts (a window
+    // that drops the menu's highlight animation, the CARS IN GROUP list).
+    void dropHighlight() { highlightAnimated_ = false; }
+    bool highlightAnimated() const { return highlightAnimated_; }
 
 private:
     bool vertical_;
@@ -77,7 +81,8 @@ private:
     float position_ = 0;
     float revealed_ = 0;
     int swooshed_ = 1;  // the next row number (from 1) to swoosh at
-    float dip_ = 1;     // the caption's dim, 1 down to -1 at 3 a second
+    bool highlightAnimated_ = true;
+    float dip_ = 1;  // the caption's dim, 1 down to -1 at 3 a second
     int visibleRows_ = 0, top_ = 0;
     bool scrolling_ = false;
     void scrollTo(int selected);

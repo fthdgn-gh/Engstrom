@@ -38,7 +38,8 @@ MsgBox::MsgBox(gfx::Device& device, const ScreenSettings& settings, const std::s
 }
 
 MsgBox::Answer MsgBox::step(frontend::UiCode code, float seconds, frontend::UiSounds& sounds) {
-    if (window_.transitions().running()) code = frontend::UiCode::None;
+    // Input while the box comes in completes its transitions and counts at
+    // once, as in every window (docs/formats/front-end.md, "Input").
     const frontend::Menu::Step moved = window_.step(code, seconds);
     if (moved.moved) sounds.play("SELECT");
     if (code != frontend::UiCode::Select) return Answer::None;

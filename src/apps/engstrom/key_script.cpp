@@ -53,6 +53,15 @@ KeyScript::KeyScript(const std::string& script) {
         word = core::toLower(core::trim(word));
         if (word.empty()) continue;
         Step s;
+        s.seconds = kHold;
+        // "word:seconds": a key or pad button held that long.
+        if (const size_t colon = word.find(':'); colon != std::string::npos) {
+            char* held = nullptr;
+            const double hold = std::strtod(word.c_str() + colon + 1, &held);
+            if (!held || *held != '\0' || hold <= 0) throw std::invalid_argument("--keys: bad hold '" + word + "'");
+            s.seconds = hold;
+            word.resize(colon);
+        }
         char* end = nullptr;
         const double seconds = std::strtod(word.c_str(), &end);
         if (end && *end == '\0') {
@@ -97,7 +106,7 @@ KeyScript::Due KeyScript::update(double now, platform::Window& window) {
             case Step::Kind::Key:
                 window.scriptKey(s.key, true);
                 held_ = s.key;
-                releaseAt_ = now + kHold;
+                releaseAt_ = now + s.seconds;
                 readyAt_ = releaseAt_ + kGap;
                 break;
             case Step::Kind::Pad:
@@ -105,7 +114,7 @@ KeyScript::Due KeyScript::update(double now, platform::Window& window) {
                 if (s.padAxis >= 0) window.scriptPadAxis(platform::GamepadAxis(s.padAxis), 1.0f);
                 heldButton_ = s.padButton;
                 heldAxis_ = s.padAxis;
-                releaseAt_ = now + kHold;
+                releaseAt_ = now + s.seconds;
                 readyAt_ = releaseAt_ + kGap;
                 break;
             case Step::Kind::PadConnected:

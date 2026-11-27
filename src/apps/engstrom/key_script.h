@@ -19,6 +19,7 @@
 //                                               the triggers pulled)
 //   pad_unplug, pad_plug                        the virtual pad disconnected,
 //                                               connected again
+//   <key or pad word>:<seconds>                 hold it that long (up:20 drives)
 // e.g. --keys "6,enter,1.5,down,down,enter,1,shot,quit"
 
 #include "platform/platform.h"
@@ -48,7 +49,7 @@ private:
         bool connected = false;  // PadConnected
         platform::Key key = platform::Key::Count;
         int padButton = -1, padAxis = -1;  // Pad: a button, or an axis (a trigger) pulled
-        double seconds = 0;
+        double seconds = 0;                // Wait: the wait; Key, Pad: the hold
     };
     std::vector<Step> steps_;
     size_t next_ = 0;

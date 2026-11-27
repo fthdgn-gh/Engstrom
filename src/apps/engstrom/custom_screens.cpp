@@ -126,10 +126,12 @@ void CustomScreens::showGroup(play::FrontEndWindow& w) {
         }
     }
     w.screen().setMenuItems("CARMENU", captions);
-    // The list is centred on its middle row (the game selects it).
+    // The list is centred on its middle row (the game selects it) and
+    // drops its highlight animation, so that row looks like the others.
     if (frontend::Menu* list = w.menus().find("CARMENU")) {
         list->setItems(items);
         list->select(int(items.size() / 2));
+        list->dropHighlight();
     }
 }
 

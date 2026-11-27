@@ -76,6 +76,7 @@ void Menu::scrollTo(int selected) {
 }
 
 float Menu::captionAlpha() const {
+    if (!highlightAnimated_) return 1.0f;
     return std::clamp(std::fabs(dip_) + 0.25f, 0.25f, 1.0f);
 }
 
