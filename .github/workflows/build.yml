@@ -158,9 +158,11 @@ jobs:
       # Build provenance for the artifact as downloaded (its zip): which
       # workflow, commit and runner made it. Checked with
       #   gh attestation verify engstrom-<target>.zip -R <owner>/Engstrom
-      # Not for pull requests (a fork's run gets no signing token).
+      # Not for pull requests (a fork's run gets no signing token), and only
+      # while the repository is public (GitHub keeps no attestations for a
+      # personal account's private repository).
       - name: Attest
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && !github.event.repository.private
         uses: actions/attest-build-provenance@v2
         with:
           subject-name: engstrom-${{ matrix.target }}.zip
