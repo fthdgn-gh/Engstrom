@@ -38,6 +38,12 @@ public:
     // Releases everything; the GPU must be idle (before the device goes).
     void releaseAll();
 
+    // `bytes` of staging memory submitted outside a frame (loading). Past
+    // 64 MiB since the GPU was last idle, waits for it, so SDL frees what it
+    // finished: a load of hundreds of textures and meshes keeps a bounded
+    // amount in flight (a console's title heap is small; docs/port/ps5.md).
+    void inFlight(size_t bytes);
+
 private:
     void upload(SDL_GPUBuffer* buffer, const void* data, size_t size);
     SDL_GPUTransferBuffer* createStaging(size_t size);
@@ -49,6 +55,8 @@ private:
     SDL_GPUTransferBuffer* staging_ = nullptr;  // the frame's staging, filled from the start
     size_t stagingUsed_ = 0;
     std::vector<SDL_GPUTransferBuffer*> oversized_;  // uploads too big for it, released after submit
+    size_t oversizedBytes_ = 0;
+    size_t inFlight_ = 0;  // staging bytes submitted since the GPU was last idle
 
     // Recycled buffers: their (usage, size class); the free ones by class;
     // those freed this frame, free from the next.

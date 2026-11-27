@@ -12,6 +12,7 @@ constexpr int kSmallestClass = 8;           // 256 bytes
 constexpr size_t kLargestPooled = 1 << 20;  // bigger buffers (the track's) are made and released as they come
 constexpr size_t kStagingSize = 8 << 20;    // a frame's uploads; more go through their own staging
 constexpr size_t kStagingAlign = 16;
+constexpr size_t kMaxInFlight = 64 << 20;  // staging bytes a load may have in flight
 
 int sizeClass(size_t size) {
     int c = kSmallestClass;
@@ -92,6 +93,7 @@ void GpuBuffers::upload(SDL_GPUBuffer* buffer, const void* data, size_t size) {
         SDL_memcpy(SDL_MapGPUTransferBuffer(device_, own, false), data, size);
         SDL_UnmapGPUTransferBuffer(device_, own);
         oversized_.push_back(own);
+        oversizedBytes_ += size;
         src = {own, 0};
     }
     SDL_GPUBufferRegion dst{buffer, 0, Uint32(size)};
@@ -105,6 +107,10 @@ void GpuBuffers::beginFrame() {
 }
 
 void GpuBuffers::submit() {
+    // Loading: this submission's staging (the staging buffer is cycled to
+    // fresh memory by the next upload) counts toward what is in flight.
+    const size_t staged = (stagingUsed_ > 0 ? kStagingSize : 0) + oversizedBytes_;
+    const bool loading = copy_ && !inFrame_;
     if (copy_) {
         SDL_EndGPUCopyPass(copy_);
         SDL_SubmitGPUCommandBuffer(uploadCmd_);
@@ -114,11 +120,20 @@ void GpuBuffers::submit() {
     stagingUsed_ = 0;
     for (SDL_GPUTransferBuffer* t : oversized_) SDL_ReleaseGPUTransferBuffer(device_, t);
     oversized_.clear();
+    oversizedBytes_ = 0;
+    if (loading) inFlight(staged);
     // Buffers freed in this frame may have been drawn from in it: free for
     // the next one, whose uploads come after this frame's draws.
     for (SDL_GPUBuffer* b : freedThisFrame_) free_[pooled_.at(b)].push_back(b);
     freedThisFrame_.clear();
     inFrame_ = false;
+}
+
+void GpuBuffers::inFlight(size_t bytes) {
+    inFlight_ += bytes;
+    if (inFlight_ < kMaxInFlight) return;
+    SDL_WaitForGPUIdle(device_);
+    inFlight_ = 0;
 }
 
 void GpuBuffers::releaseAll() {

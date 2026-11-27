@@ -202,6 +202,7 @@ public:
         SDL_EndGPUCopyPass(copy);
         SDL_SubmitGPUCommandBuffer(cmd);
         SDL_ReleaseGPUTransferBuffer(device_, staging);
+        buffers_->inFlight(total);  // a load's textures: a bounded amount in flight
 
         const TextureId id = nextId_++;
         textures_[id] = texture;
