@@ -7,6 +7,7 @@
 #include "core/game_files.h"
 #include "core/log.h"
 #include "core/text.h"
+#include "platform/platform.h"
 #include "video/decoder.h"
 
 #include <cstdlib>
@@ -157,7 +158,8 @@ void FrontEnd::opened(const std::string& name) {
         applyCaptions(name);
     }
     screens_[core::toLower(name)] = s;
-    core::logInfo("front end: " + name + " (" + std::to_string(clock_) + " s)");
+    const std::string memory = platform::memoryNote();
+    core::logInfo("front end: " + name + " (" + std::to_string(clock_) + " s)" + (memory.empty() ? "" : ", " + memory));
 }
 
 void FrontEnd::applyCaptions(const std::string& name) {

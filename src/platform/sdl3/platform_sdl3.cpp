@@ -444,6 +444,20 @@ std::string executableFolder() {
     return path ? std::string(path) : std::string();
 }
 
+#ifdef __PROSPERO__
+extern "C" int sceKernelAvailableFlexibleMemorySize(size_t* size);
+#endif
+
+std::string memoryNote() {
+#ifdef __PROSPERO__
+    size_t free = 0;
+    if (sceKernelAvailableFlexibleMemorySize(&free) != 0) return {};
+    return "flexible memory free " + std::to_string(free >> 20) + " MiB";
+#else
+    return {};
+#endif
+}
+
 std::vector<std::string> gameFolderHints() {
 #ifdef __PROSPERO__
     // The PS5: /data/engstrom itself (the user's folder; the game's files

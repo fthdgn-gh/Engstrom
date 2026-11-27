@@ -4,6 +4,7 @@
 #include "core/log.h"
 #include "core/text.h"
 #include "game/race/race_track.h"
+#include "platform/platform.h"
 
 namespace play {
 
@@ -29,6 +30,7 @@ game::WeatherPreset weatherPreset(const std::string& name, bool wet) {
         core::logWarning("no config/weather.toml: the game's Clear and Wet without their camera effects");
     }
     core::logInfo("weather: " + preset.name);
+    if (const std::string memory = platform::memoryNote(); !memory.empty()) core::logInfo("race setup: " + memory);
     return preset;
 }
 

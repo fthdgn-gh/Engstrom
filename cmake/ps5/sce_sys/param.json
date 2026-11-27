@@ -20,7 +20,7 @@
     ]
   },
   "kernel": {
-    "flexibleMemorySize": 1073741824
+    "flexibleMemorySize": 2147483648
   },
   "localizedParameters": {
     "defaultLanguage": "en-US",
