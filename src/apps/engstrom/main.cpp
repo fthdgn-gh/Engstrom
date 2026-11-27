@@ -203,6 +203,27 @@ int run(int argc, char** argv) {
     engstrom::FrontEnd frontEnd(*device, settings, std::move(flow), std::move(strings), args.first, options,
                                 saveOptions);
     frontEnd.setControlsScreen(&controlsScreen);
+    // OPTIONS' DISPLAY: the window changed at once; drawn at its new size.
+    int desktopWidth = 0, desktopHeight = 0;
+    platform::desktopSize(desktopWidth, desktopHeight);
+    frontEnd.setDisplay(
+        [&](const game::Options& o) {
+            const int width = o.windowWidth > 0 ? o.windowWidth : 1280;
+            const int height = o.windowHeight > 0 ? o.windowHeight : 720;
+            window->setDisplay(width, height, o.fullscreen);
+            args.width = width, args.height = height;
+            if (o.fullscreen) {
+                int w = 0, h = 0;
+                window->pixelSize(w, h);
+                if (w > 0 && h > 0) args.width = w, args.height = h;
+            }
+            settings.windowWidth = args.width;
+            settings.windowHeight = args.height;
+            settings.widescreen = o.widescreen;
+            core::logInfo("display: " + std::to_string(args.width) + " x " + std::to_string(args.height) +
+                          (o.fullscreen ? ", full screen" : ", a window"));
+        },
+        desktopWidth, desktopHeight);
     frontEnd.setLanguages(assets::installedLanguages(files));
     // The player's arcade progress, read from the original game's profile
     // (the one last chosen, or the only one), and the profile manager's.

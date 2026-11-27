@@ -29,6 +29,12 @@ namespace engstrom {
 
 class CustomScreens {
 public:
+    // The widescreen option changed (OPTIONS' DISPLAY): the car and map views' lenses.
+    void setWidescreen(bool on) {
+        widescreen_ = on;
+        if (turntable_) turntable_->setWidescreen(on);
+        if (map_) map_->setWidescreen(on);
+    }
     // `progress`, `races`: the arcade's (what it has unlocked).
     CustomScreens(gfx::Device& device, const std::string& installDir, const std::vector<std::string>& strings,
                   bool widescreen, const game::ArcadeProgress& progress, const assets::ArcadeRaces& races);

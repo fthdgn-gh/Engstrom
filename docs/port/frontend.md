@@ -225,6 +225,23 @@ apply when the page is left. What each of JuicedConfig's values means
 exactly (the audio flag bits, the shader levels, the steering option) is a
 decode to do before the page is built.
 
+### Display (built)
+
+The first part of it is the OPTIONS menu's **DISPLAY** row (after
+GRAPHICS; not in a race's OPTIONS), a page of the port's laid out from the
+GRAPHICS page's window (`opts_display`, `ui = "opts_graphics"` in
+config/frontend.toml: three of its rows moved up, the others away). Its
+rows: **RESOLUTION** (the window's size: config/display.toml's list, those
+that fit the desktop, and the desktop's own; in full screen it shows the
+desktop's size and does not change), **DISPLAY** (WINDOW or FULL SCREEN,
+the desktop's own resolution, borderless) and **WIDESCREEN** (the game's
+16:9 lenses). DONE takes them up at once and asks "Keep this display?":
+YES saves them (`[display]` in settings.toml); NO, or no answer in 15
+seconds (the message's `timeout`), puts the display back as it was. A
+first run takes them from the original game's registry
+([formats/startup.md](../formats/startup.md#settings)). The page's words
+are in config/display.toml for language packs.
+
 ## Movies
 
 The title screen, the main menu and the options pages sit on full-screen

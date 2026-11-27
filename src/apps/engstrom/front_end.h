@@ -98,6 +98,12 @@ public:
     void setSaveProgress(std::function<bool(const assets::ArcadeSave&)> save) { saveProgress_ = std::move(save); }
     // The player's arcade progress from the original game's profile.
     void loadArcadeSave(const assets::ArcadeSave& save);
+    // OPTIONS' DISPLAY: how the app changes the window (size, full screen,
+    // the widescreen lenses), and the desktop's size the page offers.
+    void setDisplay(std::function<void(const game::Options&)> apply, int desktopWidth, int desktopHeight) {
+        applyDisplay_ = std::move(apply);
+        optionsScreens_.setDesktop(desktopWidth, desktopHeight);
+    }
     // The languages the GAME page's LANGUAGE row offers.
     void setLanguages(std::vector<assets::Language> languages) { optionsScreens_.setLanguages(std::move(languages)); }
     // The soundtrack (the app's): the SOUNDTRACKS page ticks and auditions it.
@@ -125,6 +131,8 @@ private:
     // The Show Off tutorial videos (`vid_tutorial`).
     bool saveArcadeProgress();
     void applyCheat(const std::string& effect);
+    // The display options in `o` taken up now (the window, the lenses).
+    void applyDisplay(const game::Options& o);
     void openProfiles(play::FrontEndWindow& w);
     void stepProfiles(play::FrontEndWindow& w, frontend::UiCode code);
     // CREATE NEW DRIVER's screens, and its save.
@@ -164,6 +172,9 @@ private:
     std::string deleteName_;  // the profile DELETE asks about
     std::function<bool(const assets::ArcadeSave&)> saveProgress_;
     bool savePending_ = false;  // EXTRAS' SAVE: the write the SAVING... window does
+    std::function<void(const game::Options&)> applyDisplay_;
+    game::Options displayBefore_;  // as the DISPLAY page opened: what NO (or no answer) goes back to
+    float displayAsked_ = 0;       // seconds the keep question has been up
     std::function<std::string()> recordsPath_;
     std::vector<std::string> jetText_;              // jettext<letter>.txt by line (the save messages)
     std::optional<assets::ArcadeSave> arcadeSave_;  // the original game's profile's

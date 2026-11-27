@@ -27,7 +27,8 @@ public:
     OptionsScreens(game::Options& options, const std::vector<std::string>& strings, std::function<void()> changed);
 
     // OPTIONS (opts_menu, opts_ingame_menu): CONTROLLER reads CONTROLS, and
-    // is not there in a race; STEERING WHEEL and VOICE come in before DONE.
+    // is not there in a race; STEERING WHEEL and VOICE come in before DONE;
+    // DISPLAY (Engstrom's, config/display.toml) after GRAPHICS, not in a race.
     void openMenu(FrontEndWindow& w, bool inRace = false);
 
     // The languages the GAME page offers (the front end's; the race's GAME
@@ -35,6 +36,18 @@ public:
     // row is, which PC never shows; DONE keeps the choice in the options
     // (the front end then changes the language).
     void setLanguages(std::vector<assets::Language> languages) { languages_ = std::move(languages); }
+    // The desktop's size, for the DISPLAY page (its full screen, and the
+    // largest window it offers).
+    void setDesktop(int width, int height) { desktopWidth_ = width, desktopHeight_ = height; }
+    // config/display.toml's [text] `key` (the DISPLAY page's own words).
+    std::string displayText(const std::string& key) const;
+    // The DISPLAY page's DONE changed the display (the front end applies it
+    // and asks to keep it).
+    bool takeDisplayChanged() {
+        const bool c = displayChanged_;
+        displayChanged_ = false;
+        return c;
+    }
 
     // A page (by its kind in the flow file: OptionsAudio, OptionsGame,
     // OptionsGraphics, OptionsWheel, OptionsVoice) as it opens. The race's
@@ -68,6 +81,10 @@ private:
     size_t languageIndex() const;
     void showGraphics(FrontEndWindow& w);
     void showWheel(FrontEndWindow& w);
+    // DISPLAY: the GRAPHICS page's layout, three of its rows.
+    void openDisplay(FrontEndWindow& w);
+    void showDisplay(FrontEndWindow& w);
+    Result stepDisplay(FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
 
     game::Options& options_;
     const std::vector<std::string>& strings_;
@@ -79,6 +96,11 @@ private:
     float lastSfx_ = 0;                             // the SFX preview's last click
     std::vector<assets::Language> languages_;       // the GAME page's LANGUAGE row (none: no row)
     std::string language_;                          // its choice until DONE
+    int desktopWidth_ = 0, desktopHeight_ = 0;
+    std::vector<std::pair<int, int>> resolutions_;  // the DISPLAY page's
+    size_t resolution_ = 0;                         // its choice until DONE
+    bool fullscreen_ = false, widescreen_ = true;   // the same
+    bool displayChanged_ = false;
 };
 
 } // namespace play

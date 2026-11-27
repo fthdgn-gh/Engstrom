@@ -1,9 +1,13 @@
 #include "play/options_screens.h"
 
+#include "core/config_file.h"
+#include "core/game_files.h"
+#include "core/log.h"
 #include "core/text.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace play {
 
@@ -44,7 +48,8 @@ void OptionsScreens::openMenu(FrontEndWindow& w, bool inRace) {
     if (!menu || menu->find("wheel") >= 0) return;  // made once; the window is kept
     if (inRace) w.eraseMenuItem("MENU", "control");
     // CONTROLLER reads CONTROLS; STEERING WHEEL and VOICE come in before
-    // DONE, each with a bar behind it.
+    // DONE, each with a bar behind it; DISPLAY (Engstrom's) after GRAPHICS,
+    // not in a race.
     std::vector<std::string> captions = w.screen().menuCaptions("MENU");
     std::vector<frontend::MenuItem> items = menu->items();
     for (size_t i = 0; i < items.size() && i < captions.size(); ++i) {
@@ -57,6 +62,18 @@ void OptionsScreens::openMenu(FrontEndWindow& w, bool inRace) {
     items.insert(items.begin() + std::ptrdiff_t(at), {wheel, voice});
     captions.resize(std::max(captions.size(), at));
     captions.insert(captions.begin() + std::ptrdiff_t(at), {line(kSteeringWheel), line(kVoice)});
+    size_t display = items.size();  // the DISPLAY row's place; none
+    if (!inRace) {
+        for (size_t i = 0; i < items.size() && i < captions.size(); ++i) {
+            if (core::toLower(items[i].action) != "graph") continue;
+            display = i + 1;
+            frontend::MenuItem row;
+            row.action = "display";
+            items.insert(items.begin() + std::ptrdiff_t(display), row);
+            captions.insert(captions.begin() + std::ptrdiff_t(display), displayText("menu"));
+            break;
+        }
+    }
     w.screen().setMenuItems("MENU", captions);
     menu->setItems(items);
     if (frontend::Menu* bars = w.menus().find("BACKMENU"); bars && !bars->items().empty()) {
@@ -65,6 +82,11 @@ void OptionsScreens::openMenu(FrontEndWindow& w, bool inRace) {
         for (int k = 0; k < 2; ++k) {
             w.screen().duplicateMenuItem("BACKMENU", bar);
             barItems.insert(barItems.begin() + std::ptrdiff_t(bar), barItems[bar]);
+        }
+        if (display < items.size() && display <= barItems.size()) {
+            const size_t from = display - 1;
+            w.screen().duplicateMenuItem("BACKMENU", from);
+            barItems.insert(barItems.begin() + std::ptrdiff_t(from), barItems[from]);
         }
         bars->setItems(barItems);
     }
@@ -100,6 +122,8 @@ void OptionsScreens::openPage(const std::string& kind, FrontEndWindow& w) {
         focus_->focus("DON_BUT");
         steering_ = options_.steeringSensitivity;
         showGame(w);
+    } else if (k == "optionsdisplay") {
+        openDisplay(w);
     } else if (k == "optionsgraphics") {
         s.setText("RESET_BUT", line(kResetToDefaults));
         detail_ = options_.trackDetail;
@@ -129,6 +153,7 @@ OptionsScreens::Result OptionsScreens::stepPage(const std::string& kind, FrontEn
     if (k == "optionsaudio") return stepAudio(w, code, held, seconds, sounds);
     if (k == "optionsgame") return stepGame(w, code, held, seconds, sounds);
     if (k == "optionsgraphics") return stepGraphics(w, code, held, seconds, sounds);
+    if (k == "optionsdisplay") return stepDisplay(w, code, sounds);
     if (k == "optionswheel") return stepWheel(w, code, held, seconds, sounds);
     if (k == "optionsvoice") return stepVoice(w, code, sounds);
     return Result::None;
@@ -236,6 +261,131 @@ OptionsScreens::Result OptionsScreens::stepGame(FrontEndWindow& w, frontend::UiC
         sounds.play("CLICK");
         return Result::Back;
     }
+    return Result::None;
+}
+
+// --- DISPLAY (Engstrom's) -----------------------------------------------------------
+
+std::string OptionsScreens::displayText(const std::string& key) const {
+    // config/display.toml [text] (a mod's over the port's).
+    std::string out;
+    for (const core::GameFiles::ConfigText& file : core::GameFiles::readConfigLayers("display.toml")) {
+        try {
+            const toml::table t = core::parseConfig(file.text, file.source);
+            if (const toml::node* n = t["text"][key].node()) out = core::configText(*n);
+        } catch (const std::exception& e) {
+            core::logWarning(e.what());
+        }
+    }
+    return out.empty() ? key : out;
+}
+
+void OptionsScreens::openDisplay(FrontEndWindow& w) {
+    scene::UiScreen& s = w.screen();
+    // The GRAPHICS layout once laid out again: SHADOWS, REFLECTIONS and
+    // MOTION BLUR's rows become RESOLUTION, DISPLAY and WIDESCREEN at the
+    // top, DONE under them; the other rows off the screen.
+    if (const assets::UiElement* top = s.window().find("BRIGHT_BUT"); top && top->y < 1.0f) {
+        s.moveElements(0.19f, 0.34f, 2.0f);     // BRIGHTNESS, TRACK DETAIL
+        s.moveElements(0.58f, 0.78f, 2.0f);     // LIGHT FLARES, DEPTH OF FIELD, RESET TO DEFAULTS
+        s.moveElements(0.34f, 0.58f, -0.154f);  // the three rows up
+        s.moveElements(0.78f, 0.85f, -0.36f);   // DONE under them
+    }
+    for (const char* id : {"BRIGHT_BUT", "DETAIL_BUT", "GLOW_BUT", "DOF_BUT", "RESET_BUT"}) focus_->setHidden(id, true);
+    using C = frontend::UiCode;
+    focus_->setNeighbour("SHADOWS_BUT", C::Up, "DONE_BUT");
+    focus_->setNeighbour("MOBLUR_BUT", C::Down, "DONE_BUT");
+    focus_->setNeighbour("DONE_BUT", C::Up, "MOBLUR_BUT");
+    focus_->setNeighbour("DONE_BUT", C::Down, "SHADOWS_BUT");
+    focus_->focus("DONE_BUT");
+    s.setText("TITLE", displayText("title"));
+    s.setText("SHADOWS_BUT", displayText("resolution"));
+    s.setText("REFLECTION_BUT", displayText("mode"));
+    s.setText("MOBLUR_BUT", displayText("widescreen"));
+    // The sizes that fit the desktop, and the desktop's own.
+    resolutions_.clear();
+    for (const core::GameFiles::ConfigText& file : core::GameFiles::readConfigLayers("display.toml")) {
+        try {
+            const toml::table t = core::parseConfig(file.text, file.source);
+            if (const toml::node* list = t.get("resolutions")) {
+                resolutions_.clear();
+                for (const std::string& r : core::configList(*list)) {
+                    int width = 0, height = 0;
+                    if (std::sscanf(r.c_str(), "%dx%d", &width, &height) != 2 || width <= 0 || height <= 0) continue;
+                    if (desktopWidth_ > 0 && (width > desktopWidth_ || height > desktopHeight_)) continue;
+                    resolutions_.emplace_back(width, height);
+                }
+            }
+        } catch (const std::exception& e) {
+            core::logWarning(e.what());
+        }
+    }
+    const auto add = [&](int width, int height) {
+        if (width <= 0 || height <= 0) return;
+        if (std::find(resolutions_.begin(), resolutions_.end(), std::make_pair(width, height)) == resolutions_.end())
+            resolutions_.emplace_back(width, height);
+    };
+    add(desktopWidth_, desktopHeight_);
+    const int width = options_.windowWidth > 0 ? options_.windowWidth : 1280;
+    const int height = options_.windowHeight > 0 ? options_.windowHeight : 720;
+    add(width, height);
+    std::sort(resolutions_.begin(), resolutions_.end());
+    resolution_ = size_t(std::find(resolutions_.begin(), resolutions_.end(), std::make_pair(width, height)) -
+                         resolutions_.begin());
+    fullscreen_ = options_.fullscreen;
+    widescreen_ = options_.widescreen;
+    showDisplay(w);
+}
+
+void OptionsScreens::showDisplay(FrontEndWindow& w) {
+    scene::UiScreen& s = w.screen();
+    // Full screen is the desktop's size.
+    std::pair<int, int> size = resolution_ < resolutions_.size() ? resolutions_[resolution_] : std::make_pair(0, 0);
+    if (fullscreen_ && desktopWidth_ > 0) size = {desktopWidth_, desktopHeight_};
+    char text[32];
+    std::snprintf(text, sizeof text, "%d X %d", size.first, size.second);
+    s.setText("SHADOWS", text);
+    s.setText("REFLECTION", displayText(fullscreen_ ? "fullscreen" : "window"));
+    s.setText("MOBLUR", yesNo(widescreen_));
+    showFocus(w);
+}
+
+OptionsScreens::Result OptionsScreens::stepDisplay(FrontEndWindow& w, frontend::UiCode code,
+                                                   frontend::UiSounds& sounds) {
+    using C = frontend::UiCode;
+    if (code == C::Left || code == C::Right) {
+        const bool right = code == C::Right;
+        if (focus_->focused("SHADOWS_BUT")) {
+            // A window's size; full screen keeps the desktop's.
+            if (fullscreen_ || resolutions_.empty()) {
+                sounds.play("NO");
+            } else {
+                resolution_ = (resolution_ + (right ? 1 : resolutions_.size() - 1)) % resolutions_.size();
+                sounds.play("CLICK");
+            }
+        } else if (focus_->focused("REFLECTION_BUT")) {
+            fullscreen_ = !fullscreen_;
+            sounds.play("CLICK");
+        } else if (focus_->focused("MOBLUR_BUT")) {
+            widescreen_ = !widescreen_;
+            sounds.play("CLICK");
+        }
+    }
+    showDisplay(w);
+    if (code == C::Select && focus_->focused("DONE_BUT")) {
+        sounds.play("CLICK");
+        const game::Options before = options_;
+        if (resolution_ < resolutions_.size()) {
+            options_.windowWidth = resolutions_[resolution_].first;
+            options_.windowHeight = resolutions_[resolution_].second;
+        }
+        options_.fullscreen = fullscreen_;
+        options_.widescreen = widescreen_;
+        displayChanged_ = before.windowWidth != options_.windowWidth || before.windowHeight != options_.windowHeight ||
+                          before.fullscreen != options_.fullscreen || before.widescreen != options_.widescreen;
+        return Result::Done;
+    }
+    if (code == C::Back) return Result::Back;
     return Result::None;
 }
 

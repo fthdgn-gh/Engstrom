@@ -295,6 +295,11 @@ public:
     void pixelSize(int& width, int& height) const override {
         if (!SDL_GetWindowSizeInPixels(window_, &width, &height)) width = height = 0;
     }
+    void setDisplay(int width, int height, bool fullscreen) override {
+        SDL_SetWindowFullscreen(window_, fullscreen);
+        if (!fullscreen) SDL_SetWindowSize(window_, width, height);
+        SDL_SyncWindow(window_);
+    }
 
     void rumble(size_t index, float low, float high, uint32_t milliseconds) override {
         if (index >= padOrder_.size()) return;
@@ -383,6 +388,14 @@ private:
 };
 
 } // namespace
+
+bool desktopSize(int& width, int& height) {
+    const SDL_DisplayMode* mode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
+    if (!mode) return false;
+    width = mode->w;
+    height = mode->h;
+    return true;
+}
 
 std::string settingsFolder() {
     char* path = SDL_GetPrefPath("Engstrom", "Engstrom");

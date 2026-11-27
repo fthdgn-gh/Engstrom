@@ -24,6 +24,7 @@ namespace play {
 
 class TurntableView {
 public:
+    void setWidescreen(bool on) { widescreen_ = on; }  // the lens, from the next frame
     // `widescreen`: the game's option (the view's lens, scene::viewLens).
     TurntableView(gfx::Device& device, const std::string& installDir, bool widescreen);
     ~TurntableView();

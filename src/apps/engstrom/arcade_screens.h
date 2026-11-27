@@ -23,6 +23,12 @@ namespace engstrom {
 
 class ArcadeScreens {
 public:
+    // The widescreen option changed (OPTIONS' DISPLAY): the car and map views' lenses.
+    void setWidescreen(bool on) {
+        widescreen_ = on;
+        if (turntable_) turntable_->setWidescreen(on);
+        if (map_) map_->setWidescreen(on);
+    }
     // `widescreen`: the game's option (the 3D views' lens).
     ArcadeScreens(gfx::Device& device, const std::string& installDir, const std::vector<std::string>& strings,
                   bool widescreen);

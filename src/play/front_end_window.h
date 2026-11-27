@@ -20,7 +20,10 @@ namespace play {
 
 class FrontEndWindow {
 public:
-    FrontEndWindow(gfx::Device& device, const ScreenSettings& settings, const std::string& name);
+    // `layout`: the ui.dat window it is drawn from, when not its own name (a
+    // page of the port's laid out from one of the game's).
+    FrontEndWindow(gfx::Device& device, const ScreenSettings& settings, const std::string& name,
+                   const std::string& layout = {});
 
     const std::string& name() const { return name_; }
     scene::UiScreen& screen() { return *screen_; }

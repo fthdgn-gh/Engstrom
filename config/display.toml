@@ -1,0 +1,20 @@
+# The OPTIONS menu's DISPLAY page (Engstrom's own; docs/port/frontend.md,
+# "Display"): the window's size, a window or the full screen, and the
+# game's widescreen option. DONE takes them up at once and asks whether to
+# keep them (config/frontend.toml, display_keep).
+
+# The sizes RESOLUTION offers (width x height), those that fit the desktop,
+# and the desktop's own. Full screen is always the desktop's size.
+resolutions = ["1280x720", "1366x768", "1600x900", "1920x1080", "2560x1440", "3840x2160"]
+
+# The page's own words (the game has none for them); a language pack can
+# replace them.
+[text]
+menu       = "DISPLAY"
+title      = "DISPLAY OPTIONS"
+resolution = "RESOLUTION"
+mode       = "DISPLAY"
+widescreen = "WIDESCREEN"
+window     = "WINDOW"
+fullscreen = "FULL SCREEN"
+keep       = "Keep this display? It goes back in 15 seconds."

@@ -248,6 +248,12 @@ void UiScreen::setUVs(const std::string& id, float u0, float u1, float v0, float
     s.uvs[3] = v1;
 }
 
+void UiScreen::moveElements(float fromY, float toY, float dy) {
+    for (assets::UiElement& e : window_.elements) {
+        if (e.y >= fromY && e.y < toY) e.y += dy;
+    }
+}
+
 void UiScreen::setRect(const std::string& id, float x, float y, float width, float height) {
     State& s = state(id);
     s.hasRect = true;

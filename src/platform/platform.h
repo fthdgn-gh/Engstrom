@@ -150,6 +150,9 @@ public:
 
     // Its drawable size in pixels (a full-screen window's is the screen's).
     virtual void pixelSize(int& width, int& height) const = 0;
+    // A window of `width` x `height`, or the full screen at the desktop's
+    // own mode.
+    virtual void setDisplay(int width, int height, bool fullscreen) = 0;
 
     // Backend-specific handle for the graphics backend (SDL_Window* for sdl3).
     virtual void* nativeHandle() const = 0;
@@ -159,6 +162,9 @@ public:
 // the whole screen at the desktop's own mode. Throws std::runtime_error on
 // failure.
 std::unique_ptr<Window> createWindow(const std::string& title, int width, int height, bool fullscreen = false);
+
+// The main display's desktop size in pixels; false when not known.
+bool desktopSize(int& width, int& height);
 
 // The user's settings folder (as Window::settingsFolder), usable before a
 // window exists.

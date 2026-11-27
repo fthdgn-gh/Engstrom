@@ -60,7 +60,11 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
 
 play::FrontEndWindow& FrontEnd::window(const std::string& name) {
     auto& w = windows_[core::toLower(name)];
-    if (!w) w = std::make_unique<play::FrontEndWindow>(device_, settings_, name);
+    if (!w) {
+        // `ui`: the game's window it is drawn from, when not its own.
+        const frontend::Flow::Entry* e = flow_.window(name);
+        w = std::make_unique<play::FrontEndWindow>(device_, settings_, name, e ? e->get("ui") : std::string());
+    }
     return *w;
 }
 
@@ -144,6 +148,7 @@ void FrontEnd::opened(const std::string& name) {
         } else if (kind == "optionscontrols") {
             if (controls_) controls_->open(w);
         } else if (kind.rfind("options", 0) == 0 && kind != "optionsmenu") {
+            if (kind == "optionsdisplay") displayBefore_ = options_;
             optionsScreens_.openPage(kind, w);
         }
         if (!e->get("open").empty()) navigator_.request(frontend::Navigator::Move::Open, e->get("open"));
@@ -192,6 +197,11 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
         if (!out.empty()) out += "\n";
         out += jetText_[size_t(line)];
     }
+    // `display_line`: config/display.toml's text of that key.
+    if (const std::string key = message.get("display_line"); !key.empty()) {
+        if (!out.empty()) out += "\n";
+        out += optionsScreens_.displayText(key);
+    }
     // `profile_name`: the profile DELETE asks about, and "?", after the line.
     if (message.get("profile_name") == "yes") {
         if (!out.empty() && out.back() != ' ') out += ' ';
@@ -215,8 +225,21 @@ void FrontEnd::showMessage(const std::string& name) {
          true, name});
 }
 
+void FrontEnd::applyDisplay(const game::Options& o) {
+    settings_.widescreen = o.widescreen;
+    arcade_.setWidescreen(o.widescreen);
+    custom_.setWidescreen(o.widescreen);
+    if (applyDisplay_) applyDisplay_(o);
+}
+
 void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
-    const play::MsgBox::Answer answer = messageBox_->step(code, seconds, sounds_);
+    play::MsgBox::Answer answer = messageBox_->step(code, seconds, sounds_);
+    // Keep the display? No answer in `timeout` seconds is a NO.
+    if (messageName_ == "display_keep" && answer == play::MsgBox::Answer::None) {
+        displayAsked_ += seconds;
+        const frontend::Flow::Entry* m = flow_.message(messageName_);
+        if (displayAsked_ >= (m ? m->number("timeout", 15.0f) : 15.0f)) answer = play::MsgBox::Answer::No;
+    }
     if (answer == play::MsgBox::Answer::None) return;
     const std::string name = messageName_;
     navigator_.closeMessage();
@@ -231,6 +254,18 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
         } else if (tutorialReturn_ != navigator_.top() && !tutorialReturn_.empty()) {
             navigator_.request(frontend::Navigator::Move::SwitchTo, tutorialReturn_);
         }
+        return;
+    }
+    // DISPLAY: YES keeps (and saves) the new display; NO the one before.
+    if (name == "display_keep") {
+        if (answer != play::MsgBox::Answer::Yes) {
+            options_.windowWidth = displayBefore_.windowWidth;
+            options_.windowHeight = displayBefore_.windowHeight;
+            options_.fullscreen = displayBefore_.fullscreen;
+            options_.widescreen = displayBefore_.widescreen;
+            applyDisplay(options_);
+        }
+        if (saveOptions_) saveOptions_();
         return;
     }
     // CREATE NEW DRIVER: overwrite the driver of the name? NO: the name again.
@@ -709,6 +744,16 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         if (r == play::OptionsScreens::Result::None) return;
         if (r == play::OptionsScreens::Result::Songs) {
             if (auto route = flow_.route(name, "songs")) follow(*route);
+            return;
+        }
+        // DISPLAY: the new display at once, and the question whether to keep
+        // it (saved only on YES).
+        if (kind == "optionsdisplay" && r == play::OptionsScreens::Result::Done &&
+            optionsScreens_.takeDisplayChanged()) {
+            applyDisplay(options_);
+            if (auto route = flow_.route(name, "done")) follow(*route);
+            displayAsked_ = 0;
+            showMessage("display_keep");
             return;
         }
         if (saveOptions_) saveOptions_();

@@ -102,6 +102,9 @@ public:
     // Where it is (x, y, width, height as fractions of the screen) instead
     // of the file's rectangle.
     void setRect(const std::string& id, float x, float y, float width, float height);
+    // Every element whose top is in [fromY, toY) moved down by `dy` (screen
+    // fractions; a page laid out again from another's rows, ids repeating).
+    void moveElements(float fromY, float toY, float dy);
     // A box's texture coordinates instead of the file's UVs (u0 > u1 mirrors).
     void setUVs(const std::string& id, float u0, float u1, float v0, float v1);
     // Switches the element's font to one advance for every character but

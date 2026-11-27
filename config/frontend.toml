@@ -185,6 +185,7 @@ on.audio   = "replace opts_audio"
 on.game    = "replace opts_game_pc"
 on.control = "replace opts_ctl_pc"
 on.graph   = "replace opts_graphics"
+on.display = "replace opts_display"
 on.wheel   = "replace opts_wheel_dx9"
 on.voice   = "replace opts_voice"
 on.done    = "goto menu"
@@ -218,6 +219,20 @@ on.language = "reopen opts_bg"  # its LANGUAGE row changed (Engstrom's): OPTIONS
 kind    = "OptionsGraphics"
 on.done = "replace opts_menu"
 on.back = "replace opts_menu"
+
+# DISPLAY (Engstrom's page, config/display.toml), laid out from the GRAPHICS
+# page's window: DONE takes the new display up at once and asks whether to
+# keep it; NO, or no answer in `timeout` seconds, goes back.
+[window.opts_display]
+kind    = "OptionsDisplay"
+ui      = "opts_graphics"
+on.done = "replace opts_menu"
+on.back = "replace opts_menu"
+
+[message.display_keep]
+choices      = "yesno"
+display_line = "keep"
+timeout      = 15.0
 
 [window.opts_wheel_dx9]
 kind    = "OptionsWheel"
