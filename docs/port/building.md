@@ -48,9 +48,13 @@ Options (see [architecture.md](architecture.md)):
 
 ### Movies (FFmpeg)
 
-The game's movies and the movie formats mods may use (Bink 1; WebM with
-VP8 or VP9; Ogg Theora; Vorbis and Opus sound) play through a small static
-FFmpeg 7.1.1 with only those decoders. Build it once before configuring;
+The game's movies and music (Bink 1, WMA) and the formats mods may use
+play through a small static FFmpeg 7.1.1 with only those decoders: video in
+WebM, Matroska, MP4 or QuickTime (VP8, VP9, H.264, H.265, MPEG-4) or Ogg
+(Theora); sound files in MP3, FLAC, WAV, Ogg (Vorbis, Opus), MP4 (AAC,
+ALAC) or raw AAC. AV1 is not in (it would need the dav1d library). H.264,
+H.265 and AAC are patent-encumbered in some countries; whoever distributes
+builds should know that (the decoders themselves are LGPL). Build it once before configuring;
 without it the port builds and runs with the movies left out (their screens
 last as long as the movie would).
 

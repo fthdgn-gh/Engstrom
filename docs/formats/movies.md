@@ -31,7 +31,10 @@ Reader: `assets::readMovieInfo`. The frames are decoded by `video::Decoder`
 (FFmpeg's Bink decoders, [../port/building.md](../port/building.md#movies-ffmpeg))
 and shown by `play::MoviePlayer`, one movie at a time as in the game. A mod
 can put a movie of the same name in another format in its `movies` folder:
-`.webm` (VP8, VP9), `.ogv` (Theora) and `.mkv` are tried before `.bik`.
+`.webm`, `.ogv`, `.mkv`, `.mp4`, `.m4v` and `.mov` are tried, in that
+order, before `.bik` (video VP8, VP9, Theora, H.264, H.265, MPEG-4; sound
+Vorbis, Opus, AAC, MP3, FLAC, ALAC, PCM;
+[../port/building.md](../port/building.md#movies-ffmpeg)).
 **Sound**: the boot movies carry a stereo Bink audio track (`THQ` and
 `juicegames` 48 kHz, `JuicedCGI_PC` 44.1 kHz, the intro's music); the
 menus' backgrounds (`hub_01` and the other `*_01`) have none; the Show Off

@@ -23,7 +23,7 @@ bool MoviePlayer::play(const std::string& name, bool looped) {
     }
     stop();
     core::GameFiles files(installDir_);
-    for (const char* ext : {".webm", ".ogv", ".mkv", ".bik"}) {
+    for (const char* ext : {".webm", ".ogv", ".mkv", ".mp4", ".m4v", ".mov", ".bik"}) {
         const auto path = files.findLayered("movies/" + name + ext);
         if (!path) continue;
         decoder_ = video::open(*path);

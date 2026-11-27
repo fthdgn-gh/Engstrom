@@ -4,9 +4,14 @@
 # needs, no programs, no network, nothing found on the system by chance.
 #
 #   Bink 1 (the game's movies) .bik
-#   WebM / Matroska: VP8, VP9 video; Opus, Vorbis audio (for mods)
-#   Ogg: Theora video; Vorbis, Opus audio (for mods)
 #   ASF: WMA 2 audio (the game's music and speech banks, <bank>.dsb)
+# and for mods:
+#   WebM / Matroska (.webm .mkv): VP8, VP9, H.264, H.265, MPEG-4 video
+#   MP4 / QuickTime (.mp4 .m4v .mov .m4a): H.264, H.265, MPEG-4 video; AAC, ALAC, MP3 audio
+#   Ogg (.ogg .ogv .opus): Theora video; Vorbis, Opus, FLAC audio
+#   MP3, FLAC, WAV (PCM), raw AAC (.aac) audio files
+# (AV1 is not in: FFmpeg's own AV1 decoder needs hardware; it would take
+# the dav1d library.)
 #
 # Usage (a POSIX shell with make and nasm: MSYS2 on Windows):
 #   tools/build_ffmpeg.sh [install-dir]          default: build/ffmpeg
@@ -44,9 +49,12 @@ cd "$BUILD"
     --disable-everything \
     --disable-avdevice --disable-avfilter \
     --enable-avcodec --enable-avformat --enable-avutil --enable-swscale --enable-swresample \
-    --enable-decoder=bink,binkaudio_rdft,binkaudio_dct,vp8,vp9,theora,vorbis,opus,wmav2 \
-    --enable-demuxer=bink,matroska,ogg,asf \
-    --enable-parser=vp8,vp9,vorbis,opus \
+    --enable-decoder=bink,binkaudio_rdft,binkaudio_dct,wmav2 \
+    --enable-decoder=vp8,vp9,theora,h264,hevc,mpeg4 \
+    --enable-decoder=vorbis,opus,aac,mp3,mp3float,flac,alac \
+    --enable-decoder=pcm_s16le,pcm_s16be,pcm_s24le,pcm_s32le,pcm_f32le,pcm_u8 \
+    --enable-demuxer=bink,asf,matroska,ogg,mov,mp3,flac,wav,aac \
+    --enable-parser=vp8,vp9,vorbis,opus,h264,hevc,mpeg4video,aac,mpegaudio,flac \
     --enable-protocol=file \
     --cc="${CC:-cc}" --ar="${AR:-ar}" --nm="${NM:-nm}" --ranlib="${RANLIB:-ranlib}" \
     $FFMPEG_CONFIGURE_EXTRA

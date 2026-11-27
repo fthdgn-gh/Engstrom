@@ -4,7 +4,8 @@
 // "The boot"; docs/formats/movies.md): a window's Movie element names it, it
 // plays (looped or once) into a texture the window draws in the element's
 // rectangle. A mod can replace a movie with a file of the same name in
-// another format (movies/<name>.webm, .ogv, .mkv, before the game's .bik).
+// another format (movies/<name>.webm, .ogv, .mkv, .mp4, .m4v, .mov, before
+// the game's .bik).
 
 #include "gfx/device.h"
 #include "video/decoder.h"
