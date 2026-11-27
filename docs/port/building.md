@@ -15,6 +15,22 @@ you need.
 On Windows, run the commands from a "Developer PowerShell for VS 2022" (or
 after `Launch-VsDevShell.ps1`), so the compiler is on `PATH`.
 
+On Linux, SDL3 (built by CMake) also needs the system's window, sound and
+input headers to have a window, sound and pads, and the movies' FFmpeg
+needs `nasm`. On Ubuntu (tested on 26.04 under WSL2, GCC 15; the game
+window runs there through WSLg on Vulkan):
+
+```sh
+sudo apt install build-essential cmake ninja-build pkg-config nasm python3 zlib1g-dev \
+  libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxkbcommon-dev \
+  libwayland-dev wayland-protocols libegl-dev libdrm-dev libgbm-dev \
+  libasound2-dev libpulse-dev libudev-dev libdbus-1-dev mesa-vulkan-drivers
+```
+
+Build in the Linux file system (a clone in your home folder), not on a
+Windows drive under `/mnt`: it is many times faster. The game's own folder
+can stay on the Windows drive (`--game /mnt/c/Games/Juiced`).
+
 ## Build
 
 ```sh
