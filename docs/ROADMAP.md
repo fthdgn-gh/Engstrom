@@ -98,7 +98,7 @@ the feature they belong to.
 | Feature | Decoded | Ported | Notes |
 |---|---|---|---|
 | Arcade | partial | partial | All 75 races parse and run; the game app's series and race lists, loading screen, races and progress for the session ([formats/game-modes.md](formats/game-modes.md#series-and-progress)); the turntable car, the route map, saving open |
-| Career ("CMS"): crews, calendar, phone, grid walk, bets, crew members | partial | — | Data files listed in [formats/game-modes.md](formats/game-modes.md) |
+| Career ("CMS"): crews, calendar, phone, grid walk, bets, crew members, spectator races | partial | — | Data files listed in [formats/game-modes.md](formats/game-modes.md). Spectator races: the player watches (and bets on) a race their crew mate drives, or one they and their crew are not in: a race with no player car, the camera on a chosen car |
 | Quick race | — | — | |
 | Cruise | — | — | |
 | Split screen (hidden on PC) | partial | — | [formats/startup.md](formats/startup.md#hidden-split-screen-mode) |
