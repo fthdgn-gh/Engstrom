@@ -2,7 +2,7 @@
 # of FFmpeg made by tools/build_ffmpeg.sh is found, else a stand-in that
 # opens nothing.
 
-set(ENGSTROM_FFMPEG_DIR "${PROJECT_BINARY_DIR}/ffmpeg" CACHE PATH
+set(ENGSTROM_FFMPEG_DIR "${PROJECT_SOURCE_DIR}/build/deps/ffmpeg-${ENGSTROM_TARGET}" CACHE PATH
     "FFmpeg built by tools/build_ffmpeg.sh (include/ and lib/); empty: no movies")
 
 set(_ffmpeg_libs avformat avcodec swscale swresample avutil)

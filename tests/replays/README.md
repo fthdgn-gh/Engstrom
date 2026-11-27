@@ -29,8 +29,8 @@ On autopilot, without graphics (the race as the viewer sets it up after
 its track intro, 4 s to the go):
 
 ```sh
-build/src/apps/replaycheck/replaycheck <juiced-folder> --autopilot 75 tests/replays/race75.jrp
-build/src/apps/replaycheck/replaycheck <juiced-folder> tests/replays/race75.jrp --update
+build/<preset>/src/apps/replaycheck/replaycheck <juiced-folder> --autopilot 75 tests/replays/race75.jrp
+build/<preset>/src/apps/replaycheck/replaycheck <juiced-folder> tests/replays/race75.jrp --update
 ```
 
 Or drive it yourself in the viewer with `--record-input` (add `--autopilot`
@@ -41,8 +41,8 @@ times, so a short recording still compares timing. The recording starts
 when the chase camera takes over, with 4 s to the go.
 
 ```sh
-build/src/apps/viewer/viewer race 75 --record-input tests/replays/race75.jrp
-build/src/apps/replaycheck/replaycheck <juiced-folder> tests/replays/race75.jrp --update
+build/<preset>/src/apps/viewer/viewer race 75 --record-input tests/replays/race75.jrp
+build/<preset>/src/apps/replaycheck/replaycheck <juiced-folder> tests/replays/race75.jrp --update
 ```
 
 ## Checking
@@ -50,16 +50,16 @@ build/src/apps/replaycheck/replaycheck <juiced-folder> tests/replays/race75.jrp 
 ```sh
 # Every replay against its baseline: positions every 5 s, finish times and
 # order, contact counts. Exit code 1 when anything changed.
-build/src/apps/replaycheck/replaycheck <juiced-folder> tests/replays
+build/<preset>/src/apps/replaycheck/replaycheck <juiced-folder> tests/replays
 
 # After a change you mean (the diff of the .baseline.txt files shows what it did):
-build/src/apps/replaycheck/replaycheck <juiced-folder> tests/replays --update
+build/<preset>/src/apps/replaycheck/replaycheck <juiced-folder> tests/replays --update
 
 # Watch a run again, or film it (the viewer quits when the replay ends):
-build/src/apps/viewer/viewer replay tests/replays/race75.jrp
-build/src/apps/viewer/viewer replay tests/replays/race75.jrp --record out/race75 --record-fps 30
+build/<preset>/src/apps/viewer/viewer replay tests/replays/race75.jrp
+build/<preset>/src/apps/viewer/viewer replay tests/replays/race75.jrp --record out/race75 --record-fps 30
 # Only seconds 115 to 123 (simulated without drawing up to 115):
-build/src/apps/viewer/viewer replay tests/replays/race45.jrp --from 115 --duration 8
+build/<preset>/src/apps/viewer/viewer replay tests/replays/race45.jrp --from 115 --duration 8
 ```
 
 A baseline matches exactly on the build and machine that wrote it. Another

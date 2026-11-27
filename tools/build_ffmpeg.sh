@@ -14,10 +14,11 @@
 # the dav1d library.)
 #
 # Usage (a POSIX shell with make and nasm: MSYS2 on Windows):
-#   tools/build_ffmpeg.sh [install-dir]          default: build/ffmpeg
+#   tools/build_ffmpeg.sh [install-dir]   default: build/deps/ffmpeg-<target>
 # Toolchain: CC, AR, NM, RANLIB from the environment; FFMPEG_CONFIGURE_EXTRA
 # for cross builds (e.g. --target-os=mingw32 --arch=x86_64 --enable-cross-compile).
-# CMake finds the result with -DENGSTROM_FFMPEG_DIR=<install-dir>.
+# CMake finds the default install dir by itself (the target's, as above);
+# another with -DENGSTROM_FFMPEG_DIR=<install-dir>.
 #
 # FFmpeg is LGPL 2.1 or later; built this way (no GPL parts enabled) it can
 # be linked by the port (GPL 3 or later).
@@ -26,9 +27,27 @@ set -e
 VERSION=7.1.1
 SHA256=733984395e0dbbe5c046abda2dc49a5544e7e0e1e2366bba849222ae9e3a03b1
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-PREFIX=${1:-$ROOT/build/ffmpeg}
-WORK=$ROOT/build/_deps/ffmpeg
+
+# The target, as the build folders name it (<platform>-<arch>), from the
+# compiler: windows-x64, windows-arm64, linux-x64, linux-arm64, macos-arm64...
+machine=$("${CC:-cc}" -dumpmachine)
+case "$machine" in
+    x86_64-* | amd64-*) arch=x64 ;;
+    aarch64-* | arm64-*) arch=arm64 ;;
+    *) arch=${machine%%-*} ;;
+esac
+case "$machine" in
+    *mingw* | *windows*) platform=windows ;;
+    *apple* | *darwin*) platform=macos ;;
+    *linux*) platform=linux ;;
+    *) platform=unknown ;;
+esac
+TARGET=$platform-$arch
+
+PREFIX=${1:-$ROOT/build/deps/ffmpeg-$TARGET}
+WORK=$ROOT/build/deps/ffmpeg-src
 SRC=$WORK/ffmpeg-$VERSION
+echo "FFmpeg $VERSION for $TARGET into $PREFIX"
 
 mkdir -p "$WORK"
 if [ ! -d "$SRC" ]; then
@@ -37,7 +56,7 @@ if [ ! -d "$SRC" ]; then
     tar -C "$WORK" -xJf "$WORK/ffmpeg-$VERSION.tar.xz"
 fi
 
-BUILD=$WORK/build
+BUILD=$ROOT/build/deps/ffmpeg-build-$TARGET
 rm -rf "$BUILD"
 mkdir -p "$BUILD"
 cd "$BUILD"

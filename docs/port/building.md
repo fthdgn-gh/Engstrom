@@ -1,19 +1,22 @@
 # Building
 
-The port builds with CMake and Ninja. zlib, SDL3 and toml++ are downloaded and built
-by CMake when they are not installed, so a compiler, CMake and Ninja are all
-you need.
+The port builds with CMake and Ninja, one CMake preset per target
+(below). zlib, SDL3 and toml++ are downloaded and built by CMake when the
+system does not have them; FFmpeg (the movies and music) is built once per
+target by `tools/build_ffmpeg.sh`. Everything built or downloaded goes into
+`build/`, which git ignores: it is made on each machine, and can be
+deleted to start again.
 
 ## Requirements
 
 | | Windows | Linux | macOS |
 |---|---|---|---|
-| Compiler | Visual Studio 2022 Build Tools (Desktop C++) | GCC 9+ or Clang 10+ | Xcode command-line tools |
-| CMake | 3.24+ | 3.24+ | 3.24+ |
-| Ninja | yes | yes | yes |
+| Compiler | [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) (clang; x64 and ARM64 targets) | GCC 9+ or Clang 10+ | Xcode command-line tools |
+| CMake, Ninja | 3.24+ (e.g. from the Visual Studio 2022 Build Tools) | 3.24+ | 3.24+ |
+| FFmpeg's build | [MSYS2](https://www.msys2.org) with `make`, `nasm`, `diffutils` | `make`, `nasm` | `make`, `nasm` |
 
-On Windows, run the commands from a "Developer PowerShell for VS 2022" (or
-after `Launch-VsDevShell.ps1`), so the compiler is on `PATH`.
+On Windows, llvm-mingw's `bin` folder goes on `PATH`, with CMake and Ninja
+(a "Developer PowerShell for VS 2022" has them).
 
 On Linux, SDL3 (built by CMake) also needs the system's window, sound and
 input headers to have a window, sound and pads, and the movies' FFmpeg
@@ -31,12 +34,46 @@ Build in the Linux file system (a clone in your home folder), not on a
 Windows drive under `/mnt`: it is many times faster. The game's own folder
 can stay on the Windows drive (`--game /mnt/c/Games/Juiced`).
 
+## From a fresh clone
+
+In this order (`build/` does not exist yet):
+
+1. Install the requirements above (on Linux the packages listed).
+2. Build FFmpeg for your target, once: `tools/build_ffmpeg.sh` (on Windows
+   in MSYS2, as in [Movies](#movies-ffmpeg)). It lands in
+   `build/deps/ffmpeg-<target>`. Without it the port still builds and runs,
+   only without movies; built later, it is picked up by configuring again.
+3. Configure and build a preset, e.g. `cmake --preset linux-x64` and
+   `cmake --build --preset linux-x64` (the first time downloads SDL3, zlib
+   and toml++ into the preset's folder).
+4. Run it, giving your Juiced folder once ([Run](#run)).
+
 ## Build
 
+Each target has a CMake preset (`CMakePresets.json`), and each preset its
+own folder, `build/<preset>`:
+
+| Preset | What |
+|---|---|
+| `windows-x64` | Windows x64, developer build (tools, tests, testing options) |
+| `windows-x64-release` | Windows x64, the game alone |
+| `windows-arm64` | Windows on ARM64, developer build (cross-built with llvm-mingw; the tests run on an ARM64 machine) |
+| `windows-arm64-release` | Windows on ARM64, the game alone (cross-built) |
+| `linux-x64` | Linux x64, developer build |
+| `linux-x64-release` | Linux x64, the game alone |
+| `linux-arm64` | Linux ARM64, developer build (cross-built; the tests run under QEMU) |
+| `linux-arm64-release` | Linux ARM64, the game alone (cross-built) |
+
 ```sh
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
-cmake --build build
+cmake --preset linux-x64          # configure: build/linux-x64
+cmake --build --preset linux-x64  # build
+ctest --preset linux-x64          # the tests (developer presets)
 ```
+
+The Windows presets use clang (llvm-mingw on `PATH`). `build/deps/` holds
+what is built once per target and shared by its presets: FFmpeg
+(`build/deps/ffmpeg-<target>`, the target being `windows-x64`,
+`linux-arm64`...) and its source.
 
 Options (see [architecture.md](architecture.md)):
 
@@ -44,7 +81,7 @@ Options (see [architecture.md](architecture.md)):
 |---|---|---|
 | `ENGSTROM_PLATFORM` | `sdl3` | `sdl3` |
 | `ENGSTROM_GFX` | `sdl_gpu` | `sdl_gpu` |
-| `ENGSTROM_FFMPEG_DIR` | an FFmpeg built by `tools/build_ffmpeg.sh` | `build/ffmpeg` |
+| `ENGSTROM_FFMPEG_DIR` | an FFmpeg built by `tools/build_ffmpeg.sh` | `build/deps/ffmpeg-<target>` |
 
 ### Movies (FFmpeg)
 
@@ -60,7 +97,7 @@ last as long as the movie would).
 
 ```sh
 # Linux, macOS: needs make and nasm
-tools/build_ffmpeg.sh                       # into build/ffmpeg
+tools/build_ffmpeg.sh                       # into build/deps/ffmpeg-<target>, by the compiler
 
 # Windows: in an MSYS2 shell (pacman -S make nasm diffutils), with the
 # compiler the port uses on PATH, cross-compiling for MinGW, e.g. llvm-mingw:
@@ -77,9 +114,7 @@ builds the viewer, the check tools (`assetcheck`, `inputcheck`,
 options. A release build is `engstrom` alone, and it takes only `--game`,
 `--window` and `--no-exposure`:
 
-```sh
-cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
-```
+(the `*-release` presets).
 
 The game's testing options (developer builds only):
 
@@ -105,10 +140,11 @@ The game's testing options (developer builds only):
 
 ### ARM64
 
-Both are cross-built from x86-64, with a toolchain file in
-`cmake/toolchains/` and FFmpeg built for the target first
-(`tools/build_ffmpeg.sh <dir>` with the cross compiler, then
-`-DENGSTROM_FFMPEG_DIR=<dir>`).
+Both are cross-built from x86-64 (the presets `windows-arm64-release`,
+`linux-arm64`, `linux-arm64-release`, with the toolchain files in
+`cmake/toolchains/`), FFmpeg built for the target first: `tools/build_ffmpeg.sh`
+with the cross compiler puts it in `build/deps/ffmpeg-<target>`, where the
+presets look.
 
 - **Windows on ARM64**: llvm-mingw's `aarch64-w64-mingw32-*`
   (`windows-arm64-llvm-mingw.cmake`); FFmpeg with
@@ -136,6 +172,9 @@ game's install path from the Windows registry (`apppath`, then the
 installer's uninstall entry). The check tools take the folder as their
 first argument.
 
+The examples use `build/linux-x64`; on Windows the folder is
+`build/windows-x64` (and the programs end in `.exe`).
+
 The viewer has a mode for each job; `viewer help` lists them and
 `viewer help <mode>` a mode's options, in groups (Game, Scene, Display,
 Camera, Capture, Driving and races, Replay).
@@ -143,67 +182,67 @@ Camera, Capture, Driving and races, Replay).
 ```sh
 # Show a car. Left-drag orbits, right-drag pans, wheel zooms, Left/Right
 # switches car, P cycles paints, R resets the camera, Esc quits.
-build/src/apps/viewer/viewer car 350z --game <game-folder>
+build/linux-x64/src/apps/viewer/viewer car 350z --game <game-folder>
 
 # Render one frame to a PNG and exit (for checking changes without a window).
-build/src/apps/viewer/viewer car 350z --screenshot 350z.png --yaw 35 --pitch 15 --paint 5
+build/linux-x64/src/apps/viewer/viewer car 350z --screenshot 350z.png --yaw 35 --pitch 15 --paint 5
 
 # Debug views: normals, uv, colour, shadow (the shadow map as sampled), uv2 (its UVs)
-build/src/apps/viewer/viewer car 350z --debug normals
+build/linux-x64/src/apps/viewer/viewer car 350z --debug normals
 
 # Show a track route (Left/Right switch routes); --zoom moves the camera closer.
-build/src/apps/viewer/viewer track "Downtown Angel City" --route 0
-build/src/apps/viewer/viewer track "Campbell Hills" --pitch 20 --zoom 0.25 --screenshot ch.png
+build/linux-x64/src/apps/viewer/viewer track "Downtown Angel City" --route 0
+build/linux-x64/src/apps/viewer/viewer track "Campbell Hills" --pitch 20 --zoom 0.25 --screenshot ch.png
 # A car on the track's pole position, reflecting the track:
-build/src/apps/viewer/viewer track "Downtown Angel City" --car 350z --time eve
+build/linux-x64/src/apps/viewer/viewer track "Downtown Angel City" --car 350z --time eve
 # Time of day and weather: --time morn|noon|eve|night, --weather Clear|Wet (config/weather.toml)
-build/src/apps/viewer/viewer track "Downtown Angel City" --time eve --weather Wet
+build/linux-x64/src/apps/viewer/viewer track "Downtown Angel City" --time eve --weather Wet
 # A UI window of ui.dat over a car, or over a track with --track:
-build/src/apps/viewer/viewer ui hud_race --track "Campbell Hills"
+build/linux-x64/src/apps/viewer/viewer ui hud_race --track "Campbell Hills"
 
 # Races show the game's HUD (H hides it; --debug-hud the viewer's own).
 # The camera is the game's chase camera (Insert: nearer / farther, Space: look back,
 # Numpad 1 / 3: pan); C switches to an orbiting one (drag, wheel) and back.
 # --steering-sensitivity 0..1: the options screen's stick sensitivity (default 0.5; lower = softer near centre).
 # Drive a car with the game's controls (keyboard, gamepad, wheel); the game's handling on the track's collision.
-build/src/apps/viewer/viewer drive 350z "Downtown Angel City"
+build/linux-x64/src/apps/viewer/viewer drive 350z "Downtown Angel City"
 # An arcade race from arcaderaces.txt (1-75): its track, conditions, your car and five opponents.
-build/src/apps/viewer/viewer race 1
+build/linux-x64/src/apps/viewer/viewer race 1
 # Enter (or the camera button) skips the track intro; --skip-intro starts on the grid.
 # Capture while running: F12 saves the frame on screen to out/captures/.
 # --record saves frames as you play (default 2 a second; 30 for video, about
 # 1.8 MB a frame at 720p), each listed in frames.csv with the time, the car's
 # position and speed, and the camera. On exit it prints the ffmpeg command
 # that turns the frames into a video.
-build/src/apps/viewer/viewer race 75 --record out/race75
-build/src/apps/viewer/viewer race 75 --record out/race75-video --record-fps 30
+build/linux-x64/src/apps/viewer/viewer race 75 --record out/race75
+build/linux-x64/src/apps/viewer/viewer race 75 --record out/race75-video --record-fps 30
 # Back to a captured spot: a frames.csv line's position and camera (yaw, pitch in degrees).
-build/src/apps/viewer/viewer track "Downtown Angel City" --route 2 --time morn \
+build/linux-x64/src/apps/viewer/viewer track "Downtown Angel City" --route 2 --time morn \
     --at -31289,-230,-53301 --yaw -6.5 --pitch 15 --distance 741 --screenshot spot.png
 # Record a race and run it again (see tests/replays/README.md): --record-input saves your
 # input, replay plays it back (and quits at its end), replaycheck compares with a baseline.
-build/src/apps/viewer/viewer race 75 --record-input out/my75.jrp
-build/src/apps/viewer/viewer replay out/my75.jrp
+build/linux-x64/src/apps/viewer/viewer race 75 --record-input out/my75.jrp
+build/linux-x64/src/apps/viewer/viewer replay out/my75.jrp
 # Only part of it: --from simulates up to that time without drawing, --to (or
 # --duration) quits there. Times count from the start of the replay, countdown
 # included, as replaycheck's checkpoints and frames.csv's simulated_s do.
-build/src/apps/viewer/viewer replay tests/replays/race45.jrp --from 115 --duration 8 --record out/race45-wall --record-fps 30
-build/src/apps/replaycheck/replaycheck <game-folder> tests/replays [--update]
+build/linux-x64/src/apps/viewer/viewer replay tests/replays/race45.jrp --from 115 --duration 8 --record out/race45-wall --record-fps 30
+build/linux-x64/src/apps/replaycheck/replaycheck <game-folder> tests/replays [--update]
 # Run every arcade race without graphics, all cars on the stand-in AI (a check that races finish).
 # --trace <car> prints one car's state every half second.
-build/src/apps/racecheck/racecheck <game-folder> [--trace <car>] [race numbers...]
+build/linux-x64/src/apps/racecheck/racecheck <game-folder> [--trace <car>] [race numbers...]
 
 # See what the action layer reads from your keyboard, gamepads and wheels
 # (--player 2: the second gamepad; --controls: your bindings; --rumble: test motors;
 #  --ffb: force-feedback test pattern on a wheel).
-build/src/apps/inputcheck/inputcheck <game-folder> DRIVER1
-build/src/apps/inputcheck/inputcheck <game-folder> DRIVER1 --controls my-controls.toml --rumble
+build/linux-x64/src/apps/inputcheck/inputcheck <game-folder> DRIVER1
+build/linux-x64/src/apps/inputcheck/inputcheck <game-folder> DRIVER1 --controls my-controls.toml --rumble
 
 # Unit tests (no game files needed).
 ctest --test-dir build
 
 # Parse every texture, mesh, model, material and track file and report failures.
-build/src/apps/assetcheck/assetcheck <game-folder> FileNames.list
+build/linux-x64/src/apps/assetcheck/assetcheck <game-folder> FileNames.list
 ```
 
 `assetcheck` should report (with the community name list):

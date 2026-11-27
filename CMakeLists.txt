@@ -18,6 +18,22 @@ else()
 endif()
 option(ENGSTROM_DEV_TOOLS "Build the developer tools and testing options" ${ENGSTROM_DEV_TOOLS_DEFAULT})
 
+# The target as the build folders name it, <platform>-<arch>: windows-x64,
+# windows-arm64, linux-x64, linux-arm64, macos-arm64... (CMakePresets.json:
+# build/<preset>; FFmpeg per target in build/deps/ffmpeg-<target>).
+string(TOLOWER "${CMAKE_SYSTEM_NAME}" _engstrom_platform)
+if(_engstrom_platform STREQUAL "darwin")
+    set(_engstrom_platform macos)
+endif()
+string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" _engstrom_arch)
+if(_engstrom_arch MATCHES "^(x86_64|amd64|x64)$")
+    set(_engstrom_arch x64)
+elseif(_engstrom_arch MATCHES "^(aarch64|arm64)$")
+    set(_engstrom_arch arm64)
+endif()
+set(ENGSTROM_TARGET "${_engstrom_platform}-${_engstrom_arch}")
+message(STATUS "Target: ${ENGSTROM_TARGET}")
+
 set(ENGSTROM_PLATFORM "sdl3" CACHE STRING "Platform backend (sdl3)")
 set(ENGSTROM_GFX "sdl_gpu" CACHE STRING "Graphics backend (sdl_gpu)")
 set(ENGSTROM_AUDIO "sdl3" CACHE STRING "Audio output backend (sdl3)")
