@@ -46,7 +46,7 @@ the feature they belong to.
 | Text in 8 languages (1.1 adds Czech, Polish, Russian) | done | done | [formats/startup.md](formats/startup.md) "Languages"; `config/languages.toml`; English where an install lacks a file or line; the GAME page's LANGUAGE row |
 | Cameras (`.cam`) | done | done | Track intros: all 107 read; [formats/cameras.md](formats/cameras.md) |
 | Audio banks | done | done | [formats/audio-banks.md](formats/audio-banks.md); sampled banks read and playable (`soundcheck`), streamed (WMA) not decoded |
-| Movies (Bink 1) | done | partial | [formats/movies.md](formats/movies.md); played through a small static FFmpeg (Bink, and WebM / Ogg for mods); their sound not yet |
+| Movies (Bink 1) | done | partial | [formats/movies.md](formats/movies.md); played through a small static FFmpeg (Bink, and WebM / Ogg for mods), with their sound; the tutorial movies' five tracks open |
 | Attract-mode replays, small loose files | — | — | [formats/README.md](formats/README.md) |
 
 ## Rendering
@@ -131,7 +131,7 @@ the feature they belong to.
 | World sounds, 3D positioning | — | partial | DirectSound + EAX in the game; the port's software mixer (`audio::Mixer`) and SDL3 output |
 | Music (streamed WMA) | partial | partial | The race soundtrack ([formats/audio-banks.md](formats/audio-banks.md#the-soundtrack), `play::MusicPlayer`); the SOUNDTRACKS page (`play::SoundtrackScreen`); the car select song not yet |
 | Speech (crew, announcer) | partial | — | Banks read |
-| Movies | done | partial | The boot's logos and intro, the menus' backgrounds; their sound not yet |
+| Movies | done | partial | The boot's logos and intro with their sound, the menus' backgrounds |
 
 ## Platforms
 
