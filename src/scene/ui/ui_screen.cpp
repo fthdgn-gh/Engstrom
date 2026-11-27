@@ -113,6 +113,7 @@ void UiScreen::setText(const std::string& id, const std::string& text) {
     State& s = state(id);
     s.hasText = true;
     s.text = text;
+    s.ghostTime = 1.5f;  // the ghosts' cycle starts again
 }
 
 void UiScreen::setVisible(const std::string& id, bool visible) {
@@ -441,9 +442,33 @@ void UiScreen::text(gfx::Device& device, const assets::UiElement& e, const State
         }
         return width * scale;
     };
+    // A highlighted Text with a HighFont: two ghost copies drift out from it
+    // and fade, every 1.5 s (docs/formats/ui-windows.md, "The highlight's
+    // ghosts"); the game's lengths are pixels at its render size, scaled
+    // here from 1080 lines (the port's choice). Buttons have none.
+    const bool ghosts = highlighted && high && !high->values.empty() && core::toLower(e.type) == "text";
+    Ghost ghost;
+    float spread = 0.0f;
+    if (ghosts) {
+        state.ghostTime -= frameTime_;
+        if (state.ghostTime < 0.0f) state.ghostTime = 1.5f;
+        const float t = state.ghostTime;
+        if (t < 1.0f) {
+            const float px = height_ / 1080.0f;
+            spread = (1.0f - t * t) * float(cps.size()) * 7.0f * px;
+            ghost.cap = t * 0.5f;
+            ghost.grow = (1.0f - t) * 10.0f * px;
+        }
+    }
     const auto draw = [&](const std::vector<uint32_t>& line, float baseline) {
         const float width = widthOf(line);
         const float pen = right ? left + w - width - kTextInset : centre ? left + (w - width) / 2 : left + kTextInset;
+        if (ghost.cap > 0.0f) {
+            ghostGlyphs(device, *f, scale, std::trunc(pen) + spread, std::trunc(baseline), line, colour, fixedAdvance,
+                        ghost);
+            ghostGlyphs(device, *f, scale, std::trunc(pen) - spread, std::trunc(baseline), line, colour, fixedAdvance,
+                        ghost);
+        }
         glyphs(device, *f, scale, std::trunc(pen), std::trunc(baseline), line, colour, fixedAdvance);
     };
     const float lineHeight = float(f->data.lineHeight()) * scale;
@@ -766,6 +791,28 @@ void UiScreen::glyphs(gfx::Device& device, const Font& f, float scale, float pen
         }
         const float advance = fixedAdvance > 0.0f && cp != ' ' && cp != '_' ? fixedAdvance : float(f.data.advance(cp));
         pen += advance * scale;
+    }
+}
+
+void UiScreen::ghostGlyphs(gfx::Device& device, const Font& f, float scale, float pen, float baseline,
+                           const std::vector<uint32_t>& cps, const float colour[4], float fixedAdvance,
+                           const Ghost& ghost) {
+    float i = 0.0f;  // the character's number, spaces counted
+    for (uint32_t cp : cps) {
+        if (cp != ' ') {
+            const assets::D8fGlyph* g = f.data.find(cp);
+            if (g && g->width > 0 && g->height > 0 && g->page < f.pages.size()) {
+                const float uv[4] = {g->u0, g->v0, g->u1, g->v1};
+                const float grow = ghost.grow * (1.0f - i / 200.0f);
+                const float rgba[4] = {colour[0], colour[1], colour[2], std::min({i / 200.0f, ghost.cap, colour[3]})};
+                rect(device, pen + float(g->xOffset) * scale - grow, baseline + float(g->yOffset) * scale - grow,
+                     float(g->width) * scale + 2.0f * grow, float(g->height) * scale + 2.0f * grow, f.pages[g->page],
+                     uv, rgba, false);
+            }
+        }
+        const float advance = fixedAdvance > 0.0f && cp != ' ' && cp != '_' ? fixedAdvance : float(f.data.advance(cp));
+        pen += advance * scale;
+        i += 1.0f;
     }
 }
 

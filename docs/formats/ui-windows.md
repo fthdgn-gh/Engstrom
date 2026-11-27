@@ -161,6 +161,27 @@ Czech or Polish letters such as Č, Ř, Ś, Ę or Ł: the game draws the
 fallback glyph (a box) for them. The port draws the base letter instead
 (Ś as S) when the font has it, and the box otherwise (Cyrillic).
 
+## The highlight's ghosts
+
+A highlighted Text that has a `HighFont` (the title screen's PRESS ENTER;
+not a Button, not the Profile Manager's title, which has no HighFont)
+draws two faint copies of itself before its own, on a 1.5 s cycle that
+restarts when its text is set:
+
+- `s` runs from 1.5 down to 0 at one a second, then starts at 1.5 again;
+  while `s` < 1 the copies are drawn, at x ± spread on the same line, with
+  spread = (1 − s²) × n × 7 pixels (n: the text's characters, spaces
+  counted), so they slide out and slow down, up to 7 pixels a character.
+- Character i (0 the first) of a copy has alpha min(i / 200, s / 2, the
+  text's own) and is drawn (1 − s) × 10 × (1 − i / 200) pixels larger on
+  every side about its own cell.
+- The text itself keeps its full colour.
+
+The copies are faint (5 % at most on PRESS ENTER's last letters), but on
+the dark title movie the right copy's last letters show past the text,
+drifting out and fading. Lengths are pixels at the game's render size; the
+port scales them by its height / 1080.
+
 ## Drawing a window (the port)
 
 `scene::UiScreen` draws a window over the frame: boxes (colour, texture

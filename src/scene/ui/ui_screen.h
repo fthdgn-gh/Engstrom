@@ -181,10 +181,11 @@ private:
         bool visible = true;
         int highlight = -1;  // 1 highlighted, 0 not, -1 as the file says
         bool hasText = false;
-        bool multiline = false;        // set by the window's code: line feeds break lines, long lines wrap
-        bool fitRows = false;          // a menu's rows cut to its box ("...")
-        mutable float textScroll = 0;  // an Autoscroll text's offset, pixels (it rises 30 a second)
-        gfx::TextureId movie = 0;      // a Movie element's current picture
+        bool multiline = false;          // set by the window's code: line feeds break lines, long lines wrap
+        bool fitRows = false;            // a menu's rows cut to its box ("...")
+        mutable float textScroll = 0;    // an Autoscroll text's offset, pixels (it rises 30 a second)
+        mutable float ghostTime = 1.5f;  // a highlighted text's ghost cycle (1.5 s down to 0, again)
+        gfx::TextureId movie = 0;        // a Movie element's current picture
         std::string text;
         float value = 0.0f;
         std::string texture;
@@ -232,6 +233,14 @@ private:
     // advance (in the font's units) for every character but ' ' and '_'.
     void glyphs(gfx::Device& device, const Font& f, float scale, float pen, float baseline,
                 const std::vector<uint32_t>& cps, const float colour[4], float fixedAdvance);
+    // A highlighted text's ghost copy (docs/formats/ui-windows.md, "The
+    // highlight's ghosts"): glyph i at alpha min(i / 200, cap), grown by
+    // `grow` x (1 - i / 200) pixels on every side.
+    struct Ghost {
+        float cap = 0, grow = 0;
+    };
+    void ghostGlyphs(gfx::Device& device, const Font& f, float scale, float pen, float baseline,
+                     const std::vector<uint32_t>& cps, const float colour[4], float fixedAdvance, const Ghost& ghost);
 
     gfx::Device& device_;
     core::GameFiles files_;
