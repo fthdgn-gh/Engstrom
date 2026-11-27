@@ -425,10 +425,11 @@ void TrackModel::draw(gfx::Device& device) const {
         if (!d.mainView || !frustum_.mayShow(d.centre, d.viewRadius)) continue;
         if (culling_ && d.farSq >= 0.0f) {
             // To the bounding sphere's centre, as the game measures (times
-            // the camera's LOD factor, taken as 1).
+            // the camera's LOD factor, taken as 1), the pair scaled by
+            // TRACK DETAIL.
             const core::Vec3 v = d.centre - camera_;
             const float sq = core::dot(v, v);
-            if (sq < d.nearSq || sq > d.farSq) continue;
+            if (sq < d.nearSq * detailScale_ || sq > d.farSq * detailScale_) continue;
         }
         device.draw(d.call);
     }
@@ -443,7 +444,8 @@ void TrackModel::drawEnvironment(gfx::Device& device, const core::Vec3& centre, 
         }
         const core::Vec3 v = d.centre - centre;
         const float distance = std::max(0.0f, std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z) - d.radius);
-        if (distance * distance <= d.environmentFarSq && face.mayShow(v, d.viewRadius)) device.draw(d.call);
+        if (distance * distance <= d.environmentFarSq * detailScale_ && face.mayShow(v, d.viewRadius))
+            device.draw(d.call);
     }
     // The sun's reflection (docs/formats/effects.md, "The sun").
     if (sun_) sun_->drawReflection(device, centre);
@@ -803,7 +805,8 @@ void TrackModel::drawMirrored(gfx::Device& device, float h, bool drawTrack) cons
         const core::Vec3 mirrored = {d.centre.x, 2.0f * h - d.centre.y, d.centre.z};
         const core::Vec3 v = mirrored - camera_;
         const float sq = core::dot(v, v);
-        return sq > d.mirrorNearSq && sq <= d.mirrorFarSq && frustum_.mayShow(mirrored, d.viewRadius);
+        return sq > d.mirrorNearSq * detailScale_ && sq <= d.mirrorFarSq * detailScale_ &&
+               frustum_.mayShow(mirrored, d.viewRadius);
     };
     const auto draw = [&](const TrackDraw& d) {
         gfx::DrawCall call = d.call;

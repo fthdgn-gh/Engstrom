@@ -84,6 +84,7 @@ void TrackEffects::createEffects(const std::string& track, const game::WeatherPr
             placedEffects_.push_back(std::move(effect));
         }
     }
+    leavesFrom_ = placedEffects_.size();
     // Leaves or litter along the racing line (effects.md, "Leaves and litter"): a patch at about
     // 30% of the FAST line's points, the effect by track
     // (config/scattered-effects.toml).
@@ -136,7 +137,8 @@ void TrackEffects::draw(gfx::Device& device, const View& view, float seconds, fl
         effect->setAmount(view.sheltered ? 0.0f : rain);
         effect->draw(device, frame);
     }
-    for (auto& effect : placedEffects_) effect->draw(device, frame);
+    const size_t placed = leaves_ ? placedEffects_.size() : leavesFrom_;
+    for (size_t i = 0; i < placed; ++i) placedEffects_[i]->draw(device, frame);
     cars_->drawParticles(device, frame);
     // The sun's flare, the lamps' and the cars', over the scene
     // (docs/formats/effects.md, "Light flares").

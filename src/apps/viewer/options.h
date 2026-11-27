@@ -70,15 +70,16 @@ struct Options {
     std::string recordInput;                    // --record-input FILE.jrp: the player's input as a replay
 
     // Driving and races.
-    bool kph = false;          // --kph: the HUD's speed in km/h (default mph, as the game)
-    bool manualGears = false;  // --manual-gears: AUTO-GEARS off
-    bool hardAi = false;       // --hard-ai: A.I. DIFFICULTY HARD
-    float brightness = 0.5f;   // --brightness B: the BRIGHTNESS option, 0..1
-    int hudColour = -1;        // --hud-colour n: a [DialColour] of cardefs.txt; -1 the car record's own
-    std::string records;       // --records FILE: lap records in the game's format (SAVE/HS/USERDATA)
-    bool debugHud = false;     // --debug-hud: the viewer's own HUD instead of the game's
-    bool intro = true;         // --no-intro: start on the chase camera
-    std::string controls;      // --controls FILE: the user's bindings
+    bool kph = false;           // --kph: the HUD's speed in km/h (default mph, as the game)
+    bool manualGears = false;   // --manual-gears: AUTO-GEARS off
+    bool hardAi = false;        // --hard-ai: A.I. DIFFICULTY HARD
+    float brightness = 0.5f;    // --brightness B: the BRIGHTNESS option, 0..1
+    float trackDetail = 0.75f;  // --track-detail D: the TRACK DETAIL option, 0..1
+    int hudColour = -1;         // --hud-colour n: a [DialColour] of cardefs.txt; -1 the car record's own
+    std::string records;        // --records FILE: lap records in the game's format (SAVE/HS/USERDATA)
+    bool debugHud = false;      // --debug-hud: the viewer's own HUD instead of the game's
+    bool intro = true;          // --no-intro: start on the chase camera
+    std::string controls;       // --controls FILE: the user's bindings
     float stickSensitivity = game::PlayerInput::kDefaultStickSensitivity;  // --steering-sensitivity 0..1
     bool mute = false;                                                     // --mute
     bool showCollision = false;                                            // --show-collision: walls and hulls as lines

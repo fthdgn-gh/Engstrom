@@ -210,6 +210,7 @@ void TrackSession::makeEffects() {
     effects_ = std::make_unique<TrackEffects>(device_, config_.gameDir, config_.track, *track_, config_.weather,
                                               collision_.get(), driver_.get(), std::move(cars),
                                               std::max(1, config_.raceNumber), config_.xboxEffects);
+    applyTrackDetail();
     // The car's reflection again, now with the flares' reflections in it.
     if (car_) renderCarEnvironment(scene::kAllFaces);
 }
@@ -271,6 +272,13 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
     core::logInfo(play ? "results: REPLAY" : intro ? "pause: RESTART" : "results: RETRY");
 }
 
+void TrackSession::applyTrackDetail() {
+    // TRACK DETAIL (docs/formats/track.md, "`.d8g`"): the distance pairs'
+    // scale, and no leaves below 0.1.
+    track_->setDetailScale(0.66f + 1.5f * config_.trackDetail);
+    if (effects_) effects_->setLeaves(config_.trackDetail >= 0.1f);
+}
+
 void TrackSession::takeOptions() {
     if (!config_.options) return;
     const game::Options& o = *config_.options;
@@ -283,6 +291,7 @@ void TrackSession::takeOptions() {
     config_.sfxVolume = o.sfx;
     config_.autoGears = o.autoGears;
     config_.hardAi = o.aiDifficulty == 1;
+    config_.trackDetail = o.trackDetail;
 }
 
 bool TrackSession::exposureOn() const {
@@ -294,6 +303,7 @@ void TrackSession::applyOptions() {
     takeOptions();
     const Config& c = config_;
     if (screen_) screen_->setOptions(c.screen.kph, c.screen.trackMap, c.screen.driverAids);
+    if (track_) applyTrackDetail();
     if (sound_) sound_->setVolume(c.sfxVolume);  // (still muted while paused)
     if (driver_) {
         driver_->setStickSensitivity(c.stickSensitivity);

@@ -216,6 +216,18 @@ measures the second pair to the sphere's surface, not checked), and
 only while driving: the viewer's whole-route view looks from kilometres
 away.
 
+**TRACK DETAIL** scales all three pairs: an object shows where
+`s·near² < k·dist² ≤ s·far²`, with `s = 0.66 + 1.5 × the slider` (0.66
+at 0, 1.41 at 0.5, 2.16 at 1; s = 1 at about 0.23), so the distances
+move by √s, near ends too. `k` is the camera's LOD factor (taken as 1; the
+environment cube's is 0.9). The slider also gives mesh LOD switches
+further away (squared distance × `1 − 0.9·clamp((s − 0.5)·2/3, 0, 1)`; the
+port draws the most detailed level always), turns the leaves off below
+0.1, and below 0.1 makes effects use their shader-1.1 technique (not
+ported). The game starts a session at s = 1.56 whatever the saved slider
+says, until the GRAPHICS page is closed (open); the port uses the saved
+slider. Port: `TrackModel::setDetailScale`.
+
 Objects with no first pair (far 0) are reflection geometry, drawn only into
 the environment map. Across all tracks only the `*_reflect` layers have them,
 and all of their objects are like that: `sky_reflect` on every track and

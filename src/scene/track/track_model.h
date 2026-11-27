@@ -69,6 +69,9 @@ public:
     // as the game's main view does (docs/formats/track.md). Off by default:
     // the viewer's whole-route view looks from kilometres away.
     void setDistanceCulling(bool on) { culling_ = on; }
+    // The TRACK DETAIL option's scale on the distance pairs (squared
+    // distances): 0.66 + 1.5 x the slider (docs/formats/track.md, "`.d8g`").
+    void setDetailScale(float scale) { detailScale_ = scale; }
     // Scrolling water and signs, animated signs (docs/formats/track.md).
     void update(double seconds) override;
 
@@ -312,6 +315,7 @@ public:
 
 private:
     bool culling_ = false;
+    float detailScale_ = 1.0f;
     mutable core::Vec3 camera_;  // from setupFrame
     mutable Frustum frustum_;    // ... and its view's sides
     bool hasAtmosphere_ = false;

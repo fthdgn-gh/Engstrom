@@ -55,6 +55,10 @@ public:
     // (drawn with the main view's camera).
     void drawStreaks(const View& view);
 
+    // The leaves or litter on or off: the game draws none with TRACK DETAIL
+    // below 0.1 (docs/formats/effects.md, "Leaves and litter").
+    void setLeaves(bool on) { leaves_ = on; }
+
     // The effect definitions (the track's sounds take their settings).
     const assets::EffectDefs& defs() const { return defs_; }
 
@@ -79,6 +83,8 @@ private:
     // Effects the track places (.dlh effect_<name> nodes: drain steam...),
     // emitting where they stand at full amount, and leaves or litter.
     std::vector<std::unique_ptr<scene::ParticleEffect>> placedEffects_;
+    size_t leavesFrom_ = 0;  // the leaves' patches are the placed effects from here
+    bool leaves_ = true;
     struct Follow {  // ours (a flare's or placed effect's index) <- the track's (moving)
         size_t mine = 0, track = 0;
     };
