@@ -1,0 +1,319 @@
+"""Draws Engstrom's banner and icon (docs/branding/): an original design, no
+part of it taken from the game. The letters are drawn from rectangles and
+diagonals here (no font), so the SVG and the PNG look the same everywhere.
+
+    python tools/make_branding.py            # writes docs/branding/
+
+Outputs: banner.svg, banner.png (1280 x 320), icon.svg, icon.png (512),
+icon.ico (16..256). Needs Pillow.
+"""
+
+import math
+import os
+import random
+
+from PIL import Image, ImageDraw, ImageFilter
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "branding")
+
+# --- colours ------------------------------------------------------------------------
+NIGHT_TOP = (8, 14, 34)
+NIGHT_BOTTOM = (2, 4, 12)
+CYAN = (40, 200, 255)
+BLUE = (30, 90, 255)
+ORANGE = (255, 140, 20)
+RED = (255, 60, 30)
+CHROME_TOP = (255, 255, 255)
+CHROME_BOTTOM = (150, 170, 200)
+
+# --- the letters: polygons on a 0..100 high grid ---------------------------------------
+T = 21  # stroke
+H = 100
+
+
+def rect(x, y, w, h):
+    return [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+
+
+def letter(c):
+    """(polygons, width) of a letter, y down."""
+    if c == "E":
+        w = 68
+        return [rect(0, 0, T, H), rect(0, 0, w, T), rect(0, 40, w * 0.82, T), rect(0, H - T, w, T)], w
+    if c == "N":
+        w = 78
+        return [rect(0, 0, T, H), rect(w - T, 0, T, H), [(0, 0), (T + 6, 0), (w, H), (w - T - 6, H)]], w
+    if c == "G":
+        w = 76
+        return [rect(0, 0, w, T), rect(0, 0, T, H), rect(0, H - T, w, T), rect(w - T, 46, T, H - 46),
+                rect(w * 0.42, 46, w * 0.58, T)], w
+    if c == "S":
+        w = 72
+        return [rect(0, 0, w, T), rect(0, 0, T, 52), rect(0, 40, w, T), rect(w - T, 40, T, H - 40),
+                rect(0, H - T, w, T)], w
+    if c == "T":
+        w = 74
+        return [rect(0, 0, w, T), rect((w - T) / 2, 0, T, H)], w
+    if c == "R":
+        w = 74
+        return [rect(0, 0, T, H), rect(0, 0, w, T), rect(w - T, 0, T, 56), rect(0, 40, w, T),
+                [(w * 0.38, 40 + T), (w * 0.38 + T + 4, 40 + T), (w, H), (w - T - 4, H)]], w
+    if c == "O":
+        w = 76
+        return [rect(0, 0, w, T), rect(0, H - T, w, T), rect(0, 0, T, H), rect(w - T, 0, T, H)], w
+    if c == "M":
+        w = 96
+        m = w / 2
+        # Two diagonals down to one point in the middle (a V).
+        return [rect(0, 0, T, H), rect(w - T, 0, T, H), [(0, 0), (T + 8, 0), (m + T * 0.55, 52), (m, 72)],
+                [(w, 0), (w - T - 8, 0), (m - T * 0.55, 52), (m, 72)]], w
+    raise ValueError(c)
+
+
+def word(text, gap=13):
+    polys, x = [], 0.0
+    for i, c in enumerate(text):
+        ps, w = letter(c)
+        polys += [[(px + x, py) for px, py in p] for p in ps]
+        x += w + (gap if i < len(text) - 1 else 0)
+    return polys, x
+
+
+def place(polys, x0, y0, scale, slant=0.22):
+    """Scaled, slanted (italic: the top leans right) and moved."""
+    return [[(x0 + (px + (H - py) * slant) * scale, y0 + py * scale) for px, py in p] for p in polys]
+
+
+# --- drawing helpers (PIL at 4x, then down) ---------------------------------------------
+SS = 4
+
+
+def lerp(a, b, t):
+    return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(len(a)))
+
+
+def vertical(size, top, bottom):
+    w, h = size
+    img = Image.new("RGB", (1, h))
+    for y in range(h):
+        img.putpixel((0, y), lerp(top, bottom, y / max(h - 1, 1)))
+    return img.resize((w, h))
+
+
+def horizontal(size, stops):
+    w, h = size
+    img = Image.new("RGB", (w, 1))
+    for x in range(w):
+        t = x / max(w - 1, 1)
+        for (t0, c0), (t1, c1) in zip(stops, stops[1:]):
+            if t0 <= t <= t1:
+                img.putpixel((x, 0), lerp(c0, c1, (t - t0) / max(t1 - t0, 1e-6)))
+                break
+    return img.resize((w, h))
+
+
+STREAK_STOPS = [(0.0, BLUE), (0.35, CYAN), (0.62, ORANGE), (1.0, RED)]
+
+
+def streaks(size, count, seed, y_range, thickness):
+    """Light streaks: thin tapered bars across, cyan-blue to orange-red."""
+    w, h = size
+    mask = Image.new("L", size, 0)
+    d = ImageDraw.Draw(mask)
+    rnd = random.Random(seed)
+    lines = []
+    for _ in range(count):
+        y = rnd.uniform(*y_range) * h
+        x0 = rnd.uniform(-0.2, 0.6) * w
+        length = rnd.uniform(0.25, 0.9) * w
+        t = rnd.uniform(*thickness) * SS
+        a = rnd.randint(60, 220)
+        d.polygon([(x0, y), (x0 + length, y - t * 0.3), (x0 + length, y + t * 0.3 + 1), (x0 + length * 0.15, y + t)],
+                  fill=a)
+        lines.append((x0 / SS, y / SS, length / SS, t / SS, a / 255))
+    glow = mask.filter(ImageFilter.GaussianBlur(3 * SS))
+    mask = Image.composite(Image.new("L", size, 255), glow, mask)
+    return horizontal(size, STREAK_STOPS), mask, lines
+
+
+def fill_polys(base, polys, paint, slit=None):
+    """`paint` (an image) through the polygons; a horizontal slit cut out."""
+    m = Image.new("L", base.size, 0)
+    d = ImageDraw.Draw(m)
+    for p in polys:
+        d.polygon(p, fill=255)
+    if slit:
+        d.rectangle(slit, fill=0)
+    base.paste(paint, (0, 0), m)
+    return m
+
+
+# --- the banner --------------------------------------------------------------------------
+def banner(path_png, path_svg):
+    W, Hb = 1280, 320
+    size = (W * SS, Hb * SS)
+    img = vertical(size, NIGHT_TOP, NIGHT_BOTTOM)
+    paint, mask, lines = streaks(size, 46, 7, (0.08, 0.95), (0.6, 3.2))
+    img.paste(paint, (0, 0), mask.point(lambda v: int(v * 0.55)))
+
+    polys, wwidth = word("ENGSTROM")
+    scale = 150 / H
+    x0 = (W - (wwidth + H * 0.22) * scale) / 2
+    y0 = 62
+    shapes = place(polys, x0, y0, scale)
+    big = [[(x * SS, y * SS) for x, y in p] for p in shapes]
+    slit_y = y0 + 63 * scale
+    slit = (0, slit_y * SS, size[0], (slit_y + 5) * SS)
+    # A dark shadow, a cyan rim light, then the chrome face.
+    shadow = Image.new("RGB", size, (0, 0, 0))
+    sm = Image.new("L", size, 0)
+    sd = ImageDraw.Draw(sm)
+    for p in big:
+        sd.polygon([(x + 10 * SS, y + 10 * SS) for x, y in p], fill=200)
+    img.paste(shadow, (0, 0), sm.filter(ImageFilter.GaussianBlur(6 * SS)))
+    rim = Image.new("L", size, 0)
+    rd = ImageDraw.Draw(rim)
+    for p in big:
+        rd.polygon(p, fill=255)
+    img.paste(Image.new("RGB", size, CYAN), (0, 0), rim.filter(ImageFilter.GaussianBlur(5 * SS)).point(lambda v: int(v * 0.6)))
+    fill_polys(img, big, vertical(size, CHROME_TOP, CHROME_BOTTOM), slit)
+
+    # The underline: cyan into orange.
+    ux0, ux1, uy = x0 + 18, x0 + (wwidth + H * 0.22) * scale - 18, y0 + H * scale + 22
+    bar = [(ux0 * SS, uy * SS), (ux1 * SS, uy * SS), ((ux1 - 8) * SS, (uy + 7) * SS), ((ux0 - 8) * SS, (uy + 7) * SS)]
+    fill_polys(img, [bar], horizontal(size, STREAK_STOPS))
+
+    img.resize((W, Hb), Image.LANCZOS).save(path_png)
+    write_svg(path_svg, W, Hb, shapes, slit_y, lines, bar=[(x / SS, y / SS) for x, y in bar])
+
+
+def write_svg(path, W, Hb, shapes, slit_y, lines, bar):
+    def pts(p):
+        return " ".join(f"{x:.1f},{y:.1f}" for x, y in p)
+
+    streak_svg = []
+    for x, y, length, t, a in lines:
+        p = [(x, y), (x + length, y - t * 0.3), (x + length, y + t * 0.3 + 0.25), (x + length * 0.15, y + t)]
+        streak_svg.append(f'<polygon points="{pts(p)}" fill="url(#streak)" opacity="{a * 0.55:.2f}"/>')
+    letters = "\n    ".join(f'<polygon points="{pts(p)}"/>' for p in shapes)
+    stops = "".join(f'<stop offset="{t}" stop-color="rgb{c}"/>' for t, c in STREAK_STOPS)
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{Hb}" viewBox="0 0 {W} {Hb}">
+  <title>Engstrom</title>
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="rgb{NIGHT_TOP}"/><stop offset="1" stop-color="rgb{NIGHT_BOTTOM}"/>
+    </linearGradient>
+    <linearGradient id="streak" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="{W}" y2="0">{stops}</linearGradient>
+    <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="rgb{CHROME_TOP}"/><stop offset="1" stop-color="rgb{CHROME_BOTTOM}"/>
+    </linearGradient>
+    <filter id="blur" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="glow" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation="5"/></filter>
+    <mask id="slit"><rect width="{W}" height="{Hb}" fill="white"/><rect y="{slit_y:.1f}" width="{W}" height="5" fill="black"/></mask>
+  </defs>
+  <rect width="{W}" height="{Hb}" fill="url(#night)"/>
+  <g filter="url(#glow)">{"".join(streak_svg)}</g>
+  {"".join(streak_svg)}
+  <g fill="black" opacity="0.75" transform="translate(10 10)" filter="url(#blur)">
+    {letters}
+  </g>
+  <g fill="rgb{CYAN}" opacity="0.6" filter="url(#glow)">
+    {letters}
+  </g>
+  <g fill="url(#chrome)" mask="url(#slit)">
+    {letters}
+  </g>
+  <polygon points="{pts(bar)}" fill="url(#streak)"/>
+</svg>
+"""
+    open(path, "w", encoding="utf-8", newline="\n").write(svg)
+
+
+# --- the icon ---------------------------------------------------------------------------------
+def icon(path_png, path_svg, path_ico):
+    S = 512
+    size = (S * SS, S * SS)
+    img = Image.new("RGBA", size, (0, 0, 0, 0))
+    radius = 96 * SS
+    tile = Image.new("L", size, 0)
+    ImageDraw.Draw(tile).rounded_rectangle((0, 0, size[0] - 1, size[1] - 1), radius=radius, fill=255)
+    bg = vertical(size, NIGHT_TOP, NIGHT_BOTTOM).convert("RGBA")
+    paint, mask, lines = streaks(size, 16, 3, (0.12, 0.92), (2.5, 7.0))
+    bg.paste(paint, (0, 0), mask.point(lambda v: int(v * 0.6)))
+    img.paste(bg, (0, 0), tile)
+
+    polys, w = letter("E")
+    scale = 300 / H
+    x0 = (S - (w + H * 0.22) * scale) / 2
+    y0 = (S - H * scale) / 2 - 14
+    shapes = place(polys, x0, y0, scale)
+    big = [[(x * SS, y * SS) for x, y in p] for p in shapes]
+    slit_y = y0 + 63 * scale
+    sm = Image.new("L", size, 0)
+    sd = ImageDraw.Draw(sm)
+    for p in big:
+        sd.polygon([(x + 14 * SS, y + 14 * SS) for x, y in p], fill=210)
+    img.paste(Image.new("RGBA", size, (0, 0, 0, 255)), (0, 0),
+              Image.composite(sm.filter(ImageFilter.GaussianBlur(10 * SS)), Image.new("L", size, 0), tile))
+    rim = Image.new("L", size, 0)
+    rd = ImageDraw.Draw(rim)
+    for p in big:
+        rd.polygon(p, fill=255)
+    img.paste(Image.new("RGBA", size, CYAN + (255,)), (0, 0), rim.filter(ImageFilter.GaussianBlur(8 * SS)).point(lambda v: int(v * 0.7)))
+    fill_polys(img, big, vertical(size, CHROME_TOP, CHROME_BOTTOM).convert("RGBA"),
+               slit=(0, slit_y * SS, size[0], (slit_y + 12) * SS))
+    uy = y0 + H * scale + 30
+    bar = [((x0 + 30) * SS, uy * SS), ((S - x0 + 10) * SS, uy * SS), ((S - x0 - 4) * SS, (uy + 16) * SS),
+           ((x0 + 16) * SS, (uy + 16) * SS)]
+    fill_polys(img, [bar], horizontal(size, STREAK_STOPS).convert("RGBA"))
+
+    out = img.resize((S, S), Image.LANCZOS)
+    out.save(path_png)
+    out.save(path_ico, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+
+    def pts(p):
+        return " ".join(f"{x:.1f},{y:.1f}" for x, y in p)
+
+    stops = "".join(f'<stop offset="{t}" stop-color="rgb{c}"/>' for t, c in STREAK_STOPS)
+    streak_svg = "".join(
+        f'<polygon points="{pts([(x, y), (x + l, y - t * 0.3), (x + l, y + t * 0.3 + 0.25), (x + l * 0.15, y + t)])}" '
+        f'fill="url(#streak)" opacity="{a * 0.6:.2f}"/>' for x, y, l, t, a in lines)
+    letters = "".join(f'<polygon points="{pts(p)}"/>' for p in shapes)
+    bar_svg = pts([(x / SS, y / SS) for x, y in bar])
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{S}" height="{S}" viewBox="0 0 {S} {S}">
+  <title>Engstrom</title>
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="rgb{NIGHT_TOP}"/><stop offset="1" stop-color="rgb{NIGHT_BOTTOM}"/>
+    </linearGradient>
+    <linearGradient id="streak" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="{S}" y2="0">{stops}</linearGradient>
+    <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="rgb{CHROME_TOP}"/><stop offset="1" stop-color="rgb{CHROME_BOTTOM}"/>
+    </linearGradient>
+    <clipPath id="tile"><rect width="{S}" height="{S}" rx="96"/></clipPath>
+    <filter id="blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="10"/></filter>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="8"/></filter>
+    <mask id="slit"><rect width="{S}" height="{S}" fill="white"/><rect y="{slit_y:.1f}" width="{S}" height="12" fill="black"/></mask>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="{S}" height="{S}" fill="url(#night)"/>
+    {streak_svg}
+    <g fill="black" opacity="0.8" transform="translate(14 14)" filter="url(#blur)">{letters}</g>
+  </g>
+  <g fill="rgb{CYAN}" opacity="0.7" filter="url(#glow)">{letters}</g>
+  <g fill="url(#chrome)" mask="url(#slit)">{letters}</g>
+  <polygon points="{bar_svg}" fill="url(#streak)"/>
+</svg>
+"""
+    open(path_svg, "w", encoding="utf-8", newline="\n").write(svg)
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    banner(os.path.join(OUT, "banner.png"), os.path.join(OUT, "banner.svg"))
+    icon(os.path.join(OUT, "icon.png"), os.path.join(OUT, "icon.svg"), os.path.join(OUT, "icon.ico"))
+    print("written to", os.path.normpath(OUT))
+
+
+if __name__ == "__main__":
+    main()

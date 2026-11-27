@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/branding/banner.svg" alt="Engstrom" width="100%"></p>
+
 # Engstrom
 
 An open, readable reimplementation of a 2005 street-racing game engine,
@@ -47,7 +49,8 @@ understood and ported, is in [docs/ROADMAP.md](docs/ROADMAP.md).
 | [`tests/`](tests/) | Unit tests and recorded races |
 
 Start with [docs/CONVENTIONS.md](docs/CONVENTIONS.md). To build and run the
-viewer, see [docs/port/building.md](docs/port/building.md).
+game (Windows and Linux, x64 and ARM64), see
+[docs/port/building.md](docs/port/building.md), "From a fresh clone".
 
 ## Tools
 
