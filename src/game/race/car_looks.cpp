@@ -116,11 +116,15 @@ std::vector<CarLook> arcadeLooks(const assets::ArcadeRace& race, const std::vect
             if (look.neon) std::copy(race.neonColour, race.neonColour + 3, look.neonColour);
             const int bonnets = int(assets::partList(*def, 2).meshes.size());
             if (bonnets > 0) look.slots[2] = ((raceA + 1) * (raceB + 1)) % bonnets;
-        } else if (!ownPaint && !defs.paints.empty()) {
+        } else if (!ownPaint && !(line && line->hasColour) && !defs.paints.empty()) {
             // A palette colour by the race and the car (GUESS:
-            // the counter is the opponent's place in the race's list).
+            // the counter is the opponent's place in the race's list). Kept
+            // within the palette for any race number (a custom race's is 0).
             const int i = opponent++;
-            look.paint = defs.paints[size_t(((raceA + i) * 5 + raceB) % 30 % int(defs.paints.size()))];
+            const int n = int(defs.paints.size());
+            int entry = ((raceA + i) * 5 + raceB) % 30;
+            if (entry < 0) entry += 30;
+            look.paint = defs.paints[size_t(entry % n)];
         }
         looks.push_back(look);
     }
