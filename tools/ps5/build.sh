@@ -122,17 +122,26 @@ python3 "$here/tools/ps5/patch_sdl_conformance.py" "$sdl/src/gpu/vulkan/SDL_gpu_
     die "tools/ps5/patch_sdl_conformance.py"
 echo "SDK $sdk, SDL $sdl"
 
+step "4b. FFmpeg for the PS5 (tools/build_ffmpeg.sh with the payload SDK's compiler; once)"
+if [[ ! -f $here/build/deps/ffmpeg-ps5/lib/libavcodec.a ]]; then
+    CC="$sdk/bin/prospero-clang" AR="$sdk/bin/prospero-ar" NM="$sdk/bin/prospero-nm" RANLIB="$sdk/bin/prospero-ranlib" \
+        FFMPEG_CONFIGURE_EXTRA="--target-os=freebsd --arch=x86_64 --enable-cross-compile --enable-pic" \
+        sh "$here/tools/build_ffmpeg.sh" > "$work/ffmpeg-ps5.log" 2>&1 ||
+        { tail -30 "$work/ffmpeg-ps5.log" || true; die "tools/build_ffmpeg.sh (log: $work/ffmpeg-ps5.log)"; }
+fi
+echo "FFmpeg: $here/build/deps/ffmpeg-ps5"
+
 step "5. Engstrom (the payload SDK's toolchain, SDL3 with SDL_GPU on, RADV) into $build"
 export PS5_CLANG=${PS5_CLANG:-$(command -v clang)}
 export PS5_DIST_DIR=$dist
 export SDL_LICENSE=$sdl/LICENSE.txt
-if [[ ! -f $build/build.ninja ]]; then
-    mkdir -p "$build"
-    cmake -S "$here" -B "$build" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$sdk/toolchain/prospero.cmake" \
-        -DCMAKE_BUILD_TYPE=Release -DENGSTROM_PS5_SDL_DIR="$sdl" -DPS5_VULKAN_DIR="$vulkan" \
-        -DPS5_DEVILUTIONX_DIR="$dx" -DPS5_PAYLOAD_SDK="$sdk" > "$build/configure.log" 2>&1 ||
-        { tail -40 "$build/configure.log" || true; die "cmake configure (log: $build/configure.log)"; }
-fi
+# Configured every time (cheap): it picks up FFmpeg once built.
+mkdir -p "$build"
+cmake -S "$here" -B "$build" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$sdk/toolchain/prospero.cmake" \
+    -DCMAKE_BUILD_TYPE=Release -DENGSTROM_PS5_SDL_DIR="$sdl" -DPS5_VULKAN_DIR="$vulkan" \
+    -DPS5_DEVILUTIONX_DIR="$dx" -DPS5_PAYLOAD_SDK="$sdk" > "$build/configure.log" 2>&1 ||
+    { tail -40 "$build/configure.log" || true; die "cmake configure (log: $build/configure.log)"; }
+grep -i "ffmpeg\|movies" "$build/configure.log" | head -2 || true
 config=$(find "$build/sdl" -name SDL_build_config.h -path '*build_config*' | head -1)
 for define in SDL_VIDEO_DRIVER_PS5 SDL_VIDEO_VULKAN SDL_GPU_VULKAN SDL_JOYSTICK_PS5; do
     grep -q "^#define $define 1" "$config" || die "$define is not on in $config"

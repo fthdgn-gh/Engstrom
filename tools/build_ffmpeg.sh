@@ -40,12 +40,14 @@ case "$machine" in
     *) arch=${machine%%-*} ;;
 esac
 case "$machine" in
+    *ps5* | *prospero*) platform=ps5 ;;
     *mingw* | *windows*) platform=windows ;;
     *apple* | *darwin*) platform=macos ;;
     *linux*) platform=linux ;;
     *) platform=unknown ;;
 esac
 TARGET=$platform-$arch
+[ "$platform" = ps5 ] && TARGET=ps5 # one CPU: the target is the console
 
 PREFIX=${1:-$ROOT/build/deps/ffmpeg-$TARGET}
 WORK=$ROOT/build/deps/ffmpeg-src
