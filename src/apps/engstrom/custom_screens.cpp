@@ -46,6 +46,7 @@ CustomScreens::CustomScreens(gfx::Device& device, const std::string& installDir,
             groups_ = assets::parseCarGroups(std::string(text->begin(), text->end()), "arcadeunlock.txt");
         }
         if (auto defs = files.read("cardefs.txt")) cars_ = assets::parseCarDefs(*defs);
+        if (auto data = files.read("arcadecollection.txt")) collection_ = assets::parseCarCollection(*data);
         if (auto data = core::GameFiles::readConfig("custom-race.toml")) {
             const toml::table config = core::parseConfig({data->begin(), data->end()}, "custom-race.toml");
             if (const toml::node* list = config.get("districts")) districts_ = core::configList(*list);
@@ -124,18 +125,19 @@ void CustomScreens::showGroup(play::FrontEndWindow& w) {
         }
     }
     w.screen().setMenuItems("CARMENU", captions);
+    // The list is centred on its middle row (the game selects it).
     if (frontend::Menu* list = w.menus().find("CARMENU")) {
         list->setItems(items);
-        list->select(0);
+        list->select(int(items.size() / 2));
     }
 }
 
 CustomScreens::Choice CustomScreens::stepGroups(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds&) {
     const int before = choices_.group;
     showGroup(w);
-    // The car list only shows: it keeps its first row.
+    // The car list only shows: it keeps its middle row.
     if (before == choices_.group) {
-        if (frontend::Menu* list = w.menus().find("CARMENU")) list->select(0);
+        if (frontend::Menu* list = w.menus().find("CARMENU")) list->select(int(list->items().size() / 2));
     }
     if (code == frontend::UiCode::Back) return Choice::Back;
     return code == frontend::UiCode::Select ? Choice::Enter : Choice::None;
@@ -145,6 +147,7 @@ CustomScreens::Choice CustomScreens::stepGroups(play::FrontEndWindow& w, fronten
 
 void CustomScreens::openCar(play::FrontEndWindow& w) {
     if (!unlocks_) unlocks_ = makeUnlocks();
+    colourIndex_ = 0;  // UP / DOWN start from the palette's first entry each visit
     const std::vector<std::string>& cars = groupCars();
     if (carSlot_ >= cars.size()) carSlot_ = 0;
     // A locked car gives way to the group's last unlocked one.
@@ -176,6 +179,8 @@ assets::CarLook CustomScreens::carLook() {
     player.car = choices_.car;
     player.modLevel = choices_.modLevel;
     player.paint = choices_.paint;
+    player.hasColour = choices_.hasColour;
+    player.colour = choices_.colour;
     one.cars.push_back(player);
     one.decal = one.wheel = -1;  // the car's own
     one.custom = true;
@@ -245,11 +250,13 @@ void CustomScreens::showCar(play::FrontEndWindow& w) {
     if (cars.empty()) return;
     choices_.car = cars[carSlot_ % cars.size()];
     choices_.modLevel = mods_[choices_.car];
-    const int paints = int(cars_.paints.size());
-    auto colour = paint_.find(choices_.car);
-    if (colour == paint_.end())
-        colour = paint_.emplace(choices_.car, paints > 0 ? int(random_() % unsigned(paints)) : 0).first;
-    choices_.paint = colour->second;
+    // Its colour: the palette entry UP / DOWN gave it this session, else its
+    // own (arcadecollection.txt).
+    const auto chosen = paint_.find(choices_.car);
+    choices_.paint = chosen != paint_.end() ? chosen->second : -1;
+    const auto own = collection_.find(core::toLower(choices_.car));
+    choices_.hasColour = own != collection_.end();
+    if (choices_.hasColour) choices_.colour = own->second;
     scene::UiScreen& s = w.screen();
     const assets::CarDef* def = cars_.find(choices_.car);
     s.setText("CARNAME", def ? def->displayName : choices_.car);
@@ -292,7 +299,10 @@ CustomScreens::Choice CustomScreens::stepCar(play::FrontEndWindow& w, frontend::
     switch (code) {
         case C::Up:
         case C::Down:
-            paint_[choices_.car] = (choices_.paint + (code == C::Up ? 1 : paints - 1)) % paints;
+            // The screen's one index through the palette (0 as it opens), the
+            // car taking the entry.
+            colourIndex_ = (colourIndex_ + (code == C::Up ? 1 : paints - 1)) % paints;
+            paint_[choices_.car] = colourIndex_;
             sounds.play("CLICK");
             break;
         case C::Left:

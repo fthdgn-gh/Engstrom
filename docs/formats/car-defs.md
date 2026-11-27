@@ -121,6 +121,17 @@ Body`): `Car Colour` the base (×0.8 when the material is `Metallic`),
 the metallic shineyness, `Pearlescent Shininess` = 6 × the pearlescent's +
 0.01.
 
+### Default colours
+
+`arcadecollection.txt` gives each of the 52 cars a colour of its own,
+`BeginCar <id>`, `BaseColour r g b`, `MetallicColour r g b`, `EndCar`
+(`PearlescentColour` is allowed but unused). `BaseColour` is the base and
+the pearlescent colour too; the shines are 0.5 (metallic) and 0.1
+(pearlescent); a car without a line keeps white base, black metallic,
+white pearlescent. The game reads it once per run into the custom race's
+car records, so custom race's car screen first shows each car in it (the
+Punto yellow, 239 189 14).
+
 ## Visual parts
 
 How a car is dressed (the port:

@@ -76,6 +76,13 @@ struct CarDefs {
 
 CarDefs parseCarDefs(const std::vector<uint8_t>& data);
 
+// arcadecollection.txt: each car's own colour, the one custom race's car
+// screen first shows (docs/formats/car-defs.md, "Default colours"), by
+// lower-case car id. BaseColour is the base and the pearlescent colour,
+// MetallicColour the metallic one; the shines are the game's defaults
+// (metallic 0.5, pearlescent 0.1).
+std::map<std::string, Paint> parseCarCollection(const std::vector<uint8_t>& data);
+
 // The neon underglow colours (cardefs.txt "[NeonColour] r g b" lines, RGB
 // 0..255), from which the game picks one at random for each car whose parts
 // it randomises.

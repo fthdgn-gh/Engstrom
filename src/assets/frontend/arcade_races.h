@@ -21,6 +21,10 @@ struct ArcadeRaceCar {
     // parts, and the car's colour from the palette (cardefs.txt), -1 none.
     int partsLevel = -1;
     int paint = -1;
+    // Custom race only: a colour of its own when `paint` is -1 (the
+    // player's car in its arcadecollection.txt colour).
+    bool hasColour = false;
+    Paint colour;
 };
 
 struct ArcadeRace {
@@ -40,7 +44,7 @@ struct ArcadeRace {
     Paint paint;  // the player's car colour (CarColour)
     int decal = 0, wheel = 0;
     float decalColour[3] = {}, wheelColour[3] = {}, neonColour[3] = {};  // 0-1
-    uint32_t seed = 0;  // custom race: its draws (parts, dress) vary by it; arcade races 0
+    uint32_t seed = 0;    // custom race: its draws (parts, dress) vary by it; arcade races 0
     bool custom = false;  // a custom race's (game::buildCustomRace): no arcade livery or bonnet
 
     const ArcadeRaceCar* player() const;

@@ -182,6 +182,8 @@ assets::ArcadeRace buildCustomRace(const CustomChoices& c, const std::vector<std
     player.car = c.car;
     player.modLevel = c.modLevel;
     player.paint = c.paint;
+    player.hasColour = c.paint < 0 && c.hasColour;
+    player.colour = c.colour;
     race.cars.push_back(player);
     if (groupCars.empty()) return race;
 

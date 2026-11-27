@@ -28,10 +28,12 @@ RouteKind routeKind(const std::string& world);
 bool routeReversed(const std::string& world);  // "_rev" (any case)
 
 struct CustomChoices {
-    int group = 0;     // 0..7 (GROUP G .. GROUP A, ALL CARS)
-    std::string car;   // a car id
-    int paint = 0;     // the palette's colour (cardefs.txt), the car screen's UP / DOWN
-    int modLevel = 0;  // 0 stock, 2 AUTO-MOD (parts of level 2), 4 PROTOTYPE-MOD (the best)
+    int group = 0;    // 0..7 (GROUP G .. GROUP A, ALL CARS)
+    std::string car;  // a car id
+    int paint = -1;   // the palette's colour (cardefs.txt), the car screen's UP / DOWN; -1: `colour`
+    bool hasColour = false;
+    assets::Paint colour;  // the car's own (arcadecollection.txt), shown until UP / DOWN
+    int modLevel = 0;      // 0 stock, 2 AUTO-MOD (parts of level 2), 4 PROTOTYPE-MOD (the best)
     CustomType type = CustomType::Race;
     std::string district;  // a track archive's name, e.g. "Engstrom District"
     std::string route;     // its world without .wld
@@ -79,4 +81,4 @@ using CustomBhp = std::function<int(const std::string& car, int modLevel, int pa
 assets::ArcadeRace buildCustomRace(const CustomChoices& choices, const std::vector<std::string>& groupCars, int paints,
                                    const CustomBhp& bhp, std::minstd_rand& random);
 
-}  // namespace game
+} // namespace game

@@ -100,8 +100,12 @@ private:
     std::unique_ptr<game::PartsData> parts_;          // read when first needed
     std::map<std::string, int> bhp_;                  // by car and parts
     std::map<std::string, int> classes_;              // by car (driveClass)
-    std::map<std::string, int> paint_;                // the colour shown, by car (kept)
-    std::map<std::string, int> mods_;                 // the mod level, by car (stock when the groups open)
+    // The colour shown, by car (kept for the session): a palette entry once
+    // UP / DOWN chose one, else the car's own (collection_).
+    std::map<std::string, int> paint_;
+    std::map<std::string, assets::Paint> collection_;  // arcadecollection.txt
+    int colourIndex_ = 0;                              // UP / DOWN's place in the palette (0 as the screen opens)
+    std::map<std::string, int> mods_;                  // the mod level, by car (stock when the groups open)
     game::CustomChoices choices_;
     bool firstVisit_ = true;
     bool prototypes_ = false;  // PROTOTYPE-MOD offered

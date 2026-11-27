@@ -2,6 +2,7 @@
 
 #include "core/text.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <sstream>
 
@@ -42,6 +43,38 @@ const CarDef* CarDefs::find(const std::string& id) const {
         if (core::toLower(c.id) == want) return &c;
     }
     return nullptr;
+}
+
+std::map<std::string, Paint> parseCarCollection(const std::vector<uint8_t>& data) {
+    std::map<std::string, Paint> out;
+    std::istringstream text(std::string(data.begin(), data.end()));
+    Paint paint;
+    std::string car;
+    for (std::string raw; std::getline(text, raw);) {
+        std::istringstream line(core::trim(raw));
+        std::vector<std::string> w;
+        for (std::string word; line >> word;) w.push_back(word);
+        if (w.empty() || w[0][0] == ';') continue;
+        if (w[0] == "BeginCar" && w.size() > 1) {
+            car = core::toLower(w[1]);
+            paint = Paint{};  // white, black metallic, white pearlescent until set
+            std::fill(paint.base, paint.base + 3, 1.0f);
+            std::fill(paint.pearlescent, paint.pearlescent + 3, 1.0f);
+            paint.metallicShine = 0.5f;
+            paint.pearlescentShine = 0.1f;
+        } else if (w[0] == "BaseColour") {
+            readColour(w, paint.base, nullptr);
+            std::copy(paint.base, paint.base + 3, paint.pearlescent);
+        } else if (w[0] == "MetallicColour") {
+            readColour(w, paint.metallic, nullptr);
+        } else if (w[0] == "PearlescentColour") {
+            readColour(w, paint.pearlescent, nullptr);
+        } else if (w[0] == "EndCar" && !car.empty()) {
+            out[car] = paint;
+            car.clear();
+        }
+    }
+    return out;
 }
 
 CarDefs parseCarDefs(const std::vector<uint8_t>& data) {

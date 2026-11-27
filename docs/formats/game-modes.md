@@ -404,11 +404,18 @@ race the game comes back to the car groups.
   groups of `arcadeunlock.txt` by position (`Level` starts one, `Car <id>`
   adds a car; the file's `; H` .. comments are one letter off the menu).
   CARS IN GROUP lists the highlighted group's cars, the locked ones
-  disabled; ALL CARS reads "ALL CARS" (english.txt 1910). The first visit
+  disabled, centred on the pane (the list selects its middle row, n / 2,
+  and draws every row about it; no scrolling, UP / DOWN do nothing); ALL CARS reads "ALL CARS" (english.txt 1910). The first visit
   opens on the first group with an unlocked car. Opening it puts every car
   back to stock.
 - **The car** (`instant_selcar`): LEFT / RIGHT the group's cars (round the
-  end), UP / DOWN the colour (the palette of `cardefs.txt`), SELECT2
+  end), UP / DOWN the colour (the palette of `cardefs.txt`; each car first
+  shows its own colour, [car-defs.md](car-defs.md#default-colours); the
+  screen's place in the palette starts at entry 0 each visit, so the first
+  UP gives entry 1 and the first DOWN the last; a car keeps the colour
+  chosen until the game is closed; **Open:** whether a race changes it; the
+  game also redraws the HUD colours at random on each change, not in the
+  port), SELECT2
   (Page Down) AUTO-MOD: every category a part of level 2 (Competition),
   SELECT3 (Tab) CLEAR MODS, SELECT4 (F2) PROTOTYPE-MOD: the best parts,
   offered (the `PROT_` elements) only once every normal arcade race is
