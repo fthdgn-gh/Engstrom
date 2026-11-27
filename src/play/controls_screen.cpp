@@ -1,0 +1,381 @@
+#include "play/controls_screen.h"
+
+#include "assets/frontend/ui_window.h"
+#include "core/config_file.h"
+#include "core/log.h"
+#include "core/text.h"
+#include "input/actions.h"
+
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <sstream>
+
+namespace play {
+
+namespace {
+
+constexpr size_t kDone = 552, kResetToDefaults = 1609;  // english.txt lines
+constexpr char kMap[] = "DRIVER1";
+constexpr float kAxisPress = 0.6f, kAxisRest = 0.3f;  // a stick counts once past this, from inside that
+constexpr float kWaitLimit = 8.0f;                    // s a wait for a press lasts
+
+// The page's layout inside the window's empty frame (TEXTURED_SURFACE,
+// 0.151 0.208 0.695 0.609), in the wheel page's fonts and colours.
+constexpr float kLabelX = 0.17f, kKeyX = 0.45f, kPadX = 0.66f;
+constexpr float kHeadY = 0.215f, kFirstRowY = 0.255f, kRowStep = 0.037f, kRowHeight = 0.036f;
+
+std::string element(const std::string& type, const std::string& id, float x, float y, float width,
+                    const std::string& font, const std::string& highFont) {
+    std::ostringstream s;
+    s << "Begin" << type << " " << id << " " << x << " " << y << " " << width << " " << kRowHeight << "\n"
+      << "Colour 0 0 0 0\nFont " << font << "\nHighFont " << highFont << "\nAlign Left\nEnd" << type << "\n";
+    return s.str();
+}
+
+std::string rowId(const char* what, size_t row) {
+    return std::string("CTL_") + what + std::to_string(row);
+}
+
+} // namespace
+
+ControlsScreen::ControlsScreen(core::GameFiles& files, std::string userFile, const platform::Devices& devices,
+                               const std::vector<std::string>& strings)
+    : files_(files), userFile_(std::move(userFile)), devices_(devices), strings_(strings) {
+    // The rows and the page's own words (config/controls.toml).
+    std::map<std::string, input::ActionLabel> labels;
+    if (auto text = files_.read("controls_dx9_e.txt")) labels = input::parseActionLabels({text->begin(), text->end()});
+    if (auto data = core::GameFiles::readConfig("controls.toml")) {
+        try {
+            const toml::table config = core::parseConfig({data->begin(), data->end()}, "controls.toml");
+            if (const toml::array* rows = config["rows"].as_array()) {
+                for (const toml::node& n : *rows) {
+                    const toml::table* t = n.as_table();
+                    if (!t) continue;
+                    Row row;
+                    row.action = t->get("action") ? core::configText(*t->get("action")) : std::string();
+                    const std::string half = t->get("half") ? core::configText(*t->get("half")) : std::string();
+                    row.half = half == "negative" ? -1 : half == "positive" ? 1 : 0;
+                    row.label = t->get("label") ? core::configText(*t->get("label")) : row.action;
+                    // The game's name for it, in its own language, where it has one.
+                    if (auto it = labels.find(row.action); it != labels.end()) {
+                        const std::string& own = row.half > 0 ? it->second.control2 : it->second.control;
+                        if (!own.empty()) row.label = own;
+                    }
+                    row.label = core::toUpper(row.label);
+                    if (!row.action.empty()) rows_.push_back(row);
+                }
+            }
+            const auto text = [&](const char* key, std::string& out) {
+                if (const toml::node* n = config["text"][key].node()) out = core::configText(*n);
+            };
+            text("keyboard", keyboardText_);
+            text("pad", padText_);
+            text("none", noneText_);
+            text("press_key", pressKeyText_);
+            text("press_pad", pressPadText_);
+        } catch (const std::exception& e) {
+            core::logWarning(e.what());
+        }
+    }
+    if (rows_.empty()) core::logWarning("controls.toml: no rows; the CONTROLS page is empty");
+}
+
+void ControlsScreen::load(bool defaults) {
+    // DRIVER1's bindings, the game's maps of it together (keyboard and game
+    // devices from controls_dx9, pads from controls_xbox).
+    const std::vector<input::ActionMap> maps = input::loadControls(files_, defaults ? std::string() : userFile_);
+    std::vector<input::Binding>& out = defaults ? defaults_ : bindings_;
+    out.clear();
+    for (const input::ActionMap& m : maps) {
+        if (m.name == kMap) out.insert(out.end(), m.bindings.begin(), m.bindings.end());
+    }
+}
+
+void ControlsScreen::open(FrontEndWindow& w) {
+    load(false);
+    load(true);
+    focus_ = 0;
+    column_ = Column::Keyboard;
+    capturing_ = false;
+    scene::UiScreen& s = w.screen();
+    if (!s.has("CTL_DONE")) {  // the window is kept: made once
+        const std::string font = "concielian12 255 255 255 255", high = "concielian12 255 0 180 255";
+        const std::string head = "concielian12 255 232 106 23";
+        std::string ui = "[BeginUI]\n";
+        ui += element("Text", "CTL_HEAD_KEY", kKeyX, kHeadY, 0.2f, head, head);
+        ui += element("Text", "CTL_HEAD_PAD", kPadX, kHeadY, 0.18f, head, head);
+        ui += element("Text", "CTL_PROMPT", 0.45f, 0.117f, 0.46f, font, font);
+        for (size_t r = 0; r < rows_.size(); ++r) {
+            const float y = kFirstRowY + kRowStep * float(r);
+            ui += element("Text", rowId("L", r), kLabelX, y, 0.27f, font, font);
+            ui += element("Button", rowId("K", r), kKeyX, y, 0.2f, font, high);
+            ui += element("Button", rowId("P", r), kPadX, y, 0.18f, font, high);
+        }
+        const float y = kFirstRowY + kRowStep * float(rows_.size()) + 0.01f;
+        ui += element("Button", "CTL_RESET", kLabelX, y, 0.5f, font, high);
+        ui += element("Button", "CTL_DONE", kLabelX, y + kRowStep, 0.5f, font, high);
+        ui += "[EndUI]\n";
+        for (const assets::UiElement& e : assets::parseUiWindow(ui, "controls page").elements) s.addElement(e);
+    }
+    show(w);
+}
+
+ControlsScreen::Cell ControlsScreen::cell(const Row& row, Column column) const {
+    const auto pad = [](const input::Control& c) {
+        return c.kind == input::Control::Kind::GamepadAxis || c.kind == input::Control::Kind::GamepadButton;
+    };
+    const auto key = [](const input::Control& c) { return c.kind == input::Control::Kind::Key; };
+    for (size_t i = 0; i < bindings_.size(); ++i) {
+        const input::Binding& b = bindings_[i];
+        if (b.action != row.action) continue;
+        const bool mine = column == Column::Keyboard ? key(b.control) : pad(b.control);
+        if (!mine) continue;
+        if (row.half != 0) {
+            // A pair of controls (one each way), or a whole axis.
+            if (b.control2.valid()) return {int(i), row.half > 0};
+            if (b.control.kind == input::Control::Kind::GamepadAxis && (b.sign == 0 || b.sign == row.half))
+                return {int(i), false};
+            continue;
+        }
+        if (!b.control2.valid()) return {int(i), false};
+    }
+    return {};
+}
+
+platform::GamepadFamily ControlsScreen::family() const {
+    return devices_.gamepads.empty() ? platform::GamepadFamily::Xbox : devices_.gamepads.front().family;
+}
+
+std::string ControlsScreen::cellText(const Row& row, Column column) const {
+    const Cell c = cell(row, column);
+    if (c.binding < 0) return noneText_;
+    const input::Binding& b = bindings_[size_t(c.binding)];
+    const input::Control& control = c.second ? b.control2 : b.control;
+    // A whole axis on a row of one side: that side of it.
+    const int sign = b.sign != 0 ? b.sign : (b.control2.valid() ? 0 : row.half);
+    const std::string name = input::displayName(control, family(), sign);
+    return name.empty() ? noneText_ : name;
+}
+
+void ControlsScreen::show(FrontEndWindow& w) {
+    scene::UiScreen& s = w.screen();
+    s.setText("CTL_HEAD_KEY", keyboardText_);
+    s.setText("CTL_HEAD_PAD", padText_);
+    s.setText("CTL_PROMPT", capturing_ ? (column_ == Column::Keyboard ? pressKeyText_ : pressPadText_) : "");
+    for (size_t r = 0; r < rows_.size(); ++r) {
+        s.setText(rowId("L", r), rows_[r].label);
+        const bool here = int(r) == focus_;
+        for (Column c : {Column::Keyboard, Column::Pad}) {
+            const std::string id = rowId(c == Column::Keyboard ? "K" : "P", r);
+            const bool waiting = capturing_ && here && column_ == c;
+            s.setText(id, waiting ? "..." : cellText(rows_[r], c));
+            s.setHighlighted(id, here && column_ == c);
+        }
+    }
+    s.setText("CTL_RESET", kResetToDefaults < strings_.size() ? strings_[kResetToDefaults] : "RESET TO DEFAULTS");
+    s.setText("CTL_DONE", kDone < strings_.size() ? strings_[kDone] : "DONE");
+    s.setHighlighted("CTL_RESET", focus_ == int(rows_.size()));
+    s.setHighlighted("CTL_DONE", focus_ == int(rows_.size()) + 1);
+}
+
+void ControlsScreen::startCapture() {
+    capturing_ = true;
+    captureTime_ = 0;
+    // What is held now (the SELECT that started it) counts only once let go.
+    heldKeys_.clear();
+    heldButtons_.clear();
+    restAxes_.clear();
+    for (size_t k = 0; k < devices_.keys.size(); ++k) {
+        if (devices_.keys[k]) heldKeys_.insert(int(k));
+    }
+    for (size_t p = 0; p < devices_.gamepads.size(); ++p) {
+        const platform::Gamepad& pad = devices_.gamepads[p];
+        for (size_t b = 0; b < pad.buttons.size(); ++b) {
+            if (pad.buttons[b]) heldButtons_.insert({p, int(b)});
+        }
+        restAxes_.push_back(pad.axes);
+    }
+}
+
+bool ControlsScreen::capture(input::Control& got, int& sign) {
+    using K = input::Control::Kind;
+    for (auto it = heldKeys_.begin(); it != heldKeys_.end();) {
+        it = devices_.keys[size_t(*it)] ? std::next(it) : heldKeys_.erase(it);
+    }
+    sign = 0;
+    if (column_ == Column::Keyboard) {
+        for (size_t k = 0; k < devices_.keys.size(); ++k) {
+            if (!devices_.keys[k] || heldKeys_.count(int(k))) continue;
+            const input::Control c{K::Key, int(k)};
+            if (input::controlName(c).empty()) continue;  // a key the controls files cannot name
+            got = c;
+            return true;
+        }
+        return false;
+    }
+    const bool steering = rows_[size_t(focus_)].half != 0;
+    for (size_t p = 0; p < devices_.gamepads.size(); ++p) {
+        const platform::Gamepad& pad = devices_.gamepads[p];
+        for (size_t b = 0; b < pad.buttons.size(); ++b) {
+            if (!pad.buttons[b]) {
+                heldButtons_.erase({p, int(b)});
+            } else if (!heldButtons_.count({p, int(b)}) && !steering) {
+                got = {K::GamepadButton, int(b)};
+                return true;
+            }
+        }
+        for (size_t a = 0; a < pad.axes.size(); ++a) {
+            const float rest = p < restAxes_.size() ? std::fabs(restAxes_[p][a]) : 0.0f;
+            if (std::fabs(pad.axes[a]) < kAxisPress || rest > kAxisRest) {
+                if (p < restAxes_.size() && std::fabs(pad.axes[a]) < kAxisRest) restAxes_[p][a] = 0.0f;
+                continue;
+            }
+            const bool trigger =
+                a == size_t(platform::GamepadAxis::LeftTrigger) || a == size_t(platform::GamepadAxis::RightTrigger);
+            if (steering && trigger) continue;  // steering takes a stick
+            got = {K::GamepadAxis, int(a)};
+            // A stick one way for a one-way action; steering takes the whole axis.
+            sign = trigger || steering ? 0 : (pad.axes[a] < 0.0f ? -1 : 1);
+            return true;
+        }
+    }
+    return false;
+}
+
+void ControlsScreen::assign(const input::Control& control, int sign) {
+    const Row& row = rows_[size_t(focus_)];
+    const Cell c = cell(row, column_);
+    if (c.binding >= 0) {
+        input::Binding& b = bindings_[size_t(c.binding)];
+        if (b.control2.valid() && row.half != 0) {
+            (c.second ? b.control2 : b.control) = control;
+        } else {
+            b.control = control;
+            b.control2 = {};
+            b.sign = sign;
+        }
+        return;
+    }
+    // None yet: a new binding like the action's others (its type, one-shot).
+    input::Binding b;
+    b.action = row.action;
+    for (const input::Binding& other : bindings_) {
+        if (other.action != row.action) continue;
+        b.analogue = other.analogue;
+        b.oneShot = other.oneShot;
+        if (row.half != 0 && other.control2.valid()) {
+            b.attack = other.attack;
+            b.decay = other.decay;
+        }
+        break;
+    }
+    b.control = control;
+    b.sign = sign;
+    if (row.half != 0 && control.kind == input::Control::Kind::Key) b.control2 = control;  // a pair, both ways for now
+    bindings_.push_back(b);
+}
+
+bool ControlsScreen::save() const {
+    // The user's file: its other maps and actions as they were, the rows'
+    // actions with every binding they now have (the user's bindings of an
+    // action replace the game's: input::applyUserControls).
+    std::vector<input::ActionMap> user;
+    if (std::ifstream in(userFile_, std::ios::binary); in) {
+        std::stringstream text;
+        text << in.rdbuf();
+        user = input::parseControls(text.str());
+    }
+    const auto onPage = [&](const std::string& action) {
+        for (const Row& r : rows_) {
+            if (r.action == action) return true;
+        }
+        return false;
+    };
+    input::ActionMap* driver = nullptr;
+    for (input::ActionMap& m : user) {
+        if (m.name != kMap) continue;
+        m.bindings.erase(std::remove_if(m.bindings.begin(), m.bindings.end(),
+                                        [&](const input::Binding& b) { return onPage(b.action); }),
+                         m.bindings.end());
+        if (!driver) driver = &m;
+    }
+    if (!driver) {
+        user.push_back({kMap, {}});
+        driver = &user.back();
+    }
+    for (const input::Binding& b : bindings_) {
+        if (onPage(b.action)) driver->bindings.push_back(b);
+    }
+    std::ofstream out(userFile_, std::ios::binary);
+    out << "; Engstrom's controls over the game's (its CONTROLS page writes the driving\n"
+           "; actions here). Same syntax as the game's controls files.\n\n"
+        << input::writeControls(user);
+    if (!out) {
+        core::logWarning("controls: cannot write " + userFile_);
+        return false;
+    }
+    core::logInfo("controls: saved " + userFile_);
+    return true;
+}
+
+ControlsScreen::Result ControlsScreen::step(FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds,
+                                            float seconds) {
+    using frontend::UiCode;
+    if (capturing_) {
+        // Waiting for a press: the menu keys are the player's to bind; ESC
+        // (or the wait running out) gives up.
+        captureTime_ += seconds;
+        input::Control got;
+        int sign = 0;
+        const bool escape =
+            devices_.keys[size_t(platform::Key::Escape)] && !heldKeys_.count(int(platform::Key::Escape));
+        if (escape || captureTime_ > kWaitLimit) {
+            capturing_ = false;
+            sounds.play("CLICK");
+        } else if (capture(got, sign)) {
+            assign(got, sign);
+            capturing_ = false;
+            sounds.play("CLICK");
+        }
+        if (!capturing_) show(w);
+        return Result::None;
+    }
+    const int last = int(rows_.size()) + 1;  // DONE
+    switch (code) {
+        case UiCode::Up:
+        case UiCode::Down:
+            focus_ = (focus_ + (code == UiCode::Down ? 1 : last)) % (last + 1);
+            sounds.play("SELECT");
+            show(w);
+            break;
+        case UiCode::Left:
+        case UiCode::Right:
+            if (focus_ < int(rows_.size())) {
+                column_ = column_ == Column::Keyboard ? Column::Pad : Column::Keyboard;
+                sounds.play("SELECT");
+                show(w);
+            }
+            break;
+        case UiCode::Select:
+            sounds.play("CLICK");
+            if (focus_ < int(rows_.size())) {
+                startCapture();
+            } else if (focus_ == int(rows_.size())) {
+                bindings_ = defaults_;  // the game's, until DONE keeps them
+            } else {
+                save();
+                return Result::Done;
+            }
+            show(w);
+            break;
+        case UiCode::Back:
+            sounds.play("CLICK");
+            return Result::Back;
+        default:
+            break;
+    }
+    return Result::None;
+}
+
+} // namespace play

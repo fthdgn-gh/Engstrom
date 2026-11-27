@@ -115,8 +115,10 @@ int run(int argc, char** argv) {
     // The player's options (settings.toml in the settings folder).
     game::Options options = engstrom::loadOptions(window->settingsFolder());
     const auto saveOptions = [&] { engstrom::saveOptions(window->settingsFolder(), options); };
+    play::ControlsScreen controlsScreen(files, window->settingsFolder() + "controls.txt", window->devices(), strings);
     engstrom::FrontEnd frontEnd(*device, settings, std::move(flow), std::move(strings), args.first, options,
                                 saveOptions);
+    frontEnd.setControlsScreen(&controlsScreen);
 
     // The front end steps at 1/60 s, as the game's frame; drawing follows the screen.
     constexpr float kStep = 1.0f / 60.0f;

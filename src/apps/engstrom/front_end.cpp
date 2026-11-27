@@ -86,7 +86,11 @@ void FrontEnd::opened(const std::string& name) {
         // OPTIONS: its menu, and each page. The backdrop opens its window on
         // top (`open`).
         if (kind == "optionsmenu") optionsScreens_.openMenu(w);
-        if (kind.rfind("options", 0) == 0 && kind != "optionsmenu") optionsScreens_.openPage(kind, w);
+        if (kind == "optionscontrols") {
+            if (controls_) controls_->open(w);
+        } else if (kind.rfind("options", 0) == 0 && kind != "optionsmenu") {
+            optionsScreens_.openPage(kind, w);
+        }
         if (!e->get("open").empty()) navigator_.request(frontend::Navigator::Move::Open, e->get("open"));
         // The texts the window's code makes Multiline.
         for (const std::string& id : e->list("multiline")) w.screen().setMultiline(id, true);
@@ -236,6 +240,12 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         sounds_.play("CLICK");
         // A series just completed goes back to the series list.
         if (auto route = flow_.route(name, arcade_.news().seriesComplete ? "complete" : "ok")) follow(*route);
+    } else if (kind == "optionscontrols") {
+        // The port's controls page: DONE keeps the bindings, BACK leaves them.
+        if (!controls_) return;
+        const play::ControlsScreen::Result r = controls_->step(window(name), code, sounds_, seconds);
+        if (r == play::ControlsScreen::Result::None) return;
+        if (auto route = flow_.route(name, r == play::ControlsScreen::Result::Done ? "done" : "back")) follow(*route);
     } else if (kind.rfind("options", 0) == 0 && kind != "optionsmenu") {
         // An options page: left by DONE or BACK, the options kept.
         const play::OptionsScreens::Result r =

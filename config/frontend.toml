@@ -100,8 +100,8 @@ on.yes  = "goto start"
 
 # --- Options -------------------------------------------------------------------
 # The backdrop, the OPTIONS list on it, and the pages (each takes the list's
-# place, and gives it back). CONTROLS (the game rebinds the controller, no
-# page) waits for the port's own control mapping screen.
+# place, and gives it back). CONTROLS: the game rebinds the controller with
+# DirectInput's dialog in opts_ctl_pc; the port has its own page there.
 [window.opts_bg]
 kind = "Backdrop"
 open = "opts_menu"
@@ -112,12 +112,17 @@ menu       = "MENU"
 follow     = "BACKMENU"
 on.audio   = "replace opts_audio"
 on.game    = "replace opts_game_pc"
-on.control = "message not_yet"
+on.control = "replace opts_ctl_pc"
 on.graph   = "replace opts_graphics"
 on.wheel   = "replace opts_wheel_dx9"
 on.voice   = "replace opts_voice"
 on.done    = "goto menu"
 on.back    = "goto menu"
+
+[window.opts_ctl_pc]
+kind    = "OptionsControls"
+on.done = "replace opts_menu"
+on.back = "replace opts_menu"
 
 [window.opts_audio]
 kind    = "OptionsAudio"

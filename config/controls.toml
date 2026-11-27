@@ -1,0 +1,30 @@
+# The CONTROLS screen (docs/port/frontend.md, "Control mapping"): the port's
+# own page in the game's empty controls window (opts_ctl_pc). Its rows are
+# DRIVER1 actions, in order; `half` picks one side of an action bound as a
+# pair of keys or one axis ("negative": Control, the left; "positive":
+# Control2, the right). A row's name is the game's for that control (its
+# controls_dx9_<language>.txt); `label` is used where the game gives none.
+
+rows = [
+    { action = "STEERING", half = "negative", label = "Steer Left" },
+    { action = "STEERING", half = "positive", label = "Steer Right" },
+    { action = "THROTTLE", label = "Throttle" },
+    { action = "BRAKE", label = "Brake" },
+    { action = "HANDBRAKE", label = "Handbrake" },
+    { action = "REVERSE", label = "Reverse" },
+    { action = "NITRO", label = "Nitro" },
+    { action = "GEAR_UP", label = "Gear Up" },
+    { action = "GEAR_DOWN", label = "Gear Down" },
+    { action = "CHANGE_CAMERA", label = "Change View" },
+    { action = "REAR_VIEW", label = "Rear View" },
+    { action = "DRIVER_HORN", label = "Horn" },
+    { action = "RESET", label = "Reset Car" },
+]
+
+# The page's own words (the game has none for them).
+[text]
+keyboard = "KEYBOARD"
+pad = "PAD"
+none = "-"
+press_key = "PRESS A KEY (ESC: CANCEL)"
+press_pad = "PRESS A BUTTON OR MOVE A STICK (ESC: CANCEL)"

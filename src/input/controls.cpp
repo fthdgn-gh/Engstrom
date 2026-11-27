@@ -186,4 +186,160 @@ std::vector<ActionMap> parseControls(const std::string& text, std::vector<std::s
     return maps;
 }
 
+std::string controlName(const Control& control) {
+    switch (control.kind) {
+        case Control::Kind::Key:
+            for (const auto& [name, key] : keyNames()) {
+                if (int(key) == control.index) return name;
+            }
+            return {};
+        case Control::Kind::GamepadAxis:
+        case Control::Kind::GamepadButton:
+            for (const auto& [name, c] : gamepadNames()) {
+                if (c.kind == control.kind && c.index == control.index) return name;
+            }
+            return {};
+        case Control::Kind::JoystickAxis: {
+            static const char* const kAxes[] = {"AXIS_X", "AXIS_Y", "AXIS_Z", "AXIS_RX", "AXIS_RY", "AXIS_RZ"};
+            return control.index >= 0 && control.index < 6 ? kAxes[control.index] : std::string();
+        }
+        case Control::Kind::JoystickButton:
+            return "BUTTON_" + std::to_string(control.index);
+        case Control::Kind::None:
+            break;
+    }
+    return {};
+}
+
+std::string writeControls(const std::vector<ActionMap>& maps) {
+    std::ostringstream out;
+    for (const ActionMap& map : maps) {
+        out << "[BeginActionMap]\nName " << map.name << "\n\n";
+        for (const Binding& b : map.bindings) {
+            const std::string control = controlName(b.control);
+            if (control.empty()) continue;
+            out << "[BeginAction]\nName " << b.action << "\nType " << (b.analogue ? "ANALOGUE" : "DIGITAL") << "\n";
+            out << "Control " << control << "\n";
+            if (b.control2.valid()) out << "Control2 " << controlName(b.control2) << "\n";
+            if (b.sign != 0) out << "Sign " << (b.sign < 0 ? "NEGATIVE" : "POSITIVE") << "\n";
+            if (b.deadzone != 0.0f) out << "Deadzone " << b.deadzone << "\n";
+            if (b.oneShot) out << "OneShot\n";
+            if (b.attack != 0.0f) out << "Attack " << b.attack << "\n";
+            if (b.decay != 0.0f) out << "Decay " << b.decay << "\n";
+            out << "[EndAction]\n\n";
+        }
+        out << "[EndActionMap]\n\n";
+    }
+    return out.str();
+}
+
+std::map<std::string, ActionLabel> parseActionLabels(const std::string& text) {
+    // The name is the quoted part after the control: 'Steer Left'.
+    const auto quoted = [](const std::string& value) {
+        const size_t a = value.find('\'');
+        const size_t b = a == std::string::npos ? a : value.find('\'', a + 1);
+        return b == std::string::npos ? std::string() : value.substr(a + 1, b - a - 1);
+    };
+    std::map<std::string, ActionLabel> labels;
+    std::string action;
+    ActionLabel block;
+    std::istringstream lines(text);
+    for (std::string line; std::getline(lines, line);) {
+        line = core::trim(line);
+        std::string key = line, value;
+        if (const size_t space = line.find_first_of(" \t"); space != std::string::npos) {
+            key = line.substr(0, space);
+            value = core::trim(line.substr(space));
+        }
+        key = core::toLower(key);
+        if (key == "[beginaction]") action.clear(), block = {};
+        if (key == "name") action = value;
+        if (key == "control") block.control = quoted(value);
+        if (key == "control2") block.control2 = quoted(value);
+        if (key != "[endaction]" || action.empty() || block.control.empty()) continue;
+        // A pair's names (Steer Left, Steer Right) over a single control's (Steering).
+        ActionLabel& l = labels[action];
+        if (!block.control2.empty() && l.control2.empty()) {
+            l = block;
+        } else if (l.control.empty()) {
+            l.control = block.control;
+        }
+    }
+    return labels;
+}
+
+std::string displayName(const Control& control, platform::GamepadFamily family, int sign) {
+    using F = platform::GamepadFamily;
+    switch (control.kind) {
+        case Control::Kind::Key: {
+            static const std::map<int, std::string> special = {
+                {int(Key::Up), "UP"},
+                {int(Key::Down), "DOWN"},
+                {int(Key::Left), "LEFT"},
+                {int(Key::Right), "RIGHT"},
+                {int(Key::Return), "ENTER"},
+                {int(Key::Backspace), "BACKSPACE"},
+                {int(Key::PageUp), "PAGE UP"},
+                {int(Key::PageDown), "PAGE DOWN"},
+                {int(Key::LeftControl), "LEFT CTRL"},
+                {int(Key::RightControl), "RIGHT CTRL"},
+                {int(Key::LeftShift), "LEFT SHIFT"},
+                {int(Key::RightShift), "RIGHT SHIFT"},
+                {int(Key::LeftAlt), "LEFT ALT"},
+                {int(Key::RightAlt), "RIGHT ALT"},
+                {int(Key::Escape), "ESC"},
+            };
+            if (auto it = special.find(control.index); it != special.end()) return it->second;
+            std::string name = controlName(control);
+            if (name.rfind("KEY_NUMPAD", 0) == 0) return "NUM " + name.substr(10);
+            return name.rfind("KEY_", 0) == 0 ? name.substr(4) : name;
+        }
+        case Control::Kind::GamepadButton: {
+            // South, East, West, North, Back, Guide, Start, sticks, shoulders, D-pad.
+            static const char* const kXbox[] = {"A",     "B",        "X",          "Y",          "VIEW",
+                                                "GUIDE", "MENU",     "LS",         "RS",         "LB",
+                                                "RB",    "D-PAD UP", "D-PAD DOWN", "D-PAD LEFT", "D-PAD RIGHT"};
+            static const char* const kPlay[] = {"CROSS", "CIRCLE",   "SQUARE",     "TRIANGLE",   "CREATE",
+                                                "PS",    "OPTIONS",  "L3",         "R3",         "L1",
+                                                "R1",    "D-PAD UP", "D-PAD DOWN", "D-PAD LEFT", "D-PAD RIGHT"};
+            static const char* const kNintendo[] = {"B",    "A",        "Y",          "X",           "MINUS",
+                                                    "HOME", "PLUS",     "LEFT STICK", "RIGHT STICK", "L",
+                                                    "R",    "D-PAD UP", "D-PAD DOWN", "D-PAD LEFT",  "D-PAD RIGHT"};
+            if (control.index < 0 || control.index >= int(GamepadButton::Count)) return {};
+            const char* const* names = family == F::PlayStation ? kPlay : family == F::Nintendo ? kNintendo : kXbox;
+            return names[control.index];
+        }
+        case Control::Kind::GamepadAxis: {
+            const bool play = family == F::PlayStation, nintendo = family == F::Nintendo;
+            const std::string lt = play ? "L2" : nintendo ? "ZL" : "LT", rt = play ? "R2" : nintendo ? "ZR" : "RT";
+            switch (GamepadAxis(control.index)) {
+                case GamepadAxis::LeftX:
+                    return sign < 0 ? "LEFT STICK LEFT" : sign > 0 ? "LEFT STICK RIGHT" : "LEFT STICK";
+                // Y is up (as XInput's; the platform layer turns SDL's round).
+                case GamepadAxis::LeftY:
+                    return sign < 0 ? "LEFT STICK DOWN" : sign > 0 ? "LEFT STICK UP" : "LEFT STICK";
+                case GamepadAxis::RightX:
+                    return sign < 0 ? "RIGHT STICK LEFT" : sign > 0 ? "RIGHT STICK RIGHT" : "RIGHT STICK";
+                case GamepadAxis::RightY:
+                    return sign < 0 ? "RIGHT STICK DOWN" : sign > 0 ? "RIGHT STICK UP" : "RIGHT STICK";
+                case GamepadAxis::LeftTrigger:
+                    return lt;
+                case GamepadAxis::RightTrigger:
+                    return rt;
+                default:
+                    return {};
+            }
+        }
+        case Control::Kind::JoystickAxis: {
+            std::string name = controlName(control);
+            return name.empty() ? name : "AXIS " + name.substr(5);
+        }
+        case Control::Kind::JoystickButton:
+            return "BUTTON " + std::to_string(control.index);
+        case Control::Kind::None:
+            break;
+    }
+    return {};
+}
+
 } // namespace input

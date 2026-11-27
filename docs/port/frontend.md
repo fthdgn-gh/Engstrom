@@ -172,6 +172,31 @@ file, which the port already reads over the game's
 (`input::userControlsFile`). Its own texts are port strings, named, so
 language packs can translate them ([modding.md](modding.md), "Languages").
 
+Built as `play::ControlsScreen` (window kind `OptionsControls`):
+
+- **Rows**: `config/controls.toml`, the driving actions in order, steering
+  as two rows (left, right). Each row's name is the game's own for that
+  control, from the DirectInput sections of `controls_dx9_<language>.txt`
+  ('Steer Left', 'Horn'), so it follows the game's language; the file's
+  `label` stands in where the game has none (Reset Car).
+- **Columns**: KEYBOARD and PAD. A pad's buttons are named after its family
+  (A/B/X/Y, CROSS/CIRCLE/SQUARE/TRIANGLE, Nintendo's B/A/Y/X), from the
+  first pad connected; wheels and other joysticks keep the game's
+  bindings (they are written back untouched).
+- **Rebinding**: SELECT on a cell, then the key, button or stick. What is
+  held as the wait starts counts only once let go; ESC or 8 s gives up.
+  Steering on the pad takes a stick (the whole axis, both rows); a
+  one-way action takes a stick in the direction pushed, a trigger, or a
+  button. No conflict check: a key can drive two actions.
+- **RESET TO DEFAULTS** puts the game's bindings back; **DONE** writes the
+  file (`controls.txt` in the settings folder): the user file's other maps
+  and actions kept, and for every action on the page all its bindings,
+  since a user binding of an action replaces all the game's for it.
+  **BACK** leaves without writing. Races read the file as they start.
+- The keyboard horn: the game binds H only in its DirectInput section,
+  which the port does not read, so the horn has no key until one is bound
+  here.
+
 ## Setup (what JuicedConfig sets, in the game)
 
 The original sets part of its options outside the game: `JuicedConfig.exe`

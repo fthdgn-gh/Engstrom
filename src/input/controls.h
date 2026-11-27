@@ -8,6 +8,7 @@
 
 #include "platform/platform.h"
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -47,5 +48,24 @@ std::vector<ActionMap> parseControls(const std::string& text, std::vector<std::s
 // The control named as in the controls files: KEY_* (DirectInput key
 // names), GAMEPAD_* (Xbox), AXIS_* and BUTTON_<n> (generic game devices).
 Control parseControl(const std::string& name);
+// The other way: a control's name in a controls file (empty: none).
+std::string controlName(const Control& control);
+
+// Maps written back in the files' syntax (what parseControls reads).
+std::string writeControls(const std::vector<ActionMap>& maps);
+
+// The names the game gives its actions on screen, from a controls file's
+// DirectInput sections (Control lines like DIKEYBOARD_LEFT 'Steer Left'): per
+// action, the first Control's and Control2's names ('Steer Left', 'Steer
+// Right'). The files are per language (controls_dx9_<language>.txt).
+struct ActionLabel {
+    std::string control, control2;
+};
+std::map<std::string, ActionLabel> parseActionLabels(const std::string& text);
+
+// A control's name for the player: KEY_PGUP is PAGE UP; a pad's buttons are
+// named after its family (A or CROSS); `sign` picks the half of an axis
+// (LEFT STICK LEFT). Upper case, for the game's fonts.
+std::string displayName(const Control& control, platform::GamepadFamily family, int sign = 0);
 
 } // namespace input

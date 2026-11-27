@@ -68,8 +68,13 @@ enum class GamepadButton : uint8_t {
     Count
 };
 
+// Whose pad it is: its buttons are named after the family (A/B/X/Y,
+// Cross/Circle/Square/Triangle, ...).
+enum class GamepadFamily : uint8_t { Xbox, PlayStation, Nintendo, Other };
+
 struct Gamepad {
     std::string name;
+    GamepadFamily family = GamepadFamily::Other;
     std::array<float, size_t(GamepadAxis::Count)> axes{};
     std::array<bool, size_t(GamepadButton::Count)> buttons{};
 };

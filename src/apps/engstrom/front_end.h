@@ -11,6 +11,7 @@
 #include "frontend/ui_input.h"
 #include "frontend/ui_sounds.h"
 #include "game/options/options.h"
+#include "play/controls_screen.h"
 #include "play/front_end_audio.h"
 #include "play/front_end_window.h"
 #include "play/movie_player.h"
@@ -59,6 +60,8 @@ public:
     void stopMusic() { audio_.stopMusic(); }
     // The options changed elsewhere (a race's pause): its volumes follow.
     void optionsChanged() { audio_.setVolumes(options_.music, options_.sfx); }
+    // The CONTROLS page (the app makes it: it needs the devices and files).
+    void setControlsScreen(play::ControlsScreen* screen) { controls_ = screen; }
 
 private:
     struct Screen {  // the state of the window's kind of screen
@@ -89,6 +92,7 @@ private:
     play::MoviePlayer movies_;
     ArcadeScreens arcade_;
     play::OptionsScreens optionsScreens_;
+    play::ControlsScreen* controls_ = nullptr;
     std::function<void()> saveOptions_;
     frontend::UiKeys held_;  // this step's held directions
     frontend::UiSounds sounds_;

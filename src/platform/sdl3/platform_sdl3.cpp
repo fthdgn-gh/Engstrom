@@ -297,6 +297,26 @@ private:
             Gamepad g;
             const char* name = SDL_GetGamepadName(pad);
             g.name = name ? name : "";
+            switch (SDL_GetGamepadType(pad)) {
+                case SDL_GAMEPAD_TYPE_XBOX360:
+                case SDL_GAMEPAD_TYPE_XBOXONE:
+                    g.family = GamepadFamily::Xbox;
+                    break;
+                case SDL_GAMEPAD_TYPE_PS3:
+                case SDL_GAMEPAD_TYPE_PS4:
+                case SDL_GAMEPAD_TYPE_PS5:
+                    g.family = GamepadFamily::PlayStation;
+                    break;
+                case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO:
+                case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
+                case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
+                case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
+                    g.family = GamepadFamily::Nintendo;
+                    break;
+                default:
+                    g.family = GamepadFamily::Other;
+                    break;
+            }
             for (size_t a = 0; a < size_t(GamepadAxis::Count); ++a) {
                 float v = normalise(SDL_GetGamepadAxis(pad, kGamepadAxes[a]));
                 // SDL's stick y grows downwards; the game's grows upwards.

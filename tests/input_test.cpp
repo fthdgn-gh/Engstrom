@@ -181,6 +181,40 @@ Control KEY_W
         check(user.bindingCount() == 5, "user file: other actions keep their bindings");
     }
 
+    {
+        // The CONTROLS page's file: written back, it reads the same.
+        const std::string written = input::writeControls(maps);
+        const auto again = input::parseControls(written);
+        bool same = again.size() == maps.size();
+        for (size_t m = 0; same && m < maps.size(); ++m) {
+            same = again[m].name == maps[m].name && again[m].bindings.size() == maps[m].bindings.size();
+            for (size_t b = 0; same && b < maps[m].bindings.size(); ++b) {
+                const input::Binding &x = maps[m].bindings[b], &y = again[m].bindings[b];
+                same = x.action == y.action && x.analogue == y.analogue && x.control.kind == y.control.kind &&
+                       x.control.index == y.control.index && x.control2.kind == y.control2.kind &&
+                       x.control2.index == y.control2.index && x.sign == y.sign && x.oneShot == y.oneShot &&
+                       near(x.attack, y.attack) && near(x.decay, y.decay) && near(x.deadzone, y.deadzone);
+            }
+        }
+        check(same, "controls written and read back are the same");
+
+        const auto labels = input::parseActionLabels(
+            "[BeginAction]\nName STEERING\nControl \"DIAXIS_DRIVINGR_STEER 'Steering'\"\n[EndAction]\n"
+            "[BeginAction]\nName STEERING\nType ANALOGUE\nControl \"DIKEYBOARD_LEFT 'Steer Left'\"\n"
+            "Control2 \"DIKEYBOARD_RIGHT 'Steer Right'\"\n[EndAction]\n");
+        check(labels.count("STEERING") && labels.at("STEERING").control == "Steer Left" &&
+                  labels.at("STEERING").control2 == "Steer Right",
+              "the game's names of an action's controls");
+
+        using F = platform::GamepadFamily;
+        const input::Control south{input::Control::Kind::GamepadButton, int(platform::GamepadButton::South)};
+        const input::Control trigger{input::Control::Kind::GamepadAxis, int(platform::GamepadAxis::RightTrigger)};
+        check(input::displayName(south, F::Xbox) == "A" && input::displayName(south, F::PlayStation) == "CROSS" &&
+                  input::displayName(trigger, F::PlayStation) == "R2" &&
+                  input::displayName(input::parseControl("KEY_PGUP"), F::Xbox) == "PAGE UP",
+              "controls named for the player by pad family");
+    }
+
     std::printf("%s (%d failure(s))\n", failures ? "FAILED" : "passed", failures);
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }
