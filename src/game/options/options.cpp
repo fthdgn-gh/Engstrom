@@ -84,6 +84,10 @@ Options parseOptions(const std::string& text, const std::string& source) {
     read(file, "graphics", "motion-blur", o.motionBlur);
     read(file, "graphics", "light-flares", o.lightFlares);
     read(file, "graphics", "depth-of-field", o.depthOfField);
+    read(file, "display", "width", o.windowWidth, 0, 16384);
+    read(file, "display", "height", o.windowHeight, 0, 16384);
+    read(file, "display", "fullscreen", o.fullscreen);
+    read(file, "display", "widescreen", o.widescreen);
     read(file, "wheel", "use-wheel", o.useWheel);
     read(file, "wheel", "speed-dependent-steering", o.speedDependentSteering);
     read(file, "wheel", "force-feedback", o.forceFeedback);
@@ -114,6 +118,9 @@ std::string writeOptions(const Options& o) {
         << "\nshadows = " << yes(o.shadows) << "\nreflections = " << o.reflections
         << "  # 0 off, 1 low, 2 medium, 3 high\nmotion-blur = " << yes(o.motionBlur)
         << "\nlight-flares = " << yes(o.lightFlares) << "\ndepth-of-field = " << yes(o.depthOfField) << "\n\n";
+    out << "[display]\nwidth = " << o.windowWidth << "\nheight = " << o.windowHeight
+        << "  # 0: 1280 x 720\nfullscreen = " << yes(o.fullscreen)
+        << "  # the desktop's resolution\nwidescreen = " << yes(o.widescreen) << "  # the game's 16:9 lenses\n\n";
     out << "[wheel]\nuse-wheel = " << yes(o.useWheel)
         << "\nspeed-dependent-steering = " << yes(o.speedDependentSteering)
         << "\nforce-feedback = " << yes(o.forceFeedback) << "\nforce-feedback-strength = " << o.forceFeedbackStrength

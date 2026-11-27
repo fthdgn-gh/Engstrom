@@ -86,9 +86,14 @@ The game's testing options (developer builds only):
 ## Run
 
 The tools take the folder of your Juiced installation (the one that
-contains `Juiced.exe` and the `.dat` files). The viewer takes it once with
-`--game DIR` and remembers it (in the user's settings folder,
-`game-folder.txt`); the check tools take it as their first argument.
+contains `Juiced.exe` and the `.dat` files). The game and the viewer take
+it once with `--game DIR` and remember it (in the user's settings folder,
+`game-folder.txt`); without it they use the first of these that holds the
+game (`scripts.dat`): the remembered folder, the folder Engstrom itself is
+in (so Engstrom can be put in the game's folder), then the original
+game's install path from the Windows registry (`apppath`, then the
+installer's uninstall entry). The check tools take the folder as their
+first argument.
 
 The viewer has a mode for each job; `viewer help` lists them and
 `viewer help <mode>` a mode's options, in groups (Game, Scene, Display,

@@ -44,6 +44,7 @@ namespace {
 struct Args {
     std::string game;
     int width = 1280, height = 720;
+    bool windowGiven = false;          // --window: that size, in a window (the options' display aside)
     std::string first = "disclaimer";  // the window the front end opens first
     std::string shots;                 // a folder for screenshots, twice a second
     bool autopilot = false;            // (testing) the AI drives the player's car
@@ -62,6 +63,7 @@ bool parseArgs(int argc, char** argv, Args& a) {
             a.game = argv[++i];
         } else if (arg == "--window" && hasValue) {
             if (std::sscanf(argv[++i], "%dx%d", &a.width, &a.height) != 2) return false;
+            a.windowGiven = true;
         } else if (arg == "--no-exposure") {
             a.exposure = false;
 #if ENGSTROM_DEV_TOOLS
@@ -138,9 +140,8 @@ int run(int argc, char** argv) {
     }
     audio::muted() = args.mute;
     play::ScreenSettings settings;
-    settings.gameDir = play::resolveGameFolder(args.game);
-    settings.windowWidth = args.width;
-    settings.windowHeight = args.height;
+    settings.gameDir = play::resolveGameFolder(
+        args.game, std::filesystem::absolute(std::filesystem::path(argv[0])).parent_path().string());
     core::Layers layers;
     layers.portDir = std::filesystem::absolute(std::filesystem::path(argv[0]).parent_path()).string();
     core::setLayers(std::move(layers));
@@ -151,21 +152,36 @@ int run(int argc, char** argv) {
     if (flowFiles.empty()) throw std::runtime_error("no config/frontend.toml next to the executable");
     for (const core::GameFiles::ConfigText& file : flowFiles) flow.add(file.text, file.source);
 
-    auto window = platform::createWindow("Engstrom", args.width, args.height);
-    auto device = gfx::createDevice(*window);
-    core::GameFiles files(settings.gameDir);
-    files.mount("scripts.dat");
     // The user's settings folder, or (testing) another: options, controls.
-    std::string settingsDir = window->settingsFolder();
+    std::string settingsDir = platform::settingsFolder();
     if (!args.settings.empty()) {
         std::filesystem::create_directories(args.settings);
         settingsDir = (std::filesystem::absolute(args.settings) / "").string();
     }
-    // The player's options (settings.toml in the settings folder), and the
-    // language everything is read in: the options', else the original
-    // game's own setting, else English.
+    // The player's options (settings.toml in the settings folder).
     bool freshOptions = false;
     game::Options options = engstrom::loadOptions(settingsDir, &freshOptions);
+    // The window: --window's size (a window), else the options' display.
+    const bool fullscreen = !args.windowGiven && options.fullscreen;
+    if (!args.windowGiven && options.windowWidth > 0 && options.windowHeight > 0) {
+        args.width = options.windowWidth;
+        args.height = options.windowHeight;
+    }
+    auto window = platform::createWindow("Engstrom", args.width, args.height, fullscreen);
+    if (fullscreen) {
+        // Drawn at the screen's own size.
+        int w = 0, h = 0;
+        window->pixelSize(w, h);
+        if (w > 0 && h > 0) args.width = w, args.height = h;
+    }
+    settings.windowWidth = args.width;
+    settings.windowHeight = args.height;
+    settings.widescreen = options.widescreen;
+    auto device = gfx::createDevice(*window);
+    core::GameFiles files(settings.gameDir);
+    files.mount("scripts.dat");
+    // The language everything is read in: the options', else the original
+    // game's own setting, else English.
     {
         const std::vector<assets::Language> languages = assets::loadLanguages();
         const int own = engstrom::gameLanguageSetting();

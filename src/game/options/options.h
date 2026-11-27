@@ -33,6 +33,11 @@ struct Options {
     bool motionBlur = true;
     bool lightFlares = true;  // the GLOW option: the glow and the exposure
     bool depthOfField = true;
+    // The window: its size (0: the port's 1280 x 720), full screen or not,
+    // and the game's widescreen option (its lenses for 16:9).
+    int windowWidth = 0, windowHeight = 0;
+    bool fullscreen = false;
+    bool widescreen = true;
     // STEERING WHEEL.
     bool useWheel = false;
     bool speedDependentSteering = true;

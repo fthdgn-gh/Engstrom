@@ -21,6 +21,23 @@ The game reads its settings from the registry key
 | `language` | Language index |
 | `audioflags` | Audio options |
 | `MultiTurn` | Steering option |
+| `RezWidth` | Resolution width |
+| `apppath` | The install folder |
+
+The key also holds the copy protection's message texts (`NO_DISC`,
+`WRONG_DISC`, ...), and the installer's uninstall entry (display name
+`JuicedTheGame`) has the install folder again as `InstallLocation`. Both
+paths stay as installed when the game folder is moved.
+
+The port reads, never writes: `apppath` and `InstallLocation` to find the
+game when it is not given (each checked for `scripts.dat`), `language` for
+its first language, and on its first run `RezWidth`, `RezHeight`,
+`Windowed` and `widescreen` for its window (`[display]` in
+`settings.toml`: size, full screen at the desktop's own resolution, the
+16:9 lenses; `--window` gives a window of that size instead). The
+Direct3D 9 values (`Adapter`, `RezDepth`, `Shaders`, `Antialiasing`,
+`threading`) do not apply to it; `audioflags` and `MultiTurn` are not
+decoded.
 
 If the settings can't be read, the game starts a helper (**Open:**
 presumably `JuicedConfig.exe`) or shows an error.

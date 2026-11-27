@@ -148,12 +148,17 @@ public:
     // Seconds since the window was created.
     virtual double timeSeconds() const = 0;
 
+    // Its drawable size in pixels (a full-screen window's is the screen's).
+    virtual void pixelSize(int& width, int& height) const = 0;
+
     // Backend-specific handle for the graphics backend (SDL_Window* for sdl3).
     virtual void* nativeHandle() const = 0;
 };
 
-// Creates the application window. Throws std::runtime_error on failure.
-std::unique_ptr<Window> createWindow(const std::string& title, int width, int height);
+// Creates the application window: `width` x `height`, or with `fullscreen`
+// the whole screen at the desktop's own mode. Throws std::runtime_error on
+// failure.
+std::unique_ptr<Window> createWindow(const std::string& title, int width, int height, bool fullscreen = false);
 
 // The user's settings folder (as Window::settingsFolder), usable before a
 // window exists.

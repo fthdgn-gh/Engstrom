@@ -12,6 +12,7 @@ add_library(engstrom_play STATIC
     front_end_audio.cpp
     front_end_window.cpp
     game_folder.cpp
+    game_install.cpp
     hud.cpp
     motion_blur.cpp
     movie_player.cpp

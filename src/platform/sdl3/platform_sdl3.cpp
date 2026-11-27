@@ -184,11 +184,13 @@ private:
 
 class Sdl3Window final : public Window {
 public:
-    Sdl3Window(const std::string& title, int width, int height) {
+    Sdl3Window(const std::string& title, int width, int height, bool fullscreen) {
         if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_JOYSTICK | SDL_INIT_HAPTIC)) {
             throw std::runtime_error(std::string("SDL_Init failed: ") + SDL_GetError());
         }
-        window_ = SDL_CreateWindow(title.c_str(), width, height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+        SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+        if (fullscreen) flags |= SDL_WINDOW_FULLSCREEN;  // no mode set: the desktop's, borderless
+        window_ = SDL_CreateWindow(title.c_str(), width, height, flags);
         if (!window_) {
             throw std::runtime_error(std::string("SDL_CreateWindow failed: ") + SDL_GetError());
         }
@@ -290,6 +292,9 @@ public:
     ForceFeedback* forceFeedback() override { return forceFeedback_.get(); }
 
     std::string settingsFolder() const override { return platform::settingsFolder(); }
+    void pixelSize(int& width, int& height) const override {
+        if (!SDL_GetWindowSizeInPixels(window_, &width, &height)) width = height = 0;
+    }
 
     void rumble(size_t index, float low, float high, uint32_t milliseconds) override {
         if (index >= padOrder_.size()) return;
@@ -387,8 +392,8 @@ std::string settingsFolder() {
     return folder;
 }
 
-std::unique_ptr<Window> createWindow(const std::string& title, int width, int height) {
-    return std::make_unique<Sdl3Window>(title, width, height);
+std::unique_ptr<Window> createWindow(const std::string& title, int width, int height, bool fullscreen) {
+    return std::make_unique<Sdl3Window>(title, width, height, fullscreen);
 }
 
 } // namespace platform

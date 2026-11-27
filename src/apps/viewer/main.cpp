@@ -48,6 +48,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
@@ -60,7 +61,8 @@ using play::RaceScreen;
 namespace {
 
 int run(Options& opt, const char* argv0) {
-    opt.gameDir = resolveGameFolder(opt.gameDir);
+    opt.gameDir =
+        resolveGameFolder(opt.gameDir, std::filesystem::absolute(std::filesystem::path(argv0)).parent_path().string());
     setupLayers(opt, argv0);
     RaceSetup raceSetup;
     setupRace(opt, raceSetup);

@@ -6,10 +6,7 @@
 #include "core/game_files.h"
 #include "core/log.h"
 #include "core/text.h"
-
-#ifdef _WIN32
-#include <windows.h>
-#endif
+#include "play/game_install.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -37,13 +34,7 @@ std::string gameRegCf1() {
 } // namespace
 
 int gameLanguageSetting() {
-#ifdef _WIN32
-    DWORD value = 0, size = sizeof value;
-    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\THQ\\Juiced", L"language", RRF_RT_REG_DWORD, nullptr, &value,
-                     &size) == ERROR_SUCCESS)
-        return int(value);
-#endif
-    return -1;
+    return play::readGameRegistry().language;
 }
 
 game::Options loadOptions(const std::string& settingsFolder, bool* fresh) {
@@ -59,6 +50,15 @@ game::Options loadOptions(const std::string& settingsFolder, bool* fresh) {
     game::Options options;
     bool fromProfile = false;
     if (game::applyGameGraphics(gameRegCf1(), options)) core::logInfo("options: the graphics from the game's reg.cf1");
+    // The display as the game's JuicedConfig.exe left it (Windows registry).
+    const play::GameRegistry registry = play::readGameRegistry();
+    if (registry.width > 0 && registry.height > 0) {
+        options.windowWidth = registry.width;
+        options.windowHeight = registry.height;
+        options.fullscreen = registry.windowed == 0;
+        core::logInfo("options: the display from the game's registry");
+    }
+    if (registry.widescreen >= 0) options.widescreen = registry.widescreen != 0;
     // The rest from the game's profile (the only one, on a first run).
     if (const auto sections = ProfileStore(settingsFolder).read("")) {
         const auto settings = sections->find("settings.dat");
