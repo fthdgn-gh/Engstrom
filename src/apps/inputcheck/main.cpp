@@ -7,11 +7,11 @@
 // DEBUG. Keep the small window focused for keyboard input. Prints the
 // devices found, then each action whose value changes; Esc or closing the
 // window quits. --player 2 reads the second player's devices (the second
-// gamepad); --controls applies your own bindings file (same syntax as the
-// game's, see docs/formats/controls.md); --rumble shakes the player's
+// gamepad); --controls applies your own bindings file (TOML, or the
+// game's syntax; docs/formats/controls.md); --rumble shakes the player's
 // gamepad when it connects; --ffb plays a test pattern on a force-feedback
 // wheel (spring, push left and right, vibration); --seconds quits after n
-// seconds. Without --controls, controls.txt in the settings folder is used
+// seconds. Without --controls, controls.toml in the settings folder is used
 // if it exists (the folder is printed at start).
 
 #include "core/game_files.h"

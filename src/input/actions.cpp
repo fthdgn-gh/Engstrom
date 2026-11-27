@@ -156,8 +156,12 @@ std::vector<ActionMap> loadGameControls(core::GameFiles& files, const std::strin
 std::string userControlsFile(const std::string& explicitFile, const std::string& settingsFolder) {
     if (!explicitFile.empty()) return explicitFile;
     if (settingsFolder.empty()) return {};
-    const std::string candidate = settingsFolder + "controls.txt";
-    return std::ifstream(candidate).good() ? candidate : std::string();
+    // Engstrom's controls.toml; else an older controls.txt (the game's syntax).
+    for (const char* name : {"controls.toml", "controls.txt"}) {
+        const std::string candidate = settingsFolder + name;
+        if (std::ifstream(candidate).good()) return candidate;
+    }
+    return {};
 }
 
 std::vector<ActionMap> loadControls(core::GameFiles& files, const std::string& userFile, const std::string& language) {
@@ -177,7 +181,12 @@ std::vector<ActionMap> loadControlsOver(core::GameFiles& files, const std::strin
     std::vector<ActionMap> maps = loadGameControls(files, language);
     if (overlay.empty()) return maps;
     std::vector<std::string> unknown;
-    applyUserControls(maps, parseControls(overlay, &unknown));
+    try {
+        applyUserControls(maps, parseControlsFile(overlay, source, &unknown));
+    } catch (const std::exception& e) {
+        core::logWarning(std::string("controls: ") + e.what() + "; the game's controls instead");
+        return maps;
+    }
     for (const std::string& u : unknown) core::logWarning(source + ": unknown control: " + u);
     core::logInfo("controls: applied " + source);
     return maps;

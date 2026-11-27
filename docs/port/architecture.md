@@ -157,8 +157,8 @@ Implemented: `platform::Devices` (keys, SDL gamepads, other joysticks),
 `Window::rumble`, `platform::ForceFeedback` (SDL haptic: spring, damper,
 constant, square and triangle effects in numbered slots, overall gain),
 `Window::settingsFolder`, `src/input/` (`parseControls`, `input::Actions`
-per player seat, user bindings files in the game's syntax, by default
-`controls.txt` in the settings folder), `inputcheck` (`--ffb` test pattern),
+per player seat, user bindings files in TOML or the game's syntax, by
+default `controls.toml` in the settings folder), `inputcheck` (`--ffb` test pattern),
 `tests/input_test.cpp`, and the viewer's `drive` mode.
 
 Force feedback follows the game's design

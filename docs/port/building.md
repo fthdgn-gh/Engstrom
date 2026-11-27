@@ -149,7 +149,7 @@ build/src/apps/racecheck/racecheck <game-folder> [--trace <car>] [race numbers..
 # (--player 2: the second gamepad; --controls: your bindings; --rumble: test motors;
 #  --ffb: force-feedback test pattern on a wheel).
 build/src/apps/inputcheck/inputcheck <game-folder> DRIVER1
-build/src/apps/inputcheck/inputcheck <game-folder> DRIVER1 --controls my-controls.txt --rumble
+build/src/apps/inputcheck/inputcheck <game-folder> DRIVER1 --controls my-controls.toml --rumble
 
 # Unit tests (no game files needed).
 ctest --test-dir build

@@ -315,10 +315,17 @@ bool ControlsScreen::save() const {
     // actions with every binding they now have (the user's bindings of an
     // action replace the game's: input::applyUserControls).
     std::vector<input::ActionMap> user;
-    if (std::ifstream in(userFile_, std::ios::binary); in) {
-        std::stringstream text;
-        text << in.rdbuf();
-        user = input::parseControls(text.str());
+    // (or an older controls.txt, which this rewrites as controls.toml).
+    if (const std::string old = input::userControlsFile({}, settingsFolder_); !old.empty()) {
+        if (std::ifstream in(old, std::ios::binary); in) {
+            std::stringstream text;
+            text << in.rdbuf();
+            try {
+                user = input::parseControlsFile(text.str(), old);
+            } catch (const std::exception& e) {
+                core::logWarning(std::string("controls: ") + e.what());
+            }
+        }
     }
     // The page's actions, and any other the preset it started from changed
     // (MODERN moves the crew orders off WASD).
@@ -362,9 +369,10 @@ bool ControlsScreen::save() const {
         if (onPage(b.action)) driver->bindings.push_back(b);
     }
     std::ofstream out(userFile_, std::ios::binary);
-    out << "; Engstrom's controls over the game's (its CONTROLS page writes the driving\n"
-           "; actions here). Same syntax as the game's controls files.\n\n"
-        << input::writeControls(user);
+    out << "# Engstrom's controls over the game's (its CONTROLS page writes the driving\n"
+           "# actions here): per map, per action, the bindings that replace the game's.\n"
+           "# docs/formats/controls.md, \"Your own bindings\".\n\n"
+        << input::writeControlsToml(user);
     if (!out) {
         core::logWarning("controls: cannot write " + userFile_);
         return false;
@@ -413,7 +421,8 @@ ControlsScreen::Result ControlsScreen::step(FrontEndWindow& w, frontend::UiCode 
                 // of its own starts from what was on show.
                 const int n = int(presets_.size());
                 preset_ = presets_[size_t((presetIndex() + (code == UiCode::Right ? 1 : n - 1)) % n)].name;
-                if (preset_ != kCustomPreset || std::ifstream(userFile_).good()) load(preset_, bindings_);
+                if (preset_ != kCustomPreset || !input::userControlsFile({}, settingsFolder_).empty())
+                    load(preset_, bindings_);
                 sounds.play("SELECT");
                 show(w);
             } else if (onRow) {

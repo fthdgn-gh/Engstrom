@@ -1,7 +1,9 @@
 #include "input/controls.h"
 
+#include "core/config_file.h"
 #include "core/text.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <map>
 #include <sstream>
@@ -231,6 +233,130 @@ std::string writeControls(const std::vector<ActionMap>& maps) {
         out << "[EndActionMap]\n\n";
     }
     return out.str();
+}
+
+std::vector<ActionMap> parseControlsToml(const std::string& text, const std::string& source,
+                                         std::vector<std::string>* unknown) {
+    const toml::table file = core::parseConfig(text, source);
+    std::vector<ActionMap> maps;
+    for (const auto& [mapName, mapNode] : file) {
+        const toml::table* actions = mapNode.as_table();
+        if (!actions) core::configError(mapNode, source, "expected a [map] of actions");
+        ActionMap map{std::string(mapName.str()), {}};
+        for (const auto& [action, list] : *actions) {
+            const toml::array* bindings = list.as_array();
+            if (!bindings) core::configError(list, source, "expected a list of bindings");
+            for (const toml::node& n : *bindings) {
+                const toml::table* t = n.as_table();
+                if (!t) core::configError(n, source, "expected a binding { control = ... }");
+                Binding b;
+                b.action = std::string(action.str());
+                std::string control, control2;
+                for (const auto& field : *t) {
+                    const std::string k(field.first.str());
+                    const toml::node& value = field.second;
+                    const auto number = [&] {
+                        const auto v = value.value<double>();
+                        if (!v) core::configError(value, source, k + ": expected a number");
+                        return float(*v);
+                    };
+                    const auto flag = [&] {
+                        const auto v = value.value<bool>();
+                        if (!v) core::configError(value, source, k + ": expected true or false");
+                        return *v;
+                    };
+                    if (k == "control") {
+                        control = core::configText(value);
+                    } else if (k == "control2") {
+                        control2 = core::configText(value);
+                    } else if (k == "analogue") {
+                        b.analogue = flag();
+                    } else if (k == "one_shot") {
+                        b.oneShot = flag();
+                    } else if (k == "sign") {
+                        const std::string s = core::toLower(core::configText(value));
+                        if (s != "negative" && s != "positive") {
+                            core::configError(value, source, "sign: expected \"negative\" or \"positive\"");
+                        }
+                        b.sign = s == "negative" ? -1 : 1;
+                    } else if (k == "deadzone") {
+                        b.deadzone = number();
+                    } else if (k == "attack") {
+                        b.attack = number();
+                    } else if (k == "decay") {
+                        b.decay = number();
+                    } else {
+                        core::configError(value, source, "unknown binding field " + k);
+                    }
+                }
+                if (control.empty()) core::configError(n, source, b.action + ": a binding needs a control");
+                b.control = parseControl(control);
+                if (!control2.empty()) b.control2 = parseControl(control2);
+                if (!b.control.valid() || (!control2.empty() && !b.control2.valid())) {
+                    if (unknown) unknown->push_back(b.action + ": " + (b.control.valid() ? control2 : control));
+                    continue;
+                }
+                map.bindings.push_back(b);
+            }
+        }
+        maps.push_back(map);
+    }
+    return maps;
+}
+
+std::string writeControlsToml(const std::vector<ActionMap>& maps) {
+    const auto number = [](float v) {
+        std::ostringstream s;
+        s << v;
+        std::string t = s.str();
+        if (t.find_first_of(".e") == std::string::npos) t += ".0";
+        return t;
+    };
+    // Maps of the same name (the game's files have several) as one table.
+    std::vector<ActionMap> merged;
+    for (const ActionMap& m : maps) {
+        auto it = std::find_if(merged.begin(), merged.end(), [&](const ActionMap& x) { return x.name == m.name; });
+        if (it == merged.end()) {
+            merged.push_back(m);
+        } else {
+            it->bindings.insert(it->bindings.end(), m.bindings.begin(), m.bindings.end());
+        }
+    }
+    std::ostringstream out;
+    for (const ActionMap& map : merged) {
+        if (map.name.empty()) continue;
+        // Each action once, at its first binding, with all of its bindings.
+        std::vector<std::string> order;
+        for (const Binding& b : map.bindings) {
+            if (std::find(order.begin(), order.end(), b.action) == order.end()) order.push_back(b.action);
+        }
+        out << "[" << map.name << "]\n";
+        for (const std::string& action : order) {
+            out << action << " = [\n";
+            for (const Binding& b : map.bindings) {
+                const std::string control = controlName(b.control);
+                if (b.action != action || control.empty()) continue;
+                out << "    { control = \"" << control << "\"";
+                if (b.control2.valid()) out << ", control2 = \"" << controlName(b.control2) << "\"";
+                if (b.analogue) out << ", analogue = true";
+                if (b.sign != 0) out << ", sign = \"" << (b.sign < 0 ? "negative" : "positive") << "\"";
+                if (b.deadzone != 0.0f) out << ", deadzone = " << number(b.deadzone);
+                if (b.oneShot) out << ", one_shot = true";
+                if (b.attack != 0.0f) out << ", attack = " << number(b.attack);
+                if (b.decay != 0.0f) out << ", decay = " << number(b.decay);
+                out << " },\n";
+            }
+            out << "]\n";
+        }
+        out << "\n";
+    }
+    return out.str();
+}
+
+std::vector<ActionMap> parseControlsFile(const std::string& text, const std::string& source,
+                                         std::vector<std::string>* unknown) {
+    const bool toml = source.size() >= 5 && core::toLower(source.substr(source.size() - 5)) == ".toml";
+    return toml ? parseControlsToml(text, source, unknown) : parseControls(text, unknown);
 }
 
 std::map<std::string, ActionLabel> parseActionLabels(const std::string& text) {

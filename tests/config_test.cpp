@@ -103,7 +103,8 @@ int main() {
         // The MODERN controls preset: every control known, and no key drives
         // two actions.
         std::vector<std::string> unknown;
-        const auto maps = input::parseControls(readConfig("controls-modern.txt"), &unknown);
+        const auto maps =
+            input::parseControlsToml(readConfig("controls-modern.toml"), "controls-modern.toml", &unknown);
         std::map<int, std::string> keys;
         bool clash = false;
         for (const input::ActionMap& m : maps) {
@@ -116,7 +117,7 @@ int main() {
             }
         }
         check(maps.size() == 1 && maps[0].name == "DRIVER1" && unknown.empty() && !clash && keys.size() > 20,
-              "config/controls-modern.txt: DRIVER1, every control known, no key twice");
+              "config/controls-modern.toml: DRIVER1, every control known, no key twice");
         const toml::table controls = core::parseConfig(readConfig("controls.toml"), "controls.toml");
         check(controls["presets"].as_array() && controls["presets"].as_array()->size() == 3 &&
                   controls["rows"].as_array() && controls["rows"].as_array()->size() == 13,

@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 
 namespace {
 
@@ -95,7 +96,11 @@ int main() {
     std::vector<std::string> unknown;
     const auto maps = input::parseControls(kControls, &unknown);
     check(maps.size() == 4, "four maps parsed");
-    check(core::latin1ToUtf8("R\xfc" "ckw\xe4rts", true) == "R\xc3\x9c" "CKW\xc3\x84RTS",
+    check(core::latin1ToUtf8("R\xfc"
+                             "ckw\xe4rts",
+                             true) ==
+              "R\xc3\x9c"
+              "CKW\xc3\x84RTS",
           "the controls files' Latin-1 names as UTF-8 capitals");
     check(unknown.empty(), "no unsupported controls (ACTION_MAP sections are skipped, not reported)");
 
@@ -200,6 +205,42 @@ Control KEY_W
             }
         }
         check(same, "controls written and read back are the same");
+
+        // The same in TOML (the user's controls.toml, the presets): each
+        // map's actions keep their bindings in order (maps of one name as one).
+        const auto sameBinding = [](const input::Binding& x, const input::Binding& y) {
+            return x.action == y.action && x.analogue == y.analogue && x.control.kind == y.control.kind &&
+                   x.control.index == y.control.index && x.control2.kind == y.control2.kind &&
+                   x.control2.index == y.control2.index && x.sign == y.sign && x.oneShot == y.oneShot &&
+                   near(x.attack, y.attack) && near(x.decay, y.decay) && near(x.deadzone, y.deadzone);
+        };
+        const auto byAction = [](const std::vector<input::ActionMap>& ms) {
+            std::map<std::string, std::vector<input::Binding>> out;
+            for (const input::ActionMap& m : ms) {
+                for (const input::Binding& b : m.bindings) out[m.name + "/" + b.action].push_back(b);
+            }
+            return out;
+        };
+        const auto fromToml = input::parseControlsToml(input::writeControlsToml(maps), "controls.toml");
+        const auto want = byAction(maps), got = byAction(fromToml);
+        bool sameToml = want.size() == got.size();
+        for (const auto& [key, list] : want) {
+            const auto it = got.find(key);
+            sameToml = sameToml && it != got.end() && it->second.size() == list.size();
+            for (size_t i = 0; sameToml && i < list.size(); ++i) sameToml = sameBinding(list[i], it->second[i]);
+        }
+        check(sameToml && !maps.empty(), "controls written and read back in TOML are the same");
+        const auto parsedBoth = input::parseControlsFile("[DRIVER1]\nNITRO = [ { control = \"KEY_N\" } ]\n", "a.toml");
+        check(
+            parsedBoth.size() == 1 && parsedBoth[0].bindings.size() == 1 && parsedBoth[0].bindings[0].action == "NITRO",
+            "a .toml controls file is read as TOML");
+        bool threw = false;
+        try {
+            input::parseControlsToml("[DRIVER1]\nNITRO = [ { contrl = \"KEY_N\" } ]\n", "bad.toml");
+        } catch (const std::exception&) {
+            threw = true;
+        }
+        check(threw, "a misspelt binding field is an error");
 
         const auto labels = input::parseActionLabels(
             "[BeginAction]\nName STEERING\nControl \"DIAXIS_DRIVINGR_STEER 'Steering'\"\n[EndAction]\n"

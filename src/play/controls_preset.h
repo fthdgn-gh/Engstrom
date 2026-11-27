@@ -2,8 +2,8 @@
 
 // The controls presets of the CONTROLS page (config/controls.toml,
 // "presets"): CLASSIC is the game's own bindings, a preset with a file lays
-// that controls file (config/, in the controls files' syntax) over them,
-// and CUSTOM lays the user's controls.txt over them. docs/port/frontend.md,
+// that controls file (config/, TOML: input::parseControlsToml) over them,
+// and CUSTOM lays the user's controls.toml over them. docs/port/frontend.md,
 // "Control mapping".
 
 #include "core/game_files.h"
@@ -24,11 +24,12 @@ inline constexpr char kCustomPreset[] = "custom";
 // The presets in order; CLASSIC and CUSTOM are always there.
 std::vector<ControlsPreset> controlsPresets();
 
-// The user's controls file in `settingsFolder`.
+// The user's controls file in `settingsFolder`, as the CONTROLS page
+// writes it (controls.toml; an older controls.txt is still read).
 std::string userControlsPath(const std::string& settingsFolder);
 
 // The controls the player drives with: the game's, with preset `name`'s
-// file over them (CUSTOM: the user's controls.txt). `explicitFile` (the
+// file over them (CUSTOM: the user's controls.toml). `explicitFile` (the
 // viewer's --controls) wins over all of it.
 std::vector<input::ActionMap> loadPlayerControls(core::GameFiles& files, const std::string& name,
                                                  const std::string& settingsFolder,

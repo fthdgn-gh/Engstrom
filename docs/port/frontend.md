@@ -176,10 +176,10 @@ Built as `play::ControlsScreen` (window kind `OptionsControls`):
 
 - **Presets** (the first row, LEFT / RIGHT; `config/controls.toml`
   `presets`): **CLASSIC**, the game's own bindings; **MODERN**
-  (`config/controls-modern.txt`, in the controls files' syntax: WASD,
+  (`config/controls-modern.toml`, in the port's controls syntax: WASD,
   SPACE handbrake, SHIFT nitro, E / Q gears; on a pad RT / LT, A handbrake,
   X nitro, B reverse, RB / LB gears; the crew orders moved to 1-4); and
-  **CUSTOM**, the player's `controls.txt`. Changing a binding makes the
+  **CUSTOM**, the player's `controls.toml`. Changing a binding makes the
   page CUSTOM, starting from the preset on show; RESET TO DEFAULTS goes
   back to CLASSIC. The preset is kept in `settings.toml` (`[controls]
   preset`) and races load it (`play::loadPlayerControls`). A mod can add a
@@ -200,7 +200,7 @@ Built as `play::ControlsScreen` (window kind `OptionsControls`):
   one-way action takes a stick in the direction pushed, a trigger, or a
   button. No conflict check: a key can drive two actions.
 - **DONE** keeps the preset and, for CUSTOM, writes the file
-  (`controls.txt` in the settings folder): the user file's other maps and
+  (`controls.toml` in the settings folder): the user file's other maps and
   actions kept, and for every action on the page, or that the preset
   changed, all its bindings, since a user binding of an action replaces all
   the game's for it. **BACK** leaves without writing. Races read them as

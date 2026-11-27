@@ -22,12 +22,13 @@ rows = [
 ]
 
 # The presets the page offers (LEFT / RIGHT on its first row): `file` is a
-# controls file here in config/ laid over the game's bindings. CLASSIC (the
-# game's own) and CUSTOM (the player's controls.txt; a change on the page
-# starts it from the preset on show) are always there.
+# controls file here in config/ (TOML, as controls-modern.toml) laid over
+# the game's bindings. CLASSIC (the game's own) and CUSTOM (the player's
+# controls.toml; a change on the page starts it from the preset on show)
+# are always there.
 presets = [
     { name = "classic", label = "CLASSIC" },
-    { name = "modern", label = "MODERN", file = "controls-modern.txt" },
+    { name = "modern", label = "MODERN", file = "controls-modern.toml" },
     { name = "custom", label = "CUSTOM" },
 ]
 

@@ -54,6 +54,18 @@ std::string controlName(const Control& control);
 // Maps written back in the files' syntax (what parseControls reads).
 std::string writeControls(const std::vector<ActionMap>& maps);
 
+// The port's own controls files (a preset's config/controls-<name>.toml,
+// the user's controls.toml): the same bindings in TOML, a table per map and
+// per action a list of bindings (docs/formats/controls.md, "Your own
+// bindings"). Unknown controls go to `unknown`; anything else wrong throws
+// core::ParseError.
+std::vector<ActionMap> parseControlsToml(const std::string& text, const std::string& source,
+                                         std::vector<std::string>* unknown = nullptr);
+std::string writeControlsToml(const std::vector<ActionMap>& maps);
+// Either syntax by `source`'s name: TOML for a .toml file, else the game's.
+std::vector<ActionMap> parseControlsFile(const std::string& text, const std::string& source,
+                                         std::vector<std::string>* unknown = nullptr);
+
 // The names the game gives its actions on screen, from a controls file's
 // DirectInput sections (Control lines like DIKEYBOARD_LEFT 'Steer Left'): per
 // action, the first Control's and Control2's names ('Steer Left', 'Steer

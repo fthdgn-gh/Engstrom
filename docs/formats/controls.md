@@ -91,37 +91,46 @@ the device's own order.
 
 ## Your own bindings (port)
 
-The port reads a bindings file of your own in the same syntax:
-`controls.txt` in the settings folder (`inputcheck` prints where it is; on
-Windows `%APPDATA%\Engstrom\Engstrom\`), or the file given with
-`--controls <file>` in `viewer` and `inputcheck`. For every action a map
-lists, your bindings replace the game's bindings of that action; other
-actions keep the game's. `Device` lines are optional. Example: throttle and
-brake on separate pedals (a wheel's second and third axes), the handbrake on
-the keyboard's space bar:
+The port reads a bindings file of your own: `controls.toml` in the
+settings folder (`inputcheck` prints where it is; on Windows
+`%APPDATA%\Engstrom\Engstrom\`), as the CONTROLS page writes it, or the
+file given with `--controls <file>` in `viewer` and `inputcheck`. For
+every action a map lists, your bindings replace the game's bindings of
+that action; other actions keep the game's. The presets of the CONTROLS
+page (`config/controls-modern.toml`) are the same kind of file.
 
+It is TOML: a table per action map, and in it, per action, a list of
+bindings. A binding's fields:
+
+| Field | Value |
+|---|---|
+| `control` | the control, named as in the game's files (`KEY_SPACE`, `GAMEPAD_A`, `AXIS_Y`, `BUTTON_3`); required |
+| `control2` | the second of a pair: `control` gives −1, `control2` +1 (steering keys) |
+| `analogue` | `true`: a value (`Type ANALOGUE`); left out, on / off |
+| `sign` | `"negative"` or `"positive"`: only that half of an axis |
+| `deadzone` | as the game's `Deadzone` |
+| `one_shot` | `true`: fires once per press |
+| `attack`, `decay` | keys driving an analogue action: rise and fall per second |
+
+Example: throttle and brake on separate pedals (a wheel's second and
+third axes), the handbrake on the keyboard's space bar:
+
+```toml
+[DRIVER1]
+THROTTLE = [
+    { control = "AXIS_Y", analogue = true, sign = "negative" },
+]
+BRAKE = [
+    { control = "AXIS_Z", analogue = true, sign = "negative" },
+]
+HANDBRAKE = [
+    { control = "KEY_SPACE", analogue = true },
+]
 ```
-[BeginActionMap]
-Name DRIVER1
-[BeginAction]
-Name THROTTLE
-Type ANALOGUE
-Control AXIS_Y
-Sign NEGATIVE
-[EndAction]
-[BeginAction]
-Name BRAKE
-Type ANALOGUE
-Control AXIS_Z
-Sign NEGATIVE
-[EndAction]
-[BeginAction]
-Name HANDBRAKE
-Type ANALOGUE
-Control KEY_SPACE
-[EndAction]
-[EndActionMap]
-```
+
+A file not named `.toml` is read in the game's syntax (above), so a
+`controls.txt` from an older Engstrom still works; the CONTROLS page
+writes it again as `controls.toml`, which is read first.
 
 Pedal axes differ between wheels (some report rest as −1, some as +1, some
 combine both pedals on one axis); `inputcheck` shows which axis moves.

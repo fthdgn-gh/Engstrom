@@ -81,7 +81,9 @@ void applyUserControls(std::vector<ActionMap>& maps, const std::vector<ActionMap
 // a missing file is reported and ignored).
 //
 // Where to look for the user's file: `explicitFile` if given, else
-// controls.txt in `settingsFolder` if it exists, else none.
+// controls.toml in `settingsFolder` if it exists (or an older controls.txt
+// in the game's syntax), else none. Either syntax by the file's name
+// (parseControlsFile).
 std::string userControlsFile(const std::string& explicitFile, const std::string& settingsFolder);
 
 std::vector<ActionMap> loadControls(core::GameFiles& files, const std::string& userFile,

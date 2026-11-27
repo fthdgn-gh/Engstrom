@@ -42,7 +42,7 @@ std::vector<ControlsPreset> controlsPresets() {
 }
 
 std::string userControlsPath(const std::string& settingsFolder) {
-    return settingsFolder + "controls.txt";
+    return settingsFolder + "controls.toml";
 }
 
 std::vector<input::ActionMap> loadPlayerControls(core::GameFiles& files, const std::string& name,
@@ -50,8 +50,7 @@ std::vector<input::ActionMap> loadPlayerControls(core::GameFiles& files, const s
     const std::string letter = assets::language().letter;
     if (!explicitFile.empty()) return input::loadControls(files, explicitFile, letter);
     if (name == kCustomPreset) {
-        const std::string user = userControlsPath(settingsFolder);
-        return input::loadControls(files, std::ifstream(user).good() ? user : std::string(), letter);
+        return input::loadControls(files, input::userControlsFile({}, settingsFolder), letter);
     }
     for (const ControlsPreset& p : controlsPresets()) {
         if (p.name != name || p.file.empty()) continue;
