@@ -124,6 +124,8 @@ The game's testing options (developer builds only):
   without their track intro;
 - `--mute`: no sound out; everything still plays and keeps its timing,
   only silence reaches the speakers;
+- `--ui-anchored`: the windows in the anchored 4:3 layout instead of the
+  16:9 area (docs/port/frontend.md, "Wide screens");
 - `--pad-prompts LAYOUT`: the prompts as with a pad of that face-button
   layout in use (`letters`, `letters-mirrored`, `shapes`), whatever is
   pressed (for screenshots without a pad);

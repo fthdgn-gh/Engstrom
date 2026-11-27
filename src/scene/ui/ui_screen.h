@@ -15,6 +15,7 @@
 #include "core/game_files.h"
 #include "gfx/device.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -220,7 +221,13 @@ private:
     };
 
     State& state(const std::string& id);
-    Span span(float x, float width) const;  // from an element's x and width (fractions)
+    // From an element's x and width (fractions). Edges: which of its sides
+    // may reach the screen's (Stretched on a screen wider than 16:9): 0
+    // none, 1 either, 2 only both together.
+    Span span(float x, float width, int edges = 0) const;
+    // The width the windows are laid out across: the screen's, at most 16:9
+    // (Stretched; the screen's when Anchored).
+    float areaWidth() const { return layout_ == Layout::Stretched ? std::min(width_, height_ * 16.0f / 9.0f) : width_; }
     gfx::TextureId texture(const std::string& name);
     const Font* font(const std::string& name, int fileWidth);
     int fontWidth(float width, float height) const;  // which font files a screen uses

@@ -53,6 +53,7 @@ struct Args {
     bool autopilot = false;            // (testing) the AI drives the player's car
     bool intro = true;                 // (testing) false: races start without their track intro
     bool mute = false;                 // (testing) no sound out (everything still plays)
+    bool uiAnchored = false;           // (testing) the windows' 4:3 layout kept to the screen edges
     std::string padPrompts;            // (testing) a pad's prompts whatever is used: letters, letters-mirrored, shapes
     bool exposure = true;              // the game's exposure in races (play::Exposure; open whether it runs)
     std::string keys;                  // (testing) scripted key presses (engstrom::KeyScript)
@@ -82,6 +83,8 @@ bool parseArgs(int argc, char** argv, Args& a) {
             a.padPrompts = argv[++i];
         } else if (arg == "--mute") {
             a.mute = true;
+        } else if (arg == "--ui-anchored") {
+            a.uiAnchored = true;
         } else if (arg == "--no-intro") {
             a.intro = false;
         } else if (arg == "--keys" && hasValue) {
@@ -138,7 +141,8 @@ int run(int argc, char** argv) {
         std::fprintf(stderr,
                      "usage: engstrom [--game DIR] [--window WxH] [--no-exposure]\n"
 #if ENGSTROM_DEV_TOOLS
-                     "testing: [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro] [--mute] [--pad-prompts "
+                     "testing: [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro] [--mute] [--ui-anchored] "
+                     "[--pad-prompts "
                      "LAYOUT] [--keys SCRIPT] "
                      "[--settings DIR]\n"
 #endif
@@ -147,6 +151,7 @@ int run(int argc, char** argv) {
     }
     audio::muted() = args.mute;
     play::ScreenSettings settings;
+    settings.uiAnchored = args.uiAnchored;
     settings.gameDir = play::resolveGameFolder(
         args.game, std::filesystem::absolute(std::filesystem::path(argv[0])).parent_path().string());
     core::Layers layers;

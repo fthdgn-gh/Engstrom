@@ -429,12 +429,28 @@ void UiScreen::rect(gfx::Device& device, float x, float y, float w, float h, gfx
     quad(device, c, tex, uv, colour, additive, cornerColours);
 }
 
-UiScreen::Span UiScreen::span(float x, float width) const {
+UiScreen::Span UiScreen::span(float x, float width, int edges) const {
+    if (layout_ == Layout::Stretched) {
+        // The game's stretch, in a centred area no wider than 16:9 (the
+        // port's, for wider screens: docs/port/frontend.md, "Wide screens").
+        // A side at the area's edge (within 1 %) goes on to the screen's:
+        // the frame art, bars and movies fill the width, text stays inside.
+        const float area = areaWidth();
+        const float offset = (width_ - area) / 2;
+        float left = offset + x * area, right = offset + (x + width) * area;
+        constexpr float kEdge = 0.01f;
+        const bool atLeft = x <= kEdge, atRight = x + width >= 1.0f - kEdge;
+        if (area < width_ && (edges == 1 || (edges == 2 && atLeft && atRight))) {
+            if (atLeft) left = x * area;
+            if (atRight) right = width_ - (1.0f - (x + width)) * area;
+        }
+        return {left, right - left, area};
+    }
     // Anchored: a 4:3 area as high as the screen, placed by the element's
     // centre. The left-hand group's centres reach 0.24 and the right-hand
     // group's start at 0.80 (hud_race), so 0.3 and 0.7 part them.
     const float base = std::min(width_, height_ * 4.0f / 3.0f);
-    if (layout_ == Layout::Stretched || width >= 0.9f || base >= width_) return {x * width_, width * width_, width_};
+    if (width >= 0.9f || base >= width_) return {x * width_, width * width_, width_};
     const float centre = x + width / 2;
     const float offset = centre < 0.3f ? 0.0f : centre > 0.7f ? width_ - base : (width_ - base) / 2;
     return {offset + x * base, width * base, base};
@@ -463,7 +479,7 @@ void UiScreen::text(gfx::Device& device, const assets::UiElement& e, const State
     // same advance (pixels on this screen, in the font's units here).
     const auto fixed = fixedWidths_.find(core::toLower(fp->values[0]));
     const float fixedAdvance =
-        fixed == fixedWidths_.end() ? 0.0f : fixed->second * (native ? width_ : sp.scale) / 640.0f / scale;
+        fixed == fixedWidths_.end() ? 0.0f : fixed->second * (native ? areaWidth() : sp.scale) / 640.0f / scale;
     const auto advanceOf = [&](uint32_t cp) {
         if (fixedAdvance > 0.0f && cp != ' ' && cp != '_') return fixedAdvance;
         return float(f->data.advance(cp));
@@ -649,7 +665,8 @@ void UiScreen::drawMenu(gfx::Device& device, const assets::UiElement& e, State& 
     const float pos = v.position;
     const float d = float(sel) - pos;
 
-    const float W = width_, H = height_;
+    // Item sizes across the layout's area; the clip in screen fractions.
+    const float W = areaWidth(), H = height_;
     const auto num = [&](const char* key, float fallback) { return number(e.find(key), 0, fallback); };
     const float ih = num("ItemHeight", 0.5f), hih = num("HighlightItemHeight", 0.0f);
     const float uo = num("UnselectedOffset", 0.0f);
@@ -690,9 +707,9 @@ void UiScreen::drawMenu(gfx::Device& device, const assets::UiElement& e, State& 
     // screen, a horizontal one to the box.
     const bool clip = e.find("ClipMenu") != nullptr;
     if (clip) {
-        clip_[0] = vertical ? 0.0f : bx / W;
+        clip_[0] = vertical ? 0.0f : bx / width_;
         clip_[1] = by / H;
-        clip_[2] = vertical ? 1.0f : bw / W;
+        clip_[2] = vertical ? 1.0f : bw / width_;
         clip_[3] = bh / H;
     }
     const float cx = bx + bw * 0.5f, cy = by + bh * 0.5f;
@@ -889,7 +906,10 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
         const std::string type = core::toLower(e.type);
         const float ex = s.hasRect ? s.rect[0] : e.x, ey = s.hasRect ? s.rect[1] : e.y;
         const float ew = s.hasRect ? s.rect[2] : e.width, eh = s.hasRect ? s.rect[3] : e.height;
-        Span sp = span(ex, ew);
+        // Boxes and movies may reach the screen's sides, a menu only when it
+        // spans it (a bar list), text never.
+        const int edges = type == "text" || type == "button" ? 0 : type == "menu" ? 2 : 1;
+        Span sp = span(ex, ew, edges);
         float x = sp.x, y = ey * height_, w = sp.width, h = eh * height_;
         if (look) {
             // Its transition: moved by a share of the screen, and (GROW)
@@ -910,9 +930,14 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
 
         if (type == "movie") {
             // The movie's picture across the element (its Colour is not used).
+            // Widened past the 16:9 area it keeps that area's shape: cut at
+            // the top and bottom rather than stretched further.
             if (s.movie) {
                 const float white[4] = {1, 1, 1, alpha};
-                rect(device, x, y, w, h, s.movie, full, white, false);
+                const float inArea = ew * sp.scale;
+                const float keep = w > inArea && inArea > 0.0f ? inArea / w : 1.0f;
+                const float cut[4] = {0.0f, 0.5f - keep * 0.5f, 1.0f, 0.5f + keep * 0.5f};
+                rect(device, x, y, w, h, s.movie, cut, white, false);
             }
             continue;
         }

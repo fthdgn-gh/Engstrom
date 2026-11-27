@@ -158,6 +158,25 @@ same `Menu`.
 - **tickers**: scrolling text (the footers, help lines);
 - sliders and colour charts when the options and garage need them.
 
+### Wide screens
+
+The game stretches its windows (laid out in screen fractions) across any
+screen. The port does the same up to 16:9; wider (ultrawide monitors, a
+window pulled wide) it lays every window out in a centred 16:9 area
+instead, so nothing stretches further. Within that:
+
+- a box, movie or meter side at the area's edge (within 1 %) goes on to
+  the screen's: the frame art, the footer bar and the background movies
+  fill the width;
+- a menu only when it spans the area (a bar list such as `BACKMENU`);
+- text never, so it stays where it is at 16:9;
+- a movie widened past the area keeps the area's shape, cut at the top and
+  bottom.
+
+The race HUD follows the same rule (it stays in the area, not at the
+screen's corners). `UiScreen::span`, `UiScreen::areaWidth`. The anchored
+4:3 layout (`--ui-anchored`, testing) is kept for comparison.
+
 ## Control mapping (a screen of our own)
 
 The game's PC controller page (`opts_ctl_pc`) is an empty frame: the game
