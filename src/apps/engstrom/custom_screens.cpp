@@ -306,9 +306,10 @@ CustomScreens::Choice CustomScreens::stepType(play::FrontEndWindow& w, frontend:
     const frontend::MenuItem* item = menu ? menu->selectedItem() : nullptr;
     if (!item) return Choice::None;
     const std::string a = core::toLower(item->action);
-    // SOLO: how its run goes is not decoded yet.
-    if (a == "solo") return Choice::NotYet;
-    choices_.type = a == "sprint" ? CustomType::Sprint : a == "cruise" ? CustomType::ShowOff : CustomType::Race;
+    choices_.type = a == "sprint"   ? CustomType::Sprint
+                    : a == "cruise" ? CustomType::ShowOff
+                    : a == "solo"   ? CustomType::Solo
+                                    : CustomType::Race;
     return Choice::Enter;
 }
 

@@ -443,6 +443,17 @@ race the game comes back to the car groups.
   runs as arcade's: a race is a circuit race of its laps (also on a
   point-to-point route: Open how the game ends that), a sprint three
   heats with manual gears, a show off its 3 minutes.
+- **SOLO** (race type 3): a practice run that never ends. The player alone
+  on the route, 99999 laps, no track intro (the start timer 4 s, the
+  countdown as a race's), the `hud_solo` window: TIME the lap's time, RECORD
+  the route's lap record (never faded); no lap count, place or best lap.
+  From the second line crossing each lap is timed and the best kept, with
+  the lap messages (NEW LAP RECORD, FASTEST LAP, LAP COMPLETE; never FINAL
+  LAP). No time limit, no finish, no results, no replay recorded: the run
+  is left only through the pause (CONTINUE, RESTART: in place, 4 s; OPTIONS;
+  ABANDON RACE: back to the groups). After a YES to RESTART or ABANDON the
+  run's best lap goes into the lap records if it beats the route's (Open:
+  the music, a best lap's message, SPLIT1 with one car).
 - **The grid**: the player, then one opponent per car chosen, driven by
   crew 1, 2, ... (their leaders, as arcade's drivers). Each is a random car
   of the player's group (locked ones too; a car may come twice): stock
@@ -464,8 +475,7 @@ The port: `game::buildCustomRace` makes the race as an arcade race
 runs as arcade's; the locks come from the session's arcade progress
 (`game::ArcadeUnlocks`); the districts are `config/custom-race.toml`'s,
 named by english.txt 576 on (Open: the game's own district captions, and
-its ninth district). Not yet: SOLO (how its run goes is not decoded), the
-show off tutorial question, a car's logo by name (the port tries the
+its ninth district). Not yet: the show off tutorial question, a car's logo by name (the port tries the
 textures `<car>_logo`, `<car>_logo2`: a guess), and what of the locked
 car's screen the game hides. Also the port's own: a car's starting
 colour (a random palette colour, kept for the session), and the reversed

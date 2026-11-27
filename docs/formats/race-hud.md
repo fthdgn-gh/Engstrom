@@ -17,10 +17,11 @@ Elements are found by `Sprintf("NAME%d", player + 1)` and a case-insensitive
 compare with the element's name; an element a window lacks is skipped.
 
 Which window: one player, circuit and point-to-point races hud_race,
-sprints hud_sprint, challenges hud_solo (with hud_challenge_results),
-cruise the cruise windows; two players hud_split. Race types (race settings
-+4; names partly guessed): 0 timed lap, 1 perfect lap, 2 speed, 3 show off,
-4 cruise, 5 circuit, 6 sprint, 7 point-to-point.
+sprints hud_sprint, challenges hud_solo (with hud_challenge_results), a
+custom race's SOLO run hud_solo alone, cruise the cruise windows; two
+players hud_split. Race types (race settings +4): 0 timed lap, 1 perfect
+lap, 2 speed, 3 solo (custom race), 4 show off (the cruise windows), 5
+circuit, 6 sprint, 7 point-to-point.
 
 ## The values
 

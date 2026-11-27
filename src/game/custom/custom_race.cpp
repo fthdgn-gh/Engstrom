@@ -6,6 +6,8 @@ namespace game {
 
 namespace {
 
+constexpr int kSoloLaps = 99999;
+
 bool contains(const std::string& text, const char* word) {
     return core::toLower(text).find(word) != std::string::npos;
 }
@@ -162,9 +164,13 @@ assets::ArcadeRace buildCustomRace(const CustomChoices& c, const std::vector<std
     race.number = 0;
     race.custom = true;
     race.seed = uint32_t(random());
-    race.type = c.type == CustomType::Sprint ? "Sprint" : c.type == CustomType::ShowOff ? "ShowOff" : "Circuit";
+    race.type = c.type == CustomType::Sprint    ? "Sprint"
+                : c.type == CustomType::ShowOff ? "ShowOff"
+                : c.type == CustomType::Solo    ? "Solo"
+                                                : "Circuit";
     race.location = c.route;
-    race.laps = c.type == CustomType::Race ? c.laps : 1;
+    // SOLO: 99999 laps, a run that never ends.
+    race.laps = c.type == CustomType::Race ? c.laps : c.type == CustomType::Solo ? kSoloLaps : 1;
     static const char* const kTimes[] = {"Morning", "Afternoon", "Evening", "Night"};
     const bool showOff = c.type == CustomType::ShowOff;  // always morning and dry
     race.time = kTimes[(!showOff && c.timeOfDay >= 1 && c.timeOfDay <= 4 ? c.timeOfDay : 1) - 1];

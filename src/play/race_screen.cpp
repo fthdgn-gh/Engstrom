@@ -27,12 +27,14 @@ RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene
     if (race) raceType_ = race->type;
     std::string window = o.uiWindow;
     // The HUD window by race type (race-hud.md, "Who fills it"): sprints
-    // hud_sprint, the challenges (TimedLap, PerfectLap, Speed) hud_solo.
+    // hud_sprint, the challenges (TimedLap, PerfectLap, Speed) and a custom
+    // race's SOLO run hud_solo.
     if (window.empty() && driver && !o.debugHud) {
         const bool challenge = race && game::RaceSession::challengeOf(race->type) != game::RaceSession::Challenge::None;
         window = race && race->type == "Sprint"    ? "hud_sprint"
                  : race && race->type == "ShowOff" ? "hud_cruise"
                  : challenge                       ? "hud_solo"
+                 : race && race->type == "Solo"    ? "hud_solo"  // a custom race's SOLO run
                                                    : "hud_race";
     }
     if (!window.empty()) {
@@ -105,7 +107,8 @@ void RaceScreen::openRaceHud(const ScreenSettings& o, const scene::TrackModel& t
     strings_ = strings;
     game::RaceHud::Options hud;
     hud.mph = !o.kph;
-    hud.fadeRecords = !race || (race->type != "Sprint" && race->type != "ShowOff");  // (Show Off: type 4, kept)
+    // (Show Off: type 4, kept; SOLO's record panel stays.)
+    hud.fadeRecords = !race || (race->type != "Sprint" && race->type != "ShowOff" && race->type != "Solo");
     hud.aidArrow = aidArrow(o.driverAids);
     hud.splits = !race || race->type != "Sprint";
     hud.aidText = aidText(o.driverAids);

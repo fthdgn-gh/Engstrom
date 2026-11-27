@@ -151,7 +151,8 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         driver_->setStickSensitivity(c.stickSensitivity);
         driver_->setWheel(c.steeringWheel, c.speedDependentSteering);
         // Recorded (to save it, and in a race for the results menu's REPLAY).
-        if (c.record || (c.race && !c.replay)) {
+        // (A SOLO run records nothing: it has no results to replay from.)
+        if (c.record || (c.race && !c.replay && c.race->type != "Solo")) {
             recording_.race = c.raceNumber;
             driver_->record(&recording_);
         }
@@ -174,9 +175,12 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         if (effects_) sound_->setTrackSounds(*track_, effects_->defs());
         sound_->setGround(collision_.get());
     }
-    if (driver_ && c.race && !c.replay && c.intro) {
+    if (driver_ && c.race && !c.replay && c.intro && c.race->type != "Solo") {
         opening_ = std::make_unique<RaceOpening>(c.gameDir, c.track, *track_, collision_.get(), *driver_, recording_);
     }
+    // SOLO: no track intro, 4 s to the go (docs/formats/game-modes.md, "Custom race").
+    if (driver_ && c.race && !c.replay && c.race->type == "Solo")
+        driver_->startCountdown(game::RaceSession::kSkippedIntro);
     if (driver_ && c.pauseMenu) {
         PauseMenu::OptionsHooks hooks;
         if (c.options) {
@@ -253,7 +257,8 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
     if (intro) sprintSeries_.heat = 0;
     driver_->setHeat(sprintSeries_.heat);
     driver_->restart(hold, play);
-    if (!play) {
+    const bool solo = config_.race && config_.race->type == "Solo";
+    if (!play && !solo) {
         recording_ = game::Replay{};
         recording_.race = config_.raceNumber;
         recording_.startHold = hold;
@@ -264,7 +269,7 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
     const bool sprint = config_.race && config_.race->type == "Sprint";
     if (intro) {
         sprintSeries_ = {};
-        if (config_.race && config_.intro) {
+        if (config_.race && config_.intro && !solo) {
             opening_ = std::make_unique<RaceOpening>(config_.gameDir, config_.track, *track_, collision_.get(),
                                                      *driver_, recording_);
         }

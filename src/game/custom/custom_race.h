@@ -66,7 +66,8 @@ std::vector<std::string> customRoutes(const std::vector<std::string>& worlds, Cu
 std::optional<std::string> firstRouteOf(const std::vector<std::string>& worlds, RouteKind kind);
 
 // The race the choices make, as an arcade race (number 0, `custom`; a
-// show off always morning and dry): the player's
+// show off always morning and dry; SOLO type "Solo", 99999 laps, alone):
+// the player's
 // car, then the opponents, each a random car of `groupCars` (any lock
 // state, the same car allowed twice) driven by crew 1, 2, ... (their
 // leaders); stock when the player's car is stock, all the best parts when
@@ -78,4 +79,4 @@ using CustomBhp = std::function<int(const std::string& car, int modLevel, int pa
 assets::ArcadeRace buildCustomRace(const CustomChoices& choices, const std::vector<std::string>& groupCars, int paints,
                                    const CustomBhp& bhp, std::minstd_rand& random);
 
-} // namespace game
+}  // namespace game
