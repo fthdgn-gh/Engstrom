@@ -32,6 +32,20 @@ struct DamageShape {
     bool front = false, rear = false, bonnet = false;
 };
 
+// The cell (0..255) a point (body frame, cm) bins to, whether a cell exists
+// there or not: the car model bins its vertices the same way to draw the
+// dents.
+int dentCell(core::Vec3 point);
+
+// A dent a cell took (to draw: the model's vertices in that cell are pushed
+// along `direction`, docs/formats/damage.md "Dents").
+struct Dent {
+    int cell = 0;
+    core::Vec3 direction;  // the hit's normal, body frame
+    float amount = 0;      // what the cell took (after its cap)
+    float total = 0;       // its dent now
+};
+
 // The dents: 16 x 16 cells by yaw and roll angle round the car's origin
 // (docs/formats/damage.md, "The deformer"). Only cells the model's vertices
 // fall in exist; each counts the parts' vertices in it.
@@ -45,8 +59,9 @@ public:
     // The existing cells round one (wrapping round the car, not over the top).
     const std::vector<int>& around(int cell) const { return around_[size_t(cell)]; }
     // Dents a cell by `amount`, up to its cap; the parts it covers gain its
-    // new total, each in proportion to its vertices there.
-    void dent(int cell, float amount, std::array<float, kParts>& parts);
+    // new total, each in proportion to its vertices there. What it took goes
+    // to `log`.
+    void dent(int cell, core::Vec3 direction, float amount, std::array<float, kParts>& parts, std::vector<Dent>& log);
 
     void clear();
 
@@ -57,7 +72,6 @@ private:
         std::array<int, kParts> partVertices{};  // the parts' vertices in it
         float dent = 0;                          // this race's (earlier races' not kept yet)
     };
-    static int slot(core::Vec3 point);  // the cell a point bins to, existing or not
 
     std::array<Cell, size_t(kSide* kSide)> cells_;
     std::array<std::vector<int>, size_t(kSide* kSide)> around_;
@@ -93,6 +107,9 @@ public:
     // 1 = none) is set to 1 when it blows. `player`: the local human.
     void update(float& steering, float& nitroLeft, float& turbo, bool hasTurbo, bool hasNitro, bool player);
 
+    // The dents taken since the last call (the car model draws them).
+    std::vector<Dent> takeDents() { return std::move(dents_); }
+
     // A part's damage: 1 about crushed (not capped).
     float part(Part p) const { return parts_[size_t(p)] * kPartScale; }
 
@@ -121,7 +138,7 @@ private:
         }
     };
     // One hit: its cell and the cells round it.
-    void hit(core::Vec3 point, float amount);
+    void hit(core::Vec3 point, core::Vec3 direction, float amount);
 
     DentGrid grid_;
     std::array<float, DentGrid::kParts> parts_{};
@@ -130,6 +147,7 @@ private:
     bool steering_ = false, pullRight_ = false, turbo_ = false, leak_ = false;
     float reversingAt_ = 0.5f;
     Rand15 random_;
+    std::vector<Dent> dents_;
 };
 
 } // namespace game

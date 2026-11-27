@@ -62,10 +62,35 @@ bonnet's damage.
 Each message is a 2 s MSG1 message with the race UI bank's `warning`
 (`audio/ui/race/race`). There is no leak sound or smoke.
 
+## Dents
+
+What a cell takes moves the body's vertices in it (each mesh vertex plus
+its node's translation, no rotation, binned as the hits are). The meshes:
+the chassis (`*_chass`), the bumpers, the bonnet and the skirts, by their
+vertices' weights; the sponsor decal (`*_spons`) and the vinyl (`DECAL`)
+fully. Per vertex, as a cell takes amount `a` (after its cap of 20; a
+full cell moves nothing) along the hit's normal `n` (the car's frame):
+
+- weighted: the vertex colour's alpha (the damage byte, for the body
+  shader's scratches) rises to `min(round(cell total × 15), 255)`; the
+  weight `w = blue / 255 × a`, and a vertex with no blue stays put;
+  unweighted: `w = a`, the alpha left alone;
+- the effects' random generator (the 17-word one,
+  [effects.md](effects.md)) is seeded with `round((x + y + z) × 0.1)` of
+  the vertex as it is now (so a vertex dents the same way each time):
+  normal x and y each move by `(U − 0.5) × 0.05`, then the normal is
+  renormalised; then x, y and z each move by `U × n × w`.
+
+The neighbours' share (0.4) is applied before the cell's own, and dents
+them the same way. Port: `game::CarDamage` logs each cell's take
+(`game::Dent`), `scene::CarModel::dent` moves the vertices and uploads the
+meshes once a frame; RESTART and RETRY put the meshes back. Not ported:
+the caster groups of the projected shadow are not dented; the body shader
+does not show the damage byte yet.
+
 ## Not ported
 
-The dents themselves (the mesh's vertices pushed along the hit's normal,
-the damage in the vertex alpha for the body shader), the neon's damage,
+The neon's damage,
 force feedback, the crew stats and respect, keeping damage between career
-races (cells' old damage, the save) and repairs. A restart repairs
-everything in the game.
+races (cells' old damage, the save) and the garage's repairs. A restart
+repairs everything in the game (the port does too).

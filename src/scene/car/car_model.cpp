@@ -3,6 +3,7 @@
 #include "assets/graphics/d8m_mesh.h"
 #include "assets/graphics/ddt_texture.h"
 #include "assets/graphics/pmd_material.h"
+#include "core/fast_rand.h"
 #include "core/log.h"
 #include "core/text.h"
 #include "scene/gpu_upload.h"
@@ -121,6 +122,75 @@ void CarModel::drawSilhouette(gfx::Device& device) const {
     }
 }
 
+void CarModel::enableDents(const std::function<int(core::Vec3)>& cellOf) {
+    for (DentMesh& d : dentMeshes_) {
+        d.byCell.assign(256, {});
+        for (uint32_t i = 0; i < d.made.size(); ++i) {
+            const float* p = d.made[i].position;
+            const int cell = cellOf({p[0] + d.offset.x, p[1] + d.offset.y, p[2] + d.offset.z});
+            if (cell >= 0 && cell < 256) d.byCell[size_t(cell)].push_back(i);
+        }
+    }
+}
+
+void CarModel::dent(int cell, core::Vec3 direction, float amount, float total) {
+    // docs/formats/damage.md, "Dents": each vertex's damage byte (alpha)
+    // rises to total x 15; a weighted vertex moves by its weight (blue) x
+    // the amount, the others by the amount; each axis by a random share of
+    // the direction, the normal tipped by up to 0.025 in x and y. The
+    // numbers come from the effects' generator seeded by where the vertex
+    // is now, so the same vertex dents the same way.
+    if (cell < 0 || cell >= 256 || amount <= 0.0f) return;
+    const uint8_t damage = uint8_t(std::min(255L, std::lround(total * 15.0f)));
+    for (DentMesh& d : dentMeshes_) {
+        if (d.byCell.empty()) continue;
+        for (uint32_t i : d.byCell[size_t(cell)]) {
+            gfx::Vertex& v = d.vertices[i];
+            float w = amount;
+            if (d.weighted) {
+                v.colour[3] = std::max(v.colour[3], damage);
+                if (v.colour[2] == 0) continue;
+                w = float(v.colour[2]) / 255.0f * amount;
+            }
+            core::FastRand random(
+                uint32_t(int32_t(std::nearbyint((v.position[0] + v.position[1] + v.position[2]) * 0.1f))));
+            v.normal[0] += (random.next() - 0.5f) * 0.05f;
+            v.normal[1] += (random.next() - 0.5f) * 0.05f;
+            const float length =
+                std::sqrt(v.normal[0] * v.normal[0] + v.normal[1] * v.normal[1] + v.normal[2] * v.normal[2]);
+            for (float& n : v.normal) n /= length + 1.1920929e-7f;
+            v.position[0] += random.next() * direction.x * w;
+            v.position[1] += random.next() * direction.y * w;
+            v.position[2] += random.next() * direction.z * w;
+            d.dirty = true;
+        }
+    }
+}
+
+void CarModel::flushDents() {
+    for (DentMesh& d : dentMeshes_) {
+        if (!d.dirty) continue;
+        d.dirty = false;
+        const gfx::MeshId mesh = device_.createMesh(d.vertices, d.indices);
+        for (gfx::DrawCall& call : drawCalls_) {
+            if (call.mesh == d.mesh) call.mesh = mesh;
+        }
+        std::replace(meshes_.begin(), meshes_.end(), d.mesh, mesh);
+        device_.destroyMesh(d.mesh);
+        d.mesh = mesh;
+    }
+}
+
+void CarModel::repairDents() {
+    for (DentMesh& d : dentMeshes_) {
+        if (d.vertices.size() == d.made.size() && !d.made.empty()) {
+            d.vertices = d.made;
+            d.dirty = true;
+        }
+    }
+    flushDents();
+}
+
 void CarModel::drawReflection(gfx::Device& device, const core::Mat4& mirror) const {
     for (size_t i = 0; i < drawCalls_.size(); ++i) {
         if (i < hidden_.size() && hidden_[i]) continue;
@@ -180,11 +250,16 @@ void CarModel::addNode(const assets::BohNode& node, const core::Mat4& parent) {
             addAttachment(node.name, transform);
         } else {
             const size_t first = meshes_.size();
-            addMesh(node.mesh, transform);
             const std::string name = core::toLower(node.name);
             const auto endsWith = [&](const std::string& tail) {
                 return name.size() >= tail.size() && name.compare(name.size() - tail.size(), tail.size(), tail) == 0;
             };
+            // The chassis dents by its vertices' weights, the sponsor decal fully.
+            dentRole_ = endsWith("_chass")   ? DentRole::Weighted
+                        : endsWith("_spons") ? DentRole::Unweighted
+                                             : DentRole::None;
+            addMesh(node.mesh, transform);
+            dentRole_ = DentRole::None;
             const int light = endsWith("_brklight") ? 0 : endsWith("_revlight") ? 1 : endsWith("lightson") ? 2 : -1;
             for (size_t i = first; light >= 0 && i < meshes_.size(); ++i) lightMeshes_[light].push_back(meshes_[i]);
         }
@@ -256,12 +331,15 @@ void CarModel::addAttachment(const std::string& slot, const core::Mat4& transfor
     if (slot == "FBUMP" || slot == "RBUMP" || slot == "BONNET" || slot == "SPOILER") {
         const int index = slot == "FBUMP" ? 0 : slot == "RBUMP" ? 1 : slot == "BONNET" ? 2 : 3;
         const std::string part = partMesh(index);
+        dentRole_ = slot == "SPOILER" ? DentRole::None : DentRole::Weighted;
         if (!part.empty()) addMesh(part, transform, false);
     } else if (slot == "SSKIRT_L" || slot == "SSKIRT_R") {
         // One SKIRT entry names both sides: <part>_L and <part>_R.
         const std::string part = partMesh(4);
+        dentRole_ = DentRole::Weighted;
         if (!part.empty()) addMesh(part + slot.substr(6), transform, false);
     } else if (slot == "DECAL") {
+        dentRole_ = DentRole::Unweighted;
         // A vinyl: a shell mesh on the DECAL node; its material is named
         // from "DECAL" on (350Z_DECAL_TRIBAL_VS1: DECAL_TRIBAL_VS1).
         const std::string part = partMesh(8);
@@ -273,6 +351,7 @@ void CarModel::addAttachment(const std::string& slot, const core::Mat4& transfor
         }
     }
     partMesh_ = false;
+    dentRole_ = DentRole::None;
     if (slot == "EXHAUST_S" || slot == "EXHAUST_O") {
         // One tailpipe per node, from the shared part meshes: some car
         // archives hold stale copies with two tailpipes the game does not
@@ -391,6 +470,15 @@ void CarModel::addMesh(const std::string& meshName, const core::Mat4& transform,
         }
         const gfx::MeshId id = device_.createMesh(vertices, indices);
         meshes_.push_back(id);
+        if (dentRole_ != DentRole::None) {
+            DentMesh d;
+            d.mesh = id;
+            d.weighted = dentRole_ == DentRole::Weighted;
+            d.offset = {transform.m[3], transform.m[7], transform.m[11]};
+            d.made = d.vertices = vertices;
+            d.indices = indices;
+            dentMeshes_.push_back(std::move(d));
+        }
 
         const std::string lowerMaterial = core::toLower(g.material);
         const Material& m = material(partMesh_ && lowerMaterial == car_ + "_primer" ? car_ + "_body" : g.material);

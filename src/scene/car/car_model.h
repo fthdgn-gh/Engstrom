@@ -12,6 +12,7 @@
 #include "gfx/device.h"
 #include "scene/model.h"
 
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -44,6 +45,19 @@ public:
     // shadow's silhouette (scene::ProjectedShadow).
     void drawSilhouette(gfx::Device& device) const;
     bool hasCasters() const { return !casterCalls_.empty(); }
+
+    // Dents (docs/formats/damage.md, "Dents"). The game deforms the body's
+    // meshes (the chassis, bumpers, bonnet and skirts by their vertices'
+    // weights, the sponsor decal and vinyl fully): `cellOf` bins a point of
+    // the car (cm) to the damage's cell, as game::dentCell; made once.
+    void enableDents(const std::function<int(core::Vec3)>& cellOf);
+    // A cell's dent: its vertices pushed along `direction` (the car's frame),
+    // up to `amount` x their weight, the damage byte raised for `total`.
+    void dent(int cell, core::Vec3 direction, float amount, float total);
+    // The dents so far onto the GPU (after a frame's dent calls).
+    void flushDents();
+    // Back to undented (a restart repairs the car).
+    void repairDents();
     // Bounds as placed (see setPlacement).
     core::Vec3 boundsMin() const override { return placedMin_; }
     core::Vec3 boundsMax() const override { return placedMax_; }
@@ -159,7 +173,20 @@ private:
     float bodyColour_[3] = {1, 1, 1};
     bool hasBodyColour_ = false;
     std::vector<gfx::DrawCall> drawCalls_;
-    std::vector<gfx::DrawCall> casterCalls_;   // drawSilhouette's
+    std::vector<gfx::DrawCall> casterCalls_;  // drawSilhouette's
+    // The meshes the dents move: a CPU copy of each, as made and as dented.
+    enum class DentRole { None, Weighted, Unweighted };
+    DentRole dentRole_ = DentRole::None;  // of the meshes being added
+    struct DentMesh {
+        gfx::MeshId mesh = 0;
+        bool weighted = true;
+        core::Vec3 offset;  // the node's translation (binned with the vertices, no rotation)
+        std::vector<gfx::Vertex> made, vertices;
+        std::vector<uint16_t> indices;
+        std::vector<std::vector<uint32_t>> byCell;  // 256 cells: their vertices
+        bool dirty = false;
+    };
+    std::vector<DentMesh> dentMeshes_;
     std::vector<gfx::MeshId> lightMeshes_[3];  // brake, reverse, headlights: their meshes ...
     std::vector<size_t> lightCalls_[3];        // ... and draw calls
     bool lightsOn_[3] = {false, false, false};

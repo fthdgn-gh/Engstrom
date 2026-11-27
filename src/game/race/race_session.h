@@ -222,6 +222,8 @@ public:
 
     int carCount() const { return int(cars_.size()); }
     const Car& car(int i) const { return cars_[size_t(i)]; }
+    // The dents car `i` took since the last call (its model draws them).
+    std::vector<Dent> takeDents(int i) { return cars_[size_t(i)].damage.takeDents(); }
 
     // Drawing between steps: the physics steps at a fixed 60 Hz, frames come
     // at the display's pace, so a frame shows the cars `stepBlend` (0..1) of

@@ -1,5 +1,7 @@
 #include "scene/effects/sparks_effect.h"
 
+#include "core/fast_rand.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -13,37 +15,6 @@ constexpr float kBurstHold = 500.0f;       // x AGE_RANGE: seconds a burst lasts
 constexpr float kKick = -0.5f;             // x amount: against the emitter's motion
 constexpr float kEpsilon = 1.1920929e-7f;  // normalising
 constexpr float kMaxFrame = 0.04f;         // the effects' frame time cap
-
-// The game's random generator for effects: a
-// 17-word lagged generator. SPARKS seeds it with 0 every frame, so its
-// draws are the same each time.
-class FastRand {
-public:
-    explicit FastRand(uint32_t x) {
-        for (uint32_t& s : state_) {
-            x = 1u - x * 0x53a9b4fbu;
-            s = x;
-        }
-        i_ = 0;
-        j_ = 10;
-        next();  // one draw discarded
-    }
-    float next() {
-        const uint32_t a = rotl(state_[size_t(i_)], 9) + rotl(state_[size_t(j_)], 13);
-        state_[size_t(i_)] = a;
-        i_ = i_ == 0 ? 16 : i_ - 1;
-        j_ = j_ == 0 ? 16 : j_ - 1;
-        const uint32_t bits = (a >> 9) | 0x3f800000u;
-        float f;
-        std::memcpy(&f, &bits, sizeof f);
-        return f - 1.0f;
-    }
-
-private:
-    static uint32_t rotl(uint32_t v, int n) { return (v << n) | (v >> (32 - n)); }
-    uint32_t state_[17];
-    int i_, j_;
-};
 
 uint8_t colourByte(float v) {
     return uint8_t(std::clamp(std::lround(v), 0L, 255L));
@@ -59,7 +30,7 @@ SparksEffect::SparksEffect(const assets::EffectDef& def, EffectContext& context)
       colourEnd_(def.colourEnd),
       burstEnd_(kBurstHold * def.ageRange) {
     // The draws in the game's order: speed, z, y, x, size, gravity.
-    FastRand random(0);
+    core::FastRand random(0);
     random_.resize(size_t(std::max(0, def.points)));
     for (auto& r : random_) {
         for (float& v : r) v = random.next();

@@ -29,7 +29,8 @@ void DentGrid::clear() {
     partTotals_ = {};
 }
 
-int DentGrid::slot(core::Vec3 p) {
+int dentCell(core::Vec3 p) {
+    constexpr int kSide = 16;  // cells round the car and over it
     // Yaw round the car picks the column: 0..7 the left side back to front,
     // 8..15 the right side front to back. Roll picks the row, counted on
     // from the left side's on the right. Both rounded to the nearest.
@@ -48,7 +49,7 @@ void DentGrid::build(const DamageShape& shape) {
     clear();
     for (const DamageShape::Mesh& mesh : shape.meshes) {
         for (const core::Vec3& p : mesh.points) {
-            Cell& c = cells_[size_t(slot(p))];
+            Cell& c = cells_[size_t(dentCell(p))];
             c.exists = true;
             if (mesh.part < 0) continue;
             ++c.partVertices[size_t(mesh.part)];
@@ -73,14 +74,17 @@ void DentGrid::build(const DamageShape& shape) {
 }
 
 int DentGrid::cellAt(core::Vec3 point) const {
-    const int at = slot(point);
+    const int at = dentCell(point);
     return cells_[size_t(at)].exists ? at : -1;
 }
 
-void DentGrid::dent(int cell, float amount, std::array<float, kParts>& parts) {
+void DentGrid::dent(int cell, core::Vec3 direction, float amount, std::array<float, kParts>& parts,
+                    std::vector<Dent>& log) {
     Cell& c = cells_[size_t(cell)];
     if (c.dent >= kCellCap) return;
-    c.dent += std::min(amount, kCellCap - c.dent);
+    const float took = std::min(amount, kCellCap - c.dent);
+    c.dent += took;
+    log.push_back({cell, direction, took, c.dent});
     for (size_t p = 0; p < size_t(kParts); ++p) {
         if (c.partVertices[p] > 0) parts[p] += c.dent * float(c.partVertices[p]) / float(partTotals_[p]);
     }
@@ -109,19 +113,19 @@ bool CarDamage::knock(const Knock& k, bool ai, CarDamage* other) {
         const auto scatter = [this] { return (float(random_.next()) / 32767.0f - 0.5f) * kScatter; };
         const float sx = scatter(), sy = scatter(), sz = scatter();
         const core::Vec3 at{k.point.x + sx, k.point.y + sy, k.point.z + sz};
-        hit(at, amount);
-        if (other) other->hit(at * -1.0f, amount);
+        hit(at, k.normal, amount);
+        if (other) other->hit(at * -1.0f, k.normal * -1.0f, amount);
         amount = kHitSize;
     }
     return true;
 }
 
-void CarDamage::hit(core::Vec3 point, float amount) {
+void CarDamage::hit(core::Vec3 point, core::Vec3 direction, float amount) {
     // The cells round the hit take their share first, then the cell itself.
     const int cell = grid_.cellAt(point);
     if (cell < 0) return;
-    for (int n : grid_.around(cell)) grid_.dent(n, amount * kAroundShare, parts_);
-    grid_.dent(cell, amount, parts_);
+    for (int n : grid_.around(cell)) grid_.dent(n, direction, amount * kAroundShare, parts_, dents_);
+    grid_.dent(cell, direction, amount, parts_, dents_);
 }
 
 void CarDamage::update(float& steering, float& nitroLeft, float& turbo, bool hasTurbo, bool hasNitro, bool player) {

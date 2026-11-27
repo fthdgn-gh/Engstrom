@@ -49,6 +49,10 @@ public:
             }
         }
         addCars();
+        // The models bin their body's vertices as the damage bins its hits.
+        for (size_t i = 0; i < models_.size(); ++i) {
+            if (scene::CarModel* m = models_[i] ? models_[i].get() : playerModel_) m->enableDents(game::dentCell);
+        }
         input_ = std::make_unique<game::PlayerInput>(steeringFactor_);
         place();
     }
@@ -59,6 +63,10 @@ public:
     // models stay, so what draws them (effects, sound) stays valid.
     void restart(float startHold, const game::Replay* replay = nullptr) {
         const bool autopilot = autopilot_;
+        // Repaired: the dents go (a replay dents it again as it plays).
+        for (size_t i = 0; i < models_.size(); ++i) {
+            if (scene::CarModel* m = models_[i] ? models_[i].get() : playerModel_) m->repairDents();
+        }
         session_ = game::RaceSession(route_, ground_, laps_, countdown_ ? game::RaceSession::kCountdown : 0.0f);
         addCars();
         session_.setSprint(sprint_);
@@ -264,6 +272,9 @@ private:
             if (!model) continue;
             const physics::Vehicle& v = *session_.car(i).vehicle;
             model->setPlacement(placement(i));
+            // The dents taken since the last frame (docs/formats/damage.md, "Dents").
+            for (const game::Dent& d : session_.takeDents(i)) model->dent(d.cell, d.direction, d.amount, d.total);
+            model->flushDents();
             // The car's lights each frame (boh-model.md, "Lights"): brake lights while the
             // brake is not 0, the reversing light in reverse; the
             // headlights as set when the race was loaded. Broken ones stay
