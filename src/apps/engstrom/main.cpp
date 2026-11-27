@@ -150,6 +150,8 @@ int run(int argc, char** argv) {
     audio::muted() = args.mute;
     // The user's folder: --settings's, else platform::settingsFolder's choice.
     if (!args.settings.empty()) platform::useSettingsFolder(args.settings);
+    // The log in it too (the only one a console shows), before anything can fail.
+    if (!platform::settingsFolder().empty()) core::setLogFile(platform::settingsFolder() + "engstrom.log");
     play::ScreenSettings settings;
     settings.uiAnchored = args.uiAnchored;
     settings.gameDir = play::resolveGameFolder(
@@ -493,7 +495,7 @@ int run(int argc, char** argv) {
     return 0;
 }
 
-} // namespace
+}  // namespace
 
 int main(int argc, char** argv) {
     try {
