@@ -344,7 +344,8 @@ is won by a score strictly above its `Challenge`.
   live score once it is past; it never fades. At the results a score
   strictly above the record (both truncated) replaces it, with the
   profile's name and the car's id, without a name entry. The port shows
-  the panel (viewer `--records`) but writes no records yet.
+  the panel and writes a new record to its own copy of the records file
+  ([race-hud.md](race-hud.md#lap-records)).
 - **Sounds** (the race UI bank `ui/race/race`): `Count` as the score
   changes and `Swoosh` as the move points rise, together no more than once
   every 0.05 s; `click` when the combo goes up (a drop, by a crash, is silent: the
@@ -374,7 +375,7 @@ is won by a score strictly above its `Challenge`.
 The port: `game::ShowOff`, stepped by `RaceSession`, its zones from the
 track's markers (`game::loadShowOffAreas`, no graphics: the viewer, racecheck and
 replaycheck alike), the crowds in
-`game::RaceAudio`. Not ported: the music's dip during cheers and boos, writing a new record, the list's points column (shown on the
+`game::RaceAudio`. Not ported: the music's dip during cheers and boos, the list's points column (shown on the
 line), the wear factor in the multiplier.
 
 ## Career ("CMS")
