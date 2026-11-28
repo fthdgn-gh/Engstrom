@@ -9,8 +9,8 @@
 //  - the conventions, read from the displayed frame: where a quad lands for
 //    a matrix uploaded raw or as a matrix, whether depth in 0..w works with
 //    and without remapping z to -w..w, a cube map face as a render target;
-//  - the cost of a race-shaped frame: 2,000 draws of 60 triangles with the
-//    model shaders' uniforms, six textures, the program and blend changing.
+//  - where a frame's time goes: 500 draws of 60 triangles for each pair of
+//    shaders (trivial or ours) and quad size, CPU and GPU apart.
 
 #include <SDL3/SDL.h>
 #include <psp2/display.h>
@@ -295,8 +295,9 @@ int main(int, char**) {
     SDL_AudioStream* audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
     note("audio stream: %s %s", audio ? "ok" : "FAILED", audio ? "" : SDL_GetError());
 
+    // Returns GL_FALSE here although everything after works (2026-11-29).
     bool gl = vglInitExtended(0, 960, 544, 16 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
-    note("vglInitExtended: %s", gl ? "ok" : "FAILED");
+    note("vglInitExtended: %s", gl ? "true" : "false");
 
     // The shaders.
     const std::string vertexText = readText("ModelVertex.cg");
@@ -324,6 +325,13 @@ int main(int, char**) {
     const int kinds[] = {0, 1, 4, 6, 7};
     std::vector<Program> programs;
     Program unlit, unlitRemapped;
+    // Each fragment shader with its own uniforms and samplers, for section 4.
+    struct Fragment {
+        GLuint shader = 0;
+        std::vector<Uniform> uniforms;
+        std::vector<Sampler> samplers;
+    };
+    Fragment fragments[13];
     for (int kind : kinds) {
         std::string name = "ModelFragment" + std::to_string(kind);
         std::string text = readText(name + ".cg");
@@ -331,6 +339,9 @@ int main(int, char**) {
         std::vector<Sampler> samplers;
         parse(text, false, uniforms, samplers);
         GLuint fs = compile(GL_CG_FRAGMENT_SHADER_EXT, text, name.c_str());
+        fragments[kind].shader = fs;
+        fragments[kind].uniforms.assign(uniforms.begin() + vertexUniforms.size(), uniforms.end());
+        fragments[kind].samplers = samplers;
         Program p;
         p.name = name;
         if (link(p, vs, fs, vertexText, uniforms, samplers)) programs.push_back(p);
@@ -479,24 +490,30 @@ int main(int, char**) {
         });
         note("depth%s: red 0.3 then green 0.6 shows %s; red 0.3 then green 0.1 shows %s",
              remapped ? " (z remapped)" : "", describe(screenPixel(480, 272), clear),
-             describe(screenPixel(120, 200), clear));
+             describe(screenPixel(140, 272), clear));
     }
 
-    // 3. A cube face as a render target: -X cleared magenta, then sampled.
+    // 3. Cube faces as render targets: each face attached and cleared to its
+    //    own colour (red = 40 x face), then each direction sampled.
     {
         GLuint fbo;
         glGenFramebuffers(1, &fbo);
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_NEGATIVE_X, cube, 0);
-        GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
-        glViewport(0, 0, 64, 64);
-        glClearColor(1, 0, 1, 1);
-        glClear(GL_COLOR_BUFFER_BIT);
+        std::string statuses;
+        for (int face = 0; face < 6; face++) {
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, cube,
+                                   0);
+            char s[16];
+            snprintf(s, sizeof s, " %04x", (unsigned)glCheckFramebufferStatus(GL_FRAMEBUFFER));
+            statuses += s;
+            glViewport(0, 0, 64, 64);
+            glClearColor(40 * face / 255.0f, 1, 0, 1);
+            glClear(GL_COLOR_BUFFER_BIT);
+        }
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glViewport(0, 0, 960, 544);
         glClearColor(0, 0, 0.25f, 1);
-        note("cube face framebuffer status %04x (complete %04x)", (unsigned)status,
-             (unsigned)GL_FRAMEBUFFER_COMPLETE);
+        note("cube faces' framebuffer status:%s (complete %04x)", statuses.c_str(), (unsigned)GL_FRAMEBUFFER_COMPLETE);
         static const char* cubeVertex =
             "void main(float3 aPos : ATTR0, float4 out pos : POSITION) {\n"
             "    pos = float4(aPos.xy * 2.0 - 1.0, 0.5, 1.0);\n"
@@ -515,78 +532,108 @@ int main(int, char**) {
             glLinkProgram(p);
             glUseProgram(p);
             GLint direction = glGetUniformLocation(p, "direction");
-            const float dirs[2][4] = {{-1, 0, 0, 0}, {1, 0, 0, 0}};
-            for (int i = 0; i < 2; i++) {
+            const float dirs[6][4] = {{1, 0, 0, 0}, {-1, 0, 0, 0}, {0, 1, 0, 0},
+                                      {0, -1, 0, 0}, {0, 0, 1, 0}, {0, 0, -1, 0}};
+            const char* names[6] = {"+X", "-X", "+Y", "-Y", "+Z", "-Z"};
+            std::string seen;
+            for (int i = 0; i < 6; i++) {
                 glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
                 glActiveTexture(GL_TEXTURE0);
                 glBindTexture(GL_TEXTURE_CUBE_MAP, cube);
                 glUniform4fv(direction, 1, dirs[i]);
                 glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_SHORT, (void*)0);
                 vglSwapBuffers(GL_FALSE);
-                note("cube sampled at %s: %s (want %s)", i ? "+X" : "-X", describe(screenPixel(480, 272), clear),
-                     i ? "ff808000, +X's grey-green" : "ffff00ff, magenta");
+                uint32_t px = screenPixel(480, 272);
+                char s[48];
+                snprintf(s, sizeof s, " %s=face %d (%08x)", names[i], int((px & 0xff) + 20) / 40, (unsigned)px);
+                seen += s;
             }
+            note("cube sampled (face = the one rendered to; want +X=0 ... -Z=5):%s", seen.c_str());
         }
     }
 
-    // 4. The cost of a race-shaped frame.
+    // 4. Where a frame's time goes: 500 draws of 60 triangles, one program,
+    //    per-draw uniforms, for each pair of shaders and quad size. Issuing
+    //    is the CPU's; "GPU tail" what glFinish then waits; frame with the
+    //    swap.
+    static const char* trivialVertex =
+        "void main(float3 aPos : ATTR0, float2 aUv : ATTR3, uniform float4x4 mvp,\n"
+        "          out float4 pos : POSITION, out float3 t0 : TEXCOORD0, out float4 t1 : TEXCOORD1,\n"
+        "          out float2 t2 : TEXCOORD2, out float3 t3 : TEXCOORD3, out float2 t4 : TEXCOORD4,\n"
+        "          out float4 t5 : TEXCOORD5, out float t6 : TEXCOORD6) {\n"
+        "    pos = mul(mvp, float4(aPos, 1.0));\n"
+        "    t0 = float3(0.0, 1.0, 0.0); t1 = float4(1.0, 1.0, 1.0, 1.0); t2 = aUv; t3 = aPos;\n"
+        "    t4 = aUv; t5 = pos; t6 = 0.0;\n"
+        "}\n";
+    static const char* trivialFragment =
+        "float4 main(float2 uv : TEXCOORD2, uniform sampler2D tex : TEXUNIT0) : COLOR {\n"
+        "    return tex2D(tex, uv);\n"
+        "}\n";
+    GLuint tvs = compile(GL_CG_VERTEX_SHADER_EXT, trivialVertex, "trivial vertex");
+    GLuint tfs = compile(GL_CG_FRAGMENT_SHADER_EXT, trivialFragment, "trivial fragment");
+    std::vector<Uniform> trivialVertexUniforms(1);
+    trivialVertexUniforms[0].name = "mvp";
+    trivialVertexUniforms[0].floats = 16;
+    trivialVertexUniforms[0].vertex = true;
+    trivialVertexUniforms[0].perDraw = true;
+    std::vector<Sampler> trivialSamplers(1);
+    trivialSamplers[0].name = "tex";
+    const std::string trivialVertexText = trivialVertex;
+
+    struct Pair {
+        std::string name;
+        Program program;
+    };
+    const auto pair = [&](const char* name, bool modelVertex, int kind) {
+        Pair p;
+        p.name = name;
+        p.program.name = name;
+        std::vector<Uniform> uniforms = modelVertex ? vertexUniforms : trivialVertexUniforms;
+        std::vector<Sampler> samplers = trivialSamplers;
+        GLuint fs = tfs;
+        if (kind >= 0) {
+            uniforms.insert(uniforms.end(), fragments[kind].uniforms.begin(), fragments[kind].uniforms.end());
+            samplers = fragments[kind].samplers;
+            fs = fragments[kind].shader;
+        }
+        link(p.program, modelVertex ? vs : tvs, fs, modelVertex ? vertexText : trivialVertexText, uniforms, samplers);
+        return p;
+    };
+    std::vector<Pair> pairs;
+    pairs.push_back(pair("trivial + trivial", false, -1));
+    pairs.push_back(pair("model vertex + trivial", true, -1));
+    pairs.push_back(pair("trivial + Unlit", false, 4));
+    pairs.push_back(pair("model vertex + Unlit", true, 4));
+    pairs.push_back(pair("model vertex + Textured", true, 0));
+    pairs.push_back(pair("model vertex + Tarmac", true, 6));
+    pairs.push_back(pair("model vertex + Tree", true, 7));
+
     struct Case {
-        const char* name;
-        int draws;
-        int switchEvery;  // program and blend change every this many draws
-        bool allUniforms;  // every uniform every draw (else the per-draw ones)
+        int pair;
+        float scale;  // the quad's side, of the screen's half
     };
-    const Case cases[] = {
-        {"2000 draws, all uniforms, program+blend every 4", 2000, 4, true},
-        {"2000 draws, per-draw uniforms, program+blend every 4", 2000, 4, false},
-        {"2000 draws, per-draw uniforms, program+blend every 16", 2000, 16, false},
-        {"2000 draws, per-draw uniforms, one program", 2000, 1 << 30, false},
-        {"500 draws, all uniforms, program+blend every 4", 500, 4, true},
-    };
+    const Case cases[] = {{0, 0.01f}, {0, 0.06f}, {0, 0.2f}, {1, 0.06f}, {2, 0.06f}, {3, 0.01f},
+                          {3, 0.06f}, {4, 0.06f}, {5, 0.01f}, {5, 0.06f}, {5, 0.2f}, {6, 0.06f}};
+    const int draws = 500;
+    defaults();
     for (const Case& c : cases) {
-        uint64_t issue = 0, whole = 0;
+        const Program& p = pairs[c.pair].program;
+        if (!p.id) continue;
+        glUseProgram(p.id);
+        glDisable(GL_BLEND);
+        glDepthMask(GL_TRUE);
+        setUniforms(p, true, false);
+        uint64_t issue = 0, tail = 0, whole = 0;
         int counted = 0;
         uint64_t frameStart = now();
-        std::vector<int> setInFrame(programs.size(), -1);
-        defaults();
-        for (int frame = 0; frame < 150; frame++) {
+        for (int frame = 0; frame < 50; frame++) {
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
             bindAll(0, 0);
             uint64_t t0 = now();
-            int programIndex = -1;
-            for (int d = 0; d < c.draws; d++) {
-                if (d % c.switchEvery == 0) {
-                    programIndex = (programIndex + 1) % int(programs.size());
-                    glUseProgram(programs[programIndex].id);
-                    switch ((d / c.switchEvery) % 3) {
-                    case 0:  // opaque
-                        glDisable(GL_BLEND);
-                        glDepthMask(GL_TRUE);
-                        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-                        break;
-                    case 1:  // alpha blended, RGB only
-                        glEnable(GL_BLEND);
-                        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-                        glDepthMask(GL_FALSE);
-                        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
-                        break;
-                    default:  // additive
-                        glEnable(GL_BLEND);
-                        glBlendFunc(GL_SRC_ALPHA, GL_ONE);
-                        glDepthMask(GL_FALSE);
-                        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-                        break;
-                    }
-                    // The per-frame uniforms: once a frame for each program.
-                    if (!c.allUniforms && setInFrame[programIndex] != frame) {
-                        setUniforms(programs[programIndex], true, false);
-                        setInFrame[programIndex] = frame;
-                    }
-                }
-                placeQuad(0.06f, -0.95f + (d % 50) * 0.038f, -0.95f + (d / 50 % 40) * 0.047f, 0.5f);
+            for (int d = 0; d < draws; d++) {
+                placeQuad(c.scale, -0.95f + (d % 50) * 0.038f, -0.95f + (d / 50 % 10) * 0.18f, 0.5f);
                 fu.tint[0] = float(d & 7) / 7.0f;
-                setUniforms(programs[programIndex], c.allUniforms, false);
-                // The draw's own two textures (the frame's four stay bound).
+                setUniforms(p, false, false);
                 glActiveTexture(GL_TEXTURE1);
                 glBindTexture(GL_TEXTURE_2D, textures[(d * 7 + 3) % textureCount]);
                 glActiveTexture(GL_TEXTURE0);
@@ -594,18 +641,22 @@ int main(int, char**) {
                 glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_SHORT, (void*)0);
             }
             uint64_t t1 = now();
-            vglSwapBuffers(GL_FALSE);
+            glFinish();
             uint64_t t2 = now();
-            if (frame >= 30) {
+            vglSwapBuffers(GL_FALSE);
+            uint64_t t3 = now();
+            if (frame >= 10) {
                 issue += t1 - t0;
-                whole += t2 - frameStart;
+                tail += t2 - t1;
+                whole += t3 - frameStart;
                 counted++;
             }
-            frameStart = t2;
+            frameStart = t3;
         }
-        note("%s: issuing %.1f ms a frame (%.2f us a draw), frame %.1f ms (%.1f fps)", c.name,
-             issue / 1000.0 / counted, double(issue) / counted / c.draws, whole / 1000.0 / counted,
-             1e6 * counted / double(whole));
+        const float side = c.scale * 0.5f;
+        note("%s, quads %.0f x %.0f px: issuing %.2f us a draw, GPU tail %.1f ms, frame %.1f ms",
+             pairs[c.pair].name.c_str(), side * 960, side * 544, double(issue) / counted / draws,
+             tail / 1000.0 / counted, whole / 1000.0 / counted);
     }
     note("done");
     fclose(results);
