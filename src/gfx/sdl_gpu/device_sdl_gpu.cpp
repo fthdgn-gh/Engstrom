@@ -41,6 +41,19 @@ struct ShaderCode {
     ShaderCode {                                                                                                      \
         k##name##Spirv, sizeof k##name##Spirv, k##name##Dxil, sizeof k##name##Dxil, k##name##Msl, sizeof k##name##Msl \
     }
+// What vkvita (the PS Vita: Vulkan over GXM) cannot do: draw into a cube
+// map's faces, or sample a depth buffer (its log says so, and the GPU
+// crashes). There a render cube is a black cube map that frames do not draw
+// into (the cars reflect black), and the flares' occlusion test is off: the
+// draws that want it are left out. Both logged once.
+#ifdef __vita__
+constexpr bool kRenderIntoCubes = false;
+constexpr bool kDepthSampling = false;
+#else
+constexpr bool kRenderIntoCubes = true;
+constexpr bool kDepthSampling = true;
+#endif
+
 // model.hlsl's fragment shader, one variant per gfx::Shading kind
 // (ENGSTROM_SHADING, tools/compile_shaders.py): each carries only its own
 // kind's code, which small GPUs' shader compilers need (the PS Vita's fails
@@ -279,6 +292,12 @@ public:
     }
 
     TextureId createRenderCube(uint32_t size) override {
+        if (!kRenderIntoCubes) {
+            core::logWarning("gfx: this GPU cannot draw into cube maps: render cubes stay black");
+            const uint8_t black[4] = {0, 0, 0, 255};
+            const std::vector<TextureLevel> face = {{1, 1, black, 4}};
+            return createCubeTexture(TextureFormat::RGBA8, std::vector<std::vector<TextureLevel>>(6, face));
+        }
         SDL_GPUTextureCreateInfo info{};
         info.type = SDL_GPU_TEXTURETYPE_CUBE;
         info.format = colourFormat_;
@@ -313,6 +332,8 @@ public:
     }
 
     bool beginFrame(const FrameParams& params) override {
+        // A cube face of a render cube that could not be one (kRenderIntoCubes).
+        if (params.target.cube && !renderCubeSizes_.count(params.target.cube)) return false;
         buffers_->beginFrame();
         cmd_ = SDL_AcquireGPUCommandBuffer(device_);
         if (!cmd_) fail("SDL_AcquireGPUCommandBuffer");
@@ -469,6 +490,11 @@ public:
         // The occlusion test reads the main frame's depth, so it draws in a
         // pass without it; anything else wants it back.
         const bool occlusion = call.occlusion && mainFrame_ && call.blend == BlendMode::Additive && !call.overlay;
+        if (occlusion && !kDepthSampling) {
+            if (!occlusionOffLogged_) core::logWarning("gfx: this GPU cannot sample depth: occluded flares left out");
+            occlusionOffLogged_ = true;
+            return;
+        }
         const bool overDepth = !call.depthTest && call.blend == BlendMode::Additive && !call.overlay;
         // Overlays blend, add (the front end's Additive), or (a full-screen
         // image shown as it is) neither; flares add.
@@ -954,7 +980,7 @@ private:
         colourTexture_ = SDL_CreateGPUTexture(device_, &info);
         if (!colourTexture_) fail("SDL_CreateGPUTexture (colour target)");
         info.format = depthFormat_;
-        info.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+        info.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | (kDepthSampling ? SDL_GPU_TEXTUREUSAGE_SAMPLER : 0);
         depthTexture_ = SDL_CreateGPUTexture(device_, &info);
         if (!depthTexture_) fail("SDL_CreateGPUTexture (depth)");
         targetWidth_ = width;
@@ -987,6 +1013,7 @@ private:
     Uint32 targetWidth_ = 0, targetHeight_ = 0;
 
     std::map<std::tuple<BlendMode, int, Shading>, SDL_GPUGraphicsPipeline*> pipelines_;  // null: could not be made
+    bool occlusionOffLogged_ = false;
     SDL_GPUShader* vertexShaders_[2] = {};  // plain, the flares'
     SDL_GPUShader* fragmentShaders_[kShadingKinds] = {};
     std::map<std::tuple<Filter, Filter, Filter, AddressMode, AddressMode, float>, SDL_GPUSampler*> samplers_;
