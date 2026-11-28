@@ -160,6 +160,43 @@ run) made no measurable difference and was dropped. Cg shaders go to vitaGL as
 `GL_CG_VERTEX_SHADER_EXT` / `GL_CG_FRAGMENT_SHADER_EXT`: the plain kinds are
 GLSL to it, compiled only at link time and reported compiled till then.
 
+### Our shaders on the GPU (vglcheck)
+
+`tools/vita/vglcheck` (built by `tools/vita/build_vglcheck.sh`, with the
+shaders as Cg in `ux0:data/vglcheck/`) runs Engstrom's translated shaders
+through vitaGL beside VitaSDK's own SDL3 (2026-11-29). 500 draws of 60
+triangles, one program, per-draw uniforms:
+
+| Shaders | 5 x 3 px quads | 29 x 16 px | 96 x 54 px |
+|---|---|---|---|
+| trivial vertex + trivial fragment | 16.7 ms (vsync) | 16.7 ms | 16.7 ms |
+| model vertex + trivial fragment | | 16.7 ms | |
+| trivial vertex + Unlit | | 59 ms | |
+| model vertex + Unlit | 16.7 ms | 62 ms | |
+| model vertex + Textured | | 93 ms | |
+| model vertex + Tarmac | 22 ms | 106 ms | 265 ms |
+| model vertex + Tree | | 88 ms | |
+
+The CPU issues these draws for 6-13 us each. The time is the GPU's, and it
+grows with the pixels: the translated fragment shaders cost ~100-200 ns a
+pixel (Tarmac: 2.6 Mpx in 258 ms). Even Unlit carries the whole
+uber-shader (fog, alpha rules, debug views, the clip ellipse: branches on
+uniforms, all in full precision), and a race frame shades a few times the
+screen's 522k pixels. So the Vita needs fragment shaders of its own, one
+per shading kind with only that kind's work, as short as the game's own
+SM2 programs. The vertex shader is not the problem.
+
+Also found:
+- SDL3 3.4.20 (VitaSDK's) runs beside vitaGL: video, a window, gamepads, an
+  audio stream. So the vitaGL build needs neither vkvita nor our SDL.
+- `vglInitExtended` returns false although everything after it works.
+- Matrices uploaded raw (`glUniform4fv`) or with `glUniformMatrix4fv` land
+  the same, and the picture is not flipped.
+- A cube map face attached to a framebuffer is always drawn into +X,
+  whichever face is named: cube targets need a workaround (a 2D target
+  copied into the face).
+- The depth checks disagreed between two runs; to be settled in gfxcheck.
+
 ## Testing on the console
 
 - With the Vita's memory card mounted over USB (VitaShell), an installed
