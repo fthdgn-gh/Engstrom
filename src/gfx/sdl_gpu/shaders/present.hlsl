@@ -25,9 +25,11 @@ struct VertexOutput
 
 VertexOutput VSMain(uint id : SV_VertexID)
 {
-    // (0,0), (2,0), (0,2) in uv: a triangle covering the screen.
+    // (0,0), (2,0), (0,2) in uv: a triangle covering the screen. Compared,
+    // not bit-masked: integer bit operations break the PS Vita's shader
+    // compiler.
     VertexOutput o;
-    o.uv = float2((id << 1) & 2, id & 2);
+    o.uv = float2(id == 1 ? 2.0 : 0.0, id == 2 ? 2.0 : 0.0);
     o.position = float4(o.uv.x * 2.0 - 1.0, 1.0 - o.uv.y * 2.0, 0.0, 1.0);
     return o;
 }

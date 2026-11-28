@@ -66,16 +66,17 @@ float occlusionShare(float3 world)
     if (depth > 1.0) return 0.0;
     float2 ndc = q.xy / q.w;
     float2 centre = float2((ndc.x * 0.5 + 0.5) * frameSize.x, (0.5 - ndc.y * 0.5) * frameSize.y);
-    int2 first = int2(ceil(centre - 16.5));  // the pixels whose centres lie within the square
-    int2 size = int2(frameSize.xy);
+    float2 first = ceil(centre - 16.5);  // the pixels whose centres lie within the square
     float passed = 0.0;
-    for (int y = 0; y < 32; ++y)
+    // In floats, each pixel read at its centre with the point sampler (what
+    // Load reads): integer arithmetic breaks the PS Vita's shader compiler.
+    for (float y = 0.0; y < 32.0; y += 1.0)
     {
-        for (int x = 0; x < 32; ++x)
+        for (float x = 0.0; x < 32.0; x += 1.0)
         {
-            int2 p = first + int2(x, y);
-            if (any(p < 0) || any(p >= size)) continue;
-            if (depth <= sceneDepth.Load(int3(p, 0))) passed += 1.0;
+            float2 p = first + float2(x, y);
+            if (any(p < 0.0) || any(p >= frameSize.xy)) continue;
+            if (depth <= sceneDepth.SampleLevel(sceneDepthSampler, (p + 0.5) / frameSize.xy, 0.0)) passed += 1.0;
         }
     }
     return passed / 1024.0;
