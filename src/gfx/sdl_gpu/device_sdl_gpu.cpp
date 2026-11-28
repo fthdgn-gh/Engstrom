@@ -60,6 +60,16 @@ constexpr bool kCompressedAnySize = false;
 constexpr bool kCompressedAnySize = true;
 #endif
 
+// Every shader compiled when the device is made: the Vita compiles them on
+// the console, and its compiler fails or crashes when memory is short (a
+// track loading), not at the start. It keeps them (vkvita's cache), so only
+// the first start takes the time.
+#ifdef __vita__
+constexpr bool kCompileShadersFirst = true;
+#else
+constexpr bool kCompileShadersFirst = false;
+#endif
+
 constexpr bool powerOfTwo(uint32_t n) {
     return n != 0 && (n & (n - 1)) == 0;
 }
@@ -156,6 +166,7 @@ public:
         const std::vector<TextureLevel> blackFace = {{1, 1, black, 4}};
         blackCube_ = createCubeTexture(TextureFormat::RGBA8, std::vector<std::vector<TextureLevel>>(6, blackFace));
         blackTexture_ = createTexture(TextureFormat::RGBA8, blackFace);
+        if (kCompileShadersFirst) compileShaders();
     }
 
     ~SdlGpuDevice() override {
@@ -843,6 +854,15 @@ private:
         SDL_PushGPUFragmentUniformData(cmd_, 0, ramp, sizeof ramp);
         SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
         SDL_EndGPURenderPass(pass);
+    }
+
+    // One pipeline for each shading kind and the flares', which compiles all
+    // of model.hlsl's shaders (kCompileShadersFirst).
+    void compileShaders() {
+        const auto start = SDL_GetTicks();
+        for (int kind = 0; kind < kShadingKinds; ++kind) pipeline(BlendMode::Opaque, 0, Shading(kind));
+        if (kDepthSampling) pipeline(BlendMode::Additive, kSampledDepth, Shading::Unlit);
+        core::logInfo("gfx: shaders compiled in " + std::to_string(SDL_GetTicks() - start) + " ms");
     }
 
     // The shaders, made when first needed: model.hlsl's vertex shader
