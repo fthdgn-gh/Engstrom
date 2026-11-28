@@ -31,12 +31,6 @@
 
 #ifdef __vita__
 #include <psp2/power.h>
-
-// The C heap: one block taken at start. The extended budget has ~356 MiB of
-// main memory; GXM and vkvita take theirs from what the heap leaves.
-extern "C" {
-int _newlib_heap_size_user = 192 * 1024 * 1024;
-}
 #endif
 
 namespace {

@@ -20,9 +20,13 @@ target_compile_options(engstrom PRIVATE ${ENGSTROM_WARNINGS})
 # The target (windows-x64, ps5...): its first-run defaults, config/defaults/<target>.toml.
 target_compile_definitions(engstrom PRIVATE ENGSTROM_TARGET_NAME="${ENGSTROM_TARGET}")
 
-# On the PS5 the link makes the title (cmake/ps5/ps5.cmake).
+# On the PS5 the link makes the title (cmake/ps5/ps5.cmake); on the PS Vita
+# a VPK carrying config/ and data/ (cmake/vita/vita.cmake).
 if(PS5)
     engstrom_ps5_title(engstrom)
+elseif(VITA)
+    engstrom_vita_vpk(engstrom ENGS00001 "Engstrom" FOLDERS config data
+                      FILES "${PROJECT_SOURCE_DIR}/docs/branding/icon.png" data/icon.png)
 endif()
 
 # Its icon (docs/branding/, made by tools/make_branding.py): a resource in

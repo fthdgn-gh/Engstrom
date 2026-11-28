@@ -2,6 +2,7 @@
 
 #include "assets/frontend/high_scores.h"
 #include "core/config_file.h"
+#include "core/folders.h"
 #include "core/game_files.h"
 #include "core/log.h"
 #include "core/text.h"
@@ -136,7 +137,7 @@ bool ProfileStore::create(const NewProfile& profile, const assets::ArcadeSave& a
     // so they are safe in a folder's name and in TOML strings.
     const fs::path folder = ownFolder() / assets::profileFolderName(profile.name);
     std::error_code ec;
-    if (fs::exists(folder, ec)) fs::remove_all(folder, ec);
+    if (fs::exists(folder, ec)) core::removeFolder(folder);
     fs::create_directories(folder, ec);
     if (ec) {
         core::logWarning("profile " + profile.name + ": cannot make " + folder.string());
@@ -168,9 +169,7 @@ bool ProfileStore::remove(const std::string& name) {
     if (profile->own) {
         // Only ever a folder of Engstrom's own.
         if (profile->folder.parent_path() != ownFolder()) return false;
-        std::error_code ec;
-        fs::remove_all(profile->folder, ec);
-        if (ec) {
+        if (!core::removeFolder(profile->folder)) {
             core::logWarning("profile " + name + ": cannot delete " + profile->folder.string());
             return false;
         }

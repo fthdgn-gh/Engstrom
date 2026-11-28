@@ -6,6 +6,7 @@ add_library(engstrom_core STATIC
     compress.cpp
     config_file.cpp
     dat_archive.cpp
+    folders.cpp
     game_files.cpp
     layers.cpp
     log.cpp

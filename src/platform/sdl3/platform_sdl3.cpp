@@ -20,6 +20,14 @@
 #ifdef __vita__
 #include <psp2/kernel/sysmem.h>
 #include <psp2/power.h>
+
+// The C heap, one block taken at start for every Vita program (newlib's
+// default is 128 MiB). The extended budget (cmake/vita/vita.cmake) has ~356
+// MiB of main memory; GXM, vkvita and the threads' stacks take theirs from
+// what the heap leaves (docs/port/vita.md).
+extern "C" {
+int _newlib_heap_size_user = 192 * 1024 * 1024;
+}
 #endif
 
 namespace platform {

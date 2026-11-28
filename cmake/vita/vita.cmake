@@ -30,11 +30,25 @@ add_link_options(-Wl,--undefined=vkGetInstanceProcAddr)
 add_link_options(-Wl,--whole-archive -lpthread -Wl,--no-whole-archive)
 
 # A VPK of `target`: LiveArea title ID `title` (four letters, five digits),
-# name `name`. The extended memory budget (ATTRIBUTE2=12: ~356 MiB of main
-# memory instead of ~247); the program sets its own heap size in it
-# (_newlib_heap_size_user, else 128 MiB).
+# name `name`, with the extended memory budget (ATTRIBUTE2=12: ~356 MiB of
+# main memory instead of ~247; the heap size is the platform layer's,
+# src/platform/sdl3). After FOLDERS, folders of the repository packed in
+# whole (config, data: app0:config/... beside the program); after FILES,
+# pairs of a file and its place in the VPK.
 function(engstrom_vita_vpk target title name)
+    cmake_parse_arguments(VPK "" "" "FOLDERS;FILES" ${ARGN})
+    set(packed)
+    foreach(folder ${VPK_FOLDERS})
+        file(GLOB_RECURSE files RELATIVE "${PROJECT_SOURCE_DIR}" CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/${folder}/*")
+        foreach(file ${files})
+            list(APPEND packed FILE "${PROJECT_SOURCE_DIR}/${file}" "${file}")
+        endforeach()
+    endforeach()
+    while(VPK_FILES)
+        list(POP_FRONT VPK_FILES source place)
+        list(APPEND packed FILE "${source}" "${place}")
+    endwhile()
     set(VITA_MKSFOEX_FLAGS "-d PARENTAL_LEVEL=1 -d ATTRIBUTE2=12")
     vita_create_self(${target}.self ${target})
-    vita_create_vpk(${target}.vpk ${title} ${target}.self VERSION 01.00 NAME "${name}")
+    vita_create_vpk(${target}.vpk ${title} ${target}.self VERSION 01.00 NAME "${name}" ${packed})
 endfunction()

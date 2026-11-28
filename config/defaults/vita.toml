@@ -1,0 +1,17 @@
+# The PS Vita's first-run options (over Engstrom's defaults; the settings
+# file's form, docs/port/frontend.md "Setup"). Only a fresh settings.toml
+# takes them; the player's own choices are kept after that. The console's
+# GPU is small (docs/port/vita.md): the effects that cost whole passes start
+# lower, the game itself is the same.
+
+[graphics]
+track-detail   = 0.75
+shadows        = true
+reflections    = 1      # LOW: three cube faces a frame
+motion-blur    = false
+light-flares   = true
+depth-of-field = false
+
+[display]
+fullscreen = true
+widescreen = true
