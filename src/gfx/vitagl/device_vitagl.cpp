@@ -1,0 +1,844 @@
+// vitaGL implementation of gfx::Device: the PS Vita (docs/port/vita.md, "The
+// vitaGL backend"). OpenGL ES over the Vita's GXM, with shaders of its own
+// (src/gfx/vitagl/shaders, programs.cpp) that do only each draw's work.
+//
+// Two things differ from the SDL GPU backend underneath, not in the picture:
+// - Cube maps are atlases: six faces in a 3 x 2 grid of one 2D texture
+//   (+X -X +Y, then -Y +Z -Z), since vitaGL cannot draw into a cube's face.
+//   Render cubes draw each face into its cell; loaded cubes are decoded into
+//   one. The shaders find the face themselves (model_fragment.cg).
+// - Off-screen frames (render textures, cube faces, the frame kept for the
+//   brightness ramp) are drawn upside down, so their rows lie top first as
+//   Direct3D's do: vitaGL's framebuffers put GL's bottom row first. The
+//   shaders that read them at a screen place (the puddles, the night roads)
+//   and overlays showing them then need nothing of their own.
+
+#include "gfx/block_decode.h"
+#include "gfx/device.h"
+#include "gfx/vitagl/programs.h"
+#include "gfx/vitagl/uniforms.h"
+#include "core/log.h"
+#include "platform/platform.h"
+
+#include <psp2/display.h>
+#include <vitaGL.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstddef>
+#include <cstring>
+#include <stdexcept>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace gfx {
+
+namespace {
+
+using vitagl::FragmentUniforms;
+using vitagl::ModelVariant;
+using vitagl::PresentUniforms;
+using vitagl::Program;
+using vitagl::VertexUniforms;
+
+constexpr int kScreenWidth = 960;
+constexpr int kScreenHeight = 544;
+
+// Main memory vitaGL leaves to others (the console's shader compiler, the
+// threads' stacks) when it takes its pools at the start.
+constexpr int kMemoryLeft = 32 * 1024 * 1024;
+
+// Depth-buffer offset per unit of DrawCall::depthBias, as the SDL GPU
+// backend's (its depth runs 0..1 there too before the shader remaps it).
+constexpr float kDepthBiasScale = 1e-4f;
+
+constexpr bool powerOfTwo(uint32_t n) {
+    return n != 0 && (n & (n - 1)) == 0;
+}
+
+// Adds the time it lives to a Device::Cost field.
+class CostTimer {
+public:
+    explicit CostTimer(double& total) : total_(total), start_(std::chrono::steady_clock::now()) {}
+    ~CostTimer() {
+        total_ += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start_).count();
+    }
+    CostTimer(const CostTimer&) = delete;
+    CostTimer& operator=(const CostTimer&) = delete;
+
+private:
+    double& total_;
+    std::chrono::steady_clock::time_point start_;
+};
+
+// A texture as the device keeps it.
+struct Texture {
+    GLuint gl = 0;
+    uint32_t width = 0, height = 0;
+    bool mipmapped = false;
+    uint32_t cubeFace = 0;  // a cube atlas: the side of a face (0: a plain 2D texture)
+    GLuint framebuffer = 0;  // a render texture or render cube
+    // The sampler state it was last given (applied when a draw wants another).
+    Sampler sampler{Filter::Nearest, Filter::Nearest, Filter::Nearest, AddressMode::Clamp, AddressMode::Clamp, -1.0f};
+};
+
+struct Mesh {
+    GLuint vertices = 0;
+    GLuint indices = 0;
+};
+
+bool sameSampler(const Sampler& a, const Sampler& b) {
+    return a.minFilter == b.minFilter && a.magFilter == b.magFilter && a.mipFilter == b.mipFilter &&
+           a.addressU == b.addressU && a.addressV == b.addressV && a.lodBias == b.lodBias;
+}
+
+class VitaGlDevice final : public Device {
+public:
+    explicit VitaGlDevice(platform::Window&) {
+        // Returns GL_FALSE on an ordinary start (it is true only when the
+        // size had to be lowered), so not checked.
+        vglInitExtended(0, kScreenWidth, kScreenHeight, kMemoryLeft, SCE_GXM_MULTISAMPLE_NONE);
+        core::logInfo("gfx: vitaGL");
+        programs_ = std::make_unique<vitagl::Programs>();
+        const uint8_t white[4] = {255, 255, 255, 255};
+        whiteTexture_ = createTexture(TextureFormat::RGBA8, {{1, 1, white, 4}});
+        const uint8_t black[4] = {0, 0, 0, 0};
+        const std::vector<TextureLevel> blackFace = {{1, 1, black, 4}};
+        blackTexture_ = createTexture(TextureFormat::RGBA8, blackFace);
+        blackCube_ = createCubeTexture(TextureFormat::RGBA8, std::vector<std::vector<TextureLevel>>(6, blackFace));
+        // A unit quad (the brightness ramp's full-screen draw).
+        std::vector<Vertex> quad(4);
+        const float corners[4][2] = {{0, 0}, {1, 0}, {0, 1}, {1, 1}};
+        for (int i = 0; i < 4; ++i) {
+            quad[i].position[0] = corners[i][0];
+            quad[i].position[1] = corners[i][1];
+        }
+        unitQuad_ = createMesh(quad, {0, 1, 2, 2, 1, 3});
+        glEnable(GL_SCISSOR_TEST);
+        glDepthFunc(GL_LEQUAL);
+        for (int i = 0; i < 5; ++i) glEnableVertexAttribArray(i);
+    }
+
+    ~VitaGlDevice() override {
+        for (auto& [id, t] : textures_) release(t);
+        for (auto& [id, m] : meshes_) release(m);
+        if (keptFrame_) release(*keptFrame_);
+        programs_.reset();
+    }
+
+    // Textures --------------------------------------------------------------
+
+    TextureId createTexture(TextureFormat format, const std::vector<TextureLevel>& levels) override {
+        if (levels.empty()) return 0;
+        Texture t;
+        t.width = levels[0].width;
+        t.height = levels[0].height;
+        glGenTextures(1, &t.gl);
+        bindForUpload(t.gl);  // the unit's binding changed under the draws' bookkeeping
+        if (format == TextureFormat::RGBA8) {
+            for (size_t i = 0; i < levels.size(); ++i)
+                glTexImage2D(GL_TEXTURE_2D, GLint(i), GL_RGBA, GLsizei(levels[i].width), GLsizei(levels[i].height),
+                             0, GL_RGBA, GL_UNSIGNED_BYTE, levels[i].data);
+            t.mipmapped = levels.size() > 1;
+        } else if (powerOfTwo(t.width) && powerOfTwo(t.height)) {
+            const GLenum gl = format == TextureFormat::BC1   ? GL_COMPRESSED_RGBA_S3TC_DXT1_EXT
+                              : format == TextureFormat::BC2 ? GL_COMPRESSED_RGBA_S3TC_DXT3_EXT
+                                                             : GL_COMPRESSED_RGBA_S3TC_DXT5_EXT;
+            for (size_t i = 0; i < levels.size(); ++i)
+                glCompressedTexImage2D(GL_TEXTURE_2D, GLint(i), gl, GLsizei(levels[i].width),
+                                       GLsizei(levels[i].height), 0, GLsizei(levels[i].size), levels[i].data);
+            t.mipmapped = levels.size() > 1;
+        } else {
+            // Compressed at a size that is not a power of two: decoded here,
+            // its first level only (the Vita's GPU keeps such sizes swizzled
+            // badly; gfx/block_decode.h).
+            const TextureLevel& level = levels[0];
+            const std::vector<uint8_t> rgba =
+                decodeBlocks(format, level.width, level.height, static_cast<const uint8_t*>(level.data), level.size);
+            if (rgba.empty()) {
+                glDeleteTextures(1, &t.gl);
+                return 0;
+            }
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, GLsizei(level.width), GLsizei(level.height), 0, GL_RGBA,
+                         GL_UNSIGNED_BYTE, rgba.data());
+        }
+        return keep(t);
+    }
+
+    TextureId createCubeTexture(TextureFormat format, const std::vector<std::vector<TextureLevel>>& faces) override {
+        if (faces.size() != 6 || faces[0].empty()) return 0;
+        const uint32_t side = faces[0][0].width;
+        // The atlas: each face's first level, decoded, in its cell.
+        std::vector<uint8_t> atlas(size_t(side) * 3 * side * 2 * 4);
+        for (int f = 0; f < 6; ++f) {
+            const TextureLevel& level = faces[f][0];
+            if (level.width != side || level.height != side) return 0;
+            std::vector<uint8_t> decoded;
+            const uint8_t* rgba = static_cast<const uint8_t*>(level.data);
+            if (format != TextureFormat::RGBA8) {
+                decoded = decodeBlocks(format, side, side, rgba, level.size);
+                if (decoded.empty()) return 0;
+                rgba = decoded.data();
+            }
+            const size_t column = f % 3, row = f / 3;
+            for (uint32_t y = 0; y < side; ++y)
+                std::memcpy(&atlas[((row * side + y) * 3 * side + column * side) * 4], rgba + size_t(y) * side * 4,
+                            side * 4);
+        }
+        Texture t;
+        t.width = side * 3;
+        t.height = side * 2;
+        t.cubeFace = side;
+        glGenTextures(1, &t.gl);
+        bindForUpload(t.gl);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, GLsizei(t.width), GLsizei(t.height), 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     atlas.data());
+        return keep(t);
+    }
+
+    TextureId createRenderCube(uint32_t size) override {
+        Texture t = renderTarget(size * 3, size * 2);
+        t.cubeFace = size;
+        return keep(t);
+    }
+
+    TextureId createRenderTexture(uint32_t width, uint32_t height) override {
+        return keep(renderTarget(width, height));
+    }
+
+    void destroyTexture(TextureId texture) override {
+        auto it = textures_.find(texture);
+        if (it == textures_.end()) return;
+        release(it->second);
+        textures_.erase(it);
+        std::fill(std::begin(bound_), std::end(bound_), 0);
+    }
+
+    void updateTexture(TextureId texture, const TextureLevel& level) override {
+        auto it = textures_.find(texture);
+        if (it == textures_.end() || !level.data) return;
+        bindForUpload(it->second.gl);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, GLsizei(level.width), GLsizei(level.height), GL_RGBA,
+                        GL_UNSIGNED_BYTE, level.data);
+    }
+
+    // Meshes ------------------------------------------------------------------
+
+    MeshId createMesh(const std::vector<Vertex>& vertices, const std::vector<uint16_t>& indices) override {
+        Mesh m;
+        glGenBuffers(1, &m.vertices);
+        glBindBuffer(GL_ARRAY_BUFFER, m.vertices);
+        glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(vertices.size() * sizeof(Vertex)), vertices.data(), GL_STATIC_DRAW);
+        glGenBuffers(1, &m.indices);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.indices);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(indices.size() * sizeof(uint16_t)), indices.data(),
+                     GL_STATIC_DRAW);
+        boundMesh_ = 0;
+        const MeshId id = nextId_++;
+        meshes_[id] = m;
+        return id;
+    }
+
+    void destroyMesh(MeshId mesh) override {
+        auto it = meshes_.find(mesh);
+        if (it == meshes_.end()) return;
+        release(it->second);
+        meshes_.erase(it);
+        boundMesh_ = 0;
+    }
+
+    // Frames ------------------------------------------------------------------
+
+    bool beginFrame(const FrameParams& params) override {
+        Target target;
+        float aspect = float(kScreenWidth) / float(kScreenHeight);
+        const Texture* cube = find(params.target.cube);
+        const Texture* texture = find(params.target.texture);
+        if (cube && cube->cubeFace) {
+            // A face of a render cube: its cell of the atlas, square.
+            const int side = int(cube->cubeFace);
+            target = {cube->framebuffer, (params.target.face % 3) * side, (params.target.face / 3) * side, side, side,
+                      int(cube->height), true};
+            aspect = 1.0f;
+        } else if (texture && texture->framebuffer) {
+            target = {texture->framebuffer, 0, 0, int(texture->width), int(texture->height), int(texture->height),
+                      true};
+            aspect = texture->height ? float(texture->width) / float(texture->height) : 1.0f;
+        } else {
+            // The screen; through a kept frame when the brightness ramps.
+            screenFrame_ = true;
+            if (brightness_ != 0.5f) {
+                if (!keptFrame_) keptFrame_ = std::make_unique<Texture>(renderTarget(kScreenWidth, kScreenHeight));
+                target = {keptFrame_->framebuffer, 0, 0, kScreenWidth, kScreenHeight, kScreenHeight, true};
+            } else {
+                target = {0, 0, 0, kScreenWidth, kScreenHeight, kScreenHeight, false};
+            }
+            frameAspect_ = aspect;
+        }
+        target_ = target;
+        glBindFramebuffer(GL_FRAMEBUFFER, target_.framebuffer);
+        frameParams_ = params;
+        frameViewAspect_ = aspect;
+        setView(0, 0, target_.width, target_.height);
+        applyView(params, aspect);
+        glClearColor(params.clearColour[0], params.clearColour[1], params.clearColour[2], params.clearColour[3]);
+        glDepthMask(GL_TRUE);
+        state_.depthWrite = 1;
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        state_.alphaWrite = 1;
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        return true;
+    }
+
+    void beginView(const FrameParams& params, const float rect[4]) override {
+        const int x = int(rect[0] * float(target_.width)), y = int(rect[1] * float(target_.height));
+        const int w = std::max(1, int(std::ceil(rect[2] * float(target_.width))));
+        const int h = std::max(1, int(std::ceil(rect[3] * float(target_.height))));
+        setView(x, y, w, h);
+        applyView(params, float(w) / float(h));
+        glDepthMask(GL_TRUE);
+        state_.depthWrite = 1;
+        glClear(GL_DEPTH_BUFFER_BIT);
+    }
+
+    void endView() override {
+        setView(0, 0, target_.width, target_.height);
+        applyView(frameParams_, frameViewAspect_);
+    }
+
+    void draw(const DrawCall& call) override {
+        const CostTimer timer(cost_.drawMs);
+        ++cost_.draws;
+        auto mesh = meshes_.find(call.mesh);
+        if (mesh == meshes_.end() || call.indexCount == 0) return;
+
+        // The flares take the game's path for GPUs without occlusion queries:
+        // at full strength, depth-tested (docs/formats/effects.md, "Light
+        // flares"). Other additive draws without a depth test go over all.
+        const bool queryless = call.occlusion;
+        const bool overDepth = !call.depthTest && call.blend == BlendMode::Additive && !call.overlay && !queryless;
+        const BlendMode blend =
+            call.overlay ? (call.blend == BlendMode::Opaque || call.blend == BlendMode::Additive ? call.blend
+                                                                                                : BlendMode::AlphaBlend)
+            : overDepth  ? BlendMode::Additive
+                         : call.blend;
+
+        ModelVariant variant = variantOf(call, blend);
+        Program* program = programs_->model(variant);
+        if (!program) return;
+        if (program != state_.program) {
+            program->use();
+            state_.program = program;
+        }
+
+        // Fixed-function state.
+        setBlend(blend, call.overlay);
+        const bool depthTested = !call.overlay && !overDepth;
+        setDepth(depthTested, depthTested && (blend == BlendMode::Opaque || blend == BlendMode::AlphaTest));
+        // Direct3D's rule: clockwise triangles face the viewer; a mirrored
+        // frame (or draw) reverses that, and so does an upside-down one.
+        const bool culled = !call.doubleSided && !call.lines;
+        const bool flipWinding = (mirrored_ != call.mirrored) != target_.upsideDown;
+        setCull(culled ? (flipWinding ? 2 : 1) : 0);
+
+        // The scissor: the view's, or an overlay's own rectangle.
+        if (call.overlay && call.scissor[2] > 0.0f) {
+            const int x = int(call.scissor[0] * float(target_.width)), y = int(call.scissor[1] * float(target_.height));
+            setScissor(x, y, int(std::ceil(call.scissor[2] * float(target_.width))),
+                       int(std::ceil(call.scissor[3] * float(target_.height))));
+        } else {
+            setScissor(view_[0], view_[1], view_[2], view_[3]);
+        }
+
+        bindMesh(call.mesh, mesh->second);
+        bindTextures(call);
+        fillUniforms(call, blend, variant);
+        program->set(vertexUniforms_, fragmentUniforms_);
+        glDrawElements(call.lines ? GL_LINES : GL_TRIANGLES, GLsizei(call.indexCount), GL_UNSIGNED_SHORT,
+                       reinterpret_cast<const void*>(uintptr_t(call.firstIndex) * 2));
+    }
+
+    void endFrame() override {
+        const CostTimer timer(cost_.submitMs);
+        if (!screenFrame_) return;
+        screenFrame_ = false;
+        if (target_.framebuffer && keptFrame_) present();
+        vglSwapBuffers(GL_FALSE);
+    }
+
+    void setBrightness(float brightness) override { brightness_ = std::clamp(brightness, 0.0f, 1.0f); }
+
+    float frameAspect() const override { return frameAspect_; }
+
+    // The frame on the display (the last one swapped), rows top first.
+    Image captureFrame() override {
+        sceDisplayWaitVblankStart();
+        SceDisplayFrameBuf fb{};
+        fb.size = sizeof fb;
+        if (sceDisplayGetFrameBuf(&fb, SCE_DISPLAY_SETBUF_NEXTFRAME) < 0 || !fb.base) return {};
+        Image image;
+        image.width = fb.width;
+        image.height = fb.height;
+        image.rgba.resize(size_t(fb.width) * fb.height * 4);
+        for (uint32_t y = 0; y < fb.height; ++y)
+            std::memcpy(&image.rgba[size_t(y) * fb.width * 4],
+                        static_cast<const uint8_t*>(fb.base) + size_t(y) * fb.pitch * 4, size_t(fb.width) * 4);
+        for (size_t i = 3; i < image.rgba.size(); i += 4) image.rgba[i] = 255;
+        return image;
+    }
+
+    // A render texture's pixels: its rows lie top first (drawn upside down).
+    Image readTexture(TextureId texture) override {
+        const Texture* t = find(texture);
+        if (!t || !t->framebuffer) return {};
+        Image image;
+        image.width = t->width;
+        image.height = t->height;
+        image.rgba.resize(size_t(t->width) * t->height * 4);
+        glBindFramebuffer(GL_FRAMEBUFFER, t->framebuffer);
+        glReadPixels(0, 0, GLsizei(t->width), GLsizei(t->height), GL_RGBA, GL_UNSIGNED_BYTE, image.rgba.data());
+        glBindFramebuffer(GL_FRAMEBUFFER, target_.framebuffer);
+        return image;
+    }
+
+    Cost takeCost() override {
+        const Cost cost = cost_;
+        cost_ = {};
+        return cost;
+    }
+
+private:
+    // Where a frame goes: a framebuffer (0: the screen) and the frame's
+    // rectangle in it (a cube face's cell), in rows from the top as the
+    // frame is drawn.
+    struct Target {
+        GLuint framebuffer = 0;
+        int x = 0, y = 0, width = kScreenWidth, height = kScreenHeight;
+        int framebufferHeight = kScreenHeight;
+        bool upsideDown = false;  // off-screen: drawn upside down (rows top first)
+    };
+
+    // GL's state as the draws last set it (-1: unknown).
+    struct State {
+        Program* program = nullptr;
+        int blend = -1;
+        int alphaWrite = -1;
+        int depthTest = -1;
+        int depthWrite = -1;
+        int cull = -1;  // 0 none, 1 back, 2 front
+        int scissor[4] = {-1, -1, -1, -1};
+    };
+
+    // A texture bound to unit 0 to fill it (the draws' bookkeeping told).
+    void bindForUpload(GLuint gl) {
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, gl);
+        bound_[0] = gl;
+    }
+
+    TextureId keep(const Texture& t) {
+        const TextureId id = nextId_++;
+        textures_[id] = t;
+        return id;
+    }
+
+    const Texture* find(TextureId id) const {
+        if (!id) return nullptr;
+        auto it = textures_.find(id);
+        return it == textures_.end() ? nullptr : &it->second;
+    }
+
+    Texture renderTarget(uint32_t width, uint32_t height) {
+        Texture t;
+        t.width = width;
+        t.height = height;
+        glGenTextures(1, &t.gl);
+        bindForUpload(t.gl);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, GLsizei(width), GLsizei(height), 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glGenFramebuffers(1, &t.framebuffer);
+        glBindFramebuffer(GL_FRAMEBUFFER, t.framebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t.gl, 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, target_.framebuffer);
+        return t;
+    }
+
+    void release(Texture& t) {
+        if (t.framebuffer) glDeleteFramebuffers(1, &t.framebuffer);
+        if (t.gl) glDeleteTextures(1, &t.gl);
+        t = {};
+    }
+
+    void release(Mesh& m) {
+        glDeleteBuffers(1, &m.vertices);
+        glDeleteBuffers(1, &m.indices);
+        m = {};
+    }
+
+    // A rectangle of the frame (pixels, rows from the top) in GL's terms.
+    void glRect(int x, int y, int w, int h, int out[4]) const {
+        const int row = target_.y + y;
+        out[0] = target_.x + x;
+        out[1] = target_.upsideDown ? row : target_.framebufferHeight - row - h;
+        out[2] = w;
+        out[3] = h;
+    }
+
+    // Where draws go: the frame, or a view inside it.
+    void setView(int x, int y, int w, int h) {
+        view_[0] = x, view_[1] = y, view_[2] = w, view_[3] = h;
+        int r[4];
+        glRect(x, y, w, h, r);
+        glViewport(r[0], r[1], r[2], r[3]);
+        setScissor(x, y, w, h);
+        frameSize_[0] = float(w);
+        frameSize_[1] = float(h);
+    }
+
+    void setScissor(int x, int y, int w, int h) {
+        int r[4];
+        glRect(x, y, w, h, r);
+        if (std::equal(r, r + 4, state_.scissor)) return;
+        glScissor(r[0], r[1], r[2], r[3]);
+        std::copy(r, r + 4, state_.scissor);
+    }
+
+    void setBlend(BlendMode blend, bool overlay) {
+        // Alpha blending writes RGB only (the game's blended programs mask
+        // the alpha), except over the front end; additive adds alpha x alpha
+        // (Direct3D 9 blends alpha with the colour's factors).
+        const int mode = blend == BlendMode::AlphaBlend ? 1 : blend == BlendMode::Additive ? 2 : 0;
+        if (mode != state_.blend) {
+            if (mode == 0) {
+                glDisable(GL_BLEND);
+            } else {
+                glEnable(GL_BLEND);
+                glBlendFuncSeparate(GL_SRC_ALPHA, mode == 2 ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA, GL_SRC_ALPHA, GL_ONE);
+            }
+            state_.blend = mode;
+        }
+        const int alphaWrite = mode == 1 && !overlay ? 0 : 1;
+        if (alphaWrite != state_.alphaWrite) {
+            glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, alphaWrite ? GL_TRUE : GL_FALSE);
+            state_.alphaWrite = alphaWrite;
+        }
+    }
+
+    void setDepth(bool test, bool write) {
+        if (int(test) != state_.depthTest) {
+            if (test)
+                glEnable(GL_DEPTH_TEST);
+            else
+                glDisable(GL_DEPTH_TEST);
+            state_.depthTest = test;
+        }
+        if (int(write) != state_.depthWrite) {
+            glDepthMask(write ? GL_TRUE : GL_FALSE);
+            state_.depthWrite = write;
+        }
+    }
+
+    void setCull(int cull) {
+        if (cull == state_.cull) return;
+        if (cull == 0) {
+            glDisable(GL_CULL_FACE);
+        } else {
+            glEnable(GL_CULL_FACE);
+            glFrontFace(GL_CW);
+            glCullFace(cull == 1 ? GL_BACK : GL_FRONT);
+        }
+        state_.cull = cull;
+    }
+
+    void bindMesh(MeshId id, const Mesh& m) {
+        if (id == boundMesh_) return;
+        glBindBuffer(GL_ARRAY_BUFFER, m.vertices);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.indices);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
+                              reinterpret_cast<const void*>(offsetof(Vertex, position)));
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
+                              reinterpret_cast<const void*>(offsetof(Vertex, normal)));
+        glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Vertex),
+                              reinterpret_cast<const void*>(offsetof(Vertex, colour)));
+        glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex),
+                              reinterpret_cast<const void*>(offsetof(Vertex, uv)));
+        glVertexAttribPointer(4, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex),
+                              reinterpret_cast<const void*>(offsetof(Vertex, uv2)));
+        boundMesh_ = id;
+    }
+
+    // A texture on a unit, with the sampler state the draw wants.
+    void bindTexture(int unit, Texture* t, const Sampler& sampler) {
+        if (bound_[unit] != t->gl) {
+            glActiveTexture(GL_TEXTURE0 + unit);
+            glBindTexture(GL_TEXTURE_2D, t->gl);
+            bound_[unit] = t->gl;
+        }
+        if (sameSampler(t->sampler, sampler)) return;
+        glActiveTexture(GL_TEXTURE0 + unit);
+        const auto filter = [](Filter f) { return f == Filter::Nearest ? GL_NEAREST : GL_LINEAR; };
+        GLint min = filter(sampler.minFilter);
+        if (t->mipmapped) {
+            min = sampler.minFilter == Filter::Nearest
+                      ? (sampler.mipFilter == Filter::Nearest ? GL_NEAREST_MIPMAP_NEAREST : GL_NEAREST_MIPMAP_LINEAR)
+                      : (sampler.mipFilter == Filter::Nearest ? GL_LINEAR_MIPMAP_NEAREST : GL_LINEAR_MIPMAP_LINEAR);
+        }
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, min);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter(sampler.magFilter));
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S,
+                        sampler.addressU == AddressMode::Clamp ? GL_CLAMP_TO_EDGE : GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T,
+                        sampler.addressV == AddressMode::Clamp ? GL_CLAMP_TO_EDGE : GL_REPEAT);
+        if (sampler.lodBias != t->sampler.lodBias) glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_LOD_BIAS, sampler.lodBias);
+        t->sampler = sampler;
+    }
+
+    Texture* texture(TextureId id, TextureId fallback) {
+        auto it = textures_.find(id ? id : fallback);
+        if (it == textures_.end()) it = textures_.find(fallback);
+        return &it->second;
+    }
+
+    void bindTextures(const DrawCall& call) {
+        static const Sampler wrap{Filter::Linear, Filter::Linear, Filter::Linear, AddressMode::Wrap, AddressMode::Wrap};
+        static const Sampler clamp{Filter::Linear, Filter::Linear, Filter::Linear, AddressMode::Clamp,
+                                   AddressMode::Clamp};
+        bindTexture(0, texture(call.texture, whiteTexture_), call.sampler);
+        bindTexture(1, texture(call.secondTexture, whiteTexture_), call.secondSampler);
+        Texture* environment = texture(call.environment ? call.environment : environmentMap_, blackCube_);
+        if (!environment->cubeFace) environment = texture(blackCube_, blackCube_);
+        bindTexture(2, environment, clamp);
+        environmentFace_ = environment->cubeFace;
+        bindTexture(3, texture(call.detailTexture, whiteTexture_), wrap);
+        bindTexture(4, texture(cloudTexture_, whiteTexture_), wrap);
+        bindTexture(5, texture(water_.reflection, blackTexture_), clamp);
+    }
+
+    // The program for a draw: its shading kind and what it needs of it.
+    ModelVariant variantOf(const DrawCall& call, BlendMode blend) const {
+        ModelVariant v;
+        v.kind = int(call.shading);
+        v.atmosphere = hasAtmosphere_;
+        // Roads, trees and night roads have their own formulas only with an
+        // atmosphere; without, they shade as Textured (as model.hlsl).
+        if (!hasAtmosphere_ && (call.shading == Shading::Tarmac || call.shading == Shading::Tree ||
+                                call.shading == Shading::TarmacNight))
+            v.kind = int(Shading::Textured);
+        const Shading kind = Shading(v.kind);
+        const bool testsAlpha = kind == Shading::Textured || kind == Shading::Prelit || kind == Shading::Unlit ||
+                                kind == Shading::Tree || kind == Shading::Crowd;
+        v.alphaTest = blend == BlendMode::AlphaTest && testsAlpha;
+        const bool unblended = blend == BlendMode::Opaque || blend == BlendMode::AlphaTest;
+        v.building = kind == Shading::Textured && unblended && !call.overlay && call.alpha == WrittenAlpha::Building;
+        v.ellipse = call.overlay && call.scissorEllipse && call.scissor[2] > 0.0f;
+        return v;
+    }
+
+    void fillUniforms(const DrawCall& call, BlendMode blend, const ModelVariant& variant) {
+        VertexUniforms& vu = vertexUniforms_;
+        const core::Mat4 mvp = call.overlay ? call.model : viewProjection_ * call.model;
+        std::memcpy(vu.modelViewProjection, mvp.m, sizeof mvp.m);
+        std::memcpy(vu.model, call.model.m, sizeof call.model.m);
+        vu.vertexOptions[0] = call.depthBias * kDepthBiasScale;
+        vu.vertexOptions[1] = 0.0f;
+        vu.vertexOptions[3] = 0.0f;
+        vu.uvTransform[0] = call.uvScale[0];
+        vu.uvTransform[1] = call.uvScale[1];
+        vu.uvTransform[2] = call.uvOffset[0];
+        vu.uvTransform[3] = call.uvOffset[1];
+        const float* m = call.model.m;
+        if (call.shading == Shading::Tree) {
+            vu.vertexOptions[1] = call.tree.sprite ? 2.0f : 1.0f;
+            for (int i = 0; i < 4; ++i) std::memcpy(vu.sway[i], call.tree.sway[i], sizeof call.tree.sway[i]);
+            std::memcpy(vu.swayWeights, call.tree.weights, sizeof vu.swayWeights);
+            std::memcpy(vu.viewProjection, viewProjection_.m, sizeof viewProjection_.m);
+            std::memcpy(vu.spriteX, spriteX_, sizeof spriteX_);
+            std::memcpy(vu.spriteY, spriteY_, sizeof spriteY_);
+            vu.spriteX[3] = std::sqrt(m[1] * m[1] + m[5] * m[5] + m[9] * m[9]);  // cModelScale.y (GUESS, as SDL's)
+        }
+        if (call.shading == Shading::Crowd) {
+            vu.vertexOptions[1] = 3.0f;
+            const DrawCall::Crowd& c = call.crowd;
+            const float cells[4] = {float(c.cells[0]), float(c.cells[1]), float(c.part), c.animated ? 1.0f : 0.0f};
+            const float anim[4] = {c.minFps, c.maxFps, c.time, 0.0f};
+            std::memcpy(vu.sway[0], cells, sizeof cells);
+            std::memcpy(vu.sway[1], anim, sizeof anim);
+            std::memcpy(vu.viewProjection, viewProjection_.m, sizeof viewProjection_.m);
+            std::memcpy(vu.spriteX, spriteX_, sizeof spriteX_);
+            vu.spriteX[3] = std::sqrt(m[1] * m[1] + m[5] * m[5] + m[9] * m[9]);
+        }
+        if (call.overlay && call.cornerColoured) {
+            vu.vertexOptions[3] = 1.0f;
+            std::memcpy(vu.cornerColours, call.cornerColours, sizeof vu.cornerColours);
+        }
+        vu.frame[0] = target_.upsideDown ? -1.0f : 1.0f;
+
+        FragmentUniforms& fu = fragmentUniforms_;
+        std::memcpy(fu.tint, call.tint, sizeof fu.tint);
+        fu.secondUvScale[0] = call.secondUvScale[0];
+        fu.secondUvScale[1] = call.secondUvScale[1];
+        if (variant.ellipse) {
+            const float w = frameSize_[0], h = frameSize_[1];
+            fu.clipEllipse[0] = (call.scissor[0] + call.scissor[2] * 0.5f) * w;
+            fu.clipEllipse[1] = (call.scissor[1] + call.scissor[3] * 0.5f) * h;
+            fu.clipEllipse[2] = call.scissor[2] * 0.5f * w;
+            fu.clipEllipse[3] = call.scissor[3] * 0.5f * h;
+            fu.frameSize[0] = w;
+            fu.frameSize[1] = h;
+        }
+        fu.fogColour[3] = hasAtmosphere_ && call.fog && !call.overlay && atmosphere_.fogDensity > 0.0f ? 1.0f : 0.0f;
+        const DrawCall::Glass& g = call.glass;
+        const bool paint = call.shading == Shading::Paint;
+        fu.glassFresnel[0] = paint ? call.paint.frontFresnel : g.frontFresnel;
+        fu.glassFresnel[1] = paint ? call.paint.sideFresnel : g.sideFresnel;
+        fu.glassFade[0] = g.fadeStart;
+        fu.glassFade[1] = g.fadeEnd > g.fadeStart ? 1.0f / (g.fadeEnd - g.fadeStart) : 0.0f;
+        fu.glassFade[3] = g.baseOpacity;
+        const DrawCall::Paint& p = call.paint;
+        std::memcpy(fu.paintMetallic, p.metallic, sizeof p.metallic);
+        fu.paintMetallic[3] = p.metallicShininess;
+        std::memcpy(fu.paintPearl, p.pearlescent, sizeof p.pearlescent);
+        fu.paintPearl[3] = p.pearlescentShininess;
+        std::memcpy(fu.treeDiffuse, call.tree.diffuse, sizeof call.tree.diffuse);
+        std::memcpy(fu.treeAmbient, call.tree.ambient, sizeof call.tree.ambient);
+        fu.water[0] = call.water.frontOpacity;
+        fu.water[1] = call.water.sideOpacity;
+        fu.water[2] = call.water.tile[0];
+        fu.water[3] = call.water.tile[1];
+        fu.roadNight[0] = call.roadShine;
+        if (hasAtmosphere_) {
+            const Atmosphere& a = atmosphere_;
+            for (int i = 0; i < 2; ++i) {
+                const float* colour = call.unsortedLights ? a.unsortedColour[i] : a.lights[i].colour;
+                std::memcpy(fu.atmosphereLight[i], colour, 3 * sizeof(float));
+            }
+        }
+        // Only unblended draws choose their written alpha: a blended draw's
+        // alpha weighs its colour.
+        const bool unblended = blend == BlendMode::Opaque || blend == BlendMode::AlphaTest;
+        fu.alphaRules[0] = unblended && !call.overlay && call.alpha == WrittenAlpha::Zero ? 0.0f : 1.0f;
+        fu.alphaRules[1] = call.environment ? 1.0f : 0.0f;
+        fu.environmentInset[0] = environmentFace_ ? 0.5f / float(environmentFace_) : 0.0f;
+    }
+
+    // The camera, lens and lighting draws are seen with (a frame's or a
+    // view's), and the uniforms that hold for all its draws.
+    void applyView(const FrameParams& params, float aspect) {
+        const float lensAspect =
+            params.fovX > 0.0f ? std::tan(params.fovX * 0.5f) / std::tan(params.fovY * 0.5f) : aspect;
+        const core::Mat4 projection =
+            params.orthoHalfWidth > 0.0f
+                ? core::Mat4::orthographic(params.orthoHalfWidth, params.orthoHalfHeight, params.zNear, params.zFar)
+                : core::Mat4::perspective(params.fovY, lensAspect, params.zNear, params.zFar);
+        viewProjection_ = projection * params.view;
+        // The tree sprites' axes: the camera's level right axis and the axis
+        // at right angles to it and the view (C_VSC_SPRITE_X, _Y).
+        const core::Vec3 f{params.view.m[8], params.view.m[9], params.view.m[10]};
+        const core::Vec3 x = core::normalize(core::Vec3{f.z, 0.0f, -f.x});
+        const core::Vec3 y = core::normalize(core::cross(f, x));
+        spriteX_[0] = x.x, spriteX_[1] = x.y, spriteX_[2] = x.z;
+        spriteY_[0] = y.x, spriteY_[1] = params.mirrored ? -y.y : y.y, spriteY_[2] = y.z;
+        if (params.debugView != DebugView::Shaded && !debugViewNoted_) {
+            core::logWarning("gfx: the vitaGL backend draws no debug views");
+            debugViewNoted_ = true;
+        }
+        hasAtmosphere_ = params.hasAtmosphere;
+        environmentMap_ = params.environmentMap;
+        cloudTexture_ = params.cloudTexture;
+        water_ = params.water;
+        mirrored_ = params.mirrored;
+        atmosphere_ = params.atmosphere;
+
+        FragmentUniforms& fu = fragmentUniforms_;
+        const core::Vec3 light = core::normalize(params.lightDirection);
+        fu.lightDirection[0] = light.x, fu.lightDirection[1] = light.y, fu.lightDirection[2] = light.z;
+        fu.cameraPosition[0] = params.cameraPosition.x;
+        fu.cameraPosition[1] = params.cameraPosition.y;
+        fu.cameraPosition[2] = params.cameraPosition.z;
+        const Atmosphere& a = params.atmosphere;
+        std::memcpy(fu.ambient, a.ambient, sizeof a.ambient);
+        for (int i = 0; i < 3; ++i) {
+            std::memcpy(fu.atmosphereLight[i], a.lights[i].colour, sizeof a.lights[i].colour);
+            fu.atmosphereDir[i][0] = a.lights[i].direction.x;
+            fu.atmosphereDir[i][1] = a.lights[i].direction.y;
+            fu.atmosphereDir[i][2] = a.lights[i].direction.z;
+        }
+        std::memcpy(fu.fogColour, a.fogColour, sizeof a.fogColour);
+        // The camera's forward axis (the view's third row): the fog's depth.
+        fu.fogParams[0] = params.view.m[8];
+        fu.fogParams[1] = params.view.m[9];
+        fu.fogParams[2] = params.view.m[10];
+        fu.fogParams[3] = a.fogDensity;
+        std::memcpy(fu.cloudU, params.cloudU, sizeof fu.cloudU);
+        std::memcpy(fu.cloudV, params.cloudV, sizeof fu.cloudV);
+        fu.cloudOn[0] = params.cloudTexture ? 1.0f : 0.0f;
+        fu.waterFrame[0] = params.water.wetness;
+        fu.waterFrame[1] = params.water.time;
+        fu.waterFrame[2] = params.water.phase;
+    }
+
+    // The kept frame to the screen through the brightness ramp (present.cg).
+    void present() {
+        Program* program = programs_->present();
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        target_ = {};
+        setView(0, 0, kScreenWidth, kScreenHeight);
+        if (!program) return;
+        program->use();
+        state_.program = nullptr;
+        setBlend(BlendMode::Opaque, true);
+        setDepth(false, false);
+        setCull(0);
+        PresentUniforms u{};
+        u.ramp[0] = 1.0f + (brightness_ - 0.5f) * 0.15f;
+        program->set(u);
+        static const Sampler nearest{Filter::Nearest, Filter::Nearest, Filter::Nearest, AddressMode::Clamp,
+                                     AddressMode::Clamp};
+        bindTexture(0, keptFrame_.get(), nearest);
+        bindMesh(unitQuad_, meshes_.at(unitQuad_));
+        glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr);
+    }
+
+    std::unique_ptr<vitagl::Programs> programs_;
+    std::unordered_map<TextureId, Texture> textures_;
+    std::unordered_map<MeshId, Mesh> meshes_;
+    uint32_t nextId_ = 1;
+    TextureId whiteTexture_ = 0, blackTexture_ = 0, blackCube_ = 0;
+    MeshId unitQuad_ = 0;
+    std::unique_ptr<Texture> keptFrame_;  // the screen's frame when the brightness ramps
+
+    Target target_;
+    bool screenFrame_ = false;  // the frame being drawn goes to the screen
+    int view_[4] = {0, 0, kScreenWidth, kScreenHeight};
+    float frameSize_[2] = {kScreenWidth, kScreenHeight};
+    FrameParams frameParams_;
+    float frameViewAspect_ = 1.0f;
+    float frameAspect_ = float(kScreenWidth) / float(kScreenHeight);
+    float brightness_ = 0.5f;
+
+    core::Mat4 viewProjection_ = core::Mat4::identity();
+    float spriteX_[4] = {1, 0, 0, 0}, spriteY_[4] = {0, 1, 0, 0};
+    bool hasAtmosphere_ = false;
+    Atmosphere atmosphere_;
+    TextureId environmentMap_ = 0, cloudTexture_ = 0;
+    FrameParams::Water water_;
+    bool mirrored_ = false;
+    bool debugViewNoted_ = false;
+    uint32_t environmentFace_ = 0;  // the bound cube atlas's face side
+
+    State state_;
+    GLuint bound_[6] = {};  // the texture on each unit
+    MeshId boundMesh_ = 0;
+    VertexUniforms vertexUniforms_{};
+    FragmentUniforms fragmentUniforms_{};
+    Cost cost_;
+};
+
+} // namespace
+
+std::unique_ptr<Device> createDevice(platform::Window& window) {
+    return std::make_unique<VitaGlDevice>(window);
+}
+
+} // namespace gfx

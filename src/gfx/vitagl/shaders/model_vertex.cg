@@ -1,0 +1,87 @@
+// The model vertex shader on the PS Vita (vitaGL): model.hlsl's VSMain
+// (src/gfx/sdl_gpu/shaders) in Cg, less the flares' occlusion test (the
+// Vita takes the game's own path without it). Inputs are gfx::Vertex as
+// attributes 0..4; outputs as model.hlsl's VertexOutput, less `visible`.
+//
+// Two differences for GL (docs/port/vita.md, "The vitaGL backend"): the
+// depth goes from Direct3D's 0..w to GL's -w..w, and off-screen frames are
+// drawn upside down (frame.x = -1) so render textures hold their rows top
+// first, as Direct3D's do and the shaders that read them expect.
+
+uniform float4x4 modelViewProjection;  // row-major, column vectors (core::Mat4)
+uniform float4x4 model;
+uniform float4 vertexOptions;  // x: depth bias (scaled), y: 1 tree sway, 2 tree sprite, 3 crowd; w: 1 cornerColours
+uniform float4 uvTransform;    // xy scale, zw offset
+uniform float4 sway[4];        // trees: sway vectors (xyz); crowds: the cell's parameters
+uniform float4 swayWeights;
+uniform float4x4 viewProjection;  // tree sprites, crowds: world to clip
+uniform float4 spriteX;           // the camera's sprite axes (world); spriteX.w: the model's vertical scale
+uniform float4 spriteY;
+uniform float4 cornerColours[4];  // a unit quad's corners, by its UVs (0,0), (1,0), (0,1), (1,1)
+uniform float4 frame;             // x: 1, or -1 for an off-screen frame (drawn upside down)
+
+void main(float3 position : ATTR0, float3 normal : ATTR1, float4 colour : ATTR2, float2 uv : ATTR3,
+          float2 uv2 : ATTR4,
+          out float4 outPosition : POSITION, out float3 outNormal : TEXCOORD0, out float4 outColour : TEXCOORD1,
+          out float2 outUv : TEXCOORD2, out float3 outWorld : TEXCOORD3, out float2 outUv2 : TEXCOORD4,
+          out float4 outClip : TEXCOORD5)
+{
+    float3 p = position;
+    if (vertexOptions.y == 1.0) {
+        // Trees (Material_TreeStandard): out by the distance from the origin
+        // x the colour (a weight per axis) x the weighted sway.
+        float3 s = swayWeights.x * sway[0].xyz + swayWeights.y * sway[1].xyz + swayWeights.z * sway[2].xyz +
+                   swayWeights.w * sway[3].xyz;
+        p += length(position) * s * colour.rgb;
+    }
+    float4 clip = mul(modelViewProjection, float4(p, 1.0));
+    float3 world = mul(model, float4(p, 1.0)).xyz;
+    float2 texcoord = uv * uvTransform.xy + uvTransform.zw;
+    if (vertexOptions.y == 2.0) {
+        // Tree sprites (Material_TreeSprite): weights = colour + the
+        // object's - 1; then out along the sprite axes by the second UV set
+        // x the model's scale; the depth the anchor's.
+        float4 w = colour + swayWeights - 1.0;
+        float3 s = w.x * sway[0].xyz + w.y * sway[1].xyz + w.z * sway[2].xyz + w.w * sway[3].xyz;
+        float3 moved = position + length(position) * s;
+        float2 offset = uv2 * spriteX.w;
+        world = mul(model, float4(moved, 1.0)).xyz + spriteX.xyz * offset.x + spriteY.xyz * offset.y;
+        float4 anchor = mul(modelViewProjection, float4(position, 1.0));
+        float4 c = mul(viewProjection, float4(world, 1.0));
+        clip = float4(c.xy, anchor.zw);
+    }
+    if (vertexOptions.y == 3.0) {
+        // Crowds (Material_CrowdSprite(Anim)): out from the anchor along the
+        // level right axis and straight up; the sheet's cell from the colour
+        // (sway[0] = X, Y, Part, animated; sway[1] = min fps, max fps, time).
+        float2 offset = uv2 * spriteX.w;
+        world = mul(model, float4(position, 1.0)).xyz + spriteX.xyz * offset.x + float3(0.0, offset.y, 0.0);
+        clip = mul(viewProjection, float4(world, 1.0));
+        float x = sway[0].x, y = sway[0].y, part = sway[0].z;
+        float channel = part < 0.5 ? colour.r : (part < 1.5 ? colour.g : colour.b);
+        float2 cell;
+        if (sway[0].w == 0.0) {
+            cell = float2(floor(colour.a * x), floor(channel * y));
+        } else {
+            float fps = sway[1].x + colour.a * (sway[1].y - sway[1].x);
+            float k = floor(2.0 * frac(fps * sway[1].z / (2.0 * y)) * y);
+            cell = float2(floor(channel * x), k < y ? k : 2.0 * y - 1.0 - k);
+        }
+        texcoord = (uv + cell) / float2(x, y);
+    }
+    outClip = clip;
+    clip.z -= vertexOptions.x * clip.w;  // the depth bias, after the divide
+    clip.z = clip.z * 2.0 - clip.w;      // Direct3D's 0..w to GL's -w..w
+    clip.y *= frame.x;
+    outPosition = clip;
+    outNormal = mul((float3x3)model, normal);
+    outColour = colour;
+    if (vertexOptions.w == 1.0) {
+        float4 top = uv.x > 0.5 ? cornerColours[1] : cornerColours[0];
+        float4 bottom = uv.x > 0.5 ? cornerColours[3] : cornerColours[2];
+        outColour = uv.y > 0.5 ? bottom : top;
+    }
+    outUv = texcoord;
+    outWorld = world;
+    outUv2 = uv2;
+}

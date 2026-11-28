@@ -1,0 +1,297 @@
+// The model fragment shader on the PS Vita (vitaGL): model.hlsl's PSMain
+// (src/gfx/sdl_gpu/shaders) in Cg, one program per variant. The backend
+// puts the variant's defines first (src/gfx/vitagl/programs.cpp):
+//   KIND        gfx::Shading (0..12)
+//   ALPHA_TEST  1: discard below half alpha (BlendMode::AlphaTest)
+//   ATMOSPHERE  1: lit by the track's atmosphere (FrameParams::hasAtmosphere)
+//   BUILDING    1: Textured as BuildingOpaque by day (WrittenAlpha::Building)
+//   ELLIPSE     1: an overlay clipped to an ellipse (DrawCall::scissorEllipse)
+// so each runs only its own work: the Vita's GPU pays for every instruction
+// a pixel runs, branches on uniforms too (docs/port/vita.md, "Our shaders on
+// the GPU"). Colour in half precision, world positions (cm) in full. No
+// debug views. The formulas, and the documents they follow, are model.hlsl's.
+//
+// Cube maps are atlases on the Vita: six faces in a 3 x 2 grid of one 2D
+// texture, +X -X +Y top, -Y +Z -Z below (vitaGL cannot draw into a cube's
+// face), rows top first like every texture here.
+
+uniform float4 tint;
+uniform float4 lightDirection;      // xyz: the direction the light travels (no atmosphere)
+uniform float4 cameraPosition;      // xyz: world space
+uniform float4 ambient;             // rgb
+uniform float4 atmosphereLight[3];  // rgb: colour (may be negative)
+uniform float4 atmosphereDir[3];    // xyz: the direction the light travels
+uniform float4 fogColour;           // rgb; w: 1 = fogged
+uniform float4 fogParams;           // xyz: the camera's forward axis, w: density (per cm)
+uniform float4 glassFresnel;        // x: front, y: side (glass and paint)
+uniform float4 glassFade;           // x: start, y: 1 / (end - start) (0: off), w: base opacity
+uniform float4 paintMetallic;       // rgb: highlight colour, w: exponent
+uniform float4 paintPearl;          // rgb: glancing colour, w: shininess (0: off)
+uniform float4 secondUvScale;       // xy: the night-light map's UV scale
+uniform float4 clipEllipse;         // overlays: xy centre, zw radii (pixels)
+uniform float4 frameSize;           // xy: the frame in pixels
+uniform float4 treeDiffuse;         // rgb
+uniform float4 treeAmbient;         // rgb
+uniform float4 cloudU;              // the cloud shadows: u = world . xyz + w
+uniform float4 cloudV;
+uniform float4 cloudOn;             // x: 1 with a cloud texture
+uniform float4 water;               // x front opacity, y side opacity, zw the noise's tiling
+uniform float4 waterFrame;          // x the road's wetness, y the ripple's time, z its phase
+uniform float4 roadNight;           // x: TarmacNight's shine
+uniform float4 alphaRules;          // x: 0 = alpha written as 0 (WrittenAlpha::Zero), else 1;
+                                    // y: 1 = the draw's own environment (BUILDING)
+uniform float4 environmentInset;    // x: half a texel of a face, of the face's side
+
+uniform sampler2D albedoTexture : TEXUNIT0;
+uniform sampler2D secondTexture : TEXUNIT1;      // shadow map, night-light map, water mask
+uniform sampler2D environmentTexture : TEXUNIT2;  // a cube atlas
+uniform sampler2D detailTexture : TEXUNIT3;       // road noise, wrapped
+uniform sampler2D cloudTexture : TEXUNIT4;        // the cloud shadows, wrapped
+uniform sampler2D reflectionTexture : TEXUNIT5;   // the frame's mirror
+
+// A cube atlas read along `d` (Direct3D's cube face rules).
+half4 environmentAt(float3 d)
+{
+    float3 a = abs(d);
+    float face, s, t, m;
+    if (a.x >= a.y && a.x >= a.z) {
+        m = a.x;
+        face = d.x > 0.0 ? 0.0 : 1.0;
+        s = d.x > 0.0 ? -d.z : d.z;
+        t = -d.y;
+    } else if (a.y >= a.z) {
+        m = a.y;
+        face = d.y > 0.0 ? 2.0 : 3.0;
+        s = d.x;
+        t = d.y > 0.0 ? d.z : -d.z;
+    } else {
+        m = a.z;
+        face = d.z > 0.0 ? 4.0 : 5.0;
+        s = d.z > 0.0 ? d.x : -d.x;
+        t = -d.y;
+    }
+    float2 st = clamp(float2(s, t) / (2.0 * m) + 0.5, environmentInset.x, 1.0 - environmentInset.x);
+    float row = face >= 3.0 ? 1.0 : 0.0;
+    float column = face - 3.0 * row;
+    return (half4)tex2D(environmentTexture, (float2(column, row) + st) / float2(3.0, 2.0));
+}
+
+// Lit surfaces: with an atmosphere, the game's Standard Opaque formula,
+// 2 x texture x (three lights x shadow + ambient); without, a two-sided
+// Lambert with ambient (model.hlsl's light()).
+half3 lit(half3 albedo, half3 n, half3 shadow)
+{
+#if ATMOSPHERE
+    half3 diffuse = max(dot(n, (half3)-atmosphereDir[0].xyz), 0.0) * (half3)atmosphereLight[0].rgb +
+                    max(dot(n, (half3)-atmosphereDir[1].xyz), 0.0) * (half3)atmosphereLight[1].rgb +
+                    max(dot(n, (half3)-atmosphereDir[2].xyz), 0.0) * (half3)atmosphereLight[2].rgb;
+    return 2.0 * albedo * (diffuse * shadow + (half3)ambient.rgb);
+#else
+    half diffuse = abs(dot(n, (half3)-lightDirection.xyz));
+    return albedo * (0.35 + 0.65 * diffuse * shadow);
+#endif
+}
+
+// The three lights alone, as the vertex lighting sums them.
+half3 lights(half3 n)
+{
+    return max(dot(n, (half3)-atmosphereDir[0].xyz), 0.0) * (half3)atmosphereLight[0].rgb +
+           max(dot(n, (half3)-atmosphereDir[1].xyz), 0.0) * (half3)atmosphereLight[1].rgb +
+           max(dot(n, (half3)-atmosphereDir[2].xyz), 0.0) * (half3)atmosphereLight[2].rgb;
+}
+
+half3 saturate3(half3 v)
+{
+    return half3(saturate(v.x), saturate(v.y), saturate(v.z));
+}
+
+float4 main(float3 normal : TEXCOORD0, half4 colourIn : TEXCOORD1, float2 uv : TEXCOORD2, float3 world : TEXCOORD3,
+            float2 uv2 : TEXCOORD4, float4 clip : TEXCOORD5) : COLOR
+{
+#if ELLIPSE
+    // DrawCall::scissorEllipse: inside the 32-sided polygon inscribed in the
+    // ellipse (the game's stencil fans). The pixel from the clip position.
+    {
+        float2 pixel = float2((clip.x / clip.w * 0.5 + 0.5) * frameSize.x, (0.5 - clip.y / clip.w * 0.5) * frameSize.y);
+        const float step = 3.14159265 / 16.0;
+        float2 p = (pixel - clipEllipse.xy) / clipEllipse.zw;
+        float angle = atan2(p.y, p.x);
+        float mid = (floor(angle / step) + 0.5) * step;
+        if (dot(p, float2(cos(mid), sin(mid))) > cos(step * 0.5)) discard;
+    }
+#endif
+    half4 texel = (half4)tex2D(albedoTexture, uv);
+    half4 colour = texel * (half4)tint;
+
+#if KIND == 1
+    // Car paint (Material_CarBody_Paint_NoReflect; docs/formats/material-programs.md).
+    {
+        float3 n = normalize(normal);
+        float3 toCamera = normalize(cameraPosition.xyz - world);
+        half facing = (half)saturate(dot(n, toCamera));
+        half3 base = (half3)tint.rgb;
+        if (paintPearl.w > 0.0) base = lerp((half3)paintPearl.rgb, base, pow(facing, (half)paintPearl.w));
+        half lighting = 0.35 + 0.65 * (half)saturate(dot(n, -lightDirection.xyz));
+        float2 cloudUv = float2(dot(world, cloudU.xyz) + cloudU.w, dot(world, cloudV.xyz) + cloudV.w);
+        half cloud = (half)tex2D(cloudTexture, cloudUv).g * 0.7 + 0.5;
+        lighting *= lerp(1.0, cloud, (half)cloudOn.x);
+        float3 halfVector = normalize(toCamera - lightDirection.xyz);
+        half specular = (half)pow(saturate(dot(n, halfVector)), max(paintMetallic.w, 1.0));
+        half4 environment = environmentAt(reflect(-toCamera, n));
+        half fresnel = saturate(lerp((half)glassFresnel.y, (half)glassFresnel.x, facing));
+        fresnel = saturate(fresnel + saturate(environment.a * fresnel * 4.0));
+        half3 shaded = base * lighting + environment.rgb * fresnel * lighting + (half3)paintMetallic.rgb * specular;
+        colour = half4(lerp(shaded, texel.rgb * lighting, texel.a), 1.0);
+    }
+#elif KIND == 2
+    // Car glass (Material_CarGlass; docs/formats/effects.md).
+    {
+        float3 toCameraFull = cameraPosition.xyz - world;
+        float3 toCamera = normalize(toCameraFull);
+        float3 n = normalize(normal);
+        half facing = (half)abs(dot(n, toCamera));
+        half4 environment = environmentAt(reflect(-toCamera, n));
+        half opacity = lerp((half)glassFresnel.y, (half)glassFresnel.x, facing);
+        opacity = lerp(opacity, 1.0, environment.a);
+        half3 glass = lerp((half3)tint.rgb, texel.rgb, texel.a);
+        glass = lerp(glass, environment.rgb, (1.0 - texel.a) * opacity);
+        half fade = (half)saturate((length(toCameraFull) - glassFade.x) * glassFade.y);
+        half fadeOpacity = fade + (1.0 - fade) * (half)glassFade.w;
+        colour = half4(glass, saturate(opacity + texel.a + fadeOpacity));
+    }
+#elif KIND == 3 || KIND == 4
+    // Prelit (lighting in the vertex colour) and Unlit.
+#if KIND == 3
+    colour *= colourIn;
+#endif
+#if ALPHA_TEST
+    if (colour.a < 0.5) discard;
+#endif
+#elif KIND == 5
+    // Night buildings (Material_BuildingOpaqueNight): lit where the alpha is
+    // 1, the lit windows (tiled) where it is 0; alpha their blue x 3.
+    {
+        half3 shaded = lit(texel.rgb * (half3)tint.rgb, (half3)normalize(normal), 1.0);
+        half3 windows = (half3)tex2D(secondTexture, uv * secondUvScale.xy).rgb;
+        colour = half4(lerp(windows, shaded, texel.a), saturate((1.0 - texel.a) * windows.b * 3.0));
+    }
+#elif KIND == 6
+    // Roads (Material_Tarmac road3; docs/formats/effects.md, "Tarmac"). Only
+    // with an atmosphere (the backend draws Textured without one).
+    {
+        half3 n = (half3)normalize(normal);
+        half3 shadow = (half3)tex2D(secondTexture, uv2).rgb;
+        half fine = (half)tex2D(detailTexture, world.xz * 0.0225).g * 0.16 + 0.02;
+        float2 cloudUv = float2(dot(world, cloudU.xyz) + cloudU.w, dot(world, cloudV.xyz) + cloudV.w);
+        half cloud = ((half)tex2D(cloudTexture, cloudUv + float2(fine * 0.025, 0.0)).g * 0.7 + 0.5) * 1.25;
+        shadow *= lerp(1.0, cloud, (half)cloudOn.x);
+        half coarse = (half)tex2D(detailTexture, world.xz * 0.000321428583).g * 0.2;
+        half3 diffuse = ((half3)ambient.rgb + lights(n)) * shadow + (half3)ambient.rgb;
+        half3 halfVector = (half3)normalize(normalize(world - cameraPosition.xyz) + atmosphereDir[0].xyz);
+        half exponent = texel.a <= 0.75 ? 12.0 : 4.5;
+        half highlight = saturate(pow(max(dot(-n, halfVector), 0.0), exponent));
+        half3 specular = shadow * half3(0.8, 0.8, 0.7) * (highlight * texel.a * 3.0);
+        half3 road = diffuse * (texel.rgb * (half3)tint.rgb + fine + coarse) + specular;
+        colour = half4(road, saturate(2.0 * texel.a * road.b));
+    }
+#elif KIND == 7
+    // Trees (Material_TreeStandard): 2 x texture x saturate(lights x diffuse
+    // factor + ambient x ambient factor). Only with an atmosphere.
+    {
+#if ALPHA_TEST
+        if (texel.a < 0.5) discard;
+#endif
+        half3 n = (half3)normalize(normal);
+        half3 vertexColour = saturate3(lights(n) * (half3)treeDiffuse.rgb + (half3)ambient.rgb * (half3)treeAmbient.rgb);
+        colour = half4(2.0 * texel.rgb * vertexColour, texel.a);
+    }
+#elif KIND == 8
+    // Puddles (Material_Water's SM2 techniques; docs/formats/effects.md,
+    // "Water"): the mirrored scene at the pixel's screen place moved by a
+    // scrolling noise, brightened by 1 + 4 x its alpha.
+    {
+        half4 noise = (half4)tex2D(detailTexture, float2(0.002 * world.x + 0.002, 0.002 * world.z + waterFrame.y)) - 0.5;
+        float2 scaler = float2(30.0 * sin(waterFrame.z) + 70.0, 40.0 * cos(waterFrame.z) + 60.0);
+        float2 p = float2(0.5 * (clip.x + clip.w), 0.5 * (clip.w - clip.y)) + noise.xy * scaler.x;
+        float w = clip.w + noise.w * scaler.y;
+        half4 mirrored = (half4)tex2D(reflectionTexture, p / w);
+        half3 reflection = mirrored.rgb * (1.0 + 4.0 * mirrored.a);
+        float3 v = normalize(cameraPosition.xyz - world);
+        half d = (half)saturate(dot(v, normalize(normal)));
+        half f = saturate((1.0 - 2.0 * d) * (1.0 - 2.0 * d));
+        half opacity = (half)waterFrame.x * (f * (half)water.x + (1.0 - f) * (half)water.y);
+        half mask = texel.a * (half)tex2D(secondTexture, uv * water.zw).b;
+        colour = half4(reflection, mask * opacity);
+    }
+#elif KIND == 9
+    // Night roads (Material_TarmacNight road3): 2 x texture x shadow x (the
+    // lights + the ambient twice), plus the frame's mirror moved by the
+    // camber function where the alpha is below 1. Only with an atmosphere.
+    {
+        half3 n = (half3)normalize(normal);
+        half3 shadow = (half3)tex2D(secondTexture, uv2).rgb;
+        half3 vertexLight = (half3)ambient.rgb + lights(n);
+        half3 camber = (half3)tex2D(detailTexture, world.xz * 0.0065).rgb - 0.5;
+        half rough = 1.0 - texel.a;
+        float2 p = float2(0.5 * (clip.x + clip.w), 0.5 * (clip.w - clip.y)) + camber.xy * (29.5 * rough);
+        half3 mirrored = (half3)tex2D(reflectionTexture, p / clip.w).rgb;
+        half3 shine = saturate3(mirrored * (half)roadNight.x * camber.z * (0.5 * rough + 0.1) * 8.0);
+        half3 road = 2.0 * texel.rgb * (half3)tint.rgb * shadow * (vertexLight + (half3)ambient.rgb) + shine;
+        colour = half4(road, saturate(texel.a * road.b * 4.0));
+    }
+#elif KIND == 10
+    // Crowds: 2 x texture x saturate(ambient x the Ambient-Multiplier).
+#if ALPHA_TEST
+    if (texel.a < 0.5) discard;
+#endif
+    colour = half4(2.0 * texel.rgb * saturate3((half3)ambient.rgb * (half)tint.r), texel.a);
+#elif KIND == 11
+    // Chrome: where the texture is clear the environment x colour, doubled;
+    // where opaque the texture lit.
+    {
+        float3 n = normalize(normal);
+        float3 toCamera = normalize(cameraPosition.xyz - world);
+        half3 environment = environmentAt(reflect(-toCamera, n)).rgb;
+        half3 shaded = lit(texel.rgb, (half3)n, 1.0);
+        colour = half4(lerp(2.0 * environment * (half3)tint.rgb, shaded, texel.a), texel.a);
+    }
+#elif KIND == 12
+    // The projected car shadow (Material_BlurredShadow): the vertex colour;
+    // alpha its alpha x the mean blue of four taps half a texel apart.
+    {
+        const float o = 0.5 / 256.0;
+        half b = (half)tex2D(albedoTexture, uv + float2(-o, -o)).b + (half)tex2D(albedoTexture, uv + float2(-o, o)).b +
+                 (half)tex2D(albedoTexture, uv + float2(o, o)).b + (half)tex2D(albedoTexture, uv + float2(o, -o)).b;
+        colour = half4(colourIn.rgb, colourIn.a * b * 0.25);
+    }
+#else
+    // Textured (and the kinds above without an atmosphere): lit, the
+    // shadow map darkening the diffuse light only.
+#if ALPHA_TEST
+    if (colour.a < 0.5) discard;
+#endif
+    {
+        half3 shadow = (half3)tex2D(secondTexture, uv2).rgb;
+        colour.rgb = lit(colour.rgb, (half3)normalize(normal), shadow);
+#if BUILDING
+        // BuildingOpaque by day: up to half its static environment where the
+        // texture's alpha is below 1; alpha the environment's x that share.
+        half share = (1.0 - texel.a) * 0.5;
+        half4 environment = 1.0;
+        if (alphaRules.y == 1.0) {
+            float3 toCamera = normalize(cameraPosition.xyz - world);
+            environment = environmentAt(reflect(-toCamera, normalize(normal)));
+            colour.rgb = lerp(colour.rgb, environment.rgb, share);
+        }
+        colour.a = environment.a * share;
+#endif
+    }
+#endif
+
+    colour.a *= (half)alphaRules.x;
+    // The game's exponential fog by the view's depth (D3DFOG_EXP).
+    float depth = max(dot(world - cameraPosition.xyz, fogParams.xyz), 0.0);
+    half amount = (half)((1.0 - exp(-fogParams.w * depth)) * fogColour.w);
+    colour.rgb = lerp(colour.rgb, (half3)fogColour.rgb, amount);
+    return colour;
+}

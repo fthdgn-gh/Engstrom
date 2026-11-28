@@ -50,10 +50,10 @@ endif()
 message(STATUS "Target: ${ENGSTROM_TARGET}")
 
 set(ENGSTROM_PLATFORM "sdl3" CACHE STRING "Platform backend (sdl3)")
-set(ENGSTROM_GFX "sdl_gpu" CACHE STRING "Graphics backend (sdl_gpu)")
+set(ENGSTROM_GFX "sdl_gpu" CACHE STRING "Graphics backend (sdl_gpu, vitagl)")
 set(ENGSTROM_AUDIO "sdl3" CACHE STRING "Audio output backend (sdl3)")
 set_property(CACHE ENGSTROM_PLATFORM PROPERTY STRINGS sdl3)
-set_property(CACHE ENGSTROM_GFX PROPERTY STRINGS sdl_gpu)
+set_property(CACHE ENGSTROM_GFX PROPERTY STRINGS sdl_gpu vitagl)
 set_property(CACHE ENGSTROM_AUDIO PROPERTY STRINGS sdl3)
 
 include(cmake/Dependencies.cmake)

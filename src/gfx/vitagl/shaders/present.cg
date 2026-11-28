@@ -1,0 +1,23 @@
+// The frame to the screen through the brightness ramp (gfx::Device::
+// setBrightness), as present.hlsl: a full-screen triangle pair from the
+// unit quad's positions; the frame (an off-screen texture, rows top first)
+// raised to ramp.x. Vertex and fragment in one file, split by VERTEX.
+
+#if VERTEX
+void main(float3 position : ATTR0, out float4 outPosition : POSITION, out float2 outUv : TEXCOORD0)
+{
+    outPosition = float4(position.xy * 2.0 - 1.0, 0.5, 1.0);
+    outUv = float2(position.x, 1.0 - position.y);
+}
+#else
+uniform float4 ramp;  // x: the exponent g = 1 + (brightness - 0.5) x 0.15
+uniform sampler2D frameTexture : TEXUNIT0;
+
+// The game's hardware ramp for each 8-bit level i: min((256 i)^g, 65535) / 65535.
+float4 main(float2 uv : TEXCOORD0) : COLOR
+{
+    float3 level = floor(saturate(tex2D(frameTexture, uv).rgb) * 255.0 + 0.5);
+    float3 ramped = min(pow(256.0 * level, ramp.x), 65535.0) / 65535.0;
+    return float4(ramped, 1.0);
+}
+#endif

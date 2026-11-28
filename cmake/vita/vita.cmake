@@ -1,29 +1,39 @@
 # Engstrom on the PS Vita (homebrew; docs/port/vita.md). Included by the top
-# CMakeLists.txt when VitaSDK's toolchain (vita.toolchain.cmake) sets VITA;
-# configure with -DENGSTROM_VITA_DEPS=<the prefix tools/vita/build_deps.sh
-# fills>.
+# CMakeLists.txt when VitaSDK's toolchain (vita.toolchain.cmake) sets VITA.
 #
-# Graphics: SDL_gpu's Vulkan backend on vkvita (Vulkan 1.0 over sceGxm; the
-# SPIR-V shaders become Cg, compiled on the console by libshacccg.suprx). So
-# SDL3 is the one built by build_deps.sh with vkvita's patch and SDL_VULKAN
-# on, never VitaSDK's own (which has no Vulkan).
+# Graphics (ENGSTROM_GFX):
+# - vitagl (the default): vitaGL, OpenGL ES over sceGxm, with the Vita's own
+#   Cg shaders (src/gfx/vitagl), compiled on the console by libshacccg.suprx.
+#   SDL3 (window, input, audio) is VitaSDK's own.
+# - sdl_gpu: SDL_gpu's Vulkan backend on vkvita (Vulkan 1.0 over sceGxm), the
+#   first route, kept to compare: SDL3 is the one tools/vita/build_deps.sh
+#   builds with vkvita's patch (configure with -DENGSTROM_VITA_DEPS=<its
+#   prefix>). A race ran at 3-5 fps there (docs/port/vita.md).
 
-if(NOT ENGSTROM_VITA_DEPS)
-    message(FATAL_ERROR "ENGSTROM_VITA_DEPS is not set (the prefix tools/vita/build_deps.sh fills)")
-endif()
 include("${VITASDK}/share/vita.cmake" REQUIRED)
+set(ENGSTROM_GFX "vitagl" CACHE STRING "Graphics backend (vitagl, sdl_gpu)")
 
-# Found here, before cmake/Dependencies.cmake looks for SDL3 itself; the
-# toolchain's search root would otherwise find VitaSDK's.
-set(SDL3_DIR "${ENGSTROM_VITA_DEPS}/lib/cmake/SDL3" CACHE PATH "SDL3 with Vulkan (tools/vita/build_deps.sh)" FORCE)
-set(VkVita_DIR "${ENGSTROM_VITA_DEPS}/lib/cmake/VkVita" CACHE PATH "vkvita (tools/vita/build_deps.sh)" FORCE)
-find_package(SDL3 REQUIRED CONFIG COMPONENTS SDL3-static)
-find_package(VkVita REQUIRED CONFIG)
-# SDL's Vulkan driver takes vkGetInstanceProcAddr from the linked vkvita:
-# vkvita after SDL on every link, and the symbol kept although only SDL
-# asks for it.
-set_property(TARGET SDL3::SDL3-static APPEND PROPERTY INTERFACE_LINK_LIBRARIES VkVita::vkvita)
-add_link_options(-Wl,--undefined=vkGetInstanceProcAddr)
+if(ENGSTROM_GFX STREQUAL "sdl_gpu")
+    if(NOT ENGSTROM_VITA_DEPS)
+        message(FATAL_ERROR "ENGSTROM_VITA_DEPS is not set (the prefix tools/vita/build_deps.sh fills)")
+    endif()
+    # Found here, before cmake/Dependencies.cmake looks for SDL3 itself; the
+    # toolchain's search root would otherwise find VitaSDK's.
+    set(SDL3_DIR "${ENGSTROM_VITA_DEPS}/lib/cmake/SDL3" CACHE PATH "SDL3 with Vulkan (tools/vita/build_deps.sh)" FORCE)
+    set(VkVita_DIR "${ENGSTROM_VITA_DEPS}/lib/cmake/VkVita" CACHE PATH "vkvita (tools/vita/build_deps.sh)" FORCE)
+    find_package(SDL3 REQUIRED CONFIG COMPONENTS SDL3-static)
+    find_package(VkVita REQUIRED CONFIG)
+    # SDL's Vulkan driver takes vkGetInstanceProcAddr from the linked vkvita:
+    # vkvita after SDL on every link, and the symbol kept although only SDL
+    # asks for it.
+    set_property(TARGET SDL3::SDL3-static APPEND PROPERTY INTERFACE_LINK_LIBRARIES VkVita::vkvita)
+    add_link_options(-Wl,--undefined=vkGetInstanceProcAddr)
+else()
+    set(SDL3_DIR "${VITASDK}/arm-vita-eabi/lib/cmake/SDL3" CACHE PATH "VitaSDK's SDL3" FORCE)
+    find_package(SDL3 REQUIRED CONFIG)
+    # vitaGL's GLSL translator is C++: its runtime after every library.
+    link_libraries(stdc++)
+endif()
 # libstdc++ turns threads on only when pthread_key_create is linked in
 # (__gthread_active_p): pthread whole, or std::thread throws "Enable
 # multithreading" (tools/vita/probe found it).
