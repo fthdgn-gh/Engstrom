@@ -24,7 +24,11 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHADER_DIR = os.path.join(ROOT, "src", "gfx", "sdl_gpu", "shaders")
 OUTPUT = os.path.join(SHADER_DIR, "compiled_shaders.inc")
-STAGES = [("VSMain", "vs_6_0", "Vertex"), ("PSMain", "ps_6_0", "Fragment")]
+# Entry point, profile, name, and the macro the variant defines: a file
+# without that macro skips the variant (ENGSTROM_OCCLUSION: model.hlsl's
+# vertex shader for the flares, with their occlusion test).
+STAGES = [("VSMain", "vs_6_0", "Vertex", None), ("VSMain", "vs_6_0", "VertexOcclusion", "ENGSTROM_OCCLUSION"),
+          ("PSMain", "ps_6_0", "Fragment", None)]
 TARGETS = [("Spirv", ["-spirv", "-fspv-target-env=vulkan1.0"]), ("Dxil", [])]
 
 
@@ -83,9 +87,14 @@ def main():
             continue
         base = fn[:-5]
         stem = "".join(p.capitalize() for p in base.split("_"))
-        for entry, profile, stage in STAGES:
+        with open(os.path.join(SHADER_DIR, fn), encoding="utf-8") as fh:
+            text = fh.read()
+        for entry, profile, stage, define in STAGES:
+            if define and define not in text:
+                continue
+            defines = ["-D", define + "=1"] if define else []
             for target, flags in TARGETS:
-                data = compile_one(dxc, os.path.join(SHADER_DIR, fn), entry, profile, flags)
+                data = compile_one(dxc, os.path.join(SHADER_DIR, fn), entry, profile, flags + defines)
                 parts.append(as_array(f"k{stem}{stage}{target}", data))
                 parts.append("")
                 print(f"{fn} {entry} {target}: {len(data)} bytes")

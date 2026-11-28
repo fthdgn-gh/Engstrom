@@ -6,6 +6,7 @@
 
 #include "gfx/device.h"
 #include "gfx/sdl_gpu/gpu_buffers.h"
+#include "core/log.h"
 #include "platform/platform.h"
 
 #include <SDL3/SDL.h>
@@ -449,6 +450,9 @@ public:
         // The occlusion test reads the main frame's depth, so it draws in a
         // pass without it; anything else wants it back.
         const bool occlusion = call.occlusion && mainFrame_ && call.blend == BlendMode::Additive && !call.overlay;
+        // Without the occlusion pipeline (a shader compiler that could not
+        // build it) the flares stay out rather than show through walls.
+        if (occlusion && !pipelines_.count({BlendMode::Additive, kSampledDepth})) return;
         if (occlusion == depthAttached_) beginPass(false, !occlusion);
         const bool overDepth = !call.depthTest && call.blend == BlendMode::Additive && !call.overlay;
 
@@ -507,9 +511,10 @@ public:
         SDL_BindGPUFragmentSamplers(pass_, 0, samplers, 6);
         const Sampler pointSampler{Filter::Nearest, Filter::Nearest, Filter::Nearest, AddressMode::Clamp,
                                    AddressMode::Clamp};
-        const SDL_GPUTextureSamplerBinding depthBinding{occlusion ? depthTexture_ : textures_.at(whiteTexture_),
-                                                        samplerFor(pointSampler)};
-        SDL_BindGPUVertexSamplers(pass_, 0, &depthBinding, 1);
+        if (occlusion) {  // only the flares' vertex shader reads it
+            const SDL_GPUTextureSamplerBinding depthBinding{depthTexture_, samplerFor(pointSampler)};
+            SDL_BindGPUVertexSamplers(pass_, 0, &depthBinding, 1);
+        }
 
         VertexUniforms vu{};
         const core::Mat4 mvp = call.overlay ? call.model : viewProjection_ * call.model;
@@ -781,7 +786,11 @@ private:
     }
 
     void createPipelines() {
-        SDL_GPUShader* vs = createShader(SDL_GPU_SHADERSTAGE_VERTEX, ENGSTROM_SHADER(ModelVertex), 1, 1);
+        SDL_GPUShader* vs = createShader(SDL_GPU_SHADERSTAGE_VERTEX, ENGSTROM_SHADER(ModelVertex), 0, 1);
+        // The flares': the vertex shader with the occlusion test, which reads
+        // the frame's depth (model.hlsl, VSMainOcclusion).
+        SDL_GPUShader* vsOcclusion =
+            createShader(SDL_GPU_SHADERSTAGE_VERTEX, ENGSTROM_SHADER(ModelVertexOcclusion), 1, 1);
         SDL_GPUShader* fs = createShader(SDL_GPU_SHADERSTAGE_FRAGMENT, ENGSTROM_SHADER(ModelFragment), 6, 1);
 
         const SDL_GPUVertexBufferDescription buffer{0, sizeof(Vertex), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0};
@@ -830,7 +839,7 @@ private:
                 }
 
                 SDL_GPUGraphicsPipelineCreateInfo info{};
-                info.vertex_shader = vs;
+                info.vertex_shader = variant == kSampledDepth ? vsOcclusion : vs;
                 info.fragment_shader = fs;
                 info.vertex_input_state = {&buffer, 1, attributes, 5};
                 info.primitive_type = lines ? SDL_GPU_PRIMITIVETYPE_LINELIST : SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
@@ -851,11 +860,17 @@ private:
                 info.target_info.has_depth_stencil_target = variant != kSampledDepth;
 
                 SDL_GPUGraphicsPipeline* pipeline = SDL_CreateGPUGraphicsPipeline(device_, &info);
+                if (!pipeline && variant == kSampledDepth) {
+                    // Only the flares need it: without it they are left out.
+                    core::logWarning(std::string("gfx: no occlusion pipeline, light flares off: ") + SDL_GetError());
+                    continue;
+                }
                 if (!pipeline) fail("SDL_CreateGPUGraphicsPipeline");
                 pipelines_[{blend, variant}] = pipeline;
             }
         }
         SDL_ReleaseGPUShader(device_, vs);
+        SDL_ReleaseGPUShader(device_, vsOcclusion);
         SDL_ReleaseGPUShader(device_, fs);
     }
 

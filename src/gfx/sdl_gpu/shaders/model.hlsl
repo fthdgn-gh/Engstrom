@@ -54,7 +54,10 @@ struct VertexOutput
 
 // The flares' visibility test: a 32 x 32-pixel point at `world`,
 // depth-tested (LESS_EQUAL, no writes) against the frame; the share of its
-// 1024 pixels that pass, pixels off the frame not counting.
+// 1024 pixels that pass, pixels off the frame not counting. Only in the
+// flares' own vertex shader (VSMain compiled with ENGSTROM_OCCLUSION,
+// tools/compile_shaders.py): a texture read in a loop is what the PS Vita's
+// shader compiler fails on, and every other draw is spared it.
 float occlusionShare(float3 world)
 {
     float4 q = mul(viewProjection, float4(world, 1.0));
@@ -149,6 +152,7 @@ VertexOutput VSMain(VertexInput input)
     output.uv2 = input.uv2;
     if (vertexOptions.y != 2.0 && vertexOptions.y != 3.0) output.world = mul(model, float4(position, 1.0)).xyz;
     output.visible = 1.0;
+#ifdef ENGSTROM_OCCLUSION
     if (vertexOptions.z == 1.0 && input.uv2.x > 0.0)
     {
         // The flare's test point rides in the normal; the sun shows whole
@@ -156,6 +160,7 @@ VertexOutput VSMain(VertexInput input)
         float share = occlusionShare(input.normal);
         output.visible = input.uv2.x == 2.0 ? (share > 0.0 ? 1.0 : 0.0) : share;
     }
+#endif
     return output;
 }
 
