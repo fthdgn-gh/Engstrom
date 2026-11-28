@@ -1,8 +1,8 @@
 """Draws the pad button pictures the prompts show with a pad in use
 (docs/port/frontend.md, "Prompts"), per pad family's layout, in the game's
-own prompt style: flat white shapes on nothing, as its key pictures (ESC,
-the Enter arrow) are, with the button's marking cut out so the prompt bar
-shows through. Nothing is taken from any maker's art or names; the labels
+own prompt colours: white lines on nothing, as its key pictures (ESC, the
+Enter arrow) are white on the prompt bar; a button is its outline and its
+marking. Nothing is taken from any maker's art or names; the labels
 are the buttons' common markings.
 
     python tools/make_prompts.py          # writes data/prompts/<layout>/<control>.png
@@ -20,7 +20,6 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "pr
 SIZE, SS = 64, 4
 WHITE = (255, 255, 255, 255)  # the game's prompt pictures are plain white
 FAINT = (255, 255, 255, 80)   # the d-pad's other arms
-HOLE = (0, 0, 0, 0)           # a marking: cut out of the white (drawn, not blended)
 
 # What each place is called, by face-button layout: letters (A bottom),
 # letters mirrored (B bottom), shapes (drawn, not written).
@@ -68,28 +67,28 @@ def centred_text(d, box, text, max_size):
             break
         size -= 2
     l, t, r, b = d.textbbox((0, 0), text, font=f)
-    d.text(((x0 + x1) / 2 - (l + r) / 2, (y0 + y1) / 2 - (t + b) / 2), text, font=f, fill=HOLE,
-           stroke_width=SS * 3 // 2, stroke_fill=HOLE)  # bold, as the game's key pictures
+    d.text(((x0 + x1) / 2 - (l + r) / 2, (y0 + y1) / 2 - (t + b) / 2), text, font=f, fill=WHITE,
+           stroke_width=SS, stroke_fill=WHITE)  # bold, as the game's key pictures
 
 
 def face(label, path):
     img = canvas()
     d = ImageDraw.Draw(img)
     s = SIZE * SS
-    m = 3 * SS
-    d.ellipse((m, m, s - m, s - m), fill=WHITE)
+    m, rim = 3 * SS, 4 * SS
+    d.ellipse((m, m, s - m, s - m), outline=WHITE, width=rim)
     c, r, w = s / 2, s * 0.22, 6 * SS
     if label == "cross":
-        d.line((c - r, c - r, c + r, c + r), fill=HOLE, width=w)
-        d.line((c - r, c + r, c + r, c - r), fill=HOLE, width=w)
+        d.line((c - r, c - r, c + r, c + r), fill=WHITE, width=w)
+        d.line((c - r, c + r, c + r, c - r), fill=WHITE, width=w)
     elif label == "circle":
-        d.ellipse((c - r, c - r, c + r, c + r), outline=HOLE, width=w)
+        d.ellipse((c - r, c - r, c + r, c + r), outline=WHITE, width=w)
     elif label == "square":
         q = r * 0.85
-        d.rectangle((c - q, c - q, c + q, c + q), outline=HOLE, width=w)
+        d.rectangle((c - q, c - q, c + q, c + q), outline=WHITE, width=w)
     elif label == "triangle":
         h = r * 1.1
-        d.polygon([(c, c - h), (c + h * 1.05, c + h * 0.75), (c - h * 1.05, c + h * 0.75)], outline=HOLE, width=w)
+        d.polygon([(c, c - h), (c + h * 1.05, c + h * 0.75), (c - h * 1.05, c + h * 0.75)], outline=WHITE, width=w)
     else:
         centred_text(d, (m, m, s - m, s - m), label, 30 * SS)
     done(img, path)
@@ -101,7 +100,7 @@ def pill(label, path):
     s = SIZE * SS
     top, bottom, m = s * 0.22, s * 0.78, 2 * SS
     radius = (bottom - top) / 2
-    d.rounded_rectangle((m, top, s - m, bottom), radius=radius, fill=WHITE)
+    d.rounded_rectangle((m, top, s - m, bottom), radius=radius, outline=WHITE, width=4 * SS)
     centred_text(d, (m, top, s - m, bottom), label, 26 * SS)
     done(img, path)
 
