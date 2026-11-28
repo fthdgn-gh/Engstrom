@@ -34,9 +34,9 @@ step "1. host"
 if $prepare_only; then
     echo "skipped (--prepare)"
 else
-apt_line="sudo apt install clang lld llvm llvm-dev libclang-dev libclang-cpp21-dev libclang-rt-21-dev libclc-21 libclc-21-dev libllvmspirvlib-21-dev llvm-spirv-21 spirv-tools spirv-tools-dev meson bison flex python3-mako glslang-tools unzip zstd"
+apt_line="sudo apt install clang lld llvm llvm-dev libclang-dev libclang-cpp21-dev libclang-rt-21-dev libclc-21 libclc-21-dev libllvmspirvlib-21-dev llvm-spirv-21 spirv-tools spirv-tools-dev meson bison flex python3-mako glslang-tools unzip zstd bsdextrautils"
 missing=()
-for command in git cmake ninja meson make python3 wget unzip flock sha256sum rsync clang clang++ ld.lld llvm-ar llvm-nm llvm-config bison flex pkg-config glslangValidator; do
+for command in git cmake ninja meson make python3 wget unzip flock sha256sum rsync clang clang++ ld.lld llvm-ar llvm-nm llvm-config bison flex pkg-config glslangValidator rev; do
     command -v "$command" > /dev/null || missing+=("$command")
 done
 python3 -c 'import mako' 2> /dev/null || missing+=("python3-mako")

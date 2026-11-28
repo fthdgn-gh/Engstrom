@@ -186,7 +186,7 @@ jobs:
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            git ca-certificates curl wget xz-utils zstd unzip rsync util-linux cmake ninja-build make pkg-config \
+            git ca-certificates curl wget xz-utils zstd unzip rsync util-linux bsdextrautils cmake ninja-build make pkg-config \
             python3 python3-mako nasm meson bison flex glslang-tools \
             clang lld llvm llvm-dev libclang-dev libclang-cpp21-dev libclang-rt-21-dev libclc-21 libclc-21-dev \
             libllvmspirvlib-21-dev llvm-spirv-21 spirv-tools spirv-tools-dev

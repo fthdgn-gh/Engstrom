@@ -32,7 +32,7 @@ prints the line when one is missing):
 ```sh
 sudo apt install clang lld llvm llvm-dev libclang-dev libclang-cpp21-dev libclang-rt-21-dev libclc-21 \
   libclc-21-dev libllvmspirvlib-21-dev llvm-spirv-21 spirv-tools spirv-tools-dev meson bison flex \
-  python3-mako glslang-tools unzip zstd nasm
+  python3-mako glslang-tools unzip zstd nasm bsdextrautils
 ```
 
 The title: `build/ps5/dist/PPSA98371/` and the same zipped,
