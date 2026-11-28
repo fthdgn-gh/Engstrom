@@ -76,7 +76,12 @@ everywhere else. What it cannot take, and how the shaders avoid it:
   arithmetic.
 
 The first compile of a shader takes 1 to 8 seconds on the console; after
-that it comes from the cache in a few milliseconds.
+that it comes from the cache in a few milliseconds. The compiler also needs
+free memory: during a track's load (~90 MiB of main memory left) it failed,
+then crashed, on shaders it compiles at the start with no trouble. So on the
+Vita the device compiles every shader when it is made (`kCompileShadersFirst`),
+and `tools/vita/cgcheck` compiles a list of Cg files on the console to tell a
+shader the compiler cannot take from one it could not take there and then.
 
 ## What vkvita cannot do, and what Engstrom does instead
 
@@ -94,6 +99,24 @@ that it comes from the cache in a few milliseconds.
   present pass (a fullscreen draw) instead.
 
 Neither changes how the game plays.
+
+## Our patches to vkvita
+
+`tools/vita/build_deps.sh` applies `tools/vita/patches/vkvita-*.patch` to
+the pinned vkvita. Each fixes something Engstrom ran into; the first four
+are meant to go upstream once tested further.
+
+| Patch | What it does |
+|---|---|
+| `vkvita-morton-order.patch` | GXM's swizzle (Z order) has y in the even bits and x in the odd ones, as Vita3K's texture converter has it; the other way round, square compressed textures and cube maps came out transposed and non-square ones scrambled in 4x4 blocks |
+| `vkvita-cube-targets.patch` | Cube map faces as render targets: GXM draws into a swizzled colour surface at the face |
+| `vkvita-patcher-memory.patch` | The shader patcher's pools 1 MiB (fragment), 512 KiB (vertex), 256 KiB (buffer) instead of 64 KiB each: every pipeline's blend state is a fragment program of its own (`0x805B0024` without) |
+| `vkvita-quad-clears.patch` | Colour targets cleared by a quad in their scene, not by a transfer or the CPU, which first waited for the whole GPU when the last frame still sampled the image |
+| `vkvita-shader-retry.patch` | A shader the compiler fails on is tried again at lower optimisation levels, the compiler restarted (a safety net) |
+
+The device also turns on vkvita's shader cache and `fast_transfers` (no GPU
+wait before the copies it runs on the CPU): every upload goes to a buffer or
+texture SDL has cycled away from what the GPU still reads.
 
 ## Testing on the console
 
