@@ -215,6 +215,7 @@ TrackSession::~TrackSession() {
 }
 
 void TrackSession::renderCarEnvironment(unsigned faces) {
+    const FrameStats::Timer timer(frameStats_, FrameStats::Part::Reflection);
     if (!car_ || !environment_) return;
     gfx::FrameParams environment;
     environment.zNear = 10.0f;
@@ -539,7 +540,10 @@ TrackSession::Event TrackSession::update(float seconds) {
         // At the recording's end it starts again (it loops).
         if (driver_->time() >= lastRace_.seconds()) restart(&lastRace_);
     }
-    if (!opening_ || !opening_->active()) driver_->update(*actions_, seconds);
+    if (!opening_ || !opening_->active()) {
+        const FrameStats::Timer physics(frameStats_, FrameStats::Part::Physics);
+        driver_->update(*actions_, seconds);
+    }
     // The live run's finish (a circuit's, a point-to-point's, Show Off's time
     // up, a challenge's end): kept as it happens.
     const bool sprint = config_.race && config_.race->type == "Sprint";

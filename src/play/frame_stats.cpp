@@ -37,8 +37,10 @@ void FrameStats::frame(uint64_t physicsSteps) {
     if (seconds < kPeriod) return;
     char line[256];
     std::snprintf(line, sizeof line,
-                  "frames: %.1f fps, average %.1f ms (update %.1f, draw %.1f), worst %.1f ms, %.1f physics steps a frame",
+                  "frames: %.1f fps, average %.1f ms (update %.1f: physics %.1f, reflection %.1f; draw %.1f), worst %.1f "
+                  "ms, %.1f physics steps a frame",
                   frames_ / seconds, seconds * 1000.0 / frames_, parts_[int(Part::Update)] / frames_,
+                  parts_[int(Part::Physics)] / frames_, parts_[int(Part::Reflection)] / frames_,
                   parts_[int(Part::Draw)] / frames_, worst_, double(physicsSteps - firstSteps_) / frames_);
     std::string text = line;
     if (const std::string memory = platform::memoryNote(); !memory.empty()) text += "; " + memory;
