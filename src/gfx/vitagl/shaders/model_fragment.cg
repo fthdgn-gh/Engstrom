@@ -70,7 +70,11 @@ half4 environmentAt(float3 d)
         s = d.z > 0.0 ? d.x : -d.x;
         t = -d.y;
     }
-    float2 st = clamp(float2(s, t) / (2.0 * m) + 0.5, environmentInset.x, 1.0 - environmentInset.x);
+    // Kept half a texel inside the face; clamped a component at a time (the
+    // Vita's compiler fails on a vector clamp against scalars).
+    float2 st = float2(s, t) / (2.0 * m) + 0.5;
+    st = float2(clamp(st.x, environmentInset.x, 1.0 - environmentInset.x),
+                clamp(st.y, environmentInset.x, 1.0 - environmentInset.x));
     float row = face >= 3.0 ? 1.0 : 0.0;
     float column = face - 3.0 * row;
     return (half4)tex2D(environmentTexture, (float2(column, row) + st) / float2(3.0, 2.0));

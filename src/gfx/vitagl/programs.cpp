@@ -3,6 +3,7 @@
 #include "core/log.h"
 
 #include <vitaGL.h>
+#include <vitashark.h>
 
 #include <chrono>
 #include <cstddef>
@@ -73,6 +74,31 @@ const char* const kSamplers[] = {"albedoTexture", "secondTexture", "environmentT
 
 // gfx::Vertex's attributes, in order (model_vertex.cg's inputs).
 const char* const kAttributes[] = {"position", "normal", "colour", "uv", "uv2"};
+
+// What the console's compiler says about a shader: vitaGL keeps its messages
+// to itself, so a failed shader is compiled again through vitashark (which
+// vitaGL has started) with a log callback.
+std::string* collected = nullptr;
+
+void collect(const char* message, shark_log_level level, int line) {
+    if (!collected) return;
+    *collected += std::string("\n  ") + (level == SHARK_LOG_ERROR ? "error" : "warning") + " line " +
+                  std::to_string(line) + ": " + message;
+}
+
+std::string compilerMessages(unsigned kind, const std::string& source) {
+    std::string messages;
+    collected = &messages;
+    shark_install_log_cb(collect);
+    shark_set_warnings_level(SHARK_WARN_SILENT);
+    uint32_t size = 0;
+    shark_compile_shader_extended(source.c_str(), &size,
+                                  kind == GL_CG_VERTEX_SHADER_EXT ? SHARK_VERTEX_SHADER : SHARK_FRAGMENT_SHADER,
+                                  SHARK_OPT_FAST, 1, 0, 1);
+    shark_clear_output();
+    collected = nullptr;
+    return messages.empty() ? " (no messages)" : messages;
+}
 
 double millisecondsSince(std::chrono::steady_clock::time_point start) {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
@@ -158,9 +184,7 @@ unsigned Programs::compile(unsigned kind, const std::string& source, const std::
     GLint ok = 0;
     glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
     if (!ok) {
-        char log[1024] = "";
-        glGetShaderInfoLog(shader, sizeof log, nullptr, log);
-        core::logWarning("gfx: the shader compiler failed on " + name + ": " + log);
+        core::logWarning("gfx: the shader compiler failed on " + name + ":" + compilerMessages(kind, source));
         glDeleteShader(shader);
         return 0;
     }
