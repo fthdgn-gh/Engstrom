@@ -19,13 +19,15 @@ void FrameStats::reset() {
     started_ = false;
 }
 
-void FrameStats::frame() {
+void FrameStats::frame(uint64_t physicsSteps) {
     const Clock::time_point now = Clock::now();
     if (!started_) {
         started_ = true;
         periodStart_ = last_ = now;
         frames_ = 0;
         worst_ = 0.0;
+        std::fill(std::begin(parts_), std::end(parts_), 0.0);
+        firstSteps_ = physicsSteps;
         return;
     }
     worst_ = std::max(worst_, std::chrono::duration<double, std::milli>(now - last_).count());
@@ -33,15 +35,19 @@ void FrameStats::frame() {
     ++frames_;
     const double seconds = std::chrono::duration<double>(now - periodStart_).count();
     if (seconds < kPeriod) return;
-    char line[160];
-    std::snprintf(line, sizeof line, "frames: %.1f fps, average %.1f ms, worst %.1f ms", frames_ / seconds,
-                  seconds * 1000.0 / frames_, worst_);
+    char line[256];
+    std::snprintf(line, sizeof line,
+                  "frames: %.1f fps, average %.1f ms (update %.1f, draw %.1f), worst %.1f ms, %.1f physics steps a frame",
+                  frames_ / seconds, seconds * 1000.0 / frames_, parts_[int(Part::Update)] / frames_,
+                  parts_[int(Part::Draw)] / frames_, worst_, double(physicsSteps - firstSteps_) / frames_);
     std::string text = line;
     if (const std::string memory = platform::memoryNote(); !memory.empty()) text += "; " + memory;
     core::logInfo(text);
     periodStart_ = now;
     frames_ = 0;
     worst_ = 0.0;
+    std::fill(std::begin(parts_), std::end(parts_), 0.0);
+    firstSteps_ = physicsSteps;
 }
 
 } // namespace play

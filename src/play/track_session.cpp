@@ -460,6 +460,8 @@ bool TrackSession::paused(float seconds, Event& event) {
 TrackSession::Event TrackSession::update(float seconds) {
     ++frameNumber_;
     if (!driver_) return Event::None;
+    frameStats_.frame(driver_->session().steps());
+    const FrameStats::Timer timer(frameStats_, FrameStats::Part::Update);
     actions_->update(window_.devices(), seconds);
     uiActions_->update(window_.devices(), seconds);
     // A track at its end: the next, at once.
@@ -709,7 +711,7 @@ TrackSession::Outcome TrackSession::outcome() const {
 }
 
 void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool showHud) {
-    frameStats_.frame();
+    const FrameStats::Timer timer(frameStats_, FrameStats::Part::Draw);
     const float width = float(config_.screen.windowWidth), height = float(config_.screen.windowHeight);
     track_->update(elapsed);
     // Paused, the scene stands still with the race: its animations, the

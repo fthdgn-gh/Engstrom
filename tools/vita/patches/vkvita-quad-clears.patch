@@ -1,0 +1,22 @@
+diff --git a/src/vkv_queue.c b/src/vkv_queue.c
+index 452487f..d4d5f59 100644
+--- a/src/vkv_queue.c
++++ b/src/vkv_queue.c
+@@ -123,12 +123,11 @@ static void vkv_start_subpass(VkvReplay *R, uint32_t idx, const uint8_t *next, c
+ 	if (R->colorImg && rp->firstUse[sp->color] == (int8_t)idx) {
+ 		const VkvAttachmentDesc *a = &rp->att[sp->color];
+ 		if (a->loadOp == VK_ATTACHMENT_LOAD_OP_CLEAR && (uint32_t)sp->color < c->clearCount) {
+-			if (R->colorImg->swizzled)
+-				quadClear = true;
+-			else
+-				vkv_clear_color_rect(R, R->colorImg, R->colorView->baseLevel, R->colorView->baseLayer,
+-				                     &c->clears[sp->color].color, (uint32_t)c->area.offset.x,
+-				                     (uint32_t)c->area.offset.y, c->area.extent.width, c->area.extent.height);
++			/* Every colour target cleared by a quad in its scene: a transfer
++			   or CPU clear first waits for the whole GPU when the last
++			   frame still samples the image (a render texture redrawn every
++			   frame), and a swizzled one is cleared texel by texel. */
++			quadClear = true;
+ 		}
+ 	}
+ 	bool loadDepth = false, clearDepth = false;

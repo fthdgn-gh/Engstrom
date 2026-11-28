@@ -11,6 +11,9 @@
 #include "platform/platform.h"
 
 #include <SDL3/SDL.h>
+#ifdef __vita__
+#include <vkvita/vkvita.h>
+#endif
 #include <algorithm>
 #include <cmath>
 
@@ -150,6 +153,15 @@ public:
                                       debugMode(), nullptr);
         if (!device_) fail("SDL_CreateGPUDevice");
         if (!SDL_ClaimWindowForGPUDevice(device_, window_)) fail("SDL_ClaimWindowForGPUDevice");
+#ifdef __vita__
+        // vkvita: compiled shaders kept on the memory card, and no wait for
+        // the whole GPU before each copy (it runs copies on the CPU). Every
+        // upload here goes to a buffer or texture SDL has cycled away from
+        // what the GPU still reads, so the wait only stalled (docs/port/vita.md).
+        VkvConfig vkv;
+        vkvGetConfig(&vkv);
+        vkvSetCompatFlags(vkv.compatFlags | VKV_COMPAT_SHADER_CACHE | VKV_COMPAT_FAST_TRANSFERS);
+#endif
         buffers_ = std::make_unique<GpuBuffers>(device_);
         SDL_Log("gfx: SDL GPU backend '%s'", SDL_GetGPUDeviceDriver(device_));
 
@@ -293,7 +305,7 @@ public:
         dst.w = level.width;
         dst.h = level.height;
         dst.d = 1;
-        SDL_UploadToGPUTexture(copy, &src, &dst, false);
+        SDL_UploadToGPUTexture(copy, &src, &dst, true);  // cycled: the GPU may still read the last contents
         SDL_EndGPUCopyPass(copy);
         SDL_SubmitGPUCommandBuffer(cmd);
         SDL_ReleaseGPUTransferBuffer(device_, staging);
