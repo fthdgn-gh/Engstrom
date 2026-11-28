@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <stdexcept>
 
 namespace play {
@@ -746,6 +747,7 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     track_->animate(sceneSeconds);  // the blimp, planes, trains...
     track_->setupFrame(frame);
     if (weather_) weather_->update(sceneSeconds);
+    std::optional<FrameStats::Timer> passes(std::in_place, frameStats_, FrameStats::Part::Passes);
     if (puddleMirror_ && track_->reflectionDistance() > 0.0f) {
         TrackEffects::View streakView;
         streakView.eye = eye;
@@ -764,6 +766,7 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
                            : -1;
     if (effects_) effects_->hideCar(hidden);
     if (effects_ && !frozen) effects_->renderShadows(eye, config_.widescreen);
+    passes.reset();
     const bool sheltered = config_.weather.wet && zones_.inside(game::TrackZones::Kind::Tunnel, eye);
     // The motion blur (the chase camera's amounts): the scene then goes
     // to a texture, the window gets it blurred, the HUD over it.
@@ -775,11 +778,18 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
         frame.target.main = true;
     }
     if (!device_.beginFrame(frame)) return;
-    track_->draw(device_);
+    {
+        const FrameStats::Timer t(frameStats_, FrameStats::Part::Track);
+        track_->draw(device_);
+    }
     const bool playerHidden = driver_ && hidden >= 0 && hidden == driver_->session().playerIndex();
-    if (car_ && !playerHidden) car_->draw(device_);
-    if (driver_) driver_->drawOpponents(device_, hidden);
+    {
+        const FrameStats::Timer t(frameStats_, FrameStats::Part::Cars);
+        if (car_ && !playerHidden) car_->draw(device_);
+        if (driver_) driver_->drawOpponents(device_, hidden);
+    }
     if (effects_) {
+        const FrameStats::Timer t(frameStats_, FrameStats::Part::Effects);
         TrackEffects::View v;
         v.eye = eye;
         v.matrix = view;
@@ -807,8 +817,12 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     }
     // The road shot with a car right over the camera: black (cameras.md, "TV shots").
     if (drawing && tvShot && tv_.black()) drawBlack();
-    if (sound_) sound_->update(eye, view, weather_.get(), sheltered);
+    if (sound_) {
+        const FrameStats::Timer t(frameStats_, FrameStats::Part::Sound);
+        sound_->update(eye, view, weather_.get(), sheltered);
+    }
     if (!drawing) return;
+    const FrameStats::Timer hud(frameStats_, FrameStats::Part::Hud);
     // The HUD shows from the sweep on (the game hides it in the intro, but
     // not after a resume there); the pause menu takes its place.
     const bool inIntro = opening_ && opening_->inIntro();

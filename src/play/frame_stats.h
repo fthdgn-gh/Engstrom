@@ -16,8 +16,11 @@ namespace play {
 class FrameStats {
 public:
     // Physics and Reflection are parts of Update (the race's steps, the
-    // car's environment map drawn).
-    enum class Part { Update, Physics, Reflection, Draw, Count };
+    // car's environment map drawn); the rest are parts of Draw: the passes
+    // before the view (the puddles' mirror, the cars' shadows), the track,
+    // the cars, the effects, the sound's update, the HUD (with the frame
+    // handed over: the device's submitting).
+    enum class Part { Update, Physics, Reflection, Draw, Passes, Track, Cars, Effects, Sound, Hud, Count };
 
     // Times a part of the frame for as long as it lives.
     class Timer {

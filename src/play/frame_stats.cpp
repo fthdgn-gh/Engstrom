@@ -41,14 +41,17 @@ void FrameStats::frame(uint64_t physicsSteps, const gfx::Device::Cost& device) {
     if (seconds < kPeriod) return;
     // The device's share (recording draws, handing frames over) is in
     // update (the reflection) and draw alike; the scene's is the rest.
-    char line[320];
+    const auto part = [&](Part p) { return parts_[int(p)] / frames_; };
+    char line[480];
     std::snprintf(line, sizeof line,
-                  "frames: %.1f fps, average %.1f ms (update %.1f: physics %.1f, reflection %.1f; draw %.1f; device: "
-                  "%.0f draws, recording %.1f, submitting %.1f), worst %.1f ms, %.1f physics steps a frame",
-                  frames_ / seconds, seconds * 1000.0 / frames_, parts_[int(Part::Update)] / frames_,
-                  parts_[int(Part::Physics)] / frames_, parts_[int(Part::Reflection)] / frames_,
-                  parts_[int(Part::Draw)] / frames_, double(device_.draws) / frames_, device_.drawMs / frames_,
-                  device_.submitMs / frames_, worst_, double(physicsSteps - firstSteps_) / frames_);
+                  "frames: %.1f fps, average %.1f ms (update %.1f: physics %.1f, reflection %.1f; draw %.1f: passes "
+                  "%.1f, track %.1f, cars %.1f, effects %.1f, sound %.1f, hud %.1f; device: %.0f draws, recording "
+                  "%.1f, submitting %.1f), worst %.1f ms, %.1f physics steps a frame",
+                  frames_ / seconds, seconds * 1000.0 / frames_, part(Part::Update), part(Part::Physics),
+                  part(Part::Reflection), part(Part::Draw), part(Part::Passes), part(Part::Track), part(Part::Cars),
+                  part(Part::Effects), part(Part::Sound), part(Part::Hud), double(device_.draws) / frames_,
+                  device_.drawMs / frames_, device_.submitMs / frames_, worst_,
+                  double(physicsSteps - firstSteps_) / frames_);
     std::string text = line;
     if (const std::string memory = platform::memoryNote(); !memory.empty()) text += "; " + memory;
     core::logInfo(text);
