@@ -142,6 +142,32 @@ void parse(const std::string& text, bool vertex, std::vector<Uniform>& uniforms,
         uniforms.push_back(u);
         at = nameEnd;
     }
+    // The Vita's own shaders (src/gfx/vitagl/shaders) have no table: their
+    // uniforms are named as FragmentUniforms' fields.
+    if (!vertex && text.find("/* uniform ") == std::string::npos) {
+        static const struct {
+            const char* name;
+            uint32_t offset;
+        } fields[] = {{"tint", 0},         {"lightDirection", 16}, {"options", 32},      {"cameraPosition", 48},
+                      {"glassFresnel", 64}, {"glassFade", 80},     {"paintMetallic", 96}, {"paintPearl", 112},
+                      {"ambient", 128},     {"atmosphereLight", 144}, {"atmosphereDir", 192}, {"fogColour", 240},
+                      {"fogParams", 256},   {"secondUvScale", 272}, {"clipEllipse", 288}, {"treeDiffuse", 304},
+                      {"treeAmbient", 320}, {"cloudU", 336},       {"cloudV", 352},      {"cloudOn", 368},
+                      {"water", 384},       {"waterFrame", 400},   {"writtenAlpha", 416}, {"roadNight", 432}};
+        for (const auto& f : fields) {
+            const std::string decl = std::string("uniform float4 ") + f.name;
+            size_t d = text.find(decl);
+            if (d == std::string::npos) continue;
+            char next = text[d + decl.size()];
+            if (next != ';' && next != '[' && next != ' ') continue;
+            Uniform u;
+            u.name = f.name;
+            u.offset = f.offset;
+            if (next == '[') u.floats = 4 * uint32_t(strtoul(text.c_str() + d + decl.size() + 1, nullptr, 10));
+            u.perDraw = u.name == "tint";
+            uniforms.push_back(u);
+        }
+    }
     at = 0;
     while ((at = text.find("uniform sampler", at)) != std::string::npos) {
         size_t nameStart = text.find(' ', at + 15) + 1;
@@ -331,7 +357,7 @@ int main(int, char**) {
         std::vector<Uniform> uniforms;
         std::vector<Sampler> samplers;
     };
-    Fragment fragments[13];
+    Fragment fragments[16];  // 0..12 the translated kinds, 13.. the Vita's own (section 4)
     for (int kind : kinds) {
         std::string name = "ModelFragment" + std::to_string(kind);
         std::string text = readText(name + ".cg");
@@ -599,6 +625,19 @@ int main(int, char**) {
         link(p.program, modelVertex ? vs : tvs, fs, modelVertex ? vertexText : trivialVertexText, uniforms, samplers);
         return p;
     };
+    // The Vita's own fragment shaders (src/gfx/vitagl/shaders), as 13, 14, 15.
+    const char* const vitaShaders[] = {"vita_unlit.cg", "vita_textured.cg", "vita_tarmac.cg"};
+    for (int i = 0; i < 3; i++) {
+        std::string text = readText(vitaShaders[i]);
+        if (text.empty()) {
+            note("%s missing", vitaShaders[i]);
+            continue;
+        }
+        std::vector<Sampler> samplers;
+        parse(text, false, fragments[13 + i].uniforms, samplers);
+        fragments[13 + i].samplers = samplers;
+        fragments[13 + i].shader = compile(GL_CG_FRAGMENT_SHADER_EXT, text, vitaShaders[i]);
+    }
     std::vector<Pair> pairs;
     pairs.push_back(pair("trivial + trivial", false, -1));
     pairs.push_back(pair("model vertex + trivial", true, -1));
@@ -607,13 +646,17 @@ int main(int, char**) {
     pairs.push_back(pair("model vertex + Textured", true, 0));
     pairs.push_back(pair("model vertex + Tarmac", true, 6));
     pairs.push_back(pair("model vertex + Tree", true, 7));
+    pairs.push_back(pair("model vertex + Vita Unlit", true, 13));
+    pairs.push_back(pair("model vertex + Vita Textured", true, 14));
+    pairs.push_back(pair("model vertex + Vita Tarmac", true, 15));
 
     struct Case {
         int pair;
         float scale;  // the quad's side, of the screen's half
     };
-    const Case cases[] = {{0, 0.01f}, {0, 0.06f}, {0, 0.2f}, {1, 0.06f}, {2, 0.06f}, {3, 0.01f},
-                          {3, 0.06f}, {4, 0.06f}, {5, 0.01f}, {5, 0.06f}, {5, 0.2f}, {6, 0.06f}};
+    // The translated shaders against the Vita's own, small and large quads.
+    const Case cases[] = {{0, 0.06f}, {3, 0.06f}, {7, 0.06f}, {3, 0.2f}, {7, 0.2f}, {4, 0.06f}, {8, 0.06f},
+                          {4, 0.2f},  {8, 0.2f},  {5, 0.06f}, {9, 0.06f}, {5, 0.2f}, {9, 0.2f}};
     const int draws = 500;
     defaults();
     for (const Case& c : cases) {
