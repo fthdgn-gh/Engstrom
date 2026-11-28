@@ -116,6 +116,7 @@ public:
             quad[i].position[1] = corners[i][1];
         }
         unitQuad_ = createMesh(quad, {0, 1, 2, 2, 1, 3});
+        logPools("started");
         glEnable(GL_SCISSOR_TEST);
         glDepthFunc(GL_LEQUAL);
         for (int i = 0; i < 5; ++i) glEnableVertexAttribArray(i);
@@ -438,7 +439,18 @@ private:
         bound_[0] = gl;
     }
 
+    // vitaGL's memory pools, free and in all (main memory, the GPU's CDRAM,
+    // physically contiguous memory), in the log: they hold every texture.
+    static void logPools(const std::string& when) {
+        const auto mib = [](size_t bytes) { return std::to_string(bytes / (1024 * 1024)); };
+        core::logInfo("gfx: pools " + when + ": main " + mib(vglMemFree(VGL_MEM_RAM)) + " of " +
+                      mib(vglMemTotal(VGL_MEM_RAM)) + " MiB free, cdram " + mib(vglMemFree(VGL_MEM_VRAM)) + " of " +
+                      mib(vglMemTotal(VGL_MEM_VRAM)) + ", phycont " + mib(vglMemFree(VGL_MEM_PHYCONT)) + " of " +
+                      mib(vglMemTotal(VGL_MEM_PHYCONT)));
+    }
+
     TextureId keep(const Texture& t) {
+        if (++texturesMade_ % 100 == 0) logPools("after " + std::to_string(texturesMade_) + " textures");
         const TextureId id = nextId_++;
         textures_[id] = t;
         return id;
@@ -804,6 +816,7 @@ private:
     std::unordered_map<TextureId, Texture> textures_;
     std::unordered_map<MeshId, Mesh> meshes_;
     uint32_t nextId_ = 1;
+    uint32_t texturesMade_ = 0;  // for the pools' log
     TextureId whiteTexture_ = 0, blackTexture_ = 0, blackCube_ = 0;
     MeshId unitQuad_ = 0;
     std::unique_ptr<Texture> keptFrame_;  // the screen's frame when the brightness ramps

@@ -11,5 +11,7 @@ target_include_directories(engstrom_platform PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/
 target_compile_definitions(engstrom_platform PRIVATE ENGSTROM_TARGET_NAME="${ENGSTROM_TARGET}")  # platform::target
 if(VITA)
     target_link_libraries(engstrom_platform PRIVATE ScePower_stub)  # the clocks
+    # The heap's size depends on the graphics backend (platform_sdl3.cpp).
+    target_compile_definitions(engstrom_platform PRIVATE ENGSTROM_GFX_VITAGL=$<STREQUAL:${ENGSTROM_GFX},vitagl>)
 endif()
 target_compile_options(engstrom_platform PRIVATE ${ENGSTROM_WARNINGS})

@@ -24,11 +24,16 @@
 
 // The C heap, one block taken at start for every Vita program (newlib's
 // default is 128 MiB). The extended budget (cmake/vita/vita.cmake) has ~356
-// MiB of main memory; GXM, the threads' stacks and the shader compiler take
-// theirs from what the heap leaves (the compiler fails, then crashes, with
-// 150, then 90 MiB left), vkvita its upload staging from the heap itself. A
-// race took 64 MiB of heap (docs/port/vita.md).
+// MiB of main memory. With vitaGL (the default) the graphics pools take what
+// the heap leaves, less a margin (src/gfx/vitagl), and hold every texture:
+// the heap keeps only the game's own data (14 MiB at a race's start). With
+// vkvita the heap held its upload staging too: a race took 64 MiB, and 160
+// MiB was set (docs/port/vita.md).
+#if ENGSTROM_GFX_VITAGL
+constexpr size_t kHeapSize = 96 * 1024 * 1024;
+#else
 constexpr size_t kHeapSize = 160 * 1024 * 1024;
+#endif
 extern "C" {
 int _newlib_heap_size_user = int(kHeapSize);
 }
