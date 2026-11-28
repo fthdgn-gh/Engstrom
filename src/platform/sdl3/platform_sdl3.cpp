@@ -212,10 +212,12 @@ public:
 #ifdef __vita__
         // The PS Vita starts its GPU slow (41 MHz measured): CPU 444, bus
         // 222, GPU 222 and its crossbar 166 MHz, as homebrew games set them.
-        scePowerSetArmClockFrequency(444);
-        scePowerSetBusClockFrequency(222);
-        scePowerSetGpuClockFrequency(222);
-        scePowerSetGpuXbarClockFrequency(166);
+        // Only raised, never lowered: an overclocking plugin's higher clocks
+        // stay as the player set them.
+        if (scePowerGetArmClockFrequency() < 444) scePowerSetArmClockFrequency(444);
+        if (scePowerGetBusClockFrequency() < 222) scePowerSetBusClockFrequency(222);
+        if (scePowerGetGpuClockFrequency() < 222) scePowerSetGpuClockFrequency(222);
+        if (scePowerGetGpuXbarClockFrequency() < 166) scePowerSetGpuXbarClockFrequency(166);
 #endif
         SDL_SetLogOutputFunction(forwardSdlLog, nullptr);
         if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_JOYSTICK | SDL_INIT_HAPTIC)) {

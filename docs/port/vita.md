@@ -43,9 +43,10 @@ console gives a C++ program (`tools/vita/build_probe.sh`).
 Measured on a PS Vita with `tools/vita/probe` and `gfxcheck` (2026-11-28):
 
 - **CPU**: three cores for an application (the fourth is the system's),
-  333 MHz at start. Engstrom sets CPU 444, bus 222, GPU 222 and its
-  crossbar 166 MHz when its window opens; the GPU starts at 41 MHz, and
-  without this a light scene ran at 36 fps instead of 60.
+  333 MHz at start. Engstrom raises CPU to 444, bus to 222, GPU to 222 and
+  its crossbar to 166 MHz when its window opens; the GPU starts at 41 MHz,
+  and without this a light scene ran at 36 fps instead of 60. A clock that
+  is already higher (an overclocking plugin's) is left alone.
 - **Memory**, with the extended budget (`ATTRIBUTE2=12`): about 356 MiB of
   main memory, 112 MiB of video memory (CDRAM) and 26 MiB physically
   contiguous. The C heap is one block taken at start: 128 MiB unless the
