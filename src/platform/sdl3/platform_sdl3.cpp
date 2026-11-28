@@ -17,6 +17,11 @@
 #include <stdexcept>
 #include <vector>
 
+#ifdef __vita__
+#include <psp2/kernel/sysmem.h>
+#include <psp2/power.h>
+#endif
+
 namespace platform {
 
 namespace {
@@ -204,6 +209,14 @@ void SDLCALL forwardSdlLog(void*, int category, SDL_LogPriority priority, const 
 class Sdl3Window final : public Window {
 public:
     Sdl3Window(const std::string& title, int width, int height, bool fullscreen) {
+#ifdef __vita__
+        // The PS Vita starts its GPU slow (41 MHz measured): CPU 444, bus
+        // 222, GPU 222 and its crossbar 166 MHz, as homebrew games set them.
+        scePowerSetArmClockFrequency(444);
+        scePowerSetBusClockFrequency(222);
+        scePowerSetGpuClockFrequency(222);
+        scePowerSetGpuXbarClockFrequency(166);
+#endif
         SDL_SetLogOutputFunction(forwardSdlLog, nullptr);
         if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_JOYSTICK | SDL_INIT_HAPTIC)) {
             throw std::runtime_error(std::string("SDL_Init failed: ") + SDL_GetError());
@@ -475,9 +488,6 @@ std::string executableFolder() {
 
 #ifdef __PROSPERO__
 extern "C" int sceKernelAvailableFlexibleMemorySize(size_t* size);
-#endif
-#ifdef __vita__
-#include <psp2/kernel/sysmem.h>
 #endif
 
 std::string memoryNote() {

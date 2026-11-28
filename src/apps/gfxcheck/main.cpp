@@ -8,6 +8,9 @@
 //
 //   gfxcheck [--frames n]   (default 600, about ten seconds; Esc quits sooner)
 //
+// The frames run in three phases (all; no render texture; an empty frame),
+// each logging what a frame's steps cost on average.
+//
 // The log goes to the user's folder's gfxcheck.log as well as stderr, and
 // frame 120 to gfxcheck.png there (reading a frame back is checked too).
 
@@ -27,6 +30,8 @@
 #include <vector>
 
 #ifdef __vita__
+#include <psp2/power.h>
+
 // The C heap: one block taken at start. The extended budget has ~356 MiB of
 // main memory; GXM and vkvita take theirs from what the heap leaves.
 extern "C" {
@@ -223,6 +228,12 @@ void run(int frames) {
     auto start = Clock::now();
     auto device = gfx::createDevice(*window);
     core::logInfo("device: " + std::to_string(int(millisecondsSince(start))) + " ms");
+#ifdef __vita__
+    core::logInfo("clocks: cpu " + std::to_string(scePowerGetArmClockFrequency()) + ", bus " +
+                  std::to_string(scePowerGetBusClockFrequency()) + ", gpu " +
+                  std::to_string(scePowerGetGpuClockFrequency()) + ", gpu crossbar " +
+                  std::to_string(scePowerGetGpuXbarClockFrequency()) + " MHz");
+#endif
     logMemory("device made");
 
     Scene scene;
@@ -240,99 +251,134 @@ void run(int frames) {
     core::logInfo("textures and meshes: " + std::to_string(int(millisecondsSince(start))) + " ms");
     logMemory("scene made");
 
+    // Three phases of a third of the frames each, to see what each step
+    // costs: A everything; B without the render texture's pass; C an empty
+    // main frame (clear and present only). Each logs the average time of a
+    // frame's steps, its first frames (pipelines being made) left out.
+    struct Phase {
+        const char* name;
+        bool renderTargets;  // the cube and texture passes
+        bool draws;          // the main frame's draws
+    };
+    const Phase phases[3] = {{"A all", true, true}, {"B no render texture", false, true}, {"C empty frame", false, false}};
+    const int phaseFrames = std::max(1, frames / 3);
+    enum Step { Targets, MainBegin, MainDraws, MainEnd, Total, Steps };
+    const char* const stepNames[Steps] = {"render targets", "main begin (screen image, vsync)", "main draws",
+                                          "main end (submit, present)", "frame"};
+    double sums[Steps] = {}, worst = 0;
+    int counted = 0;
+
     FirstDraws first;
-    double frameSum = 0, frameMax = 0;
-    int frameCount = 0;
     const auto runStart = Clock::now();
     for (int frame = 0; frame < frames; ++frame) {
         platform::InputState input;
         window->pollEvents(input);
         if (input.quitRequested || input.keyEscape) break;
+        const Phase& phase = phases[std::min(2, frame / phaseFrames)];
         const auto frameStart = Clock::now();
         const float t = float(std::chrono::duration<double>(frameStart - runStart).count());
+        double steps[Steps] = {};
 
-        // One face of the render cube a frame, seen from the scene's middle.
-        gfx::FrameParams cubeFrame;
-        cubeFrame.target.cube = scene.renderCube;
-        cubeFrame.target.face = frame % 6;
-        const core::Vec3 dirs[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-        const core::Vec3 ups[6] = {{0, 1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {0, 1, 0}, {0, 1, 0}};
-        cubeFrame.view = core::Mat4::lookAt({0, 0, -200}, core::Vec3{0, 0, -200} + dirs[frame % 6], ups[frame % 6]);
-        cubeFrame.cameraPosition = {0, 0, -200};
-        cubeFrame.fovY = 1.5707963f;
-        cubeFrame.clearColour[0] = 0.1f, cubeFrame.clearColour[1] = 0.3f, cubeFrame.clearColour[2] = 0.5f;
-        if (device->beginFrame(cubeFrame)) {
-            drawCubes(*device, first, scene, t, false);
-            device->endFrame();
-        }
+        if (phase.renderTargets) {
+            // One face of the render cube a frame, seen from the scene's middle.
+            gfx::FrameParams cubeFrame;
+            cubeFrame.target.cube = scene.renderCube;
+            cubeFrame.target.face = frame % 6;
+            const core::Vec3 dirs[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+            const core::Vec3 ups[6] = {{0, 1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {0, 1, 0}, {0, 1, 0}};
+            cubeFrame.view =
+                core::Mat4::lookAt({0, 0, -200}, core::Vec3{0, 0, -200} + dirs[frame % 6], ups[frame % 6]);
+            cubeFrame.cameraPosition = {0, 0, -200};
+            cubeFrame.fovY = 1.5707963f;
+            cubeFrame.clearColour[0] = 0.1f, cubeFrame.clearColour[1] = 0.3f, cubeFrame.clearColour[2] = 0.5f;
+            if (device->beginFrame(cubeFrame)) {
+                drawCubes(*device, first, scene, t, false);
+                device->endFrame();
+            }
 
-        // The render texture: the cubes from above.
-        gfx::FrameParams textureFrame;
-        textureFrame.target.texture = scene.renderTexture;
-        textureFrame.view = core::Mat4::lookAt({0, 500, -1}, {0, 0, 0}, {0, 1, 0});
-        textureFrame.cameraPosition = {0, 500, -1};
-        textureFrame.clearColour[0] = 0.3f, textureFrame.clearColour[1] = 0.1f, textureFrame.clearColour[2] = 0.1f;
-        if (device->beginFrame(textureFrame)) {
-            drawCubes(*device, first, scene, t, false);
-            device->endFrame();
+            // The render texture: the cubes from above.
+            gfx::FrameParams textureFrame;
+            textureFrame.target.texture = scene.renderTexture;
+            textureFrame.view = core::Mat4::lookAt({0, 500, -1}, {0, 0, 0}, {0, 1, 0});
+            textureFrame.cameraPosition = {0, 500, -1};
+            textureFrame.clearColour[0] = 0.3f, textureFrame.clearColour[1] = 0.1f,
+            textureFrame.clearColour[2] = 0.1f;
+            if (device->beginFrame(textureFrame)) {
+                drawCubes(*device, first, scene, t, false);
+                device->endFrame();
+            }
         }
+        steps[Targets] = millisecondsSince(frameStart);
 
         // The main frame.
+        auto stepStart = Clock::now();
         gfx::FrameParams params;
         params.view = core::Mat4::lookAt({0, 0, -450}, {0, 0, 0}, {0, 1, 0});
         params.cameraPosition = {0, 0, -450};
         params.fovY = 0.9f;
         params.environmentMap = scene.renderCube;
         if (!device->beginFrame(params)) continue;
-        drawCubes(*device, first, scene, t, true);
+        steps[MainBegin] = millisecondsSince(stepStart);
+        stepStart = Clock::now();
+        if (phase.draws) {
+            drawCubes(*device, first, scene, t, true);
 
-        gfx::DrawCall screen;  // the render texture on a quad, top right
-        screen.mesh = scene.quad;
-        screen.indexCount = 6;
-        screen.texture = scene.renderTexture;
-        screen.shading = gfx::Shading::Unlit;
-        screen.overlay = true;
-        screen.model = core::Mat4::translation({0.7f, 0.75f, 0}) *
-                       core::Mat4::fromArray(std::vector<float>{0.25f, 0, 0, 0, 0, 0.2f, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}.data());
-        first.draw(*device, screen, "Overlay (render texture)");
+            if (phase.renderTargets) {
+                gfx::DrawCall screen;  // the render texture on a quad, top right
+                screen.mesh = scene.quad;
+                screen.indexCount = 6;
+                screen.texture = scene.renderTexture;
+                screen.shading = gfx::Shading::Unlit;
+                screen.overlay = true;
+                const float corner[16] = {0.25f, 0, 0, 0, 0, 0.2f, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+                screen.model = core::Mat4::translation({0.7f, 0.75f, 0}) * core::Mat4::fromArray(corner);
+                first.draw(*device, screen, "Overlay (render texture)");
+            }
 
-        gfx::DrawCall flare;  // a flare that reads the depth buffer at the cubes' middle
-        flare.mesh = scene.quad;
-        flare.indexCount = 6;
-        flare.shading = gfx::Shading::Unlit;
-        flare.blend = gfx::BlendMode::Additive;
-        flare.depthTest = false;
-        flare.occlusion = true;
-        flare.tint[0] = 1.0f, flare.tint[1] = 0.8f, flare.tint[2] = 0.3f, flare.tint[3] = 0.8f;
-        flare.model = core::Mat4::translation({0, 60, -60}) * core::Mat4::fromArray(std::vector<float>{
-                                                                  30, 0, 0, 0, 0, 30, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}
-                                                                  .data());
-        first.draw(*device, flare, "Flare (depth occlusion)");
+            gfx::DrawCall flare;  // a flare that reads the depth buffer at the cubes' middle
+            flare.mesh = scene.quad;
+            flare.indexCount = 6;
+            flare.shading = gfx::Shading::Unlit;
+            flare.blend = gfx::BlendMode::Additive;
+            flare.depthTest = false;
+            flare.occlusion = true;
+            flare.tint[0] = 1.0f, flare.tint[1] = 0.8f, flare.tint[2] = 0.3f, flare.tint[3] = 0.8f;
+            const float size[16] = {30, 0, 0, 0, 0, 30, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+            flare.model = core::Mat4::translation({0, 60, -60}) * core::Mat4::fromArray(size);
+            first.draw(*device, flare, "Flare (depth occlusion)");
+        }
+        steps[MainDraws] = millisecondsSince(stepStart);
+        stepStart = Clock::now();
         device->endFrame();
+        steps[MainEnd] = millisecondsSince(stepStart);
+        steps[Total] = millisecondsSince(frameStart);
 
+        bool shot = false;
         if (frame == 120) {
+            shot = true;
             const auto shotStart = Clock::now();
-            const gfx::Image shot = device->captureFrame();
+            const gfx::Image image = device->captureFrame();
             const std::string path = window->settingsFolder() + "gfxcheck.png";
-            const bool saved = !shot.rgba.empty() && core::writePng(path, shot.width, shot.height, shot.rgba);
+            const bool saved = !image.rgba.empty() && core::writePng(path, image.width, image.height, image.rgba);
             core::logInfo(std::string(saved ? "frame saved to " + path : "frame NOT saved") + " (" +
-                          std::to_string(shot.width) + "x" + std::to_string(shot.height) + ", " +
+                          std::to_string(image.width) + "x" + std::to_string(image.height) + ", " +
                           std::to_string(int(millisecondsSince(shotStart))) + " ms)");
         }
 
-        const double ms = millisecondsSince(frameStart);
-        if (frame > 0) {  // the first frame builds the pipelines
-            frameSum += ms;
-            frameMax = std::max(frameMax, ms);
-            ++frameCount;
+        // The first frames of a phase make pipelines; the shot's frame waits.
+        if (frame % phaseFrames >= 10 && !shot) {
+            for (int i = 0; i < Steps; ++i) sums[i] += steps[i];
+            worst = std::max(worst, steps[Total]);
+            ++counted;
         }
-        if (frame > 0 && frame % 120 == 0) {
-            core::logInfo("frames " + std::to_string(frame - 119) + "-" + std::to_string(frame) + ": average " +
-                          std::to_string(frameSum / frameCount).substr(0, 5) + " ms, worst " +
-                          std::to_string(frameMax).substr(0, 5) + " ms");
-            frameSum = frameMax = 0;
-            frameCount = 0;
+        if (frame % phaseFrames == phaseFrames - 1 && counted > 0) {
+            std::string line = std::string("phase ") + phase.name + ", " + std::to_string(counted) + " frames:";
+            for (int i = 0; i < Steps; ++i) line += std::string(" ") + stepNames[i] + " " + std::to_string(sums[i] / counted).substr(0, 5) + " ms,";
+            core::logInfo(line + " worst frame " + std::to_string(worst).substr(0, 5) + " ms");
             logMemory("now");
+            for (double& sum : sums) sum = 0;
+            worst = 0;
+            counted = 0;
         }
     }
     core::logInfo("done");

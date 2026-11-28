@@ -37,6 +37,10 @@ VertexOutput VSMain(uint id : SV_VertexID)
 float4 PSMain(VertexOutput input) : SV_Target
 {
     float4 c = frame.Sample(frameSampler, input.uv);
+    // The neutral brightness (g = 1) shows the frame as drawn, as the blit
+    // does where there is one; no pow() for every pixel (the PS Vita always
+    // presents through here).
+    if (ramp.x == 1.0) return float4(c.rgb, 1.0);
     float3 level = round(saturate(c.rgb) * 255.0);
     float3 out_ = min(pow(256.0 * level, ramp.x), 65535.0) / 65535.0;
     return float4(out_, 1.0);
