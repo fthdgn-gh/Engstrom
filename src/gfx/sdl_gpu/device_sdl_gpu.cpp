@@ -4,6 +4,7 @@
 // Frames are drawn into an off-screen RGBA8 colour target and then blitted
 // to the window, so captureFrame() can read them back on every backend.
 
+#include "gfx/block_decode.h"
 #include "gfx/device.h"
 #include "gfx/sdl_gpu/gpu_buffers.h"
 #include "core/log.h"
@@ -49,6 +50,19 @@ constexpr bool kDepthSampling = false;
 #else
 constexpr bool kDepthSampling = true;
 #endif
+
+// Compressed textures of any size: the Vita's GXM stores them swizzled, which
+// only works at power-of-two sizes (others come out scrambled), so there
+// the rest are decoded to RGBA8 first (gfx/block_decode.h).
+#ifdef __vita__
+constexpr bool kCompressedAnySize = false;
+#else
+constexpr bool kCompressedAnySize = true;
+#endif
+
+constexpr bool powerOfTwo(uint32_t n) {
+    return n != 0 && (n & (n - 1)) == 0;
+}
 
 // model.hlsl's fragment shader, one variant per gfx::Shading kind
 // (ENGSTROM_SHADING, tools/compile_shaders.py): each carries only its own
@@ -168,6 +182,18 @@ public:
     }
 
     TextureId createTexture(TextureFormat format, const std::vector<TextureLevel>& levels) override {
+        if (!kCompressedAnySize && format != TextureFormat::RGBA8 && !levels.empty() &&
+            !(powerOfTwo(levels[0].width) && powerOfTwo(levels[0].height))) {
+            // Decoded here (its first level only: the GPU keeps no more of a
+            // size that is not a power of two).
+            const TextureLevel& level = levels[0];
+            std::vector<uint8_t> rgba = decodeBlocks(format, level.width, level.height,
+                                                     static_cast<const uint8_t*>(level.data), level.size);
+            core::logInfo("gfx: a " + std::to_string(level.width) + "x" + std::to_string(level.height) +
+                          " compressed texture decoded (not a power of two)");
+            if (rgba.empty()) return 0;
+            return upload(TextureFormat::RGBA8, {{{level.width, level.height, rgba.data(), rgba.size()}}});
+        }
         return upload(format, {levels});
     }
 

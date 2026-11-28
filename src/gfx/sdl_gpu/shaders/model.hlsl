@@ -242,6 +242,14 @@ bool insideClipEllipse(float2 pixel)
 #define SHADING options.z
 #endif
 
+// A colour clamped to 0..1: saturate() on a vector, which the PS Vita's
+// shader compiler fails on (as a clamp between constant vectors). The light
+// loops below are unrolled for it too ([unroll]: no loops, constant indices).
+float3 clamp01(float3 v)
+{
+    return min(max(v, 0.0), 1.0);
+}
+
 // Lit surfaces. With an atmosphere, the game's Standard Opaque formula
 // (docs/formats/material-programs.md): 2 * texture * (sum of three
 // directional lights * shadow map + ambient). Without one, a two-sided
@@ -252,7 +260,7 @@ float3 light(float3 albedo, float3 normal, float3 shadow)
     if (options.w == 1.0)
     {
         float3 diffuse = 0.0;
-        for (int i = 0; i < 3; ++i)
+        [unroll] for (int i = 0; i < 3; ++i)
             diffuse += max(dot(n, -atmosphereDir[i].xyz), 0.0) * atmosphereLight[i].rgb;
         return 2.0 * albedo * (diffuse * shadow + ambient.rgb);
     }
@@ -345,7 +353,7 @@ float4 shade(VertexOutput input)
         }
         float coarse = detailTexture.Sample(detailSampler, input.world.xz * 0.000321428583).g * 0.2;
         float3 vertexLight = ambient.rgb;
-        for (int i = 0; i < 3; ++i)
+        [unroll] for (int i = 0; i < 3; ++i)
             vertexLight += max(dot(n, -atmosphereDir[i].xyz), 0.0) * atmosphereLight[i].rgb;
         float3 diffuse = vertexLight * shadow + ambient.rgb;
         float3 halfVector = normalize(normalize(input.world - cameraPosition.xyz) + atmosphereDir[0].xyz);
@@ -365,9 +373,9 @@ float4 shade(VertexOutput input)
         if (options.x > 0.0 && texel.a < options.x) discard;
         float3 n = normalize(input.normal);
         float3 lights = 0.0;
-        for (int i = 0; i < 3; ++i)
+        [unroll] for (int i = 0; i < 3; ++i)
             lights += max(dot(n, -atmosphereDir[i].xyz), 0.0) * atmosphereLight[i].rgb;
-        float3 vertexColour = saturate(lights * treeDiffuse.rgb + ambient.rgb * treeAmbient.rgb);
+        float3 vertexColour = clamp01(lights * treeDiffuse.rgb + ambient.rgb * treeAmbient.rgb);
         return float4(2.0 * texel.rgb * vertexColour, texel.a);
     }
     else if (SHADING == 8.0)
@@ -407,14 +415,14 @@ float4 shade(VertexOutput input)
         float3 n = normalize(input.normal);
         float3 shadow = secondTexture.Sample(secondSampler, input.uv2).rgb;
         float3 vertexLight = ambient.rgb;
-        for (int i = 0; i < 3; ++i)
+        [unroll] for (int i = 0; i < 3; ++i)
             vertexLight += max(dot(n, -atmosphereDir[i].xyz), 0.0) * atmosphereLight[i].rgb;
         float3 camber = detailTexture.Sample(detailSampler, input.world.xz * 0.0065).rgb - 0.5;
         float rough = 1.0 - texel.a;
         float4 c = input.clip;
         float2 p = float2(0.5 * (c.x + c.w), 0.5 * (c.w - c.y)) + camber.xy * (29.5 * rough);
         float3 mirrored = reflectionTexture.Sample(reflectionSampler, p / c.w).rgb;
-        float3 shine = saturate(mirrored * roadNight.x * camber.z * (0.5 * rough + 0.1) * 8.0);
+        float3 shine = clamp01(mirrored * roadNight.x * camber.z * (0.5 * rough + 0.1) * 8.0);
         float3 road = 2.0 * texel.rgb * tint.rgb * shadow * (vertexLight + ambient.rgb) + shine;
         return float4(road, saturate(texel.a * road.b * 4.0));
     }
@@ -444,7 +452,7 @@ float4 shade(VertexOutput input)
     {
         // Crowds: 2 x texture x the ambient x the Ambient-Multiplier (tint.r), saturated.
         if (options.x > 0.0 && texel.a < options.x) discard;
-        return float4(2.0 * texel.rgb * saturate(ambient.rgb * tint.r), texel.a);
+        return float4(2.0 * texel.rgb * clamp01(ambient.rgb * tint.r), texel.a);
     }
     else if (SHADING == 3.0 || SHADING == 4.0)
     {

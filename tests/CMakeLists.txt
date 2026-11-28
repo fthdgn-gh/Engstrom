@@ -96,3 +96,8 @@ add_executable(arcade_test arcade_test.cpp)
 target_link_libraries(arcade_test PRIVATE engstrom_game)
 target_compile_options(arcade_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME arcade COMMAND arcade_test)
+
+add_executable(block_decode_test block_decode_test.cpp)
+target_link_libraries(block_decode_test PRIVATE engstrom_gfx)
+target_compile_options(block_decode_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME block_decode COMMAND block_decode_test)

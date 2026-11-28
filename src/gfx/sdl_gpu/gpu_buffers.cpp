@@ -10,9 +10,19 @@ namespace {
 
 constexpr int kSmallestClass = 8;           // 256 bytes
 constexpr size_t kLargestPooled = 1 << 20;  // bigger buffers (the track's) are made and released as they come
-constexpr size_t kStagingSize = 8 << 20;    // a frame's uploads; more go through their own staging
+// A frame's uploads go through one staging buffer, more through their own;
+// a load waits for the GPU once this much staging is in flight. SDL keeps
+// every copy a staging buffer is cycled to, so on the PS Vita, where staging
+// is the main memory everything else needs, both are small (a load of 8 MiB
+// steps kept 13 copies, 104 MiB, and ran out).
+#ifdef __vita__
+constexpr size_t kStagingSize = 1 << 20;
+constexpr size_t kMaxInFlight = 8 << 20;
+#else
+constexpr size_t kStagingSize = 8 << 20;
+constexpr size_t kMaxInFlight = 64 << 20;
+#endif
 constexpr size_t kStagingAlign = 16;
-constexpr size_t kMaxInFlight = 64 << 20;  // staging bytes a load may have in flight
 
 int sizeClass(size_t size) {
     int c = kSmallestClass;
