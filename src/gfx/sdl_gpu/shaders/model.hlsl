@@ -242,12 +242,14 @@ bool insideClipEllipse(float2 pixel)
 #define SHADING options.z
 #endif
 
-// A colour clamped to 0..1: saturate() on a vector, which the PS Vita's
-// shader compiler fails on (as a clamp between constant vectors). The light
-// loops below are unrolled for it too ([unroll]: no loops, constant indices).
+// A colour clamped to 0..1, a component at a time: the PS Vita's shader
+// compiler crashes on a vector clamp, min or max against a constant vector
+// (which saturate() on a vector becomes), not on scalar ones. The light
+// loops below are unrolled ([unroll]: no loops, constant indices) and
+// selects written as arithmetic for it too.
 float3 clamp01(float3 v)
 {
-    return min(max(v, 0.0), 1.0);
+    return float3(saturate(v.x), saturate(v.y), saturate(v.z));
 }
 
 // Lit surfaces. With an atmosphere, the game's Standard Opaque formula
@@ -357,7 +359,7 @@ float4 shade(VertexOutput input)
             vertexLight += max(dot(n, -atmosphereDir[i].xyz), 0.0) * atmosphereLight[i].rgb;
         float3 diffuse = vertexLight * shadow + ambient.rgb;
         float3 halfVector = normalize(normalize(input.world - cameraPosition.xyz) + atmosphereDir[0].xyz);
-        float exponent = texel.a <= 0.75 ? 12.0 : 4.5;
+        float exponent = lerp(4.5, 12.0, step(texel.a, 0.75));  // 12 up to 0.75, else 4.5 (no ?:, clamp01)
         float highlight = saturate(pow(max(dot(-n, halfVector), 0.0), exponent));
         float3 specular = shadow * float3(0.8, 0.8, 0.7) * highlight * texel.a * 3.0;
         float3 road = diffuse * (texel.rgb * tint.rgb + fine + coarse) + specular;
