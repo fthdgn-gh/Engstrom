@@ -119,9 +119,17 @@ int main() {
         check(maps.size() == 1 && maps[0].name == "DRIVER1" && unknown.empty() && !clash && keys.size() > 20,
               "config/controls-modern.toml: DRIVER1, every control known, no key twice");
         const toml::table controls = core::parseConfig(readConfig("controls.toml"), "controls.toml");
-        check(controls["presets"].as_array() && controls["presets"].as_array()->size() == 3 &&
+        check(controls["presets"].as_array() && controls["presets"].as_array()->size() == 5 &&
                   controls["rows"].as_array() && controls["rows"].as_array()->size() == 13,
-              "config/controls.toml: three presets, thirteen rows");
+              "config/controls.toml: five presets (two of them the Vita's), thirteen rows");
+        // The Vita's presets: pad only, every control known.
+        for (const char* file : {"controls-vita.toml", "controls-vita-face.toml"}) {
+            std::vector<std::string> vitaUnknown;
+            const auto vitaMaps = input::parseControlsToml(readConfig(file), file, &vitaUnknown);
+            check(vitaMaps.size() == 1 && vitaMaps[0].name == "DRIVER1" && vitaUnknown.empty() &&
+                      vitaMaps[0].bindings.size() >= 16,
+                  (std::string("config/") + file + ": DRIVER1, every control known").c_str());
+        }
     }
 
     {

@@ -15,3 +15,7 @@ depth-of-field = false
 [display]
 fullscreen = true
 widescreen = true
+
+# The Vita's own layout (config/controls-vita.toml): no L2 / R2 or stick clicks.
+[controls]
+preset = "vita"

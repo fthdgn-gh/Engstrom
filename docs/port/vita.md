@@ -100,6 +100,18 @@ shader the compiler cannot take from one it could not take there and then.
 
 Neither changes how the game plays.
 
+## Controls
+
+The Vita has no L2 / R2 and no stick clicks. Its own presets, offered on
+the Vita only (`targets` in `config/controls.toml`): **PS VITA**, the
+default (`config/defaults/vita.toml`), throttle and brake on R and L as most
+Vita racers have them (Need for Speed Most Wanted, ModNation Racers, the
+homebrew ports), and **PS VITA BUTTONS**, on Cross and Square (Ridge
+Racer, F1 2011). The actions a Vita racer does not have go on the right
+stick: down look back, up horn, right / left gear up / down. The pad shows
+the PlayStation symbols: SDL gives the Vita's controls no type, and on the
+Vita an untyped pad counts as a PlayStation one.
+
 ## Our patches to vkvita
 
 `tools/vita/build_deps.sh` applies `tools/vita/patches/vkvita-*.patch` to

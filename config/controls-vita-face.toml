@@ -1,0 +1,60 @@
+# The PS VITA BUTTONS controls preset (offered on the Vita only): the
+# other layout Vita racers use, throttle and brake on Cross and Square
+# (Ridge Racer, F1 2011). The rest as the PS VITA preset
+# (controls-vita.toml), the shoulders taking the nitro and the handbrake.
+# Pad names are the letters layout: A Cross, B Circle, X Square, Y Triangle,
+# WHITE L, BLACK R.
+#
+# Cross throttle, Square brake, Circle reverse, R nitro, L handbrake,
+# Triangle change view. Right stick: down look back, up horn, right / left
+# gear up / down. D-pad the crew orders, SELECT reset, START pause.
+
+[DRIVER1]
+STEERING = [
+    { control = "GAMEPAD_LEFT_THUMB_X", analogue = true },
+]
+THROTTLE = [
+    { control = "GAMEPAD_A", analogue = true },
+]
+BRAKE = [
+    { control = "GAMEPAD_X", analogue = true },
+]
+REVERSE = [
+    { control = "GAMEPAD_B", analogue = true },
+]
+NITRO = [
+    { control = "GAMEPAD_BLACK" },
+]
+HANDBRAKE = [
+    { control = "GAMEPAD_WHITE", analogue = true },
+]
+CHANGE_CAMERA = [
+    { control = "GAMEPAD_Y", one_shot = true },
+]
+REAR_VIEW = [
+    { control = "GAMEPAD_RIGHT_THUMB_Y", sign = "negative" },
+]
+DRIVER_HORN = [
+    { control = "GAMEPAD_RIGHT_THUMB_Y", sign = "positive" },
+]
+GEAR_UP = [
+    { control = "GAMEPAD_RIGHT_THUMB_X", sign = "positive", one_shot = true },
+]
+GEAR_DOWN = [
+    { control = "GAMEPAD_RIGHT_THUMB_X", sign = "negative", one_shot = true },
+]
+RESET = [
+    { control = "GAMEPAD_BACK", one_shot = true },
+]
+DRIVER_TACTICS_UP = [
+    { control = "GAMEPAD_DPAD_UP", one_shot = true },
+]
+DRIVER_TACTICS_DOWN = [
+    { control = "GAMEPAD_DPAD_DOWN", one_shot = true },
+]
+DRIVER_TACTICS_RIGHT = [
+    { control = "GAMEPAD_DPAD_RIGHT", one_shot = true },
+]
+DRIVER_TACTICS_LEFT = [
+    { control = "GAMEPAD_DPAD_LEFT", one_shot = true },
+]

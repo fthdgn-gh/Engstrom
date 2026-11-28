@@ -25,6 +25,8 @@
 "controls.preset.classic" = "CLASSIC"
 "controls.preset.modern"  = "MODERN"
 "controls.preset.custom"  = "CUSTOM"
+"controls.preset.vita"    = "PS VITA"
+"controls.preset.vita-face" = "PS VITA BUTTONS"
 
 [french]
 "not_yet"             = "Pas encore dans Engstrom"
@@ -45,6 +47,8 @@
 "controls.preset.classic" = "CLASSIQUE"
 "controls.preset.modern"  = "MODERNE"
 "controls.preset.custom"  = "PERSONNALISÉ"
+"controls.preset.vita"    = "PS VITA"
+"controls.preset.vita-face" = "PS VITA BOUTONS"
 
 [german]
 "not_yet"             = "Noch nicht in Engstrom"
@@ -65,6 +69,8 @@
 "controls.preset.classic" = "KLASSISCH"
 "controls.preset.modern"  = "MODERN"
 "controls.preset.custom"  = "EIGENE"
+"controls.preset.vita"    = "PS VITA"
+"controls.preset.vita-face" = "PS VITA TASTEN"
 
 [italian]
 "not_yet"             = "Non ancora in Engstrom"
@@ -85,6 +91,8 @@
 "controls.preset.classic" = "CLASSICO"
 "controls.preset.modern"  = "MODERNO"
 "controls.preset.custom"  = "PERSONALIZZATO"
+"controls.preset.vita"    = "PS VITA"
+"controls.preset.vita-face" = "PS VITA TASTI"
 
 [spanish]
 "not_yet"             = "Aún no está en Engstrom"
@@ -105,6 +113,8 @@
 "controls.preset.classic" = "CLÁSICO"
 "controls.preset.modern"  = "MODERNO"
 "controls.preset.custom"  = "PERSONALIZADO"
+"controls.preset.vita"    = "PS VITA"
+"controls.preset.vita-face" = "PS VITA BOTONES"
 
 [czech]
 "not_yet"             = "V Engstromu zatím není"
@@ -125,6 +135,8 @@
 "controls.preset.classic" = "KLASICKÉ"
 "controls.preset.modern"  = "MODERNÍ"
 "controls.preset.custom"  = "VLASTNÍ"
+"controls.preset.vita"    = "PS VITA"
+"controls.preset.vita-face" = "PS VITA TLAČÍTKA"
 
 [polish]
 "not_yet"             = "Jeszcze nie w Engstromie"
@@ -145,6 +157,8 @@
 "controls.preset.classic" = "KLASYCZNE"
 "controls.preset.modern"  = "NOWOCZESNE"
 "controls.preset.custom"  = "WŁASNE"
+"controls.preset.vita"    = "PS VITA"
+"controls.preset.vita-face" = "PS VITA PRZYCISKI"
 
 [russian]
 "not_yet"             = "Пока нет в Engstrom"
@@ -165,3 +179,5 @@
 "controls.preset.classic" = "КЛАССИКА"
 "controls.preset.modern"  = "СОВРЕМЕННАЯ"
 "controls.preset.custom"  = "СВОЯ"
+"controls.preset.vita"    = "PS VITA"
+"controls.preset.vita-face" = "PS VITA КНОПКИ"
