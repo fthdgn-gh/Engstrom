@@ -32,6 +32,14 @@
 
 namespace fs = std::filesystem;
 
+// newlib's heap is one block of this size taken at start (default 128 MiB):
+// all malloc can ever have. The extended budget is ~356 MiB of main memory.
+#ifdef PROBE_EXTENDED_MEMORY
+extern "C" {
+int _newlib_heap_size_user = 320 * 1024 * 1024;
+}
+#endif
+
 namespace {
 
 const char* const kFolder = "ux0:data/engstrom-probe";
@@ -41,6 +49,8 @@ const char* const kLogName = "probe-ext.log";
 const char* const kLogName = "probe.log";
 #endif
 FILE* logFile = nullptr;
+
+const auto startTime = std::chrono::steady_clock::now();
 
 void log(const std::string& line) {
     if (logFile) {
@@ -67,6 +77,21 @@ double secondsSince(std::chrono::steady_clock::time_point start) {
     return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 }
 
+void section(const char* name) { log(std::format("== {} (at {:.2f} s)", name, secondsSince(startTime))); }
+
+// remove_all for the Vita, where deleting while a folder is open for listing
+// breaks the listing: each folder's names are read first, then removed.
+uintmax_t removeTree(const fs::path& path) {
+    uintmax_t count = 0;
+    if (fs::is_directory(fs::symlink_status(path))) {
+        std::vector<fs::path> children;
+        for (const fs::directory_entry& e : fs::directory_iterator(path)) children.push_back(e.path());
+        for (const fs::path& child : children) count += removeTree(child);
+    }
+    if (fs::remove(path)) ++count;
+    return count;
+}
+
 // Busy work a thread can do on its own core.
 uint32_t spin(uint32_t rounds) {
     uint32_t x = 12345;
@@ -77,7 +102,7 @@ uint32_t spin(uint32_t rounds) {
 thread_local int threadLocalValue = 0;
 
 void toolchain() {
-    log("== toolchain");
+    section("toolchain");
     log(std::format("__cplusplus {}, GCC {}", long(__cplusplus), __VERSION__));
 #ifdef __GLIBCXX__
     log(std::format("libstdc++ {}", long(__GLIBCXX__)));
@@ -87,8 +112,9 @@ void toolchain() {
 }
 
 void filesystem() {
-    log("== std::filesystem");
+    section("std::filesystem");
     const fs::path dir = fs::path(kFolder) / "fs-test";
+    check("clear earlier runs", [&] { return std::format("{} removed", removeTree(dir)); });
     check("create_directories", [&] {
         fs::create_directories(dir / "a" / "b");
         return std::string(fs::is_directory(dir / "a" / "b") ? "made" : "not a directory after");
@@ -126,6 +152,10 @@ void filesystem() {
         return std::format("{} ticks", static_cast<long long>(t.time_since_epoch().count()));
     });
     check("remove_all", [&] { return std::format("{} removed", fs::remove_all(dir)); });
+    check("removeTree (names first, then remove)", [&] {
+        uintmax_t n = removeTree(dir);
+        return std::format("{} removed, {}", n, fs::exists(dir) ? "STILL THERE" : "gone");
+    });
     check("current_path", [] { return fs::current_path().string(); });
     check("space(ux0:)", [] {
         fs::space_info s = fs::space("ux0:");
@@ -147,7 +177,7 @@ void filesystem() {
 }
 
 void threads() {
-    log("== threads");
+    section("threads");
     check("hardware_concurrency", [] { return std::format("{}", std::thread::hardware_concurrency()); });
     check("std::thread x1 vs x3 vs x4", [] {
         const uint32_t rounds = 20'000'000;
@@ -193,7 +223,7 @@ void threads() {
 }
 
 void library() {
-    log("== library");
+    section("library");
     check("std::format float", [] { return std::format("{:.3f} {:>6} {:#x}", 3.14159, "pad", 255); });
     check("to_chars / from_chars float", [] {
         char buffer[32];
@@ -239,7 +269,7 @@ std::string blocks(SceKernelMemBlockType type, size_t chunk) {
 }
 
 void memory() {
-    log("== memory");
+    section("memory");
     check("sceKernelGetFreeMemorySize", [] {
         SceKernelFreeMemorySizeInfo info{};
         info.size = sizeof info;
@@ -260,7 +290,10 @@ void memory() {
         size_t low = 0, high = size_t(1) << 30;  // 1 GiB
         while (high - low > (1 << 20)) {
             size_t mid = low + (high - low) / 2;
-            if (void* p = std::malloc(mid)) {
+            if (char* p = static_cast<char*>(std::malloc(mid))) {
+                p[0] = 1;  // used: the compiler cannot drop the malloc
+                p[mid - 1] = 1;
+                asm volatile("" : : "r"(p) : "memory");
                 std::free(p);
                 low = mid;
             } else {
@@ -276,7 +309,7 @@ void memory() {
 }
 
 void cpu() {
-    log("== cpu");
+    section("cpu");
     check("clocks before", [] {
         return std::format("arm {} MHz, bus {}, gpu {}, xbar {}", scePowerGetArmClockFrequency(),
                            scePowerGetBusClockFrequency(), scePowerGetGpuClockFrequency(),
@@ -296,7 +329,7 @@ void cpu() {
 }
 
 void sdl() {
-    log("== SDL3");
+    section("SDL3");
     check("SDL_Init video+audio+gamepad", [] {
         bool ok = SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD);
         return std::format("{} {}; SDL {}, video {}, audio {}", ok ? "yes" : "no", ok ? "" : SDL_GetError(),
@@ -345,7 +378,7 @@ int main(int, char**) {
     memory();
     cpu();
     sdl();
-    log("== done");
+    section("done");
     if (logFile) std::fclose(logFile);
 
     const std::string done = std::string("Done. The log is ") + kFolder + "/" + kLogName;
