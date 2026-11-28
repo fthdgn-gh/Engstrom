@@ -243,6 +243,12 @@ void UiScreen::setTextColour(const std::string& id, const float rgba[4]) {
     std::copy(rgba, rgba + 4, s.textColour);
 }
 
+void UiScreen::setHighTextColour(const std::string& id, const float rgba[4]) {
+    State& s = state(id);
+    s.hasHighTextColour = true;
+    std::copy(rgba, rgba + 4, s.highTextColour);
+}
+
 void UiScreen::setNeedleColour(const std::string& id, const float rgba[4]) {
     State& s = state(id);
     s.hasNeedleColour = true;
@@ -481,7 +487,16 @@ void UiScreen::text(gfx::Device& device, const assets::UiElement& e, const State
     float colour[4];
     colourOf(fp, 1, colour);
     if (state.hasTextColour) std::copy(state.textColour, state.textColour + 4, colour);
+    if (highlighted && state.hasHighTextColour) std::copy(state.highTextColour, state.highTextColour + 4, colour);
     colour[3] *= alpha;
+    // A highlighted Button with a HighFont pulses: alpha |p| + 0.25 (0.25
+    // to 1), p running 1 to -1 at 3 a second, every 2/3 s; a Text does not
+    // (docs/formats/ui-windows.md, "The highlight's ghosts").
+    if (highlighted && high && !high->values.empty() && core::toLower(e.type) == "button") {
+        state.pulse -= 3.0f * frameTime_;
+        if (state.pulse < -1.0f) state.pulse = 1.0f;
+        colour[3] = std::min(colour[3], std::clamp(std::fabs(state.pulse) + 0.25f, 0.25f, 1.0f));
+    }
     const float scale = native ? nativeTextScale(width_, height_) : sp.scale / float(f->screenWidth);
     const std::vector<uint32_t> cps = codePoints(s);
     // A fixed-width font: every character but a space and '_' takes the

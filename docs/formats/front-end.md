@@ -260,8 +260,28 @@ name in lower case, letters and digits only): "Illegal name." (1738). A
 driver of the same name: "Driver already exists. Overwrite previous
 Driver?"; NO goes back to the name. The new profile is the one in use
 afterwards, with every option at its default and the arcade fresh.
-**Open:** what the game counts as the same name (case), how SHIFT and
-CAPS set a typed letter's case, how the phone's picture follows its name.
+
+**Case**: the keys open in lower case. The on-screen SHIFT is for the next
+key only (any key press ends it, typed or not); CAPS (SELECT2: PgDn, or
+the pad's) is a lock, which with a SHIFT pending only cancels the SHIFT.
+The PC's Shift flips the case while held, and pressing it cancels the
+on-screen SHIFT; Caps Lock does nothing. A key types its caption in the
+case shown (CAPS against SHIFT); a PC letter comes in that case too. The
+letter captions switch case, but the keys' font (GOODTIME14_OUTLINE) draws
+a lower-case letter as its capital, so the case shows only in the name.
+No capital is added by itself.
+
+**Look**: every key's letter blue (0, 180, 255), the focused key's yellow
+(236, 236, 1) pulsing (ui-windows.md, "The highlight's ghosts") over its
+box turned grey (64, 64, 64; the others black), both at alpha 175/255 for
+the box. A key the name may not hold (SPACE for a driver; `-`, `@`, `.`
+for both) and DONE while the name is empty are dark red (128, 0, 0, alpha
+200). BLANK1..5 are drawn keys that type nothing. SYMBOLS (a page of
+``" # $ % & ' ( ) * + / : ; < = > ? [ ] ^ _ ` { | } ~`` on the letter keys)
+is the online windows' only: its prompt is hidden here.
+
+**Open:** what the game counts as the same name (case), how the phone's
+picture follows its name, which key has the focus as the keyboard opens.
 
 **DELETE** (on a profile): "Are you sure you want to delete driver
 <name>?" (jettext), "Deleting...", then "Delete successful!" (english.txt
@@ -274,8 +294,7 @@ settings.toml, else the first), loads its arcade progress and remembers
 the choice. CREATE NEW DRIVER and DELETE are as above
 (`engstrom::ProfileScreens`), written to the port's own folders only
 ([saves.md](saves.md#the-port)): the keyboard takes the PC's keys too
-(letters, SHIFT for capitals, digits, space, backspace); its SHIFT key
-makes the next letter lower case (the port's choice). The overwrite
+(letters, digits, space, backspace), as above. The overwrite
 question comes for a name already listed, in any case; YES makes the
 port's profile of that name, which a game's profile of the name then
 stays behind. The port's options are its own (`settings.toml`), not the

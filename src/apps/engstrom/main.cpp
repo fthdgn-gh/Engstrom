@@ -125,6 +125,7 @@ void typeKeys(const platform::Devices& d, std::array<bool, size_t(platform::Key:
     };
     const auto down = [&](Key k) { return size_t(k) < d.keys.size() && d.keys[size_t(k)]; };
     const bool shift = down(Key::LeftShift) || down(Key::RightShift);
+    frontEnd.setShiftHeld(shift);
     for (int i = 0; i < 26; ++i) {
         if (pressed(Key(int(Key::A) + i))) frontEnd.type(char((shift ? 'A' : 'a') + i));
     }
@@ -499,7 +500,7 @@ int run(int argc, char** argv) {
     return 0;
 }
 
-}  // namespace
+} // namespace
 
 int main(int argc, char** argv) {
     try {

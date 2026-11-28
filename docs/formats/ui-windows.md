@@ -182,6 +182,12 @@ the dark title movie the right copy's last letters show past the text,
 drifting out and fading. Lengths are pixels at the game's render size; the
 port scales them by its height / 1080.
 
+A highlighted **Button** with a `HighFont` pulses instead: its text's
+alpha is |p| + 0.25 (0.25 to 1, never above its own), p running from 1
+down to −1 at 3 a second and starting at 1 again, so a 2/3 s breath: full
+for 1/12 s, fading to a quarter by 1/3 s, back to full by 7/12 s. The
+name keyboard's focused key is the most visible case.
+
 ## Drawing a window (the port)
 
 `scene::UiScreen` draws a window over the frame: boxes (colour, texture

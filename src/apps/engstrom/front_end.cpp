@@ -496,6 +496,13 @@ void FrontEnd::saveNewProfile() {
     }
 }
 
+void FrontEnd::setShiftHeld(bool held) {
+    if (messageBox_ || navigator_.top().empty()) return;
+    const frontend::Flow::Entry* e = flow_.window(navigator_.top());
+    if (!e || core::toLower(e->get("kind")) != "keyboard") return;
+    profileScreens_.setShiftHeld(window(navigator_.top()), held, sounds_);
+}
+
 void FrontEnd::type(char c) {
     // Only the name keyboard takes typed keys, and not under a message.
     if (messageBox_ || navigator_.top().empty()) return;

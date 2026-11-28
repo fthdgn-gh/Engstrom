@@ -107,6 +107,8 @@ public:
     // The prompts' device (docs/port/frontend.md, "Prompts"): with a pad,
     // the windows' captions that have a pad line take it (PRESS START).
     void setPromptPad(bool pad);
+    // The PC's Shift held, each frame (the name keyboard's case).
+    void setShiftHeld(bool held);
     // The pad in use was disconnected (in the menus): "Please reconnect the
     // controller to controller port 1" (english.txt 1516), OK by any device.
     void controllerLost() { showMessage("controller_lost"); }

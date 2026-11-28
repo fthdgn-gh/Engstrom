@@ -99,6 +99,9 @@ public:
     // a dial's needle.
     void setColour(const std::string& id, const float rgba[4]);
     void setTextColour(const std::string& id, const float rgba[4]);
+    // A button's text colour while highlighted (else setTextColour's or its
+    // HighFont's).
+    void setHighTextColour(const std::string& id, const float rgba[4]);
     void setNeedleColour(const std::string& id, const float rgba[4]);
     void setAlpha(const std::string& id, float alpha);  // multiplies everything it draws (1: as set)
     // Where it is (x, y, width, height as fractions of the screen) instead
@@ -199,7 +202,9 @@ private:
         std::string texture;
         std::vector<std::string> itemTextures;  // setMenuItemTextures
         bool hasColour = false, hasTextColour = false, hasNeedleColour = false, hasRect = false;
-        float colour[4] = {}, textColour[4] = {}, needleColour[4] = {};
+        bool hasHighTextColour = false;
+        float colour[4] = {}, textColour[4] = {}, needleColour[4] = {}, highTextColour[4] = {};
+        mutable float pulse = 1.0f;  // a highlighted Button's text pulse: 1 down to -1 at 3 a second
         float alpha = 1.0f;
         float rect[4] = {};
         bool hasUVs = false;

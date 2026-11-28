@@ -41,7 +41,13 @@ std::vector<std::string> words(const std::vector<uint8_t>& data) {
     return out;
 }
 
-} // namespace
+// A letter in upper or lower case.
+char caseOf(char c, bool upper) {
+    const auto u = static_cast<unsigned char>(c);
+    return char(upper ? std::toupper(u) : std::tolower(u));
+}
+
+}  // namespace
 
 ProfileScreens::ProfileScreens(const std::vector<std::string>& strings, std::string gameDir)
     : strings_(strings), gameDir_(std::move(gameDir)) {}
@@ -65,17 +71,17 @@ void ProfileScreens::ask(Entry entry, bool keepName) {
         text_ = line(kCrewText);
     }
     defaultShown_ = true;
-    lowerNext_ = false;
+    caps_ = shiftPending_ = false;  // the keys open in lower case
 }
 
 // --- The keyboard ------------------------------------------------------------------
 
 void ProfileScreens::openKeyboard(play::FrontEndWindow& w) {
     focus_ = std::make_unique<frontend::ButtonFocus>(w.screen().window());
-    // The keys that type nothing.
-    for (const std::string& id : focus_->buttons()) {
-        if (core::toUpper(id).rfind("BLANK", 0) == 0) focus_->setHidden(id, true);
-    }
+    // (BLANK1..5 are keys too, drawn, typing nothing.) SYMBOLS is the online
+    // windows' only: its prompt hidden here, as the game does.
+    w.screen().setVisible("SELECTC", false);
+    w.screen().setVisible("SYMBOLS_TEXT", false);
     // The small text is for longer entries than these (over 26 letters).
     w.screen().setVisible("STRING_SMALL", false);
     show(w);
@@ -85,7 +91,37 @@ void ProfileScreens::show(play::FrontEndWindow& w) const {
     w.screen().setText("INSTRUCTION", line(entry_ == Entry::Driver ? kDriverTitle : kCrewTitle));
     w.screen().setText("STRING", text_);
     if (!focus_) return;
-    for (const std::string& id : focus_->buttons()) w.screen().setHighlighted(id, focus_->focused(id));
+    // As the game colours them (docs/formats/front-end.md, "The name
+    // keyboard"): every key's letter blue, the focused one's yellow and its
+    // box grey; a key this name may not hold, and DONE while the name is
+    // empty, dark red. The letter keys show the case they type.
+    static constexpr float kBlue[4] = {0.0f, 180.0f / 255.0f, 1.0f, 1.0f};
+    static constexpr float kYellow[4] = {236.0f / 255.0f, 236.0f / 255.0f, 1.0f / 255.0f, 1.0f};
+    static constexpr float kRed[4] = {128.0f / 255.0f, 0.0f, 0.0f, 200.0f / 255.0f};
+    static constexpr float kBox[4] = {0.0f, 0.0f, 0.0f, 175.0f / 255.0f};
+    static constexpr float kFocusedBox[4] = {64.0f / 255.0f, 64.0f / 255.0f, 64.0f / 255.0f, 175.0f / 255.0f};
+    const bool upper = upperShown();
+    for (const std::string& id : focus_->buttons()) {
+        const std::string key = core::toUpper(id);
+        bool refused = false;
+        if (key.size() == 2 && key[0] == 'B') {
+            char c = key[1];
+            if (std::isalpha(static_cast<unsigned char>(c))) {
+                c = caseOf(c, upper);
+                w.screen().setText(id, std::string(1, c));
+            }
+            refused = !allowed(c);
+        } else if (key == "SPACE") {
+            refused = !allowed(' ');
+        } else if (key == "DONE") {
+            refused = text_.size() < kLeastLetters;
+        }
+        const bool focused = focus_->focused(id);
+        w.screen().setTextColour(id, refused ? kRed : kBlue);
+        w.screen().setHighTextColour(id, refused ? kRed : kYellow);
+        w.screen().setColour(id, focused ? kFocusedBox : kBox);
+        w.screen().setHighlighted(id, focused);
+    }
 }
 
 bool ProfileScreens::allowed(char c) const {
@@ -113,6 +149,12 @@ void ProfileScreens::erase() {
 }
 
 void ProfileScreens::type(play::FrontEndWindow& w, char c, frontend::UiSounds& sounds) {
+    // A PC letter comes in the case the keys show: CAPS against SHIFT (the
+    // on-screen one pending, or the PC's held, which made `c` upper case).
+    if (std::isalpha(static_cast<unsigned char>(c))) {
+        c = caseOf(c, caps_ != (shiftPending_ || std::isupper(static_cast<unsigned char>(c))));
+    }
+    shiftPending_ = false;  // any key, typed or refused
     if (c == '\b') {
         // The keyboard's backspace wipes the text it opened with.
         if (defaultShown_) {
@@ -128,11 +170,32 @@ void ProfileScreens::type(play::FrontEndWindow& w, char c, frontend::UiSounds& s
     show(w);
 }
 
+void ProfileScreens::setShiftHeld(play::FrontEndWindow& w, bool held, frontend::UiSounds& sounds) {
+    if (held == shiftHeld_) return;
+    if (held) {
+        shiftPending_ = false;  // pressing Shift cancels the on-screen SHIFT
+        sounds.play("CLICK");
+    }
+    shiftHeld_ = held;
+    show(w);
+}
+
 ProfileScreens::Choice ProfileScreens::stepKeyboard(play::FrontEndWindow& w, frontend::UiCode code,
                                                     frontend::UiSounds& sounds) {
     using C = frontend::UiCode;
     if (!focus_) return Choice::None;
     if (code == C::Back) return Choice::Back;
+    if (code == C::Select2) {
+        // CAPS: a lock; with a SHIFT pending it only cancels the SHIFT.
+        if (shiftPending_) {
+            shiftPending_ = false;
+        } else {
+            caps_ = !caps_;
+        }
+        sounds.play("CLICK");
+        show(w);
+        return Choice::None;
+    }
     if (code == C::Up || code == C::Down || code == C::Left || code == C::Right) {
         if (focus_->step(code)) sounds.play("SELECT");
         show(w);
@@ -140,6 +203,10 @@ ProfileScreens::Choice ProfileScreens::stepKeyboard(play::FrontEndWindow& w, fro
     }
     if (code != C::Select) return Choice::None;
     const std::string id = core::toUpper(focus_->focused());
+    // Every key press ends a pending SHIFT; a letter is typed with it first.
+    const bool upper = upperShown();
+    const bool wasShift = shiftPending_;
+    shiftPending_ = false;
     if (id == "DONE") {
         if (text_.size() < kLeastLetters) {
             sounds.play("NO");
@@ -156,17 +223,14 @@ ProfileScreens::Choice ProfileScreens::stepKeyboard(play::FrontEndWindow& w, fro
         erase();
         sounds.play("CLICK");
     } else if (id == "SHIFT") {
-        lowerNext_ = !lowerNext_;
+        shiftPending_ = !wasShift;
         sounds.play("CLICK");
     } else if (id == "SPACE") {
         add(' ', sounds);
     } else if (id.size() == 2 && id[0] == 'B') {
-        // A key types its caption's letter (upper case; after SHIFT lower).
+        // A key types its caption, in the case it shows.
         char c = id[1];
-        if (lowerNext_ && std::isalpha(static_cast<unsigned char>(c))) {
-            c = char(std::tolower(static_cast<unsigned char>(c)));
-            lowerNext_ = false;
-        }
+        if (std::isalpha(static_cast<unsigned char>(c))) c = caseOf(c, upper);
         add(c, sounds);
     }
     show(w);
@@ -232,4 +296,4 @@ ProfileScreens::Choice ProfileScreens::stepPhone(play::FrontEndWindow& w, fronte
     return Choice::Done;
 }
 
-} // namespace engstrom
+}  // namespace engstrom

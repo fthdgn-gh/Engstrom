@@ -40,6 +40,9 @@ public:
     Choice stepKeyboard(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
     // A key typed on the keyboard: a character, or '\b' (backspace).
     void type(play::FrontEndWindow& w, char c, frontend::UiSounds& sounds);
+    // The PC's Shift held or not, each frame: it flips the keys' case while
+    // held, and pressing it cancels the on-screen SHIFT.
+    void setShiftHeld(play::FrontEndWindow& w, bool held, frontend::UiSounds& sounds);
 
     // The crew logo: 19 of the window's 20 (the code leaves out _19).
     void openLogo(play::FrontEndWindow& w);
@@ -61,6 +64,9 @@ private:
     std::string line(size_t n) const;
     void show(play::FrontEndWindow& w) const;
     bool allowed(char c) const;
+    // The letter keys' case: upper when CAPS differs from SHIFT (on screen,
+    // or the PC's held).
+    bool upperShown() const { return caps_ != (shiftPending_ || shiftHeld_); }
     void add(char c, frontend::UiSounds& sounds);
     void erase();
 
@@ -68,8 +74,10 @@ private:
     std::string gameDir_;
     Entry entry_ = Entry::Driver;
     std::string text_;
-    bool defaultShown_ = true;  // the first key replaces the text
-    bool lowerNext_ = false;    // SHIFT: the next on-screen letter in lower case
+    bool defaultShown_ = true;   // the first key replaces the text
+    bool caps_ = false;          // CAPS (SELECT2): a lock
+    bool shiftPending_ = false;  // the on-screen SHIFT: for the next key only
+    bool shiftHeld_ = false;     // the PC's Shift
     std::unique_ptr<frontend::ButtonFocus> focus_;
     std::string name_, crew_;
     int logo_ = 0, phone_ = 0;
