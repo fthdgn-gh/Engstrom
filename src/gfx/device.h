@@ -396,6 +396,17 @@ public:
     // A render texture's pixels (createRenderTexture), outside a frame; waits
     // for the GPU. For measurements on small textures (the exposure's).
     virtual Image readTexture(TextureId texture) = 0;
+
+    // The device's own share of the frame time since the last call (then
+    // counted afresh): draw() calls (recording them for the GPU) and
+    // endFrame() (handing the frame over), and the draws. For the log's
+    // frame line (play::FrameStats).
+    struct Cost {
+        double drawMs = 0.0;
+        double submitMs = 0.0;
+        uint32_t draws = 0;
+    };
+    virtual Cost takeCost() = 0;
 };
 
 // Creates the device for the backend this build was configured with.

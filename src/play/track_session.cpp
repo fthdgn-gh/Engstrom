@@ -461,7 +461,7 @@ bool TrackSession::paused(float seconds, Event& event) {
 TrackSession::Event TrackSession::update(float seconds) {
     ++frameNumber_;
     if (!driver_) return Event::None;
-    frameStats_.frame(driver_->session().steps());
+    frameStats_.frame(driver_->session().steps(), device_.takeCost());
     const FrameStats::Timer timer(frameStats_, FrameStats::Part::Update);
     actions_->update(window_.devices(), seconds);
     uiActions_->update(window_.devices(), seconds);

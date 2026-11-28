@@ -6,6 +6,8 @@
 // the memory left (platform::memoryNote). For judging a target's speed from
 // its log alone (a console's is the only thing it shows; docs/port/vita.md).
 
+#include "gfx/device.h"
+
 #include <chrono>
 #include <cstdint>
 
@@ -31,8 +33,9 @@ public:
         std::chrono::steady_clock::time_point start_;
     };
 
-    // Once a frame, at its start, with the physics steps run so far.
-    void frame(uint64_t physicsSteps);
+    // Once a frame, at its start, with the physics steps run so far and the
+    // device's share of the last frame (gfx::Device::takeCost).
+    void frame(uint64_t physicsSteps, const gfx::Device::Cost& device);
     // Starts counting afresh (after a load, which would count as one long frame).
     void reset();
     void add(Part part, double milliseconds) { parts_[int(part)] += milliseconds; }
@@ -44,6 +47,7 @@ private:
     int frames_ = 0;
     double worst_ = 0.0;
     double parts_[int(Part::Count)] = {};
+    gfx::Device::Cost device_;  // summed over the period
     uint64_t firstSteps_ = 0;
 };
 

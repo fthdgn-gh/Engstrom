@@ -73,6 +73,21 @@ constexpr bool kCompileShadersFirst = true;
 constexpr bool kCompileShadersFirst = false;
 #endif
 
+// Adds the time it lives to a Device::Cost field.
+class CostTimer {
+public:
+    explicit CostTimer(double& total) : total_(total), start_(SDL_GetPerformanceCounter()) {}
+    ~CostTimer() {
+        total_ += double(SDL_GetPerformanceCounter() - start_) * 1000.0 / double(SDL_GetPerformanceFrequency());
+    }
+    CostTimer(const CostTimer&) = delete;
+    CostTimer& operator=(const CostTimer&) = delete;
+
+private:
+    double& total_;
+    Uint64 start_;
+};
+
 constexpr bool powerOfTwo(uint32_t n) {
     return n != 0 && (n & (n - 1)) == 0;
 }
@@ -520,7 +535,15 @@ public:
         SDL_SetGPUViewport(pass_, &viewport);
     }
 
+    Cost takeCost() override {
+        const Cost cost = cost_;
+        cost_ = {};
+        return cost;
+    }
+
     void draw(const DrawCall& call) override {
+        const CostTimer timer(cost_.drawMs);
+        ++cost_.draws;
         auto mesh = meshes_.find(call.mesh);
         if (!pass_ || mesh == meshes_.end() || call.indexCount == 0) return;
 
@@ -719,6 +742,7 @@ public:
     void setBrightness(float brightness) override { brightness_ = std::clamp(brightness, 0.0f, 1.0f); }
 
     void endFrame() override {
+        const CostTimer timer(cost_.submitMs);
         if (pass_) SDL_EndGPURenderPass(pass_);
         // vkvita (the Vita) blits on the CPU after waiting for the GPU: a
         // draw there always, a blit elsewhere unless the brightness ramps.
@@ -1058,6 +1082,7 @@ private:
     float brightness_ = 0.5f;
     Uint32 targetWidth_ = 0, targetHeight_ = 0;
 
+    Cost cost_;  // takeCost
     std::map<std::tuple<BlendMode, int, Shading>, SDL_GPUGraphicsPipeline*> pipelines_;  // null: could not be made
     SDL_GPUShader* vertexShaders_[2] = {};  // plain, the flares'
     SDL_GPUShader* fragmentShaders_[kShadingKinds] = {};
