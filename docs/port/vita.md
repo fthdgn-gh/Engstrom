@@ -125,7 +125,6 @@ are meant to go upstream once tested further.
 | `vkvita-patcher-memory.patch` | The shader patcher's pools 1 MiB (fragment), 512 KiB (vertex), 256 KiB (buffer) instead of 64 KiB each: every pipeline's blend state is a fragment program of its own (`0x805B0024` without) |
 | `vkvita-quad-clears.patch` | Colour targets cleared by a quad in their scene, not by a transfer or the CPU, which first waited for the whole GPU when the last frame still sampled the image |
 | `vkvita-shader-retry.patch` | A shader the compiler fails on is tried again at lower optimisation levels, the compiler restarted (a safety net) |
-| `vkvita-uniform-runs.patch` | The default uniform buffers fed in runs: the source buffer looked up once per binding, neighbouring uniforms copied with one memcpy (vkvita's profile had the uniforms at ~25 us of a draw's ~40 us replay; it made no measurable difference, so the time is in the GXM calls) |
 
 The device also turns on vkvita's shader cache and `fast_transfers` (no GPU
 wait before the copies it runs on the CPU): every upload goes to a buffer or
@@ -151,9 +150,13 @@ vectors), two of 300 textures each. CPU time to issue a frame's draws:
 | 2,000 draws, nothing changed | 2.5 us | 16.7 ms |
 | 500 draws, own uniforms and textures | 8.5 us | 16.7 ms |
 
-So vitaGL issues a race-like draw ~4x cheaper (and more when fewer change
-or fewer are drawn per frame; the 2,000-draw case's extra cost suggests its
-buffers filling, not tuned yet). Cg shaders go to vitaGL as
+So vitaGL replays a draw for ~18 us where vkvita takes ~40 (part of the
+~40 us recording is Engstrom's own draw() and stays). Not yet measured: our
+real shaders, their ~35 named uniforms a draw (glbench sets 2 arrays), the
+program and blend changes (~500 a frame in a race), and why 2,000 draws
+cost more each than 500 (the two changes alone add up to ~9.5 us). A patch
+feeding vkvita's uniforms in runs (one lookup per binding, one memcpy per
+run) made no measurable difference and was dropped. Cg shaders go to vitaGL as
 `GL_CG_VERTEX_SHADER_EXT` / `GL_CG_FRAGMENT_SHADER_EXT`: the plain kinds are
 GLSL to it, compiled only at link time and reported compiled till then.
 

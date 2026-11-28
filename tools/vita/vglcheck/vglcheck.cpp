@@ -1,0 +1,614 @@
+// vglcheck: Engstrom's own shaders through vitaGL, before a backend is built
+// on it (docs/port/vita.md, "A draw's cost: vkvita against vitaGL").
+//
+// Reads the shaders as Cg (tools/vita/build_cgcheck.sh --shaders: vkvita's
+// SPIR-V translation, each with a table of its uniforms' offsets) from
+// ux0:data/vglcheck/, and appends to ux0:data/vglcheck/results.txt:
+//  - SDL3 (VitaSDK's) started beside vitaGL: video, a window, gamepads, audio;
+//  - each shader's compile time;
+//  - the conventions, read from the displayed frame: where a quad lands for
+//    a matrix uploaded raw or as a matrix, whether depth in 0..w works with
+//    and without remapping z to -w..w, a cube map face as a render target;
+//  - the cost of a race-shaped frame: 2,000 draws of 60 triangles with the
+//    model shaders' uniforms, six textures, the program and blend changing.
+
+#include <SDL3/SDL.h>
+#include <psp2/display.h>
+#include <psp2/io/stat.h>
+#include <psp2/kernel/processmgr.h>
+#include <vitaGL.h>
+
+#include <cstdarg>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+
+namespace {
+
+const char* const kFolder = "ux0:data/vglcheck/";
+FILE* results = nullptr;
+
+void note(const char* format, ...) {
+    va_list args;
+    va_start(args, format);
+    vfprintf(results, format, args);
+    va_end(args);
+    fputc('\n', results);
+    fflush(results);
+}
+
+uint64_t now() {
+    return sceKernelGetProcessTimeWide();
+}
+
+std::string readText(const std::string& name) {
+    FILE* f = fopen((kFolder + name).c_str(), "rb");
+    if (!f) return {};
+    std::string text;
+    char buffer[4096];
+    size_t n;
+    while ((n = fread(buffer, 1, sizeof buffer, f)) > 0) text.append(buffer, n);
+    fclose(f);
+    return text;
+}
+
+// As src/gfx/sdl_gpu/device_sdl_gpu.cpp has them.
+struct VertexUniforms {
+    float modelViewProjection[16];
+    float model[16];
+    float options[4];
+    float uvTransform[4];
+    float sway[4][4];
+    float swayWeights[4];
+    float viewProjection[16];
+    float spriteX[4];
+    float spriteY[4];
+    float frameSize[4];
+    float cornerColours[4][4];
+};
+
+struct FragmentUniforms {
+    float tint[4];
+    float lightDirection[4];
+    float options[4];
+    float cameraPosition[4];
+    float glassFresnel[4];
+    float glassFade[4];
+    float paintMetallic[4];
+    float paintPearl[4];
+    float ambient[4];
+    float atmosphereLight[3][4];
+    float atmosphereDir[3][4];
+    float fogColour[4];
+    float fogParams[4];
+    float secondUvScale[4];
+    float clipEllipse[4];
+    float treeDiffuse[4];
+    float treeAmbient[4];
+    float cloudU[4];
+    float cloudV[4];
+    float cloudOn[4];
+    float water[4];
+    float waterFrame[4];
+    float writtenAlpha[4];
+    float roadNight[4];
+};
+
+// A uniform of a translated shader: where it is in the stage's struct.
+struct Uniform {
+    std::string name;
+    uint32_t offset = 0;
+    uint32_t floats = 4;
+    bool matrix = false;
+    bool vertex = false;
+    bool perDraw = false;  // changes every draw (the rest: once a frame)
+    GLint at = -1;
+};
+
+struct Sampler {
+    std::string name;
+    int unit = 0;
+};
+
+// The uniform table vkvita writes at the top of each shader
+// ("/* uniform NAME <- set S binding B +OFFSET [stride N] */") with the
+// declarations' sizes, and the samplers' units.
+void parse(const std::string& text, bool vertex, std::vector<Uniform>& uniforms, std::vector<Sampler>& samplers) {
+    size_t at = 0;
+    while ((at = text.find("/* uniform ", at)) != std::string::npos) {
+        Uniform u;
+        size_t nameEnd = text.find(' ', at + 11);
+        u.name = text.substr(at + 11, nameEnd - (at + 11));
+        size_t plus = text.find('+', nameEnd);
+        u.offset = uint32_t(strtoul(text.c_str() + plus + 1, nullptr, 10));
+        u.vertex = vertex;
+        // Its declaration: "uniform float4x4 NAME;" or "uniform float4 NAME[N];".
+        std::string decl4x4 = "uniform float4x4 " + u.name + ";";
+        std::string decl4 = "uniform float4 " + u.name;
+        if (text.find(decl4x4) != std::string::npos) {
+            u.floats = 16;
+            u.matrix = true;
+        } else {
+            size_t d = text.find(decl4 + "[");
+            if (d != std::string::npos) u.floats = 4 * uint32_t(strtoul(text.c_str() + d + decl4.size() + 1, nullptr, 10));
+        }
+        static const char* const perDraw[] = {"modelViewProjection", "_model", "vertexOptions", "uvTransform",
+                                              "_tint", "FragmentUniforms_options", "cornerColours"};
+        for (const char* p : perDraw)
+            if (u.name.find(p) != std::string::npos) u.perDraw = true;
+        uniforms.push_back(u);
+        at = nameEnd;
+    }
+    at = 0;
+    while ((at = text.find("uniform sampler", at)) != std::string::npos) {
+        size_t nameStart = text.find(' ', at + 15) + 1;
+        size_t nameEnd = text.find_first_of(" :;", nameStart);
+        Sampler s;
+        s.name = text.substr(nameStart, nameEnd - nameStart);
+        size_t unit = text.find("TEXUNIT", nameEnd);
+        s.unit = int(strtol(text.c_str() + unit + 7, nullptr, 10));
+        samplers.push_back(s);
+        at = nameEnd;
+    }
+}
+
+GLuint compile(GLenum kind, const std::string& source, const char* name) {
+    GLuint shader = glCreateShader(kind);
+    const char* text = source.c_str();
+    GLint length = GLint(source.size());
+    glShaderSource(shader, 1, &text, &length);
+    uint64_t t0 = now();
+    glCompileShader(shader);
+    GLint ok = 0;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
+    char log[512] = "";
+    GLsizei logLength = 0;
+    glGetShaderInfoLog(shader, sizeof log, &logLength, log);
+    note("compile %s: %s in %.0f ms%s%s", name, ok ? "ok" : "FAILED", (now() - t0) / 1000.0, logLength ? ": " : "",
+         log);
+    return ok ? shader : 0;
+}
+
+struct Program {
+    std::string name;
+    GLuint id = 0;
+    std::vector<Uniform> uniforms;
+};
+
+// The attribute names of a vertex shader's main ("NAME : ATTRn").
+std::vector<std::pair<std::string, int>> attributes(const std::string& text) {
+    std::vector<std::pair<std::string, int>> out;
+    size_t at = 0;
+    while ((at = text.find(": ATTR", at)) != std::string::npos) {
+        size_t end = text.rfind(' ', at - 1);
+        size_t start = text.rfind(' ', end - 1) + 1;
+        out.push_back({text.substr(start, end - start), int(strtol(text.c_str() + at + 6, nullptr, 10))});
+        at += 6;
+    }
+    return out;
+}
+
+bool link(Program& p, GLuint vs, GLuint fs, const std::string& vertexText, const std::vector<Uniform>& uniforms,
+          const std::vector<Sampler>& samplers) {
+    if (!vs || !fs) return false;
+    p.id = glCreateProgram();
+    glAttachShader(p.id, vs);
+    glAttachShader(p.id, fs);
+    for (const auto& [name, index] : attributes(vertexText)) glBindAttribLocation(p.id, index, name.c_str());
+    glLinkProgram(p.id);
+    GLint ok = 0;
+    glGetProgramiv(p.id, GL_LINK_STATUS, &ok);
+    if (!ok) {
+        note("link %s: FAILED", p.name.c_str());
+        return false;
+    }
+    glUseProgram(p.id);
+    std::string where;
+    for (const auto& [name, index] : attributes(vertexText))
+        where += " " + std::to_string(index) + "->" + std::to_string(glGetAttribLocation(p.id, name.c_str()));
+    int found = 0;
+    for (Uniform u : uniforms) {
+        u.at = glGetUniformLocation(p.id, u.name.c_str());
+        if (u.at >= 0) ++found;
+        p.uniforms.push_back(u);
+    }
+    for (const Sampler& s : samplers) glUniform1i(glGetUniformLocation(p.id, s.name.c_str()), s.unit);
+    note("link %s: ok, %d of %d uniforms found, attributes%s", p.name.c_str(), found, int(uniforms.size()),
+         where.c_str());
+    return true;
+}
+
+// The stage structs' bytes, for a uniform's offset.
+VertexUniforms vu;
+FragmentUniforms fu;
+
+void setUniforms(const Program& p, bool all, bool asMatrix) {
+    for (const Uniform& u : p.uniforms) {
+        if (u.at < 0 || (!all && !u.perDraw)) continue;
+        const float* data = reinterpret_cast<const float*>(
+            (u.vertex ? reinterpret_cast<const uint8_t*>(&vu) : reinterpret_cast<const uint8_t*>(&fu)) + u.offset);
+        if (u.matrix && asMatrix)
+            glUniformMatrix4fv(u.at, 1, GL_FALSE, data);
+        else
+            glUniform4fv(u.at, GLsizei(u.floats / 4), data);
+    }
+}
+
+// The displayed frame's pixel (x right, y down from the top left), after the
+// frame just swapped is on screen.
+uint32_t screenPixel(int x, int y) {
+    SceDisplayFrameBuf fb{};
+    fb.size = sizeof fb;
+    sceDisplayWaitVblankStart();
+    sceDisplayWaitVblankStart();
+    if (sceDisplayGetFrameBuf(&fb, SCE_DISPLAY_SETBUF_NEXTFRAME) < 0 || !fb.base) return 0xdeadbeef;
+    return static_cast<const uint32_t*>(fb.base)[y * int(fb.pitch) + x];
+}
+
+// Row-major, column vectors (core::Mat4): scale s, then move by (x, y, z).
+void placeQuad(float s, float x, float y, float z) {
+    float m[16] = {s, 0, 0, x, 0, s, 0, y, 0, 0, 1, z, 0, 0, 0, 1};
+    memcpy(vu.modelViewProjection, m, sizeof m);
+    memcpy(vu.model, m, sizeof m);
+}
+
+void defaults() {
+    memset(&vu, 0, sizeof vu);
+    memset(&fu, 0, sizeof fu);
+    placeQuad(1, 0, 0, 0.5f);
+    vu.uvTransform[0] = vu.uvTransform[1] = 1;
+    for (float& t : fu.tint) t = 1;
+    fu.lightDirection[1] = -1;
+    fu.ambient[0] = fu.ambient[1] = fu.ambient[2] = 1;
+    fu.secondUvScale[0] = fu.secondUvScale[1] = 1;
+    fu.treeDiffuse[0] = fu.treeDiffuse[1] = fu.treeDiffuse[2] = 1;
+    fu.water[2] = fu.water[3] = 1;
+}
+
+const char* describe(uint32_t pixel, uint32_t clear) {
+    static char text[64];
+    if (pixel == clear) return "clear";
+    snprintf(text, sizeof text, "%08x", (unsigned)pixel);
+    return text;
+}
+
+}  // namespace
+
+int main(int, char**) {
+    sceIoMkdir("ux0:data/vglcheck", 0777);
+    results = fopen("ux0:data/vglcheck/results.txt", "a");
+    if (!results) return 1;
+    note("vglcheck start");
+
+    // SDL3 beside vitaGL, as the game would have it.
+    bool sdl = SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_AUDIO);
+    note("SDL_Init: %s %s", sdl ? "ok" : "FAILED", sdl ? "" : SDL_GetError());
+    SDL_Window* window = SDL_CreateWindow("vglcheck", 960, 544, 0);
+    note("SDL_CreateWindow: %s %s", window ? "ok" : "FAILED", window ? "" : SDL_GetError());
+    int pads = 0;
+    SDL_free(SDL_GetGamepads(&pads));
+    note("gamepads: %d", pads);
+    SDL_AudioSpec spec{SDL_AUDIO_S16, 2, 48000};
+    SDL_AudioStream* audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+    note("audio stream: %s %s", audio ? "ok" : "FAILED", audio ? "" : SDL_GetError());
+
+    bool gl = vglInitExtended(0, 960, 544, 16 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
+    note("vglInitExtended: %s", gl ? "ok" : "FAILED");
+
+    // The shaders.
+    const std::string vertexText = readText("ModelVertex.cg");
+    if (vertexText.empty()) {
+        note("ModelVertex.cg missing; copy build/tools/cg-all/*.cg to ux0:data/vglcheck/");
+        return 0;
+    }
+    std::string remappedText = vertexText;
+    {
+        const std::string a = "stage_output_io_8 = io_8;";
+        size_t at = remappedText.find(a);
+        if (at != std::string::npos)
+            remappedText.replace(at, a.size(),
+                                 "stage_output_io_8 = float4(io_8.x, io_8.y, io_8.z * 2.0f - io_8.w, io_8.w);");
+        else
+            note("no io_8 in the vertex shader: remapping skipped");
+    }
+    std::vector<Uniform> vertexUniforms;
+    std::vector<Sampler> vertexSamplers;
+    parse(vertexText, true, vertexUniforms, vertexSamplers);
+    GLuint vs = compile(GL_CG_VERTEX_SHADER_EXT, vertexText, "ModelVertex");
+    GLuint vsRemapped = compile(GL_CG_VERTEX_SHADER_EXT, remappedText, "ModelVertex (z remapped)");
+
+    // Textured, Paint, Unlit, Tarmac, Tree (gfx::Shading 0, 1, 4, 6, 7).
+    const int kinds[] = {0, 1, 4, 6, 7};
+    std::vector<Program> programs;
+    Program unlit, unlitRemapped;
+    for (int kind : kinds) {
+        std::string name = "ModelFragment" + std::to_string(kind);
+        std::string text = readText(name + ".cg");
+        std::vector<Uniform> uniforms = vertexUniforms;
+        std::vector<Sampler> samplers;
+        parse(text, false, uniforms, samplers);
+        GLuint fs = compile(GL_CG_FRAGMENT_SHADER_EXT, text, name.c_str());
+        Program p;
+        p.name = name;
+        if (link(p, vs, fs, vertexText, uniforms, samplers)) programs.push_back(p);
+        if (kind == 4) {
+            unlit = p;
+            unlitRemapped.name = name + " (z remapped)";
+            link(unlitRemapped, vsRemapped, fs, remappedText, uniforms, samplers);
+        }
+    }
+    if (programs.empty() || !unlit.id) {
+        note("no programs; stopping");
+        fclose(results);
+        sceKernelExitProcess(0);
+    }
+
+    // The mesh: gfx::Vertex (44 bytes), a 6 x 6 grid over 0..1, 60 triangles.
+    struct Vertex {
+        float position[3], normal[3];
+        uint8_t colour[4];
+        float uv[2], uv2[2];
+    };
+    const int grid = 6;
+    std::vector<Vertex> vertices;
+    for (int y = 0; y < grid; y++)
+        for (int x = 0; x < grid; x++) {
+            float u = x / float(grid - 1), v = y / float(grid - 1);
+            vertices.push_back({{u, v, 0}, {0, 0, 1}, {255, 255, 255, 255}, {u, v}, {u, v}});
+        }
+    std::vector<uint16_t> indices;
+    for (int y = 0; y < grid - 1; y++)
+        for (int x = 0; x < grid - 1; x++) {
+            uint16_t a = uint16_t(y * grid + x), b = a + 1, c = a + grid, d = c + 1;
+            for (uint16_t i : {a, b, c, b, d, c}) indices.push_back(i);
+        }
+    indices.resize(60 * 3);
+    GLuint buffers[2];
+    glGenBuffers(2, buffers);
+    glBindBuffer(GL_ARRAY_BUFFER, buffers[0]);
+    glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(vertices.size() * sizeof(Vertex)), vertices.data(), GL_STATIC_DRAW);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buffers[1]);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(indices.size() * 2), indices.data(), GL_STATIC_DRAW);
+    for (int i = 0; i < 5; i++) glEnableVertexAttribArray(i);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 44, (void*)0);
+    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 44, (void*)12);
+    glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, 44, (void*)24);
+    glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, 44, (void*)28);
+    glVertexAttribPointer(4, 2, GL_FLOAT, GL_FALSE, 44, (void*)36);
+    const GLsizei indexCount = GLsizei(indices.size());
+
+    // Textures: 300 of 64 x 64, white first; a cube for unit 2.
+    const int textureCount = 300;
+    std::vector<GLuint> textures(textureCount);
+    glGenTextures(textureCount, textures.data());
+    std::vector<uint8_t> pixels(64 * 64 * 4);
+    for (int t = 0; t < textureCount; t++) {
+        for (int i = 0; i < 64 * 64; i++) {
+            pixels[i * 4 + 0] = t ? uint8_t(t * 37 + (i & 63)) : 255;
+            pixels[i * 4 + 1] = t ? uint8_t(t * 91 + (i >> 6)) : 255;
+            pixels[i * 4 + 2] = t ? uint8_t(t * 13) : 255;
+            pixels[i * 4 + 3] = 255;
+        }
+        glBindTexture(GL_TEXTURE_2D, textures[t]);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 64, 64, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    }
+    GLuint cube;
+    glGenTextures(1, &cube);
+    glBindTexture(GL_TEXTURE_CUBE_MAP, cube);
+    for (int face = 0; face < 6; face++) {
+        for (int i = 0; i < 64 * 64; i++) {
+            pixels[i * 4 + 0] = uint8_t(40 * face);
+            pixels[i * 4 + 1] = 128;
+            pixels[i * 4 + 2] = 128;
+            pixels[i * 4 + 3] = 255;
+        }
+        glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, 0, GL_RGBA, 64, 64, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                     pixels.data());
+    }
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    const auto bindAll = [&](int a, int b) {
+        GLuint units[6] = {textures[a], textures[b], cube, textures[5], textures[6], textures[7]};
+        for (int u = 5; u >= 0; u--) {
+            glActiveTexture(GL_TEXTURE0 + u);
+            glBindTexture(u == 2 ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D, units[u]);
+        }
+    };
+
+    // Conventions, read from the screen. Clear: dark blue.
+    const uint32_t clear = 0xff400000;  // A8B8G8R8: blue 0x40
+    glClearColor(0, 0, 0.25f, 1);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    glDisable(GL_CULL_FACE);
+    const auto frameOf = [&](const Program& p, bool asMatrix, auto&& draws) {
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glUseProgram(p.id);
+        bindAll(0, 0);
+        draws(asMatrix);
+        vglSwapBuffers(GL_FALSE);
+    };
+    // 1. A quad scaled to a quarter and moved to x, y 0.5..0.75 (up = +y):
+    //    the top right quarter of the screen, at (780, 102).
+    for (int asMatrix = 0; asMatrix < 2; asMatrix++) {
+        frameOf(unlit, asMatrix, [&](bool m) {
+            defaults();
+            placeQuad(0.25f, 0.5f, 0.5f, 0.5f);
+            setUniforms(unlit, true, m);
+            glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_SHORT, (void*)0);
+        });
+        const int px[][2] = {{780, 102}, {780, 442}, {180, 102}, {180, 442}};
+        const char* names[] = {"top right", "bottom right", "top left", "bottom left"};
+        std::string seen;
+        for (int i = 0; i < 4; i++)
+            seen += std::string(" ") + names[i] + "=" + describe(screenPixel(px[i][0], px[i][1]), clear);
+        note("quad at top right, matrix %s:%s", asMatrix ? "as a matrix" : "raw", seen.c_str());
+    }
+    // 2. Depth in 0..w: red at z 0.3, then green at 0.6 over it, LESS. Red
+    //    should stay; then green at 0.1 should win.
+    for (int remapped = 0; remapped < 2; remapped++) {
+        const Program& p = remapped ? unlitRemapped : unlit;
+        if (!p.id) continue;
+        frameOf(p, false, [&](bool) {
+            defaults();
+            placeQuad(1.0f, -0.5f, -0.5f, 0.3f);
+            fu.tint[1] = fu.tint[2] = 0;
+            setUniforms(p, true, false);
+            glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_SHORT, (void*)0);
+            defaults();
+            placeQuad(1.0f, -0.5f, -0.5f, 0.6f);
+            fu.tint[0] = fu.tint[2] = 0;
+            setUniforms(p, true, false);
+            glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_SHORT, (void*)0);
+            // A second pair to the left: red at 0.3, green at 0.1.
+            defaults();
+            placeQuad(0.4f, -0.9f, -0.2f, 0.3f);
+            fu.tint[1] = fu.tint[2] = 0;
+            setUniforms(p, true, false);
+            glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_SHORT, (void*)0);
+            defaults();
+            placeQuad(0.4f, -0.9f, -0.2f, 0.1f);
+            fu.tint[0] = fu.tint[2] = 0;
+            setUniforms(p, true, false);
+            glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_SHORT, (void*)0);
+        });
+        note("depth%s: red 0.3 then green 0.6 shows %s; red 0.3 then green 0.1 shows %s",
+             remapped ? " (z remapped)" : "", describe(screenPixel(480, 272), clear),
+             describe(screenPixel(120, 200), clear));
+    }
+
+    // 3. A cube face as a render target: -X cleared magenta, then sampled.
+    {
+        GLuint fbo;
+        glGenFramebuffers(1, &fbo);
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_NEGATIVE_X, cube, 0);
+        GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+        glViewport(0, 0, 64, 64);
+        glClearColor(1, 0, 1, 1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glViewport(0, 0, 960, 544);
+        glClearColor(0, 0, 0.25f, 1);
+        note("cube face framebuffer status %04x (complete %04x)", (unsigned)status,
+             (unsigned)GL_FRAMEBUFFER_COMPLETE);
+        static const char* cubeVertex =
+            "void main(float3 aPos : ATTR0, float4 out pos : POSITION) {\n"
+            "    pos = float4(aPos.xy * 2.0 - 1.0, 0.5, 1.0);\n"
+            "}\n";
+        static const char* cubeFragment =
+            "float4 main(uniform samplerCUBE cube : TEXUNIT0, uniform float4 direction) : COLOR {\n"
+            "    return texCUBE(cube, direction.xyz);\n"
+            "}\n";
+        GLuint cv = compile(GL_CG_VERTEX_SHADER_EXT, cubeVertex, "cube check vertex");
+        GLuint cf = compile(GL_CG_FRAGMENT_SHADER_EXT, cubeFragment, "cube check fragment");
+        if (cv && cf) {
+            GLuint p = glCreateProgram();
+            glAttachShader(p, cv);
+            glAttachShader(p, cf);
+            glBindAttribLocation(p, 0, "aPos");
+            glLinkProgram(p);
+            glUseProgram(p);
+            GLint direction = glGetUniformLocation(p, "direction");
+            const float dirs[2][4] = {{-1, 0, 0, 0}, {1, 0, 0, 0}};
+            for (int i = 0; i < 2; i++) {
+                glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+                glActiveTexture(GL_TEXTURE0);
+                glBindTexture(GL_TEXTURE_CUBE_MAP, cube);
+                glUniform4fv(direction, 1, dirs[i]);
+                glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_SHORT, (void*)0);
+                vglSwapBuffers(GL_FALSE);
+                note("cube sampled at %s: %s (want %s)", i ? "+X" : "-X", describe(screenPixel(480, 272), clear),
+                     i ? "ff808000, +X's grey-green" : "ffff00ff, magenta");
+            }
+        }
+    }
+
+    // 4. The cost of a race-shaped frame.
+    struct Case {
+        const char* name;
+        int draws;
+        int switchEvery;  // program and blend change every this many draws
+        bool allUniforms;  // every uniform every draw (else the per-draw ones)
+    };
+    const Case cases[] = {
+        {"2000 draws, all uniforms, program+blend every 4", 2000, 4, true},
+        {"2000 draws, per-draw uniforms, program+blend every 4", 2000, 4, false},
+        {"2000 draws, per-draw uniforms, program+blend every 16", 2000, 16, false},
+        {"2000 draws, per-draw uniforms, one program", 2000, 1 << 30, false},
+        {"500 draws, all uniforms, program+blend every 4", 500, 4, true},
+    };
+    for (const Case& c : cases) {
+        uint64_t issue = 0, whole = 0;
+        int counted = 0;
+        uint64_t frameStart = now();
+        std::vector<int> setInFrame(programs.size(), -1);
+        defaults();
+        for (int frame = 0; frame < 150; frame++) {
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+            bindAll(0, 0);
+            uint64_t t0 = now();
+            int programIndex = -1;
+            for (int d = 0; d < c.draws; d++) {
+                if (d % c.switchEvery == 0) {
+                    programIndex = (programIndex + 1) % int(programs.size());
+                    glUseProgram(programs[programIndex].id);
+                    switch ((d / c.switchEvery) % 3) {
+                    case 0:  // opaque
+                        glDisable(GL_BLEND);
+                        glDepthMask(GL_TRUE);
+                        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+                        break;
+                    case 1:  // alpha blended, RGB only
+                        glEnable(GL_BLEND);
+                        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                        glDepthMask(GL_FALSE);
+                        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_FALSE);
+                        break;
+                    default:  // additive
+                        glEnable(GL_BLEND);
+                        glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+                        glDepthMask(GL_FALSE);
+                        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+                        break;
+                    }
+                    // The per-frame uniforms: once a frame for each program.
+                    if (!c.allUniforms && setInFrame[programIndex] != frame) {
+                        setUniforms(programs[programIndex], true, false);
+                        setInFrame[programIndex] = frame;
+                    }
+                }
+                placeQuad(0.06f, -0.95f + (d % 50) * 0.038f, -0.95f + (d / 50 % 40) * 0.047f, 0.5f);
+                fu.tint[0] = float(d & 7) / 7.0f;
+                setUniforms(programs[programIndex], c.allUniforms, false);
+                // The draw's own two textures (the frame's four stay bound).
+                glActiveTexture(GL_TEXTURE1);
+                glBindTexture(GL_TEXTURE_2D, textures[(d * 7 + 3) % textureCount]);
+                glActiveTexture(GL_TEXTURE0);
+                glBindTexture(GL_TEXTURE_2D, textures[d % textureCount]);
+                glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_SHORT, (void*)0);
+            }
+            uint64_t t1 = now();
+            vglSwapBuffers(GL_FALSE);
+            uint64_t t2 = now();
+            if (frame >= 30) {
+                issue += t1 - t0;
+                whole += t2 - frameStart;
+                counted++;
+            }
+            frameStart = t2;
+        }
+        note("%s: issuing %.1f ms a frame (%.2f us a draw), frame %.1f ms (%.1f fps)", c.name,
+             issue / 1000.0 / counted, double(issue) / counted / c.draws, whole / 1000.0 / counted,
+             1e6 * counted / double(whole));
+    }
+    note("done");
+    fclose(results);
+    sceKernelExitProcess(0);
+    return 0;
+}
