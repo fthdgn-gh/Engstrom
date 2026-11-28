@@ -9,6 +9,7 @@
 #include "assets/frontend/game_text.h"
 #include "assets/frontend/languages.h"
 #include "audio/output.h"
+#include "core/folders.h"
 #include "core/game_files.h"
 #include "core/layers.h"
 #include "core/log.h"
@@ -157,7 +158,7 @@ int run(int argc, char** argv) {
     // for it, else argv[0]'s (a console title may be started with no argv[0]).
     std::string programFolder = platform::executableFolder();
     if (programFolder.empty() && argc > 0 && argv[0]) {
-        programFolder = std::filesystem::absolute(std::filesystem::path(argv[0])).parent_path().string();
+        programFolder = core::absolutePath(std::filesystem::path(argv[0])).parent_path().string();
     }
     core::logInfo("Engstrom starting: program folder " + programFolder + ", " + std::to_string(argc) + " argument(s)");
     play::ScreenSettings settings;

@@ -1,11 +1,23 @@
 #include "core/folders.h"
 
+#include <string>
 #include <system_error>
 #include <vector>
 
 namespace core {
 
 namespace fs = std::filesystem;
+
+fs::path absolutePath(const fs::path& path) {
+    // A device name: letters and digits up to a colon, before any separator
+    // (Windows' "C:" is a root name std::filesystem knows already).
+    const std::string text = path.generic_string();
+    const size_t colon = text.find(':');
+    if (colon != std::string::npos && colon > 0 && text.find('/') > colon) return path.lexically_normal();
+    std::error_code error;
+    const fs::path absolute = fs::absolute(path, error);
+    return (error ? path : absolute).lexically_normal();
+}
 
 bool removeFolder(const fs::path& folder) {
     std::error_code error;

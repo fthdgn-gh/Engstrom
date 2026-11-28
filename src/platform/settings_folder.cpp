@@ -3,6 +3,8 @@
 
 #include "platform/platform.h"
 
+#include "core/folders.h"
+
 #include <filesystem>
 #include <system_error>
 
@@ -43,7 +45,7 @@ void moveFromOldFolder(const fs::path& folder) {
 void useSettingsFolder(const std::string& folder) {
     std::error_code ec;
     fs::create_directories(folder, ec);
-    chosen() = withSeparator(fs::absolute(folder, ec));
+    chosen() = withSeparator(core::absolutePath(folder));
 }
 
 std::string settingsFolder() {

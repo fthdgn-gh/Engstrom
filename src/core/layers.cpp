@@ -2,6 +2,7 @@
 
 #include "core/byte_reader.h"
 #include "core/config_file.h"
+#include "core/folders.h"
 #include "core/text.h"
 
 #include <algorithm>
@@ -155,7 +156,7 @@ std::vector<Mod> findMods(const std::string& modsDir, std::vector<std::string>* 
 
     const auto load = [&](const fs::path& folder) {
         Mod mod;
-        mod.folder = fs::absolute(folder, ec).string();
+        mod.folder = absolutePath(folder).string();
         mod.id = folder.filename().string();
         const fs::path manifest = folder / "mod.toml";
         std::string error;

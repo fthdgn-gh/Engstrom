@@ -1,5 +1,6 @@
 #include "play/game_folder.h"
 
+#include "core/folders.h"
 #include "core/log.h"
 #include "platform/platform.h"
 #include "play/game_install.h"
@@ -22,7 +23,7 @@ bool holdsJuiced(const std::string& folder) {
 }
 
 std::string normal(const std::string& folder) {
-    return fs::absolute(fs::path(folder)).lexically_normal().string();
+    return core::absolutePath(fs::path(folder)).string();
 }
 
 } // namespace
