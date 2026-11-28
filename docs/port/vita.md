@@ -211,6 +211,38 @@ Also found:
   copied into the face).
 - The depth checks disagreed between two runs; to be settled in gfxcheck.
 
+## The vitaGL backend
+
+`src/gfx/vitagl` (the Vita's default, `ENGSTROM_GFX=vitagl`; the vkvita
+route still builds with `ENGSTROM_VITA_GFX=sdl_gpu tools/vita/build.sh`).
+SDL3 is VitaSDK's own, for the window, input and sound; vitaGL draws.
+
+- **Shaders**: `shaders/model_vertex.cg`, `model_fragment.cg` (one program
+  per variant: the shading kind, alpha test, atmosphere, BuildingOpaque,
+  the clip ellipse, as defines), `present.cg` (the brightness ramp). They
+  are compiled on the console when first used (0.2-0.7 s each). Cg words to
+  avoid as names: `row`, `column` (the compiler only says "fatal internal
+  error" through vitaGL; `programs.cpp` asks vitashark again for the
+  message). Uniforms go only when their values changed.
+- **Cube maps are atlases** (3 x 2 faces in one 2D texture): vitaGL cannot
+  draw into a cube's face. The fragment shader finds the face.
+- **Off-screen frames are drawn upside down**, so render textures keep
+  Direct3D's row order (vitaGL's framebuffers put GL's bottom row first).
+- **No mipmaps yet (OPEN)**: handed over a level at a time, vitaGL grows a
+  texture's chain so that its larger levels came out black (near surfaces
+  black, far ones right), with or without waiting for its GPU transfers;
+  `glGenerateMipmap` scrambled the compressed textures. Levels below a 4 x 4
+  block crashed the upload. Textures get their full-size level only for now;
+  the fix left is writing the chain into the GXM texture ourselves.
+- `vglInitExtended` leaves 32 MiB of main memory to others; the C heap is
+  96 MiB (the pools hold the textures: ~140 MiB main, ~50 MiB CDRAM free in
+  a race).
+
+First race (2026-11-29, Circuit Engstrom R1, 6 cars): ~10 fps (3-5 on
+vkvita): ~50 ms recording ~2,000 draws (~25 us each, of which vitaGL's
+own ~10), ~27 ms the cars' reflection cube, physics ~7.5 ms for 6 steps.
+Sound works (VitaSDK's SDL3).
+
 ## Testing on the console
 
 - With the Vita's memory card mounted over USB (VitaShell), an installed

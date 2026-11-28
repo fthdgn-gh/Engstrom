@@ -54,6 +54,13 @@ constexpr int kMemoryLeft = 32 * 1024 * 1024;
 // backend's (its depth runs 0..1 there too before the shader remaps it).
 constexpr float kDepthBiasScale = 1e-4f;
 
+// No mipmaps yet (OPEN, docs/port/vita.md): textures get their full-size
+// level only. Handed over a level at a time, vitaGL grows a texture's chain
+// so that its larger levels came out black (near surfaces black, far ones
+// right), whether or not its GPU transfers were waited for; glGenerateMipmap
+// scrambled the compressed ones (2026-11-29). The way left: writing the
+// chain into the GXM texture's memory ourselves (vglGetTexDataPointer).
+
 constexpr bool powerOfTwo(uint32_t n) {
     return n != 0 && (n & (n - 1)) == 0;
 }
@@ -139,28 +146,16 @@ public:
         glGenTextures(1, &t.gl);
         bindForUpload(t.gl);  // the unit's binding changed under the draws' bookkeeping
         if (format == TextureFormat::RGBA8) {
-            for (size_t i = 0; i < levels.size(); ++i)
-                glTexImage2D(GL_TEXTURE_2D, GLint(i), GL_RGBA, GLsizei(levels[i].width), GLsizei(levels[i].height),
-                             0, GL_RGBA, GL_UNSIGNED_BYTE, levels[i].data);
-            t.mipmapped = levels.size() > 1;
+            // The full-size level only (no mipmaps yet, above).
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, GLsizei(t.width), GLsizei(t.height), 0, GL_RGBA,
+                         GL_UNSIGNED_BYTE, levels[0].data);
         } else if (powerOfTwo(t.width) && powerOfTwo(t.height)) {
             const GLenum gl = format == TextureFormat::BC1   ? GL_COMPRESSED_RGBA_S3TC_DXT1_EXT
                               : format == TextureFormat::BC2 ? GL_COMPRESSED_RGBA_S3TC_DXT3_EXT
                                                              : GL_COMPRESSED_RGBA_S3TC_DXT5_EXT;
-            // The chain down to its last level of whole 4 x 4 blocks: vitaGL's
-            // upload of the smaller ones crashed (2026-11-29, a track load).
-            size_t count = 1;
-            while (count < levels.size() && levels[count].width >= 4 && levels[count].height >= 4) ++count;
-            for (size_t i = 0; i < count; ++i) {
-                // vitaGL has the GPU copy a level in, then grows the chain for
-                // the next one by copying it with the CPU: done before the
-                // GPU's copy, the full-size level came out black (near
-                // surfaces black, far ones right). So it waits in between.
-                if (i > 0) glFinish();
-                glCompressedTexImage2D(GL_TEXTURE_2D, GLint(i), gl, GLsizei(levels[i].width),
-                                       GLsizei(levels[i].height), 0, GLsizei(levels[i].size), levels[i].data);
-            }
-            t.mipmapped = count > 1;
+            // The full-size level only (no mipmaps yet, above).
+            glCompressedTexImage2D(GL_TEXTURE_2D, 0, gl, GLsizei(t.width), GLsizei(t.height), 0,
+                                   GLsizei(levels[0].size), levels[0].data);
         } else {
             // Compressed at a size that is not a power of two: decoded here,
             // its first level only (the Vita's GPU keeps such sizes swizzled
