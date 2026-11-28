@@ -47,6 +47,37 @@ static const char *fragmentSource =
     "    return tex2D(tex0, vTex) * tex2D(tex1, vTex * 2.0) + vCol + acc * 0.001;\n"
     "}\n";
 
+/* The same shaders in GLSL, for a vitaGL built to translate GLSL. */
+static const char *vertexGlsl =
+    "attribute vec3 aPos;\n"
+    "attribute vec2 aTex;\n"
+    "uniform vec4 vu[26];\n"
+    "varying vec2 vTex;\n"
+    "varying vec4 vCol;\n"
+    "void main() {\n"
+    "    gl_Position = vec4(dot(vu[0], vec4(aPos, 1.0)), dot(vu[1], vec4(aPos, 1.0)),\n"
+    "                       dot(vu[2], vec4(aPos, 1.0)), dot(vu[3], vec4(aPos, 1.0)));\n"
+    "    vec4 acc = vec4(0.0);\n"
+    "    for (int i = 4; i < 26; i++) acc += vu[i];\n"
+    "    vCol = acc * 0.001;\n"
+    "    vTex = aTex;\n"
+    "}\n";
+
+static const char *fragmentGlsl =
+    "precision mediump float;\n"
+    "uniform sampler2D tex0;\n"
+    "uniform sampler2D tex1;\n"
+    "uniform vec4 fu[28];\n"
+    "varying vec2 vTex;\n"
+    "varying vec4 vCol;\n"
+    "void main() {\n"
+    "    vec4 acc = vec4(0.0);\n"
+    "    for (int i = 0; i < 28; i++) acc += fu[i];\n"
+    "    gl_FragColor = texture2D(tex0, vTex) * texture2D(tex1, vTex * 2.0) + vCol + acc * 0.001;\n"
+    "}\n";
+
+static int compileFailed;
+
 static GLuint compile(GLenum kind, const char *source) {
     GLuint shader = glCreateShader(kind);
     GLint length = (GLint)strlen(source);
@@ -54,9 +85,13 @@ static GLuint compile(GLenum kind, const char *source) {
     glCompileShader(shader);
     GLint ok = 0;
     glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
-    char text[160];
-    snprintf(text, sizeof text, "%s shader: %s\n", kind == GL_VERTEX_SHADER ? "vertex" : "fragment",
-             ok ? "compiled" : "FAILED");
+    char log[1024] = "";
+    GLsizei logLength = 0;
+    glGetShaderInfoLog(shader, sizeof log, &logLength, log);
+    if (!ok || strstr(log, "error")) compileFailed = 1;
+    char text[1200];
+    snprintf(text, sizeof text, "%s shader: %s%s%s\n", kind == GL_VERTEX_SHADER ? "vertex" : "fragment",
+             ok ? "compiled" : "FAILED", logLength ? ", log:\n" : "", log);
     note(text);
     return shader;
 }
@@ -76,12 +111,26 @@ int main(void) {
 
     vglInitExtended(0, 960, 544, 8 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
 
+    GLuint vs = compile(GL_VERTEX_SHADER, vertexSource), fs = compile(GL_FRAGMENT_SHADER, fragmentSource);
+    if (compileFailed) {
+        note("Cg failed, trying GLSL\n");
+        compileFailed = 0;
+        vs = compile(GL_VERTEX_SHADER, vertexGlsl);
+        fs = compile(GL_FRAGMENT_SHADER, fragmentGlsl);
+        if (compileFailed) {
+            note("GLSL failed too; stopping\n");
+            fclose(results);
+            sceKernelExitProcess(0);
+        }
+    }
     GLuint program = glCreateProgram();
-    glAttachShader(program, compile(GL_VERTEX_SHADER, vertexSource));
-    glAttachShader(program, compile(GL_FRAGMENT_SHADER, fragmentSource));
+    glAttachShader(program, vs);
+    glAttachShader(program, fs);
     glBindAttribLocation(program, 0, "aPos");
     glBindAttribLocation(program, 1, "aTex");
+    note("linking\n");
     glLinkProgram(program);
+    note("linked\n");
     glUseProgram(program);
     GLint vuAt = glGetUniformLocation(program, "vu");
     GLint fuAt = glGetUniformLocation(program, "fu");
