@@ -1,0 +1,20 @@
+diff --git a/src/vkv_image.c b/src/vkv_image.c
+index 5ac2ab6..07a696d 100644
+--- a/src/vkv_image.c
++++ b/src/vkv_image.c
+@@ -9,10 +9,14 @@ static uint32_t vkv_log2(uint32_t v) {
+ 	return r;
+ }
+ 
++/* GXM's swizzle (Z order) has y in the even bits and x in the odd ones, as
++   Vita3K's texture converter has it (renderer/src/texture/format.cpp,
++   encode_morton). The other way round every square texture comes out
++   transposed and every non-square one scrambled in its square tiles. */
+ static uint32_t vkv_morton(uint32_t x, uint32_t y) {
+ 	uint32_t r = 0;
+ 	for (uint32_t b = 0; b < 16 && (x >> b || y >> b); b++)
+-		r |= ((x >> b) & 1u) << (2 * b) | ((y >> b) & 1u) << (2 * b + 1);
++		r |= ((y >> b) & 1u) << (2 * b) | ((x >> b) & 1u) << (2 * b + 1);
+ 	return r;
+ }
+ 
