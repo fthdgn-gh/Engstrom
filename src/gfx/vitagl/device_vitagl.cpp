@@ -147,10 +147,20 @@ public:
             const GLenum gl = format == TextureFormat::BC1   ? GL_COMPRESSED_RGBA_S3TC_DXT1_EXT
                               : format == TextureFormat::BC2 ? GL_COMPRESSED_RGBA_S3TC_DXT3_EXT
                                                              : GL_COMPRESSED_RGBA_S3TC_DXT5_EXT;
-            for (size_t i = 0; i < levels.size(); ++i)
+            // The chain down to its last level of whole 4 x 4 blocks: vitaGL's
+            // upload of the smaller ones crashed (2026-11-29, a track load).
+            size_t count = 1;
+            while (count < levels.size() && levels[count].width >= 4 && levels[count].height >= 4) ++count;
+            for (size_t i = 0; i < count; ++i) {
+                // vitaGL has the GPU copy a level in, then grows the chain for
+                // the next one by copying it with the CPU: done before the
+                // GPU's copy, the full-size level came out black (near
+                // surfaces black, far ones right). So it waits in between.
+                if (i > 0) glFinish();
                 glCompressedTexImage2D(GL_TEXTURE_2D, GLint(i), gl, GLsizei(levels[i].width),
                                        GLsizei(levels[i].height), 0, GLsizei(levels[i].size), levels[i].data);
-            t.mipmapped = levels.size() > 1;
+            }
+            t.mipmapped = count > 1;
         } else {
             // Compressed at a size that is not a power of two: decoded here,
             // its first level only (the Vita's GPU keeps such sizes swizzled
