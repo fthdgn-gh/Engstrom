@@ -40,9 +40,12 @@ private:
     };
 
     std::vector<uint8_t> readEntry(const Entry& entry);
+    std::ifstream open() const;
 
+    // The file is open only while it is read: a game keeps dozens of
+    // archives mounted (the track's, every car's), more than the PS Vita lets
+    // a program have open at once.
     std::string path_;
-    std::ifstream file_;
     std::unordered_map<uint32_t, Entry> entries_;
 };
 

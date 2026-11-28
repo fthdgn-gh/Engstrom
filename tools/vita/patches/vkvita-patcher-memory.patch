@@ -1,0 +1,20 @@
+diff --git a/src/vkv_device.c b/src/vkv_device.c
+index 2e1c15c..8cfa42f 100644
+--- a/src/vkv_device.c
++++ b/src/vkv_device.c
+@@ -28,9 +28,12 @@ static void vkv_display_callback(const void *data) {
+ static void *vkv_patcher_host_alloc(void *user, SceSize size) { (void)user; return malloc(size); }
+ static void  vkv_patcher_host_free(void *user, void *mem) { (void)user; free(mem); }
+ 
+-#define VKV_PATCHER_BUFFER_SIZE (64 * 1024)
+-#define VKV_PATCHER_VUSSE_SIZE  (64 * 1024)
+-#define VKV_PATCHER_FUSSE_SIZE  (64 * 1024)
++/* Every pipeline's blend state is a fragment program of its own: a game with
++   a dozen shaders and several blend modes outgrows 64 KiB of fragment USSE
++   (sceGxmShaderPatcherCreateFragmentProgram fails, 0x805B0024). */
++#define VKV_PATCHER_BUFFER_SIZE (256 * 1024)
++#define VKV_PATCHER_VUSSE_SIZE  (512 * 1024)
++#define VKV_PATCHER_FUSSE_SIZE  (1024 * 1024)
+ 
+ static bool s_gxmInitialized;
+ 

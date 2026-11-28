@@ -51,14 +51,18 @@ uint32_t datNameHash(const std::string& path) {
     return hash % 0xEE6B2800u;
 }
 
-DatArchive::DatArchive(const std::string& path) : path_(path), file_(path, std::ios::binary) {
-    if (!file_) {
-        throw std::runtime_error(path + ": cannot open");
-    }
-    file_.seekg(0, std::ios::end);
-    const uint64_t fileSize = uint64_t(file_.tellg());
+std::ifstream DatArchive::open() const {
+    std::ifstream file(path_, std::ios::binary);
+    if (!file) throw std::runtime_error(path_ + ": cannot open");
+    return file;
+}
 
-    const std::vector<uint8_t> header = readAt(file_, 0, 8, path);
+DatArchive::DatArchive(const std::string& path) : path_(path) {
+    std::ifstream file = open();
+    file.seekg(0, std::ios::end);
+    const uint64_t fileSize = uint64_t(file.tellg());
+
+    const std::vector<uint8_t> header = readAt(file, 0, 8, path);
     ByteReader h(header, path);
     const int32_t count = h.i32();
     const uint32_t tableOffset = h.u32();
@@ -66,7 +70,7 @@ DatArchive::DatArchive(const std::string& path) : path_(path), file_(path, std::
         throw ParseError(path + ": not a Juiced .dat archive");
     }
 
-    const std::vector<uint8_t> table = readAt(file_, tableOffset, size_t(count) * 20, path);
+    const std::vector<uint8_t> table = readAt(file, tableOffset, size_t(count) * 20, path);
     ByteReader t(table, path);
     entries_.reserve(size_t(count));
     for (int32_t i = 0; i < count; ++i) {
@@ -96,20 +100,21 @@ std::vector<uint8_t> DatArchive::readEntry(const Entry& entry) {
     if (entry.size < 0 || entry.chunkCount < 0) {
         throw ParseError(path_ + ": corrupt entry");
     }
+    std::ifstream file = open();
     if (entry.packedSize == 0) {
-        return readAt(file_, entry.offset, size_t(entry.size), path_);
+        return readAt(file, entry.offset, size_t(entry.size), path_);
     }
 
     // Compressed: a list of (offset, size) chunks, each a zlib stream of at
     // most 0x8000 bytes when inflated.
-    const std::vector<uint8_t> chunkTable = readAt(file_, entry.offset, size_t(entry.chunkCount) * 8, path_);
+    const std::vector<uint8_t> chunkTable = readAt(file, entry.offset, size_t(entry.chunkCount) * 8, path_);
     ByteReader chunks(chunkTable, path_);
     std::vector<uint8_t> out(size_t(entry.size));
     size_t written = 0;
     for (int32_t i = 0; i < entry.chunkCount; ++i) {
         const uint32_t chunkOffset = chunks.u32();
         const int32_t chunkSize = chunks.i32();
-        const std::vector<uint8_t> packed = readAt(file_, chunkOffset, size_t(chunkSize), path_);
+        const std::vector<uint8_t> packed = readAt(file, chunkOffset, size_t(chunkSize), path_);
         uLongf outLength = uLongf(out.size() - written);
         if (uncompress(out.data() + written, &outLength, packed.data(), uLong(packed.size())) != Z_OK) {
             throw ParseError(path_ + ": cannot inflate chunk at offset " + std::to_string(chunkOffset));
