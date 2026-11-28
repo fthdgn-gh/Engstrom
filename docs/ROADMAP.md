@@ -139,7 +139,7 @@ the feature they belong to.
 |---|---|---|---|
 | Windows (x86_64) | — | done | [port/building.md](port/building.md) |
 | Linux, macOS (x86_64, ARM) | — | — | Floating-point differences: replays compare finish times and order there |
-| PS Vita | — | — | Later; the design floor. vitaGL, GXM or vkvita ([port/architecture.md](port/architecture.md)) |
+| PS Vita | — | partial | The graphics backend runs on the console (SDL_gpu on vkvita, gfxcheck at 60 fps); the game not built for it yet. Car reflections and flare occlusion need Vita versions ([port/vita.md](port/vita.md)) |
 | iOS, Android | — | — | SDL3 and SDL GPU; an on-screen controller for the action layer; game files under the platforms' storage rules |
 | PS4, PS5 | — | — | Their own platform and graphics backends |
 | PSP | — | — | Stretch goal, if the Vita runs well: converted, reduced assets |

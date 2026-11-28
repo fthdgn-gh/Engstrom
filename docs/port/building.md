@@ -198,7 +198,7 @@ The user's folder holds `settings.toml`, `controls.toml`,
 3. the system's folder for Engstrom: `%APPDATA%\Engstrom\` on Windows,
    `~/.local/share/Engstrom/` on Linux (`$XDG_DATA_HOME`),
    `~/Library/Application Support/Engstrom/` on macOS, `/data/engstrom/`
-   on the PS5. Builds before 2026-11-28 used an `Engstrom` folder inside
+   on the PS5, `ux0:data/Engstrom/` on the PS Vita. Builds before 2026-11-28 used an `Engstrom` folder inside
    it; its files are moved up once.
 
 The game logs which one it uses ("user folder: ..."). Other platforms'
@@ -218,6 +218,10 @@ The game's files go in `/data/engstrom/`, beside the settings and saves
 them; the search after the remembered folder and the title's own:
 `/data/engstrom`, then `/mnt/usb0/engstrom`, `/mnt/usb1/engstrom`
 (`platform::gameFolderHints`).
+
+**PS Vita** (homebrew, in progress; [vita.md](vita.md)): the game's files
+in `ux0:data/Engstrom/` beside Engstrom's own, else the same folder on
+`uma0:` or `imc0:`.
 
 The examples use `build/linux-x64`; on Windows the folder is
 `build/windows-x64` (and the programs end in `.exe`).
