@@ -186,6 +186,20 @@ screen's 522k pixels. So the Vita needs fragment shaders of its own, one
 per shading kind with only that kind's work, as short as the game's own
 SM2 programs. The vertex shader is not the problem.
 
+The Vita's own fragment shaders (`src/gfx/vitagl/shaders`: only their
+kind's work, colour in half precision, fog one `exp` switched by a factor,
+no per-pixel clip ellipse or debug views) against the translated ones, 500
+draws (frame time; 16.7 ms is the display's):
+
+| Kind | 29 x 16 px, translated | Vita's | 96 x 54 px, translated | Vita's |
+|---|---|---|---|---|
+| Unlit | 61.6 ms | 16.5 ms | 136.9 ms | 16.7 ms |
+| Textured | 93.2 ms | 18.6 ms | 218.0 ms | 20.5 ms |
+| Tarmac | 107.2 ms | 34.4 ms | 267.0 ms | 49.9 ms |
+
+Compiled on the console in 0.24, 0.36 and 0.74 s (the translated ones 1-4
+s). So the vitaGL backend gets shaders of its own, one per kind.
+
 Also found:
 - SDL3 3.4.20 (VitaSDK's) runs beside vitaGL: video, a window, gamepads, an
   audio stream. So the vitaGL build needs neither vkvita nor our SDL.
