@@ -21,6 +21,10 @@ public:
     using std::runtime_error::runtime_error;
 };
 
+// The text of a fixed-size field of `size` bytes: up to its first NUL, or
+// all of it when there is none (strnlen, which is POSIX, not C++).
+std::string fixedText(const char* field, size_t size);
+
 class ByteReader {
 public:
     ByteReader(const std::vector<uint8_t>& data, std::string sourceName);

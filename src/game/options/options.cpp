@@ -1,5 +1,6 @@
 #include "game/options/options.h"
 
+#include "core/byte_reader.h"
 #include "core/config_file.h"
 
 #include <algorithm>
@@ -171,7 +172,7 @@ bool applyGameSettings(const std::vector<uint8_t>& d, Options& o) {
     };
     const auto text = [&](size_t at, size_t size) {
         const char* p = reinterpret_cast<const char*>(d.data() + at);
-        return std::string(p, strnlen(p, size));
+        return core::fixedText(p, size);
     };
     const auto volume = [](float v) { return std::clamp(v, 0.0f, 1.0f); };
     o.music = volume(f32(0x000));

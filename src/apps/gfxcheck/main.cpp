@@ -1,0 +1,355 @@
+// gfxcheck: the graphics backend on its own, without the game's files. Draws
+// cubes in several of the game's shading kinds, a render texture shown on a
+// quad, a render cube reflected by car paint and chrome, compressed (BC1,
+// BC2, BC3) and plain textures, an overlay and a light flare that reads the
+// depth buffer. Logs how long each new kind of draw took the first time (on
+// the Vita: its shaders compiled on the console), the frame times and the
+// memory left. For a new target's first run (docs/port/vita.md).
+//
+//   gfxcheck [--frames n]   (default 600, about ten seconds; Esc quits sooner)
+//
+// The log goes to the user's folder's gfxcheck.log as well as stderr, and
+// frame 120 to gfxcheck.png there (reading a frame back is checked too).
+
+#include "core/log.h"
+#include "core/math.h"
+#include "core/png.h"
+#include "gfx/device.h"
+#include "platform/platform.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <exception>
+#include <string>
+#include <vector>
+
+#ifdef __vita__
+// The C heap: one block taken at start. The extended budget has ~356 MiB of
+// main memory; GXM and vkvita take theirs from what the heap leaves.
+extern "C" {
+int _newlib_heap_size_user = 192 * 1024 * 1024;
+}
+#endif
+
+namespace {
+
+using Clock = std::chrono::steady_clock;
+
+double millisecondsSince(Clock::time_point start) {
+    return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+}
+
+void logMemory(const char* when) {
+    const std::string note = platform::memoryNote();
+    if (!note.empty()) core::logInfo(std::string(when) + ": " + note);
+}
+
+// A checkerboard of `size` (a power of two) with its mipmaps, RGBA8.
+gfx::TextureId checkerTexture(gfx::Device& device, uint32_t size, const uint8_t a[4], const uint8_t b[4]) {
+    std::vector<std::vector<uint8_t>> pixels;
+    std::vector<gfx::TextureLevel> levels;
+    for (uint32_t s = size; s >= 1; s /= 2) {
+        std::vector<uint8_t> level(size_t(s) * s * 4);
+        const uint32_t cell = std::max(1u, s / 8);
+        for (uint32_t y = 0; y < s; ++y) {
+            for (uint32_t x = 0; x < s; ++x) {
+                const uint8_t* c = ((x / cell + y / cell) % 2) ? a : b;
+                std::copy(c, c + 4, &level[(size_t(y) * s + x) * 4]);
+            }
+        }
+        pixels.push_back(std::move(level));
+    }
+    uint32_t s = size;
+    for (const auto& level : pixels) {
+        levels.push_back({s, s, level.data(), level.size()});
+        s /= 2;
+    }
+    return device.createTexture(gfx::TextureFormat::RGBA8, levels);
+}
+
+// A block-compressed texture of `size` with its mipmaps: each 4x4 block a
+// gradient between two RGB565 colours (BC1's colour block; BC2 and BC3 put
+// 8 bytes of alpha before it, fully opaque here).
+gfx::TextureId blockTexture(gfx::Device& device, gfx::TextureFormat format, uint32_t size, uint16_t c0, uint16_t c1) {
+    const size_t blockBytes = format == gfx::TextureFormat::BC1 ? 8 : 16;
+    std::vector<std::vector<uint8_t>> data;
+    std::vector<gfx::TextureLevel> levels;
+    for (uint32_t s = size; s >= 1; s /= 2) {
+        const uint32_t blocks = std::max(1u, s / 4);
+        std::vector<uint8_t> level;
+        for (uint32_t i = 0; i < blocks * blocks; ++i) {
+            if (blockBytes == 16) {
+                if (format == gfx::TextureFormat::BC2) {
+                    level.insert(level.end(), 8, 0xFF);  // 4-bit alphas, all 15
+                } else {
+                    const uint8_t bc3Alpha[8] = {255, 255, 0, 0, 0, 0, 0, 0};  // alpha0 = alpha1 = 255
+                    level.insert(level.end(), bc3Alpha, bc3Alpha + 8);
+                }
+            }
+            const bool odd = ((i % blocks) + (i / blocks)) % 2;
+            const uint16_t first = odd ? c0 : c1, second = odd ? c1 : c0;
+            // c0 > c1 for BC1's four-colour mode; indices 0,2,3,1 across each row.
+            const uint16_t hi = std::max(first, second), lo = std::min(first, second);
+            const uint8_t block[8] = {uint8_t(hi), uint8_t(hi >> 8), uint8_t(lo), uint8_t(lo >> 8),
+                                      0xB4, 0xB4, 0xB4, 0xB4};
+            level.insert(level.end(), block, block + 8);
+        }
+        data.push_back(std::move(level));
+    }
+    uint32_t s = size;
+    for (const auto& level : data) {
+        levels.push_back({s, s, level.data(), level.size()});
+        s /= 2;
+    }
+    return device.createTexture(format, levels);
+}
+
+// A cube map of six flat colours, `size` square.
+gfx::TextureId colourCube(gfx::Device& device, uint32_t size) {
+    const uint8_t colours[6][4] = {{220, 60, 60, 255}, {60, 220, 60, 255},  {60, 60, 220, 255},
+                                   {220, 220, 60, 255}, {60, 220, 220, 255}, {220, 60, 220, 255}};
+    std::vector<std::vector<uint8_t>> pixels(6);
+    std::vector<std::vector<gfx::TextureLevel>> faces(6);
+    for (int f = 0; f < 6; ++f) {
+        pixels[f].resize(size_t(size) * size * 4);
+        for (size_t p = 0; p < pixels[f].size(); p += 4) std::copy(colours[f], colours[f] + 4, &pixels[f][p]);
+        faces[f].push_back({size, size, pixels[f].data(), pixels[f].size()});
+    }
+    return device.createCubeTexture(gfx::TextureFormat::RGBA8, faces);
+}
+
+gfx::Vertex vertex(float x, float y, float z, float nx, float ny, float nz, float u, float v) {
+    gfx::Vertex out{};
+    out.position[0] = x;
+    out.position[1] = y;
+    out.position[2] = z;
+    out.normal[0] = nx;
+    out.normal[1] = ny;
+    out.normal[2] = nz;
+    std::fill(out.colour, out.colour + 4, uint8_t(255));
+    out.uv[0] = out.uv2[0] = u;
+    out.uv[1] = out.uv2[1] = v;
+    return out;
+}
+
+// A cube of side 2 x `half`, 24 vertices (a normal per face).
+gfx::MeshId cubeMesh(gfx::Device& device, float half, uint32_t& indexCount) {
+    std::vector<gfx::Vertex> vertices;
+    std::vector<uint16_t> indices;
+    const float n[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    for (int f = 0; f < 6; ++f) {
+        const core::Vec3 normal = {n[f][0], n[f][1], n[f][2]};
+        // Two axes across the face, so (u x v) points along the normal.
+        const core::Vec3 u = std::abs(normal.y) > 0.5f ? core::Vec3{1, 0, 0} : core::Vec3{normal.z, 0, -normal.x};
+        const core::Vec3 v = {normal.y * u.z - normal.z * u.y, normal.z * u.x - normal.x * u.z,
+                              normal.x * u.y - normal.y * u.x};
+        const uint16_t base = uint16_t(vertices.size());
+        for (int c = 0; c < 4; ++c) {
+            const float su = (c & 1) ? 1.0f : -1.0f, sv = (c & 2) ? 1.0f : -1.0f;
+            const core::Vec3 p = (normal + u * su + v * sv) * half;
+            vertices.push_back(vertex(p.x, p.y, p.z, normal.x, normal.y, normal.z, (su + 1) / 2, (sv + 1) / 2));
+        }
+        const uint16_t quad[6] = {0, 1, 2, 1, 3, 2};
+        for (uint16_t q : quad) indices.push_back(uint16_t(base + q));
+    }
+    indexCount = uint32_t(indices.size());
+    return device.createMesh(vertices, indices);
+}
+
+// A unit quad in x, y (z = 0), corners' UVs 0..1, facing -z.
+gfx::MeshId quadMesh(gfx::Device& device) {
+    std::vector<gfx::Vertex> vertices = {vertex(-1, -1, 0, 0, 0, -1, 0, 1), vertex(1, -1, 0, 0, 0, -1, 1, 1),
+                                         vertex(-1, 1, 0, 0, 0, -1, 0, 0), vertex(1, 1, 0, 0, 0, -1, 1, 0)};
+    return device.createMesh(vertices, {0, 2, 1, 1, 2, 3});
+}
+
+struct Scene {
+    uint32_t cubeIndices = 0;
+    gfx::MeshId cube = 0, quad = 0;
+    gfx::TextureId checker = 0, bc1 = 0, bc2 = 0, bc3 = 0, environment = 0;
+    gfx::TextureId renderTexture = 0, renderCube = 0;
+};
+
+// The first time each kind of draw is seen: how long draw() took (where a
+// backend builds a pipeline, and the Vita compiles its shaders).
+struct FirstDraws {
+    std::vector<std::string> seen;
+    void draw(gfx::Device& device, const gfx::DrawCall& call, const std::string& kind) {
+        const bool first = std::find(seen.begin(), seen.end(), kind) == seen.end();
+        const auto start = Clock::now();
+        device.draw(call);
+        if (!first) return;
+        seen.push_back(kind);
+        core::logInfo("first " + kind + ": " + std::to_string(int(millisecondsSince(start))) + " ms");
+    }
+};
+
+gfx::DrawCall cubeCall(const Scene& scene, gfx::TextureId texture, gfx::Shading shading, core::Vec3 at, float angle) {
+    gfx::DrawCall call;
+    call.mesh = scene.cube;
+    call.indexCount = scene.cubeIndices;
+    call.texture = texture;
+    call.shading = shading;
+    call.model = core::Mat4::translation(at) * core::Mat4::rotationY(angle) * core::Mat4::rotationX(angle * 0.7f);
+    return call;
+}
+
+// The scene's cubes, as the main frame and the render targets draw them.
+void drawCubes(gfx::Device& device, FirstDraws& first, const Scene& scene, float t, bool main) {
+    first.draw(device, cubeCall(scene, scene.checker, gfx::Shading::Textured, {-150, 60, 0}, t), "Textured RGBA8");
+    first.draw(device, cubeCall(scene, scene.bc1, gfx::Shading::Textured, {0, 60, 0}, -t), "Textured BC1");
+    first.draw(device, cubeCall(scene, scene.bc2, gfx::Shading::Unlit, {150, 60, 0}, t * 0.5f), "Unlit BC2");
+    if (!main) return;
+    gfx::DrawCall paint = cubeCall(scene, scene.bc3, gfx::Shading::Paint, {-150, -80, 0}, t * 0.8f);
+    paint.tint[0] = 0.8f, paint.tint[1] = 0.1f, paint.tint[2] = 0.1f;
+    first.draw(device, paint, "Paint (render cube reflected)");
+    gfx::DrawCall chrome = cubeCall(scene, scene.checker, gfx::Shading::Chrome, {0, -80, 0}, -t * 0.6f);
+    first.draw(device, chrome, "Chrome");
+    gfx::DrawCall building = cubeCall(scene, scene.checker, gfx::Shading::Textured, {150, -80, 0}, t * 0.3f);
+    building.environment = scene.environment;
+    building.alpha = gfx::WrittenAlpha::Building;
+    first.draw(device, building, "Textured, own cube map");
+}
+
+void run(int frames) {
+    auto window = platform::createWindow("Engstrom gfxcheck", 960, 544);
+    core::setLogFile(window->settingsFolder() + "gfxcheck.log");
+    core::logInfo("gfxcheck: " + std::to_string(frames) + " frames");
+    logMemory("start");
+
+    auto start = Clock::now();
+    auto device = gfx::createDevice(*window);
+    core::logInfo("device: " + std::to_string(int(millisecondsSince(start))) + " ms");
+    logMemory("device made");
+
+    Scene scene;
+    start = Clock::now();
+    const uint8_t white[4] = {235, 235, 235, 255}, grey[4] = {90, 90, 110, 255};
+    scene.checker = checkerTexture(*device, 256, white, grey);
+    scene.bc1 = blockTexture(*device, gfx::TextureFormat::BC1, 128, 0xF800, 0x001F);  // red, blue
+    scene.bc2 = blockTexture(*device, gfx::TextureFormat::BC2, 128, 0x07E0, 0xFFE0);  // green, yellow
+    scene.bc3 = blockTexture(*device, gfx::TextureFormat::BC3, 128, 0xFFFF, 0x8410);  // white, grey
+    scene.environment = colourCube(*device, 64);
+    scene.renderTexture = device->createRenderTexture(512, 256);
+    scene.renderCube = device->createRenderCube(128);
+    scene.cube = cubeMesh(*device, 45.0f, scene.cubeIndices);
+    scene.quad = quadMesh(*device);
+    core::logInfo("textures and meshes: " + std::to_string(int(millisecondsSince(start))) + " ms");
+    logMemory("scene made");
+
+    FirstDraws first;
+    double frameSum = 0, frameMax = 0;
+    int frameCount = 0;
+    const auto runStart = Clock::now();
+    for (int frame = 0; frame < frames; ++frame) {
+        platform::InputState input;
+        window->pollEvents(input);
+        if (input.quitRequested || input.keyEscape) break;
+        const auto frameStart = Clock::now();
+        const float t = float(std::chrono::duration<double>(frameStart - runStart).count());
+
+        // One face of the render cube a frame, seen from the scene's middle.
+        gfx::FrameParams cubeFrame;
+        cubeFrame.target.cube = scene.renderCube;
+        cubeFrame.target.face = frame % 6;
+        const core::Vec3 dirs[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+        const core::Vec3 ups[6] = {{0, 1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {0, 1, 0}, {0, 1, 0}};
+        cubeFrame.view = core::Mat4::lookAt({0, 0, -200}, core::Vec3{0, 0, -200} + dirs[frame % 6], ups[frame % 6]);
+        cubeFrame.cameraPosition = {0, 0, -200};
+        cubeFrame.fovY = 1.5707963f;
+        cubeFrame.clearColour[0] = 0.1f, cubeFrame.clearColour[1] = 0.3f, cubeFrame.clearColour[2] = 0.5f;
+        if (device->beginFrame(cubeFrame)) {
+            drawCubes(*device, first, scene, t, false);
+            device->endFrame();
+        }
+
+        // The render texture: the cubes from above.
+        gfx::FrameParams textureFrame;
+        textureFrame.target.texture = scene.renderTexture;
+        textureFrame.view = core::Mat4::lookAt({0, 500, -1}, {0, 0, 0}, {0, 1, 0});
+        textureFrame.cameraPosition = {0, 500, -1};
+        textureFrame.clearColour[0] = 0.3f, textureFrame.clearColour[1] = 0.1f, textureFrame.clearColour[2] = 0.1f;
+        if (device->beginFrame(textureFrame)) {
+            drawCubes(*device, first, scene, t, false);
+            device->endFrame();
+        }
+
+        // The main frame.
+        gfx::FrameParams params;
+        params.view = core::Mat4::lookAt({0, 0, -450}, {0, 0, 0}, {0, 1, 0});
+        params.cameraPosition = {0, 0, -450};
+        params.fovY = 0.9f;
+        params.environmentMap = scene.renderCube;
+        if (!device->beginFrame(params)) continue;
+        drawCubes(*device, first, scene, t, true);
+
+        gfx::DrawCall screen;  // the render texture on a quad, top right
+        screen.mesh = scene.quad;
+        screen.indexCount = 6;
+        screen.texture = scene.renderTexture;
+        screen.shading = gfx::Shading::Unlit;
+        screen.overlay = true;
+        screen.model = core::Mat4::translation({0.7f, 0.75f, 0}) *
+                       core::Mat4::fromArray(std::vector<float>{0.25f, 0, 0, 0, 0, 0.2f, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}.data());
+        first.draw(*device, screen, "Overlay (render texture)");
+
+        gfx::DrawCall flare;  // a flare that reads the depth buffer at the cubes' middle
+        flare.mesh = scene.quad;
+        flare.indexCount = 6;
+        flare.shading = gfx::Shading::Unlit;
+        flare.blend = gfx::BlendMode::Additive;
+        flare.depthTest = false;
+        flare.occlusion = true;
+        flare.tint[0] = 1.0f, flare.tint[1] = 0.8f, flare.tint[2] = 0.3f, flare.tint[3] = 0.8f;
+        flare.model = core::Mat4::translation({0, 60, -60}) * core::Mat4::fromArray(std::vector<float>{
+                                                                  30, 0, 0, 0, 0, 30, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}
+                                                                  .data());
+        first.draw(*device, flare, "Flare (depth occlusion)");
+        device->endFrame();
+
+        if (frame == 120) {
+            const auto shotStart = Clock::now();
+            const gfx::Image shot = device->captureFrame();
+            const std::string path = window->settingsFolder() + "gfxcheck.png";
+            const bool saved = !shot.rgba.empty() && core::writePng(path, shot.width, shot.height, shot.rgba);
+            core::logInfo(std::string(saved ? "frame saved to " + path : "frame NOT saved") + " (" +
+                          std::to_string(shot.width) + "x" + std::to_string(shot.height) + ", " +
+                          std::to_string(int(millisecondsSince(shotStart))) + " ms)");
+        }
+
+        const double ms = millisecondsSince(frameStart);
+        if (frame > 0) {  // the first frame builds the pipelines
+            frameSum += ms;
+            frameMax = std::max(frameMax, ms);
+            ++frameCount;
+        }
+        if (frame > 0 && frame % 120 == 0) {
+            core::logInfo("frames " + std::to_string(frame - 119) + "-" + std::to_string(frame) + ": average " +
+                          std::to_string(frameSum / frameCount).substr(0, 5) + " ms, worst " +
+                          std::to_string(frameMax).substr(0, 5) + " ms");
+            frameSum = frameMax = 0;
+            frameCount = 0;
+            logMemory("now");
+        }
+    }
+    core::logInfo("done");
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    int frames = 600;
+    for (int i = 1; i < argc; ++i) {
+        if (std::string(argv[i]) == "--frames" && i + 1 < argc) frames = std::max(1, std::atoi(argv[++i]));
+    }
+    try {
+        run(frames);
+    } catch (const std::exception& e) {
+        core::logError(std::string("gfxcheck: ") + e.what());
+        return 1;
+    }
+    return 0;
+}

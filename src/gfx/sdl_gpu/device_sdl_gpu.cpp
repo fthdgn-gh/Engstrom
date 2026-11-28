@@ -632,7 +632,14 @@ public:
 
     void endFrame() override {
         if (pass_) SDL_EndGPURenderPass(pass_);
-        if (cmd_ && swapchain_ && brightness_ != 0.5f) {
+        // vkvita (the Vita) blits on the CPU after waiting for the GPU: a
+        // draw there always, a blit elsewhere unless the brightness ramps.
+#ifdef __vita__
+        constexpr bool kBlitOnCpu = true;
+#else
+        constexpr bool kBlitOnCpu = false;
+#endif
+        if (cmd_ && swapchain_ && (kBlitOnCpu || brightness_ != 0.5f)) {
             present();
         } else if (cmd_ && swapchain_) {
             SDL_GPUBlitInfo blit{};

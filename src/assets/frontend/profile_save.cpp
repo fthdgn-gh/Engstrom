@@ -39,7 +39,7 @@ std::map<std::string, std::vector<uint8_t>> parseSaveSet(const std::vector<uint8
     for (uint32_t i = 0; i < count; ++i) {
         const size_t entry = directory + i * kEntry;
         const char* name = reinterpret_cast<const char*>(data.data() + entry);
-        const std::string key(name, strnlen(name, kNameBytes));
+        const std::string key = core::fixedText(name, kNameBytes);
         const uint32_t size = u32(data, entry + kNameBytes);
         if (at + size > directory) throw core::ParseError("save: section " + key + " runs past the directory");
         sections[key] =

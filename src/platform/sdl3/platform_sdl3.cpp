@@ -452,6 +452,10 @@ std::string defaultSettingsFolder() {
     // so reinstalling or updating Engstrom keeps them.
     SDL_CreateDirectory("/data/engstrom");
     return "/data/engstrom/";
+#elif defined(__vita__)
+    // The Vita (homebrew): ux0:data, where homebrew keeps its files.
+    SDL_CreateDirectory("ux0:data/Engstrom");
+    return "ux0:data/Engstrom/";
 #else
     // No organisation folder: %APPDATA%\Engstrom\ on Windows,
     // ~/.local/share/Engstrom/ on Linux (XDG_DATA_HOME),
@@ -472,12 +476,25 @@ std::string executableFolder() {
 #ifdef __PROSPERO__
 extern "C" int sceKernelAvailableFlexibleMemorySize(size_t* size);
 #endif
+#ifdef __vita__
+#include <psp2/kernel/sysmem.h>
+#endif
 
 std::string memoryNote() {
 #ifdef __PROSPERO__
     size_t free = 0;
     if (sceKernelAvailableFlexibleMemorySize(&free) != 0) return {};
     return "flexible memory free " + std::to_string(free >> 20) + " MiB";
+#elif defined(__vita__)
+    // Outside the C heap (a block of its own, taken at start): the kernel's
+    // main memory (thread stacks, GXM), CDRAM (video memory) and the
+    // physically contiguous pool.
+    SceKernelFreeMemorySizeInfo info{};
+    info.size = sizeof info;
+    if (sceKernelGetFreeMemorySize(&info) < 0) return {};
+    return "free: main " + std::to_string(info.size_user >> 20) + " MiB, cdram " +
+           std::to_string(info.size_cdram >> 20) + " MiB, phycont " + std::to_string(info.size_phycont >> 20) +
+           " MiB";
 #else
     return {};
 #endif
@@ -489,6 +506,9 @@ std::vector<std::string> gameFolderHints() {
     // and Engstrom's share no names), then the first USB drives' engstrom
     // folders. (The title's own folder is tried before these.)
     return {"/data/engstrom", "/mnt/usb0/engstrom", "/mnt/usb1/engstrom"};
+#elif defined(__vita__)
+    // The Vita: the user's folder itself, then the other memory devices'.
+    return {"ux0:data/Engstrom", "uma0:data/Engstrom", "imc0:data/Engstrom"};
 #else
     return {};
 #endif

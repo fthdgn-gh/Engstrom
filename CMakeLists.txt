@@ -42,6 +42,11 @@ if(PS5)
     set(ENGSTROM_TARGET ps5)
     include(cmake/ps5/ps5.cmake)
 endif()
+# The PS Vita (homebrew, VitaSDK's toolchain): its own target and setup.
+if(VITA)
+    set(ENGSTROM_TARGET vita)
+    include(cmake/vita/vita.cmake)
+endif()
 message(STATUS "Target: ${ENGSTROM_TARGET}")
 
 set(ENGSTROM_PLATFORM "sdl3" CACHE STRING "Platform backend (sdl3)")

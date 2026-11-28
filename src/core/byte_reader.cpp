@@ -50,12 +50,16 @@ float ByteReader::f32() {
     return v;
 }
 
+std::string fixedText(const char* field, size_t size) {
+    const void* nul = std::memchr(field, 0, size);
+    return std::string(field, nul ? size_t(static_cast<const char*>(nul) - field) : size);
+}
+
 std::string ByteReader::fixedString(size_t size) {
     require(size);
-    const char* start = reinterpret_cast<const char*>(data_.data() + offset_);
-    size_t length = strnlen(start, size);
+    std::string text = fixedText(reinterpret_cast<const char*>(data_.data() + offset_), size);
     offset_ += size;
-    return std::string(start, length);
+    return text;
 }
 
 std::vector<uint8_t> ByteReader::bytes(size_t count) {
