@@ -247,8 +247,11 @@ and 1600 whose 4:3 size the screen holds in both directions (800 needs
 draws them at their own pixel size: the boxes scale with the screen, the
 text does not. At 1920×1080 that is the 1280 files, text at 1280/1920 of
 the stretched size, which matches photos of the game at 1920×1080. The
-port does the same (`UiScreen::TextSize::Native`); `Scaled` (viewer
-`--ui-scaled-text`) stretches the files with the layout instead.
+port does the same (`UiScreen::TextSize::Native`), except below 720
+lines (the PS Vita's 960×544, where the game would draw the 640 files'
+12-pixel letters): there it draws the files for twice the screen at half
+their size, the same proportions with finer letters. `Scaled` (viewer and
+game `--ui-scaled-text`) stretches the files with the layout instead.
 
 The HUD's colour is the car's: the garage offers the `[DialColour]` lines of
 `cardefs.txt` (11 in 1.1, `hudcolourmenu` previews them), each a panel colour

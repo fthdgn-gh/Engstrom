@@ -49,6 +49,10 @@ public:
     // screen holds in both directions) drawn at its own pixel
     // size, so text keeps its size while the boxes scale. Scaled: that file
     // stretched with the layout.
+    // Native: the game's font files for the screen at their own size
+    // (below 720 lines the port's finer files at a fraction of it:
+    // nativeTextFactor). Scaled: the files for the layout's width,
+    // stretched to it.
     enum class TextSize { Native, Scaled };
     void setTextSize(TextSize size) { textSize_ = size; }
 
@@ -238,6 +242,7 @@ private:
     gfx::TextureId texture(const std::string& name);
     const Font* font(const std::string& name, int fileWidth);
     int fontWidth(float width, float height) const;  // which font files a screen uses
+    int nativeFontWidth(float width, float height) const;  // the files native text uses (finer below 720 lines)
     // cornerColours (optional): top left, top right, bottom left, bottom
     // right, interpolated across the quad in place of `colour`.
     void quad(gfx::Device& device, const float corners[4][2], gfx::TextureId texture, const float uv[4],

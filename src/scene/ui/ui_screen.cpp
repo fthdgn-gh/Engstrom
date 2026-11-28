@@ -68,6 +68,21 @@ float nativeTextScale(float width, float height) {
     return base > 1600.0f ? base / 1600.0f : 1.0f;
 }
 
+// Native text below 720 lines (the PS Vita's 544): the font files for twice
+// the screen, drawn at half their size. The same proportions as the game's
+// rule (at 960 x 544 the 640 files are to the layout what the 1280 ones are
+// at 1920 x 1080), with the finer files' letters instead of 12-pixel ones.
+// The port's (the game would draw the 640 files).
+float nativeTextFactor(float height) {
+    return height < 720.0f ? 2.0f : 1.0f;
+}
+
+// The size the native font files are drawn at (UiScreen::nativeFontWidth).
+float nativeDrawScale(float width, float height) {
+    const float k = nativeTextFactor(height);
+    return nativeTextScale(width * k, height * k) / k;
+}
+
 } // namespace
 
 UiScreen::UiScreen(gfx::Device& device, const std::string& installDir, const std::string& name,
@@ -358,6 +373,11 @@ gfx::TextureId UiScreen::texture(const std::string& name) {
     return id;
 }
 
+int UiScreen::nativeFontWidth(float width, float height) const {
+    const float k = nativeTextFactor(height);
+    return fontWidth(width * k, height * k);
+}
+
 int UiScreen::fontWidth(float width, float height) const {
     int file = kFontSizes[0][0];
     for (const auto& size : kFontSizes) {
@@ -482,7 +502,7 @@ void UiScreen::text(gfx::Device& device, const assets::UiElement& e, const State
     // Native: the screen's font files at their size. Scaled: the files for
     // the layout's width, stretched to it.
     const bool native = textSize_ == TextSize::Native;
-    const Font* f = font(fp->values[0], native ? fontWidth(width_, height_) : fontWidth(sp.scale, sp.scale * 0.75f));
+    const Font* f = font(fp->values[0], native ? nativeFontWidth(width_, height_) : fontWidth(sp.scale, sp.scale * 0.75f));
     if (!f) return;
     float colour[4];
     colourOf(fp, 1, colour);
@@ -497,7 +517,7 @@ void UiScreen::text(gfx::Device& device, const assets::UiElement& e, const State
         if (state.pulse < -1.0f) state.pulse = 1.0f;
         colour[3] = std::min(colour[3], std::clamp(std::fabs(state.pulse) + 0.25f, 0.25f, 1.0f));
     }
-    const float scale = native ? nativeTextScale(width_, height_) : sp.scale / float(f->screenWidth);
+    const float scale = native ? nativeDrawScale(width_, height_) : sp.scale / float(f->screenWidth);
     const std::vector<uint32_t> cps = codePoints(s);
     // A fixed-width font: every character but a space and '_' takes the
     // same advance (pixels on this screen, in the font's units here).
@@ -623,8 +643,8 @@ const UiScreen::Font* UiScreen::fontFor(const assets::UiProperty* fp, float scal
     // the layout's width, stretched to it.
     const bool native = textSize_ == TextSize::Native;
     const Font* f =
-        font(fp->values[0], native ? fontWidth(width_, height_) : fontWidth(scaleWidth, scaleWidth * 0.75f));
-    if (f) scale = native ? nativeTextScale(width_, height_) : scaleWidth / float(f->screenWidth);
+        font(fp->values[0], native ? nativeFontWidth(width_, height_) : fontWidth(scaleWidth, scaleWidth * 0.75f));
+    if (f) scale = native ? nativeDrawScale(width_, height_) : scaleWidth / float(f->screenWidth);
     return f;
 }
 
@@ -903,13 +923,15 @@ void UiScreen::drawText(gfx::Device& device, float width, float height, const st
                         float baseline, const std::string& s, const float rgba[4]) {
     width_ = std::max(width, 1.0f);
     height_ = std::max(height, 1.0f);
-    const Font* f = font(fontName, fontWidth(width_, height_));
-    if (f) glyphs(device, *f, nativeTextScale(width_, height_), x, baseline, codePoints(s), rgba, 0.0f);
+    const Font* f = font(fontName, nativeFontWidth(width_, height_));
+    if (f) glyphs(device, *f, nativeDrawScale(width_, height_), x, baseline, codePoints(s), rgba, 0.0f);
 }
 
 float UiScreen::textWidth(float width, float height, const std::string& fontName, const std::string& s) {
-    const Font* f = font(fontName, fontWidth(std::max(width, 1.0f), std::max(height, 1.0f)));
-    return f ? measure(*f, nativeTextScale(width, height), codePoints(s)) : 0.0f;
+    width = std::max(width, 1.0f);
+    height = std::max(height, 1.0f);
+    const Font* f = font(fontName, nativeFontWidth(width, height));
+    return f ? measure(*f, nativeDrawScale(width, height), codePoints(s)) : 0.0f;
 }
 
 void UiScreen::draw(gfx::Device& device, float width, float height, float seconds) {

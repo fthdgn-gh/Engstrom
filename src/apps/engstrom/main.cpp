@@ -55,6 +55,7 @@ struct Args {
     bool intro = true;                 // (testing) false: races start without their track intro
     bool mute = false;                 // (testing) no sound out (everything still plays)
     bool uiAnchored = false;           // (testing) the windows' 4:3 layout kept to the screen edges
+    bool uiScaledText = false;         // (testing) UI text stretched with the layout, not at its own size
     std::string padPrompts;            // (testing) a pad's prompts whatever is used: letters, letters-mirrored, shapes
     bool exposure = true;              // the game's exposure in races (play::Exposure; open whether it runs)
     std::string keys;                  // (testing) scripted key presses (engstrom::KeyScript)
@@ -88,6 +89,8 @@ bool parseArgs(int argc, char** argv, Args& a) {
             a.mute = true;
         } else if (arg == "--ui-anchored") {
             a.uiAnchored = true;
+        } else if (arg == "--ui-scaled-text") {
+            a.uiScaledText = true;
         } else if (arg == "--no-intro") {
             a.intro = false;
         } else if (arg == "--keys" && hasValue) {
@@ -143,7 +146,7 @@ int run(int argc, char** argv) {
         std::fprintf(stderr,
                      "usage: engstrom [--game DIR] [--window WxH] [--no-exposure] [--settings DIR]\n"
 #if ENGSTROM_DEV_TOOLS
-                     "testing: [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro] [--mute] [--ui-anchored] "
+                     "testing: [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro] [--mute] [--ui-anchored] [--ui-scaled-text] "
                      "[--pad-prompts LAYOUT] [--keys SCRIPT]\n"
 #endif
         );
@@ -163,6 +166,7 @@ int run(int argc, char** argv) {
     core::logInfo("Engstrom starting: program folder " + programFolder + ", " + std::to_string(argc) + " argument(s)");
     play::ScreenSettings settings;
     settings.uiAnchored = args.uiAnchored;
+    settings.uiScaledText = args.uiScaledText;
     settings.gameDir = play::resolveGameFolder(args.game, programFolder);
     core::Layers layers;
     layers.portDir = programFolder;
