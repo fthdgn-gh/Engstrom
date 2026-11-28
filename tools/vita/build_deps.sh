@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# The Vita's graphics dependencies: vkvita (Vulkan over GXM) and SDL3 with
-# its Vulkan driver, at the revisions in tools/vita/pins.sh, installed into
-# $ENGSTROM_VITA_DEPS/prefix (default ~/engstrom-vita-deps). On Linux or WSL
+# The Vita's graphics dependencies: vkvita (Vulkan over GXM, with our patches
+# in tools/vita/patches/) and SDL3 with its Vulkan driver, at the revisions
+# in tools/vita/pins.sh, installed into $ENGSTROM_VITA_DEPS/prefix (default
+# ~/engstrom-vita-deps). On Linux or WSL
 # with VitaSDK (VITASDK set, or ~/vitasdk). Build in the Linux file system:
 # a Windows checkout's CRLF line endings break vkvita's scripts.
 set -euo pipefail
@@ -29,9 +30,14 @@ checkout() {
 mkdir -p "$work"
 [[ -f $toolchain ]] || die "no VitaSDK at $VITASDK"
 
-step "1. vkvita at ${VKVITA_REV:0:12}"
+step "1. vkvita at ${VKVITA_REV:0:12}, with tools/vita/patches/vkvita-*.patch"
 checkout "$VKVITA_URL" "$work/vkvita" "$VKVITA_REV"
 git -C "$work/vkvita" submodule update -q --init --recursive
+# Our patches (cube map faces as render targets), on a clean tree each run.
+git -C "$work/vkvita" checkout -q --force .
+for patch in "$here"/tools/vita/patches/vkvita-*.patch; do
+    git -C "$work/vkvita" apply "$patch" || die "$(basename "$patch") did not apply to vkvita"
+done
 cmake -S "$work/vkvita" -B "$work/vkvita-build" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$toolchain" \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$prefix" -DVKV_WITH_SHARK=ON -DVKV_ENABLE_DEBUG=ON \
     -DVKV_BUILD_SAMPLES=ON > "$work/vkvita-configure.log" 2>&1 ||

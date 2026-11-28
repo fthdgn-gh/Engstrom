@@ -1,0 +1,73 @@
+diff --git a/src/vkv_image.c b/src/vkv_image.c
+index 95756f8..5ac2ab6 100644
+--- a/src/vkv_image.c
++++ b/src/vkv_image.c
+@@ -176,8 +176,9 @@ VKAPI_ATTR VkResult VKAPI_CALL vkCreateImage(VkDevice device, const VkImageCreat
+ 		VKV_ERROR("vkCreateImage: compressed formats cannot be render targets");
+ 		return VK_ERROR_FORMAT_NOT_SUPPORTED;
+ 	}
+-	if (cube && (ci->usage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT))
+-		VKV_UNSUPPORTED("rendering into cube map faces");
++	/* Cube faces as render targets: GXM draws into a swizzled colour
++	   surface at the face (vkv_begin_scene), cleared with a quad
++	   (vkv_start_subpass) instead of on the CPU. */
+ 	if (ci->flags & VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT && ci->arrayLayers > 6)
+ 		VKV_UNSUPPORTED("cube map arrays (only the first cube is stored)");
+ 	if (VKV_CHECK(ci->extent.width && ci->extent.height && ci->extent.width <= 4096 && ci->extent.height <= 4096,
+diff --git a/src/vkv_queue.c b/src/vkv_queue.c
+index 2a4fb1a..452487f 100644
+--- a/src/vkv_queue.c
++++ b/src/vkv_queue.c
+@@ -46,7 +46,8 @@ void vkv_begin_scene(VkvReplay *R, bool loadDepth, bool clearDepth, float depth,
+ 		uint32_t layer = R->colorView ? R->colorView->baseLayer : 0;
+ 		SceGxmColorSurfaceScaleMode scale = rp->samples > 1 ? SCE_GXM_COLOR_SURFACE_SCALE_MSAA_DOWNSCALE
+ 		                                                    : SCE_GXM_COLOR_SURFACE_SCALE_NONE;
+-		int r = sceGxmColorSurfaceInit(&R->color, cf, SCE_GXM_COLOR_SURFACE_LINEAR, scale, rs, fb->width, fb->height,
++		SceGxmColorSurfaceType type = img->swizzled ? SCE_GXM_COLOR_SURFACE_SWIZZLED : SCE_GXM_COLOR_SURFACE_LINEAR;
++		int r = sceGxmColorSurfaceInit(&R->color, cf, type, scale, rs, fb->width, fb->height,
+ 		                               img->levelPitch[level] / img->fi->bpp, vkv_image_level_ptr(img, level, layer));
+ 		if (r < 0) VKV_ERROR("sceGxmColorSurfaceInit failed 0x%08X", (unsigned)r);
+ 		const VkvFormatInfo *vf = R->colorView ? vkv_format(R->colorView->format) : img->fi;
+@@ -118,12 +119,17 @@ static void vkv_start_subpass(VkvReplay *R, uint32_t idx, const uint8_t *next, c
+ 	R->depthImg = R->depthView ? R->depthView->image : NULL;
+ 	R->splits = vkv_pass_has_splits(next, end);
+ 
++	bool quadClear = false;
+ 	if (R->colorImg && rp->firstUse[sp->color] == (int8_t)idx) {
+ 		const VkvAttachmentDesc *a = &rp->att[sp->color];
+-		if (a->loadOp == VK_ATTACHMENT_LOAD_OP_CLEAR && (uint32_t)sp->color < c->clearCount)
+-			vkv_clear_color_rect(R, R->colorImg, R->colorView->baseLevel, R->colorView->baseLayer,
+-			                     &c->clears[sp->color].color, (uint32_t)c->area.offset.x,
+-			                     (uint32_t)c->area.offset.y, c->area.extent.width, c->area.extent.height);
++		if (a->loadOp == VK_ATTACHMENT_LOAD_OP_CLEAR && (uint32_t)sp->color < c->clearCount) {
++			if (R->colorImg->swizzled)
++				quadClear = true;
++			else
++				vkv_clear_color_rect(R, R->colorImg, R->colorView->baseLevel, R->colorView->baseLayer,
++				                     &c->clears[sp->color].color, (uint32_t)c->area.offset.x,
++				                     (uint32_t)c->area.offset.y, c->area.extent.width, c->area.extent.height);
++		}
+ 	}
+ 	bool loadDepth = false, clearDepth = false;
+ 	float d = 1.0f;
+@@ -142,6 +148,20 @@ static void vkv_start_subpass(VkvReplay *R, uint32_t idx, const uint8_t *next, c
+ 		}
+ 	}
+ 	vkv_begin_scene(R, loadDepth, clearDepth, d, s);
++	if (quadClear && R->inScene) {
++		union {
++			VkvCmdClearAttach cmd;
++			uint8_t bytes[sizeof(VkvCmdClearAttach) + sizeof(VkClearRect)];
++		} clear;
++		memset(&clear, 0, sizeof(clear));
++		clear.cmd.na = 1;
++		clear.cmd.nr = 1;
++		clear.cmd.a[0].aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
++		clear.cmd.a[0].clearValue = c->clears[sp->color];
++		clear.cmd.r[0].rect = c->area;
++		clear.cmd.r[0].layerCount = 1;
++		vkv_exec_clear_attachments(R, &clear.cmd);
++	}
+ }
+ 
+ static void vkv_exec_begin_rp(VkvReplay *R, const VkvCmdBeginRP *c, const uint8_t *next, const uint8_t *end) {

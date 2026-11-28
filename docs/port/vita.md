@@ -78,19 +78,22 @@ everywhere else. What it cannot take, and how the shaders avoid it:
 The first compile of a shader takes 1 to 8 seconds on the console; after
 that it comes from the cache in a few milliseconds.
 
-## What vkvita cannot do yet, and what Engstrom does instead
+## What vkvita cannot do, and what Engstrom does instead
 
-- **Drawing into a cube map's faces** (the cars' reflections): a render
-  cube is a black cube map there. To do: each face drawn into a 2D render
-  target and copied into the cube.
-- **Sampling a depth buffer** (the flares' occlusion test): the flares that
-  need it are left out. To do: the GPU's occlusion queries, which vkvita
-  has.
+- **Drawing into a cube map's faces** (the cars' reflections): our patch,
+  `tools/vita/patches/vkvita-cube-targets.patch` (applied by
+  `build_deps.sh`), lets vkvita draw into a face directly: GXM renders into a
+  swizzled colour surface at the face's memory, which is how cube maps are
+  stored, and the face is cleared by a quad inside the scene instead of on
+  the CPU (which waited for the GPU first). No copies.
+- **Sampling a depth buffer** (the flares' occlusion test): the flares take
+  the game's own path for graphics cards without occlusion queries, at full
+  strength and depth-tested ([effects.md](../formats/effects.md), "Light
+  flares").
 - **Blits run on the CPU**: the frame reaches the screen through the
   present pass (a fullscreen draw) instead.
 
-Both stopgaps are logged once. They change what is drawn, never how the
-game plays.
+Neither changes how the game plays.
 
 ## Testing on the console
 
