@@ -18,6 +18,7 @@
 #include <cmath>
 
 #include <cstdint>
+#include <cstring>
 #include <map>
 #include <memory>
 #include <stdexcept>
@@ -193,6 +194,11 @@ public:
         const std::vector<TextureLevel> blackFace = {{1, 1, black, 4}};
         blackCube_ = createCubeTexture(TextureFormat::RGBA8, std::vector<std::vector<TextureLevel>>(6, blackFace));
         blackTexture_ = createTexture(TextureFormat::RGBA8, blackFace);
+        wrapSampler_ = samplerFor({Filter::Linear, Filter::Linear, Filter::Linear, AddressMode::Wrap, AddressMode::Wrap});
+        clampSampler_ =
+            samplerFor({Filter::Linear, Filter::Linear, Filter::Linear, AddressMode::Clamp, AddressMode::Clamp});
+        pointSampler_ =
+            samplerFor({Filter::Nearest, Filter::Nearest, Filter::Nearest, AddressMode::Clamp, AddressMode::Clamp});
         if (kCompileShadersFirst) compileShaders();
     }
 
@@ -530,6 +536,7 @@ public:
         depth.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
         depth.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
         pass_ = SDL_BeginGPURenderPass(cmd_, &colour, 1, withDepth ? &depth : nullptr);
+        bound_ = {};
         depthAttached_ = withDepth;
         const SDL_GPUViewport viewport{viewport_[0], viewport_[1], viewport_[2], viewport_[3], 0.0f, 1.0f};
         SDL_SetGPUViewport(pass_, &viewport);
@@ -575,7 +582,10 @@ public:
         SDL_GPUGraphicsPipeline* drawPipeline = pipeline(blend, variant, call.shading);
         if (!drawPipeline) return;
         if (occlusion == depthAttached_) beginPass(false, !occlusion);
-        SDL_BindGPUGraphicsPipeline(pass_, drawPipeline);
+        if (bound_.pipeline != drawPipeline) {
+            SDL_BindGPUGraphicsPipeline(pass_, drawPipeline);
+            bound_.pipeline = drawPipeline;
+        }
 
         // The scissor rectangle: the view's (the whole frame outside one)
         // unless an overlay sets one.
@@ -586,8 +596,15 @@ public:
                        int(std::ceil(call.scissor[2] * float(frameSize_[0]))),
                        int(std::ceil(call.scissor[3] * float(frameSize_[1])))};
         }
-        SDL_SetGPUScissor(pass_, &scissor);
+        if (!bound_.scissorSet || std::memcmp(&bound_.scissor, &scissor, sizeof scissor) != 0) {
+            SDL_SetGPUScissor(pass_, &scissor);
+            bound_.scissor = scissor;
+            bound_.scissorSet = true;
+        }
 
+        // Buffers and textures are bound every draw: an upload may have
+        // cycled one to new memory under the same handle, which SDL only
+        // looks up as it binds (and skips itself when nothing changed).
         SDL_GPUBufferBinding vertexBinding{mesh->second.vertices, 0};
         SDL_BindGPUVertexBuffers(pass_, 0, &vertexBinding, 1);
         SDL_GPUBufferBinding indexBinding{mesh->second.indices, 0};
@@ -600,25 +617,20 @@ public:
         if (environment == textures_.end()) environment = textures_.find(blackCube_);
         auto detail = textures_.find(call.detailTexture ? call.detailTexture : whiteTexture_);
         if (detail == textures_.end()) detail = textures_.find(whiteTexture_);
-        const Sampler detailSampler{Filter::Linear, Filter::Linear, Filter::Linear, AddressMode::Wrap,
-                                    AddressMode::Wrap};
-        const Sampler environmentSampler{Filter::Linear, Filter::Linear, Filter::Linear, AddressMode::Clamp,
-                                         AddressMode::Clamp};
         auto cloud = textures_.find(cloudTexture_ ? cloudTexture_ : whiteTexture_);
         if (cloud == textures_.end()) cloud = textures_.find(whiteTexture_);
         auto reflection = textures_.find(water_.reflection ? water_.reflection : blackTexture_);
         if (reflection == textures_.end()) reflection = textures_.find(blackTexture_);
-        const SDL_GPUTextureSamplerBinding samplers[] = {{texture->second, samplerFor(call.sampler)},
-                                                         {second->second, samplerFor(call.secondSampler)},
-                                                         {environment->second, samplerFor(environmentSampler)},
-                                                         {detail->second, samplerFor(detailSampler)},
-                                                         {cloud->second, samplerFor(detailSampler)},
-                                                         {reflection->second, samplerFor(environmentSampler)}};
+        const SDL_GPUTextureSamplerBinding samplers[] = {
+            {texture->second, rememberedSampler(call.sampler, drawSampler_)},
+            {second->second, rememberedSampler(call.secondSampler, secondSampler_)},
+            {environment->second, clampSampler_},
+            {detail->second, wrapSampler_},
+            {cloud->second, wrapSampler_},
+            {reflection->second, clampSampler_}};
         SDL_BindGPUFragmentSamplers(pass_, 0, samplers, 6);
-        const Sampler pointSampler{Filter::Nearest, Filter::Nearest, Filter::Nearest, AddressMode::Clamp,
-                                   AddressMode::Clamp};
         if (occlusion) {  // only the flares' vertex shader reads it
-            const SDL_GPUTextureSamplerBinding depthBinding{depthTexture_, samplerFor(pointSampler)};
+            const SDL_GPUTextureSamplerBinding depthBinding{depthTexture_, pointSampler_};
             SDL_BindGPUVertexSamplers(pass_, 0, &depthBinding, 1);
         }
 
@@ -995,6 +1007,21 @@ private:
         return made;
     }
 
+    // A draw's sampler as the last draw had it, and SDL's for it: consecutive
+    // draws mostly share theirs (samplerFor's map lookup skipped).
+    struct RememberedSampler {
+        Sampler sampler;
+        SDL_GPUSampler* made = nullptr;
+    };
+    SDL_GPUSampler* rememberedSampler(const Sampler& s, RememberedSampler& last) {
+        if (!last.made || s.minFilter != last.sampler.minFilter || s.magFilter != last.sampler.magFilter ||
+            s.mipFilter != last.sampler.mipFilter || s.addressU != last.sampler.addressU ||
+            s.addressV != last.sampler.addressV || s.lodBias != last.sampler.lodBias) {
+            last = {s, samplerFor(s)};
+        }
+        return last.made;
+    }
+
     SDL_GPUSampler* samplerFor(const Sampler& s) {
         const auto key = std::make_tuple(s.minFilter, s.magFilter, s.mipFilter, s.addressU, s.addressV, s.lodBias);
         auto it = samplers_.find(key);
@@ -1083,6 +1110,17 @@ private:
     Uint32 targetWidth_ = 0, targetHeight_ = 0;
 
     Cost cost_;  // takeCost
+    // The pipeline and scissor the render pass has set (draw skips setting
+    // them again); cleared by beginPass, after which SDL wants them afresh.
+    struct Bound {
+        SDL_GPUGraphicsPipeline* pipeline = nullptr;
+        SDL_Rect scissor{};
+        bool scissorSet = false;
+    } bound_;
+    RememberedSampler drawSampler_, secondSampler_;  // the draws' own (rememberedSampler)
+    SDL_GPUSampler* wrapSampler_ = nullptr;   // linear, wrapped: the road noise, the clouds
+    SDL_GPUSampler* clampSampler_ = nullptr;  // linear, clamped: the cube maps, the puddles' mirror
+    SDL_GPUSampler* pointSampler_ = nullptr;  // nearest, clamped: the frame's depth
     std::map<std::tuple<BlendMode, int, Shading>, SDL_GPUGraphicsPipeline*> pipelines_;  // null: could not be made
     SDL_GPUShader* vertexShaders_[2] = {};  // plain, the flares'
     SDL_GPUShader* fragmentShaders_[kShadingKinds] = {};
