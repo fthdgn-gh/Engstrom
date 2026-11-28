@@ -2,7 +2,7 @@
 
 if(ENGSTROM_PLATFORM STREQUAL "sdl3")
     add_library(engstrom_platform STATIC settings_folder.cpp sdl3/platform_sdl3.cpp)
-    target_link_libraries(engstrom_platform PUBLIC SDL3::SDL3)
+    target_link_libraries(engstrom_platform PUBLIC SDL3::SDL3 engstrom_core)
 else()
     message(FATAL_ERROR "Unknown ENGSTROM_PLATFORM '${ENGSTROM_PLATFORM}'")
 endif()

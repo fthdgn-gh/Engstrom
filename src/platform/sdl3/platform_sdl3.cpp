@@ -7,6 +7,8 @@
 
 #include "platform/platform.h"
 
+#include "core/log.h"
+
 #include <SDL3/SDL.h>
 
 #include <algorithm>
@@ -183,9 +185,23 @@ private:
     std::map<int, Effect> effects_;
 };
 
+// SDL's own messages (its GPU backend's refusals and the like) into the
+// game's log: on a console that file is all anyone sees.
+void SDLCALL forwardSdlLog(void*, int category, SDL_LogPriority priority, const char* message) {
+    const std::string text = "SDL (" + std::to_string(category) + "): " + (message ? message : "");
+    if (priority >= SDL_LOG_PRIORITY_ERROR) {
+        core::logError(text);
+    } else if (priority >= SDL_LOG_PRIORITY_WARN) {
+        core::logWarning(text);
+    } else {
+        core::logInfo(text);
+    }
+}
+
 class Sdl3Window final : public Window {
 public:
     Sdl3Window(const std::string& title, int width, int height, bool fullscreen) {
+        SDL_SetLogOutputFunction(forwardSdlLog, nullptr);
         if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_JOYSTICK | SDL_INIT_HAPTIC)) {
             throw std::runtime_error(std::string("SDL_Init failed: ") + SDL_GetError());
         }
