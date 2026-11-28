@@ -254,6 +254,7 @@ void TrackSession::setChasing(bool on) {
 }
 
 void TrackSession::restart(const game::Replay* play, bool intro) {
+    frameStats_.reset();
     // The results menu's RETRY and REPLAY (docs/formats/race-hud.md, "The
     // finish"): the race again from its start, live or playing `play`
     // back, with 4 s to the go and no track intro. The pause menu's
@@ -708,6 +709,7 @@ TrackSession::Outcome TrackSession::outcome() const {
 }
 
 void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool showHud) {
+    frameStats_.frame();
     const float width = float(config_.screen.windowWidth), height = float(config_.screen.windowHeight);
     track_->update(elapsed);
     // Paused, the scene stands still with the race: its animations, the

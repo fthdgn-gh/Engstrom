@@ -22,6 +22,7 @@
 #include "physics/collision_mesh.h"
 #include "platform/platform.h"
 #include "play/exposure.h"
+#include "play/frame_stats.h"
 #include "play/motion_blur.h"
 #include "play/music_player.h"
 #include "play/pause_menu.h"
@@ -215,6 +216,7 @@ private:
     bool driving_ = false;  // the player drives (the motion blur is made then)
     int followed_ = -1;     // the car the cameras follow; -1 the player's
     int frameNumber_ = 0;
+    FrameStats frameStats_;  // the frame rate in the log
     std::vector<Outcome> finishes_;
     bool playerFinished_ = false;  // the live run's player, as last seen
     // The force feedback's slots (the game's: two conditions, the push,

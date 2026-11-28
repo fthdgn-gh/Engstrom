@@ -6,9 +6,8 @@ add_library(engstrom_play STATIC
     car_visuals.cpp
     controls_preset.cpp
     controls_screen.cpp
-    music_player.cpp
-    soundtrack_screen.cpp
     exposure.cpp
+    frame_stats.cpp
     front_end_audio.cpp
     front_end_window.cpp
     game_folder.cpp
@@ -17,6 +16,7 @@ add_library(engstrom_play STATIC
     motion_blur.cpp
     movie_player.cpp
     msg_box.cpp
+    music_player.cpp
     options_screens.cpp
     panic_marks.cpp
     pause_menu.cpp
@@ -29,6 +29,7 @@ add_library(engstrom_play STATIC
     race_sound.cpp
     replay_screen.cpp
     route_preview.cpp
+    soundtrack_screen.cpp
     track_effects.cpp
     track_session.cpp
     turntable_view.cpp
