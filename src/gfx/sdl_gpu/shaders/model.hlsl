@@ -231,6 +231,16 @@ bool insideClipEllipse(float2 pixel)
     return dot(p, float2(cos(mid), sin(mid))) <= cos(step * 0.5);
 }
 
+// The shading kind (gfx::Shading). Each fragment shader variant has it as a
+// constant (ENGSTROM_SHADING, tools/compile_shaders.py), so it carries only
+// its own kind's code: the PS Vita's shader compiler fails on all of them in
+// one shader, and other GPUs run small shaders better too.
+#ifdef ENGSTROM_SHADING
+#define SHADING float(ENGSTROM_SHADING)
+#else
+#define SHADING options.z
+#endif
+
 // Lit surfaces. With an atmosphere, the game's Standard Opaque formula
 // (docs/formats/material-programs.md): 2 * texture * (sum of three
 // directional lights * shadow map + ambient). Without one, a two-sided
@@ -253,7 +263,7 @@ float4 shade(VertexOutput input)
 {
     float4 texel = albedoTexture.Sample(albedoSampler, input.uv);
     float4 colour = texel * tint;
-    if (options.z == 1.0)
+    if (SHADING == 1.0)
     {
         // Car paint, after Material_CarBody_Paint_NoReflect.fxo (ps_2_x) and
         // the Car Body program (docs/formats/material-programs.md): the base
@@ -283,7 +293,7 @@ float4 shade(VertexOutput input)
         float3 lit = base * lighting + environment.rgb * fresnel * lighting + paintMetallic.rgb * specular;
         return float4(lerp(lit, texel.rgb * lighting, texel.a), 1.0);
     }
-    else if (options.z == 2.0)
+    else if (SHADING == 2.0)
     {
         // Car glass, after Material_CarGlass.fxo (docs/formats/effects.md):
         // colour as paint; opacity = fresnel between side and front by how
@@ -304,7 +314,7 @@ float4 shade(VertexOutput input)
         float fadeOpacity = fade + (1.0 - fade) * glassFade.w;
         colour = float4(glass, saturate(opacity + texel.a + fadeOpacity));
     }
-    else if (options.z == 5.0)
+    else if (SHADING == 5.0)
     {
         // Night buildings, after Material_BuildingOpaqueNight.fxo: the lit
         // building where the texture's alpha is 1, its night-light map
@@ -314,7 +324,7 @@ float4 shade(VertexOutput input)
         // Alpha: the lit windows' blue x 3 (Material_BuildingOpaqueNight).
         return float4(lerp(windows, lit, texel.a), saturate((1.0 - texel.a) * windows.b * 3.0));
     }
-    else if (options.z == 6.0 && options.w == 1.0)
+    else if (SHADING == 6.0 && options.w == 1.0)
     {
         // Roads, after Material_Tarmac.fxo's technique road3 (ps_3_0;
         // docs/formats/effects.md): road noise at two world scales brightens
@@ -345,7 +355,7 @@ float4 shade(VertexOutput input)
         // Alpha, as road3 computes it: 2 x the texture's alpha x the lit blue.
         return float4(road, saturate(2.0 * texel.a * road.b));
     }
-    else if (options.z == 7.0 && options.w == 1.0)
+    else if (SHADING == 7.0 && options.w == 1.0)
     {
         // Trees, after Material_TreeStandard.fxo: the vertex colour (oD0) is
         // the three lights x the diffuse factor + the ambient x the ambient
@@ -359,7 +369,7 @@ float4 shade(VertexOutput input)
         float3 vertexColour = saturate(lights * treeDiffuse.rgb + ambient.rgb * treeAmbient.rgb);
         return float4(2.0 * texel.rgb * vertexColour, texel.a);
     }
-    else if (options.z == 8.0)
+    else if (SHADING == 8.0)
     {
         // Puddles, after Material_Water.fxo's SM2 techniques (Water2x;
         // docs/formats/effects.md, "Water"): the mirrored scene read at the
@@ -384,7 +394,7 @@ float4 shade(VertexOutput input)
         float mask = texel.a * secondTexture.Sample(secondSampler, input.uv * water.zw).b;
         return float4(reflection, mask * opacity);
     }
-    else if (options.z == 9.0 && options.w == 1.0)
+    else if (SHADING == 9.0 && options.w == 1.0)
     {
         // Night roads, after Material_TarmacNight.fxo's road3 (ps_3_0): the
         // vertex lights (ambient + three lights) plus the ambient again, x the
@@ -407,7 +417,7 @@ float4 shade(VertexOutput input)
         float3 road = 2.0 * texel.rgb * tint.rgb * shadow * (vertexLight + ambient.rgb) + shine;
         return float4(road, saturate(texel.a * road.b * 4.0));
     }
-    else if (options.z == 11.0)
+    else if (SHADING == 11.0)
     {
         // Chrome: where the texture is clear, the environment (x colour,
         // doubled); where opaque, the texture lit as the vertex lights do.
@@ -417,7 +427,7 @@ float4 shade(VertexOutput input)
         float3 lit = light(texel.rgb, n, float3(1, 1, 1));
         return float4(lerp(2.0 * environment * tint.rgb, lit, texel.a), texel.a);
     }
-    else if (options.z == 12.0)
+    else if (SHADING == 12.0)
     {
         // The projected car shadow (Material_BlurredShadow): the vertex
         // colour; alpha its alpha x the mean blue of four taps half a texel
@@ -429,16 +439,16 @@ float4 shade(VertexOutput input)
                   albedoTexture.Sample(albedoSampler, input.uv + float2(o, -o)).b;
         return float4(input.colour.rgb, input.colour.a * b * 0.25);
     }
-    else if (options.z == 10.0)
+    else if (SHADING == 10.0)
     {
         // Crowds: 2 x texture x the ambient x the Ambient-Multiplier (tint.r), saturated.
         if (options.x > 0.0 && texel.a < options.x) discard;
         return float4(2.0 * texel.rgb * saturate(ambient.rgb * tint.r), texel.a);
     }
-    else if (options.z == 3.0 || options.z == 4.0)
+    else if (SHADING == 3.0 || SHADING == 4.0)
     {
         // Prelit (lighting in the vertex colour) and Unlit: no light applied.
-        if (options.z == 3.0) colour *= input.colour;
+        if (SHADING == 3.0) colour *= input.colour;
         if (options.x > 0.0 && colour.a < options.x) discard;
         return colour;
     }

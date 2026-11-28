@@ -41,6 +41,18 @@ struct ShaderCode {
     ShaderCode {                                                                                                      \
         k##name##Spirv, sizeof k##name##Spirv, k##name##Dxil, sizeof k##name##Dxil, k##name##Msl, sizeof k##name##Msl \
     }
+// model.hlsl's fragment shader, one variant per gfx::Shading kind
+// (ENGSTROM_SHADING, tools/compile_shaders.py): each carries only its own
+// kind's code, which small GPUs' shader compilers need (the PS Vita's fails
+// on all of them in one).
+constexpr int kShadingKinds = int(Shading::BlurredShadow) + 1;
+const ShaderCode kModelFragments[kShadingKinds] = {
+    ENGSTROM_SHADER(ModelFragment0),  ENGSTROM_SHADER(ModelFragment1),  ENGSTROM_SHADER(ModelFragment2),
+    ENGSTROM_SHADER(ModelFragment3),  ENGSTROM_SHADER(ModelFragment4),  ENGSTROM_SHADER(ModelFragment5),
+    ENGSTROM_SHADER(ModelFragment6),  ENGSTROM_SHADER(ModelFragment7),  ENGSTROM_SHADER(ModelFragment8),
+    ENGSTROM_SHADER(ModelFragment9),  ENGSTROM_SHADER(ModelFragment10), ENGSTROM_SHADER(ModelFragment11),
+    ENGSTROM_SHADER(ModelFragment12),
+};
 } // namespace
 
 struct UploadedMesh {
@@ -115,7 +127,6 @@ public:
                                          SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER)
                 ? SDL_GPU_TEXTUREFORMAT_D32_FLOAT
                 : SDL_GPU_TEXTUREFORMAT_D16_UNORM;
-        createPipelines();
         const uint8_t white[4] = {255, 255, 255, 255};
         whiteTexture_ = createTexture(TextureFormat::RGBA8, {{1, 1, white, 4}});
         const uint8_t black[4] = {0, 0, 0, 0};
@@ -130,7 +141,15 @@ public:
         for (auto& [id, mesh] : meshes_) releaseMesh(mesh);
         buffers_->releaseAll();
         for (auto& [key, sampler] : samplers_) SDL_ReleaseGPUSampler(device_, sampler);
-        for (auto& [key, pipeline] : pipelines_) SDL_ReleaseGPUGraphicsPipeline(device_, pipeline);
+        for (auto& [key, pipeline] : pipelines_) {
+            if (pipeline) SDL_ReleaseGPUGraphicsPipeline(device_, pipeline);
+        }
+        for (SDL_GPUShader* shader : vertexShaders_) {
+            if (shader) SDL_ReleaseGPUShader(device_, shader);
+        }
+        for (SDL_GPUShader* shader : fragmentShaders_) {
+            if (shader) SDL_ReleaseGPUShader(device_, shader);
+        }
         if (presentPipeline_) SDL_ReleaseGPUGraphicsPipeline(device_, presentPipeline_);
         if (depthTexture_) SDL_ReleaseGPUTexture(device_, depthTexture_);
         for (auto& [size, depth] : offscreenDepths_) SDL_ReleaseGPUTexture(device_, depth);
@@ -450,26 +469,27 @@ public:
         // The occlusion test reads the main frame's depth, so it draws in a
         // pass without it; anything else wants it back.
         const bool occlusion = call.occlusion && mainFrame_ && call.blend == BlendMode::Additive && !call.overlay;
-        // Without the occlusion pipeline (a shader compiler that could not
-        // build it) the flares stay out rather than show through walls.
-        if (occlusion && !pipelines_.count({BlendMode::Additive, kSampledDepth})) return;
-        if (occlusion == depthAttached_) beginPass(false, !occlusion);
         const bool overDepth = !call.depthTest && call.blend == BlendMode::Additive && !call.overlay;
-
-        // Pipeline variants: 0 culled triangles, 1 double-sided triangles, 2 lines,
-        // 3 overlays, 4 culled overlays, 5 culled triangles of a mirrored frame,
-        // 6 additive without depth test, 7 additive in a pass without depth.
-        SDL_BindGPUGraphicsPipeline(
-            pass_, call.overlay ? pipelines_.at({call.blend == BlendMode::Opaque || call.blend == BlendMode::Additive
-                                                     ? call.blend
-                                                     : BlendMode::AlphaBlend,
-                                                 call.doubleSided ? kOverlay : kOverlayCulled})
-                   : occlusion  ? pipelines_.at({BlendMode::Additive, kSampledDepth})
-                   : overDepth  ? pipelines_.at({BlendMode::Additive, kNoDepthTest})
-                                : pipelines_.at({call.blend, call.lines                   ? 2
-                                                             : call.doubleSided           ? 1
-                                                             : mirrored_ != call.mirrored ? kMirrored
-                                                                                          : 0}));
+        // Overlays blend, add (the front end's Additive), or (a full-screen
+        // image shown as it is) neither; flares add.
+        const BlendMode blend =
+            call.overlay ? (call.blend == BlendMode::Opaque || call.blend == BlendMode::Additive ? call.blend
+                                                                                                : BlendMode::AlphaBlend)
+            : occlusion || overDepth ? BlendMode::Additive
+                                     : call.blend;
+        const int variant = call.overlay                 ? (call.doubleSided ? kOverlay : kOverlayCulled)
+                            : occlusion                  ? kSampledDepth
+                            : overDepth                  ? kNoDepthTest
+                            : call.lines                 ? 2
+                            : call.doubleSided           ? 1
+                            : mirrored_ != call.mirrored ? kMirrored
+                                                         : 0;
+        // None when the GPU's shader compiler could not build it (logged
+        // once): the draw is left out.
+        SDL_GPUGraphicsPipeline* drawPipeline = pipeline(blend, variant, call.shading);
+        if (!drawPipeline) return;
+        if (occlusion == depthAttached_) beginPass(false, !occlusion);
+        SDL_BindGPUGraphicsPipeline(pass_, drawPipeline);
 
         // The scissor rectangle: the view's (the whole frame outside one)
         // unless an overlay sets one.
@@ -785,14 +805,34 @@ private:
         SDL_EndGPURenderPass(pass);
     }
 
-    void createPipelines() {
-        SDL_GPUShader* vs = createShader(SDL_GPU_SHADERSTAGE_VERTEX, ENGSTROM_SHADER(ModelVertex), 0, 1);
-        // The flares': the vertex shader with the occlusion test, which reads
-        // the frame's depth (model.hlsl, VSMainOcclusion).
-        SDL_GPUShader* vsOcclusion =
-            createShader(SDL_GPU_SHADERSTAGE_VERTEX, ENGSTROM_SHADER(ModelVertexOcclusion), 1, 1);
-        SDL_GPUShader* fs = createShader(SDL_GPU_SHADERSTAGE_FRAGMENT, ENGSTROM_SHADER(ModelFragment), 6, 1);
+    // The shaders, made when first needed: model.hlsl's vertex shader
+    // (`occlusion`: the flares', with their occlusion test, which reads the
+    // frame's depth) and its fragment shader for `shading`.
+    SDL_GPUShader* vertexShader(bool occlusion) {
+        SDL_GPUShader*& shader = vertexShaders_[occlusion ? 1 : 0];
+        if (!shader) {
+            shader = occlusion ? createShader(SDL_GPU_SHADERSTAGE_VERTEX, ENGSTROM_SHADER(ModelVertexOcclusion), 1, 1)
+                               : createShader(SDL_GPU_SHADERSTAGE_VERTEX, ENGSTROM_SHADER(ModelVertex), 0, 1);
+        }
+        return shader;
+    }
+    SDL_GPUShader* fragmentShader(Shading shading) {
+        SDL_GPUShader*& shader = fragmentShaders_[int(shading)];
+        if (!shader) shader = createShader(SDL_GPU_SHADERSTAGE_FRAGMENT, kModelFragments[int(shading)], 6, 1);
+        return shader;
+    }
 
+    // The pipeline for a blend, a variant (kOverlay...) and a shading kind,
+    // made when first needed. Null when the GPU's shader compiler cannot
+    // build it (the PS Vita's has limits of its own): logged once, and the
+    // draws that want it are left out.
+    SDL_GPUGraphicsPipeline* pipeline(BlendMode blend, int variant, Shading shading) {
+        const auto key = std::make_tuple(blend, variant, shading);
+        auto found = pipelines_.find(key);
+        if (found != pipelines_.end()) return found->second;
+
+        SDL_GPUShader* vertex = vertexShader(variant == kSampledDepth);
+        SDL_GPUShader* fragment = fragmentShader(shading);
         const SDL_GPUVertexBufferDescription buffer{0, sizeof(Vertex), SDL_GPU_VERTEXINPUTRATE_VERTEX, 0};
         const SDL_GPUVertexAttribute attributes[] = {
             {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, Uint32(offsetof(Vertex, position))},
@@ -801,77 +841,62 @@ private:
             {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, Uint32(offsetof(Vertex, uv))},
             {4, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, Uint32(offsetof(Vertex, uv2))},
         };
-
-        for (BlendMode blend :
-             {BlendMode::Opaque, BlendMode::AlphaTest, BlendMode::AlphaBlend, BlendMode::Additive, BlendMode::Sky}) {
-            for (int variant = 0; variant <= kSampledDepth; ++variant) {
-                const bool overlay = variant == kOverlay || variant == kOverlayCulled;
-                // Overlays blend, add (the front end's Additive), or (a
-                // full-screen image shown as it is) neither.
-                if (overlay && blend != BlendMode::AlphaBlend && blend != BlendMode::Opaque &&
-                    blend != BlendMode::Additive)
-                    continue;
-                const bool flare = variant == kNoDepthTest || variant == kSampledDepth;
-                if (flare && blend != BlendMode::Additive) continue;
-                const bool doubleSided = variant != 0 && variant != kOverlayCulled && variant != kMirrored;
-                // (lines are never culled)
-                const bool lines = variant == 2;
-                SDL_GPUColorTargetDescription target{};
-                target.format = colourFormat_;
-                if (blend == BlendMode::AlphaBlend || blend == BlendMode::Additive) {
-                    SDL_GPUColorTargetBlendState& b = target.blend_state;
-                    b.enable_blend = true;
-                    b.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
-                    b.dst_color_blendfactor = blend == BlendMode::Additive ? SDL_GPU_BLENDFACTOR_ONE
-                                                                           : SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
-                    b.color_blend_op = SDL_GPU_BLENDOP_ADD;
-                    // Alpha as Direct3D 9 blends it (no separate alpha blend):
-                    // additive adds src.a x src.a; alpha blending does not
-                    // write it at all (the game's blended programs mask it).
-                    b.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
-                    b.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
-                    b.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
-                    if (blend == BlendMode::AlphaBlend && !overlay) {
-                        b.enable_color_write_mask = true;
-                        b.color_write_mask =
-                            SDL_GPU_COLORCOMPONENT_R | SDL_GPU_COLORCOMPONENT_G | SDL_GPU_COLORCOMPONENT_B;
-                    }
-                }
-
-                SDL_GPUGraphicsPipelineCreateInfo info{};
-                info.vertex_shader = variant == kSampledDepth ? vsOcclusion : vs;
-                info.fragment_shader = fs;
-                info.vertex_input_state = {&buffer, 1, attributes, 5};
-                info.primitive_type = lines ? SDL_GPU_PRIMITIVETYPE_LINELIST : SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
-                info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
-                // Direct3D convention: clockwise triangles face the viewer.
-                // A mirrored frame reverses the winding: the game culls CW then.
-                info.rasterizer_state.cull_mode = doubleSided            ? SDL_GPU_CULLMODE_NONE
-                                                  : variant == kMirrored ? SDL_GPU_CULLMODE_FRONT
-                                                                         : SDL_GPU_CULLMODE_BACK;
-                info.rasterizer_state.front_face = SDL_GPU_FRONTFACE_CLOCKWISE;
-                info.depth_stencil_state.enable_depth_test = !overlay && !flare;
-                info.depth_stencil_state.enable_depth_write =
-                    !overlay && !flare && (blend == BlendMode::Opaque || blend == BlendMode::AlphaTest);
-                info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
-                info.target_info.color_target_descriptions = &target;
-                info.target_info.num_color_targets = 1;
-                info.target_info.depth_stencil_format = depthFormat_;
-                info.target_info.has_depth_stencil_target = variant != kSampledDepth;
-
-                SDL_GPUGraphicsPipeline* pipeline = SDL_CreateGPUGraphicsPipeline(device_, &info);
-                if (!pipeline && variant == kSampledDepth) {
-                    // Only the flares need it: without it they are left out.
-                    core::logWarning(std::string("gfx: no occlusion pipeline, light flares off: ") + SDL_GetError());
-                    continue;
-                }
-                if (!pipeline) fail("SDL_CreateGPUGraphicsPipeline");
-                pipelines_[{blend, variant}] = pipeline;
+        const bool overlay = variant == kOverlay || variant == kOverlayCulled;
+        const bool flare = variant == kNoDepthTest || variant == kSampledDepth;
+        const bool doubleSided = variant != 0 && variant != kOverlayCulled && variant != kMirrored;
+        // (lines are never culled)
+        const bool lines = variant == 2;
+        SDL_GPUColorTargetDescription target{};
+        target.format = colourFormat_;
+        if (blend == BlendMode::AlphaBlend || blend == BlendMode::Additive) {
+            SDL_GPUColorTargetBlendState& b = target.blend_state;
+            b.enable_blend = true;
+            b.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
+            b.dst_color_blendfactor = blend == BlendMode::Additive ? SDL_GPU_BLENDFACTOR_ONE
+                                                                   : SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+            b.color_blend_op = SDL_GPU_BLENDOP_ADD;
+            // Alpha as Direct3D 9 blends it (no separate alpha blend):
+            // additive adds src.a x src.a; alpha blending does not
+            // write it at all (the game's blended programs mask it).
+            b.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
+            b.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+            b.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+            if (blend == BlendMode::AlphaBlend && !overlay) {
+                b.enable_color_write_mask = true;
+                b.color_write_mask =
+                    SDL_GPU_COLORCOMPONENT_R | SDL_GPU_COLORCOMPONENT_G | SDL_GPU_COLORCOMPONENT_B;
             }
         }
-        SDL_ReleaseGPUShader(device_, vs);
-        SDL_ReleaseGPUShader(device_, vsOcclusion);
-        SDL_ReleaseGPUShader(device_, fs);
+
+        SDL_GPUGraphicsPipelineCreateInfo info{};
+        info.vertex_shader = vertex;
+        info.fragment_shader = fragment;
+        info.vertex_input_state = {&buffer, 1, attributes, 5};
+        info.primitive_type = lines ? SDL_GPU_PRIMITIVETYPE_LINELIST : SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+        info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+        // Direct3D convention: clockwise triangles face the viewer.
+        // A mirrored frame reverses the winding: the game culls CW then.
+        info.rasterizer_state.cull_mode = doubleSided            ? SDL_GPU_CULLMODE_NONE
+                                          : variant == kMirrored ? SDL_GPU_CULLMODE_FRONT
+                                                                 : SDL_GPU_CULLMODE_BACK;
+        info.rasterizer_state.front_face = SDL_GPU_FRONTFACE_CLOCKWISE;
+        info.depth_stencil_state.enable_depth_test = !overlay && !flare;
+        info.depth_stencil_state.enable_depth_write =
+            !overlay && !flare && (blend == BlendMode::Opaque || blend == BlendMode::AlphaTest);
+        info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
+        info.target_info.color_target_descriptions = &target;
+        info.target_info.num_color_targets = 1;
+        info.target_info.depth_stencil_format = depthFormat_;
+        info.target_info.has_depth_stencil_target = variant != kSampledDepth;
+
+        SDL_GPUGraphicsPipeline* made = SDL_CreateGPUGraphicsPipeline(device_, &info);
+        if (!made) {
+            core::logWarning("gfx: no pipeline for shading " + std::to_string(int(shading)) + ", blend " +
+                             std::to_string(int(blend)) + ", variant " + std::to_string(variant) +
+                             " (its draws are left out): " + SDL_GetError());
+        }
+        pipelines_[key] = made;
+        return made;
     }
 
     SDL_GPUSampler* samplerFor(const Sampler& s) {
@@ -961,7 +986,9 @@ private:
     float brightness_ = 0.5f;
     Uint32 targetWidth_ = 0, targetHeight_ = 0;
 
-    std::map<std::pair<BlendMode, int>, SDL_GPUGraphicsPipeline*> pipelines_;
+    std::map<std::tuple<BlendMode, int, Shading>, SDL_GPUGraphicsPipeline*> pipelines_;  // null: could not be made
+    SDL_GPUShader* vertexShaders_[2] = {};  // plain, the flares'
+    SDL_GPUShader* fragmentShaders_[kShadingKinds] = {};
     std::map<std::tuple<Filter, Filter, Filter, AddressMode, AddressMode, float>, SDL_GPUSampler*> samplers_;
     std::unordered_map<TextureId, SDL_GPUTexture*> textures_;
     std::unordered_map<MeshId, UploadedMesh> meshes_;

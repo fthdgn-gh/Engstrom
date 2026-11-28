@@ -24,11 +24,17 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHADER_DIR = os.path.join(ROOT, "src", "gfx", "sdl_gpu", "shaders")
 OUTPUT = os.path.join(SHADER_DIR, "compiled_shaders.inc")
-# Entry point, profile, name, and the macro the variant defines: a file
-# without that macro skips the variant (ENGSTROM_OCCLUSION: model.hlsl's
-# vertex shader for the flares, with their occlusion test).
-STAGES = [("VSMain", "vs_6_0", "Vertex", None), ("VSMain", "vs_6_0", "VertexOcclusion", "ENGSTROM_OCCLUSION"),
-          ("PSMain", "ps_6_0", "Fragment", None)]
+# Entry point, profile, name, and the macro the variant defines (with its
+# value): a file without that macro skips the variant. ENGSTROM_OCCLUSION:
+# model.hlsl's vertex shader for the flares, with their occlusion test.
+# ENGSTROM_SHADING: model.hlsl's fragment shader, one per gfx::Shading kind
+# (src/gfx/device.h; kModelFragments in device_sdl_gpu.cpp), in place of the
+# plain one.
+SHADING_KINDS = 13
+STAGES = ([("VSMain", "vs_6_0", "Vertex", None, None),
+           ("VSMain", "vs_6_0", "VertexOcclusion", "ENGSTROM_OCCLUSION", 1),
+           ("PSMain", "ps_6_0", "Fragment", None, None)] +
+          [("PSMain", "ps_6_0", f"Fragment{kind}", "ENGSTROM_SHADING", kind) for kind in range(SHADING_KINDS)])
 TARGETS = [("Spirv", ["-spirv", "-fspv-target-env=vulkan1.0"]), ("Dxil", [])]
 
 
@@ -89,10 +95,12 @@ def main():
         stem = "".join(p.capitalize() for p in base.split("_"))
         with open(os.path.join(SHADER_DIR, fn), encoding="utf-8") as fh:
             text = fh.read()
-        for entry, profile, stage, define in STAGES:
+        for entry, profile, stage, define, value in STAGES:
             if define and define not in text:
                 continue
-            defines = ["-D", define + "=1"] if define else []
+            if stage == "Fragment" and "ENGSTROM_SHADING" in text:
+                continue  # its variants instead
+            defines = ["-D", f"{define}={value}"] if define else []
             for target, flags in TARGETS:
                 data = compile_one(dxc, os.path.join(SHADER_DIR, fn), entry, profile, flags + defines)
                 parts.append(as_array(f"k{stem}{stage}{target}", data))
