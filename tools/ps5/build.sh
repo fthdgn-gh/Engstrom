@@ -64,7 +64,14 @@ fetch() { # url dir revision
     git -C "$dir" cat-file -e "$rev^{commit}" || die "$2 has no commit $rev"
 }
 fetch "$PS5_VULKAN_URL" PS5_Vulkan "$PS5_VULKAN_REV"
-fetch "$PS5_MESA_URL" PS5_Mesa "$PS5_MESA_REV"
+# Mesa (1 GiB) only when RADV is not built yet at its pin (CI keeps the built
+# RADV and not Mesa; PS5_Vulkan's tools/build-radv.sh checks the same file).
+radv_provenance=$work/PS5_Vulkan/.deps/native/radv-release/PROVENANCE.txt
+if [[ -f $radv_provenance ]] && grep -q "^revision: $PS5_MESA_REV$" "$radv_provenance"; then
+    echo "RADV is built at $PS5_MESA_REV: Mesa's source not needed"
+else
+    fetch "$PS5_MESA_URL" PS5_Mesa "$PS5_MESA_REV"
+fi
 fetch "$PS5_PAYLOAD_SDK_URL" PS5_PayloadSDK "$PS5_SDK_REV_TITLE"
 git -C "$work/PS5_PayloadSDK" cat-file -e "$PS5_SDK_REV_RADV^{commit}" || die "PS5_PayloadSDK has no $PS5_SDK_REV_RADV"
 fetch "$PS5_DEVILUTIONX_URL" PS5_DevilutionX "$PS5_DEVILUTIONX_REV"
@@ -165,4 +172,6 @@ app=$dist/$title_id
     echo "eboot.bin sha256 $(sha256sum "$app/eboot.bin" | cut -d' ' -f1)"
 } > "$app/BUILD-INFO.txt"
 cat "$app/BUILD-INFO.txt"
-step "done: $app"
+# The title zipped too (its folder inside), to copy or hand over in one piece.
+(cd "$dist" && rm -f "$title_id.zip" && python3 -m zipfile -c "$title_id.zip" "$title_id/")
+step "done: $app (and $dist/$title_id.zip)"

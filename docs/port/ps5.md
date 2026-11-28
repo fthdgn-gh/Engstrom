@@ -1,0 +1,82 @@
+# The PS5 (homebrew)
+
+Engstrom runs on a PS5 as a homebrew title: a console with a jailbreak and
+etaHEN, titles listed by ShadowMountPlus from `/data/homebrew/`. Sony's own
+SDK is for licensed studios under an NDA, which a GPL project cannot use;
+this build uses the open homebrew tools instead, and nothing in this
+repository is an exploit or needs one beyond the console being opened
+already.
+
+## How it is built
+
+`tools/ps5/build.sh`, on Linux or WSL (Ubuntu 26.04: LLVM 21 for the
+driver), from the exact revisions in `tools/ps5/pins.sh`:
+
+1. the payload SDK (ps5-payload-dev's, with PS5_PayloadSDK's console layer);
+2. RADV, Mesa's AMD Vulkan driver, built for the PS5 by PS5_Vulkan: the
+   console's GPU through Vulkan 1.4, linked into the title;
+3. SDL 3.4 with PS5_DevilutionX's patch (the console's video, audio and pad
+   drivers) and SDL_gpu switched on, its Vulkan backend on RADV. SDL_gpu
+   refuses a driver without Vulkan conformance, which this RADV has not
+   been through: `tools/ps5/patch_sdl_conformance.py` compiles that one
+   check out for the PS5;
+4. FFmpeg with the SDK's compiler (`tools/build_ffmpeg.sh`; movies, music);
+5. Engstrom with the SDK's CMake toolchain (`cmake/ps5/ps5.cmake`), linked
+   into the console's executable format by `cmake/ps5/link-title.sh`
+   (adapted from PS5_DevilutionX's, MIT).
+
+The first run builds 1 to 4 into `$ENGSTROM_PS5_DEPS` (default
+`~/engstrom-ps5-deps`) and reuses them after. The packages it needs (it
+prints the line when one is missing):
+
+```sh
+sudo apt install clang lld llvm llvm-dev libclang-dev libclang-cpp21-dev libclang-rt-21-dev libclc-21 \
+  libclc-21-dev libllvmspirvlib-21-dev llvm-spirv-21 spirv-tools spirv-tools-dev meson bison flex \
+  python3-mako glslang-tools unzip zstd nasm
+```
+
+The title: `build/ps5/dist/PPSA98371/` and the same zipped,
+`build/ps5/dist/PPSA98371.zip`. On GitHub the `ps5` job of
+`.github/workflows/build.yml` makes it in an Ubuntu 26.04 container and
+keeps the dependencies (about 1 GiB) until the pins change; its artifact is
+`engstrom-ps5`.
+
+## Installing and the folders
+
+- **Engstrom**: the title folder, copied (FTP) to
+  `/data/homebrew/PPSA98371/`: the program (`eboot.bin`), `config/`,
+  `data/`, `sce_sys/` (its name and tile), `sce_module/libc.prx`, the
+  licences, `BUILD-INFO.txt`. An update replaces the folder.
+- **The game's files** (the user's Juiced install) and **Engstrom's own**
+  (settings, controls, profile copies, `engstrom.log`): both in
+  `/data/engstrom/`, which an update leaves alone. Their names never clash.
+  The game folder is searched for as on a desktop, then in `/data/engstrom`
+  and `/mnt/usb0/engstrom`, `/mnt/usb1/engstrom` (building.md, "Where
+  Engstrom keeps its files").
+- **The PC game's saves**, to bring its profiles over: its `SAVE` folder
+  copied as `/data/engstrom/game-saves/` (read, never written).
+
+## The console's specifics
+
+- **First-run options**: `config/defaults/ps5.toml`, every graphics option
+  at its highest and the full screen.
+- **The screen**: the game renders at the console's output (3840 x 2160 on
+  a 4K screen); text is scaled past the game's largest font files
+  (frontend.md, "Wide screens").
+- **The log**: `/data/engstrom/engstrom.log`, started afresh each run and
+  never past 1 MiB, with SDL's own messages and FFmpeg's failures in it.
+- **Memory**: the title asks for 1 GiB of flexible memory
+  (`kernel.flexibleMemorySize` in `cmake/ps5/sce_sys/param.json`); the
+  console refused a title asking for 2 GiB. Loading keeps the GPU uploads in
+  flight bounded (64 MiB), which the console needed. Large memory beyond
+  that would come from direct memory, not done yet.
+- **The program's folder** comes from SDL (`/app0/`): a title is started
+  without an `argv[0]`.
+
+## Open
+
+- The track maps in the race list and the custom race track selection draw
+  nothing on the console (they do on desktops).
+- In EXTRAS on the console, the selection bar jumps back to the first row
+  at the fifth item (not seen on a desktop at any size, keyboard or pad).
+- Shader compiles on the console at first use may stutter.

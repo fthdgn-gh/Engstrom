@@ -337,7 +337,9 @@ Windows x64 and ARM64 (llvm-mingw, FFmpeg in MSYS2), Linux x64 and ARM64
 Apple silicon). Each runs the developer build, its tests where the runner
 can run them (not Windows ARM64 or macOS Intel), checks the Metal shaders
 on macOS, then the release build, uploaded as the artifact
-`engstrom-<target>` (the game, `config/`, `data/`, the licence).
+`engstrom-<target>` (the game, `config/`, `data/`, the licence). The PS5
+title is a job of its own, `engstrom-ps5` ([ps5.md](ps5.md)). A newer push
+to the same branch cancels the run before it.
 
 Each artifact carries a build provenance attestation (pushes and manual
 runs; not pull requests; only while the repository is public, as GitHub

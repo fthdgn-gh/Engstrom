@@ -3,7 +3,8 @@
 # an artifact per target (the game, its config and data, the licence).
 # Kept between runs: FFmpeg per target until tools/build_ffmpeg.sh changes,
 # the compiled objects (ccache) per target, llvm-mingw by version, MSYS2's
-# packages.
+# packages. The PS5 (homebrew) has a job of its own: tools/ps5/build.sh in an
+# Ubuntu 26.04 container, its dependencies kept until their pins change.
 
 name: Build
 
@@ -12,6 +13,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+
+# A newer push to the same branch stops the run before it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -167,3 +173,55 @@ jobs:
         with:
           subject-name: engstrom-${{ matrix.target }}.zip
           subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
+
+  ps5:
+    name: ps5
+    runs-on: ubuntu-24.04
+    # The release the PS5 build is made on (docs/port/ps5.md): its LLVM 21 for RADV.
+    container: ubuntu:26.04
+    env:
+      ENGSTROM_PS5_DEPS: /github/home/engstrom-ps5-deps
+    steps:
+      - name: Packages
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git ca-certificates curl wget xz-utils zstd unzip rsync util-linux cmake ninja-build make pkg-config \
+            python3 python3-mako nasm meson bison flex glslang-tools \
+            clang lld llvm llvm-dev libclang-dev libclang-cpp21-dev libclang-rt-21-dev libclc-21 libclc-21-dev \
+            libllvmspirvlib-21-dev llvm-spirv-21 spirv-tools spirv-tools-dev
+
+      - uses: actions/checkout@v4
+
+      - name: Git in the container
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      # The SDKs, the built RADV, the patched SDL: about 1 GiB, not Mesa's
+      # source or RADV's intermediate files (tools/ps5/build.sh skips Mesa
+      # when RADV is built at its pin).
+      - name: PS5 dependencies cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            /github/home/engstrom-ps5-deps
+            !/github/home/engstrom-ps5-deps/PS5_Mesa
+            !/github/home/engstrom-ps5-deps/PS5_Vulkan/.deps/work
+          key: ps5-deps-${{ hashFiles('tools/ps5/pins.sh', 'tools/ps5/patch_sdl_conformance.py') }}
+
+      - name: FFmpeg cache
+        uses: actions/cache@v4
+        with:
+          path: build/deps/ffmpeg-ps5
+          key: ffmpeg-ps5-${{ hashFiles('tools/build_ffmpeg.sh') }}
+
+      - name: Build
+        run: bash tools/ps5/build.sh
+
+      # The title's folder (PPSA98371/, to copy to /data/homebrew/).
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: engstrom-ps5
+          path: |
+            build/ps5/dist/
+            !build/ps5/dist/*.zip
