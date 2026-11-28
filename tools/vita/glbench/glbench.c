@@ -90,7 +90,7 @@ static GLuint compile(GLenum kind, const char *source) {
     glGetShaderInfoLog(shader, sizeof log, &logLength, log);
     if (!ok || strstr(log, "error")) compileFailed = 1;
     char text[1200];
-    snprintf(text, sizeof text, "%s shader: %s%s%s\n", kind == GL_VERTEX_SHADER ? "vertex" : "fragment",
+    snprintf(text, sizeof text, "%s shader: %s%s%s\n", kind == GL_VERTEX_SHADER || kind == GL_CG_VERTEX_SHADER_EXT ? "vertex" : "fragment",
              ok ? "compiled" : "FAILED", logLength ? ", log:\n" : "", log);
     note(text);
     return shader;
@@ -111,7 +111,9 @@ int main(void) {
 
     vglInitExtended(0, 960, 544, 8 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
 
-    GLuint vs = compile(GL_VERTEX_SHADER, vertexSource), fs = compile(GL_FRAGMENT_SHADER, fragmentSource);
+    /* Cg needs the _EXT kinds: the plain ones are GLSL to vitaGL (compiled at
+       link time, "compiled" till then). */
+    GLuint vs = compile(GL_CG_VERTEX_SHADER_EXT, vertexSource), fs = compile(GL_CG_FRAGMENT_SHADER_EXT, fragmentSource);
     if (compileFailed) {
         note("Cg failed, trying GLSL\n");
         compileFailed = 0;
