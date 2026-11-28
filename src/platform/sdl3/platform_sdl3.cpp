@@ -188,7 +188,10 @@ private:
 // SDL's own messages (its GPU backend's refusals and the like) into the
 // game's log: on a console that file is all anyone sees.
 void SDLCALL forwardSdlLog(void*, int category, SDL_LogPriority priority, const char* message) {
-    const std::string text = "SDL (" + std::to_string(category) + "): " + (message ? message : "");
+    // The application's own category (our lines through SDL_Log) as they are.
+    const std::string body = message ? message : "";
+    const std::string text =
+        category == SDL_LOG_CATEGORY_APPLICATION ? body : "SDL (" + std::to_string(category) + "): " + body;
     if (priority >= SDL_LOG_PRIORITY_ERROR) {
         core::logError(text);
     } else if (priority >= SDL_LOG_PRIORITY_WARN) {
