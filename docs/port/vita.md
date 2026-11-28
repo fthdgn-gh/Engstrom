@@ -125,6 +125,7 @@ are meant to go upstream once tested further.
 | `vkvita-patcher-memory.patch` | The shader patcher's pools 1 MiB (fragment), 512 KiB (vertex), 256 KiB (buffer) instead of 64 KiB each: every pipeline's blend state is a fragment program of its own (`0x805B0024` without) |
 | `vkvita-quad-clears.patch` | Colour targets cleared by a quad in their scene, not by a transfer or the CPU, which first waited for the whole GPU when the last frame still sampled the image |
 | `vkvita-shader-retry.patch` | A shader the compiler fails on is tried again at lower optimisation levels, the compiler restarted (a safety net) |
+| `vkvita-uniform-runs.patch` | The default uniform buffers fed in runs: the source buffer looked up once per binding, neighbouring uniforms copied with one memcpy (vkvita's profile had the uniforms at ~25 us of a draw's ~40 us replay) |
 
 The device also turns on vkvita's shader cache and `fast_transfers` (no GPU
 wait before the copies it runs on the CPU): every upload goes to a buffer or
