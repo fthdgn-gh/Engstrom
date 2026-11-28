@@ -132,7 +132,7 @@ echo "SDK $sdk, SDL $sdl"
 step "4b. FFmpeg for the PS5 (tools/build_ffmpeg.sh with the payload SDK's compiler; once)"
 if [[ ! -f $here/build/deps/ffmpeg-ps5/lib/libavcodec.a ]]; then
     CC="$sdk/bin/prospero-clang" AR="$sdk/bin/prospero-ar" NM="$sdk/bin/prospero-nm" RANLIB="$sdk/bin/prospero-ranlib" \
-        FFMPEG_CONFIGURE_EXTRA="--target-os=freebsd --arch=x86_64 --enable-cross-compile --enable-pic" \
+        FFMPEG_CONFIGURE_EXTRA="--target-os=freebsd --arch=x86_64 --enable-cross-compile --enable-pic --host-cc=clang" \
         sh "$here/tools/build_ffmpeg.sh" > "$work/ffmpeg-ps5.log" 2>&1 ||
         { tail -30 "$work/ffmpeg-ps5.log" || true; die "tools/build_ffmpeg.sh (log: $work/ffmpeg-ps5.log)"; }
 fi
