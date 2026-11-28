@@ -223,5 +223,5 @@ jobs:
         with:
           name: engstrom-ps5
           path: |
-            build/ps5/dist/
-            !build/ps5/dist/*.zip
+            build/ps5-release/dist/
+            !build/ps5-release/dist/*.zip

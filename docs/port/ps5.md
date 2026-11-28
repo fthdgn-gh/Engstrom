@@ -35,8 +35,8 @@ sudo apt install clang lld llvm llvm-dev libclang-dev libclang-cpp21-dev libclan
   python3-mako glslang-tools unzip zstd nasm bsdextrautils
 ```
 
-The title: `build/ps5/dist/PPSA98371/` and the same zipped,
-`build/ps5/dist/PPSA98371.zip`. On GitHub the `ps5` job of
+The title: `build/ps5-release/dist/PPSA98371/` and the same zipped,
+`build/ps5-release/dist/PPSA98371.zip`. On GitHub the `ps5` job of
 `.github/workflows/build.yml` makes it in an Ubuntu 26.04 container and
 keeps the dependencies (about 1 GiB) until the pins change; its artifact is
 `engstrom-ps5`.

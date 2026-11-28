@@ -2,7 +2,7 @@
 # Engstrom for the PS5 (homebrew): the console's dependencies, then the game
 # as a title folder (docs/port/ps5.md). On Linux or WSL:
 #
-#   tools/ps5/build.sh             the title in build/ps5/dist/PPSA98371
+#   tools/ps5/build.sh             the title in build/ps5-release/dist/PPSA98371
 #   tools/ps5/build.sh --prepare   only the sources and SDL's patches (no host packages needed)
 #
 # Steps (each logged; the first failure stops the build):
@@ -11,7 +11,7 @@
 #   3. PS5_Vulkan: its payload SDK pin, the native tool, libc.prx, RADV (release; a long build)
 #   4. PS5_DevilutionX: its payload SDK pin for titles, SDL 3.4.10 with its PS5 patch,
 #      SDL_gpu's conformance check compiled out on the PS5 (tools/ps5/patch_sdl_conformance.py)
-#   5. Engstrom with the payload SDK's toolchain into build/ps5, linked into the title
+#   5. Engstrom with the payload SDK's toolchain into build/ps5-release, linked into the title
 #
 # The dependencies are built once and reused; delete $ENGSTROM_PS5_DEPS to start over.
 #
@@ -22,7 +22,7 @@ here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd) # the repository
 # shellcheck source=tools/ps5/pins.sh
 source "$here/tools/ps5/pins.sh"
 work=${ENGSTROM_PS5_DEPS:-$HOME/engstrom-ps5-deps}
-build=${ENGSTROM_PS5_BUILD:-$here/build/ps5}
+build=${ENGSTROM_PS5_BUILD:-$here/build/ps5-release}
 dist=$build/dist
 step() { printf '\n==> %s\n' "$*"; }
 die() { printf 'BUILD STOPPED: %s\n' "$*" >&2; exit 1; }
