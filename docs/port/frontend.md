@@ -286,7 +286,9 @@ used last:
   left, Y top), `letters-mirrored` (the same letters, B bottom and A
   right), `shapes` (cross, circle, square, triangle); any other pad takes
   `letters`. The pictures are Engstrom's own, drawn by
-  `tools/make_prompts.py`, with the buttons' common markings.
+  `tools/make_prompts.py`, with the buttons' common markings, in the
+  game's prompt style: flat white like its key pictures (ESC, the Enter
+  arrow), the marking cut out so the bar shows through.
 - **Texts**: a window's `captions` in the flow file can give a pad line,
   `"PRESS:24|22"`: PRESS ENTER, or PRESS START with a pad.
 

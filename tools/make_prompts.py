@@ -1,7 +1,9 @@
 """Draws the pad button pictures the prompts show with a pad in use
-(docs/port/frontend.md, "Prompts"): Engstrom's own plain style, a dark
-button with a white label, per pad family's layout. Nothing is taken from
-any maker's art or names; the labels are the buttons' common markings.
+(docs/port/frontend.md, "Prompts"), per pad family's layout, in the game's
+own prompt style: flat white shapes on nothing, as its key pictures (ESC,
+the Enter arrow) are, with the button's marking cut out so the prompt bar
+shows through. Nothing is taken from any maker's art or names; the labels
+are the buttons' common markings.
 
     python tools/make_prompts.py          # writes data/prompts/<layout>/<control>.png
 
@@ -16,9 +18,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "prompts")
 SIZE, SS = 64, 4
-BUTTON = (34, 38, 48, 255)
-RIM = (235, 240, 250, 255)
-LABEL = (255, 255, 255, 255)
+WHITE = (255, 255, 255, 255)  # the game's prompt pictures are plain white
+FAINT = (255, 255, 255, 80)   # the d-pad's other arms
+HOLE = (0, 0, 0, 0)           # a marking: cut out of the white (drawn, not blended)
 
 # What each place is called, by face-button layout: letters (A bottom),
 # letters mirrored (B bottom), shapes (drawn, not written).
@@ -66,28 +68,28 @@ def centred_text(d, box, text, max_size):
             break
         size -= 2
     l, t, r, b = d.textbbox((0, 0), text, font=f)
-    d.text(((x0 + x1) / 2 - (l + r) / 2, (y0 + y1) / 2 - (t + b) / 2), text, font=f, fill=LABEL)
+    d.text(((x0 + x1) / 2 - (l + r) / 2, (y0 + y1) / 2 - (t + b) / 2), text, font=f, fill=HOLE,
+           stroke_width=SS * 3 // 2, stroke_fill=HOLE)  # bold, as the game's key pictures
 
 
 def face(label, path):
     img = canvas()
     d = ImageDraw.Draw(img)
     s = SIZE * SS
-    m, rim = 3 * SS, 3 * SS
-    d.ellipse((m, m, s - m, s - m), fill=RIM)
-    d.ellipse((m + rim, m + rim, s - m - rim, s - m - rim), fill=BUTTON)
-    c, r, w = s / 2, s * 0.22, 5 * SS
+    m = 3 * SS
+    d.ellipse((m, m, s - m, s - m), fill=WHITE)
+    c, r, w = s / 2, s * 0.22, 6 * SS
     if label == "cross":
-        d.line((c - r, c - r, c + r, c + r), fill=LABEL, width=w)
-        d.line((c - r, c + r, c + r, c - r), fill=LABEL, width=w)
+        d.line((c - r, c - r, c + r, c + r), fill=HOLE, width=w)
+        d.line((c - r, c + r, c + r, c - r), fill=HOLE, width=w)
     elif label == "circle":
-        d.ellipse((c - r, c - r, c + r, c + r), outline=LABEL, width=w)
+        d.ellipse((c - r, c - r, c + r, c + r), outline=HOLE, width=w)
     elif label == "square":
         q = r * 0.85
-        d.rectangle((c - q, c - q, c + q, c + q), outline=LABEL, width=w)
+        d.rectangle((c - q, c - q, c + q, c + q), outline=HOLE, width=w)
     elif label == "triangle":
         h = r * 1.1
-        d.polygon([(c, c - h), (c + h * 1.05, c + h * 0.75), (c - h * 1.05, c + h * 0.75)], outline=LABEL, width=w)
+        d.polygon([(c, c - h), (c + h * 1.05, c + h * 0.75), (c - h * 1.05, c + h * 0.75)], outline=HOLE, width=w)
     else:
         centred_text(d, (m, m, s - m, s - m), label, 30 * SS)
     done(img, path)
@@ -99,8 +101,7 @@ def pill(label, path):
     s = SIZE * SS
     top, bottom, m = s * 0.22, s * 0.78, 2 * SS
     radius = (bottom - top) / 2
-    d.rounded_rectangle((m, top, s - m, bottom), radius=radius, fill=RIM)
-    d.rounded_rectangle((m + 3 * SS, top + 3 * SS, s - m - 3 * SS, bottom - 3 * SS), radius=radius - 3 * SS, fill=BUTTON)
+    d.rounded_rectangle((m, top, s - m, bottom), radius=radius, fill=WHITE)
     centred_text(d, (m, top, s - m, bottom), label, 26 * SS)
     done(img, path)
 
@@ -110,15 +111,14 @@ def dpad(direction, path):
     d = ImageDraw.Draw(img)
     s = SIZE * SS
     c, arm, half = s / 2, s * 0.42, s * 0.15
-    dim = (90, 96, 110, 255)
     for name, box in {
         "up": (c - half, c - arm, c + half, c),
         "down": (c - half, c, c + half, c + arm),
         "left": (c - arm, c - half, c, c + half),
         "right": (c, c - half, c + arm, c + half),
     }.items():
-        d.rounded_rectangle(box, radius=3 * SS, fill=LABEL if name == direction else dim)
-    d.rectangle((c - half, c - half, c + half, c + half), fill=dim)
+        d.rounded_rectangle(box, radius=3 * SS, fill=WHITE if name == direction else FAINT)
+    d.rectangle((c - half, c - half, c + half, c + half), fill=FAINT)
     done(img, path)
 
 
