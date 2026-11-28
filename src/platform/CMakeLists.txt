@@ -8,6 +8,7 @@ else()
 endif()
 
 target_include_directories(engstrom_platform PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
+target_compile_definitions(engstrom_platform PRIVATE ENGSTROM_TARGET_NAME="${ENGSTROM_TARGET}")  # platform::target
 if(VITA)
     target_link_libraries(engstrom_platform PRIVATE ScePower_stub)  # the clocks
 endif()

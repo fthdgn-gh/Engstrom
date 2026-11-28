@@ -423,7 +423,14 @@ private:
                     g.family = GamepadFamily::LettersMirrored;
                     break;
                 default:
+#ifdef __vita__
+                    // The Vita's own controls, which SDL names ("PSVita
+                    // Controller") but gives no type: a PlayStation pad, as
+                    // any pad on a PlayStation is.
+                    g.family = GamepadFamily::Shapes;
+#else
                     g.family = GamepadFamily::Other;
+#endif
                     break;
             }
             for (size_t a = 0; a < size_t(GamepadAxis::Count); ++a) {

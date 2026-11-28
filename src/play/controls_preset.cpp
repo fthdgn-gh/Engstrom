@@ -4,6 +4,7 @@
 #include "core/config_file.h"
 #include "core/log.h"
 #include "input/actions.h"
+#include "platform/platform.h"
 
 #include <fstream>
 #include <sstream>
@@ -19,6 +20,12 @@ std::vector<ControlsPreset> controlsPresets() {
                 for (const toml::node& n : *list) {
                     const toml::table* t = n.as_table();
                     if (!t || !t->get("name")) continue;
+                    // Offered only on these targets (the Vita's own layout).
+                    if (const toml::array* targets = (*t)["targets"].as_array()) {
+                        bool here = false;
+                        for (const toml::node& target : *targets) here = here || core::configText(target) == platform::target();
+                        if (!here) continue;
+                    }
                     ControlsPreset p;
                     p.name = core::configText(*t->get("name"));
                     p.label = t->get("label") ? core::configText(*t->get("label")) : p.name;

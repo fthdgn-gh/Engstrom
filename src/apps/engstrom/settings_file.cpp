@@ -6,6 +6,7 @@
 #include "core/game_files.h"
 #include "core/log.h"
 #include "core/text.h"
+#include "platform/platform.h"
 #include "play/game_install.h"
 
 #include <algorithm>
@@ -52,7 +53,7 @@ game::Options loadOptions(const std::string& settingsFolder, bool* fresh) {
     // the settings file's form: the PS5's graphics at their highest), then
     // what the original game had.
     for (const core::GameFiles::ConfigText& file :
-         core::GameFiles::readConfigLayers(std::string("defaults/") + ENGSTROM_TARGET_NAME + ".toml")) {
+         core::GameFiles::readConfigLayers("defaults/" + platform::target() + ".toml")) {
         try {
             options = game::parseOptions(file.text, file.source, options);
             core::logInfo("options: the platform's defaults (" + file.source + ")");

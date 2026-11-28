@@ -191,6 +191,10 @@ void useSettingsFolder(const std::string& folder);
 // executable's folder; each ends with a path separator, empty if none.
 std::string defaultSettingsFolder();
 std::string executableFolder();
+// The target this build is for, as the build folders name it: windows-x64,
+// linux-arm64, ps5, vita... (config/defaults/<target>.toml, the controls
+// presets offered only on some targets).
+std::string target();
 // Backend: where the system expects the player to have put the Juiced files,
 // in the order to try (the PS5's /data/engstrom...); none on a
 // desktop, where the player names the folder or Engstrom finds it.

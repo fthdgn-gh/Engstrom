@@ -42,6 +42,10 @@ void moveFromOldFolder(const fs::path& folder) {
 
 } // namespace
 
+std::string target() {
+    return ENGSTROM_TARGET_NAME;
+}
+
 void useSettingsFolder(const std::string& folder) {
     std::error_code ec;
     fs::create_directories(folder, ec);
