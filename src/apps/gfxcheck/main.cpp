@@ -175,6 +175,7 @@ struct Scene {
     uint32_t cubeIndices = 0;
     gfx::MeshId cube = 0, quad = 0;
     gfx::TextureId checker = 0, bc1 = 0, bc2 = 0, bc3 = 0, environment = 0;
+    gfx::TextureId mirror = 0;  // white, alpha 0: Chrome shows only its environment
     gfx::TextureId renderTexture = 0, renderCube = 0;
 };
 
@@ -211,7 +212,8 @@ void drawCubes(gfx::Device& device, FirstDraws& first, const Scene& scene, float
     gfx::DrawCall paint = cubeCall(scene, scene.bc3, gfx::Shading::Paint, {-150, -80, 0}, t * 0.8f);
     paint.tint[0] = 0.8f, paint.tint[1] = 0.1f, paint.tint[2] = 0.1f;
     first.draw(device, paint, "Paint (render cube reflected)");
-    gfx::DrawCall chrome = cubeCall(scene, scene.checker, gfx::Shading::Chrome, {0, -80, 0}, -t * 0.6f);
+    // A mirror: the render cube (the frame's environment map) as it is.
+    gfx::DrawCall chrome = cubeCall(scene, scene.mirror, gfx::Shading::Chrome, {0, -80, 0}, -t * 0.6f);
     first.draw(device, chrome, "Chrome");
     gfx::DrawCall building = cubeCall(scene, scene.checker, gfx::Shading::Textured, {150, -80, 0}, t * 0.3f);
     building.environment = scene.environment;
@@ -244,6 +246,8 @@ void run(int frames) {
     scene.bc2 = blockTexture(*device, gfx::TextureFormat::BC2, 128, 0x07E0, 0xFFE0);  // green, yellow
     scene.bc3 = blockTexture(*device, gfx::TextureFormat::BC3, 128, 0xFFFF, 0x8410);  // white, grey
     scene.environment = colourCube(*device, 64);
+    const uint8_t clear[4] = {255, 255, 255, 0};
+    scene.mirror = device->createTexture(gfx::TextureFormat::RGBA8, {{1, 1, clear, 4}});
     scene.renderTexture = device->createRenderTexture(512, 256);
     scene.renderCube = device->createRenderCube(128);
     scene.cube = cubeMesh(*device, 45.0f, scene.cubeIndices);
@@ -354,10 +358,13 @@ void run(int frames) {
         steps[Total] = millisecondsSince(frameStart);
 
         bool shot = false;
-        if (frame == 120) {
+        if (frame == std::min(120, phaseFrames / 2)) {  // in phase A
             shot = true;
             const auto shotStart = Clock::now();
-            const gfx::Image image = device->captureFrame();
+            gfx::Image image = device->captureFrame();
+            // Opaque: the frame's alpha holds what the materials write for
+            // the mirrors (gfx::WrittenAlpha), not coverage.
+            for (size_t i = 3; i < image.rgba.size(); i += 4) image.rgba[i] = 255;
             const std::string path = window->settingsFolder() + "gfxcheck.png";
             const bool saved = !image.rgba.empty() && core::writePng(path, image.width, image.height, image.rgba);
             core::logInfo(std::string(saved ? "frame saved to " + path : "frame NOT saved") + " (" +
