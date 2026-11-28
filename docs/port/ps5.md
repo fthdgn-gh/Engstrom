@@ -75,6 +75,9 @@ keeps the dependencies (about 1 GiB) until the pins change; its artifact is
 
 ## Open
 
+- **A crash** (2026-11-28, reported at the end of the session; not looked
+  into yet). The first CI run of the `ps5` job also failed in its build
+  step.
 - The track maps in the race list and the custom race track selection draw
   nothing on the console (they do on desktops).
 - In EXTRAS on the console, the selection bar jumps back to the first row
