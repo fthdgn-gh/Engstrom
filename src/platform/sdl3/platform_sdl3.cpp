@@ -18,15 +18,18 @@
 #include <vector>
 
 #ifdef __vita__
+#include <malloc.h>
 #include <psp2/kernel/sysmem.h>
 #include <psp2/power.h>
 
 // The C heap, one block taken at start for every Vita program (newlib's
 // default is 128 MiB). The extended budget (cmake/vita/vita.cmake) has ~356
-// MiB of main memory; GXM, vkvita and the threads' stacks take theirs from
-// what the heap leaves (docs/port/vita.md).
+// MiB of main memory; GXM and the threads' stacks take theirs from what the
+// heap leaves, vkvita its upload staging from the heap itself
+// (docs/port/vita.md).
+constexpr size_t kHeapSize = 256 * 1024 * 1024;
 extern "C" {
-int _newlib_heap_size_user = 192 * 1024 * 1024;
+int _newlib_heap_size_user = int(kHeapSize);
 }
 #endif
 
@@ -512,7 +515,9 @@ std::string memoryNote() {
     SceKernelFreeMemorySizeInfo info{};
     info.size = sizeof info;
     if (sceKernelGetFreeMemorySize(&info) < 0) return {};
-    return "free: main " + std::to_string(info.size_user >> 20) + " MiB, cdram " +
+    const struct mallinfo heap = mallinfo();  // uordblks: the bytes in use
+    return "heap " + std::to_string(size_t(heap.uordblks) >> 20) + " of " + std::to_string(kHeapSize >> 20) +
+           " MiB in use; free: main " + std::to_string(info.size_user >> 20) + " MiB, cdram " +
            std::to_string(info.size_cdram >> 20) + " MiB, phycont " + std::to_string(info.size_phycont >> 20) +
            " MiB";
 #else

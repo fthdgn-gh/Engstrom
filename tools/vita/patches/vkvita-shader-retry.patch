@@ -1,0 +1,33 @@
+diff --git a/src/vkv_shader.c b/src/vkv_shader.c
+index 7a763d4..2f94485 100644
+--- a/src/vkv_shader.c
++++ b/src/vkv_shader.c
+@@ -128,11 +128,26 @@ SceGxmProgram *vkv_shark_compile(struct VkDevice_T *dev, const char *src, VkvSta
+ 	uint64_t t0 = vkv_time_us();
+ 	uint32_t size = (uint32_t)strlen(src);
+ 	s_compilingName = name;
+-	SceGxmProgram *p = shark_compile_shader_extended(src, &size,
+-		stage == VKV_STAGE_VERTEX ? SHARK_VERTEX_SHADER : SHARK_FRAGMENT_SHADER, SHARK_OPT_DEFAULT, 0, 0, 0);
++	const shark_type type = stage == VKV_STAGE_VERTEX ? SHARK_VERTEX_SHADER : SHARK_FRAGMENT_SHADER;
++	SceGxmProgram *p = shark_compile_shader_extended(src, &size, type, SHARK_OPT_DEFAULT, 0, 0, 0);
++	/* The compiler fails on some valid shaders with "fatal internal error",
++	   and is not to be trusted after that: restarted, then the shader is
++	   tried at lower optimisation levels. */
++	static const shark_opt k_retry[] = { SHARK_OPT_SAFE, SHARK_OPT_SLOW };
++	static const char *const k_retryNames[] = { "O1", "O0" };
++	for (int i = 0; !p && i < 2; i++) {
++		shark_clear_output();
++		vkv_shark_term(dev);
++		if (!vkv_shark_init(dev)) return NULL;
++		size = (uint32_t)strlen(src);
++		p = shark_compile_shader_extended(src, &size, type, k_retry[i], 0, 0, 0);
++		VKV_WARN("Cg compile of %s shader '%s' at %s: %s", k_stageNames[stage], name, k_retryNames[i],
++		         p ? "compiled" : "failed");
++	}
+ 	if (!p) {
+ 		VKV_ERROR("Cg compile of %s shader '%s' failed (see messages above)", k_stageNames[stage], name);
+ 		shark_clear_output();
++		vkv_shark_term(dev);
+ 		return NULL;
+ 	}
+ 	copy = memalign(16, size);
