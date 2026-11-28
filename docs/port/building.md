@@ -140,7 +140,7 @@ The game's testing options (developer builds only):
   name (`enter`, `esc`, `up`, `down`, `left`, `right`, `space`, `pgup`,
   `pgdn`, `ins`, `a`..`z`, ...) taps it, a number waits that many seconds,
   `shot` saves a screenshot, `quit` closes the game. A virtual pad (the
-  letters layout, listed after any real ones) is tapped with `pad_a`,
+  letters layout, player 1 ahead of any real pad) is tapped with `pad_a`,
   `pad_b`, `pad_x`, `pad_y`, `pad_up`/`down`/`left`/`right` (the D-pad),
   `pad_start`, `pad_back`, `pad_lb`, `pad_rb`, `pad_lt`, `pad_rt`, and
   `pad_unplug` / `pad_plug` disconnect and connect it. `word:seconds`

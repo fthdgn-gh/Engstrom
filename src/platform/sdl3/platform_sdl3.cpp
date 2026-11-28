@@ -310,6 +310,11 @@ public:
     }
 
     void rumble(size_t index, float low, float high, uint32_t milliseconds) override {
+        // The virtual pad (first while a script uses it) has no motors.
+        if (scriptedPadUsed_) {
+            if (index == 0) return;
+            --index;
+        }
         if (index >= padOrder_.size()) return;
         auto motor = [](float v) { return Uint16(std::clamp(v, 0.0f, 1.0f) * 65535.0f); };
         SDL_RumbleGamepad(padOrder_[index], motor(low), motor(high), milliseconds);
@@ -386,7 +391,8 @@ private:
             }
             devices_.gamepads.push_back(std::move(g));
         }
-        if (scriptedPadUsed_) devices_.gamepads.push_back(scriptedPad_);
+        // A script's virtual pad is player 1, ahead of any real pad connected.
+        if (scriptedPadUsed_) devices_.gamepads.insert(devices_.gamepads.begin(), scriptedPad_);
 
         devices_.joysticks.clear();
         for (auto& [id, stick] : joysticks_) {
@@ -411,7 +417,7 @@ private:
     Devices devices_;
 };
 
-} // namespace
+}  // namespace
 
 bool desktopSize(int& width, int& height) {
     const SDL_DisplayMode* mode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
@@ -473,4 +479,4 @@ std::unique_ptr<Window> createWindow(const std::string& title, int width, int he
     return std::make_unique<Sdl3Window>(title, width, height, fullscreen);
 }
 
-} // namespace platform
+}  // namespace platform
