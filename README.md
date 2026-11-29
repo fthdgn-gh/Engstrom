@@ -42,9 +42,11 @@ understood and ported, is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Playing
 
-Each CI run (the repository's Actions tab, workflow "Build") uploads the
-game per platform as `engstrom-<target>`, for example
-`engstrom-macos-arm64` or `engstrom-linux-x64`. You also need your own
+Download the game for your platform from the
+[latest release](https://github.com/fthdgn-gh/Engstrom/releases/latest):
+`engstrom-<target>`, for example `engstrom-macos-arm64` or
+`engstrom-ps5`. For the newest build, each CI run (the repository's Actions
+tab, workflow "Build") uploads the same packages. You also need your own
 Juiced folder: the one with `Juiced.exe` and `scripts.dat`, copied from a
 Windows install if need be.
 
@@ -81,6 +83,39 @@ Settings, saves and the log: `~/.local/share/Engstrom/` (or
 **Windows:** with Juiced installed, Engstrom finds it through the registry.
 Otherwise put Engstrom (with its `config/` and `data/`) in the Juiced
 folder, or use `--game` as above.
+
+**PS5** (homebrew: a jailbroken console with etaHEN and ShadowMountPlus;
+[docs/port/ps5.md](docs/port/ps5.md))
+
+1. Unpack `engstrom-ps5`: it holds the title's folder, `PPSA98371/`.
+2. Copy that folder over FTP (etaHEN's FTP server) to
+   `/data/homebrew/PPSA98371/`. An update replaces the whole folder.
+3. Copy the contents of your Juiced folder (`scripts.dat` and the rest)
+   into `/data/engstrom/`. Engstrom also looks in `engstrom/` on a USB
+   drive (`/mnt/usb0/engstrom`, `/mnt/usb1/engstrom`).
+4. Start Engstrom from the home screen, where ShadowMountPlus lists the
+   titles in `/data/homebrew/`.
+
+Settings, saves and the log: `/data/engstrom/` too (an update leaves it
+alone). To bring your PC profiles over, copy the PC game's `SAVE` folder
+there as `/data/engstrom/game-saves/`.
+
+**PS Vita** (homebrew: a Vita with HENkaku or Ensō;
+[docs/port/vita.md](docs/port/vita.md)). Still in progress: races run at
+15-23 fps, and there is no Vita package in the releases yet; build the VPK
+as in vita.md, "How it is built" (`tools/vita/build.sh engstrom.vpk-vpk`).
+
+1. Install `engstrom.vpk` with VitaShell.
+2. The Vita compiles the game's shaders itself, with Sony's shader
+   compiler: `libshacccg.suprx` in `ur0:data/`, extracted on your own
+   console (most vitaGL ports need it, and their guides show how).
+3. Copy the contents of your Juiced folder into `ux0:data/Engstrom/`
+   (or `uma0:data/Engstrom/`, `imc0:data/Engstrom/`), with VitaShell over
+   USB or FTP.
+4. Start Engstrom from the LiveArea. A screen can pause the first time it
+   shows while its shaders compile.
+
+Settings, saves and the log: `ux0:data/Engstrom/`.
 
 To keep everything in one place (a USB stick, say), make a folder named
 `user` next to the program (on macOS in `Engstrom.app/Contents/Resources`),
