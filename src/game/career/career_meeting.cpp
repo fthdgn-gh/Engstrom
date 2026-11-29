@@ -4,6 +4,7 @@
 #include "game/career/career_cars.h"
 
 #include <algorithm>
+#include <numeric>
 
 namespace game::career {
 
@@ -344,6 +345,9 @@ Meeting::RaceSettings Meeting::startRace() {
     r.timeOfDay = e.timeOfDay;
     r.weather = e.weather;
     for (CrewState& c : career_.state().crews) c.contactDamage = 0;
+    const int staked = std::accumulate(stakes_.begin(), stakes_.end(), 0);
+    const int money = career_.state().player.money;
+    stakePercent_ = staked > 0 && money > 0 ? float(staked) / float(money) * 100.0f : 0.0f;
     return r;
 }
 

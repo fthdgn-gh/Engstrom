@@ -31,10 +31,38 @@ struct CrewCar {
 // What the career tells the phone (docs/formats/career.md: the dealer's new
 // cars, a crew mate's offer). Not saved; the phone shows them.
 struct CareerMessage {
-    enum class Kind { DealerStock, JoinOffer };
+    enum class Kind { DealerStock, JoinOffer, HostChallenge };
     Kind kind = Kind::DealerStock;
     int line = 0;  // game text line (the dealer's)
-    int mate = 0;  // JoinOffer: which mate
+    int mate = 0;  // JoinOffer: which mate; HostChallenge: which crew
+};
+
+// What the career has to tell after an event (docs/formats/career.md,
+// "After the race"): the awards (prototype part won, mods unlocked, a crew
+// mate's skills) and the respect notes (a category's change, a right
+// granted or revoked). Not saved.
+struct Award {
+    enum class Kind { PrototypePart, Unlocked, CrewChallenge, SkillUp, SkillDown };
+    Kind kind = Kind::Unlocked;
+    int value = 0;   // the part, the car, the mate
+    int detail = 0;  // the part's category, the car
+};
+struct RespectNote {
+    enum class Kind { Up, Down, Granted, Revoked };
+    Kind kind = Kind::Up;
+    int category = 0;  // Up/Down: the category; Granted/Revoked: the right
+    int crew = 0;
+    float change = 0;
+    int respectBefore = 0;
+};
+
+// The session's money and race counters (the game keeps them while it runs,
+// not in the save).
+struct SessionStats {
+    int spent = 0, earned = 0;
+    int staked = 0, betPayouts = 0;
+    int racesEntered = 0, wins = 0;
+    std::array<std::array<float, 6>, kMates> skillChanges{};  // per mate: skill, -, aggression, -, -, -
 };
 
 // The entry check's answer ("Entering").
@@ -97,6 +125,22 @@ public:
     // Tries to make an event on `date` ("Making an event"); true when added.
     bool tryAddEvent(Date date, bool fromCalendar);
 
+    // --- Respect ("Respect")
+    // A crew's pending changes applied (with its minimum and its rights);
+    // the result is held until the respect screen commits it (commitRespect).
+    void applyRespect(int crew);
+    void commitRespect();
+    // Respect changed at once (leaving an event, a bet, a challenge won):
+    // `amount`, never below 0.
+    void changeRespect(int crew, int amount);
+    // The respect a crew is to have once the notes are shown.
+    int respectAfter(int crew) const { return respectAfter_[size_t(crew)]; }
+    std::vector<Award>& awards() { return awards_; }
+    std::vector<RespectNote>& respectNotes() { return notes_; }
+    SessionStats& stats() { return stats_; }
+    // Money in or out (never below 0), counted in the session's totals.
+    void addMoney(int amount);
+
     // A history sample (the graphs) of the money and the rivals' respect.
     void sampleHistory();
     // The career's rand().
@@ -132,6 +176,10 @@ private:
     std::vector<CrewCar> pool_, garageCars_;
     std::vector<CareerMessage> messages_;
     float firstMessageWait_ = 0;
+    std::array<int, kCrews> respectAfter_{};
+    std::vector<Award> awards_;
+    std::vector<RespectNote> notes_;
+    SessionStats stats_;
 };
 
 } // namespace game::career

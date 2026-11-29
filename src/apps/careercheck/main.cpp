@@ -18,6 +18,7 @@
 #include "game/career/career.h"
 #include "game/career/career_cars.h"
 #include "game/career/career_meeting.h"
+#include "game/career/career_results.h"
 #include "game/career/career_save.h"
 
 #include <cmath>
@@ -299,8 +300,36 @@ int meetings(Career& career) {
             std::printf("  the player's crew has %d places\n", fromPlayer);
             ++problems;
         }
+        if (m.watching() && !m.grid().empty()) m.stakes()[size_t(m.grid().back().crew)] = 1000;
         const Meeting::RaceSettings r = m.startRace();
         std::printf("  race: route %d, %d laps, time %d, weather %d\n", r.routeId, r.laps, r.timeOfDay, r.weather);
+        // A made-up race: the grid finishes in reverse order, the last
+        // driver does not finish; the player's crew knocks crew 1 once.
+        RaceOutcome outcome;
+        outcome.recordTime = 60.0f;
+        for (size_t i = 0; i < m.grid().size(); ++i)
+            outcome.drivers.push_back({i + 1 < m.grid().size(), 100.0f - float(i), -1});
+        outcome.contactDamage[1] = 10;
+        const int moneyBefore = s.player.money;
+        RaceResult result(career, m, outcome);
+        std::printf("  places:");
+        for (const auto& place : result.places()) std::printf(" crew %d (%.1f s)", place.crew, double(place.time));
+        const int won = result.payOut();
+        std::printf("\n  winnings %d (money %d -> %d)\n", won, moneyBefore, s.player.money);
+        result.close();
+        for (const RespectNote& n : career.respectNotes())
+            std::printf("  respect: crew %d %s %d by %.1f\n", n.crew,
+                        n.kind == RespectNote::Kind::Up        ? "up"
+                        : n.kind == RespectNote::Kind::Down    ? "down"
+                        : n.kind == RespectNote::Kind::Granted ? "grants"
+                                                               : "revokes",
+                        n.category, double(n.change));
+        for (const Award& a : career.awards()) std::printf("  award %d (%d, %d)\n", int(a.kind), a.value, a.detail);
+        career.commitRespect();
+        if (!m.event().closed) {
+            std::printf("  the event is not closed\n");
+            ++problems;
+        }
     }
     return problems;
 }

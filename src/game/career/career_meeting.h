@@ -89,6 +89,10 @@ public:
     // drawn again for a full grid).
     RaceSettings startRace();
 
+    // The stakes as a percentage of the money when the race started (the
+    // bets' respect reads it).
+    float stakePercent() const { return stakePercent_; }
+
     // Leaving: the event is closed (the respect it costs comes with the
     // results).
     void leave();
@@ -108,6 +112,7 @@ private:
     std::vector<GridEntry> grid_;
     std::array<Odds, kCrews> odds_{};
     std::array<int, kCrews> stakes_{};
+    float stakePercent_ = 0;
     std::array<std::array<int, 3>, kCrews> rivalPicks_{};  // pool indices chosen this race (-1 none)
 };
 

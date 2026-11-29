@@ -427,6 +427,91 @@ it is neither; with more than 2 cars night and wet become dry; with more
 than 4 cars wet becomes dry. A crew challenge runs as the arcade's
 challenge of its type with its target.
 
+## After the race
+
+**The order.** Finishers are taken in the order they cross the line; a
+crew is placed when its last driver finishes (its only one in a
+single-driver race), with that driver's time; the first finisher is the
+winner. The drivers who did not finish (not in a Show Off) are shuffled:
+`a = rand()`, `b = rand()`, then `b % 6 + 2 × (a % laps)` swaps of a
+random neighbour pair (`rand() % (n − 1)`). They are timed from the
+route's record (180 s when it has none under 10 s, else the record +
+`rand() % 15`), at least the slowest placed crew's time, + 3.2 s per place
+in that list + 0.1 × `rand() % 20`; the rivals' drivers first, then the
+player's (so the player's are always last).
+
+**What the order does**, the player's crew placed *i* of *n* crews:
+
+- races judged +1; every crew's pink slip counter +1; each crew behind the
+  player counts it; a win counts by type and location and makes the rivals
+  0.04 faster (the career skill offset, up to 0); a loss counts as lost;
+- a host challenge sets HOST won or lost with the host;
+- respect for every crew by the tables below (a pink slip: Illegal
+  instead: won 20 × (host + 1), second −30);
+- the winning crew's stake pays stake × (num/den + 1);
+- each driver of the player's crew: a race (and a win), and it learns:
+  skill and aggression + its LearnRate, up to 100;
+- a parts prize won: the part fitted to the crew's cars (Prototype unlocked);
+- each car raced: its counters; mods unlocked (4; 10 once races judged
+  are over ten; a lost race 8 then): a challenge only when passed, a Show
+  Off only when its score beats the Vixens' target, other races out of the
+  intro with the player's crew placed.
+
+**The results screen** pays the player's crew's prizes for places 1..3 and
+the stake on the winner into the money (and the cars' winnings). A crew
+challenge pays its reward the first time it is passed, which counts the
+challenge as won (+50 respect at once with its crew).
+
+**Leaving the results** closes the event: while the session's bet payouts
+are ahead of its stakes every crew gets the Bets respect (50, 25 or 10 by
+the stake as a share of the money: over 7.5 %, over 3 %); then, out of the
+intro, each rival's respect is applied ("Respect").
+
+## Respect
+
+Each rival keeps changes pending in ten categories; each change is
+multiplied by the crew's RespectFactor for it, and most by a **level
+factor** (0.6 above 700 respect, 0.8 above 400, else 1):
+
+| Category | Who | Change |
+|---|---|---|
+| CarCollection | Public Chaos | (the garage's capped values summed − the last sum) × 0.001 |
+| BestCar | Omega Tau | (the best car's (8 − class) × capped value − the last) × 0.002222 (× 0.000444 when lower) |
+| Crew | every crew, team races | the place table × level |
+| Damage | every rival | its contact count × −0.3 (set, not added) |
+| Circuit | every crew, circuits and point-to-points | the place table (× 0.5 when positive in a point-to-point) × level; except Urban Maulerz, nothing once the crew's respect is 350 or more, and × 0.8 when negative |
+| Sprint | every crew, sprints | the place table × level |
+| Bets | every crew | see above |
+| Cruise | every crew, Show Offs | score over the crew's target: min((score − target) × 0.001, 30 × host + 20) × 2 × level, and the target doubles (up to 250000); under it: −(target − score) × 0.001 |
+| Illegal | every crew, pink slips | see above |
+| Host | (no rule found) | |
+
+Place tables (places 1..n):
+
+| n | Crew | Circuit | Sprint |
+|---|---|---|---|
+| 2 | 80, −20 | 80, −20 | 80, −20 |
+| 3 | 80, 0, −20 | 80, 0, −20 | 80, 0, −20 |
+| 4 | 80, 50, 0, −20 | 80, 50, 0, −20 | 80, 50, 0, −20 |
+| 5 | 80, 50, 0, −10, −20 | 80, 50, 0, −8, −20 | 80, 50, 0, −10, −20 |
+| 6 | 80, 50, 0, −8, −12, −20 | 80, 60, 0, −8, −15, −20 | 80, 50, 0, −5, −10, −20 |
+
+**Contact**: when a car of the player's crew hits another car that is
+ahead of it or level and faster than 5 m/s, that car's crew counts 10 (a
+hit over 0.5) or 2.
+
+**Applying**: the pending changes are added (truncated; each of at least 1
+is noted for the respect screen); the respect is at least 50 per won
+challenge of the crew (Urban Maulerz: 310); ATTEND, RACE and PINK SLIP come
+and go at 100, 300, 600 (noted). HOST: at 1000 without it the crew calls
+("Host challenge?"); winning the host challenge grants it; losing it takes
+it away and the respect falls to 950 at once. The new respect is kept when
+the respect screen (`CMSRespectChanges`) closes.
+
+Respect also changes at once: leaving an event −35 (a host challenge:
+down to 980); in the bet dialogue (+20 a high bet, −25 a low one, −30 for
+waiting too long, …; **Open:** the dialogue's other choices).
+
 ## The rival car pool
 
 Five passes over the 52 cars of the game's car table: stock (with the

@@ -156,9 +156,8 @@ bool Career::addMate(int mate, const std::string& playerName) {
 }
 
 void Career::applyRights(int crew) {
-    // The respect levels: ATTEND, RACE and PINK SLIP come and go with the
-    // respect (docs/formats/career.md, "What a career holds"); HOST is
-    // the results' (later).
+    // A new career: the levels Urban Maulerz' 400 gives (ATTEND, RACE).
+    respectAfter_[size_t(crew)] = state_.crews[size_t(crew)].respect;
     CrewState& c = state_.crews[size_t(crew)];
     for (int k = 0; k < 3; ++k) {
         const bool reached = c.respect >= data_->rightsRespect[size_t(k)];
@@ -167,6 +166,70 @@ void Career::applyRights(int crew) {
             c.unknown2d4 = c.unknown2d8 = 0;
         }
     }
+}
+
+void Career::applyRespect(int crew) {
+    // docs/formats/career.md, "Respect": the pending changes, the minimum,
+    // the rights.
+    CrewState& c = state_.crews[size_t(crew)];
+    int after = c.respect;
+    for (int k = 0; k < assets::kRespectCategories; ++k) {
+        const float v = c.pending[size_t(k)];
+        if (v == 0.0f) continue;
+        if (std::fabs(v) >= 1.0f)
+            notes_.push_back({v > 0 ? RespectNote::Kind::Up : RespectNote::Kind::Down, k, crew, v, c.respect});
+        after = int(float(after) + v);
+        c.pending[size_t(k)] = 0;
+    }
+    int floor = 0;
+    for (int32_t won : c.challengeWon) floor += won ? 50 : 0;
+    if (crew == 1) floor = 310;
+    after = std::max(after, floor);
+    const auto setRight = [&](int r, bool on) {
+        c.rights[size_t(r)] = on ? 1 : 0;
+        c.unknown2d4 = c.unknown2d8 = 0;
+        notes_.push_back({on ? RespectNote::Kind::Granted : RespectNote::Kind::Revoked, r, crew, 0, c.respect});
+    };
+    for (int r = 0; r < 3; ++r) {
+        const bool held = c.rights[size_t(r)] != 0;
+        const bool reached = after >= data_->rightsRespect[size_t(r)];
+        if (!held && reached) setRight(r, true);
+        if (held && !reached) setRight(r, false);
+    }
+    // HOST: offered by a call at 1000, granted by winning the host
+    // challenge, taken back (respect down to 950 at once) by losing it.
+    if (!c.rights[3] && after >= data_->rightsRespect[3] && !c.hostOffered) {
+        messages_.push_back({CareerMessage::Kind::HostChallenge, 321, crew});
+    }
+    if (!c.rights[3] && c.hostWon) setRight(3, true);
+    if (c.hostLost) {
+        if (c.rights[3]) setRight(3, false);
+        after = std::clamp(after, 0, data_->rightsRespect[3] - 50);
+        c.respect = after;
+    }
+    c.hostOffered = c.hostWon = c.hostLost = 0;
+    respectAfter_[size_t(crew)] = after;
+}
+
+void Career::commitRespect() {
+    for (int c = 1; c < kCrews; ++c) state_.crews[size_t(c)].respect = respectAfter_[size_t(c)];
+    awards_.clear();
+    notes_.clear();
+    sampleHistory();
+}
+
+void Career::changeRespect(int crew, int amount) {
+    CrewState& c = state_.crews[size_t(crew)];
+    c.respect = std::max(0, c.respect + amount);
+    respectAfter_[size_t(crew)] = c.respect;
+}
+
+void Career::addMoney(int amount) {
+    if (amount > 0)
+        stats_.earned += amount;
+    else
+        stats_.spent -= amount;
+    state_.player.money = std::max(0, state_.player.money + amount);
 }
 
 void Career::sampleHistory() {
