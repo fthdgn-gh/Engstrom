@@ -111,7 +111,7 @@ struct CarRecord {
     float nitroTank = 0;
     float bhp = 0;
     float unknown8c = -1.0f, unknown90 = -1.0f, unknown94 = -1.0f;
-    bool damaged = false;               // the damage grid is kept
+    bool hasDamageGrid = false;         // the damage grid is kept (every car the game makes has one)
     std::array<uint8_t, 256> damage{};  // per cell, 0..255 (docs/formats/damage.md)
     float unknown60 = 1.0f;
     uint32_t unknown64 = 0, turboBlown = 0, unknown6c = 0, unknown70 = 0;

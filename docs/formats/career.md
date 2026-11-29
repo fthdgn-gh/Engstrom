@@ -280,8 +280,9 @@ From a crew's cars (the player's garage, or for a rival the rival car pool):
 no cars → `rand() % 7`. While the intro is on: one *r*; 6 if *r* ≤ 0.25,
 else 7. Otherwise up to 100 rounds: draw `rand() % 9` until it hits a class
 one of the cars has; for a class 1..7, one more `rand() % 5`, and on 1 the
-class one faster; stop when the class is no faster than the crew's limit
-(7, 7, 7, 7, 6, 6, 5, 5, 4 for crews 0..8; the 100th round's class stands).
+class one faster; stop when the class is at least as fast as the crew's
+limit (class ≤ 7, 7, 7, 7, 6, 6, 5, 5, 4 for crews 0..8: Legion's events are
+fast ones; the 100th round's class stands).
 
 ### Coming to an event
 

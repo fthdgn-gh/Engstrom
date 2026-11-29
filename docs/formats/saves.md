@@ -75,34 +75,91 @@ all 0 in a new profile. **Open:** what a value means.
 
 ## `CMSGlobal.sav`
 
-The career, 48,214 bytes in 1.1 (the same in a new profile and a played
-one): a 4-byte flag (0 in a new profile; **Open:** what sets it to 1), then
-the career's parts, each a run of fixed-size fields copied as they are in
-memory (nothing is length-prefixed; text fields keep the bytes after their
-0):
+The career ([career.md](career.md)), 48,214 bytes in 1.1 when every car
+keeps its damage (the game always gives a car one): a 4-byte flag (0 until
+the career's intro ends at the first visit to the dealer or the workshop;
+CAREER then offers CONTINUE), then the career's parts, each a run of
+fixed-size fields as they are in memory, little-endian. Nothing is
+length-prefixed and there is no version: text fields keep whatever follows
+their 0, and fields no rule reads (unused event slots, contacts past their
+count, stock slots past theirs) keep leftovers. The port reads and writes
+every byte back unchanged (`game::career::readCareerSave`; checked with
+`careercheck` on the game's own profiles).
 
 | Offset | Size | Contents |
 |---|---|---|
-| 0x0004 | 0xf90 | the calendar's events: a header, 30 records of 0x84 bytes, two values |
-| 0x0f94 | 0x522 | the player: money first (40000 in a new career) |
-| 0x14b6 | 0x6b0e | the garage: its cars, always 55 records (498 bytes with the car's damage, 242 without); the places after the player's cars hold filler records that are read and dropped |
-| 0x7fc4 | 0x75c | the phone: 26 contacts of 0x48 bytes, their count, the phone model, one value |
-| 0x8720 | 0x27c8 | the car dealer's stock: records of 0x40 bytes, their count, the top tier |
-| 0xaee8 | 0x3a | not decoded |
-| 0xaf22 | 0x70c | the history graphs: 9 series (money, crews 1–8) of 50 samples |
-| 0xb62e | 0x548 | the 9 crews: 128 bytes each, the player's crew 200 bytes more (its drivers' names, 4 × 25) |
-| 0xbb76 | 0xe0 | 4 crew mates, 56 bytes each |
+| 0x0000 | 4 | the intro-done flag |
+| 0x0004 | 16 | the clock: day of the month, month counter, days since the start, the month again |
+| 0x0014 | 30 × 0x84 | the events (below) |
+| 0x0f8c | 8 | the date picked for an event the player hosts: day, month |
+| 0x0f94 | 0x522 | the player (below) |
+| 0x14b6 | varies | the garage: a count n, n car records, a dword; then 55 − n filler cars (a count, records, a dword) that the game reads and drops |
+| | 0x750 | the phone's 26 contacts, 0x48 bytes each |
+| | 12 | the contact count, the phone model (0..5), the "host rights explained" flag |
+| | 159 × 0x40 | the dealer's stock (below) |
+| | 8 | its count, the highest tier offered |
+| | 58 | the advice's state |
+| | 4 + 9 × 50 × 4 | the history graphs: the next sample's place, then 9 series (the player's money, the respect of crews 1..8) of 50 floats |
+| | 9 × 128 + 200 | the crews (below) |
+| | 4 × 56 | the crew mates (below) |
 
-The phone model (0..5) is at 0x8718 (seen 0 and 1 for the first and
-second choices). A new career starts from the data
-files (the player's two cars from `CMSPlayersCrewCollection.txt`, the
-crews, the crew mates) with some values drawn at random (the dealer's
-stock, a starting car's parts), so two new profiles' sections differ
-(by 3,927 bytes in the two seen, most in the garage, the phone's unused
-contacts and the events).
-**Open:** many fields of the events, the player's per-car tables, the
-dealer's stock and the crew mates (a decode note in progress). The game
-will not load a profile without this section.
+**An event** (0x84 bytes): bytes used, closed, host challenge, pink slip,
+prototype, crew challenge, challenge number (0xff none), day of the month;
+at 0x08 the month; 0x0c host crew, 0x0d location crew; 0x10 type (0
+challenge, 2 Show Off, 3 point-to-point, 4 circuit, 5 sprint), fee, purse;
+0x1c the race: bytes used, 0, parts prize; 0x20 type, team race; 0x28 most
+crews, 9 bytes of crews racing, their count, drivers per crew, cars; 0x38
+route id (a slot of `config/record-routes.toml`), its place in the host's
+list; 0x40 laps (byte); 0x44 km (float); 0x48 three prizes; 0x54 races made,
+current race, 9 bytes of crews attending; 0x60 country, make and model
+criteria, class (8 any), parts prize flag, its category and part, time of
+day (1..4), weather (1..2).
+
+**The player** (0x522 bytes): money; 16 bytes not used; the crew mates'
+count and 4 mate numbers; the last hosted meet type (7 at start); a value
+(−1); bet prizes and race winnings totals; races judged (16-bit); 16-bit
+counters: 7 wins by event type, 9 by location crew, 9 times each crew
+finished behind, one more, races lost; then per car of the car table (53):
+10 part unlock levels, 10 visual unlock indices, the paint unlock, the
+place in the unlock table (each table whole, 530, 530, 53, 53 bytes); the
+intro flag, the career-complete flag; money spent on cars and won with
+them, the garage's sell value, the car collection and best car references
+(and one more value between them); the rivals' skill offset (float, −0.4 at
+start).
+
+**A car record** (242 bytes, 498 with its damage): the name `<ID>_STOCK`
+(64 bytes); base, metallic colours, metallic shine, pearl colour, pearl
+shine, neon colour, the two HUD dial colours, decal colour, sticker colour,
+rim colour, rim colour on (colours 0xAARRGGBB); 10 visual slots and 10
+performance slots (bytes, −1 stock); ride height and a float; the tint × 100
+(16-bit); 8 16-bit race counters; money invested and won (floats), and
+twelve more values among which the brake wear, tyre wear, nitro tank and
+the power (bhp, float); a "damage kept" dword and, when set, 256 bytes of
+damage cells ([damage.md](damage.md)); six more values, the last the
+stickers on.
+
+**A dealer's stock car** (0x40 bytes): its place, car table index, used,
+condition (0 Excellent, 1 Good, 2 Poor), drive (0 FWD, 1 RWD, 2 4WD),
+mileage, power, price, two 0 values, the damage pattern of a Poor car
+(1..3), 0; base, metallic and pearl colours, two shines.
+
+**A crew** (128 bytes; the player's crew 200 more): 10 pending respect
+changes (floats); the respect; the four rights; the car collection and best
+car references; the Show Off target (float); for the player's crew the 4
+drivers' names and the 4 short names (25 bytes each); then host challenge
+offered, won and lost; the pink slip offer counter; the three challenges
+won; contact damage; wins at this host; two values; the side-bet stake
+(float); won the last side bet; pink slips raced.
+
+**A crew mate** (56 bytes): which crew's respect makes it join; skill,
+skill limit, aggression, aggression limit, learn rate, forget rate (floats);
+joined, races, wins, the month it joined, days since its last race, the
+join offer counter, its slot in the player's crew.
+
+A new career starts from the data files with some values drawn at random
+(the dealer's stock, a starting car's parts, the events), so two new
+profiles' sections differ. The game will not load a profile without this
+section.
 
 ## `settings.dat`
 

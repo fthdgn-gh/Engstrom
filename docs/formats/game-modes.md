@@ -380,18 +380,8 @@ line), the wear factor in the multiplier.
 
 ## Career ("CMS")
 
-The executable's career screens are `CMS*` UI windows (`CMSHub`,
-`CMSCalendar`, `CMSMobilePhone`, `CMSGridWalk`, `CMSRespect`, `CMSBet`,
-`CMSCarDealership`, …); progress is saved to `CMSGlobal.sav`. Data in
-`scripts.dat`, not decoded yet:
-
-| File | Contents |
-|---|---|
-| `cmscrews.txt` | 9 crews: their races (`Circuit`, `P2P`, `Sprint`, `Cruise`, `Illegal` with per-race factors), drivers, car preferences, odds of race types and makes, prize money, entrance fees, colours |
-| `cmscrewmates.txt` | Crew members to recruit |
-| `cmscrewchallenges.txt` | Per-crew challenges (`LapTime`, `PerfectLap`, `Speed`) with a car and a reward |
-| `cmscareerchallenges.txt` | Milestones: cash, respect with named crews, owning a car |
-| `cmsflyers.txt` | Race flyers' fonts and colours |
+The career mode: its data files, rules and screens are in
+[career.md](career.md); its save in [saves.md](saves.md#cmsglobalsav).
 
 ## Custom race
 

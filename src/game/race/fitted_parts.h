@@ -11,7 +11,9 @@
 #include "physics/vehicle.h"
 
 #include <array>
+#include <cstdint>
 #include <random>
+#include <vector>
 
 namespace game {
 
@@ -30,10 +32,10 @@ struct FittedParts {
 // (else the category's last); otherwise one of the parts of `level` (0..3),
 // any part when the category has none of that level or with level -1. The
 // wheels are picked again from all of them. Fills the tank (15) and takes
-// the next horn of `hornCounter` (1..6 in turn). `random` is the race's own
-// generator, so a race can be run again.
-FittedParts randomParts(const assets::PartCatalogue& catalogue, bool best, int level, std::minstd_rand& random,
-                        int& hornCounter);
+// the next horn of `hornCounter` (1..6 in turn). `random` is any generator
+// of unsigned draws (a race's own, or the career's core::CrtRandom).
+template <class Random>
+FittedParts randomParts(const assets::PartCatalogue& catalogue, bool best, int level, Random& random, int& hornCounter);
 
 // An arcade race's car: mod level 0 stock, 1..3 parts of that
 // level (Sports, Competition, Prototype), 4 the best.
@@ -47,5 +49,54 @@ FittedParts arcadeParts(const assets::PartCatalogue& catalogue, int modLevel, st
 // spoilers' and bumpers' downforce is not ported.
 void applyParts(const FittedParts& parts, const assets::PartCatalogue& catalogue, bool stockTurbo,
                 assets::CarDynamics& dynamics, physics::VehicleUpgrades& upgrades);
+
+namespace detail {
+// A random index into `list`, among the parts of `level` when there are any
+// (level -1: all of them).
+template <class Random>
+int pickOfLevel(const std::vector<assets::PerformancePart>& list, int level, Random& random) {
+    int matching = 0;
+    for (const auto& p : list) matching += level < 0 || p.level == level ? 1 : 0;
+    if (matching == 0) return int(uint32_t(random()) % uint32_t(list.size()));
+    int pick = int(uint32_t(random()) % uint32_t(matching));
+    for (size_t i = 0; i < list.size(); ++i) {
+        if (level >= 0 && list[i].level != level) continue;
+        if (pick-- == 0) return int(i);
+    }
+    return 0;
+}
+inline constexpr float kFullTank = 15.0f;
+} // namespace detail
+
+template <class Random>
+FittedParts randomParts(const assets::PartCatalogue& catalogue, bool best, int level, Random& random,
+                        int& hornCounter) {
+    FittedParts parts;
+    for (int c = 0; c < assets::kPartCategories; ++c) {
+        const auto& list = catalogue.parts[size_t(c)];
+        if (list.empty()) continue;
+        int pick = 0;
+        if (best) {
+            pick = int(list.size()) - 1;
+            for (size_t i = 0; i < list.size(); ++i) {
+                if (list[i].level == 3) {
+                    pick = int(i);
+                    break;
+                }
+            }
+        } else {
+            pick = detail::pickOfLevel(list, level, random);
+        }
+        parts.slot[size_t(c)] = pick;
+    }
+    // The wheels are drawn again, from all of them (they only change looks).
+    const auto& wheels = catalogue.of(assets::PartCategory::Wheel);
+    if (!wheels.empty())
+        parts.slot[size_t(assets::PartCategory::Wheel)] = int(uint32_t(random()) % uint32_t(wheels.size()));
+    parts.nitroTank = detail::kFullTank;
+    parts.horn = hornCounter;
+    hornCounter = hornCounter % 6 + 1;
+    return parts;
+}
 
 } // namespace game

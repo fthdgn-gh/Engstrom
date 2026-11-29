@@ -178,8 +178,8 @@ CarRecord readCar(core::ByteReader& r) {
     c.unknown8c = r.f32();
     c.unknown90 = r.f32();
     c.unknown94 = r.f32();
-    c.damaged = r.u32() != 0;
-    if (c.damaged) readInto(r, c.damage);
+    c.hasDamageGrid = r.u32() != 0;
+    if (c.hasDamageGrid) readInto(r, c.damage);
     c.unknown60 = r.f32();
     c.unknown64 = r.u32();
     c.turboBlown = r.u32();
@@ -223,8 +223,8 @@ void writeCar(Writer& w, const CarRecord& c) {
     w.f32(c.unknown8c);
     w.f32(c.unknown90);
     w.f32(c.unknown94);
-    w.u32(c.damaged ? 1 : 0);
-    if (c.damaged) w.bytes(c.damage.data(), c.damage.size());
+    w.u32(c.hasDamageGrid ? 1 : 0);
+    if (c.hasDamageGrid) w.bytes(c.damage.data(), c.damage.size());
     w.f32(c.unknown60);
     w.u32(c.unknown64);
     w.u32(c.turboBlown);
@@ -446,7 +446,7 @@ std::vector<uint8_t> writeCareerSave(const CareerState& s) {
         w.i32(n);
         CarRecord filler;
         std::memcpy(filler.name.data(), "CELICA_STOCK", 12);
-        filler.damaged = true;
+        filler.hasDamageGrid = true;
         for (int32_t i = 0; i < n; ++i) writeCar(w, filler);
         w.u32(0);
     }

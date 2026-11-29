@@ -17,6 +17,9 @@ add_library(engstrom_game STATIC
     camera/chase_camera.cpp
     camera/track_intro.cpp
     camera/tv_camera.cpp
+    career/career.cpp
+    career/career_cars.cpp
+    career/career_data.cpp
     career/career_save.cpp
     career/career_state.cpp
     custom/custom_race.cpp

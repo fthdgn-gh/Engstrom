@@ -1,0 +1,38 @@
+#pragma once
+
+// The career's rules about cars (docs/formats/career.md, "Car values",
+// "Unlocks", "A new career"): what a car record is worth, sells for and
+// costs to repair; a new record and the part randomiser on it; the per-car
+// unlocks.
+
+#include "core/crt_random.h"
+#include "game/career/career_data.h"
+#include "game/career/career_state.h"
+
+namespace game::career {
+
+// Value, capped value (each added term at most 15000), sell value.
+int carValue(const CarRecord& car, const CareerData& data);
+int cappedCarValue(const CarRecord& car, const CareerData& data);
+int sellValue(const CarRecord& car, const CareerData& data, float repairCost);
+// `bodyDamage`: the record's body damage 0..1 (docs/formats/damage.md).
+float repairCost(const CarRecord& car, const CareerData& data, float bodyDamage);
+
+// A stock record of car table entry `car`: the record's defaults.
+CarRecord newCarRecord(const CareerData& data, int car);
+// The record's car table index (0 when its name is not a car's).
+int recordCar(const CarRecord& car, const CareerData& data);
+// The game's part randomiser on a record: a random body kit, neon, tint and
+// ride height, performance parts (best: the Prototype ones; else of `level`
+// 0..3, any with -1), neon and decal colours, a full nitro tank.
+void randomiseRecord(CarRecord& car, const CareerData& data, bool best, int level, core::CrtRandom& random);
+// Its power (CarRecord::bhp) from its parts.
+void computePower(CarRecord& car, const CareerData& data);
+// Fitted parts of Prototype level (the prototype events' test counts them).
+int prototypeParts(const std::array<int8_t, kSlots>& parts, const CareerData& data);
+
+// Gives car table entry `car` up to `count` unlocks from its place in the
+// unlock table. False when the table ran out first.
+bool giveUnlocks(PlayerState& player, int car, int count, const CareerData& data);
+
+} // namespace game::career

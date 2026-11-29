@@ -12,7 +12,8 @@ written up), or *unknown*.
 How the game starts, where it keeps its settings, its command-line switches
 and its hidden split-screen mode: [startup.md](startup.md). The player's
 profiles (`juicey.dat`) and the arcade progress in them:
-[saves.md](saves.md). What a force-feedback wheel and a pad feel:
+[saves.md](saves.md). The career mode's rules and data:
+[career.md](career.md). What a force-feedback wheel and a pad feel:
 [force-feedback.md](force-feedback.md).
 
 ## Containers
@@ -38,7 +39,7 @@ profiles (`juicey.dat`) and the arcade progress in them:
 | `.ocd`, `.ocl` | `mesh.dat`, `cars/*.dat`, `tracks` | 258 | Possibly collision data | unknown |
 | `.fxo` | `effects.dat` | 74 | Compiled Direct3D 9 effects (shader model 1.1) | documented: [effects.md](effects.md), [material-programs.md](material-programs.md) |
 | `.cam` | `scripts.dat` | 107 | Track intro cameras (`<route>_intro.cam`); the race cameras are in code | identified: [cameras.md](cameras.md) (the chase camera) |
-| `.txt` | `scripts.dat`, `effects.dat` | 189 | Game data tables as text: cars and paints, parts, handling, career, input | partly: [car-defs.md](car-defs.md), [controls.md](controls.md), [car-dynamics.md](car-dynamics.md) (`dynamic_*.txt`), [game-modes.md](game-modes.md) (`arcaderaces.txt`), [opponents.md](opponents.md) (`cmscrews.txt` drivers) |
+| `.txt` | `scripts.dat`, `effects.dat` | 189 | Game data tables as text: cars and paints, parts, handling, career, input | partly: [car-defs.md](car-defs.md), [controls.md](controls.md), [car-dynamics.md](car-dynamics.md) (`dynamic_*.txt`), [game-modes.md](game-modes.md) (`arcaderaces.txt`), [opponents.md](opponents.md) (`cmscrews.txt` drivers), [career.md](career.md) (`cms*.txt`) |
 | `.d8f` | `ui.dat` | 130 | Probably fonts | unknown |
 | `.ui` | `ui.dat` | 208 | UI window layouts (text) | documented: [ui-windows.md](ui-windows.md) |
 | `.eng`, `.fre`, `.ger`, `.ita`, `.spa` | `ui.dat` | 1,080 | Window captions, UTF-16LE, one per line | documented: [ui-windows.md](ui-windows.md) |

@@ -26,6 +26,9 @@ int arcadePlayerValue(const assets::ArcadeRace& race, const std::vector<RaceEntr
 // "Power"): the peak of torque curve x `turbo` x MaxTorque x engine speed
 // over a 250 rpm sweep, scaled and truncated. `dynamics` carry their parts.
 int carBhp(const assets::CarDynamics& dynamics, float turbo);
+// The same as a car record keeps it: the power less a half, not truncated
+// (the career's classes truncate it).
+float carPower(const assets::CarDynamics& dynamics, float turbo);
 
 // The bhp the race list shows for an arcade race's player car: its parts as
 // the list builds the car (mod level 1..3 gives parts one level below the

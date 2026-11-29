@@ -1,0 +1,158 @@
+#include "game/career/career_cars.h"
+
+#include "game/race/fitted_parts.h"
+
+#include <algorithm>
+#include <cstring>
+
+namespace game::career {
+
+namespace {
+
+// docs/formats/career.md, "Car values": a visual slot's part adds
+// 500 x (index + 3) unless it is the stock one (-1), the first (0) or "none".
+float visualTerm(int8_t s) {
+    return s == -1 || s == 0 || s > 126 ? 0.0f : 500.0f * float(s + 3);
+}
+
+float partCost(const CareerData& data, int category, int8_t slot) {
+    if (slot == -1) return 0.0f;
+    const assets::PerformancePart* p = data.parts->catalogue.find(
+        assets::PartCategory(category), int(uint8_t(slot)));  // index past the list: its first
+    return p ? float(p->cost) : 0.0f;
+}
+
+int valueSum(const CarRecord& car, const CareerData& data, float cap) {
+    const int index = recordCar(car, data);
+    float v = float(data.cars[size_t(index)].value);
+    for (int8_t s : car.visual) v += std::min(visualTerm(s), cap);
+    for (int c = 0; c < kSlots; ++c) v += std::min(partCost(data, c, car.parts[size_t(c)]), cap);
+    return int(std::max(v, 199.0f));  // truncated
+}
+
+uint32_t pick(const std::vector<uint32_t>& list, core::CrtRandom& random, uint32_t keep) {
+    return list.empty() ? keep : list[size_t(random.below(int(list.size())))];
+}
+
+} // namespace
+
+int carValue(const CarRecord& car, const CareerData& data) {
+    return valueSum(car, data, 1e30f);
+}
+
+int cappedCarValue(const CarRecord& car, const CareerData& data) {
+    return valueSum(car, data, 15000.0f);
+}
+
+int sellValue(const CarRecord& car, const CareerData& data, float repair) {
+    const float value = float(carValue(car, data));
+    const float a = value * 0.7f - repair * 3.0f;
+    return int(std::max(a, value * 0.2f));
+}
+
+float repairCost(const CarRecord& car, const CareerData& data, float bodyDamage) {
+    using C = assets::PartCategory;
+    float c = car.hasDamageGrid ? float(cappedCarValue(car, data)) * bodyDamage * 0.1f : 0.0f;
+    const auto wear = [&](float worn, C category, float floor) {
+        if (!(worn > 0.1f)) return 0;
+        const float cost = std::min(partCost(data, int(category), car.parts[size_t(category)]), 5000.0f) * 0.3f;
+        return int(cost == 0.0f ? floor : cost);
+    };
+    c += float(wear(car.brakeWear, C::Brake, 100.0f));
+    c += float(wear(car.tyreWear, C::Tyre, 200.0f));
+    if (car.nitroTank != 15.0f && car.parts[size_t(C::Nitro)] != -1)
+        c += float(int(std::min(partCost(data, int(C::Nitro), car.parts[size_t(C::Nitro)]), 15000.0f) * 0.1f));
+    if (c > 0.0f) c = std::clamp(c, 500.0f, 25000.0f);
+    return c;
+}
+
+CarRecord newCarRecord(const CareerData& data, int car) {
+    CarRecord r;
+    const CareerCar& c = data.cars[size_t(car)];
+    const std::string name = (c.def ? c.def->id : c.id) + "_STOCK";
+    std::memcpy(r.name.data(), name.data(), std::min(name.size(), r.name.size() - 1));
+    r.hasDamageGrid = true;
+    return r;
+}
+
+int recordCar(const CarRecord& car, const CareerData& data) {
+    return data.carIndex(car.id());
+}
+
+void randomiseRecord(CarRecord& car, const CareerData& data, bool best, int level, core::CrtRandom& random) {
+    // docs/formats/car-dynamics.md, "Upgrades"; car-defs.md, "Visual parts".
+    car.rideHeight = best ? 1.0f : 0.8f;
+    car.tintPercent = int16_t(best ? 80 : 50);
+    if (const assets::CarDef* def = data.cars[size_t(recordCar(car, data))].def) {
+        for (int slot = 0; slot < 8; ++slot) {
+            const int n = int(assets::partList(*def, slot).meshes.size());
+            if (n == 1) car.visual[size_t(slot)] = 0;
+            if (n > 1) car.visual[size_t(slot)] = int8_t(1 + random.below(n - 1));
+        }
+        const int decals = int(assets::partList(*def, 8).meshes.size());
+        if (best) {
+            car.visual[8] = 0;  // the PROTO decal
+        } else if (decals > 9) {
+            car.visual[8] = int8_t(1 + random.below(decals - 1 - 8));  // never the crews' own decals
+        }
+    }
+    car.visual[9] = 1;  // neon
+    int horn = 1;
+    const FittedParts parts = randomParts(data.parts->catalogue, best, level, random, horn);
+    for (int c = 0; c < kSlots; ++c) car.parts[size_t(c)] = int8_t(parts.slot[size_t(c)]);
+    car.neonColour = pick(data.neonColours, random, car.neonColour);
+    car.decalColour = pick(data.decalColours, random, car.decalColour);
+    car.nitroTank = 15.0f;
+}
+
+void computePower(CarRecord& car, const CareerData& data) {
+    car.bhp = data.power(recordCar(car, data), car.parts);
+}
+
+int prototypeParts(const std::array<int8_t, kSlots>& parts, const CareerData& data) {
+    int n = 0;
+    for (int c = 0; c < kSlots; ++c) {
+        if (parts[size_t(c)] == -1) continue;
+        const assets::PerformancePart* p =
+            data.parts->catalogue.find(assets::PartCategory(c), int(uint8_t(parts[size_t(c)])));
+        if (p && p->level == 3) ++n;
+    }
+    return n;
+}
+
+bool giveUnlocks(PlayerState& player, int car, int count, const CareerData& data) {
+    // docs/formats/career.md, "Unlocks".
+    if (car < 0 || car >= kCarTable) return false;
+    auto raise = [](int8_t& b, int level) {
+        if (b >= level) return false;
+        b = int8_t(level);
+        return true;
+    };
+    uint8_t& place = player.unlockPlace[size_t(car)];
+    while (count != 0) {
+        if (place >= data.unlocks.size()) return false;
+        const UnlockEntry& u = data.unlocks[place++];
+        bool raised = false;
+        switch (u.kind) {
+            case UnlockEntry::Kind::Part:
+                raised = raise(player.partUnlocks[size_t(car)][size_t(u.slot)], u.level);
+                break;
+            case UnlockEntry::Kind::Visual: {
+                auto& v = player.visualUnlocks[size_t(car)];
+                raised = raise(v[size_t(u.slot)], u.level);
+                if (u.slot == 0) {  // the front bumper brings the rear one and the skirts, uncounted
+                    raise(v[1], u.level);
+                    raise(v[4], u.level);
+                }
+                break;
+            }
+            case UnlockEntry::Kind::Paint:
+                raised = raise(player.paintUnlock[size_t(car)], u.level);
+                break;
+        }
+        if (raised) --count;
+    }
+    return true;
+}
+
+} // namespace game::career

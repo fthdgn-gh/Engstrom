@@ -48,14 +48,14 @@ int arcadePlayerValue(const assets::ArcadeRace& race, const std::vector<RaceEntr
     return 0;
 }
 
-int carBhp(const assets::CarDynamics& dynamics, float turbo) {
+float carPower(const assets::CarDynamics& dynamics, float turbo) {
     // The engine speed runs from the curve's first point to its last in
     // 250 rpm steps; at each, the curve (linear between its points, as the
     // physics has it) x turbo x MaxTorque x speed (rad/s) x 2.8 is the power.
     const std::vector<float>& rpms = dynamics.torqueCurveRpm;
     const std::vector<float>& factors = dynamics.torqueCurveFactor;
     const size_t n = std::min(rpms.size(), factors.size());
-    if (n == 0) return 0;
+    if (n == 0) return 0.0f;
     const auto curve = [&](float rpm) {
         if (rpm <= rpms[0]) return factors[0];
         for (size_t i = 0; i + 1 < n; ++i) {
@@ -71,8 +71,12 @@ int carBhp(const assets::CarDynamics& dynamics, float turbo) {
         const float w = rpm * kRadiansPerRpm;
         best = std::max(best, curve(rpm) * turbo * dynamics.maxTorque * w * kScale);
     }
-    // Stored less a half, shown truncated.
-    return std::max(0, int(best * kToBhp - 0.5f));
+    // Stored less a half.
+    return best * kToBhp - 0.5f;
+}
+
+int carBhp(const assets::CarDynamics& dynamics, float turbo) {
+    return std::max(0, int(carPower(dynamics, turbo)));  // shown truncated
 }
 
 int arcadePreviewBhp(const assets::ArcadeRace& race, const PartsData& data, const std::string& installDir) {

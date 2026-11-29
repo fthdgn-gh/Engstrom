@@ -11,49 +11,8 @@ namespace {
 constexpr float kNitroBonus = 0.2f;  // : the nitro factor is the part's value plus this
 constexpr float kStockTurbo = 1.01f;
 constexpr float kGearSliderRange = 0.1f;
-constexpr float kFullTank = 15.0f;
-
-// A random index into `list`, among the parts of `level` when there are any
-// (level -1: all of them).
-int pickOfLevel(const std::vector<assets::PerformancePart>& list, int level, std::minstd_rand& random) {
-    std::vector<int> ofLevel;
-    for (size_t i = 0; i < list.size(); ++i) {
-        if (level < 0 || list[i].level == level) ofLevel.push_back(int(i));
-    }
-    if (ofLevel.empty()) return int(random() % list.size());
-    return ofLevel[size_t(random() % ofLevel.size())];
-}
 
 } // namespace
-
-FittedParts randomParts(const assets::PartCatalogue& catalogue, bool best, int level, std::minstd_rand& random,
-                        int& hornCounter) {
-    FittedParts parts;
-    for (int c = 0; c < assets::kPartCategories; ++c) {
-        const auto& list = catalogue.parts[size_t(c)];
-        if (list.empty()) continue;
-        int pick = 0;
-        if (best) {
-            pick = int(list.size()) - 1;
-            for (size_t i = 0; i < list.size(); ++i) {
-                if (list[i].level == 3) {
-                    pick = int(i);
-                    break;
-                }
-            }
-        } else {
-            pick = pickOfLevel(list, level, random);
-        }
-        parts.slot[size_t(c)] = pick;
-    }
-    // The wheels are drawn again, from all of them (they only change looks).
-    const auto& wheels = catalogue.of(PartCategory::Wheel);
-    if (!wheels.empty()) parts.slot[size_t(PartCategory::Wheel)] = int(random() % wheels.size());
-    parts.nitroTank = kFullTank;
-    parts.horn = hornCounter;
-    hornCounter = hornCounter % 6 + 1;
-    return parts;
-}
 
 FittedParts arcadeParts(const assets::PartCatalogue& catalogue, int modLevel, std::minstd_rand& random,
                         int& hornCounter) {

@@ -24,6 +24,28 @@ class-bhp = [800, 700, 600, 500, 400, 300, 200]
 # The respect at which a rival gives ATTEND, RACE, PINK SLIP and HOST rights.
 rights-respect = [100, 300, 600, 1000]
 
+# The unlock table ("Unlocks"): in order, each entry's kind ("part" a
+# performance category, "visual" a visual slot, "paint"), its slot (category
+# 0 SUSPENSION .. 9 GEARBOX, or visual slot 0 FBUMP .. 9 neon) and the level
+# (part level 0 Street .. 3 Prototype, or visual index) it raises to.
+unlocks = [
+    ["part", 0, 0], ["part", 1, 0], ["part", 8, 0], ["part", 5, 0], ["part", 6, 0],
+    ["part", 4, 0], ["visual", 9, 0], ["paint", 1, 1], ["paint", 0, 0], ["visual", 3, 4],
+    ["visual", 2, 0], ["part", 2, 0], ["visual", 0, 0], ["part", 3, 0], ["part", 1, 1],
+    ["part", 8, 1], ["part", 5, 1], ["part", 6, 1], ["visual", 3, 8], ["visual", 2, 1],
+    ["part", 0, 1], ["part", 4, 1], ["part", 2, 1], ["visual", 9, 1], ["visual", 0, 1],
+    ["part", 3, 1], ["part", 1, 2], ["part", 8, 2], ["part", 5, 2], ["part", 6, 2],
+    ["visual", 3, 100], ["visual", 2, 2], ["part", 0, 2], ["part", 4, 2], ["part", 2, 2],
+    ["visual", 9, 2], ["visual", 0, 2], ["part", 3, 2],
+]
+
+# A car's country and make (cardefs MANUFACTURER <make> <country>) as the
+# event criteria and CarPref keep them: their places in these lists, any
+# case; 0 (NONE) for a word not listed.
+countries = ["NONE", "JAPAN", "USA", "EUROPE", "AUSTRALIA"]
+makes = ["NONE", "HONDA", "TOYOTA", "MITSUBISHI", "MAZDA", "NISSAN", "SUBARU", "FORD", "FIAT", "VOLKSWAGEN",
+         "PEUGEOT", "RENAULT", "OPEL", "CHEVY", "PONTIAC", "DODGE", "HOLDEN", "ACURA"]
+
 # The dealer's tier of each car: offered once 3 x tier <= races judged
 # ("The car dealer").
 [dealer-tiers]
@@ -79,18 +101,3 @@ ac_nsx = 10
 RX8 = 8
 beetle = 0
 focus_2 = 1
-
-# The unlock table ("Unlocks"): in order, each entry's kind ("part" a
-# performance category, "visual" a visual slot, "paint"), its slot (category
-# 0 SUSPENSION .. 9 GEARBOX, or visual slot 0 FBUMP .. 9 neon) and the level
-# (part level 0 Street .. 3 Prototype, or visual index) it raises to.
-unlocks = [
-    ["part", 0, 0], ["part", 1, 0], ["part", 8, 0], ["part", 5, 0], ["part", 6, 0],
-    ["part", 4, 0], ["visual", 9, 0], ["paint", 1, 1], ["paint", 0, 0], ["visual", 3, 4],
-    ["visual", 2, 0], ["part", 2, 0], ["visual", 0, 0], ["part", 3, 0], ["part", 1, 1],
-    ["part", 8, 1], ["part", 5, 1], ["part", 6, 1], ["visual", 3, 8], ["visual", 2, 1],
-    ["part", 0, 1], ["part", 4, 1], ["part", 2, 1], ["visual", 9, 1], ["visual", 0, 1],
-    ["part", 3, 1], ["part", 1, 2], ["part", 8, 2], ["part", 5, 2], ["part", 6, 2],
-    ["visual", 3, 100], ["visual", 2, 2], ["part", 0, 2], ["part", 4, 2], ["part", 2, 2],
-    ["visual", 9, 2], ["visual", 0, 2], ["part", 3, 2],
-]

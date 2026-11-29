@@ -1,0 +1,95 @@
+#pragma once
+
+// What a career is made from and never saves (docs/formats/career.md, "Data
+// files"): the crews, crew mates and challenges from scripts.dat, the first
+// garage, the cars of the game's car table with their cardefs values, the
+// part catalogue, and the tables of config/career.toml. Read once when a
+// career is entered.
+
+#include "assets/car/car_defs.h"
+#include "assets/career/career_files.h"
+#include "game/career/career_state.h"
+#include "game/race/race_car.h"
+
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace game::career {
+
+// A car of the game's car table (config/car-table.toml): index 1..52.
+struct CareerCar {
+    std::string id;
+    const assets::CarDef* def = nullptr;  // null when cardefs lacks it
+    int value = 0;
+    bool soldUsed = false;
+    int country = 0;  // index in config/career.toml `countries` (0 NONE)
+    int make = 0;     // index in `makes`
+    int drive = 0;    // 0 FWD, 1 RWD, 2 4WD
+    int tier = 0;     // the dealer's
+};
+
+struct UnlockEntry {
+    enum class Kind { Part, Visual, Paint };
+    Kind kind = Kind::Part;
+    int slot = 0, level = 0;
+};
+
+// A crew route resolved: its route id (config/record-routes.toml slot) and km.
+struct RouteRef {
+    int id = 0;
+    float km = 0;
+};
+
+struct CrewData {
+    assets::CrewFile file;
+    std::vector<RouteRef> circuits, p2p, cruises, sprints;
+    std::array<assets::CrewChallengeFile, assets::kCrewChallenges> challenges{};
+    std::array<int, assets::kCrewChallenges> challengeCar{};  // car table index of each
+    int prefCountry = 0, prefMake = 0;                        // CarPref as indices
+};
+
+struct CareerData {
+    std::array<CrewData, kCrews> crews;
+    std::array<assets::CrewMateFile, kMates> mates{};
+    std::vector<std::pair<std::string, assets::Paint>> startingGarage;
+
+    std::array<CareerCar, kCarTable> cars;  // [0] = NONE
+    std::shared_ptr<const PartsData> parts;
+    std::vector<uint32_t> palette;  // cardefs [BeginColour] base colours, 0xAARRGGBB
+    std::vector<uint32_t> neonColours, decalColours;
+
+    // config/career.toml
+    std::array<std::string, kCrews> crewNames;
+    std::array<float, kCrews> sideBetStakes{};
+    std::array<int, kCrews> classLimits{};
+    std::array<float, 9> classPrizeFactors{};
+    std::array<int, 7> classBhp{};
+    std::array<int, 4> rightsRespect{};
+    std::vector<UnlockEntry> unlocks;
+    std::vector<std::string> countries, makes;
+    std::map<std::string, int> dealerTiers;  // by lower-case car id
+
+    // A car's power as the record keeps it (bhp; game::carPower) with the
+    // performance parts `parts` (indices per category, -1 stock).
+    std::function<float(int car, const std::array<int8_t, kSlots>& parts)> power;
+
+    // The car table index of `id` (any case); 0 when none.
+    int carIndex(const std::string& id) const;
+    // A power's class: 0..7 (docs/formats/career.md, "Events").
+    int classOf(float bhp) const;
+};
+
+// config/career.toml's tables into `data` (`text` is the file, `source`
+// its name). Throws core::ParseError on a malformed entry.
+void readCareerConfig(CareerData& data, const std::string& text, const std::string& source);
+
+// From the install's scripts.dat and the port's config files; mods' copies
+// first. Throws std::runtime_error when a file is missing.
+std::shared_ptr<const CareerData> loadCareerData(const std::string& installDir);
+
+} // namespace game::career
