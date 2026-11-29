@@ -3,8 +3,11 @@
 // The vitaGL backend's shader programs: the model shader's variants
 // (shaders/model_vertex.cg with model_fragment.cg built with a variant's
 // defines) and the brightness ramp's (shaders/present.cg). Compiled on the
-// console by its shader compiler (libshacccg) when first used, kept for the
-// device's life. Each program remembers the uniform values it last had, so a
+// console by its shader compiler (libshacccg) when first used (0.2-0.7 s
+// each), kept for the device's life, and saved compiled in a cache folder:
+// the programs there are loaded as the device starts, so a program is
+// compiled once, not on each run's first use (a car screen's first draw
+// needed six). Each program remembers the uniform values it last had, so a
 // draw sends only what changed.
 
 #include "gfx/vitagl/uniforms.h"
@@ -36,6 +39,7 @@ class Program {
 public:
     // A linked program (`id` 0: it could not be built), its uniforms looked up.
     Program(unsigned id, const std::string& name);
+    unsigned id() const { return id_; }
     ~Program();
     Program(const Program&) = delete;
     Program& operator=(const Program&) = delete;
@@ -68,7 +72,9 @@ private:
 
 class Programs {
 public:
-    Programs();
+    // `cacheFolder`: where compiled programs are kept (made when first
+    // needed; empty: none kept).
+    explicit Programs(std::string cacheFolder);
     ~Programs();
     Programs(const Programs&) = delete;
     Programs& operator=(const Programs&) = delete;
@@ -80,7 +86,15 @@ public:
 private:
     unsigned compile(unsigned kind, const std::string& source, const std::string& name);
     std::unique_ptr<Program> link(unsigned vertex, unsigned fragment, const std::string& name);
+    // The cache: a program's file there by what it is built from, loading
+    // one (null: none, or it would not load), saving one.
+    std::string cacheFile(const std::string& kind, const std::string& sources) const;
+    std::unique_ptr<Program> load(const std::string& file, const std::string& name);
+    void save(const Program& program, const std::string& file);
+    // Every model program in the cache, at the start (stale files removed).
+    void loadCache();
 
+    std::string cacheFolder_;
     unsigned modelVertex_ = 0;  // compiled once, shared by every model program
     std::map<int, std::unique_ptr<Program>> models_;
     std::unique_ptr<Program> present_;

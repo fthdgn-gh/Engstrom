@@ -137,12 +137,12 @@ bool sameSampler(const Sampler& a, const Sampler& b) {
 
 class VitaGlDevice final : public Device {
 public:
-    explicit VitaGlDevice(platform::Window&) {
+    explicit VitaGlDevice(platform::Window& window) {
         // Returns GL_FALSE on an ordinary start (it is true only when the
         // size had to be lowered), so not checked.
         vglInitExtended(0, kScreenWidth, kScreenHeight, kMemoryLeft, SCE_GXM_MULTISAMPLE_NONE);
         core::logInfo("gfx: vitaGL");
-        programs_ = std::make_unique<vitagl::Programs>();
+        programs_ = std::make_unique<vitagl::Programs>(window.settingsFolder() + "/shaders");
 #ifdef ENGSTROM_VITAGL_PROFILE
         profile_ = std::make_unique<DrawProfile>();
 #endif

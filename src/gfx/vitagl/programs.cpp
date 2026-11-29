@@ -7,7 +7,11 @@
 
 #include <chrono>
 #include <cstddef>
+#include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 
 namespace gfx::vitagl {
 
@@ -108,6 +112,38 @@ bool same(const float* a, const float* b, int n) {
     return true;
 }
 
+// What a cached program was built from, as a name: a change to the shaders
+// (a new build) makes new names, and the old files are not taken for them.
+constexpr const char* kCacheFormat = "engstrom vitagl program 1";
+
+uint64_t fnv1a(const std::string& text) {
+    uint64_t h = 1469598103934665603ull;
+    for (unsigned char c : text) h = (h ^ c) * 1099511628211ull;
+    return h;
+}
+
+// A model variant's fragment defines (model_fragment.cg's).
+std::string modelDefines(const ModelVariant& v) {
+    return "#define KIND " + std::to_string(v.kind) + "\n#define ALPHA_TEST " + (v.alphaTest ? "1" : "0") +
+           "\n#define ATMOSPHERE " + (v.atmosphere ? "1" : "0") + "\n#define BUILDING " + (v.building ? "1" : "0") +
+           "\n#define ELLIPSE " + (v.ellipse ? "1" : "0") + "\n";
+}
+
+std::string modelSources(const ModelVariant& v) {
+    return std::string(kModelVertexCg) + '\0' + modelDefines(v) + kModelFragmentCg;
+}
+
+// The variant a ModelVariant::key() stands for.
+ModelVariant variantOfKey(int key) {
+    ModelVariant v;
+    v.kind = key & 0xff;
+    v.alphaTest = (key >> 8) & 1;
+    v.atmosphere = (key >> 9) & 1;
+    v.building = (key >> 10) & 1;
+    v.ellipse = (key >> 11) & 1;
+    return v;
+}
+
 double millisecondsSince(std::chrono::steady_clock::time_point start) {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
 }
@@ -184,7 +220,9 @@ int Program::send(const float* const stages[3]) {
     return sent;
 }
 
-Programs::Programs() = default;
+Programs::Programs(std::string cacheFolder) : cacheFolder_(std::move(cacheFolder)) {
+    loadCache();
+}
 
 Programs::~Programs() {
     if (modelVertex_) glDeleteShader(modelVertex_);
@@ -229,16 +267,81 @@ Program* Programs::model(const ModelVariant& variant) {
     std::unique_ptr<Program>& program = models_[variant.key()];
     if (!program) {
         if (!modelVertex_) modelVertex_ = compile(GL_CG_VERTEX_SHADER_EXT, kModelVertexCg, "the model vertex shader");
-        const std::string defines = "#define KIND " + std::to_string(variant.kind) +
-                                    "\n#define ALPHA_TEST " + (variant.alphaTest ? "1" : "0") +
-                                    "\n#define ATMOSPHERE " + (variant.atmosphere ? "1" : "0") +
-                                    "\n#define BUILDING " + (variant.building ? "1" : "0") +
-                                    "\n#define ELLIPSE " + (variant.ellipse ? "1" : "0") + "\n";
-        const GLuint fragment = compile(GL_CG_FRAGMENT_SHADER_EXT, defines + kModelFragmentCg, variant.name());
+        const GLuint fragment =
+            compile(GL_CG_FRAGMENT_SHADER_EXT, modelDefines(variant) + kModelFragmentCg, variant.name());
         program = link(modelVertex_, fragment, variant.name());
         if (fragment) glDeleteShader(fragment);
+        if (program->ok()) save(*program, cacheFile("model-" + std::to_string(variant.key()), modelSources(variant)));
     }
     return program->ok() ? program.get() : nullptr;
+}
+
+std::string Programs::cacheFile(const std::string& kind, const std::string& sources) const {
+    if (cacheFolder_.empty()) return {};
+    char hash[17];
+    std::snprintf(hash, sizeof hash, "%016llx", static_cast<unsigned long long>(fnv1a(kCacheFormat + sources)));
+    return cacheFolder_ + "/" + kind + "-" + hash + ".bin";
+}
+
+std::unique_ptr<Program> Programs::load(const std::string& file, const std::string& name) {
+    std::ifstream in(file, std::ios::binary);
+    if (!in) return nullptr;
+    const std::vector<char> binary{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    if (binary.empty()) return nullptr;
+    const GLuint id = glCreateProgram();
+    glProgramBinary(id, 0, binary.data(), GLsizei(binary.size()));
+    GLint ok = 0;
+    glGetProgramiv(id, GL_LINK_STATUS, &ok);
+    if (!ok) {
+        glDeleteProgram(id);
+        return nullptr;
+    }
+    return std::make_unique<Program>(id, name);
+}
+
+void Programs::save(const Program& program, const std::string& file) {
+    if (file.empty()) return;
+    // (vitaGL's glGetProgramBinary writes without a bound: room enough for
+    // both compiled shaders.)
+    std::vector<char> binary(1024 * 1024);
+    GLsizei length = 0;
+    GLenum format = 0;
+    glGetProgramBinary(program.id(), GLsizei(binary.size()), &length, &format, binary.data());
+    std::error_code e;
+    std::filesystem::create_directories(cacheFolder_, e);
+    std::ofstream out(file, std::ios::binary);
+    if (length > 0 && out.write(binary.data(), length)) return;
+    core::logWarning("gfx: could not keep " + program.name() + " in " + file);
+}
+
+void Programs::loadCache() {
+    if (cacheFolder_.empty()) return;
+    const auto start = std::chrono::steady_clock::now();
+    std::error_code e;
+    std::vector<std::filesystem::path> files;
+    for (const auto& entry : std::filesystem::directory_iterator(cacheFolder_, e)) files.push_back(entry.path());
+    int loaded = 0;
+    for (const std::filesystem::path& path : files) {
+        // model-<key>-<hash>.bin: kept if its name is still what the
+        // variant's sources make (else from an older build: removed).
+        const std::string stem = path.stem().string();
+        if (stem.rfind("model-", 0) != 0) continue;
+        const int key = std::atoi(stem.c_str() + 6);
+        const ModelVariant variant = variantOfKey(key);
+        const std::string expected = cacheFile("model-" + std::to_string(key), modelSources(variant));
+        std::unique_ptr<Program> program =
+            std::filesystem::path(expected).filename() == path.filename() ? load(path.string(), variant.name()) : nullptr;
+        if (!program) {
+            std::filesystem::remove(path, e);
+            continue;
+        }
+        models_[key] = std::move(program);
+        ++loaded;
+    }
+    if (loaded) {
+        core::logInfo("gfx: " + std::to_string(loaded) + " programs from " + cacheFolder_ + " in " +
+                      std::to_string(int(millisecondsSince(start))) + " ms");
+    }
 }
 
 Program* Programs::present() {
@@ -248,6 +351,8 @@ Program* Programs::present() {
         const GLuint fragment = compile(GL_CG_FRAGMENT_SHADER_EXT, std::string("#define VERTEX 0\n") + kPresentCg,
                                         "the present fragment shader");
         present_ = link(vertex, fragment, "present");
+        if (vertex) glDeleteShader(vertex);
+        if (fragment) glDeleteShader(fragment);
     }
     return present_->ok() ? present_.get() : nullptr;
 }
