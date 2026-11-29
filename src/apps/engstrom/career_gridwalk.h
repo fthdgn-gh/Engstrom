@@ -43,6 +43,16 @@ public:
     // The crew of the slot chosen for a bet.
     int chosenCrew() const { return chosenCrew_; }
 
+    // --- The betting slip (`CMSBet`, watching): a stake on the chosen crew.
+    void openSlip(play::FrontEndWindow& w);
+    enum class SlipChoice { None, Ask, Back };
+    SlipChoice stepSlip(play::FrontEndWindow& w, frontend::UiCode code, const frontend::UiKeys& held, float seconds,
+                        frontend::UiSounds& sounds);
+    // "Place Bet?" answered YES: the stake taken.
+    void placeSlip();
+    // The slip closed: the grid's stakes and BET labels again.
+    void slipClosed(play::FrontEndWindow& grid) { refresh(grid); }
+
 private:
     std::string line(int n) const;
     void refresh(play::FrontEndWindow& w);
@@ -63,6 +73,9 @@ private:
     bool choosing_ = false;      // BET chosen: the slots have the focus
     int chosenCrew_ = 0;
     float blink_ = 0, pulse_ = 1;
+    int slipStake_ = 0, slipMoney_ = 0;
+    float repeatTimer_ = 0, repeatInterval_ = 0.2f;
+    void showSlip(play::FrontEndWindow& w);
 };
 
 } // namespace engstrom

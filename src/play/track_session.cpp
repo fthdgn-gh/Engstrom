@@ -126,6 +126,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
                                                c.race != nullptr, car_.get(), &looks);
         logMemory("the race's cars");
         driver_->setAutopilot(c.autopilot);
+        driver_->setViewed(c.spectated);
         driver_->setAutoGears(c.autoGears);
         driver_->setHardAi(c.hardAi);
         if (c.race) {
@@ -248,7 +249,9 @@ void TrackSession::renderCarEnvironment(unsigned faces) {
     environment.zNear = 10.0f;
     environment.zFar = 2000000.0f;
     track_->setupFrame(environment);
-    const core::Vec3 centre = car_->placement().transformPoint({0, 100, 0});
+    // Round the followed car (a watched race's stand-in model is not drawn).
+    const bool spectating = driver_ && driver_->session().playerIndex() < 0;
+    const core::Vec3 centre = (spectating ? driver_->playerPlacement() : car_->placement()).transformPoint({0, 100, 0});
     scene::renderEnvironment(
         device_, environment_, kEnvironmentSide, centre, environment,
         [&](gfx::Device& d, const scene::CubeFace& face) {
@@ -503,7 +506,7 @@ TrackSession::Event TrackSession::update(float seconds) {
     }
     const bool live = !replayScreen_ && !config_.replay;
     const int me = driver_->session().playerIndex();
-    const bool finished = me >= 0 && driver_->session().car(me).finished;
+    const bool finished = driver_->session().over();
     // PAUSE opens it in a live race until the player's finish, the opening
     // included.
     const bool requested = pauseRequested_;
@@ -517,6 +520,22 @@ TrackSession::Event TrackSession::update(float seconds) {
     // After a resume by SELECT the opening waits for it to be let go (it
     // would skip the intro).
     if (selectWaits_ && uiActions_->value("SELECT") < 0.5f) selectWaits_ = false;
+    // A watched race (no player car): NEXT CAR follows the car one place
+    // ahead, SELECT the one behind, round (docs/formats/career.md,
+    // "Watching"). Open: the name tags shown for 2 s.
+    if (me < 0 && live) {
+        const bool ahead = uiActions_->active("SELECT2"), behind = uiActions_->active("SELECT");
+        if ((ahead && !spectateHeld_) || (behind && !spectateHeld_)) {
+            const game::RaceSession& session = driver_->session();
+            const int n = session.carCount();
+            const int place = session.position(driver_->viewedIndex());
+            const int want = ((place - 1 + (ahead ? -1 : 1)) % n + n) % n + 1;
+            for (int i = 0; i < n; ++i) {
+                if (session.position(i) == want) driver_->setViewed(i);
+            }
+        }
+        spectateHeld_ = ahead || behind;
+    }
     bool openingEnded = false;
     if (opening_ && opening_->active() &&
         opening_->update(seconds, *actions_, selectWaits_ ? *actions_ : *uiActions_)) {
@@ -554,7 +573,7 @@ TrackSession::Event TrackSession::update(float seconds) {
                 // The next car in the race's order, round to the first;
                 // the director starts again on it.
                 const int carCount = driver_->session().carCount();
-                const int current = followed_ >= 0 ? followed_ : driver_->session().playerIndex();
+                const int current = followed_ >= 0 ? followed_ : driver_->viewedIndex();
                 followed_ = (current + 1) % carCount;
                 tv_.cut();
                 break;
@@ -590,7 +609,7 @@ TrackSession::Event TrackSession::update(float seconds) {
     // The live run's finish (a circuit's, a point-to-point's, Show Off's time
     // up, a challenge's end): kept as it happens.
     const bool sprint = config_.race && config_.race->type == "Sprint";
-    const bool nowFinished = me >= 0 && driver_->session().car(me).finished;
+    const bool nowFinished = driver_->session().over();
     if (live && nowFinished && !playerFinished_ && !sprint) finishes_.push_back(outcome());
     playerFinished_ = nowFinished;
     // A results window just opened: the lap-record check (the race's best
@@ -645,12 +664,11 @@ TrackSession::Event TrackSession::update(float seconds) {
 }
 
 void TrackSession::cameras(float seconds, bool openingEnded) {
-    const int target = followed_ >= 0 ? followed_ : std::max(0, driver_->session().playerIndex());
+    const int target = followed_ >= 0 ? followed_ : driver_->viewedIndex();
     const physics::Vehicle& car = *driver_->session().car(target).vehicle;
     // The player's finish cuts to the near chase view (mode 0), then the
     // TV shots (game::TvCamera; cameras.md, "TV shots (after the finish)").
-    const int me = driver_->session().playerIndex();
-    const bool finished = me >= 0 && driver_->session().car(me).finished;
+    const bool finished = driver_->session().over();
     const bool sprint = config_.race && config_.race->type == "Sprint";
     if (finished && !finishCut_ && !replayScreen_) {  // (a replay's director runs on)
         chase_.setView(game::ChaseCamera::View::Near);
@@ -690,7 +708,7 @@ void TrackSession::cameras(float seconds, bool openingEnded) {
     in.rollRate = car.localAngularVelocity().z;
     const core::Vec3 v = car.velocity();
     chase_.update(driver_->placement(target), std::sqrt(core::dot(v, v)), seconds, in, collision_.get());
-    if (tv_.active() && me >= 0) {
+    if (tv_.active()) {  // (a watched race: the followed car)
         const game::RaceSession& session = driver_->session();
         game::TvCamera::Inputs t;
         t.car = driver_->placement(target);
@@ -808,7 +826,7 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     }
     // The in-car view hides the car it is in (cameras.md, "In-car view").
     const int hidden = chasing_ && !tvShot && !openingCamera && chase_.inCar() && driver_
-                           ? (followed_ >= 0 ? followed_ : driver_->session().playerIndex())
+                           ? (followed_ >= 0 ? followed_ : driver_->viewedIndex())
                            : -1;
     if (effects_) effects_->hideCar(hidden);
     if (effects_ && !frozen) effects_->renderShadows(eye, config_.widescreen);
@@ -843,7 +861,9 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     const bool playerHidden = driver_ && hidden >= 0 && hidden == driver_->session().playerIndex();
     {
         const FrameStats::Timer t(frameStats_, FrameStats::Part::Cars);
-        if (car_ && !playerHidden) car_->draw(device_);
+        // (A watched race has no player car: its stand-in model stays out.)
+        const bool spectating = driver_ && driver_->session().playerIndex() < 0;
+        if (car_ && !playerHidden && !spectating) car_->draw(device_);
         if (driver_) driver_->drawOpponents(device_, hidden);
     }
     if (effects_) {

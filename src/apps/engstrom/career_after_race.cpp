@@ -141,7 +141,7 @@ void CareerAfterRace::openRespect(play::FrontEndWindow& w, game::career::Career&
     for (auto it = notes.rbegin(); it != notes.rend(); ++it) before[size_t(it->crew)] = it->respectBefore;
     for (int c = 1; c < kCrews; ++c) {
         const std::string n = std::to_string(c);
-        s.setTexture("LOGO" + n, career.crewLogo(c));
+        // (LOGOn are the leaders' photos, as the window has them.)
         s.setValue("METER" + n, std::min(float(before[size_t(c)]) / 1500.0f, 1.0f));
         s.setText("VAL" + n, core::withThousands(before[size_t(c)]));
         s.setVisible("FADE" + n, false);
@@ -173,12 +173,14 @@ void CareerAfterRace::openRespect(play::FrontEndWindow& w, game::career::Career&
         if (t > 19) continue;
         Chip& chip = chips_[size_t(n.crew)][t == 10 + kDamage ? 1 : 0];
         chip.value = int(n.change);  // a later note for the same chip replaces it
+        chip.noted = true;
     }
     for (int c = 1; c < kCrews; ++c) {
         for (int j = 0; j < 2; ++j) {
             const Chip& chip = chips_[size_t(c)][size_t(j)];
             const std::string id = "COMP" + std::to_string(c) + std::to_string(j + 1);
-            s.setText(id, signedNumber(chip.value, 0));
+            // Only a noted chip gets a text; the others keep the window's (none).
+            s.setText(id, chip.noted ? signedNumber(chip.value, 0) : std::string());
             s.setTextColour(id, chip.value >= 0 ? kGreen : kRed);
             pool_ += float(chip.value);
         }

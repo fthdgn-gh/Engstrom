@@ -441,6 +441,7 @@ int run(int argc, char** argv) {
             if (play::arcadeRaceConfig(settings.gameDir, wanted, wanted.number, c)) {
                 c.entries = frontEnd.raceEntries();  // a career race's grid
                 c.looks = frontEnd.raceLooks();
+                c.spectated = frontEnd.raceSpectated();
                 c.screen = settings;
                 c.widescreen = settings.widescreen;
                 // The options: the race takes them, and the pause's OPTIONS changes them.

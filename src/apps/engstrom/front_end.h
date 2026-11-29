@@ -71,6 +71,8 @@ public:
         return careerRace_ && events_.race() ? &events_.race()->looks : nullptr;
     }
     bool careerRaceRunning() const { return raceWanted_ && careerRace_; }
+    // A watched career race: the entry the camera follows first.
+    int raceSpectated() const { return careerRace_ ? events_.spectated() : 0; }
     // The window on top (testing: --keys until:).
     std::string screen() const { return navigator_.top(); }
     // A career race left: every car's finish and the knocks against each

@@ -254,7 +254,7 @@ kind       = "CareerMeeting"
 menu       = "RACEMENU"
 on.drivers = "goto cmscrewracesetup"
 on.cars    = "goto cmsracesetup"
-on.watch   = "message not_yet"
+on.watch   = "goto cmsgridwalk"
 
 # The drivers of a team race: as many as drive per crew, then the cars.
 [window.cmscrewracesetup]
@@ -294,6 +294,16 @@ on.grid = "goto cmsgridwalk"
 kind   = "CareerGridWalk"
 on.go  = "goto career_loader"
 on.bet = "goto character"
+on.slip = "open cmsbet"
+
+# The betting slip (watching): the stake on a crew leader ("Watching").
+[window.cmsbet]
+kind    = "CareerSlip"
+on.back = "close"
+
+[message.career_slip_ask]
+choices = "yesno"
+lines   = [1998, 86]
 
 # BACK on the grid: "QUIT RACE AND FINISH LAST?" (89) or "QUIT RACE AND LOSE
 # BET?" (90).

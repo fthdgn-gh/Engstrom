@@ -37,7 +37,10 @@ game::WeatherPreset weatherPreset(const std::string& name, bool wet) {
 bool arcadeRaceConfig(const std::string& installDir, const game::RaceSpec& race, int number,
                       TrackSession::Config& out) {
     const auto location = game::findRoute(installDir, race.location);
+    // A watched career race has no player car: its first car stands in
+    // where one car is wanted (the entries say who drives).
     const game::RaceSpecCar* player = race.player();
+    if (!player && !race.cars.empty()) player = &race.cars.front();
     if (!location || !player) {
         core::logWarning("arcade race " + std::to_string(number) + ": no route " + race.location);
         return false;

@@ -253,13 +253,21 @@ public:
     bool replaying() const { return replaying_; }
     const game::RaceSession& session() const { return session_; }
     void finishNow() { session_.finishNow(); }  // (testing) game::RaceSession::finishNow
+    // The car the camera and HUD follow: the player's, or with none (a
+    // watched career race) the one picked (setViewed; wraps).
+    int viewedIndex() const {
+        const int player = session_.playerIndex();
+        if (player >= 0 || session_.carCount() == 0) return std::max(0, player);
+        return ((viewed_ % session_.carCount()) + session_.carCount()) % session_.carCount();
+    }
+    void setViewed(int car) { viewed_ = car; }
     game::RaceSession::Phase phase() const { return session_.phase(); }
 
     // The player's pad motors since the last call (game::PadRumbleRules).
     game::PadRumble takePadRumble() { return session_.takePadRumble(); }
     // The player's car as the force feedback reads it (game::WheelFeedback).
     game::FeedbackCar feedbackCar() const {
-        const game::RaceSession::Car& car = session_.car(std::max(0, session_.playerIndex()));
+        const game::RaceSession::Car& car = session_.car(viewedIndex());
         const physics::Vehicle& v = *car.vehicle;
         game::FeedbackCar f;
         const core::Vec3 velocity = v.localVelocity();
@@ -282,11 +290,11 @@ public:
         f.crashDirection = car.crashDirection;
         return f;
     }
-    const physics::Vehicle& player() const { return *session_.car(std::max(0, session_.playerIndex())).vehicle; }
+    const physics::Vehicle& player() const { return *session_.car(viewedIndex()).vehicle; }
     // Car i where it is drawn this frame, between physics steps
     // (RaceSession::drawnPlacement); the camera, models and effects use it.
     core::Mat4 placement(int i) const { return session_.drawnPlacement(i); }
-    core::Mat4 playerPlacement() const { return placement(std::max(0, session_.playerIndex())); }
+    core::Mat4 playerPlacement() const { return placement(viewedIndex()); }
     core::Vec3 position() const {
         const core::Mat4 m = playerPlacement();
         return {m.m[3], m.m[7], m.m[11]};
@@ -454,6 +462,7 @@ private:
     scene::CarModel* playerModel_;
     std::vector<std::unique_ptr<scene::CarModel>> models_;  // null for the player's
     std::vector<std::array<float, 4>> roll_;                // wheel rolling angles, for drawing
+    int viewed_ = 0;                                        // viewedIndex's pick
     int lastCount_ = -1;
     bool reportedFinish_ = false;
     float reportTimer_ = 0.0f;

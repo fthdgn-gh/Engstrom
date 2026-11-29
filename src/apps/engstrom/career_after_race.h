@@ -49,7 +49,8 @@ private:
     // The respect update.
     struct Chip {
         int value = 0;
-        float timer = 0;  // < 0 waiting, 0..1 flying, 1 home
+        bool noted = false;  // a note set it (else the chip has no text)
+        float timer = 0;     // < 0 waiting, 0..1 flying, 1 home
         float homeX = 0, homeY = 0, w = 0, h = 0;
     };
     std::array<std::array<Chip, 2>, game::career::kCrews> chips_{};

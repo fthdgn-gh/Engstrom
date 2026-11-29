@@ -153,7 +153,7 @@ void RaceScreen::openRaceHud(const ScreenSettings& o, const scene::TrackModel& t
     hudWindow_ = std::make_unique<HudWindow>(*screen_);
     raceHud_ = std::make_unique<game::RaceHud>(*hudWindow_, std::move(strings), hud);
     for (int i = 0; i < driver_->session().carCount(); ++i) raceHud_->setCarColour(i, driver_->carColour(i));
-    raceHud_->open(driver_->session(), std::max(0, driver_->session().playerIndex()));
+    raceHud_->open(driver_->session(), driver_->viewedIndex());
 }
 
 namespace {
@@ -171,7 +171,7 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
     // (docs/formats/race-hud.md, "The finish").
     const game::RaceSession& session = driver_->session();
     const int player = session.playerIndex();
-    if (player < 0 || !session.car(player).finished || !raceHud_) return;
+    if (!session.over() || !raceHud_) return;
     const float now = driver_->time();
     if (series_) {
         if (!results_) {
@@ -194,8 +194,12 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
         if (options_.uiScaledText) complete_->setTextSize(scene::UiScreen::TextSize::Scaled);
         // When it opens: "WINNER" (81) for first place, else "RACE
         // OVER" (82); the place as a digit, its suffix (37..40) and " place" (41).
-        const int place = session.car(player).place;
-        if (const game::ShowOff* so = session.showOff()) {
+        const int place = player >= 0 ? session.car(player).place : 0;
+        if (player < 0) {
+            // A watched race: "RACE OVER" (82), no place.
+            complete_->setText("MSG", line(strings_, 82));
+            complete_->setText("POS", "");
+        } else if (const game::ShowOff* so = session.showOff()) {
             // Show Off's time up: "TIME UP" (83) and the score.
             complete_->setText("MSG", line(strings_, 83));
             complete_->setText("POS", line(strings_, 176) + " " + core::withThousands(int(so->score())));
@@ -396,8 +400,7 @@ void RaceScreen::draw(gfx::Device& device, bool showHud, bool hideWindow, float 
         debugHud_->draw(device, driver_->session(), driver_->recording(), driver_->replaying());
     }
     if (raceHud_) {
-        raceHud_->update(driver_->session(), std::max(0, driver_->session().playerIndex()),
-                         std::max(0.0f, driver_->time() - hudTime_));
+        raceHud_->update(driver_->session(), driver_->viewedIndex(), std::max(0.0f, driver_->time() - hudTime_));
         hudTime_ = driver_->time();
     }
     if (driver_ && device_) finish(device, opened);

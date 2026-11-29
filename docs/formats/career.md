@@ -561,6 +561,37 @@ a copy of the rival leader's car (its parts, look and livery) joins the
 garage and the crew has one more pink slip to offer (**Open:** which unlock
 marks its parts raise); won with 55 cars, nothing.
 
+### Watching
+
+WATCH (no fee, nothing else asked) goes to the grid walk with the player a
+spectator: the grid has only the rival crews, their cars aimed at the
+class's lowest power + 50; the crew leaders have odds ("Odds"); no side
+bet, challenge or pink slip.
+
+**The betting slip** (`CMSBet`, "BETTING SLIP"), from a leader's slot
+with no stake on that crew yet: UP / RIGHT raise the stake, DOWN / LEFT
+lower it, by 1, 10 from 10, 100 from 100, 1000 from 1000, 5000 from 25000;
+held, it repeats every 0.2 s, 10 % faster each time. It stays under
+500000 and the money ("NO" past either). ODDS "ODDS num:den", CASH "CASH"
+and the money, BET "BET" and the stake, WINNINGS "POTENTIAL WIN $" and
+stake × num / den. SELECT asks "Place Bet?" (1998) / "ARE YOU SURE?" (86):
+YES takes the stake from the money; BACK leaves it.
+
+**The race** runs in full with every car driven by the AI (no rubber band,
+no career skill offset). The camera follows the first car of a crew the
+player staked on, else the grid's first; NEXT CAR (Page Down) moves to the
+car one place ahead, SELECT to the one behind (both wrap), and each change
+shows the name tags for 2 s. The HUD shows that car's (none of its own-car
+warnings). PAUSE works until every car is in; then "RACE OVER" (82), the
+results (REPLAY / CONTINUE, no lap records), and the career's results.
+
+**After it**: only the winning crew's stake pays (stake × (num/den + 1));
+other stakes are lost. Nothing counts as raced: no places, wins, unlocks or
+crew-mate learning. Leaving the grid (BACK, "QUIT RACE AND LOSE BET?" when
+staked) runs no race: every stake is lost and no results show; the pause's
+ABANDON RACE asks "QUIT RACE AND LOSE BET?" / "ALL GAME PROGRESS WILL BE
+LOST." / "ARE YOU SURE?" and judges the race as it stands.
+
 ### The race's settings
 
 The route and laps of the event's race; the time of day and weather of the
@@ -920,9 +951,11 @@ leader's scene after the race comes first. Then, in turn:
    the crew's logo and leader); a crew mate's skill up or down (540 / 541,
    the mate's portrait, its name + 307 / 310).
 2. **The respect update** (`CMSRespectChanges`, "RESPECT UPDATE"), when
-   there are respect notes: every crew's meter (respect / 1500) and value;
+   there are respect notes: every crew's leader photo, meter (respect /
+   1500) and value;
    the RESPECT icon blinks for 2 s (SELECT skips it), then each crew's
-   changes leave the icon as two chips (its damage decrease, and the rest),
+   changes leave the icon as two chips (its damage decrease, and the rest;
+   a chip no note set has no text),
    0.2 s apart by crew and 0.1 s by chip, flying 1 s to the crew, the
    counter running down the total as each leaves. Then each note in turn:
    the other crews dimmed, its kind blinking for 0.75 s ("RESPECT

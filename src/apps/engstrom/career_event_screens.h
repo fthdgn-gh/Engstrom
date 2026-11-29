@@ -62,6 +62,9 @@ public:
     // Builds the race from the grid (the cars chosen); null before.
     const game::career::CareerRace* race() const { return race_.get(); }
     void buildRace();
+    // A watched race: the entry followed first (the first of a staked crew,
+    // else the grid's first).
+    int spectated() const;
     // After the race: the finishes and knocks it reports; the race judged.
     void raceEnded(const std::vector<game::career::DriverFinish>& finishes, const std::array<int, 9>& contacts,
                    float showOffScore, bool challengePassed);

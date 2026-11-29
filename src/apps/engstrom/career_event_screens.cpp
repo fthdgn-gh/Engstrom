@@ -384,6 +384,20 @@ void CareerEventScreens::buildRace() {
                   std::to_string(race_->entries.size()) + " cars");
 }
 
+int CareerEventScreens::spectated() const {
+    if (!meeting_ || !race_) return 0;
+    const auto& grid = meeting_->grid();
+    for (size_t i = 0; i < race_->gridIndex.size(); ++i) {
+        const int slot = race_->gridIndex[i];
+        if (slot >= 0 && size_t(slot) < grid.size() && meeting_->stakes()[size_t(grid[size_t(slot)].crew)] > 0)
+            return int(i);
+    }
+    for (size_t i = 0; i < race_->gridIndex.size(); ++i) {
+        if (race_->gridIndex[i] == 0) return int(i);
+    }
+    return 0;
+}
+
 void CareerEventScreens::raceEnded(const std::vector<game::career::DriverFinish>& finishes,
                                    const std::array<int, 9>& contacts, float showOffScore, bool challengePassed) {
     if (!meeting_ || !race_) return;
@@ -413,6 +427,12 @@ void CareerEventScreens::openResults(play::FrontEndWindow& w) {
     countStep_ = 0.05f * winnings_;
     countDelay_ = 3.0f;
     const auto& places = result_->places();
+    {
+        std::string note = "career results:";
+        for (const auto& p : places)
+            note += " crew " + std::to_string(p.crew) + " " + game::formatRaceTime(p.time) + ";";
+        core::logInfo(note + " " + std::to_string(meeting_->event().race.crewCount) + " crews");
+    }
     const int rows = std::min<int>(int(places.size()), std::min<int>(3, meeting_->event().race.crewCount));
     for (int i = 0; i < 3; ++i) {
         const std::string n = std::to_string(i + 1);

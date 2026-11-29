@@ -295,4 +295,83 @@ void CareerGridWalk::animate(play::FrontEndWindow& w, float seconds) {
     }
 }
 
+// --- The betting slip -----------------------------------------------------------------
+
+void CareerGridWalk::openSlip(play::FrontEndWindow& w) {
+    // docs/formats/career.md, "Watching".
+    slipStake_ = meeting_->stakes()[size_t(chosenCrew_)];
+    slipMoney_ = career_->state().player.money;
+    repeatTimer_ = 0;
+    repeatInterval_ = 0.2f;
+    showSlip(w);
+}
+
+void CareerGridWalk::showSlip(play::FrontEndWindow& w) {
+    scene::UiScreen& s = w.screen();
+    const auto& o = meeting_->odds()[size_t(chosenCrew_)];
+    s.setText("ODDS", line(166) + " " + std::to_string(o.num) + ":" + std::to_string(o.den));
+    s.setText("CASH", line(155) + " " + careerMoney(career_->state().player.money));
+    s.setText("AMOUNT", line(1929) + " " + careerMoney(slipStake_));
+    const int win = o.den != 0 ? int(float(slipStake_) * float(o.num) / float(o.den)) : 0;
+    s.setText("WINNINGS", line(1558) + " $" + core::withThousands(win));
+}
+
+CareerGridWalk::SlipChoice CareerGridWalk::stepSlip(play::FrontEndWindow& w, frontend::UiCode code,
+                                                    const frontend::UiKeys& held, float seconds,
+                                                    frontend::UiSounds& sounds) {
+    using C = frontend::UiCode;
+    if (code == C::Back) {
+        sounds.play("CLICK");
+        return SlipChoice::Back;
+    }
+    if (code == C::Select) {
+        sounds.play("CLICK");
+        return SlipChoice::Ask;
+    }
+    // UP / RIGHT raise, DOWN / LEFT lower; held, again every interval, the
+    // interval 10 % shorter each time.
+    const bool raise = held.up || held.right, lower = held.down || held.left;
+    if (!raise && !lower) {
+        repeatTimer_ = 0;
+        repeatInterval_ = 0.2f;
+        return SlipChoice::None;
+    }
+    repeatTimer_ -= seconds;
+    if (repeatTimer_ > 0) return SlipChoice::None;
+    repeatInterval_ *= 0.9f;
+    repeatTimer_ = repeatInterval_;
+    const auto step = [](int v, bool up) {
+        // 1, 10 from 10, 100 from 100, 1000 from 1000, 5000 from 25000
+        // (lowering: from just above each).
+        const auto at = [&](int edge) { return up ? v >= edge : v > edge; };
+        return at(25000) ? 5000 : at(1000) ? 1000 : at(100) ? 100 : at(10) ? 10 : 1;
+    };
+    if (raise) {
+        const int by = step(slipStake_, true);
+        if (slipStake_ < 500000 && slipMoney_ > by) {
+            slipStake_ += by;
+            slipMoney_ -= by;
+        } else {
+            sounds.play("NO");
+        }
+    } else {
+        const int by = step(slipStake_, false);
+        if (slipStake_ > 0) {
+            slipStake_ = std::max(0, slipStake_ - by);
+            slipMoney_ += by;
+        } else {
+            sounds.play("NO");
+        }
+    }
+    showSlip(w);
+    return SlipChoice::None;
+}
+
+void CareerGridWalk::placeSlip() {
+    // YES: the stake taken from the money.
+    const int was = meeting_->stakes()[size_t(chosenCrew_)];
+    meeting_->stakes()[size_t(chosenCrew_)] = slipStake_;
+    career_->addMoney(was - slipStake_);
+}
+
 } // namespace engstrom

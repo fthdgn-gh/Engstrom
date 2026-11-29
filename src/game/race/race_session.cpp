@@ -144,7 +144,13 @@ float RaceSession::drawnSteer(int i, int wheel) const {
 
 void RaceSession::playerStep() {
     const int player = playerIndex();
-    if (player < 0) return;
+    if (player < 0) {
+        // No player car (a watched career race): the clock still counts the
+        // step, and a recording keeps its count.
+        if (recording_) recording_->steps.push_back(ReplayStep{});
+        ++stepIndex_;
+        return;
+    }
     physics::Vehicle& car = *cars_[size_t(player)].vehicle;
     ReplayStep s;
     if (autopilot_) {

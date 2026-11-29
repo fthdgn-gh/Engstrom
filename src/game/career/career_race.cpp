@@ -87,7 +87,10 @@ CareerRace careerRace(const Career& career, const Meeting& meeting, const Meetin
     spec.challenge = float(settings.challengeTarget);
     // The rivals' career level: their skill offset, the throttle by a
     // quarter of it; in the intro 0.2 slower with the throttle x 0.98.
-    if (s.player.introPending) {
+    // A watched race has no car to measure against: no offset at all.
+    if (meeting.watching()) {
+        spec.aiLevel = 0.0f;
+    } else if (s.player.introPending) {
         spec.aiLevel = -20.0f;
         spec.aiLevelThrottle = 0.1f;
     } else {

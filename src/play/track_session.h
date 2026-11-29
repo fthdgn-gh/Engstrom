@@ -64,6 +64,8 @@ public:
         // in grid order; null: from `race` (the arcade's and custom race's).
         const std::vector<game::RaceEntry>* entries = nullptr;
         const std::vector<assets::CarLook>* looks = nullptr;
+        // With no player car (a watched career race): the car followed first.
+        int spectated = 0;
         int raceNumber = 0;
         const game::Replay* replay = nullptr;  // play this back instead of driving
         float from = 0;                        // a replay simulated up to here first
@@ -234,8 +236,9 @@ private:
     game::ChaseCamera chase_;
     game::TvCamera tv_;
     bool chasing_ = false, finishCut_ = false;
-    bool driving_ = false;  // the player drives (the motion blur is made then)
-    int followed_ = -1;     // the car the cameras follow; -1 the player's
+    bool driving_ = false;       // the player drives (the motion blur is made then)
+    int followed_ = -1;          // the car the cameras follow; -1 the player's
+    bool spectateHeld_ = false;  // a watched race's car switch held
     int frameNumber_ = 0;
     FrameStats frameStats_;  // the frame rate in the log
     std::vector<Outcome> finishes_;

@@ -141,6 +141,7 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "careermeeting") events_.openMeeting(w);
         if (kind == "careercars") events_.openCars(w);
         if (kind == "careerdrivers") events_.openDrivers(w);
+        if (kind == "careerslip") gridWalk_.openSlip(w);
         if (kind == "careerresults") events_.openResults(w);
         if (kind == "careergridwalk" && career_.career() && events_.meeting())
             gridWalk_.open(w, *career_.career(), *events_.meeting());
@@ -407,6 +408,15 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
     // Leaving the event: closed (and the respect it costs), the calendar.
     if ((name == "career_leave_event" || name == "career_leave_special") && answer == play::MsgBox::Answer::Yes) {
         events_.leave();
+    }
+    // The betting slip's "Place Bet?": the stake taken, back to the grid.
+    if (name == "career_slip_ask") {
+        if (answer == play::MsgBox::Answer::Yes) {
+            gridWalk_.placeSlip();
+            if (auto route = flow_.route("cmsbet", "back")) follow(*route);
+            gridWalk_.slipClosed(window("cmsgridwalk"));
+        }
+        return;
     }
     // The leader's scene: its questions answered; its notes closed.
     if (name == "career_bet_ask") {
@@ -1004,6 +1014,18 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             case CareerEventScreens::DriversChoice::None:
                 break;
         }
+    } else if (kind == "careerslip") {
+        switch (gridWalk_.stepSlip(window(name), code, held_, seconds, sounds_)) {
+            case CareerGridWalk::SlipChoice::Ask:
+                showMessage("career_slip_ask");
+                break;
+            case CareerGridWalk::SlipChoice::Back:
+                if (auto route = flow_.route(name, "back")) follow(*route);
+                gridWalk_.slipClosed(window("cmsgridwalk"));
+                break;
+            case CareerGridWalk::SlipChoice::None:
+                break;
+        }
     } else if (kind == "careergridwalk") {
         using C = CareerGridWalk::Choice;
         switch (gridWalk_.step(window(name), code, sounds_)) {
@@ -1017,7 +1039,7 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 if (auto route = flow_.route(name, "bet")) follow(*route);
                 break;
             case C::Watch:
-                showMessage("not_yet");
+                if (auto route = flow_.route(name, "slip")) follow(*route);
                 break;
             case C::Race:
                 gridWalk_.close();
@@ -1140,6 +1162,13 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             }
             if (action == "back") {
                 showMessage(events_.leaveCostsRespect() ? "career_leave_special" : "career_leave_event");
+                return;
+            }
+            // WATCH: a spectator; the grid of the rival crews, the grid walk.
+            if (action == "watch" && events_.meeting()) {
+                events_.meeting()->watch();
+                events_.meeting()->buildGrid();
+                if (auto route = flow_.route(name, "watch")) follow(*route);
                 return;
             }
         }

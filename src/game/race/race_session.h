@@ -161,6 +161,12 @@ public:
     void setAutopilot(bool on) { autopilot_ = on || (playing_ && playing_->autopilot); }
     // How many cars have finished; the one that finished last, -1 if none.
     int finishers() const { return finishers_; }
+    // The race is over for whoever watches it: the player's car in, or with
+    // no player (a watched career race) every car.
+    bool over() const {
+        const int me = playerIndex();
+        return me >= 0 ? cars_[size_t(me)].finished : finishers_ >= int(cars_.size());
+    }
     int lastFinisher() const;
     // Names a car's driver and crew (see Car::crew).
     void setDriver(int index, int crew, const std::string& name);
