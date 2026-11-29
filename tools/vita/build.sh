@@ -3,13 +3,22 @@
 # build/vita/. On Linux or WSL with VitaSDK (VITASDK set, or ~/vitasdk); for
 # the vkvita route also the dependencies built by tools/vita/build_deps.sh.
 #
-#   tools/vita/build.sh [target...]    default: gfxcheck.vpk-vpk (vita.cmake names a VPK <app>.vpk-vpk)
+#   tools/vita/build.sh [--profile] [target...]    default: gfxcheck.vpk-vpk (vita.cmake names a VPK <app>.vpk-vpk)
+#
+# --profile: the vitaGL backend measures its draws (src/gfx/vitagl/draw_profile.h),
+# in build/vita-profile.
 set -euo pipefail
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 export VITASDK=${VITASDK:-$HOME/vitasdk}
 export PATH=$VITASDK/bin:$PATH
 deps=${ENGSTROM_VITA_DEPS:-$HOME/engstrom-vita-deps}/prefix
 build=${ENGSTROM_VITA_BUILD:-$here/build/vita}
+profile=OFF
+if [[ ${1:-} == --profile ]]; then
+    profile=ON
+    build=${ENGSTROM_VITA_BUILD:-$here/build/vita-profile}
+    shift
+fi
 targets=("$@")
 (( ${#targets[@]} )) || targets=(gfxcheck.vpk-vpk)
 
@@ -24,7 +33,7 @@ if [[ $gfx == sdl_gpu ]]; then
     extra=(-DENGSTROM_VITA_DEPS="$deps")
 fi
 cmake -S "$here" -B "$build" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$VITASDK/share/vita.toolchain.cmake" \
-    -DCMAKE_BUILD_TYPE=Release -DENGSTROM_DEV_TOOLS=ON -DENGSTROM_GFX="$gfx" "${extra[@]}" > "$build.configure.log" 2>&1 ||
+    -DCMAKE_BUILD_TYPE=Release -DENGSTROM_DEV_TOOLS=ON -DENGSTROM_GFX="$gfx" -DENGSTROM_VITAGL_PROFILE=$profile "${extra[@]}" > "$build.configure.log" 2>&1 ||
     { tail -30 "$build.configure.log"; exit 1; }
 ninja -C "$build" "${targets[@]}"
 find "$build" -name '*.vpk' -newer "$build.configure.log" -printf '%p\n'

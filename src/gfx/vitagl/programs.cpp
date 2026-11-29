@@ -141,18 +141,19 @@ void Program::use() const {
     glUseProgram(id_);
 }
 
-void Program::set(const VertexUniforms& vertex, const FragmentUniforms& fragment) {
+int Program::set(const VertexUniforms& vertex, const FragmentUniforms& fragment) {
     const float* const stages[3] = {reinterpret_cast<const float*>(&vertex), reinterpret_cast<const float*>(&fragment),
                                     nullptr};
-    send(stages);
+    return send(stages);
 }
 
-void Program::set(const PresentUniforms& present) {
+int Program::set(const PresentUniforms& present) {
     const float* const stages[3] = {nullptr, nullptr, reinterpret_cast<const float*>(&present)};
-    send(stages);
+    return send(stages);
 }
 
-void Program::send(const float* const stages[3]) {
+int Program::send(const float* const stages[3]) {
+    int sent = 0;
     float* last = last_.data();
     for (const Uniform& u : uniforms_) {
         const float* values = stages[u.stage];
@@ -162,10 +163,12 @@ void Program::send(const float* const stages[3]) {
                 // Matrices too, as four rows: vitaGL copies them as they are.
                 glUniform4fv(u.at, u.floats / 4, values);
                 std::memcpy(last, values, u.floats * sizeof(float));
+                ++sent;
             }
         }
         last += u.floats;
     }
+    return sent;
 }
 
 Programs::Programs() = default;

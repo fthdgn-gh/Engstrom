@@ -15,6 +15,7 @@
 
 #include "gfx/block_decode.h"
 #include "gfx/device.h"
+#include "gfx/vitagl/draw_profile.h"
 #include "gfx/vitagl/programs.h"
 #include "gfx/vitagl/uniforms.h"
 #include "core/log.h"
@@ -37,6 +38,7 @@ namespace gfx {
 
 namespace {
 
+using vitagl::DrawProfile;
 using vitagl::FragmentUniforms;
 using vitagl::ModelVariant;
 using vitagl::PresentUniforms;
@@ -109,6 +111,9 @@ public:
         vglInitExtended(0, kScreenWidth, kScreenHeight, kMemoryLeft, SCE_GXM_MULTISAMPLE_NONE);
         core::logInfo("gfx: vitaGL");
         programs_ = std::make_unique<vitagl::Programs>();
+#ifdef ENGSTROM_VITAGL_PROFILE
+        profile_ = std::make_unique<DrawProfile>();
+#endif
         const uint8_t white[4] = {255, 255, 255, 255};
         whiteTexture_ = createTexture(TextureFormat::RGBA8, {{1, 1, white, 4}});
         const uint8_t black[4] = {0, 0, 0, 0};
@@ -266,7 +271,7 @@ public:
             // A face of a render cube: its cell of the atlas, square.
             const int side = int(cube->cubeFace);
             target = {cube->framebuffer, (params.target.face % 3) * side, (params.target.face / 3) * side, side, side,
-                      int(cube->height), true};
+                      int(cube->height), true, true};
             aspect = 1.0f;
         } else if (texture && texture->framebuffer) {
             target = {texture->framebuffer, 0, 0, int(texture->width), int(texture->height), int(texture->height),
@@ -334,9 +339,12 @@ public:
         ModelVariant variant = variantOf(call, blend);
         Program* program = programs_->model(variant);
         if (!program) return;
+        // (Measured from here: a program's first use compiles its shaders.)
+        if (profile_) profile_->begin(target_.cube);
         if (program != state_.program) {
             program->use();
             state_.program = program;
+            if (profile_) profile_->count(DrawProfile::Counter::Programs);
         }
 
         // Fixed-function state.
@@ -359,17 +367,35 @@ public:
         }
 
         bindMesh(call.mesh, mesh->second);
+        if (!profile_) {
+            bindTextures(call);
+            fillUniforms(call, blend, variant);
+            program->set(vertexUniforms_, fragmentUniforms_);
+            drawElements(call);
+            return;
+        }
+        // The same, measured part by part (draw_profile.h).
+        using Part = DrawProfile::Part;
+        profile_->mark(Part::State);
         bindTextures(call);
+        profile_->mark(Part::Textures);
         fillUniforms(call, blend, variant);
-        program->set(vertexUniforms_, fragmentUniforms_);
-        glDrawElements(call.lines ? GL_LINES : GL_TRIANGLES, GLsizei(call.indexCount), GL_UNSIGNED_SHORT,
-                       reinterpret_cast<const void*>(uintptr_t(call.firstIndex) * 2));
+        profile_->mark(Part::Uniforms);
+        profile_->count(DrawProfile::Counter::UniformsSent, program->set(vertexUniforms_, fragmentUniforms_));
+        profile_->mark(Part::Send);
+        if (profile_->probe() == DrawProfile::Probe::OnePixel) {
+            glScissor(0, 0, 1, 1);
+            std::fill(std::begin(state_.scissor), std::end(state_.scissor), -1);
+        }
+        if (profile_->probe() != DrawProfile::Probe::NoDraws) drawElements(call);
+        profile_->mark(Part::Draw);
     }
 
     void endFrame() override {
         const CostTimer timer(cost_.submitMs);
         if (!screenFrame_) return;
         screenFrame_ = false;
+        if (profile_) profile_->frame();
         if (target_.framebuffer && keptFrame_) present();
         vglSwapBuffers(GL_FALSE);
     }
@@ -424,6 +450,7 @@ private:
         int x = 0, y = 0, width = kScreenWidth, height = kScreenHeight;
         int framebufferHeight = kScreenHeight;
         bool upsideDown = false;  // off-screen: drawn upside down (rows top first)
+        bool cube = false;        // a render cube's face (the reflection)
     };
 
     // GL's state as the draws last set it (-1: unknown).
@@ -436,6 +463,11 @@ private:
         int cull = -1;  // 0 none, 1 back, 2 front
         int scissor[4] = {-1, -1, -1, -1};
     };
+
+    void drawElements(const DrawCall& call) {
+        glDrawElements(call.lines ? GL_LINES : GL_TRIANGLES, GLsizei(call.indexCount), GL_UNSIGNED_SHORT,
+                       reinterpret_cast<const void*>(uintptr_t(call.firstIndex) * 2));
+    }
 
     // A texture bound to unit 0 to fill it (the draws' bookkeeping told).
     void bindForUpload(GLuint gl) {
@@ -570,6 +602,7 @@ private:
 
     void bindMesh(MeshId id, const Mesh& m) {
         if (id == boundMesh_) return;
+        if (profile_) profile_->count(DrawProfile::Counter::Meshes);
         glBindBuffer(GL_ARRAY_BUFFER, m.vertices);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.indices);
         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
@@ -591,8 +624,10 @@ private:
             glActiveTexture(GL_TEXTURE0 + unit);
             glBindTexture(GL_TEXTURE_2D, t->gl);
             bound_[unit] = t->gl;
+            if (profile_) profile_->count(DrawProfile::Counter::TextureBinds);
         }
         if (sameSampler(t->sampler, sampler)) return;
+        if (profile_) profile_->count(DrawProfile::Counter::Samplers);
         glActiveTexture(GL_TEXTURE0 + unit);
         const auto filter = [](Filter f) { return f == Filter::Nearest ? GL_NEAREST : GL_LINEAR; };
         GLint min = filter(sampler.minFilter);
@@ -818,6 +853,7 @@ private:
     }
 
     std::unique_ptr<vitagl::Programs> programs_;
+    std::unique_ptr<DrawProfile> profile_;  // a measuring build only
     std::unordered_map<TextureId, Texture> textures_;
     std::unordered_map<MeshId, Mesh> meshes_;
     uint32_t nextId_ = 1;

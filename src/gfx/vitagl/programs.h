@@ -43,9 +43,10 @@ public:
     const std::string& name() const { return name_; }
 
     void use() const;
-    // Sends the uniforms whose values changed since this program last had them.
-    void set(const VertexUniforms& vertex, const FragmentUniforms& fragment);
-    void set(const PresentUniforms& present);
+    // Sends the uniforms whose values changed since this program last had
+    // them; returns how many.
+    int set(const VertexUniforms& vertex, const FragmentUniforms& fragment);
+    int set(const PresentUniforms& present);
 
 private:
     struct Uniform {
@@ -54,7 +55,7 @@ private:
         uint16_t floats;
         uint8_t stage;  // 0 vertex, 1 fragment, 2 present
     };
-    void send(const float* const stages[3]);
+    int send(const float* const stages[3]);
 
     unsigned id_ = 0;
     std::string name_;

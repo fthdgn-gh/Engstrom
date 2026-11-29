@@ -18,8 +18,14 @@ elseif(ENGSTROM_GFX STREQUAL "vitagl")
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${shader_dir}/${file}.cg)
     endforeach()
     file(CONFIGURE OUTPUT ${shader_inc} CONTENT "${text}" @ONLY)
-    add_library(engstrom_gfx STATIC block_decode.cpp vitagl/device_vitagl.cpp vitagl/programs.cpp)
+    add_library(engstrom_gfx STATIC block_decode.cpp vitagl/device_vitagl.cpp vitagl/draw_profile.cpp
+                                    vitagl/programs.cpp)
     target_include_directories(engstrom_gfx PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+    # A measuring build (vitagl/draw_profile.h; tools/vita/build.sh --profile).
+    option(ENGSTROM_VITAGL_PROFILE "Measure the vitaGL backend's draws" OFF)
+    if(ENGSTROM_VITAGL_PROFILE)
+        target_compile_definitions(engstrom_gfx PRIVATE ENGSTROM_VITAGL_PROFILE)
+    endif()
     target_link_libraries(engstrom_gfx PUBLIC vitaGL vitashark SceShaccCgExt mathneon taihen_stub SceShaccCg_stub
                                               SceKernelDmacMgr_stub SceGxm_stub SceDisplay_stub SceCommonDialog_stub
                                               SceAppUtil_stub SceAppMgr_stub SceRazorCapture_stub)
