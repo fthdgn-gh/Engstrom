@@ -4,6 +4,7 @@
 #include "assets/track/route_spline.h"
 #include "core/game_files.h"
 #include "core/log.h"
+#include "core/sections.h"
 #include "core/text.h"
 #include "scene/effects/ground_rush_effect.h"
 #include "scene/effects/leaves_effect.h"
@@ -112,8 +113,20 @@ void TrackEffects::draw(gfx::Device& device, const View& view, float seconds, fl
     for (const Follow& f : movingEffects_) {
         placedEffects_[f.mine]->setEmitter(track_.placedEffects()[f.track].transform.transformPoint({0, 0, 0}));
     }
-    cars_->update(seconds, wetness);
-    cars_->drawOnGround(device, view.eye);
+    // (Timed in stages: how much is simulation, which a job could take.)
+    static core::Section& carsUpdate = core::section("effects: cars' update");
+    static core::Section& onGround = core::section("effects: on the ground (draws)");
+    static core::Section& particles = core::section("effects: particles (update + draws)");
+    static core::Section& carParticles = core::section("effects: cars' particles (update + draws)");
+    static core::Section& flares = core::section("effects: sun and flares");
+    {
+        const core::SectionTimer timer(carsUpdate);
+        cars_->update(seconds, wetness);
+    }
+    {
+        const core::SectionTimer timer(onGround);
+        cars_->drawOnGround(device, view.eye);
+    }
     const core::Mat4& m = view.matrix;
     const core::Vec3 right = {m.m[0], m.m[1], m.m[2]}, up = {m.m[4], m.m[5], m.m[6]};
     // The particle effects: the weather's, the track's, the cars' smoke.
@@ -133,18 +146,27 @@ void TrackEffects::draw(gfx::Device& device, const View& view, float seconds, fl
     }
     // The camera sets its effects' amount to the rain's intensity, 0 under
     // cover (docs/formats/effects.md, "Rain (wet races)").
-    for (auto& effect : cameraEffects_) {
-        effect->setEmitter(view.eye);
-        effect->setAmount(view.sheltered ? 0.0f : rain);
-        effect->draw(device, frame);
+    {
+        const core::SectionTimer timer(particles);
+        for (auto& effect : cameraEffects_) {
+            effect->setEmitter(view.eye);
+            effect->setAmount(view.sheltered ? 0.0f : rain);
+            effect->draw(device, frame);
+        }
+        const size_t placed = leaves_ ? placedEffects_.size() : leavesFrom_;
+        for (size_t i = 0; i < placed; ++i) placedEffects_[i]->draw(device, frame);
     }
-    const size_t placed = leaves_ ? placedEffects_.size() : leavesFrom_;
-    for (size_t i = 0; i < placed; ++i) placedEffects_[i]->draw(device, frame);
-    cars_->drawParticles(device, frame);
+    {
+        const core::SectionTimer timer(carParticles);
+        cars_->drawParticles(device, frame);
+    }
     // The sun's flare, the lamps' and the cars', over the scene
     // (docs/formats/effects.md, "Light flares").
-    track_.drawSun(device);
-    lightFlares_->draw(view.eye, right, up, std::sin(view.fovX));
+    {
+        const core::SectionTimer timer(flares);
+        track_.drawSun(device);
+        lightFlares_->draw(view.eye, right, up, std::sin(view.fovX));
+    }
     // The drops on the screen, after the scene, as the game ends a view.
     if (screenDrops_) {
         frame.width = view.width;
