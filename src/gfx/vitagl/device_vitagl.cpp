@@ -424,7 +424,7 @@ public:
         if (!profile_) {
             bindTextures(call, *program);
             fillUniforms(call, blend, variant);
-            program->set(vertexUniforms_, fragmentUniforms_);
+            program->set(vertexUniforms_, fragmentUniforms_, viewCount_);
             drawElements(call);
             return;
         }
@@ -435,7 +435,7 @@ public:
         profile_->mark(Part::Textures);
         fillUniforms(call, blend, variant);
         profile_->mark(Part::Uniforms);
-        profile_->count(DrawProfile::Counter::UniformsSent, program->set(vertexUniforms_, fragmentUniforms_));
+        profile_->count(DrawProfile::Counter::UniformsSent, program->set(vertexUniforms_, fragmentUniforms_, viewCount_));
         profile_->mark(Part::Send);
         if (profile_->probe() == DrawProfile::Probe::OnePixel) {
             glScissor(0, 0, 1, 1);
@@ -758,9 +758,7 @@ private:
             vu.vertexOptions[1] = call.tree.sprite ? 2.0f : 1.0f;
             for (int i = 0; i < 4; ++i) std::memcpy(vu.sway[i], call.tree.sway[i], sizeof call.tree.sway[i]);
             std::memcpy(vu.swayWeights, call.tree.weights, sizeof vu.swayWeights);
-            std::memcpy(vu.viewProjection, viewProjection_.m, sizeof viewProjection_.m);
             std::memcpy(vu.spriteX, spriteX_, sizeof spriteX_);
-            std::memcpy(vu.spriteY, spriteY_, sizeof spriteY_);
             vu.spriteX[3] = std::sqrt(m[1] * m[1] + m[5] * m[5] + m[9] * m[9]);  // cModelScale.y (GUESS, as SDL's)
         }
         if (call.shading == Shading::Crowd) {
@@ -770,7 +768,6 @@ private:
             const float anim[4] = {c.minFps, c.maxFps, c.time, 0.0f};
             std::memcpy(vu.sway[0], cells, sizeof cells);
             std::memcpy(vu.sway[1], anim, sizeof anim);
-            std::memcpy(vu.viewProjection, viewProjection_.m, sizeof viewProjection_.m);
             std::memcpy(vu.spriteX, spriteX_, sizeof spriteX_);
             vu.spriteX[3] = std::sqrt(m[1] * m[1] + m[5] * m[5] + m[9] * m[9]);
         }
@@ -831,6 +828,7 @@ private:
     // The camera, lens and lighting draws are seen with (a frame's or a
     // view's), and the uniforms that hold for all its draws.
     void applyView(const FrameParams& params, float aspect) {
+        ++viewCount_;  // (the programs look at the per-view uniforms again)
         const float lensAspect =
             params.fovX > 0.0f ? std::tan(params.fovX * 0.5f) / std::tan(params.fovY * 0.5f) : aspect;
         const core::Mat4 projection =
@@ -845,6 +843,9 @@ private:
         const core::Vec3 y = core::normalize(core::cross(f, x));
         spriteX_[0] = x.x, spriteX_[1] = x.y, spriteX_[2] = x.z;
         spriteY_[0] = y.x, spriteY_[1] = params.mirrored ? -y.y : y.y, spriteY_[2] = y.z;
+        // The view's own vertex uniforms (per view: Program skips them till the next).
+        std::memcpy(vertexUniforms_.viewProjection, viewProjection_.m, sizeof viewProjection_.m);
+        std::memcpy(vertexUniforms_.spriteY, spriteY_, sizeof spriteY_);
         if (params.debugView != DebugView::Shaded && !debugViewNoted_) {
             core::logWarning("gfx: the vitaGL backend draws no debug views");
             debugViewNoted_ = true;
@@ -937,6 +938,7 @@ private:
     State state_;
     GLuint bound_[6] = {};  // the texture on each unit
     MeshId boundMesh_ = 0;
+    uint32_t viewCount_ = 0;  // views begun (applyView)
     VertexUniforms vertexUniforms_{};
     FragmentUniforms fragmentUniforms_{};
     Cost cost_;

@@ -50,8 +50,9 @@ public:
 
     void use() const;
     // Sends the uniforms whose values changed since this program last had
-    // them; returns how many.
-    int set(const VertexUniforms& vertex, const FragmentUniforms& fragment);
+    // them; returns how many. `view`: the device's count of views begun
+    // (the per-view uniforms are looked at only when it has changed).
+    int set(const VertexUniforms& vertex, const FragmentUniforms& fragment, uint32_t view);
     int set(const PresentUniforms& present);
 
 private:
@@ -60,13 +61,15 @@ private:
         uint16_t offset;  // in its stage's struct, floats
         uint16_t floats;
         uint8_t stage;  // 0 vertex, 1 fragment, 2 present
+        bool perView;   // set once a view (the device's applyView)
     };
-    int send(const float* const stages[3]);
+    int send(const float* const stages[3], uint32_t view);
 
     unsigned id_ = 0;
     std::string name_;
     std::vector<Uniform> uniforms_;
     std::vector<float> last_;  // each uniform's last values, in uniforms_ order
+    uint32_t view_ = ~0u;      // the view whose per-view uniforms were looked at last
     uint32_t units_ = 0;       // the texture units it samples, a bit each
 };
 

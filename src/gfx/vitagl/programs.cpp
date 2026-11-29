@@ -22,15 +22,20 @@ namespace {
 #include "vitagl_shaders.inc"
 
 // Every uniform a program may have: its name in the shaders, its stage
-// (0 vertex, 1 fragment, 2 present) and place in that stage's struct.
+// (0 vertex, 1 fragment, 2 present) and place in that stage's struct, and
+// whether it is the same for a whole view (the camera's, the light's, the
+// fog's: the device sets it as a view begins, no draw changes it).
 struct Field {
     const char* name;
     uint8_t stage;
     uint16_t offset;  // floats
     uint16_t floats;
+    bool perView;
 };
 #define ENGSTROM_FIELD(stage, type, field) \
-    Field { #field, stage, uint16_t(offsetof(type, field) / 4), uint16_t(sizeof(type::field) / 4) }
+    Field { #field, stage, uint16_t(offsetof(type, field) / 4), uint16_t(sizeof(type::field) / 4), false }
+#define ENGSTROM_VIEW_FIELD(stage, type, field) \
+    Field { #field, stage, uint16_t(offsetof(type, field) / 4), uint16_t(sizeof(type::field) / 4), true }
 const Field kFields[] = {
     ENGSTROM_FIELD(0, VertexUniforms, modelViewProjection),
     ENGSTROM_FIELD(0, VertexUniforms, model),
@@ -38,19 +43,19 @@ const Field kFields[] = {
     ENGSTROM_FIELD(0, VertexUniforms, uvTransform),
     ENGSTROM_FIELD(0, VertexUniforms, sway),
     ENGSTROM_FIELD(0, VertexUniforms, swayWeights),
-    ENGSTROM_FIELD(0, VertexUniforms, viewProjection),
+    ENGSTROM_VIEW_FIELD(0, VertexUniforms, viewProjection),
     ENGSTROM_FIELD(0, VertexUniforms, spriteX),
-    ENGSTROM_FIELD(0, VertexUniforms, spriteY),
+    ENGSTROM_VIEW_FIELD(0, VertexUniforms, spriteY),
     ENGSTROM_FIELD(0, VertexUniforms, cornerColours),
     ENGSTROM_FIELD(0, VertexUniforms, frame),
     ENGSTROM_FIELD(1, FragmentUniforms, tint),
-    ENGSTROM_FIELD(1, FragmentUniforms, lightDirection),
-    ENGSTROM_FIELD(1, FragmentUniforms, cameraPosition),
-    ENGSTROM_FIELD(1, FragmentUniforms, ambient),
+    ENGSTROM_VIEW_FIELD(1, FragmentUniforms, lightDirection),
+    ENGSTROM_VIEW_FIELD(1, FragmentUniforms, cameraPosition),
+    ENGSTROM_VIEW_FIELD(1, FragmentUniforms, ambient),
     ENGSTROM_FIELD(1, FragmentUniforms, atmosphereLight),
-    ENGSTROM_FIELD(1, FragmentUniforms, atmosphereDir),
+    ENGSTROM_VIEW_FIELD(1, FragmentUniforms, atmosphereDir),
     ENGSTROM_FIELD(1, FragmentUniforms, fogColour),
-    ENGSTROM_FIELD(1, FragmentUniforms, fogParams),
+    ENGSTROM_VIEW_FIELD(1, FragmentUniforms, fogParams),
     ENGSTROM_FIELD(1, FragmentUniforms, glassFresnel),
     ENGSTROM_FIELD(1, FragmentUniforms, glassFade),
     ENGSTROM_FIELD(1, FragmentUniforms, paintMetallic),
@@ -60,17 +65,18 @@ const Field kFields[] = {
     ENGSTROM_FIELD(1, FragmentUniforms, frameSize),
     ENGSTROM_FIELD(1, FragmentUniforms, treeDiffuse),
     ENGSTROM_FIELD(1, FragmentUniforms, treeAmbient),
-    ENGSTROM_FIELD(1, FragmentUniforms, cloudU),
-    ENGSTROM_FIELD(1, FragmentUniforms, cloudV),
-    ENGSTROM_FIELD(1, FragmentUniforms, cloudOn),
+    ENGSTROM_VIEW_FIELD(1, FragmentUniforms, cloudU),
+    ENGSTROM_VIEW_FIELD(1, FragmentUniforms, cloudV),
+    ENGSTROM_VIEW_FIELD(1, FragmentUniforms, cloudOn),
     ENGSTROM_FIELD(1, FragmentUniforms, water),
-    ENGSTROM_FIELD(1, FragmentUniforms, waterFrame),
+    ENGSTROM_VIEW_FIELD(1, FragmentUniforms, waterFrame),
     ENGSTROM_FIELD(1, FragmentUniforms, roadNight),
     ENGSTROM_FIELD(1, FragmentUniforms, alphaRules),
     ENGSTROM_FIELD(1, FragmentUniforms, environmentInset),
     ENGSTROM_FIELD(2, PresentUniforms, ramp),
 };
 #undef ENGSTROM_FIELD
+#undef ENGSTROM_VIEW_FIELD
 
 // The samplers' texture units (the shaders' TEXUNITn).
 const char* const kSamplers[] = {"albedoTexture", "secondTexture", "environmentTexture",
@@ -165,7 +171,7 @@ Program::Program(unsigned id, const std::string& name) : id_(id), name_(name) {
     for (const Field& f : kFields) {
         const GLint at = glGetUniformLocation(id_, f.name);
         if (at < 0) continue;
-        uniforms_.push_back({at, f.offset, f.floats, f.stage});
+        uniforms_.push_back({at, f.offset, f.floats, f.stage, f.perView});
         // NaN: never equal, so the first set() sends every uniform.
         last_.insert(last_.end(), f.floats, __builtin_nanf(""));
     }
@@ -190,23 +196,26 @@ void Program::use() const {
     glUseProgram(id_);
 }
 
-int Program::set(const VertexUniforms& vertex, const FragmentUniforms& fragment) {
+int Program::set(const VertexUniforms& vertex, const FragmentUniforms& fragment, uint32_t view) {
     const float* const stages[3] = {reinterpret_cast<const float*>(&vertex), reinterpret_cast<const float*>(&fragment),
                                     nullptr};
-    return send(stages);
+    return send(stages, view);
 }
 
 int Program::set(const PresentUniforms& present) {
     const float* const stages[3] = {nullptr, nullptr, reinterpret_cast<const float*>(&present)};
-    return send(stages);
+    return send(stages, ~0u);
 }
 
-int Program::send(const float* const stages[3]) {
+int Program::send(const float* const stages[3], uint32_t view) {
     int sent = 0;
     float* last = last_.data();
+    // The per-view ones only when the view is not the one last looked at.
+    const bool newView = view != view_;
+    view_ = view;
     for (const Uniform& u : uniforms_) {
         const float* values = stages[u.stage];
-        if (values) {
+        if (values && (newView || !u.perView)) {
             values += u.offset;
             if (!same(last, values, u.floats)) {
                 // Matrices too, as four rows: vitaGL copies them as they are.
