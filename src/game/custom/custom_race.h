@@ -5,8 +5,8 @@
 // the race they build. The game's one single-player race outside arcade
 // and career; it unlocks nothing.
 
-#include "assets/frontend/arcade_races.h"
 #include "game/arcade/arcade_unlocks.h"
+#include "game/race/race_spec.h"
 
 #include <functional>
 #include <optional>
@@ -78,7 +78,7 @@ std::optional<std::string> firstRouteOf(const std::vector<std::string>& worlds, 
 // drawn again, 20 times at most in all. `bhp(car, modLevel, partsLevel)`
 // gives a car's power with such parts.
 using CustomBhp = std::function<int(const std::string& car, int modLevel, int partsLevel)>;
-assets::ArcadeRace buildCustomRace(const CustomChoices& choices, const std::vector<std::string>& groupCars, int paints,
-                                   const CustomBhp& bhp, std::minstd_rand& random);
+RaceSpec buildCustomRace(const CustomChoices& choices, const std::vector<std::string>& groupCars, int paints,
+                         const CustomBhp& bhp, std::minstd_rand& random);
 
 } // namespace game

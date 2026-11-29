@@ -7,8 +7,8 @@
 // ui.dat window the viewer names.
 
 #include "assets/car/car_defs.h"
-#include "assets/frontend/arcade_races.h"
 #include "game/hud/race_hud.h"
+#include "game/race/race_spec.h"
 #include "input/actions.h"
 #include "play/hud.h"
 #include "play/hud_window.h"
@@ -38,7 +38,7 @@ public:
     // `track`, `driver` and `race` may be null.
     // `series`: a sprint's heats so far (null: not a sprint).
     RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene::TrackModel* track, RaceDriver* driver,
-               const assets::ArcadeRace* race, const SprintSeries* series = nullptr);
+               const game::RaceSpec* race, const SprintSeries* series = nullptr);
 
     // The player's options changed (the pause's OPTIONS): UNITS, TRACK MAP
     // and DRIVER AID INFO take effect on the HUD.
@@ -76,7 +76,7 @@ public:
     Choice menu(const input::Actions& ui);
 
 private:
-    void openRaceHud(const ScreenSettings& o, const scene::TrackModel& track, const assets::ArcadeRace* race);
+    void openRaceHud(const ScreenSettings& o, const scene::TrackModel& track, const game::RaceSpec* race);
     void hideMap();  // TRACK MAP off: every element with "MAP" in its name
     bool aidArrow(bool driverAids) const;
     bool aidText(bool driverAids) const;

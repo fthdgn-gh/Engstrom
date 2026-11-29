@@ -65,7 +65,7 @@ LookTables loadLookTables(const std::string& installDir) {
     return t;
 }
 
-std::vector<CarLook> arcadeLooks(const assets::ArcadeRace& race, const std::vector<RaceEntry>& entries,
+std::vector<CarLook> arcadeLooks(const RaceSpec& race, const std::vector<RaceEntry>& entries,
                                  const assets::CarDefs& defs, const assets::PartCatalogue& catalogue,
                                  const LookTables& tables) {
     // The race's place in the file as the game indexes it: entry raceA x 5 +
@@ -84,8 +84,8 @@ std::vector<CarLook> arcadeLooks(const assets::ArcadeRace& race, const std::vect
             continue;
         }
         // Mod level 1..4 dresses the car.
-        const assets::ArcadeRaceCar* line = nullptr;
-        for (const assets::ArcadeRaceCar& c : race.cars) {
+        const RaceSpecCar* line = nullptr;
+        for (const RaceSpecCar& c : race.cars) {
             if (c.driver == e.driver && c.car == e.car) line = &c;
         }
         const int level = line ? line->modLevel : 0;

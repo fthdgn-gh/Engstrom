@@ -85,7 +85,7 @@ RaceCar loadRaceCar(const std::string& installDir, const std::string& car, const
     return r;
 }
 
-std::vector<RaceEntry> arcadeEntries(const assets::ArcadeRace& race, const std::vector<assets::Crew>& crews,
+std::vector<RaceEntry> arcadeEntries(const RaceSpec& race, const std::vector<assets::Crew>& crews,
                                      const assets::PartCatalogue* catalogue) {
     // Every Car line in file order, the player's included, as the game does.
     std::vector<RaceEntry> entries;

@@ -4,6 +4,7 @@
 // mods, the arcade race (and a replay's), the weather preset and the cars.
 
 #include "assets/frontend/arcade_races.h"
+#include "game/race/race_spec.h"
 #include "game/race/replay.h"
 #include "game/race/weather.h"
 #include "options.h"
@@ -26,6 +27,7 @@ void setupLayers(const Options& o, const char* argv0);
 struct RaceSetup {
     assets::ArcadeRaces races;
     const assets::ArcadeRace* race = nullptr;
+    game::RaceSpec spec;  // the race as it is run
     std::optional<game::Replay> replay;
 };
 void setupRace(Options& o, RaceSetup& setup);

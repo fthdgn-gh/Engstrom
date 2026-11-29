@@ -17,7 +17,7 @@
 namespace play {
 
 RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene::TrackModel* track, RaceDriver* driver,
-                       const assets::ArcadeRace* race, const SprintSeries* series)
+                       const game::RaceSpec* race, const SprintSeries* series)
     : driver_(driver),
       width_(float(o.windowWidth)),
       height_(float(o.windowHeight)),
@@ -100,7 +100,7 @@ void RaceScreen::setOptions(bool kph, bool trackMap, bool driverAids) {
     options_.driverAids = driverAids;
 }
 
-void RaceScreen::openRaceHud(const ScreenSettings& o, const scene::TrackModel& track, const assets::ArcadeRace* race) {
+void RaceScreen::openRaceHud(const ScreenSettings& o, const scene::TrackModel& track, const game::RaceSpec* race) {
     core::GameFiles files(o.gameDir);
     files.mount("scripts.dat");
     std::vector<std::string> strings;

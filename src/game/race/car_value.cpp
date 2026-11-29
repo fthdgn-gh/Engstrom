@@ -36,7 +36,7 @@ int carValue(int baseValue, const assets::CarLook& look, const FittedParts& part
     return int(std::lround(std::max(value, kLeastValue)));
 }
 
-int arcadePlayerValue(const assets::ArcadeRace& race, const std::vector<RaceEntry>& entries, const PartsData& data,
+int arcadePlayerValue(const RaceSpec& race, const std::vector<RaceEntry>& entries, const PartsData& data,
                       const std::string& installDir) {
     const std::vector<assets::CarLook> looks =
         arcadeLooks(race, entries, data.carDefs, data.catalogue, loadLookTables(installDir));
@@ -79,8 +79,8 @@ int carBhp(const assets::CarDynamics& dynamics, float turbo) {
     return std::max(0, int(carPower(dynamics, turbo)));  // shown truncated
 }
 
-int arcadePreviewBhp(const assets::ArcadeRace& race, const PartsData& data, const std::string& installDir) {
-    const assets::ArcadeRaceCar* player = race.player();
+int arcadePreviewBhp(const RaceSpec& race, const PartsData& data, const std::string& installDir) {
+    const RaceSpecCar* player = race.player();
     if (!player) return 0;
     // Every part of a level has the same effect on the engine (exhausts,
     // induction and turbos), so which one the draw gives does not change

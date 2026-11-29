@@ -6,8 +6,8 @@
 
 #include "assets/car/car_look.h"
 #include "assets/car/performance_parts.h"
-#include "assets/frontend/arcade_races.h"
 #include "game/race/race_car.h"
+#include "game/race/race_spec.h"
 
 #include <string>
 #include <vector>
@@ -19,7 +19,7 @@ int carValue(int baseValue, const assets::CarLook& look, const FittedParts& part
 
 // The player's car value in an arcade race, dressed as the race dresses it
 // (game::arcadeLooks); 0 with no player.
-int arcadePlayerValue(const assets::ArcadeRace& race, const std::vector<RaceEntry>& entries, const PartsData& data,
+int arcadePlayerValue(const RaceSpec& race, const std::vector<RaceEntry>& entries, const PartsData& data,
                       const std::string& installDir);
 
 // A car's power as the game shows it, in bhp (docs/formats/car-dynamics.md,
@@ -34,6 +34,6 @@ float carPower(const assets::CarDynamics& dynamics, float turbo);
 // the list builds the car (mod level 1..3 gives parts one level below the
 // race's own: Street, Sports, Competition; 4 the best). 0 with no player
 // or no dynamics.
-int arcadePreviewBhp(const assets::ArcadeRace& race, const PartsData& data, const std::string& installDir);
+int arcadePreviewBhp(const RaceSpec& race, const PartsData& data, const std::string& installDir);
 
 } // namespace game

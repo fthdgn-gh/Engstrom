@@ -260,10 +260,11 @@ const assets::CarLook& ArcadeScreens::playerLook(const assets::ArcadeRace& race)
     if (known != looks_.end()) return known->second;
     if (!parts_) parts_ = std::make_unique<game::PartsData>(game::loadPartsData(installDir_));
     assets::CarLook look;
+    const game::RaceSpec spec = game::raceSpec(race);
     const std::vector<game::RaceEntry> entries =
-        game::arcadeEntries(race, game::loadCrews(installDir_), &parts_->catalogue);
+        game::arcadeEntries(spec, game::loadCrews(installDir_), &parts_->catalogue);
     const std::vector<assets::CarLook> looks =
-        game::arcadeLooks(race, entries, parts_->carDefs, parts_->catalogue, game::loadLookTables(installDir_));
+        game::arcadeLooks(spec, entries, parts_->carDefs, parts_->catalogue, game::loadLookTables(installDir_));
     for (size_t i = 0; i < entries.size() && i < looks.size(); ++i) {
         if (entries[i].player) look = looks[i];
     }
@@ -281,7 +282,7 @@ int ArcadeScreens::previewBhp(const assets::ArcadeRace& race) {
     const auto known = bhp_.find(race.number);
     if (known != bhp_.end()) return known->second;
     if (!parts_) parts_ = std::make_unique<game::PartsData>(game::loadPartsData(installDir_));
-    return bhp_[race.number] = game::arcadePreviewBhp(race, *parts_, installDir_);
+    return bhp_[race.number] = game::arcadePreviewBhp(game::raceSpec(race), *parts_, installDir_);
 }
 
 void ArcadeScreens::openLoading(play::FrontEndWindow& w, bool afterRace) {

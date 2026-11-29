@@ -7,10 +7,10 @@
 #include "assets/car/car_defs.h"
 #include "assets/car/car_dynamics.h"
 #include "assets/car/performance_parts.h"
-#include "assets/frontend/arcade_races.h"
 #include "assets/frontend/crews.h"
 #include "game/race/car_damage.h"
 #include "game/race/fitted_parts.h"
+#include "game/race/race_spec.h"
 #include "physics/vehicle.h"
 
 #include <string>
@@ -62,7 +62,7 @@ struct RaceEntry {
 // drawn in grid order from a generator seeded with the race's number (the
 // game uses rand(), so its draws differ from race to race); the horns go
 // round 1..6 from 1. Without, every car is stock.
-std::vector<RaceEntry> arcadeEntries(const assets::ArcadeRace& race, const std::vector<assets::Crew>& crews,
+std::vector<RaceEntry> arcadeEntries(const RaceSpec& race, const std::vector<assets::Crew>& crews,
                                      const assets::PartCatalogue* catalogue = nullptr);
 
 // A car's cornering share for the opponents (config/car-classes.toml, else

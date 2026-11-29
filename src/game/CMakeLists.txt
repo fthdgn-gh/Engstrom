@@ -36,6 +36,7 @@ add_library(engstrom_game STATIC
     race/player_input.cpp
     race/race_car.cpp
     race/race_progress.cpp
+    race/race_spec.cpp
     race/race_session.cpp
     race/show_off.cpp
     race/show_off_zones.cpp

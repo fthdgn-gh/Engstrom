@@ -66,7 +66,7 @@ int run(Options& opt, const char* argv0) {
     setupLayers(opt, argv0);
     RaceSetup raceSetup;
     setupRace(opt, raceSetup);
-    const assets::ArcadeRace* arcadeRace = raceSetup.race;
+    const game::RaceSpec* arcadeRace = raceSetup.race ? &raceSetup.spec : nullptr;
     const std::optional<game::Replay>& replay = raceSetup.replay;
     const game::WeatherPreset weatherPreset = chooseWeather(opt);
 

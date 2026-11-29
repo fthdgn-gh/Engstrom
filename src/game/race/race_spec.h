@@ -1,0 +1,61 @@
+#pragma once
+
+// What a race is run from: its type, route, laps, time and weather, its cars
+// (and how they are dressed and tuned), the challenge target and the
+// opponents' level. An arcade race makes one from its arcaderaces.txt entry
+// (raceSpec), a custom race from the player's choices (buildCustomRace), a
+// career race from its event and grid.
+
+#include "assets/car/car_defs.h"
+#include "assets/frontend/arcade_races.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace game {
+
+struct RaceSpecCar {
+    int driver = 0;    // 0 the player, 1.. opponents (crew n's leader)
+    std::string car;   // car id (cars/<id>.dat, dynamic_<id>.txt)
+    int modLevel = 0;  // 0 stock .. 3, 4 prototype
+    // Every category a part of this level (0 Street .. 2 Competition) in
+    // place of the mod level's parts (a custom race's), and the car's colour
+    // from the palette (cardefs.txt), -1 none.
+    int partsLevel = -1;
+    int paint = -1;
+    // A colour of its own when `paint` is -1 (a custom race's car in its
+    // arcadecollection.txt colour).
+    bool hasColour = false;
+    assets::Paint colour;
+};
+
+struct RaceSpec {
+    int number = 0;        // the arcade race's number (its draws and livery follow it); 0 others
+    std::string type;      // Circuit, P2P, Sprint, ShowOff, Speed, PerfectLap, TimedLap
+    std::string location;  // a route world without .wld, e.g. "Engstrom_r1"
+    int laps = 1;
+    std::vector<RaceSpecCar> cars;
+    std::string time;               // Morning, Afternoon, Evening, Night (any case)
+    std::string weather;            // Dry, Wet
+    float challenge = 0;            // the target: mph, seconds or a show-off score by type
+    float aiLevel = 0;              // hundredths of skill
+    float aiLevelThrottle = 0.25f;  // a negative AILevel's share on the throttle (a career race's intro: 0.1)
+    bool extremeNitro = false;      // the Extreme Nitrous series' cars
+    // The player's car's livery (an arcade race's CarColour, CarDecal,
+    // CarWheel, CarNeon).
+    bool hasPaint = false;
+    assets::Paint paint;
+    int decal = 0, wheel = 0;
+    float decalColour[3] = {}, wheelColour[3] = {}, neonColour[3] = {};  // 0-1
+    uint32_t seed = 0;    // a custom race's: its draws (parts, dress) vary by it; arcade races 0
+    bool custom = false;  // a custom race's (game::buildCustomRace): no arcade livery or bonnet
+    bool career = false;  // a career race's: its cars come with it (play::TrackSession::Config::entries)
+
+    const RaceSpecCar* player() const;
+};
+
+// An arcade race as it is run.
+RaceSpec raceSpec(const assets::ArcadeRace& race);
+
+} // namespace game

@@ -178,8 +178,8 @@ void CustomScreens::openCar(play::FrontEndWindow& w) {
 
 assets::CarLook CustomScreens::carLook() {
     // The player's car as the race will dress it: the same draws (seed_).
-    assets::ArcadeRace one;
-    assets::ArcadeRaceCar player;
+    game::RaceSpec one;
+    game::RaceSpecCar player;
     player.car = choices_.car;
     player.modLevel = choices_.modLevel;
     player.paint = choices_.paint;
@@ -500,8 +500,8 @@ void CustomScreens::pageChanged(play::FrontEndWindow& w) {
             const std::vector<std::string>& worlds = districtRoutes(value);
             std::optional<std::string> shown;
             if (choices_.type == CustomType::Sprint || choices_.type == CustomType::ShowOff) {
-                shown = game::firstRouteOf(worlds, choices_.type == CustomType::Sprint ? game::RouteKind::Sprint
-                                                                                       : game::RouteKind::Cruise);
+                shown = game::firstRouteOf(
+                    worlds, choices_.type == CustomType::Sprint ? game::RouteKind::Sprint : game::RouteKind::Cruise);
             } else if (const auto listed = game::customRoutes(worlds, choices_.type, *unlocks_); !listed.empty()) {
                 shown = listed.front();
             }
@@ -569,11 +569,11 @@ void CustomScreens::build() {
     const auto bhp = [this](const std::string& car, int modLevel, int partsLevel) {
         return carBhp(car, modLevel, partsLevel);
     };
-    race_ = std::make_unique<assets::ArcadeRace>(
+    race_ = std::make_unique<game::RaceSpec>(
         game::buildCustomRace(choices_, groupCars(), int(cars_.paints.size()), bhp, random_));
     race_->seed = seed_;  // the player's car as the car screen showed it
     std::string grid;
-    for (const assets::ArcadeRaceCar& c : race_->cars) grid += " " + c.car;
+    for (const game::RaceSpecCar& c : race_->cars) grid += " " + c.car;
     core::logInfo("custom race: " + race_->type + " " + race_->location + ", " + std::to_string(race_->laps) +
                   " laps," + grid);
 }

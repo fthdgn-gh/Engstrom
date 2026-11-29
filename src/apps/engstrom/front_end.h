@@ -54,8 +54,8 @@ public:
 
     // A race to run: its loading screen is up (the app loads and runs it,
     // then calls raceEnded).
-    const assets::ArcadeRace* raceWanted() const {
-        return !raceWanted_ ? nullptr : customRace_ ? custom_.race() : arcade_.chosenRace();
+    const game::RaceSpec* raceWanted() const {
+        return !raceWanted_ ? nullptr : customRace_ ? custom_.race() : wantedSpec_ ? &*wantedSpec_ : nullptr;
     }
     // Back from the race: the arcade judges it and the front end goes on
     // (the loading screen again, then the race list, or the arcade results
@@ -179,10 +179,11 @@ private:
     bool careerSavePending_ = false;  // the SAVING... window writes the career too
     bool careerLeaving_ = false;      // the career is left once it has been saved
     ProfileScreens profileScreens_;
-    bool customRace_ = false;            // the race wanted (or run) is a custom race's
-    bool arcadeTutorialAsked_ = false;   // VIEW SHOWOFF TUTORIAL? asked on this visit of the series list
-    std::string tutorialReturn_;         // where the tutorial videos go back to
-    std::vector<std::string> profiles_;  // the profile manager's list
+    std::optional<game::RaceSpec> wantedSpec_;  // the arcade race wanted, as it is run
+    bool customRace_ = false;                   // the race wanted (or run) is a custom race's
+    bool arcadeTutorialAsked_ = false;          // VIEW SHOWOFF TUTORIAL? asked on this visit of the series list
+    std::string tutorialReturn_;                // where the tutorial videos go back to
+    std::vector<std::string> profiles_;         // the profile manager's list
     std::string chosenProfile_;
     ProfileActions profileActions_;
     std::string deleteName_;  // the profile DELETE asks about

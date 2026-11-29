@@ -8,14 +8,14 @@
 // run through it.
 
 #include "assets/car/car_defs.h"
-#include "assets/frontend/arcade_races.h"
+#include "assets/car/car_look.h"
 #include "core/math.h"
 #include "game/camera/chase_camera.h"
 #include "game/camera/tv_camera.h"
 #include "game/options/options.h"
-#include "assets/car/car_look.h"
 #include "game/race/force_feedback.h"
 #include "game/race/race_car.h"
+#include "game/race/race_spec.h"
 #include "game/race/replay.h"
 #include "game/race/track_zones.h"
 #include "game/race/weather.h"
@@ -58,7 +58,7 @@ public:
         std::string car;                       // a car on the pole (or driven); empty: none
         const assets::Paint* paint = nullptr;  // its paint; null: its own
         bool driving = false;                  // drive the car (a race when `race` is given)
-        const assets::ArcadeRace* race = nullptr;
+        const game::RaceSpec* race = nullptr;
         // A race's cars and their dress made elsewhere (a career race's grid),
         // in grid order; null: from `race` (the arcade's and custom race's).
         const std::vector<game::RaceEntry>* entries = nullptr;

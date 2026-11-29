@@ -160,9 +160,9 @@ std::optional<std::string> firstRouteOf(const std::vector<std::string>& worlds, 
     return std::nullopt;
 }
 
-assets::ArcadeRace buildCustomRace(const CustomChoices& c, const std::vector<std::string>& groupCars, int paints,
-                                   const CustomBhp& bhp, std::minstd_rand& random) {
-    assets::ArcadeRace race;
+RaceSpec buildCustomRace(const CustomChoices& c, const std::vector<std::string>& groupCars, int paints,
+                         const CustomBhp& bhp, std::minstd_rand& random) {
+    RaceSpec race;
     race.number = 0;
     race.custom = true;
     race.seed = uint32_t(random());
@@ -179,7 +179,7 @@ assets::ArcadeRace buildCustomRace(const CustomChoices& c, const std::vector<std
     race.weather = c.wet && !showOff ? "Wet" : "Dry";
     race.decal = race.wheel = -1;  // the cars' own (no arcade livery)
 
-    assets::ArcadeRaceCar player;
+    RaceSpecCar player;
     player.driver = 0;
     player.car = c.car;
     player.modLevel = c.modLevel;
@@ -193,7 +193,7 @@ assets::ArcadeRace buildCustomRace(const CustomChoices& c, const std::vector<std
     int redraws = 20;
     const int opponents = c.type == CustomType::Race || c.type == CustomType::Sprint ? c.opponents : 0;
     for (int i = 0; i < opponents; ++i) {
-        assets::ArcadeRaceCar o;
+        RaceSpecCar o;
         o.driver = i + 1;
         for (;;) {
             o.car = groupCars[size_t(random() % groupCars.size())];

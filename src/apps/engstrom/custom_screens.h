@@ -74,7 +74,7 @@ public:
     void openLoading(play::FrontEndWindow& w);
 
     // The race the setup built (after Go).
-    const assets::ArcadeRace* race() const { return race_ ? race_.get() : nullptr; }
+    const game::RaceSpec* race() const { return race_ ? race_.get() : nullptr; }
 
 private:
     std::string line(size_t n) const;
@@ -127,7 +127,7 @@ private:
     int lastSelected_ = -1;
     std::minstd_rand random_;
     core::GameFiles uiFiles_;  // ui.dat (the logos)
-    std::unique_ptr<assets::ArcadeRace> race_;
+    std::unique_ptr<game::RaceSpec> race_;
     int generalTip_ = -1;
     bool tutorialAsked_ = false;
     size_t carSlot_ = 0;  // the car shown, in its group (kept when the group changes; 0 past its end)

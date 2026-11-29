@@ -801,6 +801,7 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         if (s.time > 0.1f) {
             raceWanted_ = true;
             customRace_ = kind == "customloading";
+            if (!customRace_ && arcade_.chosenRace()) wantedSpec_ = game::raceSpec(*arcade_.chosenRace());
         }
     } else if (kind == "arcaderesults") {
         if (code != frontend::UiCode::Select && code != frontend::UiCode::Back) return;

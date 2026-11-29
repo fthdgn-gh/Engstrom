@@ -10,8 +10,8 @@
 #include "assets/car/car_defs.h"
 #include "assets/car/car_look.h"
 #include "assets/car/performance_parts.h"
-#include "assets/frontend/arcade_races.h"
 #include "game/race/race_car.h"
+#include "game/race/race_spec.h"
 
 #include <array>
 #include <string>
@@ -26,7 +26,7 @@ struct LookTables {
 LookTables loadLookTables(const std::string& installDir);
 
 // One look per entry, in the entries' order (game::arcadeEntries).
-std::vector<assets::CarLook> arcadeLooks(const assets::ArcadeRace& race, const std::vector<RaceEntry>& entries,
+std::vector<assets::CarLook> arcadeLooks(const RaceSpec& race, const std::vector<RaceEntry>& entries,
                                          const assets::CarDefs& defs, const assets::PartCatalogue& catalogue,
                                          const LookTables& tables);
 

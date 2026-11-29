@@ -430,7 +430,7 @@ int run(int argc, char** argv) {
         // then run until its results are left.
         if (!race && frontEnd.raceWanted()) {
             shoot(0.0f, true);  // (the loading screen, as it stays during the load)
-            const assets::ArcadeRace& wanted = *frontEnd.raceWanted();
+            const game::RaceSpec& wanted = *frontEnd.raceWanted();
             play::TrackSession::Config c;
             if (play::arcadeRaceConfig(settings.gameDir, wanted, wanted.number, c)) {
                 c.screen = settings;

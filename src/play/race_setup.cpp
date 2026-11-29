@@ -8,7 +8,7 @@
 
 namespace play {
 
-std::string timeOfDay(const assets::ArcadeRace& race) {
+std::string timeOfDay(const game::RaceSpec& race) {
     const std::string time = core::toLower(race.time);
     return time == "morning" ? "morn" : time == "evening" ? "eve" : time == "night" ? "night" : "noon";
 }
@@ -34,10 +34,10 @@ game::WeatherPreset weatherPreset(const std::string& name, bool wet) {
     return preset;
 }
 
-bool arcadeRaceConfig(const std::string& installDir, const assets::ArcadeRace& race, int number,
+bool arcadeRaceConfig(const std::string& installDir, const game::RaceSpec& race, int number,
                       TrackSession::Config& out) {
     const auto location = game::findRoute(installDir, race.location);
-    const assets::ArcadeRaceCar* player = race.player();
+    const game::RaceSpecCar* player = race.player();
     if (!location || !player) {
         core::logWarning("arcade race " + std::to_string(number) + ": no route " + race.location);
         return false;

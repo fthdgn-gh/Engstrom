@@ -26,6 +26,7 @@
 #include "game/race/car_value.h"
 #include "game/race/race_car.h"
 #include "game/race/race_session.h"
+#include "game/race/race_spec.h"
 #include "game/race/race_track.h"
 #include "game/race/replay.h"
 #include "game/race/show_off_zones.h"
@@ -91,6 +92,7 @@ std::unique_ptr<Race> setUp(const std::string& installDir, const assets::ArcadeR
                             float startHold, int heat = 0) {
     const assets::ArcadeRace* race = races.find(number);
     if (!race) throw std::runtime_error("no arcade race " + std::to_string(number));
+    const game::RaceSpec spec = game::raceSpec(*race);
     auto r = std::make_unique<Race>();
     r->track = game::loadRaceTrack(installDir, race->location);
     r->ground = std::make_unique<physics::CollisionMesh>(r->track.collision);
@@ -104,8 +106,8 @@ std::unique_ptr<Race> setUp(const std::string& installDir, const assets::ArcadeR
     if (race->type == "ShowOff") {  // three minutes, the car's multiplier (game-modes.md, "Show Off")
         const game::PartsData data = game::loadPartsData(installDir);
         const std::vector<game::RaceEntry> dressed =
-            game::arcadeEntries(*race, game::loadCrews(installDir), &data.catalogue);
-        const int value = game::arcadePlayerValue(*race, dressed, data, installDir);
+            game::arcadeEntries(spec, game::loadCrews(installDir), &data.catalogue);
+        const int value = game::arcadePlayerValue(spec, dressed, data, installDir);
         session.setShowOff(3.0f, game::ShowOff::carMultiplier(value));
         session.setShowOffZones(game::loadShowOffAreas(installDir, r->track.location,
                                                        core::toLower(race->weather) == "wet",
@@ -113,7 +115,7 @@ std::unique_ptr<Race> setUp(const std::string& installDir, const assets::ArcadeR
     }
     session.setAiLevel(race->aiLevel);
     const game::PartsData parts = game::loadPartsData(installDir);
-    for (const game::RaceEntry& e : game::arcadeEntries(*race, game::loadCrews(installDir), &parts.catalogue)) {
+    for (const game::RaceEntry& e : game::arcadeEntries(spec, game::loadCrews(installDir), &parts.catalogue)) {
         game::RaceCar car = game::loadRaceCar(installDir, e.car, e.parts, &parts);
         session.addCar(e.car + (e.player ? "*" : ""), car.dynamics, e.player, std::move(car.shapes), e.skill,
                        e.driver != 0, car.upgrades, e.parts);

@@ -176,7 +176,7 @@ void testCustomRace() {
     c.route = "route0";
     std::minstd_rand random(5);
     const auto bhp = [](const std::string& car, int, int) { return car == "fast" ? 300 : 100; };
-    const assets::ArcadeRace race = game::buildCustomRace(c, {"slow", "fast"}, 30, bhp, random);
+    const game::RaceSpec race = game::buildCustomRace(c, {"slow", "fast"}, 30, bhp, random);
     bool slowOnly = race.cars.size() == 4;
     for (size_t i = 1; i < race.cars.size(); ++i) {
         slowOnly = slowOnly && race.cars[i].car == "slow" && race.cars[i].driver == int(i) &&

@@ -62,7 +62,8 @@ void setupRace(Options& o, RaceSetup& setup) {
     o.track = location->track;
     o.route = location->route;
     o.car = player->car;
-    o.timeOfDay = play::timeOfDay(*race);
+    setup.spec = game::raceSpec(*race);
+    o.timeOfDay = play::timeOfDay(setup.spec);
     o.wet = core::toLower(race->weather) == "wet";
     setup.race = race;
 
