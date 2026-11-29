@@ -100,6 +100,11 @@ private:
     std::vector<T> items_ = std::vector<T>(1);  // slot 0 stays empty
 };
 
+// A GL texture's sampler state before any draw has set it (no draw asks
+// for a lodBias of -1).
+constexpr Sampler kUnsetSampler{Filter::Nearest, Filter::Nearest, Filter::Nearest, AddressMode::Clamp,
+                                AddressMode::Clamp, -1.0f};
+
 // A texture as the device keeps it.
 struct Texture {
     GLuint gl = 0;
@@ -108,8 +113,12 @@ struct Texture {
     uint32_t cubeFace = 0;  // a cube atlas: the side of a face (0: a plain 2D texture)
     GLuint framebuffer = 0;  // a render texture or render cube
     bool standIn = false;    // a one-colour stand-in: any sampler state does
+    // A texture given new pixels (updateTexture: a movie's frames): three GL
+    // textures taking turns, `gl` the one written last (0: never updated).
+    GLuint turns[3] = {};
+    int turn = 0;
     // The sampler state it was last given (applied when a draw wants another).
-    Sampler sampler{Filter::Nearest, Filter::Nearest, Filter::Nearest, AddressMode::Clamp, AddressMode::Clamp, -1.0f};
+    Sampler sampler = kUnsetSampler;
 
     GLuint name() const { return gl; }
 };
@@ -252,12 +261,35 @@ public:
         std::fill(std::begin(bound_), std::end(bound_), 0);
     }
 
+    // Into the memory of the texture the GPU drew from longest ago, row by
+    // row. (vitaGL's glTexSubImage2D first moves a texture drawn in the last
+    // frames to new memory, copying it whole: two copies and an allocation a
+    // movie frame.) Its textures are linear, rows padded to 8 texels.
     void updateTexture(TextureId texture, const TextureLevel& level) override {
-        const Texture* t = textures_.find(texture);
-        if (!t || !level.data) return;
+        Texture* t = textures_.find(texture);
+        if (!t || !level.data || level.width != t->width || level.height != t->height) return;
+        if (!t->turns[0]) {
+            t->turns[0] = t->gl;
+            for (int i = 1; i < 3; ++i) {
+                glGenTextures(1, &t->turns[i]);
+                bindForUpload(t->turns[i]);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, GLsizei(t->width), GLsizei(t->height), 0, GL_RGBA,
+                             GL_UNSIGNED_BYTE, nullptr);
+            }
+        }
+        t->turn = (t->turn + 1) % 3;
+        t->gl = t->turns[t->turn];
+        t->sampler = kUnsetSampler;  // this GL texture's own state is set by the next draw
         bindForUpload(t->gl);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, GLsizei(level.width), GLsizei(level.height), GL_RGBA,
-                        GL_UNSIGNED_BYTE, level.data);
+        auto* memory = static_cast<uint8_t*>(vglGetTexDataPointer(GL_TEXTURE_2D));
+        if (!memory) {
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, GLsizei(level.width), GLsizei(level.height), GL_RGBA,
+                            GL_UNSIGNED_BYTE, level.data);
+            return;
+        }
+        const size_t row = size_t(level.width) * 4, pitch = size_t((level.width + 7) & ~7u) * 4;
+        const auto* pixels = static_cast<const uint8_t*>(level.data);
+        for (uint32_t y = 0; y < level.height; ++y) std::memcpy(memory + y * pitch, pixels + y * row, row);
     }
 
     // Meshes ------------------------------------------------------------------
@@ -531,7 +563,11 @@ private:
 
     void release(Texture& t) {
         if (t.framebuffer) glDeleteFramebuffers(1, &t.framebuffer);
-        if (t.gl) glDeleteTextures(1, &t.gl);
+        if (t.turns[0]) {
+            glDeleteTextures(3, t.turns);
+        } else if (t.gl) {
+            glDeleteTextures(1, &t.gl);
+        }
         t = {};
     }
 
