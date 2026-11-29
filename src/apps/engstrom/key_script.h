@@ -20,6 +20,10 @@
 //   pad_unplug, pad_plug                        the virtual pad disconnected,
 //                                               connected again
 //   <key or pad word>:<seconds>                 hold it that long (up:20 drives)
+//   until:<screen>                              wait until that screen is up (a front
+//                                               end window's name, or `race`), then
+//                                               0.5 s more for it to settle; after
+//                                               120 s a warning and the game closes
 // e.g. --keys "6,enter,1.5,down,down,enter,1,shot,quit"
 
 #include "platform/platform.h"
@@ -40,12 +44,14 @@ public:
     struct Due {
         bool shot = false, quit = false;
     };
-    Due update(double now, platform::Window& window);
+    // `screen`: what is up now (the front end's top window, or "race").
+    Due update(double now, platform::Window& window, const std::string& screen = {});
     bool empty() const { return steps_.empty(); }
 
 private:
     struct Step {
-        enum class Kind { Key, Pad, PadConnected, Wait, Shot, Quit } kind = Kind::Wait;
+        enum class Kind { Key, Pad, PadConnected, Wait, Until, Shot, Quit } kind = Kind::Wait;
+        std::string screen;      // Until
         bool connected = false;  // PadConnected
         platform::Key key = platform::Key::Count;
         int padButton = -1, padAxis = -1;  // Pad: a button, or an axis (a trigger) pulled
@@ -57,6 +63,7 @@ private:
     platform::Key held_ = platform::Key::Count;
     int heldButton_ = -1, heldAxis_ = -1;  // the virtual pad's, held by a Pad step
     double releaseAt_ = 0;
+    double untilSince_ = -1;  // when the Until step began
 };
 
 } // namespace engstrom

@@ -407,7 +407,8 @@ int run(int argc, char** argv) {
         menuStats.begin();      // (a race's frames are timed by the race: play::FrameStats)
 #if ENGSTROM_DEV_TOOLS
         const engstrom::KeyScript::Due due =
-            keyScript.update(std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(), *window);
+            keyScript.update(std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(), *window,
+                             race ? std::string("race") : frontEnd.screen());
         scriptQuit = due.quit;
         scriptShot = scriptShot || due.shot;
 #endif

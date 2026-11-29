@@ -1,5 +1,6 @@
 #include "key_script.h"
 
+#include "core/log.h"
 #include "core/text.h"
 #include "input/controls.h"
 
@@ -12,7 +13,8 @@ namespace engstrom {
 
 namespace {
 
-constexpr double kHold = 0.1, kGap = 0.15;  // s a tap holds its key; s after it
+constexpr double kHold = 0.1, kGap = 0.15;            // s a tap holds its key; s after it
+constexpr double kSettle = 0.5, kUntilLimit = 120.0;  // until: the screen's settling; the wait's limit
 
 platform::Key keyNamed(const std::string& word) {
     // The controls files' names (KEY_*), with a few short ones.
@@ -54,6 +56,12 @@ KeyScript::KeyScript(const std::string& script) {
         if (word.empty()) continue;
         Step s;
         s.seconds = kHold;
+        if (word.rfind("until:", 0) == 0) {
+            s.kind = Step::Kind::Until;
+            s.screen = word.substr(6);
+            steps_.push_back(s);
+            continue;
+        }
         // "word:seconds": a key or pad button held that long.
         if (const size_t colon = word.find(':'); colon != std::string::npos) {
             char* held = nullptr;
@@ -85,7 +93,7 @@ KeyScript::KeyScript(const std::string& script) {
     }
 }
 
-KeyScript::Due KeyScript::update(double now, platform::Window& window) {
+KeyScript::Due KeyScript::update(double now, platform::Window& window, const std::string& screen) {
     Due due;
     if (held_ != platform::Key::Count && now >= releaseAt_) {
         window.scriptKey(held_, false);
@@ -98,7 +106,26 @@ KeyScript::Due KeyScript::update(double now, platform::Window& window) {
     }
     while (next_ < steps_.size() && held_ == platform::Key::Count && heldButton_ < 0 && heldAxis_ < 0 &&
            now >= readyAt_) {
-        const Step& s = steps_[next_++];
+        const Step& s = steps_[next_];
+        if (s.kind == Step::Kind::Until) {
+            // The screen up: on after 0.5 s; else wait (120 s at most).
+            if (untilSince_ < 0) untilSince_ = now;
+            const bool up = core::toLower(screen) == s.screen;
+            if (!up && now - untilSince_ < kUntilLimit) break;
+            if (!up) {
+                // The script has lost its way: the game closes.
+                core::logWarning("--keys: no " + s.screen + " after " + std::to_string(int(kUntilLimit)) +
+                                 " s: quitting");
+                due.quit = true;
+                next_ = steps_.size();
+                break;
+            }
+            untilSince_ = -1;
+            ++next_;
+            readyAt_ = now + kSettle;
+            continue;
+        }
+        ++next_;
         switch (s.kind) {
             case Step::Kind::Wait:
                 readyAt_ = now + s.seconds;
@@ -119,6 +146,8 @@ KeyScript::Due KeyScript::update(double now, platform::Window& window) {
                 break;
             case Step::Kind::PadConnected:
                 window.scriptPadConnected(s.connected);
+                break;
+            case Step::Kind::Until:
                 break;
             case Step::Kind::Shot:
                 due.shot = true;

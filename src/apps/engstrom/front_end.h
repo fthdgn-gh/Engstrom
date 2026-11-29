@@ -71,6 +71,8 @@ public:
         return careerRace_ && events_.race() ? &events_.race()->looks : nullptr;
     }
     bool careerRaceRunning() const { return raceWanted_ && careerRace_; }
+    // The window on top (testing: --keys until:).
+    std::string screen() const { return navigator_.top(); }
     // A career race left: every car's finish and the knocks against each
     // crew (before raceEnded).
     void careerRaceEnded(const std::vector<game::career::DriverFinish>& finishes, const std::array<int, 9>& contacts,
