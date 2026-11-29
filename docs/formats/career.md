@@ -637,8 +637,10 @@ player's (so the player's are always last).
   Off only when its score beats the Vixens' target, other races out of the
   intro with the player's crew placed.
 
-**The results screen** pays the player's crew's prizes for places 1..3 and
-the stake on the winner into the money (and the cars' winnings). A crew
+**The results screen** shows the first three places, each with its time,
+drivers, crew logo and the place's prize (whichever crew came there); it
+pays the player's crew's prizes for places 1..3 and the stake on the
+winner into the money (and the cars' winnings). A crew
 challenge pays its reward the first time it is passed, which counts the
 challenge as won (+50 respect at once with its crew).
 

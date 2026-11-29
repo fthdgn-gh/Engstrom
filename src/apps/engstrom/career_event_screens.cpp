@@ -453,7 +453,7 @@ void CareerEventScreens::openResults(play::FrontEndWindow& w) {
             s.setText("DRIVER" + n + std::to_string(m++), g.name);
         }
         const int prize = meeting_->event().race.prizes[size_t(i)];
-        s.setText("BET" + n, careerMoney(place.crew == 0 ? prize : 0));
+        s.setText("BET" + n, careerMoney(prize));  // the place's prize, whoever came there
     }
     s.setText("DATE", careerDate(st.clock.today, strings_));
     s.setText("CASH", careerMoney(int(cashShown_)));
