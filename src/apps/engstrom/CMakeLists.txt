@@ -33,8 +33,14 @@ target_compile_options(engstrom PRIVATE ${ENGSTROM_WARNINGS})
 if(PS5)
     engstrom_ps5_title(engstrom)
 elseif(VITA)
+    # The bubble and the LiveArea (cmake/vita/sce_sys, made by tools/make_branding.py).
+    set(_sce_sys "${PROJECT_SOURCE_DIR}/cmake/vita/sce_sys")
     engstrom_vita_vpk(engstrom ENGS00001 "Engstrom" FOLDERS config data
-                      FILES "${PROJECT_SOURCE_DIR}/docs/branding/icon.png" data/icon.png)
+                      FILES "${PROJECT_SOURCE_DIR}/docs/branding/icon.png" data/icon.png
+                            "${_sce_sys}/icon0.png" sce_sys/icon0.png
+                            "${_sce_sys}/livearea/contents/bg.png" sce_sys/livearea/contents/bg.png
+                            "${_sce_sys}/livearea/contents/startup.png" sce_sys/livearea/contents/startup.png
+                            "${_sce_sys}/livearea/contents/template.xml" sce_sys/livearea/contents/template.xml)
 endif()
 
 # Its icon (docs/branding/, made by tools/make_branding.py): a resource in

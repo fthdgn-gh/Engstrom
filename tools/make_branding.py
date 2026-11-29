@@ -5,7 +5,8 @@ diagonals here (no font), so the SVG and the PNG look the same everywhere.
     python tools/make_branding.py            # writes docs/branding/
 
 Outputs: banner.svg, banner.png (1280 x 320), icon.svg, icon.png (512),
-icon.ico (16..256), icon.icns (macOS, 16..1024). Needs Pillow.
+icon.ico (16..256), icon.icns (macOS, 16..1024); and the PS Vita's LiveArea
+images in cmake/vita/sce_sys/. Needs Pillow.
 """
 
 import math
@@ -149,7 +150,8 @@ def fill_polys(base, polys, paint, slit=None):
 
 
 # --- the banner --------------------------------------------------------------------------
-def banner(path_png, path_svg):
+def banner_drawing():
+    """The banner drawn at SS times its 1280 x 320: (image, its size, what the SVG needs)."""
     W, Hb = 1280, 320
     size = (W * SS, Hb * SS)
     img = vertical(size, NIGHT_TOP, NIGHT_BOTTOM)
@@ -182,7 +184,11 @@ def banner(path_png, path_svg):
     ux0, ux1, uy = x0 + 18, x0 + (wwidth + H * 0.22) * scale - 18, y0 + H * scale + 22
     bar = [(ux0 * SS, uy * SS), (ux1 * SS, uy * SS), ((ux1 - 8) * SS, (uy + 7) * SS), ((ux0 - 8) * SS, (uy + 7) * SS)]
     fill_polys(img, [bar], horizontal(size, STREAK_STOPS))
+    return img, (W, Hb), (shapes, slit_y, lines, bar)
 
+
+def banner(path_png, path_svg):
+    img, (W, Hb), (shapes, slit_y, lines, bar) = banner_drawing()
     img.resize((W, Hb), Image.LANCZOS).save(path_png)
     write_svg(path_svg, W, Hb, shapes, slit_y, lines, bar=[(x / SS, y / SS) for x, y in bar])
 
@@ -233,11 +239,13 @@ def write_svg(path, W, Hb, shapes, slit_y, lines, bar):
 
 
 # --- the icon ---------------------------------------------------------------------------------
-def icon(path_png, path_svg, path_ico, path_icns):
+def icon_drawing(radius=96):
+    """The icon drawn at SS times its 512 x 512, its tile's corners rounded by
+    `radius` (0: square): (image, what the SVG needs)."""
     S = 512
     size = (S * SS, S * SS)
     img = Image.new("RGBA", size, (0, 0, 0, 0))
-    radius = 96 * SS
+    radius = radius * SS
     tile = Image.new("L", size, 0)
     ImageDraw.Draw(tile).rounded_rectangle((0, 0, size[0] - 1, size[1] - 1), radius=radius, fill=255)
     bg = vertical(size, NIGHT_TOP, NIGHT_BOTTOM).convert("RGBA")
@@ -269,7 +277,12 @@ def icon(path_png, path_svg, path_ico, path_icns):
     bar = [((x0 + 30) * SS, uy * SS), ((S - x0 + 10) * SS, uy * SS), ((S - x0 - 4) * SS, (uy + 16) * SS),
            ((x0 + 16) * SS, (uy + 16) * SS)]
     fill_polys(img, [bar], horizontal(size, STREAK_STOPS).convert("RGBA"))
+    return img, (shapes, slit_y, lines, bar)
 
+
+def icon(path_png, path_svg, path_ico, path_icns):
+    S = 512
+    img, (shapes, slit_y, lines, bar) = icon_drawing()
     out = img.resize((S, S), Image.LANCZOS)
     out.save(path_png)
     out.save(path_ico, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
@@ -315,12 +328,50 @@ def icon(path_png, path_svg, path_ico, path_icns):
     open(path_svg, "w", encoding="utf-8", newline="\n").write(svg)
 
 
+# --- the PS Vita's LiveArea ------------------------------------------------------------
+def palette(img):
+    """The Vita takes only 8-bit palette PNGs in a VPK's sce_sys/ (a true
+    colour one fails the install)."""
+    return img.convert("RGB").quantize(256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
+
+
+def night(size, count, seed):
+    """The night sky with light streaks, drawn at SS times `size`."""
+    big = (size[0] * SS, size[1] * SS)
+    img = vertical(big, NIGHT_TOP, NIGHT_BOTTOM)
+    paint, mask, _ = streaks(big, count, seed, (0.06, 0.96), (0.6, 3.2))
+    img.paste(paint, (0, 0), mask.point(lambda v: int(v * 0.55)))
+    return img
+
+
+def vita_livearea(out):
+    """sce_sys/ of the Vita's VPK: the bubble (icon0.png, 128: the system
+    rounds it, so the tile is square), the LiveArea's background (840 x 500,
+    streaks only: the gate and the title sit on it) and the gate's picture
+    (startup.png, 280 x 158: the word)."""
+    contents = os.path.join(out, "livearea", "contents")
+    os.makedirs(contents, exist_ok=True)
+    img, _ = icon_drawing(radius=0)
+    palette(img.resize((128, 128), Image.LANCZOS)).save(os.path.join(out, "icon0.png"))
+    palette(night((840, 500), 40, 11).resize((840, 500), Image.LANCZOS)).save(os.path.join(contents, "bg.png"))
+    gate = night((280, 158), 14, 5)
+    word, (W, Hb), _ = banner_drawing()
+    w = 264
+    word = word.resize((w * SS, w * Hb // W * SS), Image.LANCZOS)
+    gate.paste(word, ((gate.width - word.width) // 2, (gate.height - word.height) // 2))
+    palette(gate.resize((280, 158), Image.LANCZOS)).save(os.path.join(contents, "startup.png"))
+
+
+VITA_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cmake", "vita", "sce_sys")
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     banner(os.path.join(OUT, "banner.png"), os.path.join(OUT, "banner.svg"))
     icon(os.path.join(OUT, "icon.png"), os.path.join(OUT, "icon.svg"), os.path.join(OUT, "icon.ico"),
          os.path.join(OUT, "icon.icns"))
-    print("written to", os.path.normpath(OUT))
+    vita_livearea(VITA_OUT)
+    print("written to", os.path.normpath(OUT), "and", os.path.normpath(VITA_OUT))
 
 
 if __name__ == "__main__":
