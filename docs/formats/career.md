@@ -512,6 +512,46 @@ Respect also changes at once: leaving an event −35 (a host challenge:
 down to 980); in the bet dialogue (+20 a high bet, −25 a low one, −30 for
 waiting too long, …; **Open:** the dialogue's other choices).
 
+## The phone
+
+Messages wait in a queue of ten (a second message of the same kind from the
+same caller is not queued; with ten waiting a new one is dropped). They ring
+only while the hub, the calendar, the crew or the respect overview screen is
+on top, never in a screen's first 2 s, after the wait (5 + 10·*r* s, drawn
+anew after each call) and when no call is on; the caller becomes a contact
+(not the dealer). The messages:
+
+| Message | When | Text | Answers |
+|---|---|---|---|
+| a crew mate's offer | "Crew mates" | "Let driver join crew?" (315) | YES: the mate joins; NO |
+| a host challenge | a rival reaches 1000 respect without HOST ("Respect") | "Host challenge?" (321), from "<leader> (<crew>)" | YES: a host challenge is booked; NO: the crew's respect falls to 900 at most |
+| a pink slip | a crew with PINK SLIP rights, the money over 40000, 2..54 cars, the crew's counter past 17 − its number, fewer than 3 pink slips: the counter restarts | "Pink slip race?" (324) | YES: a pink slip race is booked; NO: −25 respect |
+| the dealer's news | "The car dealer" | the player's name + 487..490 | DELETE MESSAGE |
+
+The first message waits 5 + 10·*r* s from a new career.
+
+**Calling**: the contacts are the crews' leaders and crew mates who called
+(or were met at a bet). A call rings out 4 + 3·*r* s (SELECT answers at
+once); a crew mate who has joined never answers. A crew mate not in the
+crew: "Join my crew?" (319) makes them join. A crew leader: TAKE A
+CHALLENGE lists the crew's three challenges ("*" before a won one); one
+chosen is booked when the garage holds its car, else "YOU NEED TO PURCHASE
+THE CORRECT CAR FOR THAT CHALLENGE." (334); RACE FOR PINKS (not offered
+without cars) books a pink slip race when the crew gives PINK SLIP rights,
+has raced fewer than 3 and the garage is not full ("Let's do it.", 328),
+else "No way man." (329).
+
+**Booked events** go on the first free day after today; the phone's close
+takes the player there (the days pass up to it). A host challenge or pink
+slip with crew *h*: the player's crew and *h* attend, no fee, no criteria,
+the class of the garage's best car (**Open:** the game's rule), a circuit,
+or a point-to-point on *r* < ProbP2P, or a sprint on *r* < ProbSprint; the
+race and its conditions as any event's ("The race of an event"; a pink slip
+pays no prizes). A crew challenge: type 0, its car as the model criterion,
+any class, its reward as the first prize unless already won.
+
+A refusal's respect change is shown (`CMSRespectMsg`) and applied at once.
+
 ## The rival car pool
 
 Five passes over the 52 cars of the game's car table: stock (with the
