@@ -352,7 +352,15 @@ Meeting::RaceSettings Meeting::startRace() {
 }
 
 void Meeting::leave() {
-    event().closed = 1;
+    // docs/formats/career.md, "At the event": leaving a host challenge, pink
+    // slip or crew challenge costs respect with the host at once (35; a host
+    // challenge: down to 980).
+    Event& e = event();
+    if ((e.hostChallenge || e.pinkSlip || e.crewChallenge) && e.host != 0) {
+        const int respect = career_.state().crews[e.host].respect;
+        career_.changeRespect(e.host, e.hostChallenge ? 980 - respect : -35);
+    }
+    e.closed = 1;
     career_.sampleHistory();
 }
 
