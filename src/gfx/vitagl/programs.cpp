@@ -279,8 +279,8 @@ Program* Programs::model(const ModelVariant& variant) {
         const GLuint fragment =
             compile(GL_CG_FRAGMENT_SHADER_EXT, modelDefines(variant) + kModelFragmentCg, variant.name());
         program = link(modelVertex_, fragment, variant.name());
-        if (fragment) glDeleteShader(fragment);
         if (program->ok()) save(*program, cacheFile("model-" + std::to_string(variant.key()), modelSources(variant)));
+        if (fragment) glDeleteShader(fragment);
     }
     return program->ok() ? program.get() : nullptr;
 }

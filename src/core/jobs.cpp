@@ -5,14 +5,6 @@
 #include <chrono>
 #include <cstdio>
 
-#if defined(_WIN32)
-#define NOMINMAX
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#else
-#include <pthread.h>
-#endif
-
 namespace core {
 
 struct Jobs::Ticket::State {
@@ -39,45 +31,6 @@ void Jobs::Ticket::wait() {
 
 namespace {
 
-// A thread with a stack of kStackBytes running `body` (std::thread cannot
-// set one).
-#if defined(_WIN32)
-DWORD WINAPI threadEntry(LPVOID body) {
-    (*static_cast<std::function<void()>*>(body))();
-    return 0;
-}
-void* startThread(std::function<void()>* body) {
-    return CreateThread(nullptr, Jobs::kStackBytes, threadEntry, body, 0, nullptr);
-}
-void joinThread(void* handle) {
-    WaitForSingleObject(static_cast<HANDLE>(handle), INFINITE);
-    CloseHandle(static_cast<HANDLE>(handle));
-}
-#else
-void* threadEntry(void* body) {
-    (*static_cast<std::function<void()>*>(body))();
-    return nullptr;
-}
-void* startThread(std::function<void()>* body) {
-    pthread_attr_t attr;
-    pthread_attr_init(&attr);
-    pthread_attr_setstacksize(&attr, Jobs::kStackBytes);
-    auto* thread = new pthread_t;
-    const bool ok = pthread_create(thread, &attr, threadEntry, body) == 0;
-    pthread_attr_destroy(&attr);
-    if (!ok) {
-        delete thread;
-        return nullptr;
-    }
-    return thread;
-}
-void joinThread(void* handle) {
-    auto* thread = static_cast<pthread_t*>(handle);
-    pthread_join(*thread, nullptr);
-    delete thread;
-}
-#endif
-
 // A fixed amount of arithmetic, for timing threads against each other.
 double spin() {
     volatile double x = 1.0;
@@ -93,9 +46,10 @@ double millisecondsOf(const std::function<void()>& work) {
 
 } // namespace
 
-Jobs::Jobs(int workers) : body_([this] { run(); }) {
+Jobs::Jobs(int workers) {
     for (int i = 0; i < workers; ++i) {
-        if (void* t = startThread(&body_)) threads_.push_back(t);
+        Thread t([this] { run(); });
+        if (t.joinable()) threads_.push_back(std::move(t));
     }
 }
 
@@ -105,7 +59,7 @@ Jobs::~Jobs() {
         quit_ = true;
     }
     wake_.notify_all();
-    for (void* t : threads_) joinThread(t);
+    threads_.clear();  // (each joins as it goes)
 }
 
 Jobs::Ticket Jobs::start(std::function<void()> work) {

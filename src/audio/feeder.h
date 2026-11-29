@@ -7,12 +7,12 @@
 // A stream is fed until it ends, is cancelled, or no one else holds it.
 
 #include "audio/stream.h"
+#include "core/thread.h"
 
 #include <condition_variable>
 #include <cstdint>
 #include <memory>
 #include <mutex>
-#include <thread>
 #include <vector>
 
 namespace audio {
@@ -51,7 +51,7 @@ private:
     std::condition_variable wake_;
     std::vector<Feed> added_;  // started, not yet taken up by the thread
     bool quit_ = false;
-    std::thread thread_;
+    core::Thread thread_;
 };
 
 // The program's feeder, started on first use.

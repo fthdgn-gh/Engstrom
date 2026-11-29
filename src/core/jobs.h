@@ -7,9 +7,10 @@
 // outlives the code that started it. What a job touches must be left alone
 // by the caller until then (each use says what it may touch).
 //
-// Workers are made with a stack of their own size (kStackBytes): what runs
-// as a job was written for the main thread's, larger than some targets'
-// default for a thread.
+// Workers are core::Threads (a main thread's stack size: what runs as a job
+// was written for one).
+
+#include "core/thread.h"
 
 #include <condition_variable>
 #include <cstddef>
@@ -23,8 +24,6 @@ namespace core {
 
 class Jobs {
 public:
-    static constexpr size_t kStackBytes = 1 << 20;
-
     explicit Jobs(int workers);
     ~Jobs();
     Jobs(const Jobs&) = delete;
@@ -59,8 +58,7 @@ private:
     std::condition_variable wake_;
     std::deque<Queued> queue_;
     bool quit_ = false;
-    std::function<void()> body_;  // what each worker runs (run())
-    std::vector<void*> threads_;  // the platform's thread handles (jobs.cpp)
+    std::vector<Thread> threads_;
 };
 
 // The program's pool, started on first use: one worker (the targets' spare

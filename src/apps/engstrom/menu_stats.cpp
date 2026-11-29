@@ -49,7 +49,7 @@ void MenuStats::frame(int steps, const gfx::Device::Cost& device) {
     std::string text = line;
     // The busiest timed sections (core/sections.h), a frame's share.
     const std::vector<core::SectionTime> sections = core::takeSections();
-    for (size_t i = 0; i < sections.size() && i < 8; ++i) {
+    for (size_t i = 0; i < sections.size() && i < 12; ++i) {
         char part[160];
         std::snprintf(part, sizeof part, "%s %s %.1f ms (%.1f a frame)", i ? "," : ";", sections[i].name.c_str(),
                       sections[i].ms / frames_, double(sections[i].count) / frames_);

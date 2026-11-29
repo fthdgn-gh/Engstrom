@@ -14,6 +14,7 @@ add_library(engstrom_core STATIC
     sections.cpp
     png.cpp
     text.cpp
+    thread.cpp
 )
 target_include_directories(engstrom_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 find_package(Threads REQUIRED)

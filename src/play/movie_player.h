@@ -14,6 +14,7 @@
 // never opens on the last one's.
 
 #include "audio/stream.h"
+#include "core/thread.h"
 #include "gfx/device.h"
 #include "video/decoder.h"
 
@@ -23,7 +24,6 @@
 #include <memory>
 #include <mutex>
 #include <string>
-#include <thread>
 
 namespace play {
 
@@ -80,7 +80,7 @@ private:
     int track_ = 0;
 
     // Between the frame's thread and the decoding thread (under mutex_).
-    std::thread thread_;
+    core::Thread thread_;
     std::mutex mutex_;
     std::condition_variable wake_;
     double wanted_ = -1.0;   // the time a picture is wanted for (-1: none new)
