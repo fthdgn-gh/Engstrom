@@ -615,6 +615,64 @@ BACK asks "Save and exit career mode?" (1544; "Leave career mode?", 1607,
 when autosave is off: the port's is always on); YES saves the career and
 goes to the main menu.
 
+**The header** (the hub, the calendar and the other career screens):
+`CASH` is the money with thousands separated by `,` (`.` in French and
+Italian), `$` first (last in French: "5.000 $"); `DATE` is the day of the
+month with its suffix (game text 37..40: st, nd, rd, th; 11..14 th; French
+"1er", Italian a suffix on the 1st only, Spanish " de "), a space and the
+month (128 + month of the year): "2nd JANUARY".
+
+**The calendar** (`cmscalendar`): five weeks of day buttons `D<c>-<r>`,
+column 0 under SUN, starting at the week of today (days since the career
+began, rounded down to 7; the view keeps its week between visits). Each
+cell's caption is its day of the month (the numbers run on across months);
+its text is white in odd months, light blue (`0xfa9bd0e2`) in even ones; its
+box `0x329bd0e2`; past days dark grey on black; a cell with an event takes
+the event's colour: white when the player's crew attends, else green (can
+race), yellow (bet only: entry reasons 0, 1, 4, 7) or dark red (no entry);
+today is blue (`0x9b00b4ff`), over any of those. UP on the first row moves
+the view a week back (not before today's week), DOWN on the last a week on
+(up to 25 days past today); a past day below the first row moves the view a
+week on by itself. `MONTH_YEAR` names the focused cell's month and "YEAR n".
+The highlight box `SELECT` eases 0.21 of the way to the focused cell each
+1/60 s (jumping across the week's edge) and blinks (a triangle wave of 0.5
+s).
+
+The focused cell's event shows its **flyer** and its host's **crew
+panel**; a free day after today, while the player hosts no open event and no
+special event is open, offers HOST ("HOST YOUR OWN CUSTOM EVENT ON THIS
+DAY.", 1918). KEY opens the calendar key (`cmscalendarhelp`, closed by
+SELECT only); SKIP DAY passes a day, unless today holds an open special
+event ("You are trying to skip past a special event in the calendar.",
+603); OK on an event the player can go to asks "GO TO EVENT?" (1921), unless
+a special event comes before it (603). YES walks the clock to its date and
+opens the meeting.
+
+**The flyer**: the picture by the host crew (`ui_flyer_UrbanMaulerz`,
+`_AWB`, `_Vixens`, `_WildCats`, `_OmegaTau`, `_UrbanChaos`, `_Lords`,
+`_Legion`; the player's own: `ui_flyer_player1..3` by crew logo), replaced
+for a parts prize (`ui_flyer_PartSponsor`, with the part's picture), a pink
+slip (`ui_flyer_PinkSlip`, "PINK SLIP RACE"), a car criterion
+(`ui_flyer_CarSponsor` with the country's flag, the make's logo, or the
+model's make and name) and a prototype event (`ui_flyer_Prototype`,
+"PROTOTYPE RACE", "Prototype Cars Only"), the last of those winning. Then the
+race type (147 + type), the power range of the class ("200-299 bhp"), the
+class ("1".."8", "Any"), a team race's line (491 + drivers), the laps and
+length ("Laps 3 (12.0km)"; a sprint or point-to-point only the length; a
+Show Off "Perform flashy moves and tricks!") and the fee ("Free" or money).
+Its texts take the host crew's colour (`cmsflyers.txt` FontColour), grey for
+pink slips and challenges, white with a parts prize or criterion, red for a
+prototype. When the player can only watch: "ATTEND ONLY" lines (1880 +
+reason; money: "INSUFFICIENT CASH  ATTEND ONLY"; no car: what car is
+needed, 1966 / 1965 / 1935 + class) in yellow; when they cannot go: the
+reason (NO CAR, INSUFFICIENT RESPECT with the host's "IMPROVE YOUR …"
+line, EVENT FINISHED) in red.
+
+**The crew panel**: the leader's picture (`ui_leader_*`), the crew's first
+short name, its name, its district (the district of its first circuit,
+575 + number), what it respects most (its largest RespectFactor, Damage
+aside: 297 + category) and its respect on a meter full at 1500.
+
 **Body damage** (the free repair, the repair cost): the mean, over the
 car's damaged cells, of their damage × 0.05, at most 1; a saved cell keeps
 its damage × 12.75 as a byte. **Open:** which cells count once a car is

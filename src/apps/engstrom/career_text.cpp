@@ -1,0 +1,50 @@
+#include "career_text.h"
+
+#include "assets/frontend/languages.h"
+
+#include <cstdlib>
+
+namespace engstrom {
+
+namespace {
+
+std::string lineOf(const std::vector<std::string>& strings, int n) {
+    return n >= 0 && size_t(n) < strings.size() ? strings[size_t(n)] : std::string();
+}
+
+} // namespace
+
+std::string careerMoney(int value) {
+    // docs/formats/career.md, "The screens": thousands by ',' ('.' in French
+    // and Italian), the dollar first (last in French).
+    const std::string& lang = assets::language().id;
+    const char separator = lang == "french" || lang == "italian" ? '.' : ',';
+    const std::string digits = std::to_string(std::abs(value));
+    std::string out;
+    for (size_t i = 0; i < digits.size(); ++i) {
+        if (i > 0 && (digits.size() - i) % 3 == 0) out += separator;
+        out += digits[i];
+    }
+    if (value < 0) out = "-" + out;
+    return lang == "french" ? out + " $" : "$" + out;
+}
+
+std::string careerDate(const game::career::Date& date, const std::vector<std::string>& strings) {
+    const std::string& lang = assets::language().id;
+    const int day = date.day + 1;
+    std::string out = std::to_string(day);
+    if (lang == "italian") {
+        if (day == 1) out += lineOf(strings, 40);
+    } else if (lang == "french") {
+        if (day == 1) out += "er";
+    } else if (lang == "spanish") {
+        out += " de ";
+    } else {
+        // Lines 37..40: st, nd, rd, th; 11..14 th.
+        const int ones = day % 10;
+        out += lineOf(strings, day >= 11 && day <= 14 ? 40 : ones >= 1 && ones <= 3 ? 36 + ones : 40);
+    }
+    return out + " " + lineOf(strings, 128 + ((date.month % 12) + 12) % 12);
+}
+
+} // namespace engstrom

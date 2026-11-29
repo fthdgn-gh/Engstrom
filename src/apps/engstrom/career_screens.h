@@ -6,6 +6,7 @@
 // is game::career::Career; it is read from and saved to the profile in use
 // (its Engstrom copy: docs/formats/saves.md, "The port").
 
+#include "career_calendar.h"
 #include "core/crt_random.h"
 #include "game/career/career.h"
 #include "play/front_end_window.h"
@@ -52,6 +53,7 @@ public:
     int noticeLine() const { return noticeLine_; }
 
     game::career::Career* career() { return career_.get(); }
+    CareerCalendar* calendar() { return calendar_.get(); }
 
 private:
     bool loadData();
@@ -64,6 +66,7 @@ private:
     std::shared_ptr<const game::career::CareerData> data_;
     core::CrtRandom random_;
     std::unique_ptr<game::career::Career> career_;
+    std::unique_ptr<CareerCalendar> calendar_;
     int noticeLine_ = 0;
 };
 

@@ -73,6 +73,13 @@ struct CareerData {
     std::array<int, 4> rightsRespect{};
     std::vector<UnlockEntry> unlocks;
     std::vector<std::string> countries, makes;
+    std::vector<std::string> districts;  // by district number
+    // cmsflyers.txt: each crew's flyer text colour (0xAARRGGBB) and the
+    // player's colours by crew logo.
+    std::array<uint32_t, kCrews> flyerColours{};
+    std::vector<uint32_t> playerFlyerColours;
+    // A track's district number (0 none).
+    int districtOf(const std::string& track) const;
     std::map<std::string, int> dealerTiers;  // by lower-case car id
 
     // A car's power as the record keeps it (bhp; game::carPower) with the

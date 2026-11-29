@@ -1,0 +1,19 @@
+#pragma once
+
+// The career screens' shared texts (docs/formats/career.md, "The screens"):
+// money and dates as the game writes them in each language.
+
+#include "game/career/career_state.h"
+
+#include <string>
+#include <vector>
+
+namespace engstrom {
+
+// "$5,000" (French "5.000 $", Italian "$5.000").
+std::string careerMoney(int value);
+// "1st JANUARY" (French "1er", Spanish "1 de  JANUARY"); `strings`: the
+// language's english.txt lines.
+std::string careerDate(const game::career::Date& date, const std::vector<std::string>& strings);
+
+} // namespace engstrom

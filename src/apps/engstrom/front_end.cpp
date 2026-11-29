@@ -126,6 +126,12 @@ void FrontEnd::opened(const std::string& name) {
         // The hub: its header; a notice the day's rules bring (the bail-out,
         // the free repair) over it.
         if (kind == "careerhub" && career_.openHub(w) > 0) showMessage("career_notice");
+        // The calendar: its own events, the view on today's week the first
+        // time; a career just completed says so.
+        if (kind == "careercalendar" && career_.calendar() && career_.calendar()->open(w, !calendarOpened_)) {
+            showMessage("career_complete");
+        }
+        if (kind == "careercalendar") calendarOpened_ = true;
         if (kind == "profiles") openProfiles(w);
         // EXTRAS' SAVE: "SAVING..." (english.txt 1611) while the profile is written.
         if (kind == "saving") {
@@ -335,7 +341,12 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
         navigator_.request(frontend::Navigator::Move::Reopen, "driver");
         return;
     }
+    // GO TO EVENT?: the days pass up to the event's.
+    if (name == "career_go_to_event" && answer == play::MsgBox::Answer::Yes && career_.calendar()) {
+        meetingEvent_ = career_.calendar()->goToEvent();
+    }
     // NEW GAME confirmed: the career begins again.
+    if (name == "career_new_game" && answer == play::MsgBox::Answer::Yes) calendarOpened_ = false;
     if (name == "career_new_game" && answer == play::MsgBox::Answer::Yes) career_.newGame();
     // Leaving the career: saved first (SAVING..., then the main menu).
     if (name == "career_leave" && answer == play::MsgBox::Answer::Yes) {
@@ -848,6 +859,37 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             return;
         }
         if (auto route = flow_.route(name, r == play::OptionsScreens::Result::Done ? "done" : "back")) follow(*route);
+    } else if (kind == "careercalendar") {
+        CareerCalendar* calendar = career_.calendar();
+        if (!calendar) return;
+        using C = CareerCalendar::Choice;
+        switch (calendar->step(window(name), code, sounds_)) {
+            case C::Back:
+                sounds_.play("CLICK");
+                if (auto route = flow_.route(name, "back")) follow(*route);
+                break;
+            case C::Key:
+                if (auto route = flow_.route(name, "key")) follow(*route);
+                break;
+            case C::SpecialAhead:
+                showMessage("career_special_ahead");
+                break;
+            case C::AskGo:
+                sounds_.play("CLICK");
+                showMessage("career_go_to_event");
+                break;
+            case C::Host:
+                sounds_.play("CLICK");
+                showMessage("not_yet");
+                break;
+            case C::None:
+                break;
+        }
+    } else if (kind == "careerkey") {
+        // The calendar key closes on SELECT only.
+        if (code != frontend::UiCode::Select) return;
+        sounds_.play("CLICK");
+        navigator_.request(frontend::Navigator::Move::Close, {});
     } else if (kind == "menu" || kind == "optionsmenu" || kind == "careerhub") {
         if (code != frontend::UiCode::Select && code != frontend::UiCode::Back) return;
         std::string action = "back";
@@ -894,6 +936,7 @@ void FrontEnd::draw(gfx::Device& device, float width, float height, float second
     const frontend::Flow::Entry* e = top.empty() ? nullptr : flow_.window(top);
     const std::string topKind = e ? core::toLower(e->get("kind")) : std::string();
     if (topKind == "arcaderaces") arcade_.stepRaceViews(window(top), frameSeconds);
+    if (topKind == "careercalendar" && career_.calendar()) career_.calendar()->animate(window(top), frameSeconds);
     if (topKind == "customcar" || topKind == "customsetup") custom_.stepViews(window(top), frameSeconds);
     const bool boxOpen = messageBox_ != nullptr;
     static core::Section& windows = core::section("menu draw: windows");

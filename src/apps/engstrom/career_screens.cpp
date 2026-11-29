@@ -1,5 +1,6 @@
 #include "career_screens.h"
 
+#include "career_text.h"
 #include "core/log.h"
 #include "core/text.h"
 #include "game/career/career_save.h"
@@ -44,6 +45,7 @@ CareerScreens::Entry CareerScreens::enter() {
     // continued or begun again; otherwise a new one begins.
     if (!loadData()) return Entry::Failed;
     career_ = std::make_unique<game::career::Career>(data_, random_);
+    calendar_ = std::make_unique<CareerCalendar>(*career_, strings_);
     if (profile_.read) {
         if (const auto section = profile_.read()) {
             try {
@@ -72,11 +74,8 @@ bool CareerScreens::save() {
 void CareerScreens::showHeader(play::FrontEndWindow& w) {
     // Cash and the date (docs/formats/career.md, "The hub").
     const game::career::CareerState& s = career_->state();
-    w.screen().setText("CASH", "$" + core::withThousands(s.player.money));
-    const int day = s.clock.today.day + 1;
-    const int tens = day % 100 / 10, ones = day % 10;
-    const char* suffix = tens == 1 ? "th" : ones == 1 ? "st" : ones == 2 ? "nd" : ones == 3 ? "rd" : "th";
-    w.screen().setText("DATE", std::to_string(day) + suffix + " " + line(128 + s.clock.today.month % 12));
+    w.screen().setText("CASH", careerMoney(s.player.money));
+    w.screen().setText("DATE", careerDate(s.clock.today, strings_));
 }
 
 int CareerScreens::openHub(play::FrontEndWindow& w) {

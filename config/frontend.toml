@@ -214,7 +214,7 @@ on.yes  = "goto cmsmainmenu"
 kind          = "CareerHub"
 menu          = "MENU"
 follow        = "BACKMENU"
-on.GoRace     = "message not_yet"
+on.GoRace     = "goto cmscalendar"
 on.Advice     = "message not_yet"
 on.Workshop   = "message not_yet"
 on.Respect    = "message not_yet"
@@ -224,6 +224,33 @@ on.Phone      = "message not_yet"
 on.Dealership = "message not_yet"
 on.back       = "message career_leave"
 on.left       = "goto menu"
+
+# The event calendar (docs/formats/career.md, "The calendar"): KEY (the
+# second select) opens the key on top; SKIP DAY (the third) passes a day.
+[window.cmscalendar]
+kind    = "CareerCalendar"
+on.back = "goto cmsmainmenu"
+on.key  = "open cmscalendarhelp"
+
+# The calendar's key: SELECT closes it (BACK does nothing).
+[window.cmscalendarhelp]
+kind = "CareerKey"
+
+# "You are trying to skip past a special event in the calendar." (603)
+[message.career_special_ahead]
+choices = "ok"
+lines   = [603]
+
+# "GO TO EVENT?" (1921); YES: the days pass up to it, then the meeting.
+[message.career_go_to_event]
+choices = "yesno"
+lines   = [1921]
+on.yes  = "message not_yet"
+
+# "Congratulations! Career 100% complete. ..." (1939)
+[message.career_complete]
+choices = "ok"
+lines   = [1939]
 
 [message.career_leave]
 choices = "yesno"

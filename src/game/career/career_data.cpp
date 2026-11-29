@@ -11,6 +11,7 @@
 
 #include <cmath>
 #include <mutex>
+#include <sstream>
 #include <stdexcept>
 
 namespace game::career {
@@ -134,6 +135,14 @@ int CareerData::carIndex(const std::string& id) const {
     return it == carByName.end() ? 0 : it->second;
 }
 
+int CareerData::districtOf(const std::string& track) const {
+    const std::string want = core::toLower(track);
+    for (size_t i = 1; i < districts.size(); ++i) {
+        if (core::toLower(districts[i]) == want) return int(i);
+    }
+    return 0;
+}
+
 int CareerData::classOf(float bhp) const {
     const int b = int(bhp);  // truncated
     for (int c = 0; c < int(classBhp.size()); ++c) {
@@ -173,6 +182,7 @@ void readCareerConfig(CareerData& data, const std::string& text, const std::stri
     }
     if (const toml::array* a = config["countries"].as_array()) data.countries = core::configList(*a);
     if (const toml::array* a = config["makes"].as_array()) data.makes = core::configList(*a);
+    if (const toml::array* a = config["districts"].as_array()) data.districts = core::configList(*a);
     if (const toml::table* tiers = config["dealer-tiers"].as_table()) {
         for (const auto& [key, value] : *tiers)
             data.dealerTiers[core::toLower(std::string(key.str()))] = value.value_or(0);
@@ -188,6 +198,29 @@ std::shared_ptr<const CareerData> loadCareerData(const std::string& installDir) 
     data->mates = assets::parseCrewMates(readText(files, "cmscrewmates.txt"));
     const auto challenges = assets::parseCrewChallenges(readText(files, "cmscrewchallenges.txt"));
     if (auto c = files.read("cmsplayerscrewcollection.txt")) data->startingGarage = assets::parseCarCollectionList(*c);
+    if (auto f = files.read("cmsflyers.txt")) {
+        // Crew "<name>" starts the next crew; FontColour r g b its flyer text,
+        // PlayerFontColour r g b the player's by logo.
+        std::istringstream in(std::string(f->begin(), f->end()));
+        int crew = -1;
+        for (std::string lineText; std::getline(in, lineText);) {
+            std::istringstream words(lineText.substr(0, lineText.find(';')));
+            std::string key;
+            if (!(words >> key)) continue;
+            key = core::toLower(key);
+            int r = 0, g = 0, b = 0;
+            if (key == "crew")
+                ++crew;
+            else if ((key == "fontcolour" || key == "playerfontcolour") && (words >> r >> g >> b)) {
+                const uint32_t c =
+                    0xff000000u | uint32_t(r & 0xff) << 16 | uint32_t(g & 0xff) << 8 | uint32_t(b & 0xff);
+                if (key == "playerfontcolour")
+                    data->playerFlyerColours.push_back(c);
+                else if (crew >= 0 && crew < kCrews)
+                    data->flyerColours[size_t(crew)] = c;
+            }
+        }
+    }
 
     const auto configText = core::GameFiles::readConfig("career.toml");
     if (!configText) throw std::runtime_error("no config/career.toml");

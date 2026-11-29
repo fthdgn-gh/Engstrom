@@ -46,6 +46,12 @@ countries = ["NONE", "JAPAN", "USA", "EUROPE", "AUSTRALIA"]
 makes = ["NONE", "HONDA", "TOYOTA", "MITSUBISHI", "MAZDA", "NISSAN", "SUBARU", "FORD", "FIAT", "VOLKSWAGEN",
          "PEUGEOT", "RENAULT", "OPEL", "CHEVY", "PONTIAC", "DODGE", "HOLDEN", "ACURA"]
 
+# The district number of each track (the game's route table), by the track's
+# name as the crew file writes it: game text 575 + the number names it (the
+# calendar's crew panel). Index 0 is none.
+districts = ["", "Angel North Central", "Campbell Hills", "Downtown Angel City", "East Angel Island",
+             "Engstrom District", "Southside beach", "West Anderson", "Angel Westside", "Angel SuperSpeedway"]
+
 # The dealer's tier of each car: offered once 3 x tier <= races judged
 # ("The car dealer").
 [dealer-tiers]

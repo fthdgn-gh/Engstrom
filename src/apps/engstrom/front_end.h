@@ -178,6 +178,8 @@ private:
     CareerScreens career_;
     bool careerSavePending_ = false;  // the SAVING... window writes the career too
     bool careerLeaving_ = false;      // the career is left once it has been saved
+    bool calendarOpened_ = false;     // this career's calendar has been open (it keeps its week after)
+    int meetingEvent_ = -1;           // the event slot the player went to
     ProfileScreens profileScreens_;
     std::optional<game::RaceSpec> wantedSpec_;  // the arcade race wanted, as it is run
     bool customRace_ = false;                   // the race wanted (or run) is a custom race's
