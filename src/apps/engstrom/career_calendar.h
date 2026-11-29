@@ -45,7 +45,6 @@ public:
 
 private:
     void draw(play::FrontEndWindow& w);
-    void fillFlyer(play::FrontEndWindow& w, const game::career::Event& e);
     void fillCrewPanel(play::FrontEndWindow& w, int host);
     std::string line(int n) const;
     // The focused cell's column and row, -1 when the focus is not a cell.
