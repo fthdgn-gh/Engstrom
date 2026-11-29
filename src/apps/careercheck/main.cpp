@@ -19,6 +19,7 @@
 #include "core/text.h"
 #include "game/career/career.h"
 #include "game/career/career_cars.h"
+#include "game/career/career_hosting.h"
 #include "game/career/career_meeting.h"
 #include "game/career/career_race.h"
 #include "game/career/career_results.h"
@@ -402,11 +403,12 @@ int main(int argc, char** argv) {
                      "       careercheck <juiced-folder> --new [seed] [days] [--events]\n");
         return 2;
     }
-    bool events = false, afterIntro = false, meet = false, raceIt = false;
+    bool events = false, afterIntro = false, meet = false, raceIt = false, hostIt = false;
     for (int i = 3; i < argc; ++i) {
         events |= std::string(argv[i]) == "--events";
         meet |= std::string(argv[i]) == "--meet";
         raceIt |= std::string(argv[i]) == "--race";
+        hostIt |= std::string(argv[i]) == "--host";
         afterIntro |= std::string(argv[i]) == "--after-intro";
     }
     try {
@@ -473,6 +475,34 @@ int main(int argc, char** argv) {
             std::printf("\n");
             if (events) printEvents(career.state());
             if (meet) problems += meetings(career, argv[1], raceIt);
+            if (hostIt) {
+                // The player's crew hosts a circuit in its own district.
+                Hosting h(career, career.nextFreeDay());
+                h.meetType = 4;
+                h.location = 0;
+                h.carClass = 8;
+                h.startRace();
+                h.lapsIndex = 2;
+                std::array<bool, kCrews> coming{};
+                const int n = h.attendance(&coming);
+                std::printf("hosting: errors %d/%d/%d, %d crews coming, cost %d, prizes %d/%d/%d\n", h.meetError(),
+                            h.raceError(), h.finalError(), n, h.trackCost(), h.prizes()[0], h.prizes()[1],
+                            h.prizes()[2]);
+                const int money = st.player.money;
+                const int slot = h.finalError() == 0 ? h.create() : -1;
+                if (slot >= 0) {
+                    const Event& e = st.events[size_t(slot)];
+                    std::printf(
+                        "  hosted at slot %d: day %d month %d (today day %d month %d), %d laps, %d crews, fee %d, "
+                        "money %d -> %d\n",
+                        slot, e.date.day, e.date.month, st.clock.today.day, st.clock.today.month, e.race.laps,
+                        e.race.crewCount, e.fee, money, st.player.money);
+                    if (!(e.date == st.clock.today)) {
+                        std::printf("  the clock did not reach the hosted day\n");
+                        ++problems;
+                    }
+                }
+            }
             // The state survives a save and a read.
             const std::vector<uint8_t> saved = writeCareerSave(career.state());
             const bool same = writeCareerSave(readCareerSave(saved)) == saved && saved.size() == kCareerSaveSize;

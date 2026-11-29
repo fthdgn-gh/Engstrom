@@ -183,6 +183,24 @@ void readCareerConfig(CareerData& data, const std::string& text, const std::stri
     if (const toml::array* a = config["countries"].as_array()) data.countries = core::configList(*a);
     if (const toml::array* a = config["makes"].as_array()) data.makes = core::configList(*a);
     if (const toml::array* a = config["districts"].as_array()) data.districts = core::configList(*a);
+    const auto ints = [&](const char* key, std::vector<int>& out) {
+        if (const toml::array* a = config[key].as_array()) {
+            out.clear();
+            for (const toml::node& n : *a) out.push_back(int(n.value_or(int64_t(0))));
+        }
+    };
+    ints("host-track-costs", data.hostTrackCosts);
+    ints("host-laps", data.hostLaps);
+    if (const toml::array* a = config["host-prize-tiers"].as_array()) {
+        data.hostPrizeTiers.clear();
+        for (const toml::node& n : *a) {
+            std::array<int, 3> t{};
+            if (const toml::array* row = n.as_array()) {
+                for (size_t i = 0; i < 3 && i < row->size(); ++i) t[i] = int((*row)[i].value_or(int64_t(0)));
+            }
+            data.hostPrizeTiers.push_back(t);
+        }
+    }
     if (const toml::table* tiers = config["dealer-tiers"].as_table()) {
         for (const auto& [key, value] : *tiers)
             data.dealerTiers[core::toLower(std::string(key.str()))] = value.value_or(0);

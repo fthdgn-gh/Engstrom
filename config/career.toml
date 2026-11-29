@@ -52,6 +52,15 @@ makes = ["NONE", "HONDA", "TOYOTA", "MITSUBISHI", "MAZDA", "NISSAN", "SUBARU", "
 districts = ["", "Angel North Central", "Campbell Hills", "Downtown Angel City", "East Angel Island",
              "Engstrom District", "Southside beach", "West Anderson", "Angel Westside", "Angel SuperSpeedway"]
 
+# Hosting (docs/formats/career.md, "Hosting"): the track's cost by the
+# location crew 0..8, the prize tiers (1st, 2nd, 3rd) and a circuit's laps
+# choices.
+host-track-costs = [1000, 2000, 4000, 8000, 10000, 12000, 15000, 20000, 30000]
+host-prize-tiers = [[3000, 2000, 1000], [7000, 3000, 2000], [12000, 5000, 3000], [20000, 8000, 5000],
+                    [25000, 10000, 5000], [30000, 12000, 6000], [40000, 15000, 7000], [50000, 17000, 10000],
+                    [75000, 20000, 12000]]
+host-laps = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+
 # The dealer's tier of each car: offered once 3 x tier <= races judged
 # ("The car dealer").
 [dealer-tiers]

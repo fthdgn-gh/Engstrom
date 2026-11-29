@@ -1,0 +1,209 @@
+#include "game/career/career_hosting.h"
+
+#include <algorithm>
+
+namespace game::career {
+
+namespace {
+
+constexpr int kHostFee = 5000;  // the hosted event's entry fee
+constexpr int kCharger = 40;    // the car table's 1969 CHARGER R/T: never counted for a sprint
+
+bool classFits(int carClass, int eventClass) {
+    return eventClass == 8 || carClass == eventClass;
+}
+
+} // namespace
+
+Hosting::Hosting(Career& career, Date date) : career_(career), date_(date) {}
+
+void Hosting::startRace() {
+    raceType = meetType;
+    route = 0;
+    lapsIndex = 0;
+    drivers = 1;
+    prizeTier = location;
+}
+
+int Hosting::trackCost() const {
+    const auto& costs = career_.data().hostTrackCosts;
+    return location >= 0 && location < int(costs.size()) ? costs[size_t(location)] : 0;
+}
+
+std::array<int, 3> Hosting::prizes() const {
+    const auto& tiers = career_.data().hostPrizeTiers;
+    return prizeTier >= 0 && prizeTier < int(tiers.size()) ? tiers[size_t(prizeTier)] : std::array<int, 3>{};
+}
+
+int Hosting::routeCount() const {
+    const CrewData& l = career_.data().crews[size_t(location)];
+    return int(raceType == 4 ? l.circuits.size() : raceType == 5 ? l.sprints.size() : l.p2p.size());
+}
+
+float Hosting::routeKm() const {
+    const CrewData& l = career_.data().crews[size_t(location)];
+    const auto& routes = raceType == 4 ? l.circuits : raceType == 5 ? l.sprints : l.p2p;
+    return route >= 0 && route < int(routes.size()) ? routes[size_t(route)].km : 0.0f;
+}
+
+int Hosting::laps() const {
+    const auto& laps = career_.data().hostLaps;
+    return raceType == 4 && lapsIndex >= 0 && lapsIndex < int(laps.size()) ? laps[size_t(lapsIndex)] : 1;
+}
+
+int Hosting::meetError() const {
+    // docs/formats/career.md, "Hosting": the location crew's HOST right and
+    // 1000 respect; a rival car meeting the criterion; the money.
+    const CareerState& s = career_.state();
+    const CareerData& d = career_.data();
+    int error = 0;
+    const CrewState& l = s.crews[size_t(location)];
+    if (!l.rights[3] || l.respect < 1000) error = 1;
+    if (criteriaType != 0) {
+        int n = 0;
+        for (const CrewCar& c : career_.crewCars(1)) {
+            const CareerCar& info = d.cars[size_t(c.car)];
+            if (criteriaType == 1 && info.country != country) continue;
+            if (criteriaType == 2 && info.make != make) continue;
+            if (!classFits(c.carClass, carClass)) continue;
+            if (meetType == 5 && c.car == kCharger) continue;
+            ++n;
+        }
+        if (n < 1) error = 5;
+    }
+    if (s.player.money < trackCost()) error = 2;
+    return error;
+}
+
+int Hosting::raceError() const {
+    return career_.state().player.money < trackCost() ? 2 : 0;
+}
+
+int Hosting::finalError() const {
+    int error = raceError();
+    if (attendance() < 2) error = 4;
+    return error;
+}
+
+Event Hosting::meetRecord() const {
+    Event e;
+    e.date = date_;
+    e.host = 0;
+    e.location = uint8_t(location);
+    e.type = meetType;
+    e.fee = kHostFee;
+    e.carClass = carClass;
+    if (criteriaType == 1) e.country = country;
+    if (criteriaType == 2) e.make = make;
+    return e;
+}
+
+bool Hosting::comes(int crew, const Event& e) const {
+    // Crews 1 and 2 always come; the others need their RACE right, to go to
+    // the location's events, a car that fits, and (crews 5..8) a different
+    // meet type from the player's last. Open: the game's last test is in
+    // hidden code.
+    if (crew <= 0) return false;
+    if (crew <= 2) return true;
+    const CareerState& s = career_.state();
+    const CrewState& c = s.crews[size_t(crew)];
+    if (!c.rights[1] || !career_.data().crews[size_t(crew)].file.attends[e.location]) return false;
+    if (crew > 4 && s.player.lastHostedMeet == e.type) return false;
+    const CareerData& d = career_.data();
+    bool car = false;
+    for (const CrewCar& cc : career_.crewCars(crew)) {
+        const CareerCar& info = d.cars[size_t(cc.car)];
+        if (e.country && info.country != e.country) continue;
+        if (e.make && info.make != e.make) continue;
+        if (!classFits(cc.carClass, e.carClass)) continue;
+        car = true;
+        break;
+    }
+    return car;
+}
+
+int Hosting::attendance(std::array<bool, kCrews>* coming) const {
+    const Event e = meetRecord();
+    int n = 0;
+    for (int c = 0; c < kCrews; ++c) {
+        const bool yes = comes(c, e);
+        if (coming) (*coming)[size_t(c)] = yes;
+        n += yes ? 1 : 0;
+    }
+    return n;
+}
+
+int Hosting::create() {
+    // docs/formats/career.md, "Hosting": the event on the chosen day.
+    CareerState& s = career_.state();
+    const CareerData& d = career_.data();
+    core::CrtRandom& random = career_.random();
+    Event e = meetRecord();
+    career_.addMoney(-trackCost());
+    EventRace& q = e.race;
+    q.used = 1;
+    q.type = raceType;
+    const std::array<int, 3> p = prizes();
+    q.prizes = {p[0], p[1], p[2]};
+    e.purse = p[0] + p[1] + p[2];
+    const CrewData& l = d.crews[size_t(location)];
+    q.routeIndex = route;
+    if (raceType == 4) {
+        q.driversPerCrew = uint8_t(drivers);
+        q.routeId = route < int(l.circuits.size()) ? l.circuits[size_t(route)].id : 0;
+        q.laps = uint8_t(laps());
+        q.km = float(q.laps) * routeKm();
+        q.maxCrews = 6;
+    } else if (raceType == 5) {
+        q.routeId = route < int(l.sprints.size()) ? l.sprints[size_t(route)].id : 0;
+        q.km = routeKm();
+        q.maxCrews = 3;
+        q.driversPerCrew = 1;
+        q.laps = 1;
+    } else {
+        q.driversPerCrew = uint8_t(drivers);
+        q.routeId = route < int(l.p2p.size()) ? l.p2p[size_t(route)].id : 0;
+        q.km = routeKm();
+        q.maxCrews = 6;
+        q.laps = 1;
+    }
+    q.teamRace = q.driversPerCrew > 1 ? 1 : 0;
+    // The crews racing: the coming crews in a shuffled order until full.
+    std::array<bool, kCrews> coming{};
+    attendance(&coming);
+    std::array<int, kCrews> order{};
+    for (int i = 0; i < kCrews; ++i) order[size_t(i)] = i;
+    for (int i = 0; i < 50; ++i) {
+        const int a = random.below(kCrews), b = random.below(kCrews);
+        std::swap(order[size_t(a)], order[size_t(b)]);
+    }
+    for (int c : order) {
+        e.attending[size_t(c)] = coming[size_t(c)] ? 1 : 0;
+        if (q.cars >= 6 || q.crewCount >= q.maxCrews) break;
+        if (!coming[size_t(c)]) continue;
+        q.cars = uint8_t(q.cars + q.driversPerCrew);
+        ++q.crewCount;
+        q.crews[size_t(c)] = 1;
+    }
+    e.racesMade = 1;
+    e.currentRace = 0;
+    e.weather = (random.next() & 1) ? 1 : 2;
+    e.timeOfDay = (random.next() & 3) + 1;
+    s.player.lastHostedMeet = e.type;
+    int slot = -1;
+    for (int k = 0; k < kEvents; ++k) {
+        if (s.events[size_t(k)].used) continue;
+        e.used = 1;
+        s.events[size_t(k)] = e;
+        slot = k;
+        break;
+    }
+    if (slot < 0) return -1;
+    career_.awards().clear();
+    career_.respectNotes().clear();
+    for (CrewState& c : s.crews) c.contactDamage = 0;
+    career_.travelTo(slot);
+    return slot;
+}
+
+} // namespace game::career

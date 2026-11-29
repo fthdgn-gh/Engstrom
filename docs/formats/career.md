@@ -552,6 +552,44 @@ any class, its reward as the first prize unless already won.
 
 A refusal's respect change is shown (`CMSRespectMsg`) and applied at once.
 
+## Hosting
+
+OK on a free day the calendar offers ("The calendar") opens the meet's
+settings (`CMSHostMeetingSetup`, reset each time): type (point-to-point,
+circuit, sprint), location (a crew 0..8: its district and routes), a car
+criterion (none, a country, a make), class (1..8; RIGHT means faster). It
+stops on: no HOST right with the location's crew or its respect under 1000
+("...Insufficient respect to host at location", 477), no car of the rival
+car pool meeting the criterion at the class (a sprint never counts the 1969
+CHARGER R/T: "Cannot Host Event - The other crews have no cars that meet
+these criteria.", 1996), the money under the track's cost ("...Insufficient
+cash for event", 478). The player's own crew (location 0) holds HOST and
+5000 respect from the start.
+
+The race (`CMSHostMeetingSetupRace`): its type (changeable only for a
+sprint meet), the route (of the location's list; "Reversed" past the
+fourth), a circuit's laps (2..12), drivers per crew (1..3; a sprint 1),
+the prize tier (starts at the location's number; 3000/2000/1000 up to
+75000/20000/12000, `config/career.toml`). The summary
+(`CMSHostMeetingSummary`) asks "Create event. Cost: " + the track's cost
+(1000, 2000, 4000, 8000, 10000, 12000, 15000, 20000, 30000 by location) and
+stops with fewer than 2 crews coming ("...at least 2 crews in attendance",
+480). The prizes are not paid by the player.
+
+**Who comes**: crews 1 and 2 always; crews 3..8 with their RACE right, when
+they attend the location crew's events and own a car meeting the criterion
+at the class; crews 5..8 not to the same meet type as the player's last
+hosted one. **Open:** a further test in hidden code.
+
+**The event**: on the chosen day, hosted by the player (host 0, fee 5000),
+the location crew's district; one race of the chosen settings (a sprint
+takes 3 crews at most), its prizes from the tier; the crews racing are the
+coming ones in an order shuffled by 50 swaps (`rand() % 9` twice each),
+taken until the cars reach 6 or the race's crew limit; weather and time as
+any race's; the track cost is paid, and the clock walks to the day (the
+meeting follows). A hosted race needs as many crew mates as drivers per
+crew, and 5000 left to race it.
+
 ## The rival car pool
 
 Five passes over the 52 cars of the game's car table: stock (with the
