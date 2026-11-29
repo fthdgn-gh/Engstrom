@@ -221,12 +221,20 @@ jobs:
 
       # The title's folder (PPSA98371/, to copy to /data/homebrew/).
       - name: Upload
+        id: upload
         uses: actions/upload-artifact@v4
         with:
           name: engstrom-ps5
           path: |
             build/ps5-release/dist/
             !build/ps5-release/dist/*.zip
+
+      - name: Attest
+        if: github.event_name != 'pull_request' && !github.event.repository.private
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: engstrom-ps5.zip
+          subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
 
   vita:
     name: vita
