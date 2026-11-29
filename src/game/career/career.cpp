@@ -700,6 +700,29 @@ bool Career::tryAddEvent(Date date, bool fromCalendar) {
     return false;
 }
 
+// ---------------------------------------------------------------- the hub
+
+int Career::hubOpened() {
+    PlayerState& p = state_.player;
+    // The bail-out.
+    if (state_.garage.empty()) {
+        if (p.money >= 30000) return 0;
+        p.money = 30000;
+        return 1955 + (random_.next() & 3);
+    }
+    // The free repair: a car fit to race, or one the player can afford to
+    // repair, and nothing happens.
+    for (const CarRecord& car : state_.garage) {
+        const bool ready = bodyDamage(car) == 0.0f && car.tyreWear <= 0.1f && car.brakeWear <= 0.1f &&
+                           (car.parts[size_t(assets::PartCategory::Nitro)] == -1 || car.nitroTank == 15.0f);
+        if (ready) return 0;
+        if (float(p.money) > repairCost(car, *data_, bodyDamage(car))) return 0;
+    }
+    const int line = 1960 + (random_.next() & 3);
+    for (CarRecord& car : state_.garage) repairCar(car);
+    return line;
+}
+
 // ---------------------------------------------------------------- the end
 
 float Career::progress() const {

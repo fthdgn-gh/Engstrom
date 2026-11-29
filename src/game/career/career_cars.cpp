@@ -66,6 +66,25 @@ float repairCost(const CarRecord& car, const CareerData& data, float bodyDamage)
     return c;
 }
 
+float bodyDamage(const CarRecord& car) {
+    if (!car.hasDamageGrid) return 0.0f;
+    // A cell keeps its damage as trunc(damage x 12.75) in the save.
+    float sum = 0;
+    int cells = 0;
+    for (uint8_t b : car.damage) {
+        if (b == 0) continue;
+        sum += float(b) / 12.75f;
+        ++cells;
+    }
+    return cells == 0 ? 0.0f : std::clamp(sum / float(cells) * 0.05f, 0.0f, 1.0f);
+}
+
+void repairCar(CarRecord& car) {
+    car.damage.fill(0);
+    car.brakeWear = car.tyreWear = 0;
+    car.nitroTank = 15.0f;
+}
+
 CarRecord newCarRecord(const CareerData& data, int car) {
     CarRecord r;
     const CareerCar& c = data.cars[size_t(car)];

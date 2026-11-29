@@ -278,6 +278,26 @@ bool ProfileStore::submitRecord(const std::string& world, const std::string& car
 }
 
 bool ProfileStore::writeArcade(const std::string& name, const assets::ArcadeSave& save) {
+    if (!writeSection(name, "ArcadeUnlock.sav", assets::writeArcadeSave(save))) return false;
+    core::logInfo("profile " + name + ": arcade progress saved");
+    return true;
+}
+
+std::optional<std::vector<uint8_t>> ProfileStore::readCareer(const std::string& name) const {
+    const auto sections = read(name);
+    if (!sections) return std::nullopt;
+    const auto career = sections->find("CMSGlobal.sav");
+    if (career == sections->end()) return std::nullopt;
+    return career->second;
+}
+
+bool ProfileStore::writeCareer(const std::string& name, const std::vector<uint8_t>& section) {
+    if (!writeSection(name, "CMSGlobal.sav", section)) return false;
+    core::logInfo("profile " + name + ": career saved");
+    return true;
+}
+
+bool ProfileStore::writeSection(const std::string& name, const std::string& section, const std::vector<uint8_t>& data) {
     const auto profile = find(name);
     if (!profile) return false;
     auto sections = read(name);
@@ -296,12 +316,11 @@ bool ProfileStore::writeArcade(const std::string& name, const assets::ArcadeSave
         }
         core::logInfo("profile " + name + ": Engstrom's copy made in " + folder.string());
     }
-    (*sections)["ArcadeUnlock.sav"] = assets::writeArcadeSave(save);
+    (*sections)[section] = data;
     if (!writeFile(folder / "juicey.dat", assets::writeSaveSet(*sections))) {
         core::logWarning("profile " + name + ": cannot write " + (folder / "juicey.dat").string());
         return false;
     }
-    core::logInfo("profile " + name + ": arcade progress saved");
     return true;
 }
 

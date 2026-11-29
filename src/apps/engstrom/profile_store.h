@@ -56,6 +56,11 @@ public:
     // Its ArcadeUnlock.sav replaced by `save` in Engstrom's copy (the
     // other sections kept as they are). False when it cannot be written.
     bool writeArcade(const std::string& name, const assets::ArcadeSave& save);
+    // Its career (CMSGlobal.sav, docs/formats/saves.md): none when the
+    // profile has no career section (one Engstrom made before careers).
+    std::optional<std::vector<uint8_t>> readCareer(const std::string& name) const;
+    // Its CMSGlobal.sav replaced in Engstrom's copy, as writeArcade.
+    bool writeCareer(const std::string& name, const std::vector<uint8_t>& section);
 
     // The lap records (SAVE\HS\USERDATA): Engstrom's copy if there is one,
     // else the game's; empty when there is neither.
@@ -73,6 +78,9 @@ private:
         bool own = false;  // Engstrom's copy
     };
     std::vector<Profile> profiles() const;
+    // One section of the profile's juicey.dat replaced in Engstrom's copy
+    // (made from the game's files the first time).
+    bool writeSection(const std::string& name, const std::string& section, const std::vector<uint8_t>& data);
     std::optional<Profile> find(const std::string& name) const;
     std::filesystem::path ownFolder() const;
     std::vector<std::string> hidden() const;  // lower case

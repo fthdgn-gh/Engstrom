@@ -16,11 +16,11 @@
 #include "core/png.h"
 #include "core/text.h"
 #include "front_end.h"
-#include "menu_stats.h"
 #include "frontend/flow.h"
 #include "gfx/device.h"
 #include "input/actions.h"
 #include "input/prompt_device.h"
+#include "menu_stats.h"
 #include "platform/platform.h"
 #include "play/prompt_pictures.h"
 #include "scene/ui/ui_screen.h"
@@ -147,7 +147,8 @@ int run(int argc, char** argv) {
         std::fprintf(stderr,
                      "usage: engstrom [--game DIR] [--window WxH] [--no-exposure] [--settings DIR]\n"
 #if ENGSTROM_DEV_TOOLS
-                     "testing: [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro] [--mute] [--ui-anchored] [--ui-scaled-text] "
+                     "testing: [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro] [--mute] [--ui-anchored] "
+                     "[--ui-scaled-text] "
                      "[--pad-prompts LAYOUT] [--keys SCRIPT]\n"
 #endif
         );
@@ -321,6 +322,18 @@ int run(int argc, char** argv) {
     frontEnd.setRecordsPath([&] { return profiles.recordsPath(); });
     frontEnd.setSaveProgress(
         [&](const assets::ArcadeSave& save) { return !current.empty() && profiles.writeArcade(current, save); });
+    // The career of the profile in use: read as CAREER is chosen, saved into
+    // its Engstrom copy.
+    engstrom::CareerScreens::Profile career;
+    career.read = [&]() -> std::optional<std::vector<uint8_t>> {
+        if (current.empty()) return std::nullopt;
+        return profiles.readCareer(current);
+    };
+    career.write = [&](const std::vector<uint8_t>& section) {
+        return !current.empty() && profiles.writeCareer(current, section);
+    };
+    career.name = [&] { return current.empty() ? std::string("Player") : current; };
+    frontEnd.setCareerProfile(std::move(career));
     // The soundtrack, made once: its playlist carries on from race to race.
     play::MusicPlayer music(settings.gameDir);
     music.setPlaylist(options.soundtracksOff);
@@ -386,7 +399,7 @@ int run(int argc, char** argv) {
     engstrom::MenuStats menuStats;
     while (!frontEnd.quit()) {
         if (scriptQuit) break;  // (a frame after: a shot just asked for is taken)
-        menuStats.begin();  // (a race's frames are timed by the race: play::FrameStats)
+        menuStats.begin();      // (a race's frames are timed by the race: play::FrameStats)
 #if ENGSTROM_DEV_TOOLS
         const engstrom::KeyScript::Due due =
             keyScript.update(std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(), *window);

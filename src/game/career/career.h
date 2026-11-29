@@ -67,6 +67,12 @@ public:
     int openEventCount() const;
     const Event* eventOn(Date date) const;  // a used event dated `date`
 
+    // --- The hub ("The hub")
+    // As it opens: the bail-out (no cars and too little money) and the free
+    // repair (no car fit to race and none affordable to repair). The line of
+    // the notice to show, 0 for none.
+    int hubOpened();
+
     // --- Crew mates
     // Mate `mate` joins the player's crew (false when it is full).
     bool addMate(int mate, const std::string& playerName = {});

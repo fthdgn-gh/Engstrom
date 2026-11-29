@@ -152,7 +152,10 @@ jet_lines = [93]
 kind   = "Menu"
 menu   = "MENU"
 follow = "BACKMENU"
-on.CMSHub  = "message not_yet"
+on.CMSHub  = "goto cmsnewcont"  # the code reads the career first: one of the three below
+on.career_continue = "goto cmsnewcont"
+on.career_new      = "goto cmsmainmenu"
+on.career_failed   = "message career_failed"
 on.instant = "goto arcade_championship"
 on.custom  = "goto instant_manu"
 on.multi   = "message not_yet"
@@ -181,6 +184,57 @@ on.yes             = "quit"
 choices = "yesno"
 lines   = [1528]
 on.yes  = "goto start"
+
+# --- Career ---------------------------------------------------------------------
+# docs/formats/career.md, "The screens". CAREER (the main menu's CMSHub) reads
+# the profile's career: one past its intro offers CONTINUE GAME / NEW GAME;
+# otherwise a new career begins and the hub opens (the game first plays its
+# DemoFlyby and a scene with a character: Open, not ported).
+[message.career_failed]
+choices   = "ok"
+port_line = "career_failed"
+
+[window.cmsnewcont]
+kind        = "Menu"
+menu        = "MENU"
+follow      = "BACKMENU"
+on.continue = "goto cmsmainmenu"
+on.newgame  = "message career_new_game"
+on.back     = "goto menu"
+
+# NEW GAME: "CURRENT GAME WILL BE LOST" (english.txt 42) and "ARE YOU SURE?" (86).
+[message.career_new_game]
+choices = "yesno"
+lines   = [42, 86]
+on.yes  = "goto cmsmainmenu"
+
+# The hub. BACK: "Save and exit career mode?" (1544; the port's autosave is
+# always on), YES: SAVING..., then the main menu.
+[window.cmsmainmenu]
+kind          = "CareerHub"
+menu          = "MENU"
+follow        = "BACKMENU"
+on.GoRace     = "message not_yet"
+on.Advice     = "message not_yet"
+on.Workshop   = "message not_yet"
+on.Respect    = "message not_yet"
+on.Stats      = "message not_yet"
+on.Crew       = "message not_yet"
+on.Phone      = "message not_yet"
+on.Dealership = "message not_yet"
+on.back       = "message career_leave"
+on.left       = "goto menu"
+
+[message.career_leave]
+choices = "yesno"
+lines   = [1544]
+on.yes  = "open autosave"
+
+# The day's notices as the hub opens: the bail-out (english.txt 1955..1958)
+# and the free repair (1960..1963), the line drawn by the career.
+[message.career_notice]
+choices     = "ok"
+career_line = "yes"
 
 # --- Options -------------------------------------------------------------------
 # The backdrop, the OPTIONS list on it, and the pages (each takes the list's

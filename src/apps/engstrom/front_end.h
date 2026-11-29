@@ -7,6 +7,7 @@
 
 #include "arcade_screens.h"
 #include "assets/frontend/languages.h"
+#include "career_screens.h"
 #include "custom_screens.h"
 #include "extras_screens.h"
 #include "frontend/flow.h"
@@ -96,6 +97,9 @@ public:
     // profile's Engstrom copy); not set: nowhere.
     // (False: it could not be written, or there is no profile in use.)
     void setSaveProgress(std::function<bool(const assets::ArcadeSave&)> save) { saveProgress_ = std::move(save); }
+    // The profile in use's career (read as CAREER is chosen, saved as it is
+    // left; docs/formats/career.md).
+    void setCareerProfile(CareerScreens::Profile profile) { career_.setProfile(std::move(profile)); }
     // The player's arcade progress from the original game's profile.
     void loadArcadeSave(const assets::ArcadeSave& save);
     // OPTIONS' DISPLAY: how the app changes the window (size, full screen,
@@ -171,6 +175,9 @@ private:
     ArcadeScreens arcade_;
     CustomScreens custom_;
     ExtrasScreens extras_;
+    CareerScreens career_;
+    bool careerSavePending_ = false;  // the SAVING... window writes the career too
+    bool careerLeaving_ = false;      // the career is left once it has been saved
     ProfileScreens profileScreens_;
     bool customRace_ = false;            // the race wanted (or run) is a custom race's
     bool arcadeTutorialAsked_ = false;   // VIEW SHOWOFF TUTORIAL? asked on this visit of the series list

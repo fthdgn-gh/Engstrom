@@ -1,0 +1,70 @@
+#pragma once
+
+// The career's screens (docs/formats/career.md, "The screens"): CAREER on
+// the main menu, CONTINUE / NEW GAME (`cmsnewcont`), the hub
+// (`cmsmainmenu`) and the event calendar (`cmscalendar`). The career itself
+// is game::career::Career; it is read from and saved to the profile in use
+// (its Engstrom copy: docs/formats/saves.md, "The port").
+
+#include "core/crt_random.h"
+#include "game/career/career.h"
+#include "play/front_end_window.h"
+
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace engstrom {
+
+class CareerScreens {
+public:
+    // `strings`: english.txt (by line).
+    CareerScreens(std::string gameDir, const std::vector<std::string>& strings);
+
+    // The profile in use: its career section (none: no career yet), how to
+    // save one, and the player's name.
+    struct Profile {
+        std::function<std::optional<std::vector<uint8_t>>()> read;
+        std::function<bool(const std::vector<uint8_t>&)> write;
+        std::function<std::string()> name;
+    };
+    void setProfile(Profile profile) { profile_ = std::move(profile); }
+
+    // CAREER chosen: the profile's career read. Continue: it has one past its
+    // intro (CONTINUE / NEW GAME is offered); Started: a new career began
+    // (none, or its intro not over: the game starts again); Failed: the
+    // career's files could not be read.
+    enum class Entry { Continue, Started, Failed };
+    Entry enter();
+    // NEW GAME confirmed.
+    void newGame();
+    // The career into the profile; false when it could not be written.
+    bool save();
+
+    // The hub opened: its header, WORKSHOP only with cars; the day's rules
+    // that run as it opens (the bail-out, the free repair). The line of the
+    // notice they bring (0: none).
+    int openHub(play::FrontEndWindow& w);
+
+    // The line a career message box shows (bail-out, free repair).
+    int noticeLine() const { return noticeLine_; }
+
+    game::career::Career* career() { return career_.get(); }
+
+private:
+    bool loadData();
+    void showHeader(play::FrontEndWindow& w);
+    std::string line(int n) const;
+
+    std::string gameDir_;
+    const std::vector<std::string>& strings_;
+    Profile profile_;
+    std::shared_ptr<const game::career::CareerData> data_;
+    core::CrtRandom random_;
+    std::unique_ptr<game::career::Career> career_;
+    int noticeLine_ = 0;
+};
+
+} // namespace engstrom

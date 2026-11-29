@@ -420,6 +420,38 @@ when A.W.B's is over 350, Chief when the Vixens' is over 400.
 Joining: the mate takes the next slot in the player's crew (their short
 name in the crew's driver slots); no wage, no share; mates never leave.
 
+## The screens
+
+**CAREER** (the main menu's `CMSHub` action): when the profile's career
+has finished its intro, `cmsnewcont` offers CONTINUE GAME (the hub) and NEW
+GAME ("CURRENT GAME WILL BE LOST" / "ARE YOU SURE?", game text 42 and 86;
+YES starts a new career). Otherwise a new career starts: the game first
+plays `DemoFlyby` and then a scene with a character (**Open:** neither is
+decoded; the port goes straight to the hub). A career whose intro is not
+over is begun again in the same way (the game keys this on the save's first
+value).
+
+**The hub** (`cmsmainmenu`): GO RACE (the calendar), ADVICE, WORKSHOP (only
+with cars in the garage), RESPECT, STATS, CREW, MOBILE PHONE, DEALERSHIP.
+Its header shows the money and today's date. As it opens, in order:
+
+1. **The bail-out**: no cars and less than 30000 money → the money is made
+   30000 and one of four notices (game text 1955 + `rand() & 3`) is shown.
+2. **The free repair** (with cars): a car is *fit* when it has no body
+   damage, its tyre and brake wear are at most 0.1 and its nitro tank is full
+   (or it has no nitro). A fit car, or one whose repair the money is above,
+   stops the check. When no car passes, one of four notices (1960 +
+   `rand() & 3`) and every car is repaired for free.
+
+BACK asks "Save and exit career mode?" (1544; "Leave career mode?", 1607,
+when autosave is off: the port's is always on); YES saves the career and
+goes to the main menu.
+
+**Body damage** (the free repair, the repair cost): the mean, over the
+car's damaged cells, of their damage × 0.05, at most 1; a saved cell keeps
+its damage × 12.75 as a byte. **Open:** which cells count once a car is
+read from a save (the port counts the non-zero ones).
+
 ## The end of the career
 
 Each time the calendar opens: when every rival's respect is at least 1000

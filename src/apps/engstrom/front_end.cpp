@@ -47,6 +47,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       arcade_(device, settings.gameDir, strings_, settings.widescreen),
       custom_(device, settings.gameDir, strings_, settings.widescreen, *arcade_.progress(), arcade_.races()),
       extras_(strings_, [this] { return recordsPath_ ? recordsPath_() : std::string(); }),
+      career_(settings.gameDir, strings_),
       profileScreens_(strings_, settings.gameDir),
       optionsScreens_(options, strings_, [this] { optionsChanged(); }),
       saveOptions_(std::move(saveOptions)),
@@ -122,6 +123,9 @@ void FrontEnd::opened(const std::string& name) {
             }
         }
         if (kind == "tutorial") openTutorial(w);
+        // The hub: its header; a notice the day's rules bring (the bail-out,
+        // the free repair) over it.
+        if (kind == "careerhub" && career_.openHub(w) > 0) showMessage("career_notice");
         if (kind == "profiles") openProfiles(w);
         // EXTRAS' SAVE: "SAVING..." (english.txt 1611) while the profile is written.
         if (kind == "saving") {
@@ -216,6 +220,12 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
         if (line < 0 || size_t(line) >= strings_.size()) continue;
         if (!out.empty()) out += "\n";
         out += strings_[size_t(line)];
+    }
+    // `career_line`: the line the career's screens chose (its notices).
+    if (message.get("career_line") == "yes" && career_.noticeLine() > 0 &&
+        size_t(career_.noticeLine()) < strings_.size()) {
+        if (!out.empty()) out += "\n";
+        out += strings_[size_t(career_.noticeLine())];
     }
     // `cheat_line`: the line of the cheat just entered.
     if (message.get("cheat_line") == "yes" && extras_.cheatMessage() > 0 &&
@@ -324,6 +334,12 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
         stale_.insert("driver");
         navigator_.request(frontend::Navigator::Move::Reopen, "driver");
         return;
+    }
+    // NEW GAME confirmed: the career begins again.
+    if (name == "career_new_game" && answer == play::MsgBox::Answer::Yes) career_.newGame();
+    // Leaving the career: saved first (SAVING..., then the main menu).
+    if (name == "career_leave" && answer == play::MsgBox::Answer::Yes) {
+        savePending_ = careerSavePending_ = careerLeaving_ = true;
     }
     // AUTO-MOD CAR?: the car screen takes the answer.
     if (name == "custom_automod" && !navigator_.top().empty()) {
@@ -731,7 +747,19 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         // choice: the game's own save job is not decoded), then away.
         if (savePending_ && s.time >= e->number("hold", 0.0f)) {
             savePending_ = false;
-            const bool saved = saveArcadeProgress();
+            bool saved = saveArcadeProgress();
+            if (careerSavePending_) {
+                careerSavePending_ = false;
+                saved = career_.save() && saved;
+            }
+            const bool leave = saved && careerLeaving_;
+            careerLeaving_ = false;
+            if (leave) {
+                // Saved on the way out of the career: the main menu (in place
+                // of the SAVING... window and the hub under it).
+                if (auto route = flow_.route("cmsmainmenu", "left")) follow(*route);
+                return;
+            }
             navigator_.request(frontend::Navigator::Move::Close, {});
             if (!saved) showMessage("save_failed");
         }
@@ -819,16 +847,24 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             return;
         }
         if (auto route = flow_.route(name, r == play::OptionsScreens::Result::Done ? "done" : "back")) follow(*route);
-    } else if (kind == "menu" || kind == "optionsmenu") {
+    } else if (kind == "menu" || kind == "optionsmenu" || kind == "careerhub") {
         if (code != frontend::UiCode::Select && code != frontend::UiCode::Back) return;
         std::string action = "back";
         if (code == frontend::UiCode::Select) {
             const frontend::Menu* menu = window(name).menus().find(e->get("menu", "MENU"));
             const frontend::MenuItem* item = menu ? menu->selectedItem() : nullptr;
-            if (!item) return;
+            if (!item || !item->enabled) return;
             action = item->action;
         }
         sounds_.play("CLICK");
+        // CAREER: the profile's career read; CONTINUE / NEW GAME for one past
+        // its intro, else a new career begins (docs/formats/career.md).
+        if (core::toLower(action) == "cmshub") {
+            const CareerScreens::Entry entry = career_.enter();
+            action = entry == CareerScreens::Entry::Continue  ? "career_continue"
+                     : entry == CareerScreens::Entry::Started ? "career_new"
+                                                              : "career_failed";
+        }
         if (auto route = flow_.route(name, action)) {
             // The tutorial videos go back to the window they were opened from.
             if (route->target == "vid_tutorial") tutorialReturn_ = name;

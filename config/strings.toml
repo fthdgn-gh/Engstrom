@@ -8,6 +8,7 @@
 
 [english]
 "not_yet"             = "Not in Engstrom yet"
+"career_failed"       = "The career's files cannot be read"
 "display.menu"        = "DISPLAY"
 "display.title"       = "DISPLAY OPTIONS"
 "display.resolution"  = "RESOLUTION"
@@ -30,6 +31,7 @@
 
 [french]
 "not_yet"             = "Pas encore dans Engstrom"
+"career_failed"       = "Les fichiers de la carrière sont illisibles"
 "display.menu"        = "AFFICHAGE"
 "display.title"       = "OPTIONS D'AFFICHAGE"
 "display.resolution"  = "RÉSOLUTION"
@@ -52,6 +54,7 @@
 
 [german]
 "not_yet"             = "Noch nicht in Engstrom"
+"career_failed"       = "Die Dateien der Karriere sind nicht lesbar"
 "display.menu"        = "ANZEIGE"
 "display.title"       = "ANZEIGEOPTIONEN"
 "display.resolution"  = "AUFLÖSUNG"
@@ -74,6 +77,7 @@
 
 [italian]
 "not_yet"             = "Non ancora in Engstrom"
+"career_failed"       = "Impossibile leggere i file della carriera"
 "display.menu"        = "SCHERMO"
 "display.title"       = "OPZIONI SCHERMO"
 "display.resolution"  = "RISOLUZIONE"
@@ -96,6 +100,7 @@
 
 [spanish]
 "not_yet"             = "Aún no está en Engstrom"
+"career_failed"       = "No se pueden leer los archivos de la carrera"
 "display.menu"        = "PANTALLA"
 "display.title"       = "OPCIONES DE PANTALLA"
 "display.resolution"  = "RESOLUCIÓN"
@@ -118,6 +123,7 @@
 
 [czech]
 "not_yet"             = "V Engstromu zatím není"
+"career_failed"       = "Soubory kariéry nelze přečíst"
 "display.menu"        = "ZOBRAZENÍ"
 "display.title"       = "MOŽNOSTI ZOBRAZENÍ"
 "display.resolution"  = "ROZLIŠENÍ"
@@ -140,6 +146,7 @@
 
 [polish]
 "not_yet"             = "Jeszcze nie w Engstromie"
+"career_failed"       = "Nie można odczytać plików kariery"
 "display.menu"        = "EKRAN"
 "display.title"       = "OPCJE EKRANU"
 "display.resolution"  = "ROZDZIELCZOŚĆ"
@@ -162,6 +169,7 @@
 
 [russian]
 "not_yet"             = "Пока нет в Engstrom"
+"career_failed"       = "Не удаётся прочитать файлы карьеры"
 "display.menu"        = "ЭКРАН"
 "display.title"       = "НАСТРОЙКИ ЭКРАНА"
 "display.resolution"  = "РАЗРЕШЕНИЕ"

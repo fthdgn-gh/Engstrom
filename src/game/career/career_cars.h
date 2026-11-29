@@ -15,8 +15,13 @@ namespace game::career {
 int carValue(const CarRecord& car, const CareerData& data);
 int cappedCarValue(const CarRecord& car, const CareerData& data);
 int sellValue(const CarRecord& car, const CareerData& data, float repairCost);
-// `bodyDamage`: the record's body damage 0..1 (docs/formats/damage.md).
+// `bodyDamage`: the record's body damage 0..1 (bodyDamage below).
 float repairCost(const CarRecord& car, const CareerData& data, float bodyDamage);
+// The record's body damage 0..1: the mean of its damaged cells' damage x
+// 0.05 (docs/formats/career.md, "Car values").
+float bodyDamage(const CarRecord& car);
+// The full repair (the free repair's, the garage's): body, wear, nitro tank.
+void repairCar(CarRecord& car);
 
 // A stock record of car table entry `car`: the record's defaults.
 CarRecord newCarRecord(const CareerData& data, int car);
