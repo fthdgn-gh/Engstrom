@@ -21,6 +21,7 @@ bool MoviePlayer::play(const std::string& name, bool looped) {
         looped_ = looped;
         return true;
     }
+    if (!decoder_ && core::toLower(name) == failed_) return false;
     stop();
     core::GameFiles files(installDir_);
     for (const char* ext : {".webm", ".ogv", ".mkv", ".mp4", ".m4v", ".mov", ".bik"}) {
@@ -31,8 +32,10 @@ bool MoviePlayer::play(const std::string& name, bool looped) {
     }
     if (!decoder_) {
         if (video::available()) core::logWarning("movie " + name + ": cannot play");
+        failed_ = core::toLower(name);
         return false;
     }
+    failed_.clear();
     core::logInfo("movie " + name + ": " + std::to_string(decoder_->width()) + "x" +
                   std::to_string(decoder_->height()) + ", " + std::to_string(decoder_->seconds()) + " s");
     name_ = name;

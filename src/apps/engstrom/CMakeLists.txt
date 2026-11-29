@@ -2,6 +2,7 @@
 add_executable(engstrom
     main.cpp
     front_end.cpp
+    menu_stats.cpp
     arcade_screens.cpp
     custom_screens.cpp
     extras_screens.cpp

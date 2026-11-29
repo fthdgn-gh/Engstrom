@@ -16,6 +16,7 @@
 #include "core/png.h"
 #include "core/text.h"
 #include "front_end.h"
+#include "menu_stats.h"
 #include "frontend/flow.h"
 #include "gfx/device.h"
 #include "input/actions.h"
@@ -382,8 +383,10 @@ int run(int argc, char** argv) {
             shoot(t, true);
         }
     };
+    engstrom::MenuStats menuStats;
     while (!frontEnd.quit()) {
         if (scriptQuit) break;  // (a frame after: a shot just asked for is taken)
+        menuStats.begin();  // (a race's frames are timed by the race: play::FrameStats)
 #if ENGSTROM_DEV_TOOLS
         const engstrom::KeyScript::Due due =
             keyScript.update(std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(), *window);
@@ -452,6 +455,7 @@ int run(int argc, char** argv) {
                     results.push_back({o.finished, o.place, o.sprintStanding, o.showOffScore, o.challengeFailed});
                 }
                 race.reset();
+                menuStats.reset();
                 music.stop();  // leaving the race stops the soundtrack (the menu loop comes back)
                 frontEnd.raceEnded(results);
                 continue;
@@ -479,8 +483,11 @@ int run(int argc, char** argv) {
         latched.back = latched.back || keys.back;
         for (size_t i = 0; i < keys.extra.size(); ++i) latched.extra[i] = latched.extra[i] || keys.extra[i];
         latchedPress = latchedPress || pressed;
+        menuStats.lap(engstrom::MenuStats::Part::Input);
         pending += seconds;
+        int steps = 0;
         while (pending >= kStep) {
+            ++steps;
             const frontend::UiKeys stepKeys = latched;
             frontEnd.step(uiInput.step(stepKeys, kStep), keys, latchedPress, down, kStep);
             // Taps are used up; held directions carry on into the next step.
@@ -489,6 +496,7 @@ int run(int argc, char** argv) {
             latchedPress = false;
             pending -= kStep;
         }
+        menuStats.lap(engstrom::MenuStats::Part::Steps);
 
         gfx::FrameParams frame;
         frame.clearColour[0] = frame.clearColour[1] = frame.clearColour[2] = 0.0f;  // behind the windows: black
@@ -497,6 +505,8 @@ int run(int argc, char** argv) {
             frontEnd.draw(*device, float(args.width), float(args.height), t, seconds);
             device->setBrightness(options.brightness);  // live, as the GRAPHICS page moves it
             device->endFrame();
+            menuStats.lap(engstrom::MenuStats::Part::Draw);
+            menuStats.frame(steps, device->takeCost());
             shoot(t);
             screenshot(input.keyScreenshot);
             takeScriptShot(t);

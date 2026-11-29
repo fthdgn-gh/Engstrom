@@ -48,6 +48,10 @@ private:
     gfx::Device& device_;
     std::string installDir_;
     std::string name_;
+    // The last movie that could not be opened: not looked for again until
+    // another is asked for (windows ask every frame; the search is slow on
+    // a console's memory card).
+    std::string failed_;
     std::unique_ptr<video::Decoder> decoder_;
     video::Frame frame_;
     gfx::TextureId texture_ = 0;
