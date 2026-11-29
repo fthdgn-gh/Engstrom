@@ -344,6 +344,89 @@ The entry check gives a reason; in order:
 Reason 6 = can race (green on the calendar); 0, 1, 4, 7 = can bet but not
 race (yellow); 2, 3, 5 = cannot enter (dark red).
 
+## At the event
+
+Going to an event from the calendar walks the clock to its date. The cars
+of the garage that may race there are listed, most powerful first: those
+fitting its criteria, prototype rule and class, or every car when the
+player can only watch (entry reasons 0, 1, 7).
+
+**The meeting** (`cmsAtMeeting`) offers ENTER (ENTER CHALLENGE / SHOWOFF /
+SPRINT / RACE by the type, game text 1922..1925) when the player can race
+there (as many listed cars and crew members, the player's crew included, as
+drivers per crew; the host's RACE right unless a Show Off or crew
+challenge; the entry check's reason 4 or 6) and the money covers the fee (or
+the player hosts it); and WATCH (1927 / 1928) for a race or sprint that is
+not a host challenge or pink slip.
+
+- **ENTER**: with a fee, "Enter race event? Fee:" (1802) first. The fee is
+  paid, the player's crew attends; if the host has pink slips to offer, one
+  *r* > 0.75 takes one away. With no crew mates, in a challenge, a Show Off
+  or a pink slip the player drives alone and goes to the cars
+  (`CMSRaceSetup`); otherwise the drivers are chosen first
+  (`CMSCrewRaceSetup`, "SELECT DRIVERS: n").
+- **WATCH**: a spectator: no fee; the grid walk, bets on the crews.
+- **BACK** asks "Are you sure you want to leave the race event?" (1512)
+  with "The event will be closed and you will not be able to return."
+  (1997), or for a host challenge, pink slip or crew challenge "Leave event
+  and lose respect?" (614); leaving closes the event (and costs respect:
+  with the results).
+
+**The cars** (`CMSRaceSetup`): one per driver, from the list. A car with
+body damage, worn tyres or brakes, or a nitro tank not full must be
+repaired first: "Repair this car for" (462) its repair cost, paid at once.
+OK puts the player's crew in the race: in a challenge or Show Off it takes
+the place of the first rival crew; otherwise it is added while the cars stay
+within 6 (4 in a sprint), else it takes the first rival crew's place. One
+car in all starts the race at once; otherwise the grid walk.
+
+### The grid
+
+The grid holds the racing crews in crew order, each with as many drivers as
+the race takes (6 cars at most). The player's crew drives its chosen cars
+with its chosen drivers. A rival crew's first driver is its leader; each
+other driver is a member drawn with `rand() & 3` until one not yet on the
+grid. A rival's car comes from the rival car pool (during the intro: the
+pool's first RX-8 for every rival):
+
+- A target power: when the player drives, 50 below the power of the
+  player's most powerful car (and that car's drive); otherwise 50 above the
+  lowest power of the event's class (class 1: 700, 2: 600 … 6: 200, 7: 0,
+  any class: 0).
+- Three passes, each up to 1000 tries of a random pool car (`rand() % cars`
+  for the first 700 tries, then each car in turn); in the last pass the
+  target falls by 0.1 a try after the 200th. A car is refused when, in the
+  first pass, the crew's CarPref country or make is set and differs; it
+  misses a criterion; the event is prototype and it is not (more than 3
+  prototype parts), or (outside the last pass) it is a prototype and the
+  event is not; its class does not fit; it is below the target power; or
+  in a sprint it is the 1969 CHARGER R/T or (the player driving) not of the
+  player's drive. No car found: the pool's first.
+
+The grid is then ordered by the car's value + 1000 × the crew's number,
+highest first (equal keys keep their order). **Open:** that the race puts
+grid entry *i* on grid point *i*.
+
+### Odds
+
+Only for a spectator, on each crew's leader: by the laps a base (1 lap 6,
+up to 3: 10, 5: 12, 7: 15, 10: 20, 25: 30; more: none), less the slot's
+handicap (10, 9, 4, 3, 0.1, 0.05 for slots 0..5), taken up to the first odds
+of the game's table (8/13, 8/11, 4/5, 1/1, 6/5, 13/10, 6/4, 8/5, 13/8, 7/4,
+15/8, 2/1, 9/4, 5/2, 11/4, 3/1, 7/2, 4/1, 9/2, 5/1, 11/2, 6/1, 13/2, 7/1,
+8/1, 9/1, 10/1, 12/1, 14/1, 15/1, 25/1, 33/1, 100/1) at least as long. While
+the book (Σ den/(num + den)) is under 1.05, the leaders in turn (from slot
+1) get the next shorter odds. A winning stake pays stake × (num/den + 1).
+
+### The race's settings
+
+The route and laps of the event's race; the time of day and weather of the
+event (1..4 morning, afternoon, evening, night; 1 dry, 2 wet), except that
+with more than 4 cars a time of 0 or 4 is drawn again (`rand() % 5`) until
+it is neither; with more than 2 cars night and wet become dry; with more
+than 4 cars wet becomes dry. A crew challenge runs as the arcade's
+challenge of its type with its target.
+
 ## The rival car pool
 
 Five passes over the 52 cars of the game's car table: stock (with the
