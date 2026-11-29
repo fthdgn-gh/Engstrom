@@ -105,6 +105,18 @@ public:
     // the notice to show, 0 for none.
     int hubOpened();
 
+    // --- The dealer and the workshop ("The car dealer")
+    // The dealership or the workshop opened: the first time ends the intro
+    // (the lent cars go back).
+    void openGarage();
+    enum class Deal { Done, NoMoney, GarageFull };
+    // Stock car `stock` bought: into the garage, the stock one fewer.
+    Deal buyCar(int stock);
+    // Garage car `index` sold for its sell value.
+    void sellCar(int index);
+    // Garage car `index` repaired for its repair cost.
+    Deal repairCar(int index);
+
     // --- Crew mates
     // Mate `mate` joins the player's crew (false when it is full).
     bool addMate(int mate, const std::string& playerName = {});

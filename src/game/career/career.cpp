@@ -773,6 +773,59 @@ bool Career::tryAddEvent(Date date, bool fromCalendar) {
     return false;
 }
 
+// ---------------------------------------------------------------- the garage
+
+void Career::openGarage() {
+    if (!state_.player.introPending) return;
+    state_.introDone = 1;
+    state_.player.introPending = 0;
+    state_.garage.clear();
+    garageChanged();
+    sampleHistory();
+}
+
+Career::Deal Career::buyCar(int stock) {
+    // docs/formats/career.md, "The car dealer": at its price; the garage
+    // holds 55. Open: the damage a Poor car arrives with (not given here).
+    Dealer& d = state_.dealer;
+    if (stock < 0 || stock >= int(d.stock.size())) return Deal::NoMoney;
+    const StockCar s = d.stock[size_t(stock)];
+    if (state_.player.money < s.price) return Deal::NoMoney;
+    if (state_.garage.size() >= size_t(kGarageSize)) return Deal::GarageFull;
+    CarRecord r = newCarRecord(*data_, s.car);
+    r.base = r.metallic = r.pearl = s.base;
+    computePower(r, *data_);
+    r.invested += float(s.price);
+    state_.player.carSpending += s.price;
+    addMoney(-s.price);
+    state_.garage.push_back(r);
+    d.stock.erase(d.stock.begin() + stock);
+    for (size_t i = 0; i < d.stock.size(); ++i) d.stock[i].slot = int32_t(i);
+    garageChanged();
+    return Deal::Done;
+}
+
+void Career::sellCar(int index) {
+    if (index < 0 || index >= int(state_.garage.size())) return;
+    const CarRecord& car = state_.garage[size_t(index)];
+    addMoney(sellValue(car, *data_, repairCost(car, *data_, bodyDamage(car))));
+    state_.garage.erase(state_.garage.begin() + index);
+    garageChanged();
+}
+
+Career::Deal Career::repairCar(int index) {
+    if (index < 0 || index >= int(state_.garage.size())) return Deal::NoMoney;
+    CarRecord& car = state_.garage[size_t(index)];
+    const float cost = repairCost(car, *data_, bodyDamage(car));
+    if (cost > float(state_.player.money)) return Deal::NoMoney;
+    car.invested += cost;
+    state_.player.carSpending = int(float(state_.player.carSpending) + cost);
+    addMoney(-int(cost));
+    game::career::repairCar(car);
+    garageChanged();
+    return Deal::Done;
+}
+
 // ---------------------------------------------------------------- the hub
 
 int Career::hubOpened() {
@@ -792,7 +845,7 @@ int Career::hubOpened() {
         if (float(p.money) > repairCost(car, *data_, bodyDamage(car))) return 0;
     }
     const int line = 1960 + (random_.next() & 3);
-    for (CarRecord& car : state_.garage) repairCar(car);
+    for (CarRecord& car : state_.garage) game::career::repairCar(car);
     return line;
 }
 

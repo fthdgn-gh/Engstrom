@@ -119,17 +119,7 @@ float Meeting::repairCostOf(int garageIndex) const {
 }
 
 bool Meeting::repair(int garageIndex) {
-    CareerState& s = career_.state();
-    const float cost = repairCostOf(garageIndex);
-    if (cost > float(s.player.money)) return false;
-    const int paid = int(cost + 0.5f);
-    s.player.money = std::max(0, s.player.money - paid);
-    CarRecord& car = s.garage[size_t(garageIndex)];
-    car.invested += float(paid);
-    s.player.carSpending += paid;
-    repairCar(car);
-    career_.garageChanged();
-    return true;
+    return career_.repairCar(garageIndex) == Career::Deal::Done;
 }
 
 bool Meeting::chooseCars(const std::vector<int>& garageIndices) {
