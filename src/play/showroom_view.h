@@ -1,0 +1,56 @@
+#pragma once
+
+// The car dealer's purchase view (`carbuy`'s FRAME_CAR3D;
+// docs/formats/career.md, "The car dealer"): the car in a showroom (new), a
+// second showroom (used) or the scrapyard (Poor), with the room mirrored
+// under it, its shadow, and a camera orbiting it. Lit by the scene's
+// atmosphere (ui atmospheres).
+
+#include "assets/car/car_look.h"
+#include "core/game_files.h"
+#include "core/math.h"
+#include "gfx/device.h"
+#include "scene/car/car_model.h"
+#include "scene/prop_model.h"
+#include "scene/ui/ui_screen.h"
+
+#include <memory>
+#include <string>
+
+namespace play {
+
+class ShowroomView {
+public:
+    enum class Kind { New, Used, Poor };
+    ShowroomView(gfx::Device& device, const std::string& installDir, bool widescreen, Kind kind, const std::string& car,
+                 const assets::CarLook& look);
+    ~ShowroomView();
+    ShowroomView(const ShowroomView&) = delete;
+    ShowroomView& operator=(const ShowroomView&) = delete;
+
+    // Time passes (each frame drawn): the turning, the orbit and the
+    // camera's glide, on the game's 1/60 s steps.
+    void step(float seconds);
+    // The view's draw (scene::UiScreen::setView).
+    void draw(gfx::Device& device, const scene::UiScreen::ViewRect& rect) const;
+
+private:
+    void tick();
+    core::Vec3 orbitEye() const;
+
+    gfx::Device& device_;
+    bool widescreen_;
+    Kind kind_;
+    core::GameFiles files_;
+    std::unique_ptr<scene::PropModel> room_, mirror_, plinth_, shadow_;
+    std::unique_ptr<scene::CarModel> car_;
+    gfx::Atmosphere light_;
+    core::Vec3 plinthAt_;  // the plinth's own origin (it turns about it)
+    float spin_ = 0;       // the car's (and the plinth's) turn, rad
+    float yaw_ = 0, pitch_ = 0, yawSpeed_ = 0;
+    core::Vec3 eye_;  // the view's camera, gliding to the orbit's
+    float lookYaw_ = 0, lookPitch_ = 0;
+    float pending_ = 0;  // time not yet stepped
+};
+
+} // namespace play

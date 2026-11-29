@@ -9,6 +9,7 @@
 #include "assets/frontend/languages.h"
 #include "career_after_race.h"
 #include "career_bet_scene.h"
+#include "career_dealer.h"
 #include "career_event_screens.h"
 #include "career_gridwalk.h"
 #include "career_screens.h"
@@ -204,6 +205,7 @@ private:
     CareerGridWalk gridWalk_;
     CareerBetScene betScene_;
     CareerAfterRace careerAfter_;
+    CareerDealer dealer_;
     int repairBill_ = 0;  // the intro's, for its box
     // After the results (and the leader's scene): the summary, the respect
     // update, else the career saved and the hub.

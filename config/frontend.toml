@@ -221,7 +221,7 @@ on.Respect    = "message not_yet"
 on.Stats      = "message not_yet"
 on.Crew       = "message not_yet"
 on.Phone      = "message not_yet"
-on.Dealership = "message not_yet"
+on.Dealership = "goto cmscardealership"
 on.back       = "message career_leave"
 on.left       = "goto menu"
 
@@ -383,6 +383,7 @@ kind = "CareerRespectMsg"
 # The leader after a side bet or pink slip race ("Side bets").
 [window.characterpostrace]
 kind        = "CareerBetAfter"
+on.dealer   = "goto cmscardealership"
 on.continue = "goto cmsmainmenu"
 on.summary  = "goto cmsmeetingsummary"
 on.respect  = "goto cmsrespectchanges"
@@ -623,3 +624,33 @@ jet_lines = [91]
 choices = "ok"
 lines   = [1516]
 after   = "1."
+
+# The car dealer (docs/formats/career.md, "The car dealer"): the stock, then
+# the purchase in its showroom.
+[window.cmscardealership]
+kind    = "CareerDealer"
+on.back = "goto cmsmainmenu"
+on.buy  = "goto carbuy"
+
+[window.carbuy]
+kind     = "CareerCarBuy"
+on.back  = "goto cmscardealership"
+on.leave = "goto cmsmainmenu"
+
+# "Buy this car for" (460), the price, "ARE YOU SURE?" (86).
+[message.career_buy_ask]
+choices     = "yesno"
+lines       = [460]
+career_text = "buy"
+
+[message.career_buy_nocash]
+choices = "ok"
+lines   = [1884]
+
+[message.career_buy_full]
+choices = "ok"
+lines   = [1613]
+
+[message.career_buy_done]
+choices = "ok"
+lines   = [458]

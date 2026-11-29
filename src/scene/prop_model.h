@@ -7,7 +7,7 @@
 // game draws them in a lit 3D view (docs/formats/materials.md): the opaque
 // programs (Standard, Specular, SpecMap, Building) lit and opaque; Standard
 // Alpha Test; Standard Alpha Blend lit and blended, without depth writes;
-// Unlit ABlend; the sprites, two-sided and alpha tested. The programs'
+// Unlit Opaque unlit; Unlit ABlend; the sprites, two-sided and alpha tested. The programs'
 // specular terms are not drawn. Anything else is drawn as Standard Opaque,
 // with a warning.
 

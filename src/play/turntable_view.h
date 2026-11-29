@@ -55,6 +55,8 @@ public:
     // How much of the view shows, 0..1: the window's FADEBOX covers it by
     // 1 - this.
     float visibility() const { return visibility_; }
+    // A car asked for is still to come in.
+    bool loading() const { return wanted_.has_value(); }
 
     // The view's draw (scene::UiScreen::setView).
     void draw(gfx::Device& device, const scene::UiScreen::ViewRect& rect) const;

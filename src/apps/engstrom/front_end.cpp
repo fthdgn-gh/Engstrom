@@ -54,6 +54,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       gridWalk_(device, settings.gameDir, strings_, settings.widescreen),
       betScene_(device, settings.gameDir, strings_, settings.widescreen),
       careerAfter_(strings_),
+      dealer_(device, settings.gameDir, strings_, settings.widescreen),
       profileScreens_(strings_, settings.gameDir),
       optionsScreens_(options, strings_, [this] { optionsChanged(); }),
       saveOptions_(std::move(saveOptions)),
@@ -146,6 +147,8 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "careergridwalk" && career_.career() && events_.meeting())
             gridWalk_.open(w, *career_.career(), *events_.meeting());
         if (kind == "careersummary" && career_.career()) careerAfter_.openSummary(w, *career_.career());
+        if (kind == "careerdealer" && career_.career()) dealer_.openList(w, *career_.career());
+        if (kind == "careercarbuy") dealer_.openBuy(w);
         if (kind == "careerrespect" && career_.career()) {
             careerAfter_.openRespect(w, *career_.career());
             audio_.setMusicShare(0.25f);
@@ -271,6 +274,10 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
         }
         if (what == "bet_note") out += betScene_.note();
         if (what == "intro_bill") out += careerMoney(repairBill_);
+        if (what == "buy") {
+            out += " " + dealer_.price();
+            if (strings_.size() > 86) out += "\n" + strings_[86];
+        }
         if (what == "grid_leave") {
             const int l = gridWalk_.leaveLine();
             if (l > 0 && size_t(l) < strings_.size()) out += strings_[size_t(l)];
@@ -417,6 +424,12 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
             if (auto route = flow_.route("cmsbet", "back")) follow(*route);
             gridWalk_.slipClosed(window("cmsgridwalk"));
         }
+        return;
+    }
+    // The purchase's "Buy this car for": bought, "Car purchased".
+    if (name == "career_buy_ask") {
+        if (answer == play::MsgBox::Answer::Yes && !navigator_.top().empty() && dealer_.buy(window(navigator_.top())))
+            showMessage("career_buy_done");
         return;
     }
     // The leader's scene: its questions answered; its notes closed.
@@ -1133,16 +1146,53 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         // The intro's end: the dealership (the port: not built yet; the
         // intro ends there, the lent car goes back).
         if (career_.career() && career_.career()->state().player.introPending) {
-            career_.career()->openGarage();
             audio_.setMusicShare(1.0f);
             audio_.setMovieVolume(options_.sfx);
-            if (auto route = flow_.route(name, "continue")) follow(*route);
-            if (!career_.save()) showMessage("save_failed");
+            if (auto route = flow_.route(name, "dealer")) follow(*route);
             return;
         }
         audio_.setMusicShare(1.0f);
         audio_.setMovieVolume(options_.sfx);
         careerNext(name);
+    } else if (kind == "careerdealer") {
+        switch (dealer_.stepList(window(name), code, sounds_)) {
+            case CareerDealer::Choice::Back:
+                // To the hub, saved when the money changed.
+                if (auto route = flow_.route(name, "back")) follow(*route);
+                if (career_.career() && career_.career()->state().player.money != dealer_.moneyAtOpen() &&
+                    !career_.save())
+                    showMessage("save_failed");
+                break;
+            case CareerDealer::Choice::Buy:
+                if (auto route = flow_.route(name, "buy")) follow(*route);
+                break;
+            case CareerDealer::Choice::None:
+                break;
+        }
+    } else if (kind == "careercarbuy") {
+        switch (dealer_.stepBuy(window(name), code, sounds_)) {
+            case CareerDealer::BuyChoice::Back:
+                dealer_.closeBuy();
+                if (auto route = flow_.route(name, "back")) follow(*route);
+                break;
+            case CareerDealer::BuyChoice::AskBuy:
+                showMessage("career_buy_ask");
+                break;
+            case CareerDealer::BuyChoice::NoCash:
+                showMessage("career_buy_nocash");
+                break;
+            case CareerDealer::BuyChoice::GarageFull:
+                showMessage("career_buy_full");
+                break;
+            case CareerDealer::BuyChoice::Leave:
+                // Bought: to the hub, saved.
+                dealer_.closeBuy();
+                if (auto route = flow_.route(name, "leave")) follow(*route);
+                if (!career_.save()) showMessage("save_failed");
+                break;
+            case CareerDealer::BuyChoice::None:
+                break;
+        }
     } else if (kind == "careersummary") {
         if (careerAfter_.stepSummary(window(name), code, sounds_)) careerNext(name);
     } else if (kind == "careerrespect") {
@@ -1261,6 +1311,8 @@ void FrontEnd::draw(gfx::Device& device, float width, float height, float second
     if (topKind == "arcaderaces") arcade_.stepRaceViews(window(top), frameSeconds);
     if (topKind == "careercalendar" && career_.calendar()) career_.calendar()->animate(window(top), frameSeconds);
     if (topKind == "careercars") events_.stepViews(window(top), frameSeconds);
+    if (topKind == "careerdealer") dealer_.animateList(window(top), frameSeconds);
+    if (topKind == "careercarbuy") dealer_.animateBuy(frameSeconds);
     if (topKind == "careermeeting") events_.stepMap(frameSeconds);
     if (topKind == "careergridwalk") gridWalk_.animate(window(top), frameSeconds);
     if (topKind == "careerbet" || topKind == "careerbetafter") betScene_.animate(window(top), frameSeconds);

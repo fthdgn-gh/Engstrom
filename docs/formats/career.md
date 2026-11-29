@@ -817,6 +817,35 @@ highest first (equal power keeps its order).
 
 Dealer cars are always stock.
 
+**The dealership** (`CMSCarDealership`, "MR. JEFFS MOTORS"; the DEALERSHIP
+of the hub, and after the intro race): the stock as a list, one row per
+car, "<car name>" with " (D)" for a Poor car; the cursor comes back to the
+row last used. The highlighted car turns on the race list's turntable
+(start yaw 2.64, 1 rad/s, zoom 0.7, the disc and the car's reflection, the
+make's logo), in its stock paint and undamaged; a new row is loaded on its
+second frame, the view fading out (2 a second) and in again. Six values,
+hidden while a car loads: STATE ("New" / "Used", 445 + used), CONDITION
+(447..449 "Excellent", "Good", "Poor"), BHP (no unit), DRIVE (1830 + drive),
+CLASS ("1".."8"), VALUE (the price). OK (hidden with no stock) buys:
+**the purchase** (`carbuy`); BACK goes to the hub (saved when the money
+changed).
+
+**The purchase** (`carbuy`, "PURCHASE", PRICE and the cash over a
+full-screen 3D view): a new car in the showroom (`showroom2`, light
+`showroom`) on its plinth, the car, its shadow (`gen_shadow`) and its
+reflection turning 0.35 rad/s with the plinth, seen from 425 cm off (0, 50,
+0) at pitch −0.2; a used car in the second showroom (`showroom3`, light
+`dealer`), a Poor one in the scrapyard (`scrapyard`, with its dents), both
+still, seen side on (yaw −1.57, pitch −0.12) with the camera orbiting −0.1
+rad/s. Under the car the room is mirrored (its floor, plinth and trees
+left out of the mirror). The view glides from (0, 70, 0) to the camera, 0.1
+of the way a frame. SELECT: "Buy this car for" (460) + the price + "ARE YOU
+SURE?" (86), or "INSUFFICIENT CASH" (1884), or with 55 cars "Cannot
+purchase car. You have reached the maximum number of cars allowed."
+(1613); YES buys ("Car purchased", 458), and SELECT again leaves to the hub
+(saved). BACK goes back to the dealership. **Open:** which way the camera
+turns; the scrapyard's sun.
+
 ## Unlocks
 
 Per car of the car table, the player holds: each performance category's

@@ -80,6 +80,8 @@ void PropModel::addNode(const assets::BohNode& node, const core::Mat4& parent) {
                         call.blend = gfx::BlendMode::AlphaTest;
                     } else if (program == "standard alpha blend") {
                         call.blend = gfx::BlendMode::AlphaBlend;
+                    } else if (program == "unlit opaque") {
+                        call.shading = gfx::Shading::Unlit;  // (the showrooms' roofs, lamps, sky)
                     } else if (program == "unlit ablend") {
                         call.blend = gfx::BlendMode::AlphaBlend;
                         call.shading = gfx::Shading::Unlit;

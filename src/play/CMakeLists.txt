@@ -33,6 +33,7 @@ add_library(engstrom_play STATIC
     streamed_sound.cpp
     track_effects.cpp
     track_session.cpp
+    showroom_view.cpp
     turntable_view.cpp
     ui_keys.cpp
 )
