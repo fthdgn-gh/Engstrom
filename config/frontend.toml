@@ -252,9 +252,14 @@ on.yes  = "goto cmsatmeeting"
 [window.cmsatmeeting]
 kind       = "CareerMeeting"
 menu       = "RACEMENU"
-on.drivers = "message not_yet"
+on.drivers = "goto cmscrewracesetup"
 on.cars    = "goto cmsracesetup"
 on.watch   = "message not_yet"
+
+# The drivers of a team race: as many as drive per crew, then the cars.
+[window.cmscrewracesetup]
+kind    = "CareerDrivers"
+on.cars = "goto cmsracesetup"
 
 # "Enter race event? Fee:" (1802) and the fee.
 [message.career_enter_fee]

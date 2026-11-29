@@ -139,6 +139,7 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "careercalendar") calendarOpened_ = true;
         if (kind == "careermeeting") events_.openMeeting(w);
         if (kind == "careercars") events_.openCars(w);
+        if (kind == "careerdrivers") events_.openDrivers(w);
         if (kind == "careerresults") events_.openResults(w);
         if (kind == "careergridwalk" && career_.career() && events_.meeting())
             gridWalk_.open(w, *career_.career(), *events_.meeting());
@@ -982,6 +983,18 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 }
                 break;
             case C::None:
+                break;
+        }
+    } else if (kind == "careerdrivers") {
+        switch (events_.stepDrivers(window(name), code, sounds_)) {
+            case CareerEventScreens::DriversChoice::Back:
+                sounds_.play("CLICK");
+                showMessage(events_.leaveCostsRespect() ? "career_leave_special" : "career_leave_event");
+                break;
+            case CareerEventScreens::DriversChoice::Done:
+                if (auto route = flow_.route(name, "cars")) follow(*route);
+                break;
+            case CareerEventScreens::DriversChoice::None:
                 break;
         }
     } else if (kind == "careergridwalk") {

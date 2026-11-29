@@ -4,6 +4,7 @@
 #include "career_flyer.h"
 #include "career_text.h"
 #include "core/log.h"
+#include "core/text.h"
 #include "game/career/career_cars.h"
 #include "game/hud/race_hud.h"
 
@@ -135,6 +136,104 @@ bool CareerEventScreens::leaveCostsRespect() const {
 
 void CareerEventScreens::leave() {
     if (meeting_) meeting_->leave();
+}
+
+// --- The drivers ---------------------------------------------------------------------
+
+void CareerEventScreens::openDrivers(play::FrontEndWindow& w) {
+    // docs/formats/career.md, "At the event": the player and the crew mates,
+    // a portrait and short name each; the team race's kind; how many to go.
+    if (!meeting_) return;
+    scene::UiScreen& s = w.screen();
+    const game::career::CareerState& st = career_->state();
+    drivers_.clear();
+    s.setText("CASH", careerMoney(st.player.money));
+    s.setText("DATE", careerDate(st.clock.today, strings_));
+    s.setText("BACK_TEXT", line(1724));
+    driverFocus_ = std::make_unique<frontend::ButtonFocus>(s.window());
+    for (int m = 1; m <= 4; ++m) {
+        const std::string n = std::to_string(m);
+        const bool on = m <= st.player.mateCount;
+        for (const std::string& id :
+             {"DRIVER" + n + "VALUE", "SELECTION" + n, "BORDER" + n, "CREWPIC" + n, "DRIVER" + n})
+            s.setVisible(id, false);
+        driverFocus_->setHidden("DRIVER" + n + "VALUE", !on);
+        if (!on) continue;
+        const int mate = st.player.mates[size_t(m - 1)];
+        s.setVisible("DRIVER" + n + "VALUE", true);
+        s.setText("DRIVER" + n + "VALUE", st.crews[0].shortNames[size_t(m - 1)].data());
+        s.setVisible("BORDER" + n, true);
+        char texture[32];
+        std::snprintf(texture, sizeof texture, "ui_crewmember_%02d", mate);
+        s.setTexture("CREWPIC" + n, texture);
+        s.setVisible("CREWPIC" + n, true);
+    }
+    s.setText("TYPE", line(491 + meeting_->driversPerCrew()));
+    driverFocus_->focus("DRIVER1VALUE");
+    showDrivers(w);
+}
+
+void CareerEventScreens::showDrivers(play::FrontEndWindow& w) {
+    scene::UiScreen& s = w.screen();
+    const int wanted = meeting_->driversPerCrew();
+    const bool complete = int(drivers_.size()) == wanted;
+    s.setText("CHOOSE", line(1790) + std::to_string(wanted - int(drivers_.size())));
+    s.setVisible("FINISHED", complete);
+    driverFocus_->setHidden("FINISHED", !complete);
+    for (int m = 1; m <= 4; ++m) {
+        const bool chosen = std::find(drivers_.begin(), drivers_.end(), m - 1) != drivers_.end();
+        s.setVisible("SELECTION" + std::to_string(m), chosen);
+    }
+    // The focus marker: the white frame round the focused portrait, the bar
+    // behind CONTINUE.
+    const std::string& f = driverFocus_->focused();
+    const char c = f.size() > 6 ? f[6] : '0';
+    for (const char* id : {"0", "1", "2", "3", "4"}) s.setVisible(id, false);
+    s.setVisible(c >= '1' && c <= '4' ? std::string(1, c) : std::string("0"), true);
+    for (const std::string& id : driverFocus_->buttons()) s.setHighlighted(id, driverFocus_->focused(id));
+}
+
+CareerEventScreens::DriversChoice CareerEventScreens::stepDrivers(play::FrontEndWindow& w, frontend::UiCode code,
+                                                                  frontend::UiSounds& sounds) {
+    using C = frontend::UiCode;
+    if (!meeting_ || !driverFocus_) return DriversChoice::None;
+    if (code == C::Back) return DriversChoice::Back;
+    if (driverFocus_->step(code)) {
+        sounds.play("SELECT");
+        showDrivers(w);
+        return DriversChoice::None;
+    }
+    if (code != C::Select) return DriversChoice::None;
+    const std::string f = core::toUpper(driverFocus_->focused());
+    const int wanted = meeting_->driversPerCrew();
+    if (f == "FINISHED") {
+        if (int(drivers_.size()) != wanted) {
+            sounds.play("NO");
+            return DriversChoice::None;
+        }
+        sounds.play("CLICK");
+        meeting_->setDrivers(drivers_);
+        return DriversChoice::Done;
+    }
+    if (f.size() < 7) return DriversChoice::None;
+    const int member = f[6] - '1';
+    const auto it = std::find(drivers_.begin(), drivers_.end(), member);
+    if (it != drivers_.end()) {
+        sounds.play("CLICK");
+        drivers_.erase(it);
+    } else if (int(drivers_.size()) >= wanted) {
+        sounds.play("NO");
+    } else {
+        sounds.play("CLICK");
+        drivers_.push_back(member);
+        // All chosen: CONTINUE appears and takes the focus.
+        if (int(drivers_.size()) == wanted) {
+            driverFocus_->setHidden("FINISHED", false);
+            driverFocus_->focus("FINISHED");
+        }
+    }
+    showDrivers(w);
+    return DriversChoice::None;
 }
 
 // --- The cars ------------------------------------------------------------------------

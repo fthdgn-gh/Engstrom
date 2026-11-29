@@ -4,6 +4,7 @@
 // the meeting (`cmsAtMeeting`), the drivers (`CMSCrewRaceSetup`) and the
 // cars (`CMSRaceSetup`); then the race the app runs from the event's grid.
 
+#include "frontend/button_focus.h"
 #include "frontend/ui_input.h"
 #include "frontend/ui_sounds.h"
 #include "game/career/career_meeting.h"
@@ -39,6 +40,12 @@ public:
     // BACK's question: the special one ("Leave event and lose respect?").
     bool leaveCostsRespect() const;
     void leave();
+
+    // --- The drivers (`CMSCrewRaceSetup`): the crew's members, as many as
+    // drive per crew; CONTINUE once all are chosen.
+    void openDrivers(play::FrontEndWindow& w);
+    enum class DriversChoice { None, Back, Done };
+    DriversChoice stepDrivers(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
 
     // --- The cars
     enum class Choice { None, Back, Repair, NoCash, Go, NoGo };
@@ -79,7 +86,10 @@ private:
     bool widescreen_;
     game::career::Career* career_ = nullptr;
     std::unique_ptr<game::career::Meeting> meeting_;
-    std::vector<int> chosen_;  // garage indices, in the order chosen
+    std::vector<int> chosen_;   // garage indices, in the order chosen
+    std::vector<int> drivers_;  // crew-mate slots chosen, in order
+    std::unique_ptr<frontend::ButtonFocus> driverFocus_;
+    void showDrivers(play::FrontEndWindow& w);
     int repairing_ = -1;
     std::unique_ptr<play::TurntableView> turntable_;
     std::unique_ptr<play::RoutePreview> map_;
