@@ -21,23 +21,23 @@ constexpr float kDefend = 15.0f;       // m behind: a car pressing a driver ahea
 constexpr float kDefendSpeed = 20.0f;  // m/s
 
 // Pace.
-constexpr float kNoPlayer = 0.1f;          // skill off with no player in the race (generic drivers)
-constexpr float kModeStart = 5.0f;         // s of racing before the driver mode counts
-constexpr float kAttackNamed = 0.2f;       // mode 2 ("high aggression"): skill added, named drivers ...
-constexpr float kAttackGeneric = 0.28f;    // ... and generic ones
-constexpr float kEaseSkill = 0.2f;         // mode 0 (easing off): skill taken off
-constexpr float kSampleRate = 0.05f;       // looks at the player a second, on average
-constexpr int kNoPlayerPlace = 4;          // the player's place when there is none
-constexpr float kHardSkill = 0.75f;        // HARD: the base skill x this ...
-constexpr float kHardSkillFloor = 0.25f;   // ... plus this
-constexpr float kCatchUp = 0.35f;          // skill added behind the player, in full 100 m back
-constexpr float kHardCatchUp = 0.5f;       // ... on HARD
-constexpr float kCatchUpRange = 100.0f;    // m
-constexpr float kEaseOff = 0.3f;           // skill taken off far ahead of the player
-constexpr float kHardEaseOff = 0.1f;       // ... on HARD
-constexpr float kEaseOffFrom = 10.0f;      // m ahead of the player where easing off starts ...
-constexpr float kEaseOffFull = 150.0f;     // ... and is full
-constexpr float kEaseOffThrottle = 0.2f;   // of it off the throttle too
+constexpr float kNoPlayer = 0.1f;         // skill off with no player in the race (generic drivers)
+constexpr float kModeStart = 5.0f;        // s of racing before the driver mode counts
+constexpr float kAttackNamed = 0.2f;      // mode 2 ("high aggression"): skill added, named drivers ...
+constexpr float kAttackGeneric = 0.28f;   // ... and generic ones
+constexpr float kEaseSkill = 0.2f;        // mode 0 (easing off): skill taken off
+constexpr float kSampleRate = 0.05f;      // looks at the player a second, on average
+constexpr int kNoPlayerPlace = 4;         // the player's place when there is none
+constexpr float kHardSkill = 0.75f;       // HARD: the base skill x this ...
+constexpr float kHardSkillFloor = 0.25f;  // ... plus this
+constexpr float kCatchUp = 0.35f;         // skill added behind the player, in full 100 m back
+constexpr float kHardCatchUp = 0.5f;      // ... on HARD
+constexpr float kCatchUpRange = 100.0f;   // m
+constexpr float kEaseOff = 0.3f;          // skill taken off far ahead of the player
+constexpr float kHardEaseOff = 0.1f;      // ... on HARD
+constexpr float kEaseOffFrom = 10.0f;     // m ahead of the player where easing off starts ...
+constexpr float kEaseOffFull = 150.0f;    // ... and is full
+constexpr float kEaseOffThrottle = 0.2f;  // of it off the throttle too
 
 // Mistakes.
 constexpr float kCalm = 5.0f;           // s after a mistake before the next
@@ -212,7 +212,7 @@ void Pace::update(const Input& in, Dice& dice, float seconds, float& throttle) {
     }
 
     const float level = in.aiLevel * 0.01f;
-    skill_ += level;
+    skill_ += level + in.skillBonus;
     if (level < 0.0f) throttle *= 1.0f + level * in.aiLevelThrottle;
     skill_ = std::clamp(skill_, 0.0f, 1.0f);
     throttle = std::clamp(throttle, 0.0f, 1.0f);

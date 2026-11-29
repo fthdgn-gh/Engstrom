@@ -152,18 +152,25 @@ std::vector<CareerPhone::Contact> CareerPhone::contacts() const {
     return out;
 }
 
-void CareerPhone::addContact(int type, const std::string& name, int value) {
-    Phone& p = career_.state().phone;
-    for (const Contact& c : contacts()) {
-        if (core::toLower(c.name) == core::toLower(name)) return;
+bool addPhoneContact(CareerState& state, int type, const std::string& name, int value) {
+    Phone& p = state.phone;
+    for (int n = 0; n < p.contactCount && size_t(n + 1) * kContactSize <= p.contactsRaw.size(); ++n) {
+        const uint8_t* at = p.contactsRaw.data() + size_t(n) * kContactSize;
+        if (core::toLower(core::fixedText(reinterpret_cast<const char*>(at + 4), 0x40)) == core::toLower(name))
+            return false;
     }
-    if (size_t(p.contactCount + 1) * kContactSize > p.contactsRaw.size()) return;
+    if (size_t(p.contactCount + 1) * kContactSize > p.contactsRaw.size()) return false;
     uint8_t* at = p.contactsRaw.data() + size_t(p.contactCount) * kContactSize;
     std::memcpy(at, &type, 4);
     std::memset(at + 4, 0, 0x40);
     std::memcpy(at + 4, name.data(), std::min<size_t>(name.size(), 0x3f));
     std::memcpy(at + 0x44, &value, 4);
     ++p.contactCount;
+    return true;
+}
+
+void CareerPhone::addContact(int type, const std::string& name, int value) {
+    addPhoneContact(career_.state(), type, name, value);
 }
 
 void CareerPhone::dial(int n) {

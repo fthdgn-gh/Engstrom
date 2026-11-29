@@ -51,6 +51,8 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       extras_(strings_, [this] { return recordsPath_ ? recordsPath_() : std::string(); }),
       career_(settings.gameDir, strings_),
       events_(device, settings.gameDir, strings_, settings.widescreen),
+      gridWalk_(device, settings.gameDir, strings_, settings.widescreen),
+      betScene_(device, settings.gameDir, strings_, settings.widescreen),
       profileScreens_(strings_, settings.gameDir),
       optionsScreens_(options, strings_, [this] { optionsChanged(); }),
       saveOptions_(std::move(saveOptions)),
@@ -138,6 +140,14 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "careermeeting") events_.openMeeting(w);
         if (kind == "careercars") events_.openCars(w);
         if (kind == "careerresults") events_.openResults(w);
+        if (kind == "careergridwalk" && career_.career() && events_.meeting())
+            gridWalk_.open(w, *career_.career(), *events_.meeting());
+        if (kind == "careerbet" && career_.career() && events_.meeting()) {
+            // The leader speaks at the SPEECH volume; the music is silenced.
+            betScene_.open(w, *career_.career(), *events_.meeting());
+            audio_.setMusicShare(0.0f);
+            audio_.setMovieVolume(options_.speech);
+        }
         if (kind == "profiles") openProfiles(w);
         // EXTRAS' SAVE: "SAVING..." (english.txt 1611) while the profile is written.
         if (kind == "saving") {
@@ -238,6 +248,18 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
     if (const std::string what = message.get("career_text"); !what.empty()) {
         if (what == "fee") out += events_.feeText();
         if (what == "repair") out += " " + careerMoney(events_.repairCost());
+        if (what == "bet_ask") {
+            for (int l : betScene_.askLines()) {
+                if (l < 0 || size_t(l) >= strings_.size()) continue;
+                if (!out.empty()) out += "\n";
+                out += strings_[size_t(l)];
+            }
+        }
+        if (what == "bet_note") out += betScene_.note();
+        if (what == "grid_leave") {
+            const int l = gridWalk_.leaveLine();
+            if (l > 0 && size_t(l) < strings_.size()) out += strings_[size_t(l)];
+        }
         for (const std::string& n : message.list("then_lines")) {
             const int l = std::atoi(n.c_str());
             if (l >= 0 && size_t(l) < strings_.size()) out += "\n" + strings_[size_t(l)];
@@ -372,6 +394,17 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
     // Leaving the event: closed (and the respect it costs), the calendar.
     if ((name == "career_leave_event" || name == "career_leave_special") && answer == play::MsgBox::Answer::Yes) {
         events_.leave();
+    }
+    // The leader's scene: its questions answered; its notes closed.
+    if (name == "career_bet_ask") {
+        if (!navigator_.top().empty()) betScene_.answer(window(navigator_.top()), answer == play::MsgBox::Answer::Yes);
+        return;
+    }
+    // Leaving the grid: the race goes on without the player (Open: the
+    // game judges it; the port closes the event as leaving the meeting).
+    if (name == "career_grid_leave" && answer == play::MsgBox::Answer::Yes) {
+        events_.leave();
+        gridWalk_.close();
     }
     // A car repaired before it races.
     if (name == "career_repair" && answer == play::MsgBox::Answer::Yes && !navigator_.top().empty()) {
@@ -936,9 +969,71 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 break;
             case C::Go:
                 sounds_.play("CLICK");
-                events_.buildRace();
-                if (auto route = flow_.route(name, "go")) follow(*route);
+                events_.meeting()->buildGrid();
+                if (events_.meeting()->grid().size() <= 1) {
+                    startCareerRace(name);
+                } else if (auto route = flow_.route(name, "grid")) {
+                    follow(*route);
+                }
                 break;
+            case C::None:
+                break;
+        }
+    } else if (kind == "careergridwalk") {
+        using C = CareerGridWalk::Choice;
+        switch (gridWalk_.step(window(name), code, sounds_)) {
+            case C::Leave:
+                showMessage(gridWalk_.leaveLine() > 0     ? "career_grid_leave"
+                            : events_.leaveCostsRespect() ? "career_leave_special"
+                                                          : "career_leave_event");
+                break;
+            case C::Bet:
+            case C::Challenge:
+                if (auto route = flow_.route(name, "bet")) follow(*route);
+                break;
+            case C::Watch:
+                showMessage("not_yet");
+                break;
+            case C::Race:
+                gridWalk_.close();
+                startCareerRace(name);
+                break;
+            case C::None:
+                break;
+        }
+    } else if (kind == "careerbet") {
+        using C = CareerBetScene::Choice;
+        switch (betScene_.step(window(name), movies_, code, sounds_, seconds)) {
+            case C::Ask:
+                showMessage("career_bet_ask");
+                break;
+            case C::Popup:
+            case C::Contact:
+                showMessage("career_bet_note");
+                break;
+            case C::Save:
+                // The game's autosave: a pink slip's car is out of the
+                // garage while it is written.
+                if (!career_.save()) showMessage("save_failed");
+                betScene_.saved();
+                break;
+            case C::End: {
+                using E = game::career::BetTalk::End;
+                const E end = betScene_.end();
+                betScene_.close();
+                movies_.stop();
+                audio_.setMusicShare(1.0f);
+                audio_.setMovieVolume(options_.sfx);
+                if (end == E::Race) {
+                    gridWalk_.close();
+                    startCareerRace(name);
+                } else if (auto route = flow_.route(name, end == E::Grid          ? "grid"
+                                                          : end == E::EventClosed ? "closed"
+                                                                                  : "quit")) {
+                    follow(*route);
+                }
+                break;
+            }
             case C::None:
                 break;
         }
@@ -1015,6 +1110,12 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
     }
 }
 
+void FrontEnd::startCareerRace(const std::string& from) {
+    // The race from the grid; the loading screen runs it.
+    events_.buildRace();
+    if (auto route = flow_.route(from, "go")) follow(*route);
+}
+
 void FrontEnd::raceEnded(const std::vector<game::ArcadeProgress::Result>& results) {
     // The race is judged, then the loading screen opens again with its own
     // art and a new tip, as the game's way back to the front end
@@ -1042,6 +1143,8 @@ void FrontEnd::draw(gfx::Device& device, float width, float height, float second
     if (topKind == "arcaderaces") arcade_.stepRaceViews(window(top), frameSeconds);
     if (topKind == "careercalendar" && career_.calendar()) career_.calendar()->animate(window(top), frameSeconds);
     if (topKind == "careercars") events_.stepViews(window(top), frameSeconds);
+    if (topKind == "careergridwalk") gridWalk_.animate(window(top), frameSeconds);
+    if (topKind == "careerbet") betScene_.animate(window(top), frameSeconds);
     if (topKind == "customcar" || topKind == "customsetup") custom_.stepViews(window(top), frameSeconds);
     const bool boxOpen = messageBox_ != nullptr;
     static core::Section& windows = core::section("menu draw: windows");

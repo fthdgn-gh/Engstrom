@@ -56,7 +56,7 @@ struct RespectNote {
     int respectBefore = 0;
 };
 
-// The session's money and race counters (the game keeps them while it runs,
+// The meeting's money and race counters (cleared as each meeting opens;
 // not in the save).
 struct SessionStats {
     int spent = 0, earned = 0;

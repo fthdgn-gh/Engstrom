@@ -83,14 +83,15 @@ class Pace {
 public:
     struct Input {
         float baseSkill = 1;
-        bool named = false;   // a crew's driver, not a generic one
-        float raceTime = 0;   // s since the start
-        int place = 1;        // this car's place
-        int playerPlace = 0;  // 0 with no player in the race
-        float aiLevel = 0;    // the race's AILevel, hundredths of skill
+        bool named = false;             // a crew's driver, not a generic one
+        float raceTime = 0;             // s since the start
+        int place = 1;                  // this car's place
+        int playerPlace = 0;            // 0 with no player in the race
+        float aiLevel = 0;              // the race's AILevel, hundredths of skill
         float aiLevelThrottle = 0.25f;  // a negative level cuts the throttle by level x this
-        bool hard = false;    // the HARD difficulty
-        int mode = 2;         // DriverMode's
+        float skillBonus = 0;           // added with the level (a career side bet's rival)
+        bool hard = false;              // the HARD difficulty
+        int mode = 2;                   // DriverMode's
         const std::vector<CarNearby>* cars = nullptr;
     };
     // Sets this frame's skill (which the next frame's speed uses) and scales

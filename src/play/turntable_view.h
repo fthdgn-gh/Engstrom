@@ -10,6 +10,7 @@
 
 #include "assets/car/car_look.h"
 #include "core/game_files.h"
+#include "core/math.h"
 #include "gfx/device.h"
 #include "scene/car/car_model.h"
 #include "scene/prop_model.h"
@@ -25,8 +26,19 @@ namespace play {
 class TurntableView {
 public:
     void setWidescreen(bool on) { widescreen_ = on; }  // the lens, from the next frame
+    // How a screen shows its car. The defaults are the race list's; the
+    // game's angles turn the other way from core::Mat4::rotationY's, so
+    // they are given negated.
+    struct Style {
+        float startYaw = -2.64f;       // rad, as a car comes in
+        float spin = -0.4f;            // rad a second
+        core::Vec3 eye{0, 180, -760};  // cm, looking at (0, 20, 0)
+        float zoom = 0.6f;             // the lens (scene::viewLens)
+        bool disc = true;              // the white disc, the reflection and the neon under the car
+    };
     // `widescreen`: the game's option (the view's lens, scene::viewLens).
     TurntableView(gfx::Device& device, const std::string& installDir, bool widescreen);
+    TurntableView(gfx::Device& device, const std::string& installDir, bool widescreen, const Style& style);
     ~TurntableView();
     TurntableView(const TurntableView&) = delete;
     TurntableView& operator=(const TurntableView&) = delete;
@@ -52,6 +64,7 @@ private:
 
     gfx::Device& device_;
     bool widescreen_ = true;
+    Style style_;
     std::string installDir_;
     core::GameFiles files_;  // models.dat, mesh.dat, the textures
     std::unique_ptr<scene::CarModel> car_;

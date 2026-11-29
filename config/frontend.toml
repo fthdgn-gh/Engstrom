@@ -279,8 +279,39 @@ on.yes  = "goto cmscalendar"
 # The cars: one per driver; a damaged one is repaired first ("Repair this car
 # for" 462, the cost, "ARE YOU SURE?" 86 or "INSUFFICIENT CASH" 1884).
 [window.cmsracesetup]
-kind  = "CareerCars"
-on.go = "goto career_loader"
+kind    = "CareerCars"
+on.go   = "goto career_loader"
+on.grid = "goto cmsgridwalk"
+
+# The grid walk: the six cars, the side bets, START RACE
+# (docs/formats/career.md, "The grid walk").
+[window.cmsgridwalk]
+kind   = "CareerGridWalk"
+on.go  = "goto career_loader"
+on.bet = "goto character"
+
+# BACK on the grid: "QUIT RACE AND FINISH LAST?" (89) or "QUIT RACE AND LOSE
+# BET?" (90).
+[message.career_grid_leave]
+choices     = "yesno"
+career_text = "grid_leave"
+on.yes      = "goto cmscalendar"
+
+# The leader's scene ("Side bets").
+[window.character]
+kind      = "CareerBet"
+on.go     = "goto career_loader"
+on.grid   = "goto cmsgridwalk"
+on.closed = "goto cmscalendar"
+on.quit   = "goto menu"
+
+[message.career_bet_ask]
+choices     = "yesno"
+career_text = "bet_ask"
+
+[message.career_bet_note]
+choices     = "ok"
+career_text = "bet_note"
 
 [message.career_repair]
 choices     = "yesno"

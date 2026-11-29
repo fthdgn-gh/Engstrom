@@ -113,6 +113,16 @@ CareerRace careerRace(const Career& career, const Meeting& meeting, const Meetin
                 entry.aggression = members[size_t(g.member)].aggression;
             }
         }
+        // A side bet's rival crew drives harder (docs/formats/career.md,
+        // "Side bets"): by the stake against its own.
+        const SideBet& bet = meeting.sideBet();
+        if (bet.agreed && g.crew == bet.rival && g.crew != 0) {
+            const float own = s.crews[size_t(g.crew)].sideBetStake;
+            entry.skillBonus = bet.pinkSlip              ? 0.25f
+                               : bet.stake < 0.75f * own ? 0.066f
+                               : bet.stake > 1.25f * own ? 0.2f
+                                                         : 0.125f;
+        }
         for (int c = 0; c < kSlots; ++c) entry.parts.slot[size_t(c)] = record.parts[size_t(c)];
         entry.parts.nitroTank = record.nitroTank;
         assets::CarLook look = recordLook(record, data);

@@ -95,6 +95,7 @@ physics::VehicleControls AiDriver::drive(physics::Vehicle& car, const Situation&
 
     Pace::Input p;
     p.baseSkill = baseSkill;
+    p.skillBonus = skillBonus;
     p.named = named;
     p.raceTime = progress.raceTime();
     p.place = s.place;

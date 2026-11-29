@@ -216,6 +216,7 @@ void RaceResult::judge() {
             ++s.crews[e.host].winsAtHost;
         }
     }
+    sideBet();
     crewMates();
     // Knocks cost respect with every rival.
     for (int c = 1; c < kCrews; ++c) {
@@ -252,6 +253,35 @@ void RaceResult::judge() {
         }
     }
     unlocks();
+}
+
+void RaceResult::sideBet() {
+    // docs/formats/career.md, "After the race": the first of the player's
+    // crew and the rival crew decides the side bet.
+    const SideBet& bet = meeting_.sideBet();
+    if (!bet.agreed) return;
+    CareerState& s = career_.state();
+    bool won = false;
+    for (const Place& p : places_) {
+        if (p.crew == 0 || p.crew == bet.rival) {
+            won = p.crew == 0;
+            break;
+        }
+    }
+    sideBetWon_ = won;
+    const CareerData& d = career_.data();
+    const auto level = [&](int c) {
+        const int r = s.crews[size_t(c)].respect;
+        return r > 700 ? 0.6f : r > 400 ? 0.8f : 1.0f;
+    };
+    const auto factor = [&](int c, Cat k) { return d.crews[size_t(c)].file.respectFactor[cat(k)]; };
+    CrewState& rival = s.crews[size_t(bet.rival)];
+    rival.wonLastSideBet = won ? 0 : 1;
+    rival.sideBetStake = std::max(rival.sideBetStake * (won ? 0.8f : 1.2f), 2500.0f);
+    if (bet.pinkSlip) return;
+    const float b = meeting_.stakePercent();
+    const float v = won ? (b > 7.5f ? 50.0f : b > 3.0f ? 25.0f : 10.0f) : (b > 7.5f ? 10.0f : b > 3.0f ? 5.0f : -20.0f);
+    for (int k = 0; k < kCrews; ++k) s.crews[size_t(k)].pending[cat(Cat::Bets)] += v * level(k) * factor(k, Cat::Bets);
 }
 
 void RaceResult::crewMates() {

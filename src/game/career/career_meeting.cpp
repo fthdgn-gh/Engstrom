@@ -27,6 +27,7 @@ constexpr int kCharger = 40;  // the car table's 1969 CHARGER R/T: never a rival
 
 Meeting::Meeting(Career& career, int event) : career_(career), event_(event) {
     for (auto& picks : rivalPicks_) picks.fill(-1);
+    career_.stats() = {};  // the money and race counters are the meeting's
     findEligible();
 }
 
@@ -335,10 +336,17 @@ Meeting::RaceSettings Meeting::startRace() {
     r.timeOfDay = e.timeOfDay;
     r.weather = e.weather;
     for (CrewState& c : career_.state().crews) c.contactDamage = 0;
-    const int staked = std::accumulate(stakes_.begin(), stakes_.end(), 0);
+    const int staked = std::accumulate(stakes_.begin(), stakes_.end(), 0) + (sideBet_.agreed ? int(sideBet_.stake) : 0);
     const int money = career_.state().player.money;
     stakePercent_ = staked > 0 && money > 0 ? float(staked) / float(money) * 100.0f : 0.0f;
     return r;
+}
+
+void Meeting::playerCarMoved(int garageIndex) {
+    if (!cars_.empty()) cars_[0] = garageIndex;
+    for (GridEntry& g : grid_) {
+        if (g.crew == 0 && g.member == 0) g.car = garageIndex;
+    }
 }
 
 void Meeting::leave() {

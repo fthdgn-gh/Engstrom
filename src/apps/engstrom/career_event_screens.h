@@ -68,6 +68,7 @@ public:
 private:
     std::string line(int n) const;
     void showCars(play::FrontEndWindow& w);
+    void meetingPanel(play::FrontEndWindow& w);
 
     gfx::Device& device_;
     std::string gameDir_;

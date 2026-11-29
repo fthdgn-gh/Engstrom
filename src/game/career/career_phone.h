@@ -35,6 +35,10 @@ struct PhoneCall {
     int value = -1;  // the crew or the mate
 };
 
+// Adds a contact (type, "name", value) unless one of that name is there
+// (any case) or the list is full; true when added.
+bool addPhoneContact(CareerState& state, int type, const std::string& name, int value);
+
 class CareerPhone {
 public:
     CareerPhone(Career& career, const std::vector<std::string>& strings);

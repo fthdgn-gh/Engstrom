@@ -47,4 +47,11 @@ std::string careerDate(const game::career::Date& date, const std::vector<std::st
     return out + " " + lineOf(strings, 128 + ((date.month % 12) + 12) % 12);
 }
 
+const char* careerLeaderTexture(int crew) {
+    static const char* const kLeaders[game::career::kCrews] = {
+        "ui_crewmember_00", "ui_leader_tk",     "ui_leader_biggi", "ui_leader_shystie", "ui_leader_maria",
+        "ui_leader_jack",   "ui_leader_melody", "ui_leader_poppa", "ui_leader_carlos"};
+    return crew >= 0 && crew < game::career::kCrews ? kLeaders[crew] : kLeaders[0];
+}
+
 } // namespace engstrom

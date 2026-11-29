@@ -1,0 +1,64 @@
+#pragma once
+
+// The leader's scene (`character`; docs/formats/career.md, "Side bets"):
+// the leader's Bink clips one after another, the menus, the two cars, the
+// money; the rules are game::career::BetTalk's.
+
+#include "frontend/ui_input.h"
+#include "frontend/ui_sounds.h"
+#include "game/career/career_bets.h"
+#include "play/front_end_window.h"
+#include "play/movie_player.h"
+#include "play/turntable_view.h"
+
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace engstrom {
+
+class CareerBetScene {
+public:
+    CareerBetScene(gfx::Device& device, std::string gameDir, const std::vector<std::string>& strings, bool widescreen);
+    ~CareerBetScene();
+
+    void open(play::FrontEndWindow& w, game::career::Career& career, game::career::Meeting& meeting);
+    void close();
+
+    // What the front end is to do next.
+    enum class Choice { None, Ask, Popup, Contact, Save, End };
+    Choice step(play::FrontEndWindow& w, play::MoviePlayer& movies, frontend::UiCode code, frontend::UiSounds& sounds,
+                float seconds);
+    void animate(play::FrontEndWindow& w, float seconds);
+
+    // Choice::Ask: the box's lines, then answer().
+    std::vector<int> askLines() const;
+    void answer(play::FrontEndWindow& w, bool yes);
+    // Choice::Popup / Contact: the box's text.
+    const std::string& note() const { return note_; }
+    // Choice::Save: the career is saved, then saved().
+    void saved() { talk_->saved(); }
+    game::career::BetTalk::End end() const { return talk_ ? talk_->end() : game::career::BetTalk::End::None; }
+
+private:
+    std::string line(int n) const;
+    void showMenu(play::FrontEndWindow& w);
+    void showCars(play::FrontEndWindow& w);
+
+    gfx::Device& device_;
+    std::string gameDir_;
+    const std::vector<std::string>& strings_;
+    bool widescreen_;
+    game::career::Career* career_ = nullptr;
+    game::career::Meeting* meeting_ = nullptr;
+    std::unique_ptr<game::career::BetTalk> talk_;
+    std::unique_ptr<play::TurntableView> leaderCar_, playerCar_;
+    std::string clip_;    // playing (movies/<clip>)
+    int clipFrames_ = 0;  // frames since it was asked for
+    bool menuOnScreen_ = false, carsOnScreen_ = false;
+    game::career::BetTalk::Ask ask_ = game::career::BetTalk::Ask::None;
+    std::string note_;
+    float fade_ = 1.0f;  // SKIPFADE
+};
+
+} // namespace engstrom

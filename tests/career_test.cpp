@@ -6,6 +6,7 @@
 
 #include "game/career/career.h"
 #include "core/crt_random.h"
+#include "game/career/career_bets.h"
 #include "game/career/career_cars.h"
 #include "game/career/career_data.h"
 #include "game/career/career_save.h"
@@ -208,6 +209,15 @@ int main() {
                   intro->race.prizes[0] == 5000,
               "the intro event");
         check(eventsHold(career), "a new career's events hold");
+        {
+            // Side bets: the intro's base is 2000; a crew's offers are
+            // (0.4 + 0.2 j) x its stake, down to 100.
+            SideBet bet;
+            bet.buildOffers(career, 1);
+            check(bet.base == 2000.0f && bet.offers.size() == 7 && bet.offers[0].amount == 800 &&
+                      bet.offers[3].amount == 2000 && bet.offers[6].amount == 3200 && bet.offers[3].chance == 1.0f,
+                  "the intro's side-bet offers");
+        }
         check(!s.dealer.stock.empty() && s.dealer.stock.front().bhp >= s.dealer.stock.back().bhp,
               "the dealer's stock, by power");
         bool stockTier0 = true;

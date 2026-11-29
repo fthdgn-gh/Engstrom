@@ -4,9 +4,11 @@ add_executable(engstrom
     front_end.cpp
     menu_stats.cpp
     arcade_screens.cpp
+    career_bet_scene.cpp
     career_calendar.cpp
     career_event_screens.cpp
     career_flyer.cpp
+    career_gridwalk.cpp
     career_screens.cpp
     career_text.cpp
     custom_screens.cpp

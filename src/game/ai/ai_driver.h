@@ -79,6 +79,7 @@ public:
     float advisorySpeed(const physics::Vehicle& car, const Situation& s) const;
 
     float baseSkill = kDefaultSkill;
+    float skillBonus = 0;                          // Pace::Input::skillBonus
     bool named = false;                            // a crew's driver, not a generic one
     float aggression = 50;                         // the crew file's value: how fast its meter fills and drains
     float cornering = 1;                           // its car's share of a bend's speed

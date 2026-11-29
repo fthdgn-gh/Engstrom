@@ -6,6 +6,7 @@
 // the race is set up with. Not saved (the game keeps none of it either).
 
 #include "game/career/career.h"
+#include "game/career/career_bets.h"
 
 #include <array>
 #include <vector>
@@ -75,6 +76,11 @@ public:
     const std::array<Odds, kCrews>& odds() const { return odds_; }
     // The player's stake on a crew (watching).
     std::array<int, kCrews>& stakes() { return stakes_; }
+    // The race's side bet (docs/formats/career.md, "Side bets").
+    SideBet& sideBet() { return sideBet_; }
+    const SideBet& sideBet() const { return sideBet_; }
+    // The player's car has a new garage index (a pink slip's car put back).
+    void playerCarMoved(int garageIndex);
 
     // --- The race
     struct RaceSettings {
@@ -113,6 +119,7 @@ private:
     std::vector<GridEntry> grid_;
     std::array<Odds, kCrews> odds_{};
     std::array<int, kCrews> stakes_{};
+    SideBet sideBet_;
     float stakePercent_ = 0;
     std::array<std::array<int, 3>, kCrews> rivalPicks_{};  // pool indices chosen this race (-1 none)
 };

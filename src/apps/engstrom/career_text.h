@@ -15,5 +15,7 @@ std::string careerMoney(int value);
 // "1st JANUARY" (French "1er", Spanish "1 de  JANUARY"); `strings`: the
 // language's english.txt lines.
 std::string careerDate(const game::career::Date& date, const std::vector<std::string>& strings);
+// A crew leader's portrait (`ui_leader_*`; crew 0 the player's crew's).
+const char* careerLeaderTexture(int crew);
 
 } // namespace engstrom

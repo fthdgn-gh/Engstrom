@@ -177,10 +177,7 @@ void CareerCalendar::fillCrewPanel(play::FrontEndWindow& w, int host) {
         if (e.id.find("CD_") != std::string::npos) s.setVisible(e.id, true);
     }
     s.setVisible("CrewInfoBG", true);
-    static const char* const kLeaders[9] = {"ui_crewmember_00",  "ui_leader_tk",    "ui_leader_biggi",
-                                            "ui_leader_shystie", "ui_leader_maria", "ui_leader_jack",
-                                            "ui_leader_melody",  "ui_leader_poppa", "ui_leader_carlos"};
-    s.setTexture("CD_LEADER", kLeaders[host]);
+    s.setTexture("CD_LEADER", careerLeaderTexture(host));
     s.setText("CD_NAME", cd.file.members.empty() ? std::string() : cd.file.members[0].shortName);
     s.setText("CD_CREW",
               host == 0 && !career_.playerCrew().name.empty() ? career_.playerCrew().name : line(108 + host));

@@ -46,6 +46,7 @@ void CareerEventScreens::openMeeting(play::FrontEndWindow& w) {
     const game::career::Event& e = meeting_->event();
     fillCareerFlyer(w, *career_, strings_, e);
     w.screen().setText("CASH", careerMoney(career_->state().player.money));
+    meetingPanel(w);
     w.screen().setText("DATE", careerDate(career_->state().clock.today, strings_));
     // ENTER and WATCH (docs/formats/career.md, "At the event").
     std::vector<std::string> captions;
@@ -73,8 +74,39 @@ void CareerEventScreens::openMeeting(play::FrontEndWindow& w) {
     }
 }
 
+void CareerEventScreens::meetingPanel(play::FrontEndWindow& w) {
+    // docs/formats/career.md, "At the event": the host crew, where, the
+    // prize and the route.
+    scene::UiScreen& s = w.screen();
+    const game::career::Event& e = meeting_->event();
+    const game::career::CareerData& d = career_->data();
+    const int host = e.host;
+    s.setTexture("CREWLOGO", career_->crewLogo(host));
+    s.setTexture("CD_LEADER", careerLeaderTexture(host));
+    s.setText("CREW", host == 0 && !career_->playerCrew().name.empty() ? career_->playerCrew().name : line(117 + host));
+    // The location crew's district (its first circuit's).
+    const auto& place = d.crews[size_t(std::min<int>(e.location, game::career::kCrews - 1))].file;
+    s.setText("LOCATION", line(575 + (place.circuits.empty() ? 0 : d.districtOf(place.circuits[0].track))));
+    const int prize = e.race.prizes[0];
+    s.setText("PRIZE", " " + (prize != 0 ? careerMoney(prize) : line(432)));
+    // The route: its number (a reversed one: Open, its format), or the type.
+    const int type = e.race.type, index = e.race.routeIndex;
+    std::string route = " ";
+    if (type == int(EventType::Circuit) || type == int(EventType::CrewChallenge)) {
+        route += index <= 3 ? std::to_string(index + 1) : std::to_string(index - 3) + " " + line(127);
+    } else if (type == int(EventType::ShowOff)) {
+        route += line(599);
+    } else if (type == int(EventType::PointToPoint)) {
+        route += line(601);
+        if (index >= 1) route += " " + line(127);
+    } else if (type == int(EventType::Sprint)) {
+        route += line(600);
+    }
+    s.setText("ROUTETXT", route);
+}
+
 std::string CareerEventScreens::feeText() const {
-    return meeting_ ? " " + careerMoney(meeting_->event().fee) : std::string();
+    return meeting_ ? careerMoney(meeting_->event().fee) : std::string();  // no space: "Fee:$5,000"
 }
 
 bool CareerEventScreens::enter() {
@@ -232,7 +264,6 @@ void CareerEventScreens::stepViews(play::FrontEndWindow& w, float seconds) {
 
 void CareerEventScreens::buildRace() {
     if (!meeting_) return;
-    meeting_->buildGrid();
     const game::career::Meeting::RaceSettings settings = meeting_->startRace();
     race_ = std::make_unique<game::career::CareerRace>(
         game::career::careerRace(*career_, *meeting_, settings, assets::readNumberedList("record-routes.toml")));

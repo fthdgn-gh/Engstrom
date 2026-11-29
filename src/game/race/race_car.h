@@ -57,6 +57,7 @@ struct RaceEntry {
     FittedParts parts;       // its performance parts and horn
     std::string driverName;  // the crew's driver (its leader), "" for the player
     float aggression = 50;   // its crew driver's aggression (the crew file's value)
+    float skillBonus = 0;    // added to its skill each frame (a career side bet's rival)
 };
 // With `catalogue`, every car gets parts by its mod level (game::arcadeParts),
 // drawn in grid order from a generator seeded with the race's number (the

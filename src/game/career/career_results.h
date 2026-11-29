@@ -48,6 +48,8 @@ public:
     // A crew challenge's results: its prize the first time it is passed
     // (and it counts as won). Returns the prize (0 none).
     int payChallenge();
+    // The side bet's outcome (false with none).
+    bool sideBetWon() const { return sideBetWon_; }
     // Leaving the results: the event is closed and the respect applied.
     void close();
 
@@ -55,6 +57,7 @@ private:
     void finishOthers();
     void addFinisher(int driver, float time);
     void judge();
+    void sideBet();
     void crewMates();
     void unlocks();
 
@@ -67,6 +70,7 @@ private:
     int winner_ = -1;
     bool notPlaced_ = false;
     float payout_ = 0;  // the winning crew's stake paid out
+    bool sideBetWon_ = false;
 };
 
 } // namespace game::career

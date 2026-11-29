@@ -7,7 +7,9 @@
 
 #include "arcade_screens.h"
 #include "assets/frontend/languages.h"
+#include "career_bet_scene.h"
 #include "career_event_screens.h"
+#include "career_gridwalk.h"
 #include "career_screens.h"
 #include "custom_screens.h"
 #include "extras_screens.h"
@@ -194,6 +196,9 @@ private:
     ExtrasScreens extras_;
     CareerScreens career_;
     CareerEventScreens events_;
+    CareerGridWalk gridWalk_;
+    CareerBetScene betScene_;
+    void startCareerRace(const std::string& from);
     bool careerRace_ = false;         // the race wanted (or run) is a career event's
     bool careerSavePending_ = false;  // the SAVING... window writes the career too
     bool careerLeaving_ = false;      // the career is left once it has been saved

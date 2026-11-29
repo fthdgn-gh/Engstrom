@@ -18,14 +18,10 @@ constexpr float kFadeRate = 2.0f;  // visibility a second, out and in
 // its 2.64 rad as a car comes in and its 0.4 rad a second are negated here:
 // the car comes in with its nose towards the camera's left and swings it
 // round towards the camera, as the game's video shows.
-constexpr float kStartYaw = -2.64f;
-constexpr float kSpinRate = -0.4f;
 constexpr float kSteer = 0.35f;      // the front wheels: straight, or this either way
 constexpr float kNeonWidth = 1.25f;  // the neon over the car's footprint
 constexpr float kNeonLength = 1.1f;
-const core::Vec3 kEye{0, 180, -760};  // cm
 const core::Vec3 kLookAt{0, 20, 0};
-constexpr float kZoom = 0.6f;  // the view's zoom (its lens: scene::viewLens)
 
 core::Mat4 scaling(float x, float y, float z) {
     core::Mat4 m = core::Mat4::identity();
@@ -38,8 +34,12 @@ core::Mat4 scaling(float x, float y, float z) {
 } // namespace
 
 TurntableView::TurntableView(gfx::Device& device, const std::string& installDir, bool widescreen)
+    : TurntableView(device, installDir, widescreen, Style{}) {}
+
+TurntableView::TurntableView(gfx::Device& device, const std::string& installDir, bool widescreen, const Style& style)
     : device_(device),
       widescreen_(widescreen),
+      style_(style),
       installDir_(installDir),
       files_(installDir),
       random_(std::random_device{}()) {
@@ -47,8 +47,8 @@ TurntableView::TurntableView(gfx::Device& device, const std::string& installDir,
         files_.mount(archive);
     }
     try {
-        disc_ = std::make_unique<scene::PropModel>(device_, files_, "arcade_shadow");
-        neon_ = std::make_unique<scene::PropModel>(device_, files_, "gen_neon");
+        if (style_.disc) disc_ = std::make_unique<scene::PropModel>(device_, files_, "arcade_shadow");
+        if (style_.disc) neon_ = std::make_unique<scene::PropModel>(device_, files_, "gen_neon");
     } catch (const std::exception& e) {
         core::logWarning(std::string("turntable: ") + e.what());
     }
@@ -78,7 +78,7 @@ void TurntableView::step(float seconds) {
     } else {
         visibility_ = std::min(1.0f, visibility_ + kFadeRate * seconds);
     }
-    yaw_ = std::remainder(yaw_ + kSpinRate * seconds, 2.0f * 3.14159265f);
+    yaw_ = std::remainder(yaw_ + style_.spin * seconds, 2.0f * 3.14159265f);
     if (car_) car_->setPlacement(core::Mat4::rotationY(yaw_));
 }
 
@@ -98,7 +98,7 @@ void TurntableView::install() {
     const float steer = r == 1 ? kSteer : r == 2 ? -kSteer : 0.0f;
     car_->setWheelPose(0, 0.0f, steer, 0.0f);
     car_->setWheelPose(1, 0.0f, steer, 0.0f);
-    yaw_ = kStartYaw;
+    yaw_ = style_.startYaw;
     car_->setPlacement(core::Mat4::rotationY(yaw_));
     // The neon, when fitted, over the car's footprint widened and lengthened.
     hasNeon_ = w.look.neon && neon_;
@@ -118,9 +118,9 @@ void TurntableView::install() {
 void TurntableView::draw(gfx::Device& device, const scene::UiScreen::ViewRect& r) const {
     if (!car_ || r.screenWidth <= 0.0f || r.screenHeight <= 0.0f) return;
     gfx::FrameParams view;
-    view.view = core::Mat4::lookAt(kEye, kLookAt, {0, 1, 0});
-    view.cameraPosition = kEye;
-    const scene::ViewLens lens = scene::viewLens(kZoom, widescreen_);
+    view.view = core::Mat4::lookAt(style_.eye, kLookAt, {0, 1, 0});
+    view.cameraPosition = style_.eye;
+    const scene::ViewLens lens = scene::viewLens(style_.zoom, widescreen_);
     view.fovX = lens.horizontal;
     view.fovY = lens.vertical;
     view.zNear = 10.0f;
@@ -132,7 +132,7 @@ void TurntableView::draw(gfx::Device& device, const scene::UiScreen::ViewRect& r
     device.beginView(view, rect);
     // In the game's order: the reflection, the car, the disc, the neon.
     const core::Mat4 turn = core::Mat4::rotationY(yaw_);
-    car_->drawReflection(device, scaling(1.0f, -1.0f, 1.0f));
+    if (style_.disc) car_->drawReflection(device, scaling(1.0f, -1.0f, 1.0f));
     car_->draw(device);
     if (disc_) disc_->draw(device, turn);
     if (hasNeon_) neon_->draw(device, turn * neonFit_, neonColour_, false, true);

@@ -357,7 +357,14 @@ there (as many listed cars and crew members, the player's crew included, as
 drivers per crew; the host's RACE right unless a Show Off or crew
 challenge; the entry check's reason 4 or 6) and the money covers the fee (or
 the player hosts it); and WATCH (1927 / 1928) for a race or sprint that is
-not a host challenge or pink slip.
+not a host challenge or pink slip. Beside the flyer: the host's logo,
+leader and name (117 + host; the player's crew name for the player's own),
+the district of the location crew's first circuit, the first prize ("
+$5,000", " NA" when none) and the route (" 2" for a circuit's second
+route, " Point-to-point" with " Reversed", " Showoff", " Sprint"; **Open:**
+the label's format and a reversed circuit's), over the route's map. Opening
+the meeting clears its money and race counters (the bets' respect reads
+them) and puts the player's crew name in place of "Player's crew".
 
 - **ENTER**: with a fee, "Enter race event? Fee:" (1802) first. The fee is
   paid, the player's crew attends; if the host has pink slips to offer, one
@@ -418,6 +425,122 @@ of the game's table (8/13, 8/11, 4/5, 1/1, 6/5, 13/10, 6/4, 8/5, 13/8, 7/4,
 the book (Σ den/(num + den)) is under 1.05, the leaders in turn (from slot
 1) get the next shorter odds. A winning stake pays stake × (num/den + 1).
 
+### The grid walk
+
+`CMSGridWalk` ("GRID") shows the grid before the race; with one car in all
+the race starts at once instead. A ticker names the race: the type
+(140 + type: "Crew challenge", "Pink slip", "Showoff", "Point-to-point",
+"Circuit", "Sprint", "Mixed"), three spaces, for a circuit "Laps" (174) and
+the count and three spaces, then the format ("SOLO", "2,2,2 TEAM RACE",
+"3 ON 3 TEAM RACE", 492..494), with nothing else between.
+
+Six slots, one per grid entry (empty slots hidden), as a two-column grid
+(1 2 / 3 4 / 5 6) the focus moves around. Each shows the crew's logo, "short
+name - car name", the car's power ("152bhp", no space), and the car on its
+own small turntable: still standing at yaw 2.356 rad, turning 0.5 rad/s,
+seen from (0, 110, −560) cm at zoom 0.9, with no mirror, disc or neon. A
+rival crew's cars wear that crew's look. Every slot but the player's own
+shows the driver's SKILL and COMPOSURE meters (skill and aggression / 100:
+the crew mate's, or the rival member's) and is a button. Under the slots:
+the odds and stake (watching) or the agreed side bet's stake (on the rival
+leader's slot), "BET" blinking (0.75 s on, 0.25 s off) on each slot that
+can take a bet now, START RACE and BET WITH DRIVER (driving) / BET ON CAR
+(watching). The bet button is shown, and has the focus, only when some slot
+can take a bet; otherwise START RACE alone, moved to x 0.3125. The slots
+and the buttons take no input until every car has loaded; the focused
+slot's frame pulses (alpha 1 → 0 → 1 every 0.5 s).
+
+- **BET …**: hides START RACE and the bet button, BACK becomes "BACK"
+  (1953), the focus goes to slot 1; SELECT on a slot that can take a bet:
+  watching, the betting slip (`CMSBet`); driving, the side bet with that
+  crew's leader ("Side bets").
+- **START RACE**: a pink slip goes to the leader's scene first; else, while
+  driving with no side bet yet and none offered at this event, a draw
+  (`unit() < 0.333`, not for a host challenge) lets a rival leader challenge
+  the player: up to 10 tries of a random slot (`rand() % cars`) whose crew
+  is a rival not yet asked that gives the player RACE rights, and whose side-bet stake
+  ×2 is below the player's money. Otherwise the race starts (the autosave
+  first when anything is staked).
+- **BACK** on the buttons: "QUIT RACE AND FINISH LAST?" (89) when driving,
+  "QUIT RACE AND LOSE BET?" (90) when watching with a stake, else the
+  meeting's leave question; YES leaves: the race is judged without the
+  player and the event closed (results).
+
+### Side bets
+
+One side bet per race, with one rival crew's leader, in the leader's scene
+(`character`): the leader is a Bink clip (`movies/<Leader>/<LEADER>_<KIND>
+<n>.bik`; TK, Biggi, Sue, Maria, Jack, Melody, Poppa, Carlos for crews
+1..8) played at the SPEECH volume with the music silenced. Each step picks
+the next clip and what follows it; the step runs when the clip ends, and
+SELECT skips a clip (a 1 s fade from black on each skip). Many clips the
+game asks for are missing from the data (every leader's
+`COMMENT_CAR_*3`, `YES3`, …); a missing clip is skipped at once (**Open:**
+the game may wait for SELECT instead). The scene shows the leader's crew,
+name, SKILL and COMPOSURE, the PREFERRED BET (the crew's side-bet stake,
+2000 in the intro) and the player's cash; the two cars (the leader's and the
+player's, still, yaw 3.74, zoom 0.82, eye (0, 110, −560)) appear from the
+car comment on (at once for a pink slip).
+
+1. **Greeting**: the first side bet with this crew `_GREETING1`
+   (`_CHALLENGE_INTRO1` in the intro); after one the crew won
+   `_GREETING_WON_LAST1..3`, else `_GREETING_LOST_LAST1..3` (`rand() % 3`).
+2. **Car comment** (`rand() % 3`): the player's car more than 20 bhp above
+   the leader's `_COMMENT_CAR_NEG`, more than 20 below `_COMMENT_CAR_POS`,
+   else `_COMMENT_CAR_NEUTRAL`.
+3. **The offer**: an AI challenge `_SUGGEST_BET1/2` (`rand() & 1`); the
+   player's own bet `_HOW_MUCH1..3`; a pink slip `_SUGGEST_PINKSLIP1..3`.
+4. **The menu**, while idle clips play (9 of `_WAITCYCLE1..3`, `_COUGH1`,
+   `_YAWN1`, `_SIGH1` by `rand() % 100`: < 20, < 40, < 60, < 75, < 85, else
+   `_SIGH1` (`_COUGH1` in the intro); every 10th an `_IMPATIENT` clip, 2, 1,
+   3, 2 … in turn), with no time limit:
+   - **AI challenge**: ACCEPT BET, DECLINE BET (not in the intro), LOWER
+     BET, RAISE BET, CHECK CAR ($500 × (crew + 2), offered while the money
+     is above it: the rival car's stats, then `_OKAY1..3`, and the price is
+     paid). RAISE (`_THINKING`, then `rand() % 18 < 2·crew + 4`): accepted
+     the stake doubles, respect +10 (" is impressed by your high bet.",
+     442); refused +30 (443). LOWER (`rand() % 18 > 2·crew + 4`): accepted
+     the stake halves (`_YES1..3`); refused −25 (" laughs at your low
+     bet.", 444). One change only: RAISE and LOWER then leave the menu.
+     ACCEPT asks "Place Bet?" (1998) / "ARE YOU SURE?" (86).
+   - **The player's own bet**: "Back out" (422) and each of the crew's
+     seven offers the money is above: (0.4 + 0.2·j) × the crew's stake
+     rounded down to 100, j = 0..6 (crew 1: 1000 … 4000), with the
+     chances 0.3, 0.6, 0.9, 1, 0.9, 0.6, 0.3. An offer, confirmed (1998 /
+     86), is taken iff `rand() / 32767` is below its chance
+     (`_ACCEPT_BET1..3`; the stake is paid at once). Refused as too low
+     (one of the lower half): only the top three offers remain, respect
+     −25; refused as too high: offers 0..3 remain, respect +20 while a try
+     is left, else −30. One more try is given (`_DECLINE_BET_LOW1..3` /
+     `_DECLINE_BET_HIGH1..3`), after it `_DECLINE_BET1..3` and back to the
+     grid.
+   - **Pink slip**: YES (105) with the warning (669, 1942), or "Back out".
+   - BACK asks "ARE YOU SURE?" (86); in the intro it offers to quit to the
+     main menu ("ALL GAME PROGRESS WILL BE LOST.", 1823).
+5. **Accepting** (`_PLAYER_ACCEPT_CHALLENGE1..3`): an AI challenge's stake
+   (the crew's, ×2 after an accepted raise, ÷2 after an accepted lower) is
+   paid now, and respect +20 (" is pleased you accepted the bet.", 441)
+   unless it was lowered; a pink slip takes the player's car out of the
+   garage and closes the event. Then the autosave (the staked car out), the
+   car comes back as the garage's last, and the race starts.
+6. **Refusing / backing out** (`_PLAYER_DECLINE_BET1..3`): respect −35
+   (" is annoyed at you backing out.", 439) unless the leader turned down a
+   raise; back to the grid walk (the crew cannot be asked again at this
+   event). A refused pink slip closes the event with no race.
+
+A side bet agreed, the leader's crew drives harder in the race: skill
++0.066 when the stake is under 0.75 × the crew's stake, +0.2 when over 1.25
+×, else +0.125 (a pink slip +0.25), clamped to 0..1 with the rest; its
+throttle also ramps up faster (+1, +3, +2; a pink slip +4: not ported,
+the port's AI has no such ramp yet).
+
+Respect changes here apply at once (never below 0), each with its popup
+(`CMSRespectMsg`). A bet agreed (accepted, or the player's offer taken)
+adds the leader to the phone's contacts, "short name (crew)", with "… is
+now in your mobile phone contacts list." (471) when new.
+**Open:** the race's outcome for the bet (the payout and a pink slip's
+cars): the leader's scene after the race (`characterPostRace`).
+
 ### The race's settings
 
 The route and laps of the event's race; the time of day and weather of the
@@ -449,6 +572,12 @@ player's (so the player's are always last).
 - respect for every crew by the tables below (a pink slip: Illegal
   instead: won 20 × (host + 1), second −30);
 - the winning crew's stake pays stake × (num/den + 1);
+- a side bet: whichever of the player's crew and the rival crew comes first
+  decides it; the rival's side-bet stake ×0.8 when the player wins, ×1.2
+  when the crew does (at least 2500), and the crew remembers the result
+  (its next greeting). Unless it was a pink slip, every crew gets the Bets
+  respect: won 50, 25 or 10, lost 10, 5 or −20 by the stake as a share of
+  the money (over 7.5 %, over 3 %), × the level factor;
 - each driver of the player's crew: a race (and a win), and it learns:
   skill and aggression + its LearnRate, up to 100;
 - a parts prize won: the part fitted to the crew's cars (Prototype unlocked);
@@ -462,7 +591,7 @@ the stake on the winner into the money (and the cars' winnings). A crew
 challenge pays its reward the first time it is passed, which counts the
 challenge as won (+50 respect at once with its crew).
 
-**Leaving the results** closes the event: while the session's bet payouts
+**Leaving the results** closes the event: while the meeting's bet payouts
 are ahead of its stakes every crew gets the Bets respect (50, 25 or 10 by
 the stake as a share of the money: over 7.5 %, over 3 %); then, out of the
 intro, each rival's respect is applied ("Respect").
