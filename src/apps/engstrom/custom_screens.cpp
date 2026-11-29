@@ -4,6 +4,7 @@
 #include "core/config_file.h"
 #include "core/game_files.h"
 #include "core/log.h"
+#include "core/sections.h"
 #include "core/text.h"
 #include "game/race/car_looks.h"
 #include "game/race/car_value.h"
@@ -573,6 +574,8 @@ void CustomScreens::build() {
 void CustomScreens::stepViews(play::FrontEndWindow& w, float seconds) {
     if (map_) map_->step(seconds);
     if (turntable_) {
+        static core::Section& turning = core::section("menu step: turntable");
+        const core::SectionTimer timer(turning);
         turntable_->step(seconds);
         w.screen().setAlpha("CARFADE", 1.0f - turntable_->visibility());
     }

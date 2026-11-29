@@ -10,6 +10,7 @@ add_library(engstrom_core STATIC
     game_files.cpp
     layers.cpp
     log.cpp
+    sections.cpp
     png.cpp
     text.cpp
 )

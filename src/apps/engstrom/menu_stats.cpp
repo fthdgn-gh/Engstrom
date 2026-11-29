@@ -1,6 +1,7 @@
 #include "menu_stats.h"
 
 #include "core/log.h"
+#include "core/sections.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -45,7 +46,16 @@ void MenuStats::frame(int steps, const gfx::Device::Cost& device) {
                   frames_ / seconds, seconds * 1000.0 / frames_, part(Part::Input), part(Part::Steps),
                   double(steps_) / frames_, part(Part::Draw), double(device_.draws) / frames_,
                   device_.drawMs / frames_, device_.submitMs / frames_);
-    core::logInfo(line);
+    std::string text = line;
+    // The busiest timed sections (core/sections.h), a frame's share.
+    const std::vector<core::Section> sections = core::takeSections();
+    for (size_t i = 0; i < sections.size() && i < 8; ++i) {
+        char part[160];
+        std::snprintf(part, sizeof part, "%s %s %.1f ms (%.1f a frame)", i ? "," : ";", sections[i].name.c_str(),
+                      sections[i].ms / frames_, double(sections[i].count) / frames_);
+        text += part;
+    }
+    core::logInfo(text);
     periodStart_ = now;
     frames_ = 0;
     steps_ = 0;

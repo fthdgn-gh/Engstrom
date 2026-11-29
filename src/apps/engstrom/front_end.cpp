@@ -6,6 +6,7 @@
 #include "assets/frontend/movie_info.h"
 #include "core/game_files.h"
 #include "core/log.h"
+#include "core/sections.h"
 #include "core/text.h"
 #include "platform/platform.h"
 #include "video/decoder.h"
@@ -51,7 +52,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       saveOptions_(std::move(saveOptions)),
       sounds_([this](const std::string& name) { audio_.play(name); }) {
     audio_.setVolumes(options_.music, options_.sfx);
-    movies_.setSoundOut([this](const video::Audio* sound) { audio_.playMovieSound(sound); });
+    movies_.setSoundOut([this](std::shared_ptr<audio::Stream> sound) { audio_.playMovieSound(std::move(sound)); });
     movies_.setAudioTrack(assets::language().movieTrack);
     readJetText();
     navigator_.onOpen = [this](const std::string& name) { opened(name); };
@@ -626,11 +627,21 @@ void FrontEnd::follow(const frontend::Flow::Route& route) {
 }
 
 void FrontEnd::step(frontend::UiCode code, const frontend::UiKeys& held, bool anyPressed, bool anyHeld, float seconds) {
+    static core::Section& sounds = core::section("menu step: sounds");
+    static core::Section& navigator = core::section("menu step: navigator");
+    static core::Section& windowStep = core::section("menu step: window");
+    static core::Section& screenStep = core::section("menu step: screen");
     held_ = held;
     clock_ += seconds;
-    sounds_.step(seconds);
+    {
+        const core::SectionTimer timer(sounds);
+        sounds_.step(seconds);
+    }
     const std::string top = navigator_.top();
-    navigator_.step([&] { return top.empty() || window(top).transitions().exitDone(); });
+    {
+        const core::SectionTimer timer(navigator);
+        navigator_.step([&] { return top.empty() || window(top).transitions().exitDone(); });
+    }
     if (navigator_.frozen()) return;
     if (navigator_.message()) {
         stepMessage(code, seconds);
@@ -640,10 +651,15 @@ void FrontEnd::step(frontend::UiCode code, const frontend::UiKeys& held, bool an
     const std::string name = navigator_.top();
     if (name.empty()) return;
     play::FrontEndWindow& w = window(name);
-    const frontend::Menu::Step m = w.step(code, seconds);
+    frontend::Menu::Step m;
+    {
+        const core::SectionTimer timer(windowStep);
+        m = w.step(code, seconds);
+    }
     lastMoved_ = m.moved;
     if (m.moved) sounds_.play("SELECT");
     for (int i = 0; i < m.swooshes; ++i) sounds_.play("SWOOSH");
+    const core::SectionTimer timer(screenStep);
     stepScreen(name, code, anyPressed, anyHeld, seconds);
 }
 
@@ -839,6 +855,8 @@ void FrontEnd::draw(gfx::Device& device, float width, float height, float second
     if (topKind == "arcaderaces") arcade_.stepRaceViews(window(top), frameSeconds);
     if (topKind == "customcar" || topKind == "customsetup") custom_.stepViews(window(top), frameSeconds);
     const bool boxOpen = messageBox_ != nullptr;
+    static core::Section& windows = core::section("menu draw: windows");
+    const core::SectionTimer timer(windows);
     for (const std::string& name : navigator_.stack()) {
         play::FrontEndWindow& w = window(name);
         w.screen().setFramesOnly(boxOpen);
