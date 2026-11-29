@@ -243,6 +243,46 @@ vkvita): ~50 ms recording ~2,000 draws (~25 us each, of which vitaGL's
 own ~10), ~27 ms the cars' reflection cube, physics ~7.5 ms for 6 steps.
 Sound works (VitaSDK's SDL3).
 
+### Measuring (2026-11-29)
+
+`tools/vita/build.sh --profile` builds `build/vita-profile`, whose device
+times each draw in parts (`src/gfx/vitagl/draw_profile.h`) and, once a race
+is on, cycles probes every 10 s: normal, draws clipped to one pixel, no
+draws at all (the screen is black under the last two). The menus log a
+frame line too, with the busiest `core::Sections` (named timings).
+
+What the measurements settled:
+- The CPU is the limit, not the GPU: clipping every draw to a pixel saved
+  nothing (changing the scissor every draw costs vitaGL ~8 us more).
+- vitaGL's own share is ~7 us a draw. VitaSDK builds vitaGL without its
+  vertex layout cache; built with it (same commit) it was no faster.
+- Engstrom's share went from ~13 to ~9.5 us a draw (with the profiler's
+  ~2 us): textures bound only on the units the program samples, no sampler
+  changes on the one-colour stand-ins, vectors for the lookups, uniforms
+  compared as floats (newlib's memcmp goes a byte at a time). Sending the
+  changed uniforms (~1.8 `glUniform4fv` a draw) is ~4.7 us of what is left.
+  A race now runs 15-23 fps.
+- About 1/3 of a race's draws (~700) are the reflection cube's.
+- The menus' movies: a window asked for its movie every frame, and without
+  one (no FFmpeg yet) the card was searched every frame (~90 ms). Movie
+  frames cost decode 7-17 ms (THQ, 1024 x 768: ~30), RGBA 2-5, upload 2-3:
+  vitaGL's `glTexSubImage2D` moves a texture drawn in the last frames to
+  new memory first (two copies of it), so updated textures take turns and
+  are written straight into their memory (`vglGetTexDataPointer`).
+- FFmpeg (`tools/vita/build_ffmpeg.sh`): enums as ints (VitaSDK's compiler
+  makes them short, FFmpeg's option tables write them as ints), `file:`
+  URLs (`ux0:` reads as a protocol), and a patch dropping the transforms'
+  static tables above 2^16 points (~18 MiB of `.bss`, allocated whole on the
+  Vita). The link needs `__sce_headroom` (`cmake/vita/vita.cmake`).
+- Sound is streamed (`audio::Stream`, `audio::Feeder`): a soundtrack track
+  decoded whole was ~40 MB, more than a race leaves of the heap, and a
+  movie's sound decoded whole stalled its start (the intro: 7.7 s).
+
+Still open: the car screen's first draw compiles six programs (~2.4 s:
+compile them at boot, during the warning screens); the THQ movie decodes
+slower than it plays (decode on a worker thread); the scene's own work in a
+race (~30 ms a frame outside the device).
+
 ## Testing on the console
 
 - With the Vita's memory card mounted over USB (VitaShell), an installed
