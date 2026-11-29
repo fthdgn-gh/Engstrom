@@ -494,7 +494,18 @@ void RaceSession::knock(Car& car, bool human) {
     for (Car& o : cars_) {
         if (o.vehicle.get() == contact.other) other = &o.damage;
     }
-    const bool dented = car.damage.knock(k, !human, other);
+    const float amount = car.damage.knock(k, !human, other);
+    const bool dented = amount > 0.0f;
+    // A career race: a knock by a car of the player's crew into a rival's
+    // car ahead (or level) going over 5 m/s counts against that crew
+    // (docs/formats/career.md, "Respect").
+    if (dented && careerGrid_ && car.crew == 0) {
+        for (const Car& o : cars_) {
+            if (o.vehicle.get() != contact.other || o.crew <= 0 || o.crew >= int(contacts_.size())) continue;
+            if (o.place <= car.place && o.vehicle->forwardSpeed() > 5.0f)
+                contacts_[size_t(o.crew)] += amount > 0.5f ? 10 : 2;
+        }
+    }
     // Contacts going on without a new damaging knock: it falls 5 a second.
     if (!dented && car.crash > 0.0f) car.crash = std::max(0.0f, car.crash - 5.0f * kStep);
     if (dented) {

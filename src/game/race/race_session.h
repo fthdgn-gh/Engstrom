@@ -277,6 +277,9 @@ public:
     void placeOnGrid(int heat = 0);
     // A career race's grid: car i on point i.
     void setCareerGrid(bool on) { careerGrid_ = on; }
+    // A career race: the knocks counted against each crew
+    // (docs/formats/career.md, "Respect").
+    const std::array<int, 9>& crewContacts() const { return contacts_; }
     // Car indices by place, first to last.
     std::vector<int> order() const;
     int position(int car) const { return cars_[size_t(car)].place; }  // 1 = leading
@@ -345,6 +348,7 @@ private:
     float aiLevel_ = 0;
     float aiLevelThrottle_ = 0.25f;
     bool careerGrid_ = false;
+    std::array<int, 9> contacts_{};
     bool autoGears_ = true, hardAi_ = false;
     std::vector<assets::GridPoint> grid_;
     const physics::CollisionMesh* ground_;

@@ -96,8 +96,9 @@ public:
         bool upsideDown = false;
         core::Vec3 point, normal;  // cm, unit
     };
-    // Returns whether it dented (a knock past the threshold: a PerfectLap's crash).
-    bool knock(const Knock& k, bool ai, CarDamage* other);
+    // Returns the knock's damage amount, 0 when it did not dent (below the
+    // threshold); a dent is a PerfectLap's crash.
+    float knock(const Knock& k, bool ai, CarDamage* other);
     // Which of a knock's `count` contacts it takes.
     size_t pickContact(size_t count) { return size_t(random_.next()) % count; }
 

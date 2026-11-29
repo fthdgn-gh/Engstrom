@@ -98,7 +98,7 @@ Trace run(bool bonnet) {
             knock.upsideDown = k.upsideDown;
             knock.point = k.point;
             knock.normal = k.normal;
-            t.add(a.knock(knock, k.ai, k.withOther ? &b : nullptr));
+            t.add(a.knock(knock, k.ai, k.withOther ? &b : nullptr) > 0.0f);  // dented
             t.add(float(a.pickContact(7)));
             float steering = 0.1f, nitro = 6.0f, turbo = 1.3f;
             a.update(steering, nitro, turbo, true, true, round % 2 == 0);

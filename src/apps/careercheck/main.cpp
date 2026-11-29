@@ -268,6 +268,7 @@ RaceOutcome runRace(const std::string& installDir, const CareerRace& race) {
                        e.driver != 0, car.upgrades, e.parts);
         session.setDamageShape(session.carCount() - 1, car.damage);
         session.setDriverTraits(session.carCount() - 1, e.aggression, car.cornering);
+        session.setDriver(session.carCount() - 1, e.driver, e.driverName);
     }
     session.placeOnGrid();
     const float limit = session.raceDistance() / 100.0f / 8.0f + 60.0f;
@@ -282,6 +283,8 @@ RaceOutcome runRace(const std::string& installDir, const CareerRace& race) {
         const auto& c = session.car(i);
         outcome.drivers.push_back({c.finished, c.finishTime, -1});
     }
+    for (size_t k = 0; k < outcome.contactDamage.size(); ++k)
+        outcome.contactDamage[k] = float(session.crewContacts()[k]);
     return outcome;
 }
 

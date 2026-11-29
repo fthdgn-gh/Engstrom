@@ -39,6 +39,7 @@
 #include "scene/car/car_model.h"
 #include "scene/track/track_model.h"
 
+#include <array>
 #include <functional>
 #include <memory>
 #include <string>
@@ -148,6 +149,14 @@ public:
         bool challengeFailed = false;
     };
     Outcome outcome() const;
+    // Every car's finish (in the order the race was given its cars) and
+    // the knocks counted against each crew: a career race's results.
+    struct CarFinish {
+        bool finished = false;
+        float time = 0;
+    };
+    std::vector<CarFinish> carFinishes() const;
+    std::array<int, 9> crewContacts() const;
     // Every finish of the live race (not of a replay): the first run, and
     // each RETRY's. A sprint's comes as its results are left (its final
     // standings). The arcade judges them all: a win stays a win.

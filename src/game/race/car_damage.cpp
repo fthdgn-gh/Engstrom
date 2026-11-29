@@ -98,12 +98,13 @@ void CarDamage::setShape(const DamageShape& shape) {
     hasBonnet_ = shape.bonnet;
 }
 
-bool CarDamage::knock(const Knock& k, bool ai, CarDamage* other) {
+float CarDamage::knock(const Knock& k, bool ai, CarDamage* other) {
     // docs/formats/damage.md, "Knocks".
     const float impulse = k.upsideDown ? 3.0f * k.impulse : k.impulse;
-    if (impulse <= kDamageImpulse) return false;
+    if (impulse <= kDamageImpulse) return 0.0f;
     float amount = (impulse - kDamageImpulse) * kPerImpulse + 1.0f + std::max(k.normal.z, 0.0f);
     if (ai) amount *= kAiShare;
+    const float total = amount;
 
     // Dealt in full hits after the remainder, each scattered round the contact.
     const int full = int(amount / kHitSize);
@@ -117,7 +118,7 @@ bool CarDamage::knock(const Knock& k, bool ai, CarDamage* other) {
         if (other) other->hit(at * -1.0f, k.normal * -1.0f, amount);
         amount = kHitSize;
     }
-    return true;
+    return total;
 }
 
 void CarDamage::hit(core::Vec3 point, core::Vec3 direction, float amount) {

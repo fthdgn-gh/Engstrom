@@ -718,6 +718,18 @@ void TrackSession::cameras(float seconds, bool openingEnded) {
     }
 }
 
+std::vector<TrackSession::CarFinish> TrackSession::carFinishes() const {
+    std::vector<CarFinish> out;
+    if (!driver_) return out;
+    const game::RaceSession& session = driver_->session();
+    for (int i = 0; i < session.carCount(); ++i) out.push_back({session.car(i).finished, session.car(i).finishTime});
+    return out;
+}
+
+std::array<int, 9> TrackSession::crewContacts() const {
+    return driver_ ? driver_->session().crewContacts() : std::array<int, 9>{};
+}
+
 TrackSession::Outcome TrackSession::outcome() const {
     Outcome o;
     if (!driver_) return o;
