@@ -48,8 +48,9 @@ bool CubeFace::mayShow(const core::Vec3& offset, float radius) const {
     return std::fabs(core::dot(offset, right)) - ahead <= margin && std::fabs(core::dot(offset, up)) - ahead <= margin;
 }
 
-void renderEnvironment(gfx::Device& device, gfx::TextureId cube, const core::Vec3& centre, gfx::FrameParams frame,
-                       const std::function<void(gfx::Device&, const CubeFace&)>& draw, unsigned faces) {
+void renderEnvironment(gfx::Device& device, gfx::TextureId cube, uint32_t side, const core::Vec3& centre,
+                       gfx::FrameParams frame, const std::function<void(gfx::Device&, const CubeFace&)>& draw,
+                       unsigned faces) {
     // Face order and orientation as Direct3D defines them (+X, -X, +Y, -Y, +Z, -Z).
     static const core::Vec3 kForward[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
     static const core::Vec3 kUp[6] = {{0, 1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {0, 1, 0}, {0, 1, 0}};
@@ -62,7 +63,7 @@ void renderEnvironment(gfx::Device& device, gfx::TextureId cube, const core::Vec
         frame.view = core::Mat4::lookAt(centre, centre + kForward[face], kUp[face]);
         frame.target.face = face;
         if (device.beginFrame(frame)) {
-            draw(device, CubeFace{kForward[face], kUp[face]});
+            draw(device, CubeFace{kForward[face], kUp[face], float(side)});
             device.endFrame();
         }
     }

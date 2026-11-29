@@ -1,6 +1,7 @@
 #include "play/frame_stats.h"
 
 #include "core/log.h"
+#include "core/sections.h"
 #include "platform/platform.h"
 
 #include <algorithm>
@@ -54,6 +55,14 @@ void FrameStats::frame(uint64_t physicsSteps, const gfx::Device::Cost& device) {
                   double(physicsSteps - firstSteps_) / frames_);
     std::string text = line;
     if (const std::string memory = platform::memoryNote(); !memory.empty()) text += "; " + memory;
+    // The busiest timed sections (core/sections.h), a frame's share.
+    const std::vector<core::SectionTime> sections = core::takeSections();
+    for (size_t i = 0; i < sections.size() && i < 8; ++i) {
+        char part[160];
+        std::snprintf(part, sizeof part, "%s %s %.1f ms (%.1f a frame)", i ? "," : ";", sections[i].name.c_str(),
+                      sections[i].ms / frames_, double(sections[i].count) / frames_);
+        text += part;
+    }
     core::logInfo(text);
     periodStart_ = now;
     frames_ = 0;

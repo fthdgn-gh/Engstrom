@@ -29,6 +29,9 @@ namespace {
 
 constexpr float kPi = 3.14159265f;
 
+// The car's reflection: a cube of faces this many pixels across.
+constexpr uint32_t kEnvironmentSide = 128;
+
 // The memory left after a step of loading a race, where the system tells
 // (the PS5's title heap): what each step costs.
 void logMemory(const char* step) {
@@ -49,7 +52,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
     logMemory("track");
     // On a track the car reflects a cube rendered around it (the game
     // re-renders it as the car moves); the puddles' mirror in wet weather.
-    if (!c.car.empty()) environment_ = device_.createRenderCube(128);
+    if (!c.car.empty()) environment_ = device_.createRenderCube(kEnvironmentSide);
     if (c.wet) puddleMirror_ = std::make_unique<PuddleMirror>(device_);
     if (!c.car.empty()) {
         car_ = std::make_unique<scene::CarModel>(device_, c.gameDir, c.car, c.paint);
@@ -224,7 +227,7 @@ void TrackSession::renderCarEnvironment(unsigned faces) {
     track_->setupFrame(environment);
     const core::Vec3 centre = car_->placement().transformPoint({0, 100, 0});
     scene::renderEnvironment(
-        device_, environment_, centre, environment,
+        device_, environment_, kEnvironmentSide, centre, environment,
         [&](gfx::Device& d, const scene::CubeFace& face) {
             track_->drawEnvironment(d, centre, face);
             if (effects_) effects_->drawReflections(centre);
