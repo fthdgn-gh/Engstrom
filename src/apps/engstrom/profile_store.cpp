@@ -1,6 +1,7 @@
 #include "profile_store.h"
 
 #include "assets/frontend/high_scores.h"
+#include "core/byte_reader.h"
 #include "core/config_file.h"
 #include "core/folders.h"
 #include "core/game_files.h"
@@ -226,7 +227,7 @@ ProfileStore::Crew ProfileStore::crew(const std::string& name) const {
         if (it != sections->end() && it->second.size() >= 0x60 + 15) {
             const uint8_t* d = it->second.data();
             const char* text = reinterpret_cast<const char*>(d + 0x60);
-            out.name = core::latin1ToUtf8(std::string(text, strnlen(text, 15)));
+            out.name = core::latin1ToUtf8(core::fixedText(text, 15));
             out.logo = int(d[0x20] | d[0x21] << 8 | d[0x22] << 16 | uint32_t(d[0x23]) << 24);
             if (!out.name.empty()) return out;
         }

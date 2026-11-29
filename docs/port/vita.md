@@ -9,7 +9,19 @@ Sony's own SDK is for licensed studios, which a GPL project cannot use.
 
 ## How it is built
 
-On Linux or WSL with VitaSDK installed (`~/vitasdk`, or `VITASDK` set):
+On Linux, WSL or macOS with VitaSDK installed (`~/vitasdk`, or `VITASDK`
+set). The vitaGL build (the default) needs these VitaSDK packages, which a
+fresh SDK does not have:
+
+```sh
+vdpm install sdl3 vitaGL vitaShaRK libmathneon SceShaccCgExt
+```
+
+and FFmpeg for the Vita, built once into `build/deps/ffmpeg-vita` by
+`tools/vita/build_ffmpeg.sh`. Then `tools/vita/build.sh engstrom.vpk-vpk`
+makes the game's VPK, `build/vita/src/apps/engstrom/engstrom.vpk`.
+
+The vkvita route builds its own dependencies:
 
 1. `tools/vita/build_deps.sh` builds the graphics dependencies once into
    `~/engstrom-vita-deps/prefix`, at the revisions in `tools/vita/pins.sh`:

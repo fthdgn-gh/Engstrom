@@ -36,4 +36,4 @@ cmake -S "$here" -B "$build" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$VITASDK/share/vit
     -DCMAKE_BUILD_TYPE=Release -DENGSTROM_DEV_TOOLS=ON -DENGSTROM_GFX="$gfx" -DENGSTROM_VITAGL_PROFILE=$profile "${extra[@]}" > "$build.configure.log" 2>&1 ||
     { tail -30 "$build.configure.log"; exit 1; }
 ninja -C "$build" "${targets[@]}"
-find "$build" -name '*.vpk' -newer "$build.configure.log" -printf '%p\n'
+find "$build" -name '*.vpk' -newer "$build.configure.log" -print
