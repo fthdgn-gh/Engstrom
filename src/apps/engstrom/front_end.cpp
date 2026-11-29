@@ -85,7 +85,7 @@ void FrontEnd::opened(const std::string& name) {
         }
         // Rows the window's code erases (`erase`: action words), each with a
         // bar of the list that follows it.
-        for (const std::string& action : e->list("erase")) {
+        for (const std::string& action : e->list("erase", platform::target())) {
             w.eraseMenuItem(e->get("menu", "MENU"), action);
             if (!e->get("follow").empty()) w.eraseLastMenuItem(e->get("follow"));
         }
@@ -209,7 +209,7 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
     // `lines`: english.txt lines, one under another; or a `text` of the
     // port's own.
     std::string out = message.get("text");
-    for (const std::string& n : message.list("lines")) {
+    for (const std::string& n : message.list("lines", platform::target())) {
         const int line = std::atoi(n.c_str());
         if (line < 0 || size_t(line) >= strings_.size()) continue;
         if (!out.empty()) out += "\n";

@@ -40,6 +40,10 @@ public:
         float number(const std::string& key, float fallback) const;
         // An array's values; a single value as a list of one; none when not set.
         std::vector<std::string> list(const std::string& key) const;
+        // The same, as set for a target (`target.<name>.<key>`, e.g.
+        // target.vita.erase), else for its family (the target's name up to a
+        // '-': target.linux.lines for linux-arm64), else for all (`key`).
+        std::vector<std::string> list(const std::string& key, const std::string& target) const;
     };
 
     // Adds a flow file. Throws core::ParseError naming `source` and the

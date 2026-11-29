@@ -13,6 +13,9 @@
 #   [message.<name>]   its settings
 #   on.<action> = "<move> [<target>]"   what an action does in that window or
 #                      message box
+#   target.<name>.<key> = ...   a setting for one target (vita, ps5,
+#                      windows-x64...) or a family of them (windows, linux,
+#                      macos), in place of <key> (erase, lines)
 #
 # Moves: goto (switch to; nothing when the window is already at the bottom),
 # reopen (switch to, even then), goto_after_exit, open (on top), close,
@@ -158,12 +161,18 @@ on.options = "goto opts_bg"
 on.extras  = "goto extras"
 on.quit    = "message quit_to_windows"
 on.back    = "message lose_progress"
+# A console's own button leaves a program: no QUIT row there.
+target.vita.erase = ["quit"]
+target.ps5.erase  = ["quit"]
 
-# "Quit to Windows" (english.txt 1608) and "ARE YOU SURE?" (86).
+# "Quit to Windows" (english.txt 1608) and "ARE YOU SURE?" (86); elsewhere
+# than Windows only the question (the game has no other quit line).
 [message.quit_to_windows]
-choices = "yesno"
-lines   = [1608, 86]
-on.yes  = "quit"
+choices            = "yesno"
+lines              = [1608, 86]
+target.linux.lines = [86]
+target.macos.lines = [86]
+on.yes             = "quit"
 
 # Back on the main menu: a warning about losing unsaved progress; YES returns
 # to the title screen. The line is chosen by its wording (which line the game

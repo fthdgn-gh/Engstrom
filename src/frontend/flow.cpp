@@ -69,6 +69,15 @@ std::vector<std::string> Flow::Entry::list(const std::string& key) const {
     return v.empty() ? std::vector<std::string>{} : std::vector<std::string>{v};
 }
 
+std::vector<std::string> Flow::Entry::list(const std::string& key, const std::string& target) const {
+    const std::string lower = core::toLower(target);
+    const std::string family = lower.substr(0, lower.find('-'));
+    for (const std::string& k : {key + "." + lower, key + "." + family}) {
+        if (lists.count(k) || settings.count(k)) return list(k);
+    }
+    return list(key);
+}
+
 void Flow::add(const std::string& text, const std::string& source) {
     const toml::table file = core::parseConfig(text, source);
     for (const auto& [group, node] : file) {
@@ -95,6 +104,24 @@ void Flow::add(const std::string& text, const std::string& source) {
                     }
                 } else if (setting.is_array()) {
                     e.lists[k] = core::configList(setting);
+                } else if (k == "target" && setting.is_table()) {
+                    // Settings for a target or a family (Entry::list(key,
+                    // target)): target.<name>.<key> = ..., kept as <key>.<name>.
+                    for (const auto& [target, settings] : *setting.as_table()) {
+                        const auto* own = settings.as_table();
+                        if (!own) core::configError(settings, source, "expected target.<name>.<key> = ...");
+                        for (const auto& [ownKey, value] : *own) {
+                            const std::string tk = core::toLower(std::string(ownKey.str())) + "." +
+                                                   core::toLower(std::string(target.str()));
+                            if (value.is_array()) {
+                                e.lists[tk] = core::configList(value);
+                            } else if (value.is_table()) {
+                                core::configError(value, source, "unexpected table " + tk);
+                            } else {
+                                e.settings[tk] = core::configText(value);
+                            }
+                        }
+                    }
                 } else if (setting.is_table()) {
                     core::configError(setting, source, "unexpected table " + k);
                 } else {
