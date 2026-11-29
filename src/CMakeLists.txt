@@ -19,6 +19,7 @@ add_subdirectory(apps/engstrom)
 # The developer tools (ENGSTROM_DEV_TOOLS): not in a release.
 if(ENGSTROM_DEV_TOOLS)
     add_subdirectory(apps/assetcheck)
+    add_subdirectory(apps/careercheck)
     add_subdirectory(apps/gfxcheck)
     add_subdirectory(apps/inputcheck)
     add_subdirectory(apps/racecheck)

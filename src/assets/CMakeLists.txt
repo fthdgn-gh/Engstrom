@@ -1,9 +1,10 @@
 # Readers for the game's file formats (docs/formats/), by area: car, track,
-# graphics, effects, audio, frontend.
+# graphics, effects, audio, frontend, career.
 
 add_library(engstrom_assets STATIC
     audio/audio_bank.cpp
     audio/engine_sound_tables.cpp
+    career/career_files.cpp
     car/boh_model.cpp
     car/car_defs.cpp
     car/car_dynamics.cpp

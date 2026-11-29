@@ -1,0 +1,435 @@
+# Career ("CMS")
+
+How the game's career mode works: its data files, what a career holds, how
+time passes, how events are made and entered, the car dealer and the car
+values, crew mates joining, and the end of the career. The save it lives in
+is `CMSGlobal.sav` ([saves.md](saves.md#cmsglobalsav)). Racing an event, its
+results, respect, the phone and hosting are described as they are ported.
+
+Random numbers: every draw comes from the game's `rand()` (the C runtime's:
+`seed = seed·214013 + 2531011`, value `(seed >> 16) & 32767`). Below, *r*
+is a draw divided by 32767, so it lies in [0, 1] with both ends possible;
+`rand() % n` and `rand() & m` are as written. The draws are listed in the
+order the game makes them. The state of the generator is not saved, and the
+game draws from the same sequence for other things (music, model loads,
+the race), so the port keeps the rules and their draw order, not the
+game's exact numbers.
+
+## Data files (`scripts.dat`)
+
+All four are text with one keyword per line, case-blind; `;` starts a
+comment; unknown keywords are skipped. Strings are in double quotes.
+
+| File | Read |
+|---|---|
+| `cmscrews.txt` | the crews, `[BeginCrew] n` … `[EndCrew]`, n = 0 (the player's crew) to 8 |
+| `cmscrewmates.txt` | the crew mates, `[BeginCrewmate] n` … `[EndCrewmate]`, n = 0 (the player) to 3 |
+| `cmscrewchallenges.txt` | three challenges per crew, `[BeginCrew] n` … `[EndCrew]` |
+| `cmsplayerscrewcollection.txt` | the garage of a new career: `BeginCar <id>` … `EndCar` with `BaseColour`, `MetallicColour`, `PearlescentColour` (as `carcollection.txt`, [car-defs.md](car-defs.md#default-colours)) |
+
+Not read by the game: `cmscareerchallenges.txt`, `_cmscrewmates.txt` and the
+18 `cmscrewNNcollection.txt` files (the rival crews draw their cars from one
+shared pool, "The rival car pool" below).
+
+### `cmscrews.txt`
+
+| Keyword | Arguments | Meaning |
+|---|---|---|
+| `CarColours` | base R G B, metallic R G B shine, pearl R G B shine | the crew's car colours |
+| `NeonColour`, `Wheels`, `WheelColor` | n | the crew's neon, rims and rim colour |
+| `EntranceFee` | n | the fee of the crew's events |
+| `PrizeMoney` | a b c | the crew's prizes (see "Prizes") |
+| `DriverName` | "name" skill aggression | a member; the first is the leader. At most 4 |
+| `ShortDriverName` | "name" | the members' short names, in the same order |
+| `WillAttendAt` | "crew" | this crew comes to the events that crew hosts |
+| `RespectFactor` | n | ten lines in order: CarCollection, BestCar, Crew, Damage, Circuit, Sprint, Bets, Cruise, Illegal, Host; each n / 100 |
+| `Circuit` | "track" "route" km difficulty | a circuit route (8 per crew) |
+| `P2P` | "track" "route" km | a point-to-point route (2) |
+| `Cruise` | "track" "route" km | a Show Off route (1) |
+| `Sprint` | "track" "route" km | a sprint route (1) |
+| `Illegal` | "track" "route" km | (1) |
+| `ProbP2P`, `ProbCruising`, `ProbSprint` | n | chances (n / 100) of the event types the crew hosts |
+| `ProbTerritory`, `ProbMake` | n | chances (n / 100) of a car criterion on its events |
+| `ProbMix`, `ProbCircuit`, `ProbModel` | n | read, used by nothing found |
+| `CarPref` | word | a country (NONE JAPAN USA EUROPE AUSTRALIA) or a make; for the rivals' car choice |
+
+A route line names the route by its track and route (world) names, matched
+in any case against the game's route table (`config/record-routes.toml`:
+the record slot is the route's id; the game also matches the track's name,
+which every line of the shipped file does). The difficulty column, the
+`Illegal` routes and the comment block at the top of the file are not used.
+
+Crew names (for `WillAttendAt`): `Players Crew` 0, `Urban Maulerz` 1,
+`Angel West Brotherhood` 2, `Vixens` 3, `The Wild Cats` 4, `Omega Tau` 5,
+`Public Chaos` 6, `The Lordz` 7, `Legion` 8. **Open:** the game compares the
+last two through hidden code; 7 and 8 are their places in the file. The names
+the screens show are the game's own short forms ("Player's crew", "A.W.B",
+…; `config/career.toml`).
+
+### `cmscrewmates.txt`
+
+`Name`, `ShortName`, `JoinThreshold` (respect needed), `JoinCrewIdx` (with
+which crew), `DrivingAbility` and `Recover` (the mate's skill and
+aggression, 0..100), `LearnRate` (skill gained per race), `ForgetRate`
+(read, no effect found). `DrivingLimit` and `RecoverLimit` are read and
+ignored: both limits are 100. `PhoneNumber` lines all set one shared
+number.
+
+### `cmscrewchallenges.txt`
+
+`Challenge <type> <value> <car> <reward> <circuit>`: type `LapTime`,
+`PerfectLap`, `Speed` (or `Cruise`, unused), the target (seconds, seconds,
+mph, score), the car the challenge must be driven in, the reward, and which
+of the host crew's eight circuits it runs on.
+
+## What a career holds
+
+- **The clock**: today's day of the month (0-based), a month counter that
+  only grows (month of the year = counter mod 12; 31 28 31 30 31 30 31 31
+  30 31 30 31 days, no leap years) and the days since the career began.
+  The calendar shows "YEAR n" with n = counter / 12 + 1; nothing else reads
+  the year or the weekday.
+- **Up to 30 events** (see "Events").
+- **The player**: money (never below 0), the counters below, the unlocks per
+  car ("Unlocks"), the crew mates hired (up to 4 counting the player), the
+  rivals' skill offset in career races (−0.4 at start), the intro flag.
+- **The garage**: up to 55 cars (each a full car record: parts, look,
+  damage, wear, its money spent and won and its race counts).
+- **Nine crews**: for each rival, its respect for the player (an integer;
+  Urban Maulerz start at 400, the others at 0), the respect still to apply
+  per category, the four rights (ATTEND, RACE, PINK SLIP, HOST), its three
+  challenges' state, its Show Off target (1000, doubled each time it is
+  beaten, at most 250000) and its side-bet stake (Urban Maulerz 2500, A.W.B
+  5000, Vixens 7500, The Wild Cats 15000, Omega Tau 40000, Public Chaos and
+  Legion 100000, The Lordz 250000). The player's crew holds the drivers'
+  names.
+- **Four crew mates** (the player is mate 0): joined or not, their skills,
+  races, wins, the month they joined, days since their last race, a day
+  counter for their join offer.
+- **The phone**: its model, its contacts, the messages waiting.
+- **The car dealer's stock**.
+- **The history graphs**: the player's money and each rival's respect, 50
+  samples in a ring.
+
+Not kept (rebuilt from the data files each time a career is loaded): the
+crews' names, routes, prizes, fees, factors and chances, the challenges'
+data, the mates' file values that are not in the save, the rival car pool.
+
+**Player counters**: wins by event type, wins by location crew, races
+lost, times each crew finished behind, and **races judged** (+1 for each
+judged race in which the player's crew placed); the dealer, the unlocks and
+the advice read the last one.
+
+## A new career
+
+In this order:
+
+1. The phone is reset; the first message waits 5 + 10·r seconds (one draw).
+2. The rival car pool is built (its draws).
+3. The garage is filled from `cmsplayerscrewcollection.txt`, each car with
+   the file's colours and otherwise the record's defaults; then the first
+   car's parts are randomised as a fully random car (every performance
+   category uniformly, a random body kit; the game's part randomiser,
+   [car-dynamics.md](car-dynamics.md#upgrades)), and each car's power is
+   computed.
+4. The crews are read from `cmscrews.txt`, the mates from
+   `cmscrewmates.txt`, the challenges from `cmscrewchallenges.txt`.
+5. The player: money 40000, last hosted meet type 7, rivals' skill offset
+   −0.4, every other counter 0; each car's unlocks start empty and are then
+   given nine entries of the unlock table ("Unlocks").
+6. The dealer is stocked ("The car dealer").
+7. The player joins their own crew as mate 0 (their name in the crew's first
+   driver slot).
+8. The player's crew gets ATTEND, RACE and HOST and respect 5000; Urban
+   Maulerz respect 400, which gives them ATTEND and RACE (≥ 100, ≥ 300).
+9. **The intro**: the intro flag is set, and the intro event is made for day
+   0 of month 0 ("The intro event").
+10. Events are added until 20 are open ("Keeping the list full").
+11. The history takes its first sample.
+
+The intro flag stays on until the player first opens the dealership or the
+workshop: that empties the garage (the intro cars were lent), and the
+career goes on normally. While it is on, no respect is applied.
+
+### The intro event
+
+A circuit hosted by Urban Maulerz on day 0 of month 0, attended by the
+player's crew and Urban Maulerz: no fee, no criteria, made by "The race of
+an event" and then given 2 laps of `Engstrom_R1`, prizes 5000 / 0 / 0,
+time of day 4 and weather 1. Its purse keeps the sum the race step gave it
+(plus 5000). **Open:** its car class (taken from the player's crew's cars
+by a rule not decoded; the port uses the class of the garage's best car).
+
+## Time
+
+A day passes only when the player skips a day on the calendar or goes to an
+event (the clock then walks day by day to the event's date). Racing,
+opening screens or declining calls do not pass time. **Open:** whether a
+race's results pass a day (a live check; none found in the code read).
+
+Each day that passes:
+
+1. The days-since-start count grows by one.
+2. An open event dated **today** (the day being left) is closed: an event
+   not attended is lost.
+3. The date moves one day on (month carry).
+4. On a new month: the dealer restocks.
+5. The crew mates' daily check ("Crew mates").
+6. Events are added until 20 are open.
+
+## Events
+
+An event record holds:
+
+| Field | Meaning |
+|---|---|
+| used, closed | a free slot; open; or closed (its day passed, it was attended or left) |
+| kind | normal, **host challenge** (won: HOST rights with the host crew; no lose-respect choice, no WATCH, no bets), **pink slip** (no prizes; the player's car is staked), **crew challenge** (no prizes; one of the host's three challenges) |
+| prototype | triple stakes: fee and prizes ×3; the entrants' cars need prototype parts |
+| challenge | which crew challenge (none 0xff) |
+| date | day of the month, month counter |
+| host crew | 1..8, 0 for an event the player hosts (then no fee for the player) |
+| location crew | whose district it is in (the same as the host in every builder) |
+| type | 0 crew challenge, 2 Show Off ("cruise"), 3 point-to-point, 4 circuit, 5 sprint |
+| fee, purse | the entry fee; the sum of the prizes |
+| race | see below |
+| attending crews | one flag per crew |
+| criteria | the cars allowed: of a country, of a make, a model (0 = any) |
+| class | 0..7 by power (≥ 800, 700, 600, 500, 400, 300, 200 bhp, else 7), 8 = any |
+| parts prize | a performance part as a prize (fee and prizes ×2): its category and the part |
+| time of day, weather | 1..4 and 1..2 for the race |
+
+The race: its type, whether it is a team race (more than one driver per
+crew), the most crews it takes (circuit 6, point-to-point 6, sprint 4,
+cruise and challenge 1), the crews racing, drivers per crew (1..3), the
+cars in all, the route (its id and its place in the host's list), the laps
+(127 for a Show Off), its length (laps × the route's km; 1.0 for a Show
+Off) and prizes for 1st, 2nd and 3rd.
+
+There is at most one event per date: every builder refuses a date that
+already has a used event.
+
+### Keeping the list full
+
+While fewer than 20 events are open: take the date of the latest event
+(the latest month, then the latest day; day 0 of month 0 when there is
+none), add `(rand() & 3) + 1` days and try to make an event there. A try
+that fails tries again from the same latest date, with new draws.
+
+### The calendar's own events
+
+Each time the calendar opens, and the garage is not empty, the game makes
+sure there are **6 open events that are not Show Offs and that the player
+could enter or bet on** (entry check reasons 4 and 6, "Entering"): up to
+102 tries, each at a date 2 + `rand() % 20` days after today; a date that
+already has an event is drawn again (the redraws stop after 100 collisions
+in a visit). These tries are "from the calendar" (below).
+
+### Making an event
+
+From a date, "from the calendar" or not:
+
+1. A date that has an event: no event.
+2. **Host** `(rand() & 7) + 1`; the location crew = the host.
+3. **Parts prize** (only when the garage is not empty): one `rand() & 7`;
+   on 1, and if the open events with a parts prize are no more than 5 (when
+   races judged > 12) or no more than 3 (when races judged is 6..12;
+   none below that): a car of the garage is chosen (**Open:** which), then a
+   random category `rand() % 10` is drawn until the category has parts and
+   the car's unlock for it is 2 (at most 51 draws), and a random part of it
+   `rand() % parts`. The event's class becomes that car's class.
+4. **Prototype**: with no parts prize, when the host owns cars with more
+   than 3 prototype parts: one *r*; prototype when *r* > 0.8.
+5. **Type**: circuit by default; *r* < the host's ProbP2P → point-to-point;
+   *r* < ProbCruising (and no parts prize, not prototype) → Show Off; *r* <
+   ProbSprint → sprint. Three draws always; a later hit wins over an
+   earlier one.
+6. **Class**: a Show Off: any class (8) and no parts prize. Otherwise,
+   with no parts prize: one draw;
+   the class comes from the host's cars when the draw `& 3` is 0 or the
+   host is crew 4 or above, else from the player's garage ("Picking a
+   class").
+7. **Attendance**: for each crew in order, "Coming to an event"; then the
+   host is marked as coming. Fewer than 3 crews coming before the host is
+   marked: no event.
+8. **Fee**: the host's EntranceFee, ×2 with a parts prize, ×3 when
+   prototype, 0 for a Show Off.
+9. **Criteria** (not for a Show Off, prototype or parts-prize event): one
+   *r*; *r* < ProbTerritory → the country of a random car of the host's
+   (`rand() % cars`), and the class becomes that of the first such car;
+   else one *r*; *r* < ProbMake → the make of a random car of the host's,
+   the class that of the first car of that make. If no class results, the
+   class is 7 and the criteria are dropped. **Open:** the class the game
+   takes for a country criterion (hidden code; the port takes the first
+   such car's).
+10. The race ("The race of an event"), then the conditions ("Time of day
+    and weather").
+11. **Accept or drop** (races judged = *j*):
+    - an empty garage: accepted;
+    - a Show Off when more than one Show Off is open: dropped;
+    - the entry check fails (the player cannot even watch): dropped, unless
+      *j* ≥ 6, not from the calendar, and no open event fails the check;
+    - accepted when the intro is on, or the entry reason is not 0, 1 or 7,
+      or (not from the calendar, *j* ≥ 4 and fewer than 2 open events have
+      reason 0, 1 or 7); else dropped.
+    An accepted event takes the first free slot (none free: dropped).
+
+### Picking a class
+
+From a crew's cars (the player's garage, or for a rival the rival car pool):
+no cars → `rand() % 7`. While the intro is on: one *r*; 6 if *r* ≤ 0.25,
+else 7. Otherwise up to 100 rounds: draw `rand() % 9` until it hits a class
+one of the cars has; for a class 1..7, one more `rand() % 5`, and on 1 the
+class one faster; stop when the class is no faster than the crew's limit
+(7, 7, 7, 7, 6, 6, 5, 5, 4 for crews 0..8; the 100th round's class stands).
+
+### Coming to an event
+
+The player's crew never "comes" (it enters). Vixens always come to a Show
+Off. Any other crew must own (a rival: in the pool) a car matching each
+criterion at the event's class and a car of the class (any class passes
+"8"), and a car with more than 3 prototype parts for a prototype event; then
+with a parts prize it comes if it attends the host's events; otherwise if
+it attends the host's events **and** one *r* > 0.25.
+
+### The race of an event
+
+1. By type:
+   - crew challenge: 1 driver, 1 crew, 1 lap, on the host's circuit the
+     challenge names (a Show Off challenge: the host's Show Off route, 127
+     laps);
+   - Show Off: 1 driver, 1 crew, 127 laps, route `rand() % routes`;
+   - point-to-point: drivers 1 for a host challenge or pink slip, else
+     `rand() % 3 + 1`; up to 6 crews; 1 lap; route `rand() % routes`;
+   - circuit: drivers 1 for a host challenge, pink slip or while the intro
+     is on, else `rand() % 3 + 1`; up to 6 crews; route `rand() % 8`; laps
+     = round(L / km) with L = 16 − class, or when prototype one
+     `rand() & 1`: L = 15 on 1, 10 on 0; at least 2 laps;
+   - sprint: 1 driver, up to 4 crews, 1 lap, route `rand() % routes`.
+2. **Drivers per crew**: 4 or more → 3; more than the player's crew mates
+   → one *r*, < 0.5 → as many as the mates; then always one *r*, < 0.25 → 1.
+3. **Crews racing**: up to 1000 draws `rand() % 9`: an attending crew not
+   yet picked is picked, unless 6 cars are already in or the crew limit is
+   reached (then stop). The host is not forced in.
+4. **Prizes** from the host's PrizeMoney a, b, c by the crews racing: 2 or
+   3 crews → a, 0, 0; 4 → a, **c**, 0; 5 or 6 → a, b, c; a pink slip or
+   crew challenge → none. Each × the class factor (3.0, 2.5, 2.0, 1.8, 1.5,
+   1.2, 1.1, 1.0, 0.0 for classes 0..8), truncated, ×2 with a parts prize,
+   ×3 when prototype. The purse adds them up.
+
+### Time of day and weather
+
+A pink slip: time 3 + `rand() & 1`; weather 2 if `rand() % 5` is 2, else 1.
+A Show Off or crew challenge: weather 1, time `rand() % 3 + 1`. Otherwise
+weather 1 on `rand() & 1`, else 2; time `(rand() & 3) + 1`. **Open:** what
+the values select (the race setup reads them).
+
+### Entering
+
+The entry check gives a reason; in order:
+
+| Test | Reason | Can the player go? |
+|---|---|---|
+| closed | 5 | no |
+| a Show Off and the garage is empty | 2 | no |
+| no ATTEND right with the host, not a crew challenge, and not a Show Off hosted by crews 1..4 | 3 | no |
+| more drivers per crew than the player's crew mates | 7 | yes (watch) |
+| money below the fee | 4 | yes (watch) |
+| no RACE right with the host, not a crew challenge | 0 (with ATTEND and not a Show Off), else 6 | yes |
+| the player's crew lacks as many cars as drivers per crew matching each criterion at the class | 1 | yes (watch) |
+| (prototype events and the class: hidden code, **Open**) | | |
+| otherwise | 6 | yes, race |
+
+Reason 6 = can race (green on the calendar); 0, 1, 4, 7 = can bet but not
+race (yellow); 2, 3, 5 = cannot enter (dark red).
+
+## The rival car pool
+
+Five passes over the 52 cars of the game's car table: stock (with the
+nitro part 1), then the part randomiser at Street, Sports and Competition
+level, then the best parts ("max"); 260 cars shared by all rival crews.
+Their power and class are computed. It is drawn again at every load.
+
+## Car values
+
+- **Value**: the car's VALUE, + 500·(index + 3) for each visual slot fitted
+  with a custom part (index > 0 and not "none"), + each performance part's
+  COST; at least 199; truncated.
+- **Capped value**: the same with each added term capped at 15000.
+- **Sell value**: max(0.7·value − 3·repair cost, 0.2·value), truncated.
+- **Repair cost**: the body (capped value × body damage × 0.1), brakes
+  (when worn over 0.1: 0.3 × the brake part's COST up to 5000, 100 at
+  least), tyres (the same with 200 at least), the nitro tank refill (when
+  not full and a nitro part is fitted: 0.1 × its COST up to 15000); a total
+  above 0 is kept between 500 and 25000.
+- **Class**: by the power, truncated (the table under "Events").
+
+## The car dealer
+
+**Restock** (a new career and each new month): the stock is replaced.
+For each of the 52 cars whose tier (`config/career.toml`) satisfies 3 ×
+tier ≤ races judged: one stock car, then `rand() & 1` → another, then
+`rand() & 1` → another. A higher tier than ever offered sends a phone
+message from "Mr. Jeffs Motors": the player's name and one of four lines
+(`rand() & 3`, game text 487..490). The stock is then sorted by power,
+highest first (equal power keeps its order).
+
+**A stock car**, in draw order:
+
+1. price = VALUE + 100 × `rand() % 5`;
+2. a car that cardefs lists as NEW: `rand() % 100` > 50 → sold used;
+3. mileage: new `rand() % 15`, used `rand() % 50000` + 5000;
+4. a NEW car sold used: price = trunc(trunc(price × 0.8) − mileage × 0.1);
+5. condition: Good when the mileage is over 20000, else Excellent;
+6. a used car: `rand() % 100` > 60 → Poor: `rand() % 3` + 1 = its damage
+   pattern (applied when the car is bought), price × 0.9;
+7. paint: a random palette entry (`rand() % entries`), its base colour for
+   all three colours, no shine;
+8. its power as stock.
+
+Dealer cars are always stock.
+
+## Unlocks
+
+Per car of the car table, the player holds: each performance category's
+highest part level unlocked, each visual slot's highest index unlocked,
+the paint unlocked (metallic from 0, pearl from 1), and a place in the
+**unlock table** (`config/career.toml`: entries of slot, level and kind:
+performance category, visual slot or paint). Giving a car *n* unlocks walks
+the table from its place: each entry that raises something counts one
+(a visual entry for slot 0 also raises slots 1 and 4 without counting),
+until *n* are given or the table ends.
+
+A new career gives every car nine: suspension, exhaust, induction, brakes,
+tyres and wheels at Street, neon, metallic and pearl paint, spoilers up to
+4.
+
+## Crew mates
+
+Each day, for each mate 1..3 not yet joined, while the player has fewer
+than 4: if the respect of the mate's crew is **above** its threshold, the
+mate's counter grows; when it passes 5·i + 30 (i the mate's number), the
+mate calls ("Let driver join crew?") and every mate's counter restarts at 0.
+Counters start at 100, so the first call comes on the first day the
+respect is high enough. Joined mates count the days since their last race.
+
+With the shipped file: Vito when Urban Maulerz' respect is over 650, Amber
+when A.W.B's is over 350, Chief when the Vixens' is over 400.
+
+Joining: the mate takes the next slot in the player's crew (their short
+name in the crew's driver slots); no wage, no share; mates never leave.
+
+## The end of the career
+
+Each time the calendar opens: when every rival's respect is at least 1000
+and all 24 crew challenges are won, once: the message "Career 100%
+complete" (game text 1939), every car's unlocks raised to 3, and the
+Extreme Nitrous arcade series opens. The career then goes on; there is no
+game over. The progress shown is the sum over the rivals of min(respect,
+1000) + 40 per won challenge, divided by 8960 (at most 0.99 until
+complete).
+
+**Open** (to be settled by live reads): the rival crews 7 and 8's names in
+`WillAttendAt`; the class of a country criterion; the parts-prize car; the
+prototype entry tests; the intro event's class; whether a race passes a
+day.

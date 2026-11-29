@@ -1,0 +1,96 @@
+# The career's tables that the game keeps in its executable, not in a data
+# file (docs/formats/career.md). Cars are named by their id in the game's car
+# table (config/car-table.toml), matched in any case.
+
+# The crews' names as the career's screens show them, crews 0..8 (the data
+# file's names are longer: "Angel West Brotherhood").
+crew-names = ["Player's crew", "Urban Maulerz", "A.W.B", "Vixens", "The Wild Cats",
+              "Omega Tau", "Public Chaos", "The Lordz", "Legion"]
+
+# The side-bet stake each crew starts with, crews 0..8 (docs/formats/career.md,
+# "What a career holds").
+side-bet-stakes = [0, 2500, 5000, 7500, 15000, 40000, 100000, 250000, 100000]
+
+# The slowest class each crew's events may take when a class is picked for
+# them, crews 0..8 ("Picking a class").
+class-limits = [7, 7, 7, 7, 6, 6, 5, 5, 4]
+
+# Prize factor by event class 0..8 (8 = any class).
+class-prize-factors = [3.0, 2.5, 2.0, 1.8, 1.5, 1.2, 1.1, 1.0, 0.0]
+
+# Power (bhp) at which classes 0..6 begin; slower cars are class 7.
+class-bhp = [800, 700, 600, 500, 400, 300, 200]
+
+# The respect at which a rival gives ATTEND, RACE, PINK SLIP and HOST rights.
+rights-respect = [100, 300, 600, 1000]
+
+# The dealer's tier of each car: offered once 3 x tier <= races judged
+# ("The car dealer").
+[dealer-tiers]
+celica = 4
+civicR = 5
+clio = 5
+CRX = 0
+focus = 2
+Evo8 = 11
+GTR = 10
+IMP = 4
+NSX = 10
+peugeot_206 = 0
+RX7 = 8
+trans = 12
+vette_zo6 = 12
+viper = 12
+vw_corrado = 6
+punto = 1
+golf = 2
+corsa = 3
+eclipse = 2
+s2000 = 3
+supra = 10
+integra = 6
+mx5 = 1
+civic_97 = 3
+mustang68 = 4
+neon = 3
+monaro = 9
+wrx2 = 8
+fto = 7
+celica_2 = 4
+mr2 = 5
+evo6 = 7
+prelude = 4
+300zx = 7
+350z = 5
+3000gt = 9
+integra2 = 6
+mustang2 = 6
+camaro = 11
+charger = 8
+corolla = 2
+dodge_srt = 7
+vette_2 = 6
+mrs = 5
+camaro70 = 11
+falcon = 9
+rsx = 6
+ac_integra = 6
+ac_nsx = 10
+RX8 = 8
+beetle = 0
+focus_2 = 1
+
+# The unlock table ("Unlocks"): in order, each entry's kind ("part" a
+# performance category, "visual" a visual slot, "paint"), its slot (category
+# 0 SUSPENSION .. 9 GEARBOX, or visual slot 0 FBUMP .. 9 neon) and the level
+# (part level 0 Street .. 3 Prototype, or visual index) it raises to.
+unlocks = [
+    ["part", 0, 0], ["part", 1, 0], ["part", 8, 0], ["part", 5, 0], ["part", 6, 0],
+    ["part", 4, 0], ["visual", 9, 0], ["paint", 1, 1], ["paint", 0, 0], ["visual", 3, 4],
+    ["visual", 2, 0], ["part", 2, 0], ["visual", 0, 0], ["part", 3, 0], ["part", 1, 1],
+    ["part", 8, 1], ["part", 5, 1], ["part", 6, 1], ["visual", 3, 8], ["visual", 2, 1],
+    ["part", 0, 1], ["part", 4, 1], ["part", 2, 1], ["visual", 9, 1], ["visual", 0, 1],
+    ["part", 3, 1], ["part", 1, 2], ["part", 8, 2], ["part", 5, 2], ["part", 6, 2],
+    ["visual", 3, 100], ["visual", 2, 2], ["part", 0, 2], ["part", 4, 2], ["part", 2, 2],
+    ["visual", 9, 2], ["visual", 0, 2], ["part", 3, 2],
+]

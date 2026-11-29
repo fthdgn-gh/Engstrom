@@ -1,4 +1,4 @@
-# Races and game modes: sessions, opponents, cameras, race audio and the HUD.
+# Races and game modes (the career too): sessions, opponents, cameras, race audio and the HUD.
 
 add_library(engstrom_game STATIC
     ai/ai_controls.cpp
@@ -17,6 +17,8 @@ add_library(engstrom_game STATIC
     camera/chase_camera.cpp
     camera/track_intro.cpp
     camera/tv_camera.cpp
+    career/career_save.cpp
+    career/career_state.cpp
     custom/custom_race.cpp
     hud/race_hud.cpp
     options/options.cpp

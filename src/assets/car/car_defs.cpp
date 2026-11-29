@@ -46,8 +46,8 @@ const CarDef* CarDefs::find(const std::string& id) const {
     return nullptr;
 }
 
-std::map<std::string, Paint> parseCarCollection(const std::vector<uint8_t>& data) {
-    std::map<std::string, Paint> out;
+std::vector<std::pair<std::string, Paint>> parseCarCollectionList(const std::vector<uint8_t>& data) {
+    std::vector<std::pair<std::string, Paint>> out;
     std::istringstream text(std::string(data.begin(), data.end()));
     Paint paint;
     std::string car;
@@ -57,7 +57,7 @@ std::map<std::string, Paint> parseCarCollection(const std::vector<uint8_t>& data
         for (std::string word; line >> word;) w.push_back(word);
         if (w.empty() || w[0][0] == ';') continue;
         if (w[0] == "BeginCar" && w.size() > 1) {
-            car = core::toLower(w[1]);
+            car = w[1];
             paint = Paint{};  // white, black metallic, white pearlescent until set
             std::fill(paint.base, paint.base + 3, 1.0f);
             std::fill(paint.pearlescent, paint.pearlescent + 3, 1.0f);
@@ -71,10 +71,16 @@ std::map<std::string, Paint> parseCarCollection(const std::vector<uint8_t>& data
         } else if (w[0] == "PearlescentColour") {
             readColour(w, paint.pearlescent, nullptr);
         } else if (w[0] == "EndCar" && !car.empty()) {
-            out[car] = paint;
+            out.emplace_back(car, paint);
             car.clear();
         }
     }
+    return out;
+}
+
+std::map<std::string, Paint> parseCarCollection(const std::vector<uint8_t>& data) {
+    std::map<std::string, Paint> out;
+    for (auto& [car, paint] : parseCarCollectionList(data)) out[core::toLower(car)] = paint;
     return out;
 }
 
@@ -129,6 +135,8 @@ CarDefs parseCarDefs(const std::vector<uint8_t>& data) {
                 if (w.size() > 2) car->country = w[2];
             } else if (key == "VALUE" && w.size() > 1) {
                 car->value = std::atoi(w[1].c_str());
+            } else if (key == "STATE" && w.size() > 1) {
+                car->soldUsed = core::toUpper(w[1]) != "NEW";
             } else if (key == "STANDARD" && w.size() > 2) {
                 car->standardParts[w[1]] = w[2];
             } else if (key == "STANDARDWHEELS" && w.size() > 1) {

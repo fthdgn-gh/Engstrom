@@ -24,6 +24,7 @@ struct CarDef {
     std::string manufacturer;
     std::string country;
     int value = 0;
+    bool soldUsed = false;                             // STATE: any word but NEW (the career's dealer sells it used)
     std::map<std::string, std::string> standardParts;  // slot -> mesh
     std::string standardWheels;                        // mesh, e.g. "WHEEL_350Z"
     std::string standardExhaust;                       // mesh, e.g. "EXHAUST_S16"
@@ -82,6 +83,9 @@ CarDefs parseCarDefs(const std::vector<uint8_t>& data);
 // MetallicColour the metallic one; the shines are the game's defaults
 // (metallic 0.5, pearlescent 0.1).
 std::map<std::string, Paint> parseCarCollection(const std::vector<uint8_t>& data);
+// The same in file order, each car's id as written: a career's first garage
+// (cmsplayerscrewcollection.txt; docs/formats/career.md).
+std::vector<std::pair<std::string, Paint>> parseCarCollectionList(const std::vector<uint8_t>& data);
 
 // The neon underglow colours (cardefs.txt "[NeonColour] r g b" lines, RGB
 // 0..255), from which the game picks one at random for each car whose parts

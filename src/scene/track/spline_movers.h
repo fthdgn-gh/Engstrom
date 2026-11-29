@@ -6,6 +6,7 @@
 // the spline node's own frame (its placement carries no rotation).
 // Docs: docs/formats/track.md, "Moving objects".
 
+#include "core/crt_random.h"
 #include "core/math.h"
 
 #include <array>
@@ -15,18 +16,8 @@
 
 namespace scene {
 
-// The game's rand() (the MSVC runtime's): one sequence for every draw at
-// load (riders' speeds and start knots).
-class CrtRandom {
-public:
-    int next() {
-        seed_ = seed_ * 0x343fdu + 0x269ec3u;
-        return int((seed_ >> 16) & 0x7fff);
-    }
-
-private:
-    uint32_t seed_ = 1;  // the runtime's default; the game's own seed is not decoded
-};
+// The game's rand() at load (riders' speeds and start knots).
+using CrtRandom = core::CrtRandom;
 
 // A spline node's curve: cubic Bézier segments
 // from knot i (its point and out handle) to knot i + 1 (its in handle and
