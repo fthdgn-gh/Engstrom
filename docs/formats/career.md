@@ -538,8 +538,24 @@ Respect changes here apply at once (never below 0), each with its popup
 (`CMSRespectMsg`). A bet agreed (accepted, or the player's offer taken)
 adds the leader to the phone's contacts, "short name (crew)", with "… is
 now in your mobile phone contacts list." (471) when new.
-**Open:** the race's outcome for the bet (the payout and a pink slip's
-cars): the leader's scene after the race (`characterPostRace`).
+
+**After the race** (`characterPostRace`, after the results' CONTINUE when
+a side bet or pink slip was on; the side bet's respect is already in the
+results): the leader again, both cars shown, "BET WON" / "BET LOST" /
+"PINK SLIP WON" / "PINK SLIP LOST" (425..428), the pot (2 × the stake) and
+the cash. A won side bet pays 2 × the stake into the money at once (the
+stake was paid when agreed), and each of the player's race cars counts
+the stake as won; a lost one pays nothing. Then one clip from the leader's
+side: the player won `_LOSES_CASH1..3`, lost `_WINS_CASH1..3` (`rand() %
+3`), a pink slip `_LOSES_PINKSLIP1` / `_WIN_PINKSLIP1` (no draw); then idle
+clips as before (no impatient ones). After 3 s the pot counts down 5 % a
+frame (into the cash shown when won). SELECT, at any time, goes on (the
+results' next screen). As it closes, a pink slip changes hands: lost, the
+garage's last car (the staked one, put back last before the race) is gone
+and the crew's pink slips to offer drop to 0; won with fewer than 55 cars,
+a copy of the rival leader's car (its parts, look and livery) joins the
+garage and the crew has one more pink slip to offer (**Open:** which unlock
+marks its parts raise); won with 55 cars, nothing.
 
 ### The race's settings
 

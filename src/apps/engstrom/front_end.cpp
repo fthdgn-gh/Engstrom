@@ -142,6 +142,11 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "careerresults") events_.openResults(w);
         if (kind == "careergridwalk" && career_.career() && events_.meeting())
             gridWalk_.open(w, *career_.career(), *events_.meeting());
+        if (kind == "careerbetafter" && career_.career() && events_.meeting()) {
+            betScene_.openAftermath(w, *career_.career(), *events_.meeting());
+            audio_.setMusicShare(0.0f);
+            audio_.setMovieVolume(options_.speech);
+        }
         if (kind == "careerbet" && career_.career() && events_.meeting()) {
             // The leader speaks at the SPEECH volume; the music is silenced.
             betScene_.open(w, *career_.career(), *events_.meeting());
@@ -1060,8 +1065,19 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         // (the game's autosave), then the hub.
         events_.closeResults();
         if (career_.career()) career_.career()->commitRespect();
+        // A side bet or pink slip: the leader after the race first.
+        if (events_.meeting() && events_.meeting()->sideBet().agreed) {
+            if (auto route = flow_.route(name, "bet")) follow(*route);
+            return;
+        }
         if (auto route = flow_.route(name, "continue")) follow(*route);
         // Open: the game's SAVING... window here; the port saves at once.
+        if (!career_.save()) showMessage("save_failed");
+    } else if (kind == "careerbetafter") {
+        if (!betScene_.stepAftermath(window(name), movies_, code, sounds_)) return;
+        audio_.setMusicShare(1.0f);
+        audio_.setMovieVolume(options_.sfx);
+        if (auto route = flow_.route(name, "continue")) follow(*route);
         if (!career_.save()) showMessage("save_failed");
     } else if (kind == "careerkey") {
         // The calendar key closes on SELECT only.
@@ -1143,8 +1159,9 @@ void FrontEnd::draw(gfx::Device& device, float width, float height, float second
     if (topKind == "arcaderaces") arcade_.stepRaceViews(window(top), frameSeconds);
     if (topKind == "careercalendar" && career_.calendar()) career_.calendar()->animate(window(top), frameSeconds);
     if (topKind == "careercars") events_.stepViews(window(top), frameSeconds);
+    if (topKind == "careermeeting") events_.stepMap(frameSeconds);
     if (topKind == "careergridwalk") gridWalk_.animate(window(top), frameSeconds);
-    if (topKind == "careerbet") betScene_.animate(window(top), frameSeconds);
+    if (topKind == "careerbet" || topKind == "careerbetafter") betScene_.animate(window(top), frameSeconds);
     if (topKind == "customcar" || topKind == "customsetup") custom_.stepViews(window(top), frameSeconds);
     const bool boxOpen = messageBox_ != nullptr;
     static core::Section& windows = core::section("menu draw: windows");

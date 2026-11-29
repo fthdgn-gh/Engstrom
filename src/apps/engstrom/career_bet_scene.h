@@ -43,6 +43,7 @@ public:
 private:
     std::string line(int n) const;
     void showMenu(play::FrontEndWindow& w);
+    void showCarViews(play::FrontEndWindow& w, const game::career::Meeting& meeting);
     void showCars(play::FrontEndWindow& w);
 
     gfx::Device& device_;
@@ -59,6 +60,18 @@ private:
     game::career::BetTalk::Ask ask_ = game::career::BetTalk::Ask::None;
     std::string note_;
     float fade_ = 1.0f;  // SKIPFADE
+
+public:
+    // --- After the race (`characterPostRace`): the outcome, the pot, the
+    // leader's reaction; SELECT goes on.
+    void openAftermath(play::FrontEndWindow& w, game::career::Career& career, game::career::Meeting& meeting);
+    // True when SELECT ends it (the pink slip handed over, the bet over).
+    bool stepAftermath(play::FrontEndWindow& w, play::MoviePlayer& movies, frontend::UiCode code,
+                       frontend::UiSounds& sounds);
+
+private:
+    std::unique_ptr<game::career::BetAftermath> after_;
+    float pot_ = 0, cashShown_ = 0, potDelay_ = 0;
 };
 
 } // namespace engstrom

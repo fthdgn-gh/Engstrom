@@ -419,4 +419,79 @@ bool BetTalk::takeNewContact(std::string& name) {
     return true;
 }
 
+// --- After the race ------------------------------------------------------------------
+
+BetAftermath::BetAftermath(Career& career, Meeting& meeting) : career_(career), meeting_(meeting) {
+    // A won side bet pays twice the stake (paid when agreed); each of the
+    // player's race cars counts the stake as won.
+    const SideBet& b = meeting.sideBet();
+    CareerState& s = career.state();
+    before_ = s.player.money;
+    pot_ = 2 * int(b.stake);
+    if (b.won && !b.pinkSlip) {
+        career.addMoney(pot_);
+        for (const Meeting::GridEntry& g : meeting.grid()) {
+            if (g.crew != 0 || g.car >= int(s.garage.size())) continue;
+            s.garage[size_t(g.car)].won += float(int(b.stake));
+            s.player.carWinnings += int(b.stake);
+        }
+    }
+}
+
+bool BetAftermath::won() const {
+    return meeting_.sideBet().won;
+}
+
+std::string BetAftermath::folder() const {
+    const std::string leader = kLeaders[std::clamp(meeting_.sideBet().rival, 0, kCrews - 1)];
+    return leader + "\\" + leader;
+}
+
+int BetAftermath::outcomeLine() const {
+    const SideBet& b = meeting_.sideBet();
+    return b.pinkSlip ? (b.won ? 427 : 428) : (b.won ? 425 : 426);
+}
+
+std::string BetAftermath::advance() {
+    const SideBet& b = meeting_.sideBet();
+    if (!reacted_) {
+        // The leader's side: the player's win is the leader's loss.
+        reacted_ = true;
+        if (b.pinkSlip) return b.won ? "_LOSES_PINKSLIP1" : "_WIN_PINKSLIP1";
+        return std::string(b.won ? "_LOSES_CASH" : "_WINS_CASH") + std::to_string(career_.random().below(3) + 1);
+    }
+    const int r = career_.random().below(100);
+    if (r < 20) return "_WAITCYCLE1";
+    if (r < 40) return "_WAITCYCLE2";
+    if (r < 60) return "_WAITCYCLE3";
+    if (r < 75) return "_COUGH1";
+    if (r < 85) return "_YAWN1";
+    return career_.state().player.introPending ? "_COUGH1" : "_SIGH1";
+}
+
+void BetAftermath::close() {
+    SideBet& b = meeting_.sideBet();
+    CareerState& s = career_.state();
+    if (b.pinkSlip) {
+        CrewState& rival = s.crews[size_t(b.rival)];
+        if (!b.won) {
+            // The staked car (the garage's last since the save) is gone.
+            if (!s.garage.empty()) s.garage.pop_back();
+            rival.pinkSlips = 0;
+        } else if (int(s.garage.size()) < kGarageSize) {
+            // A copy of the rival leader's car joins the garage.
+            for (const Meeting::GridEntry& g : meeting_.grid()) {
+                if (g.crew != b.rival || g.member != 0) continue;
+                CarRecord car = career_.crewCarRecord(g.crew, g.car);
+                car.damage.fill(0);
+                s.garage.push_back(car);
+                ++rival.pinkSlips;
+                break;
+            }
+        }
+        career_.garageChanged();
+    }
+    b.clear();
+}
+
 } // namespace game::career

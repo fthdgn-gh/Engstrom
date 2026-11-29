@@ -30,6 +30,7 @@ struct SideBet {
     std::vector<Offer> offers;  // the player's choices (their own bet)
     std::array<bool, kCrews> asked{};
     bool rivalChallenged = false;  // a leader challenged the player at this event
+    bool won = false;              // the race's outcome for it (the results set it)
 
     // The crew's seven offers: (0.4 + 0.2 j) x the base, down to 100.
     void buildOffers(const Career& career, int crew);
@@ -144,6 +145,30 @@ private:
     CarRecord staked_;  // a pink slip's car while it is out of the garage
     bool carOut_ = false;
     End end_ = End::None;
+};
+
+// The leader after the race (docs/formats/career.md, "Side bets"): the
+// side bet paid as it opens, the pink slip's car handed over as it closes.
+class BetAftermath {
+public:
+    BetAftermath(Career& career, Meeting& meeting);
+
+    std::string folder() const;
+    // The clip to start once none plays: the leader's reaction first, then
+    // idle clips.
+    std::string advance();
+    int outcomeLine() const;          // "BET WON" .. "PINK SLIP LOST" (425..428)
+    int pot() const { return pot_; }  // 2 x the stake
+    int moneyBefore() const { return before_; }
+    bool won() const;
+    // Leaving: the pink slip's car changes hands; the bet is over.
+    void close();
+
+private:
+    Career& career_;
+    Meeting& meeting_;
+    bool reacted_ = false;
+    int pot_ = 0, before_ = 0;
 };
 
 } // namespace game::career

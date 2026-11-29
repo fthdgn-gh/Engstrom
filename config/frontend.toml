@@ -339,6 +339,12 @@ on.left = "goto cmscalendar"
 [window.cmsraceresults]
 kind        = "CareerResults"
 on.continue = "goto cmsmainmenu"
+on.bet      = "goto characterpostrace"
+
+# The leader after a side bet or pink slip race ("Side bets").
+[window.characterpostrace]
+kind        = "CareerBetAfter"
+on.continue = "goto cmsmainmenu"
 
 # "Congratulations! Career 100% complete. ..." (1939)
 [message.career_complete]

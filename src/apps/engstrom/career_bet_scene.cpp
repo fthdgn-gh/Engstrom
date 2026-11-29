@@ -67,7 +67,18 @@ void CareerBetScene::open(play::FrontEndWindow& w, game::career::Career& career,
     s.setText("CASH", careerMoney(st.player.money));
     s.setText("DATE", careerDate(st.clock.today, strings_));
 
+    showCarViews(w, meeting);
+    showCars(w);
+}
+
+void CareerBetScene::showCarViews(play::FrontEndWindow& w, const game::career::Meeting& meeting) {
     // The two cars: the leader's and the player's.
+    scene::UiScreen& s = w.screen();
+    const game::career::Career& career = *career_;
+    const game::career::CareerData& d = career.data();
+    const game::career::CareerState& st = career.state();
+    const game::career::SideBet& bet = meeting.sideBet();
+    const auto& members = d.crews[size_t(bet.rival)].file.members;
     const game::career::Meeting::GridEntry *mine = nullptr, *theirs = nullptr;
     for (const auto& g : meeting.grid()) {
         if (g.member != 0) continue;
@@ -96,7 +107,6 @@ void CareerBetScene::open(play::FrontEndWindow& w, game::career::Career& career,
     };
     view(leaderCar_, "CAR_CHARACTER", theirs);
     view(playerCar_, "CAR_PLAYER", mine);
-    showCars(w);
 }
 
 void CareerBetScene::close() {
@@ -246,6 +256,58 @@ void CareerBetScene::animate(play::FrontEndWindow& w, float seconds) {
     w.screen().setAlpha("SKIPFADE", fade_);
     if (leaderCar_) leaderCar_->step(seconds);
     if (playerCar_) playerCar_->step(seconds);
+}
+
+// --- After the race ------------------------------------------------------------------
+
+void CareerBetScene::openAftermath(play::FrontEndWindow& w, game::career::Career& career,
+                                   game::career::Meeting& meeting) {
+    career_ = &career;
+    meeting_ = &meeting;
+    after_ = std::make_unique<game::career::BetAftermath>(career, meeting);
+    clip_.clear();
+    clipFrames_ = 0;
+    fade_ = 1.0f;
+    scene::UiScreen& s = w.screen();
+    showCarViews(w, meeting);
+    s.setText("OUTCOME", line(after_->outcomeLine()));
+    pot_ = float(after_->pot());
+    cashShown_ = float(after_->moneyBefore());
+    potDelay_ = 3.0f;
+    s.setText("POTVAL", careerMoney(after_->pot()));
+    s.setText("CASH", careerMoney(after_->moneyBefore()));
+}
+
+bool CareerBetScene::stepAftermath(play::FrontEndWindow& w, play::MoviePlayer& movies, frontend::UiCode code,
+                                   frontend::UiSounds& sounds) {
+    if (!after_) return true;
+    // The clip: the reaction, then idle ones (a missing one: the next).
+    ++clipFrames_;
+    const bool playing = !clip_.empty() && core::toLower(movies.name()) == core::toLower(clip_);
+    if (clip_.empty() || (clipFrames_ > 2 && (!playing || movies.finished()))) {
+        clip_ = after_->folder() + after_->advance();
+        clipFrames_ = 0;
+        w.setMovie("MOVIE", clip_, false);
+    }
+    // The pot after 3 s: 5 % of it a step (the front end's 1/60 s), into the
+    // cash shown when won.
+    if (potDelay_ > 0) {
+        potDelay_ -= 1.0f / 60.0f;
+    } else if (pot_ > 0) {
+        const float step = std::min(pot_, 0.05f * float(after_->pot()));
+        pot_ -= step;
+        if (after_->won() && !meeting_->sideBet().pinkSlip) cashShown_ += step;
+        w.screen().setText("POTVAL", careerMoney(int(pot_)));
+        w.screen().setText("CASH", careerMoney(int(cashShown_)));
+    }
+    if (code != frontend::UiCode::Select) return false;
+    sounds.play("CLICK");
+    after_->close();
+    after_.reset();
+    movies.stop();
+    leaderCar_.reset();
+    playerCar_.reset();
+    return true;
 }
 
 } // namespace engstrom

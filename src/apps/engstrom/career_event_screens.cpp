@@ -103,6 +103,20 @@ void CareerEventScreens::meetingPanel(play::FrontEndWindow& w) {
         route += line(600);
     }
     s.setText("ROUTETXT", route);
+    // The route's map: the city, this route dropping in, the camera orbiting
+    // it (Open: a Show Off's view centred on its district).
+    const auto routes = assets::readNumberedList("record-routes.toml");
+    const int id = e.race.routeId;
+    const std::string location = id > 0 && size_t(id) < routes.size() ? routes[size_t(id)] : std::string();
+    if (!map_) map_ = std::make_unique<play::RoutePreview>(device_, gameDir_, widescreen_);
+    map_->load({location});
+    map_->select(location);
+    play::RoutePreview* map = map_.get();
+    s.setView("MAP3D", [map](gfx::Device& dev, const scene::UiScreen::ViewRect& r) { map->draw(dev, r); });
+}
+
+void CareerEventScreens::stepMap(float seconds) {
+    if (map_) map_->step(seconds);
 }
 
 std::string CareerEventScreens::feeText() const {

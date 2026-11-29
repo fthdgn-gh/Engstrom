@@ -258,7 +258,7 @@ void RaceResult::judge() {
 void RaceResult::sideBet() {
     // docs/formats/career.md, "After the race": the first of the player's
     // crew and the rival crew decides the side bet.
-    const SideBet& bet = meeting_.sideBet();
+    SideBet& bet = meeting_.sideBet();
     if (!bet.agreed) return;
     CareerState& s = career_.state();
     bool won = false;
@@ -269,6 +269,7 @@ void RaceResult::sideBet() {
         }
     }
     sideBetWon_ = won;
+    bet.won = won;
     const CareerData& d = career_.data();
     const auto level = [&](int c) {
         const int r = s.crews[size_t(c)].respect;

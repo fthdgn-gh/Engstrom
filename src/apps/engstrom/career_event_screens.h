@@ -10,6 +10,7 @@
 #include "game/career/career_race.h"
 #include "game/career/career_results.h"
 #include "play/front_end_window.h"
+#include "play/route_preview.h"
 #include "play/turntable_view.h"
 
 #include <memory>
@@ -47,6 +48,8 @@ public:
     int repairCost() const;
     void repair(play::FrontEndWindow& w);
     void stepViews(play::FrontEndWindow& w, float seconds);
+    // The meeting's route map, each frame drawn.
+    void stepMap(float seconds);
 
     // --- The race
     // Builds the race from the grid (the cars chosen); null before.
@@ -79,6 +82,7 @@ private:
     std::vector<int> chosen_;  // garage indices, in the order chosen
     int repairing_ = -1;
     std::unique_ptr<play::TurntableView> turntable_;
+    std::unique_ptr<play::RoutePreview> map_;
     std::string shownCar_;
     std::unique_ptr<game::career::CareerRace> race_;
     std::unique_ptr<game::career::RaceResult> result_;
