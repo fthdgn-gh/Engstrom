@@ -28,6 +28,10 @@ public:
 
     // The event in slot `event` (the clock on its date).
     void begin(game::career::Career& career, int event);
+    // A new career: the intro event, the player's crew entered in the
+    // lent car, T.K.'s challenge ready (its scene next). False when the
+    // career has no intro event.
+    bool beginIntro(game::career::Career& career);
     game::career::Meeting* meeting() { return meeting_.get(); }
 
     // --- The meeting

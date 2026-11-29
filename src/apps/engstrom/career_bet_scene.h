@@ -72,10 +72,18 @@ public:
     // True when SELECT ends it (the pink slip handed over, the bet over).
     bool stepAftermath(play::FrontEndWindow& w, play::MoviePlayer& movies, frontend::UiCode code,
                        frontend::UiSounds& sounds);
+    // The intro's repair bill just charged (its box: "Repair bill for T.K.'s
+    // car " and the amount), once; 0 none.
+    int takeRepairBill() {
+        const int b = repairBill_;
+        repairBill_ = 0;
+        return b;
+    }
 
 private:
     std::unique_ptr<game::career::BetAftermath> after_;
     float pot_ = 0, cashShown_ = 0, potDelay_ = 0;
+    int repairBill_ = 0;
 };
 
 } // namespace engstrom

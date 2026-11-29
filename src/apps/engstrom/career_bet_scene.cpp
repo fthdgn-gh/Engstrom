@@ -241,12 +241,14 @@ CareerBetScene::Choice CareerBetScene::step(play::FrontEndWindow& w, play::Movie
         showMenu(w);
         if (ask_ != Talk::Ask::None) return Choice::Ask;
         clip_.clear();  // the chosen step's clip at once
+        w.setMovie("MOVIE", "", false);
         return Choice::None;
     }
     if (talk_->skippable() && !clip_.empty()) {
         // SELECT skips the clip; a fade from black.
         sounds.play("CLICK");
         clip_.clear();
+        w.setMovie("MOVIE", "", false);  // (not played again before the next)
         movies.stop();
         fade_ = 1.0f;
     }
@@ -303,6 +305,13 @@ bool CareerBetScene::stepAftermath(play::FrontEndWindow& w, play::MoviePlayer& m
         w.screen().setText("CASH", careerMoney(int(cashShown_)));
     }
     if (code != frontend::UiCode::Select) return false;
+    // The intro: the lent car's repair bill first (the scene stays).
+    if (const int bill = after_->introRepairBill(); bill > 0) {
+        repairBill_ = bill;
+        cashShown_ -= float(bill);
+        w.screen().setText("CASH", careerMoney(career_->state().player.money));
+        return false;
+    }
     sounds.play("CLICK");
     after_->close();
     after_.reset();

@@ -270,6 +270,7 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
             }
         }
         if (what == "bet_note") out += betScene_.note();
+        if (what == "intro_bill") out += careerMoney(repairBill_);
         if (what == "grid_leave") {
             const int l = gridWalk_.leaveLine();
             if (l > 0 && size_t(l) < strings_.size()) out += strings_[size_t(l)];
@@ -436,7 +437,10 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
     }
     // NEW GAME confirmed: the career begins again.
     if (name == "career_new_game" && answer == play::MsgBox::Answer::Yes) calendarOpened_ = false;
-    if (name == "career_new_game" && answer == play::MsgBox::Answer::Yes) career_.newGame();
+    if (name == "career_new_game" && answer == play::MsgBox::Answer::Yes) {
+        career_.newGame();
+        if (career_.career()) events_.beginIntro(*career_.career());
+    }
     // Leaving the career: saved first (SAVING..., then the main menu).
     if (name == "career_leave" && answer == play::MsgBox::Answer::Yes) {
         savePending_ = careerSavePending_ = careerLeaving_ = true;
@@ -1120,7 +1124,22 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         }
         careerNext(name);
     } else if (kind == "careerbetafter") {
-        if (!betScene_.stepAftermath(window(name), movies_, code, sounds_)) return;
+        const bool done = betScene_.stepAftermath(window(name), movies_, code, sounds_);
+        if (const int bill = betScene_.takeRepairBill(); bill > 0) {
+            repairBill_ = bill;
+            showMessage("career_intro_bill");
+        }
+        if (!done) return;
+        // The intro's end: the dealership (the port: not built yet; the
+        // intro ends there, the lent car goes back).
+        if (career_.career() && career_.career()->state().player.introPending) {
+            career_.career()->openGarage();
+            audio_.setMusicShare(1.0f);
+            audio_.setMovieVolume(options_.sfx);
+            if (auto route = flow_.route(name, "continue")) follow(*route);
+            if (!career_.save()) showMessage("save_failed");
+            return;
+        }
         audio_.setMusicShare(1.0f);
         audio_.setMovieVolume(options_.sfx);
         careerNext(name);
@@ -1179,6 +1198,8 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             action = entry == CareerScreens::Entry::Continue  ? "career_continue"
                      : entry == CareerScreens::Entry::Started ? "career_new"
                                                               : "career_failed";
+            // A new career: the intro, T.K.'s challenge first.
+            if (entry == CareerScreens::Entry::Started && career_.career()) events_.beginIntro(*career_.career());
         }
         if (auto route = flow_.route(name, action)) {
             // The tutorial videos go back to the window they were opened from.

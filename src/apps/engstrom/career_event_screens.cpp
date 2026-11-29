@@ -40,6 +40,27 @@ void CareerEventScreens::begin(game::career::Career& career, int event) {
     race_.reset();
 }
 
+bool CareerEventScreens::beginIntro(game::career::Career& career) {
+    // docs/formats/career.md, "Side bets": the intro is Urban Maulerz'
+    // challenge (base 2000) on the intro event, the player driving the
+    // garage's first car.
+    const game::career::CareerState& s = career.state();
+    if (!s.player.introPending || s.garage.empty()) return false;
+    int slot = -1;
+    for (size_t i = 0; i < s.events.size(); ++i) {
+        const game::career::Event& e = s.events[i];
+        if (e.open() && e.host == 1 && e.date == s.clock.today) slot = int(i);
+    }
+    if (slot < 0) return false;
+    begin(career, slot);
+    meeting_->enter();
+    meeting_->setDrivers({0});
+    if (!meeting_->chooseCars({0})) return false;
+    meeting_->buildGrid();
+    meeting_->sideBet().begin(career, 1, game::career::SideBet::By::Rival);
+    return true;
+}
+
 // --- The meeting -------------------------------------------------------------------
 
 void CareerEventScreens::openMeeting(play::FrontEndWindow& w) {

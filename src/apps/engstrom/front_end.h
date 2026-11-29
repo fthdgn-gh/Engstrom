@@ -204,6 +204,7 @@ private:
     CareerGridWalk gridWalk_;
     CareerBetScene betScene_;
     CareerAfterRace careerAfter_;
+    int repairBill_ = 0;  // the intro's, for its box
     // After the results (and the leader's scene): the summary, the respect
     // update, else the career saved and the hub.
     void careerNext(const std::string& from);

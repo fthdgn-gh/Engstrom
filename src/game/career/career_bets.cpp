@@ -1,5 +1,6 @@
 #include "career_bets.h"
 
+#include "game/career/career_cars.h"
 #include "game/career/career_meeting.h"
 #include "game/career/career_phone.h"
 
@@ -460,6 +461,10 @@ std::string BetAftermath::advance() {
         if (b.pinkSlip) return b.won ? "_LOSES_PINKSLIP1" : "_WIN_PINKSLIP1";
         return std::string(b.won ? "_LOSES_CASH" : "_WINS_CASH") + std::to_string(career_.random().below(3) + 1);
     }
+    if (career_.state().player.introPending && !outro_) {
+        outro_ = true;
+        return "_CHALLENGE_OUTRO1";
+    }
     const int r = career_.random().below(100);
     if (r < 20) return "_WAITCYCLE1";
     if (r < 40) return "_WAITCYCLE2";
@@ -467,6 +472,17 @@ std::string BetAftermath::advance() {
     if (r < 75) return "_COUGH1";
     if (r < 85) return "_YAWN1";
     return career_.state().player.introPending ? "_COUGH1" : "_SIGH1";
+}
+
+int BetAftermath::introRepairBill() {
+    CareerState& s = career_.state();
+    if (!s.player.introPending || career_.introBillCharged || s.garage.empty()) return 0;
+    const CarRecord& car = s.garage.front();
+    const int bill = std::min(int(repairCost(car, career_.data(), bodyDamage(car))), 5000);
+    if (bill < 10) return 0;
+    career_.addMoney(-bill);
+    career_.introBillCharged = true;
+    return bill;
 }
 
 void BetAftermath::close() {

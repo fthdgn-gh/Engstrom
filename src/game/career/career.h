@@ -123,6 +123,9 @@ public:
     // The dealership or the workshop opened: the first time ends the intro
     // (the lent cars go back).
     void openGarage();
+    // The intro's repair bill for the lent car has been charged (the
+    // session's: the game keeps it outside the career's save).
+    bool introBillCharged = false;
     enum class Deal { Done, NoMoney, GarageFull };
     // Stock car `stock` bought: into the garage, the stock one fewer.
     Deal buyCar(int stock);

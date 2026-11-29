@@ -154,7 +154,7 @@ menu   = "MENU"
 follow = "BACKMENU"
 on.CMSHub  = "goto cmsnewcont"  # the code reads the career first: one of the three below
 on.career_continue = "goto cmsnewcont"
-on.career_new      = "goto cmsmainmenu"
+on.career_new      = "goto character"
 on.career_failed   = "message career_failed"
 on.instant = "goto arcade_championship"
 on.custom  = "goto instant_manu"
@@ -206,7 +206,7 @@ on.back     = "goto menu"
 [message.career_new_game]
 choices = "yesno"
 lines   = [42, 86]
-on.yes  = "goto cmsmainmenu"
+on.yes  = "goto character"
 
 # The hub. BACK: "Save and exit career mode?" (1544; the port's autosave is
 # always on), YES: SAVING..., then the main menu.
@@ -320,6 +320,12 @@ on.go     = "goto career_loader"
 on.grid   = "goto cmsgridwalk"
 on.closed = "goto cmscalendar"
 on.quit   = "goto menu"
+
+# The intro after the race: "Repair bill for T.K.'s car " (553) and the bill.
+[message.career_intro_bill]
+choices     = "ok"
+lines       = [553]
+career_text = "intro_bill"
 
 [message.career_bet_ask]
 choices     = "yesno"

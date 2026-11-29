@@ -161,13 +161,17 @@ public:
     int pot() const { return pot_; }  // 2 x the stake
     int moneyBefore() const { return before_; }
     bool won() const;
+    // SELECT in the intro: the lent car's repair bill (at most 5000, if at
+    // least 10 and not charged yet): its amount, charged now; 0 when there
+    // is none (the scene then ends: the dealership).
+    int introRepairBill();
     // Leaving: the pink slip's car changes hands; the bet is over.
     void close();
 
 private:
     Career& career_;
     Meeting& meeting_;
-    bool reacted_ = false;
+    bool reacted_ = false, outro_ = false;
     int pot_ = 0, before_ = 0;
 };
 
