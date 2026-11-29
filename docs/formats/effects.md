@@ -132,9 +132,9 @@ alpha. Every material writes it the game's way (the effects' states,
 - **The sky** its vertex alpha, `SkyLuminosity` (0.25 by default; 0.05–0.3
   wet), unblended and without depth writes: the mirrored sky ×1.2–2.2.
 - **Tarmac** 2 × texture alpha × the lit colour's blue (road3 / road2).
-- **BuildingOpaque** by day reflects a static environment cube (the atmosphere's `Envmap`, set by no shipped file: `arcade_env`;
-  bound only on wet routes) where its texture's alpha is below 1: colour =
-  lerp(lit, environment, (1 − a)/2), alpha = environment alpha × (1 − a)/2.
+- **BuildingOpaque** by day reflects a static environment cube where its
+  texture's alpha is below 1: colour = lerp(lit, environment, (1 − a)/2),
+  alpha = environment alpha × (1 − a)/2. See "Building glass" below.
   Its fresnel constants (Side/Front Fresnel go to `c0.w`/`c1.w`, the shader
   reads `.x`, never set: 0 on nearly every object at run time) leave the
   fresnel out. At night, (1 − a) × the night-light's blue × 3.
@@ -144,9 +144,22 @@ Port: `gfx::WrittenAlpha` per draw (`TrackModel` by program),
 `BlendMode::Sky`, and the device's blend states (alpha blending writes RGB
 only; additive adds a²). Since the cars' environment map now carries the
 game's alpha (mostly the sky's), car glass is clearer and paint's
-environment boost smaller than before. Open: without the static cube (dry
-routes) the game samples an unbound stage; the port keeps the building's
-colour and counts its alpha 1.
+environment boost smaller than before.
+
+### Building glass
+
+What BuildingOpaque's windows reflect by day, on every route, wet or dry:
+a static environment cube that the game renders once as a race loads (and
+again after a lost device), from the route's `env_camera` node (the
+route's `<track>_<code>_camera_env_R<n>.dlh`, a single node, its world
+position; without one, 100 m over the origin). It is rendered as the cars'
+live environment is: all six faces, near 1 cm and far 100 km, the sky dome,
+the track's objects within their environment range of that point, the
+flares' reflections; no cars. In every environment render (this one and
+the cars' each frame) the glass itself reflects `testenv` (a near-black
+256² DXT1 cube in `textures.dat`) instead. The cube is the same size as the
+cars' in the port (128²); the game's own size is not traced. It is not
+`arcade_env`, and not the cars' live cube.
 
 ### `Tarmac` (roads)
 

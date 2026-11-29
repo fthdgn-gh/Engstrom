@@ -22,6 +22,7 @@
 #include "scene/track/tree_wind.h"
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -90,8 +91,16 @@ public:
 
     // What the game draws into a car's environment map at `centre`: objects
     // within their second distance range (about 200 m), and the sky; only
-    // those that may show in `face`.
+    // those that may show in `face`. Building glass in it reflects the
+    // near-black testenv cube, not the static environment.
     void drawEnvironment(gfx::Device& device, const core::Vec3& centre, const CubeFace& face) const;
+
+    // The static environment the buildings' glass reflects by day
+    // (docs/formats/effects.md, "Building glass"): a cube rendered once, at
+    // race load, from the route's env_camera node, as drawEnvironment draws
+    // the cars' (the sky, the track around it), with `more` drawn into each
+    // face too (the flares' reflections).
+    void renderStaticEnvironment(const std::function<void(gfx::Device&, const core::Vec3& centre)>& more);
 
 private:
     struct Material {
@@ -235,7 +244,11 @@ private:
     gfx::TextureId roadNoise() { return effectsTexture("roadnoise_DXT1.dds"); }
     float reflectionDistance_ = 0;  // see reflectionDistance()
     std::optional<assets::ByteMap> puddles_, lightMap_;
-    gfx::TextureId staticEnvironment_ = 0;  // arcade_env on wet routes (BuildingOpaque)
+    gfx::TextureId staticEnvironment_ = 0;  // renderStaticEnvironment's cube (BuildingOpaque by day)
+    gfx::TextureId testEnvironment_ = 0;    // testenv.dds: what glass reflects inside environment renders
+    // Where the static environment is seen from: the route's env_camera
+    // node, else the game's default, 100 m over the origin.
+    core::Vec3 environmentCamera_{0.0f, 10000.0f, 0.0f};
     float nightRoadShine_ = 0;              // the atmosphere's NightRoadShininess
     float skyHeight_ = -50.0f;  // SkyHeightManual: the dome's drop below the eye (-50 without an atmosphere)
     uint8_t rainColour_[3] = {128, 128, 128};

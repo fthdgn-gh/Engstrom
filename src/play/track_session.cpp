@@ -173,6 +173,10 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         weather_ = std::make_unique<game::Weather>(&atm, uint32_t(std::max(1, c.raceNumber)));
     }
     makeEffects();
+    // The buildings' glass: their static environment, once the flares are there.
+    track_->renderStaticEnvironment([this](gfx::Device&, const core::Vec3& centre) {
+        if (effects_) effects_->drawReflections(centre);
+    });
     logMemory("effects");
     if (driver_ && c.sound) {
         sound_ = std::make_unique<RaceSound>(c.gameDir, *driver_, c.weather, c.wet, c.recordAudio);

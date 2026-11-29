@@ -12,6 +12,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
@@ -22,6 +23,9 @@
 namespace scene {
 
 namespace {
+
+// The static environment's faces, in pixels.
+constexpr uint32_t kStaticEnvironmentSide = 128;
 
 // Material program ids used by tracks (docs/formats/material-programs.md).
 namespace program {
@@ -188,10 +192,12 @@ TrackModel::TrackModel(gfx::Device& device, const std::string& installDir, const
     night_ = night;
     const uint32_t state = wet ? (night ? 8u : 2u) : (night ? 4u : 1u);
     wet_ = wet;
-    // The static environment (`Envmap` of the atmosphere,
-    // set by no shipped file: arcade_env), which BuildingOpaque reflects by
-    // day; the game binds it only on wet routes (before the puddles' pass).
-    if (wet) staticEnvironment_ = loadEnvironmentMap(device, installDir, "arcade_env");
+    // The static environment BuildingOpaque reflects by day, on every
+    // route: a cube rendered once the race is set up (renderStaticEnvironment);
+    // made now, as the materials take it. Its size as the cars' (OPEN: the
+    // game's own is not traced).
+    staticEnvironment_ = device.createRenderCube(kStaticEnvironmentSide);
+    testEnvironment_ = loadEnvironmentMap(device, installDir, "testenv");
     {
         static const char* const kTimes[] = {"morn", "noon", "eve", "night"};
         const auto time = std::find(std::begin(kTimes), std::end(kTimes), timeOfDay);
@@ -342,6 +348,7 @@ TrackModel::~TrackModel() {
         if (tex) device_.destroyTexture(tex);
     }
     if (staticEnvironment_) device_.destroyTexture(staticEnvironment_);
+    if (testEnvironment_) device_.destroyTexture(testEnvironment_);
 }
 
 gfx::TextureId TrackModel::effectsTexture(const std::string& name) {
@@ -438,19 +445,49 @@ void TrackModel::draw(gfx::Device& device) const {
 
 void TrackModel::drawEnvironment(gfx::Device& device, const core::Vec3& centre, const CubeFace& face) const {
     drawSkyDome(device, centre);  // reflected too (GUESS: the game's environment pass draws its sky object)
+    // Building glass in an environment reflects testenv (the game sets it
+    // as the glass's environment for these renders).
+    const auto drawn = [&](const gfx::DrawCall& call) {
+        if (!staticEnvironment_ || call.environment != staticEnvironment_) {
+            device.draw(call);
+            return;
+        }
+        gfx::DrawCall glass = call;
+        glass.environment = testEnvironment_;
+        device.draw(glass);
+    };
     for (const TrackDraw& d : drawCalls_) {
         if (d.environmentFarSq < 0.0f) {
-            device.draw(d.call);
+            drawn(d.call);
             continue;
         }
         const core::Vec3 v = d.centre - centre;
         const float distance = std::max(0.0f, std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z) - d.radius);
         if (distance * distance <= d.environmentFarSq * detailScale_ && face.resolves(distance, d.viewRadius) &&
             face.mayShow(v, d.viewRadius))
-            device.draw(d.call);
+            drawn(d.call);
     }
     // The sun's reflection (docs/formats/effects.md, "The sun").
     if (sun_) sun_->drawReflection(device, centre);
+}
+
+void TrackModel::renderStaticEnvironment(const std::function<void(gfx::Device&, const core::Vec3&)>& more) {
+    if (!staticEnvironment_) return;
+    // As the game renders it: all six faces, near 1 cm, far 100 km.
+    gfx::FrameParams frame;
+    frame.zNear = 1.0f;
+    frame.zFar = 1.0e7f;
+    setupFrame(frame);
+    const core::Vec3 centre = environmentCamera_;
+    char note[128];
+    std::snprintf(note, sizeof note, "track: the buildings' environment from %.0f, %.0f, %.0f m", centre.x / 100.0f,
+                  centre.y / 100.0f, centre.z / 100.0f);
+    core::logInfo(note);
+    scene::renderEnvironment(device_, staticEnvironment_, kStaticEnvironmentSide, centre, frame,
+                             [&](gfx::Device& d, const CubeFace& face) {
+                                 drawEnvironment(d, centre, face);
+                                 if (more) more(d, centre);
+                             });
 }
 
 void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadowMaps) {
@@ -949,6 +986,11 @@ void TrackModel::addPlacement(const assets::DlhFile& file, const assets::DlhPlac
     if (node.type == assets::DlhNode::EffectRef) {
         const std::string lower = core::toLower(node.name);
         if (lower.rfind("effect_", 0) == 0) placedEffects_.push_back({node.name.substr(7), transform});
+    }
+    // The static environment's viewpoint (the game takes the node named
+    // env_camera..., its world position).
+    if (core::toLower(node.name).rfind("env_camera", 0) == 0) {
+        environmentCamera_ = {transform.m[3], transform.m[7], transform.m[11]};
     }
     const int parentMarker = markerParent_;
     if (node.type == assets::DlhNode::Marker) {
