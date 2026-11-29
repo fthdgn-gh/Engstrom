@@ -66,6 +66,9 @@ private:
     void startCapture();
     bool capture(input::Control& got, int& sign);  // a fresh press in the focused column, if any
     void assign(const input::Control& control, int sign);
+    // Takes `control` off the page's bindings but bindings_[kept] (the one
+    // it was just given to).
+    void release(const input::Control& control, int sign, size_t kept);
     bool save() const;
     platform::GamepadFamily family() const;
 

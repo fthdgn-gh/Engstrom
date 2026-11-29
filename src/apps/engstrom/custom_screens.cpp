@@ -493,12 +493,19 @@ void CustomScreens::pageChanged(play::FrontEndWindow& w) {
         case CustomPage::District: {
             lastDistrict_ = value;
             choices_.district = size_t(value) < districts_.size() ? districts_[size_t(value)] : "";
-            // The map: the district's first route of the type.
+            // The map: a Sprint's or Show Off's the district's route of its
+            // kind (the race takes it); a race's the first the route page
+            // lists (unlocked: the map has only those; a locked first route
+            // left the map empty).
             const std::vector<std::string>& worlds = districtRoutes(value);
-            const game::RouteKind kind = choices_.type == CustomType::Sprint    ? game::RouteKind::Sprint
-                                         : choices_.type == CustomType::ShowOff ? game::RouteKind::Cruise
-                                                                                : game::RouteKind::Circuit;
-            if (auto r = game::firstRouteOf(worlds, kind); r && map_) map_->select(*r);
+            std::optional<std::string> shown;
+            if (choices_.type == CustomType::Sprint || choices_.type == CustomType::ShowOff) {
+                shown = game::firstRouteOf(worlds, choices_.type == CustomType::Sprint ? game::RouteKind::Sprint
+                                                                                       : game::RouteKind::Cruise);
+            } else if (const auto listed = game::customRoutes(worlds, choices_.type, *unlocks_); !listed.empty()) {
+                shown = listed.front();
+            }
+            if (shown && map_) map_->select(*shown);
             break;
         }
         case CustomPage::Route: {

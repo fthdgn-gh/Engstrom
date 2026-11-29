@@ -290,6 +290,7 @@ void ControlsScreen::assign(const input::Control& control, int sign) {
             b.control2 = {};
             b.sign = sign;
         }
+        release(control, sign, size_t(c.binding));
         return;
     }
     // None yet: a new binding like the action's others (its type, one-shot).
@@ -309,6 +310,30 @@ void ControlsScreen::assign(const input::Control& control, int sign) {
     b.sign = sign;
     if (row.half != 0 && control.kind == input::Control::Kind::Key) b.control2 = control;  // a pair, both ways for now
     bindings_.push_back(b);
+    release(control, sign, bindings_.size() - 1);
+}
+
+void ControlsScreen::release(const input::Control& control, int sign, size_t kept) {
+    // A control on one field only: the page's other bindings that had it go,
+    // their fields left empty. A stick's direction clashes with itself and
+    // with the whole axis. A pair (the steering keys) has no empty side in
+    // the controls files: a key taken from it takes the pair, both its
+    // fields empty.
+    const auto clashes = [&](const input::Control& other, int otherSign) {
+        return other.kind == control.kind && other.index == control.index &&
+               (control.kind != input::Control::Kind::GamepadAxis || sign == 0 || otherSign == 0 ||
+                sign == otherSign);
+    };
+    const auto shown = [&](const std::string& action) {
+        return std::any_of(rows_.begin(), rows_.end(), [&](const Row& r) { return r.action == action; });
+    };
+    for (size_t i = bindings_.size(); i-- > 0;) {
+        const input::Binding& b = bindings_[i];
+        if (i == kept || !shown(b.action)) continue;
+        if (clashes(b.control, b.sign) || (b.control2.valid() && clashes(b.control2, b.sign))) {
+            bindings_.erase(bindings_.begin() + std::ptrdiff_t(i));
+        }
+    }
 }
 
 bool ControlsScreen::save() const {
