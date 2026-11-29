@@ -8,18 +8,29 @@
 //     static core::Section& decode = core::section("movie: decode");
 //     const core::SectionTimer timer(decode);
 //
-// Timed on one thread at a time per section (sums are not atomic).
+// Any thread may time a section (the sums are atomic).
 
+#include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace core {
 
 struct Section {
+    explicit Section(std::string n) : name(std::move(n)) {}
+    std::string name;
+    std::atomic<uint64_t> micros{0};
+    std::atomic<uint32_t> count{0};
+};
+
+// A section's time since the last takeSections().
+struct SectionTime {
     std::string name;
     double ms = 0.0;
-    unsigned long count = 0;
+    uint32_t count = 0;
 };
 
 // The section of the name, made on first use; it lives as long as the program.
@@ -27,13 +38,14 @@ Section& section(const std::string& name);
 
 // The sections that took time since the last call, busiest first, then
 // counted afresh.
-std::vector<Section> takeSections();
+std::vector<SectionTime> takeSections();
 
 class SectionTimer {
 public:
     explicit SectionTimer(Section& s) : section_(s), start_(std::chrono::steady_clock::now()) {}
     ~SectionTimer() {
-        section_.ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start_).count();
+        const auto spent = std::chrono::steady_clock::now() - start_;
+        section_.micros += uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(spent).count());
         ++section_.count;
     }
     SectionTimer(const SectionTimer&) = delete;

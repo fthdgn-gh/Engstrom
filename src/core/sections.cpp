@@ -25,20 +25,18 @@ Section& section(const std::string& name) {
     const std::lock_guard<std::mutex> guard(lock());
     for (Section& s : all())
         if (s.name == name) return s;
-    all().push_back({name, 0.0, 0});
-    return all().back();
+    return all().emplace_back(name);
 }
 
-std::vector<Section> takeSections() {
+std::vector<SectionTime> takeSections() {
     const std::lock_guard<std::mutex> guard(lock());
-    std::vector<Section> out;
+    std::vector<SectionTime> out;
     for (Section& s : all()) {
-        if (s.count == 0) continue;
-        out.push_back(s);
-        s.ms = 0.0;
-        s.count = 0;
+        const uint32_t count = s.count.exchange(0);
+        const uint64_t micros = s.micros.exchange(0);
+        if (count) out.push_back({s.name, double(micros) / 1000.0, count});
     }
-    std::sort(out.begin(), out.end(), [](const Section& a, const Section& b) { return a.ms > b.ms; });
+    std::sort(out.begin(), out.end(), [](const SectionTime& a, const SectionTime& b) { return a.ms > b.ms; });
     return out;
 }
 
