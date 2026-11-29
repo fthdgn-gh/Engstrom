@@ -146,7 +146,7 @@ jobs:
           out=build/${{ matrix.target }}-release/src/apps/engstrom
           mkdir -p dist/engstrom
           if [ "$RUNNER_OS" = macOS ]; then
-            # The app bundle (its config/ and data/ inside, by the program).
+            # The app bundle (its config/ and data/ inside, in Contents/Resources).
             cp -R "$out/Engstrom.app" dist/engstrom/
           else
             cp -R "$out/config" "$out/data" dist/engstrom/

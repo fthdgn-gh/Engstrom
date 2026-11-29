@@ -56,11 +56,17 @@ elseif(APPLE)
         MACOSX_BUNDLE_ICON_FILE icon.icns)
 endif()
 
-# The port's config files (config/ at the top of the repository) next to the executable.
+# The port's config files (config/ at the top of the repository) and its
+# own pictures (data/: the pads' prompt pictures, the window's icon) where
+# the game looks for them, its program folder (platform::executableFolder,
+# SDL's base path): next to the executable, but in a macOS app bundle its
+# Contents/Resources (Contents/MacOS is for code only).
+if(APPLE)
+    set(_port_files "$<TARGET_BUNDLE_CONTENT_DIR:engstrom>/Resources")
+else()
+    set(_port_files "$<TARGET_FILE_DIR:engstrom>")
+endif()
 add_custom_command(TARGET engstrom POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/config $<TARGET_FILE_DIR:engstrom>/config)
-# The port's own pictures (data/: the pads' prompt pictures) next to it too.
-add_custom_command(TARGET engstrom POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/data $<TARGET_FILE_DIR:engstrom>/data
-    COMMAND ${CMAKE_COMMAND} -E copy ${PROJECT_SOURCE_DIR}/docs/branding/icon.png $<TARGET_FILE_DIR:engstrom>/data/icon.png)
-# (On macOS $<TARGET_FILE_DIR> is the bundle's Contents/MacOS, where the game looks.)
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/config ${_port_files}/config
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/data ${_port_files}/data
+    COMMAND ${CMAKE_COMMAND} -E copy ${PROJECT_SOURCE_DIR}/docs/branding/icon.png ${_port_files}/data/icon.png)

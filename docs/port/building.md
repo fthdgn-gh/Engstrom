@@ -194,7 +194,8 @@ The user's folder holds `settings.toml`, `controls.toml`,
 
 1. the folder given with `--settings DIR` (made if missing);
 2. a folder named `user` next to the executable, if there is one
-   (portable: make it, and everything stays with Engstrom);
+   (portable: make it, and everything stays with Engstrom; on macOS in
+   the app bundle's `Contents/Resources`);
 3. the system's folder for Engstrom: `%APPDATA%\Engstrom\` on Windows,
    `~/.local/share/Engstrom/` on Linux (`$XDG_DATA_HOME`),
    `~/Library/Application Support/Engstrom/` on macOS, `/data/engstrom/`
@@ -362,8 +363,9 @@ Kept between runs, so a run rebuilds only what changed:
   for both builds;
 - llvm-mingw, by version, and MSYS2's packages (Windows).
 
-On macOS the game is an app bundle, `Engstrom.app` (its icon, and
-`config/` and `data/` beside the program in `Contents/MacOS`). It is not
+On macOS the game is an app bundle, `Engstrom.app` (its icon, `config/`
+and `data/` in `Contents/Resources`, the folder SDL gives as the program's;
+the program alone in `Contents/MacOS`). It is not
 signed with a developer identity, so a downloaded one needs its quarantine
 flag removed (`xattr -dr com.apple.quarantine Engstrom.app`) before it
 runs. On Windows the icon is a resource in `engstrom.exe`; everywhere the
