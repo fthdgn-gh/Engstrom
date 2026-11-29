@@ -6,7 +6,9 @@
 
 #include "assets/track/track_collision.h"
 #include "core/game_files.h"
+#include "core/jobs.h"
 #include "core/log.h"
+#include "core/sections.h"
 #include "game/camera/camera_lens.h"
 #include "game/race/car_looks.h"
 #include "game/race/car_value.h"
@@ -216,6 +218,17 @@ TrackSession::~TrackSession() {
     effects_.reset();  // it refers to the track and the cars
     if (environment_) device_.destroyTexture(environment_);
     if (blackQuad_) device_.destroyMesh(blackQuad_);
+}
+
+void TrackSession::renderReflection() {
+    // The reflection follows the car, as the game's REFLECTION option
+    // sets: at 3 every face each frame, at 1 or 2 the even faces one frame
+    // and the odd ones the next, at 0 not at all.
+    if (config_.reflection == 3) {
+        renderCarEnvironment(scene::kAllFaces);
+    } else if (config_.reflection > 0) {
+        renderCarEnvironment(frameNumber_ % 2 == 0 ? 0x15u : 0x2au);
+    }
 }
 
 void TrackSession::renderCarEnvironment(unsigned faces) {
@@ -544,9 +557,25 @@ TrackSession::Event TrackSession::update(float seconds) {
         // At the recording's end it starts again (it loops).
         if (driver_->time() >= lastRace_.seconds()) restart(&lastRace_);
     }
-    if (!opening_ || !opening_->active()) {
+    // The race's steps run as a job while the car's reflection is drawn: it
+    // reads the car models and the track, which the steps leave alone (the
+    // models are placed after them), so it shows where the car was a frame
+    // ago. Nothing else here reads the race till they are done.
+    const bool stepping = !opening_ || !opening_->active();
+    if (stepping) {
+        const physics::VehicleControls controls = driver_->takeControls(*actions_, seconds);
+        core::Jobs::Ticket steps = core::jobs().start([this, controls, seconds] {
+            static core::Section& section = core::section("race: steps (job)");
+            const core::SectionTimer timer(section);
+            driver_->simulate(controls, seconds);
+        });
+        renderReflection();
+        // (The frame's wait for the steps beyond the reflection.)
         const FrameStats::Timer physics(frameStats_, FrameStats::Part::Physics);
-        driver_->update(*actions_, seconds);
+        steps.wait();
+        driver_->placeModels(seconds);
+    } else {
+        renderReflection();
     }
     // The live run's finish (a circuit's, a point-to-point's, Show Off's time
     // up, a challenge's end): kept as it happens.
@@ -600,14 +629,6 @@ TrackSession::Event TrackSession::update(float seconds) {
                        : car.gear() == 1 ? std::string("N")
                                          : std::to_string(car.gear() - 1)) +
                       ", " + std::to_string(int(car.rpm())) + " rpm");
-    }
-    // The reflection follows the car, as the game's REFLECTION option
-    // sets: at 3 every face each frame, at 1 or 2 the even faces one frame
-    // and the odd ones the next, at 0 not at all.
-    if (config_.reflection == 3) {
-        renderCarEnvironment(scene::kAllFaces);
-    } else if (config_.reflection > 0) {
-        renderCarEnvironment(frameNumber_ % 2 == 0 ? 0x15u : 0x2au);
     }
     if (chasing_) cameras(seconds, openingEnded);
     return Event::None;
@@ -771,6 +792,18 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     if (effects_ && !frozen) effects_->renderShadows(eye, config_.widescreen);
     passes.reset();
     const bool sheltered = config_.weather.wet && zones_.inside(game::TrackZones::Kind::Tunnel, eye);
+    // The race's sound runs as a job while the scene is drawn: it reads the
+    // race, the weather, the track's sounds and the ground, none of which
+    // the drawing changes (the weather and the track's movers moved above).
+    // Waited for below (or as this returns).
+    core::Jobs::Ticket soundJob;
+    if (sound_) {
+        soundJob = core::jobs().start([this, eye, view, sheltered] {
+            static core::Section& section = core::section("race: sound (job)");
+            const core::SectionTimer timer(section);
+            sound_->update(eye, view, weather_.get(), sheltered);
+        });
+    }
     // The motion blur (the chase camera's amounts): the scene then goes
     // to a texture, the window gets it blurred, the HUD over it.
     if (motionBlur_) {
@@ -820,9 +853,10 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     }
     // The road shot with a car right over the camera: black (cameras.md, "TV shots").
     if (drawing && tvShot && tv_.black()) drawBlack();
-    if (sound_) {
+    {
+        // (The frame's wait for the sound beyond the drawing.)
         const FrameStats::Timer t(frameStats_, FrameStats::Part::Sound);
-        sound_->update(eye, view, weather_.get(), sheltered);
+        soundJob.wait();
     }
     if (!drawing) return;
     const FrameStats::Timer hud(frameStats_, FrameStats::Part::Hud);

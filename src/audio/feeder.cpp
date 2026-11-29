@@ -1,5 +1,7 @@
 #include "audio/feeder.h"
 
+#include "core/sections.h"
+
 #include <chrono>
 
 namespace audio {
@@ -49,6 +51,8 @@ bool Feeder::feed(Feed& f) {
     }
     std::vector<int16_t> chunk(kChunk * 2);
     while (f.stream->space() >= kChunk) {
+        static core::Section& section = core::section("audio: decoding streams (feeder)");
+        const core::SectionTimer timer(section);
         const size_t got = f.source->read(chunk.data(), kChunk);
         f.stream->write(chunk.data(), got);
         if (got < kChunk) {

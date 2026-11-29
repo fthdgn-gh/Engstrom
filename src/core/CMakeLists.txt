@@ -8,6 +8,7 @@ add_library(engstrom_core STATIC
     dat_archive.cpp
     folders.cpp
     game_files.cpp
+    jobs.cpp
     layers.cpp
     log.cpp
     sections.cpp
@@ -15,7 +16,8 @@ add_library(engstrom_core STATIC
     text.cpp
 )
 target_include_directories(engstrom_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
-target_link_libraries(engstrom_core PUBLIC tomlplusplus::tomlplusplus PRIVATE ZLIB::ZLIB)
+find_package(Threads REQUIRED)
+target_link_libraries(engstrom_core PUBLIC tomlplusplus::tomlplusplus Threads::Threads PRIVATE ZLIB::ZLIB)
 # toml++ compiled once (config_file.cpp), without its writers.
 target_compile_definitions(engstrom_core PUBLIC TOML_HEADER_ONLY=0 TOML_ENABLE_FORMATTERS=0)
 target_compile_options(engstrom_core PRIVATE ${ENGSTROM_WARNINGS})

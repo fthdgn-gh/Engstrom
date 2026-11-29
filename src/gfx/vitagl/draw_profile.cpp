@@ -11,6 +11,9 @@ namespace gfx::vitagl {
 namespace {
 
 constexpr uint64_t kPeriodMicros = 10'000'000;
+// The probes (one pixel, no draws) cycle only when this is on: they settled
+// that a race is the CPU's, not the GPU's (2026-11-29), and blacken the screen.
+constexpr bool kCycleProbes = false;
 
 const char* const kPartNames[] = {"state", "textures", "uniforms", "send", "vitaGL"};
 const char* const kCounterNames[] = {"draws", "programs", "meshes", "texture binds", "samplers", "uniforms sent"};
@@ -82,7 +85,7 @@ void DrawProfile::frame() {
     totals_[1] = {};
     frames_ = 0;
     periodStart_ = now;
-    if (raced_) probe_ = Probe((int(probe_) + 1) % int(Probe::Count));
+    if (kCycleProbes && raced_) probe_ = Probe((int(probe_) + 1) % int(Probe::Count));
 }
 
 } // namespace gfx::vitagl

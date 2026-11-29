@@ -104,7 +104,16 @@ public:
         place();
     }
 
+    // A frame of the race: the player's controls from `a`, the race's steps
+    // for `seconds`, the models put where the cars are. The three parts
+    // apart (TrackSession runs the steps as a job): simulate() touches only
+    // the race (the session) and the wheels' roll; the models stay as they
+    // were till placeModels().
     void update(const input::Actions& a, float seconds) {
+        simulate(takeControls(a, seconds), seconds);
+        placeModels(seconds);
+    }
+    physics::VehicleControls takeControls(const input::Actions& a, float seconds) {
         const int player = session_.playerIndex();
         physics::VehicleControls controls;
         if (player >= 0 && !replaying_) {  // a replay drives the player's car itself
@@ -120,6 +129,9 @@ public:
             raw.gearDown = a.active("GEAR_DOWN");
             controls = input_->update(raw, session_.vehicle(player), seconds);
         }
+        return controls;
+    }
+    void simulate(const physics::VehicleControls& controls, float seconds) {
         session_.update(seconds, controls);
         for (int i = 0; i < session_.carCount(); ++i) {
             const physics::Vehicle& v = *session_.car(i).vehicle;
@@ -130,6 +142,8 @@ public:
                     std::remainder(roll_[size_t(i)][size_t(w)] + v.wheelInfo(w).spin * spin * seconds, 6.2831853f);
             }
         }
+    }
+    void placeModels(float seconds) {
         place();
         report(seconds);
     }

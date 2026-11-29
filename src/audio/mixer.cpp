@@ -1,5 +1,7 @@
 #include "audio/mixer.h"
 
+#include "core/sections.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -121,6 +123,8 @@ void Mixer::setTap(Tap tap) {
 }
 
 void Mixer::mix(float* out, size_t frames) {
+    static core::Section& section = core::section("audio: mixing (its thread)");
+    const core::SectionTimer timer(section);
     std::fill(out, out + frames * 2, 0.0f);
     std::lock_guard<std::mutex> lock(mutex_);
     for (auto it = voices_.begin(); it != voices_.end();) {

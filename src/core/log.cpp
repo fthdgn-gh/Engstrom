@@ -1,6 +1,7 @@
 #include "core/log.h"
 
 #include <cstdio>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -8,6 +9,7 @@ namespace core {
 
 namespace {
 
+std::mutex logLock;  // lines come from more than one thread (the feeder's, jobs)
 std::FILE* logFile = nullptr;
 size_t written = 0;                    // bytes in the file this run
 std::vector<std::string> early;        // lines before the file was opened
@@ -34,6 +36,7 @@ void log(LogLevel level, const std::string& message) {
     const char* prefix = level == LogLevel::Error ? "error: " : level == LogLevel::Warning ? "warning: " : "";
     std::fprintf(stderr, "%s%s\n", prefix, message.c_str());
     const std::string line = prefix + message + "\n";
+    const std::lock_guard<std::mutex> lock(logLock);
     if (logFile) {
         toFile(line);
     } else if (early.size() < kEarlyLines) {
@@ -42,6 +45,7 @@ void log(LogLevel level, const std::string& message) {
 }
 
 bool setLogFile(const std::string& path) {
+    const std::lock_guard<std::mutex> lock(logLock);
     if (logFile) std::fclose(logFile);
     logFile = std::fopen(path.c_str(), "w");
     written = 0;

@@ -15,11 +15,14 @@ namespace play {
 
 class FrameStats {
 public:
-    // Physics and Reflection are parts of Update (the race's steps, the
-    // car's environment map drawn); the rest are parts of Draw: the passes
-    // before the view (the puddles' mirror, the cars' shadows), the track,
-    // the cars, the effects, the sound's update, the HUD (with the frame
-    // handed over: the device's submitting).
+    // Physics and Reflection are parts of Update (the car's environment map
+    // drawn; Physics: the wait for the race's steps beyond it, as they run
+    // as a job meanwhile); the rest are parts of Draw: the passes before the
+    // view (the puddles' mirror, the cars' shadows), the track, the cars,
+    // the effects, the wait for the sound's update beyond the drawing (a job
+    // too), the HUD (with the frame handed over: the device's submitting).
+    // The jobs' own times are timed sections ("race: steps (job)", "race:
+    // sound (job)").
     enum class Part { Update, Physics, Reflection, Draw, Passes, Track, Cars, Effects, Sound, Hud, Count };
 
     // Times a part of the frame for as long as it lives.

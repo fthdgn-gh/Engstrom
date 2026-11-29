@@ -6,7 +6,8 @@
 // the state each draw changed, and logged every 10 s, the reflection cube's
 // draws apart from the rest.
 //
-// Once a race is on (the first reflection-cube draw), the probes cycle with
+// With kCycleProbes (draw_profile.cpp), once a race is on (the first
+// reflection-cube draw), the probes cycle with
 // each log line, so one race shows whether the time is the CPU's or the
 // GPU's: normal draws, draws clipped to one pixel (the GPU left nearly
 // idle), and draws not handed to vitaGL at all (Engstrom's own share alone).

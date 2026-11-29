@@ -157,6 +157,8 @@ public:
     void setCollisionOverlay(std::function<void(gfx::Device&)> draw) { drawCollision_ = std::move(draw); }
 
 private:
+    // The car's reflection, as many faces as the REFLECTION option renders a frame.
+    void renderReflection();
     void renderCarEnvironment(unsigned faces);
     void makeEffects();
     // The race again from its start: live (RETRY: no intro; the pause's
