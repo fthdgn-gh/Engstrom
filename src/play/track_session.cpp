@@ -106,10 +106,15 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         std::vector<assets::CarLook> looks;  // how the race dresses its cars
         if (c.race) {
             const game::PartsData parts = game::loadPartsData(c.gameDir);
-            entries = game::arcadeEntries(*c.race, game::loadCrews(c.gameDir), &parts.catalogue);
+            if (c.entries) {
+                entries = *c.entries;
+                if (c.looks) looks = *c.looks;
+            } else {
+                entries = game::arcadeEntries(*c.race, game::loadCrews(c.gameDir), &parts.catalogue);
+                looks = game::arcadeLooks(*c.race, entries, parts.carDefs, parts.catalogue,
+                                          game::loadLookTables(c.gameDir));
+            }
             laps = c.race->laps;
-            looks =
-                game::arcadeLooks(*c.race, entries, parts.carDefs, parts.catalogue, game::loadLookTables(c.gameDir));
             // The player's car again, in the race's livery.
             for (size_t i = 0; i < entries.size() && i < looks.size(); ++i) {
                 if (!entries[i].player) continue;
@@ -140,7 +145,8 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
                 core::logInfo("show off: " + std::to_string(areas.size()) + " bonus-move zones");
                 driver_->setShowOffZones(std::move(areas));
             }
-            driver_->setAiLevel(c.race->aiLevel);
+            driver_->setAiLevel(c.race->aiLevel, c.race->aiLevelThrottle);
+            driver_->setCareerGrid(c.race->career);
         }
         if (c.replay) {
             driver_->setHeat(c.replay->heat);

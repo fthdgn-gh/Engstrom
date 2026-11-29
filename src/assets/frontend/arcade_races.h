@@ -38,6 +38,7 @@ struct ArcadeRace {
     float challenge = 0;  // the target: mph, seconds or a show-off score by type
     float devChallenge = 0;
     float aiLevel = 0;
+    float aiLevelThrottle = 0.25f;  // a negative AILevel's share on the throttle (a career race's intro: 0.1)
     bool extremeNitro = false;  // a flag on races 71-75: the Extreme Nitrous series
     bool developer = false;     // DevChallenge (races 56-70): the development team's series
     bool hasPaint = false;
@@ -45,6 +46,7 @@ struct ArcadeRace {
     int decal = 0, wheel = 0;
     float decalColour[3] = {}, wheelColour[3] = {}, neonColour[3] = {};  // 0-1
     uint32_t seed = 0;    // custom race: its draws (parts, dress) vary by it; arcade races 0
+    bool career = false;  // a career race's: its cars come with it (TrackSession::Config::entries)
     bool custom = false;  // a custom race's (game::buildCustomRace): no arcade livery or bonnet
 
     const ArcadeRaceCar* player() const;

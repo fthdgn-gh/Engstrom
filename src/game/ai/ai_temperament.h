@@ -88,6 +88,7 @@ public:
         int place = 1;        // this car's place
         int playerPlace = 0;  // 0 with no player in the race
         float aiLevel = 0;    // the race's AILevel, hundredths of skill
+        float aiLevelThrottle = 0.25f;  // a negative level cuts the throttle by level x this
         bool hard = false;    // the HARD difficulty
         int mode = 2;         // DriverMode's
         const std::vector<CarNearby>* cars = nullptr;

@@ -185,7 +185,12 @@ public:
     void setWet(bool wet) { wet_ = wet; }                  // the race's weather: wet sand drags less
     void setExtremeNitro(bool on) { extremeNitro_ = on; }  // the arcade race's ExtremeNitro
     // The race's AILevel (the arcade file's, in hundredths of skill).
-    void setAiLevel(float level) { aiLevel_ = level; }
+    // `throttle`: a negative level's share on the throttle (0.25; the
+    // career's intro 0.1: docs/formats/career.md, "The race's settings").
+    void setAiLevel(float level, float throttle = 0.25f) {
+        aiLevel_ = level;
+        aiLevelThrottle_ = throttle;
+    }
     // The player's AUTO-GEARS option: the player's gearbox is automatic
     // while it is on, except in a Sprint (manual only). The game sets it
     // every frame; with it on the gear buttons do nothing.
@@ -270,6 +275,8 @@ public:
     // everyone moves up one point a heat (`heat` from 0), the front car
     // round to the back. Before the race starts (and again on a restart).
     void placeOnGrid(int heat = 0);
+    // A career race's grid: car i on point i.
+    void setCareerGrid(bool on) { careerGrid_ = on; }
     // Car indices by place, first to last.
     std::vector<int> order() const;
     int position(int car) const { return cars_[size_t(car)].place; }  // 1 = leading
@@ -336,6 +343,8 @@ private:
     void finishCar(Car& car, int reason);  // ends the car's race
     float resetCooldown_ = 0;
     float aiLevel_ = 0;
+    float aiLevelThrottle_ = 0.25f;
+    bool careerGrid_ = false;
     bool autoGears_ = true, hardAi_ = false;
     std::vector<assets::GridPoint> grid_;
     const physics::CollisionMesh* ground_;

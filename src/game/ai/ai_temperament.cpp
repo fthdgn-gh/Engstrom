@@ -38,7 +38,6 @@ constexpr float kHardEaseOff = 0.1f;       // ... on HARD
 constexpr float kEaseOffFrom = 10.0f;      // m ahead of the player where easing off starts ...
 constexpr float kEaseOffFull = 150.0f;     // ... and is full
 constexpr float kEaseOffThrottle = 0.2f;   // of it off the throttle too
-constexpr float kAiLevelThrottle = 0.25f;  // a negative AILevel also cuts the throttle
 
 // Mistakes.
 constexpr float kCalm = 5.0f;           // s after a mistake before the next
@@ -214,7 +213,7 @@ void Pace::update(const Input& in, Dice& dice, float seconds, float& throttle) {
 
     const float level = in.aiLevel * 0.01f;
     skill_ += level;
-    if (level < 0.0f) throttle *= 1.0f + level * kAiLevelThrottle;
+    if (level < 0.0f) throttle *= 1.0f + level * in.aiLevelThrottle;
     skill_ = std::clamp(skill_, 0.0f, 1.0f);
     throttle = std::clamp(throttle, 0.0f, 1.0f);
 }

@@ -88,7 +88,8 @@ public:
             session_.setShowOff(showOffMinutes_, showOffMultiplier_);
             session_.setShowOffZones(showOffAreas_);
         }
-        session_.setAiLevel(aiLevel_);
+        session_.setAiLevel(aiLevel_, aiLevelThrottle_);
+        session_.setCareerGrid(careerGrid_);
         session_.setAutoGears(autoGears_);
         session_.setHardAi(hardAi_);
         session_.startCountdown(startHold);
@@ -222,9 +223,14 @@ public:
         showOffAreas_ = areas;
         session_.setShowOffZones(std::move(areas));
     }
-    void setAiLevel(float level) {
+    void setAiLevel(float level, float throttle = 0.25f) {
         aiLevel_ = level;
-        session_.setAiLevel(level);
+        aiLevelThrottle_ = throttle;
+        session_.setAiLevel(level, throttle);
+    }
+    void setCareerGrid(bool on) {
+        careerGrid_ = on;
+        session_.setCareerGrid(on);
     }
     void setAutoGears(bool on) {
         autoGears_ = on;
@@ -431,6 +437,8 @@ private:
     float stickSensitivity_ = game::PlayerInput::kDefaultStickSensitivity;
     bool autopilot_ = false, sprint_ = false, wet_ = false, extremeNitro_ = false;
     float aiLevel_ = 0.0f;
+    float aiLevelThrottle_ = 0.25f;
+    bool careerGrid_ = false;
     bool autoGears_ = true, hardAi_ = false;
     int heat_ = 0;
     bool wheel_ = false, speedDependent_ = true;

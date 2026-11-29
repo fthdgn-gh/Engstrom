@@ -100,6 +100,7 @@ physics::VehicleControls AiDriver::drive(physics::Vehicle& car, const Situation&
     p.place = s.place;
     p.playerPlace = s.playerPlace;
     p.aiLevel = s.aiLevel;
+    p.aiLevelThrottle = s.aiLevelThrottle;
     p.hard = s.hard;
     p.mode = mode_.mode();
     p.cars = s.neighbours;

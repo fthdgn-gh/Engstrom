@@ -89,7 +89,9 @@ void RaceSession::placeAt(Car& car, size_t point) {
 void RaceSession::placeOnGrid(int heat) {
     const size_t n = cars_.size();
     for (size_t i = 0; i < n; ++i) {
-        size_t point = n - 1 - i;
+        // The arcade puts the first car at the back; a career race car i on
+        // point i (docs/formats/career.md, "The grid").
+        size_t point = careerGrid_ ? i : n - 1 - i;
         if (sprint_) point = (point + size_t(std::max(heat, 0))) % n;
         placeAt(cars_[i], point);
     }
@@ -262,6 +264,7 @@ void RaceSession::step() {
         const int player = playerIndex();
         s.playerPlace = player >= 0 ? cars_[size_t(player)].place : 0;
         s.aiLevel = aiLevel_;
+        s.aiLevelThrottle = aiLevelThrottle_;
         s.hard = hardAi_;
         s.done = car.finished && progressLines_[0].pointToPoint();
         s.averageSlide = car.effects.averageSlide();
