@@ -20,9 +20,9 @@ is about our own structure.
 - **Frame-rate independent**: every UI rule (transitions, menu easing,
   repeat delays, timers) runs on the fixed 1/60 s step or on real seconds,
   never per drawn frame.
-- **Saves stay read-only** for now: the profiles and records are read for
-  display; nothing is written until career and arcade progress are worked
-  on (then we decide where the port keeps them).
+- **The game's saves stay read-only**: the port writes the arcade
+  progress, lap records and career only to its own copies of the profiles,
+  in the game's format ([formats/saves.md](../formats/saves.md)).
 
 ## Where it lives
 
@@ -116,7 +116,7 @@ lines   = [1528]                         # english.txt lines
 on.yes  = "goto start"
 ```
 
-Entries the port cannot run yet (career, online, multiplay) point at a
+Entries the port cannot run yet (online, multiplay) point at a
 "not yet" message, so every menu entry does something visible.
 
 ## Menus, input, sounds

@@ -25,18 +25,20 @@ understood and ported, is in [docs/ROADMAP.md](docs/ROADMAP.md).
 - [x] Start-up and settings documented ([docs/formats/startup.md](docs/formats/startup.md))
 - [x] File types surveyed ([docs/formats/README.md](docs/formats/README.md))
 - [x] Materials, textures, meshes, model hierarchies and UI windows documented, with readers in `tools/`
-- [ ] Subsystems: file system, renderer, input, audio, UI, game, physics, scripts, tracks
 - [x] Input layer: keyboard, gamepads (XInput, DirectInput, PlayStation, ...) and wheels via SDL3, with the game's own actions and bindings
 - [x] Port architecture and first build: a car viewer ([docs/port/](docs/port/))
-- [x] Stock parts, wheels and paint in the viewer
-- [x] Glass and metallic/pearlescent paint
-- [x] Car reflections (environment cube maps)
-- [ ] The other material programs
-- [x] Track formats and a first track viewer ([docs/formats/track.md](docs/formats/track.md))
-- [x] Baked track shadow maps
-- [x] Track sky, atmosphere (lights, fog) and weather/time states
+- [x] Cars: stock parts, wheels, paint, glass, metallic/pearlescent paint, reflections, lights, damage
+- [x] Tracks: geometry, baked shadow maps, sky, atmosphere, weather and time of day, wet roads
 - [x] Car physics: the game's vehicle model on the track's collision, with walls and car-to-car contact ([docs/formats/car-dynamics.md](docs/formats/car-dynamics.md))
-- [ ] Track dynamic objects and lights, sky gradient
+- [x] Races: the game's AI opponents, every race type, the HUD, pause, results and replays
+- [x] Sound and video: engines, car and world sounds, the soundtrack, the movies
+- [x] Front end: boot, profiles, main menu, options, 8 languages
+- [x] Arcade mode: the series and 75 races, unlocks and progress saved to the player's profile; custom race
+- [ ] Career: playable from a new career's intro through events, the grid walk, bets, pink slips, results, respect and the dealership, saved in the game's format; the workshop, phone, hosting and crew to come ([docs/formats/career.md](docs/formats/career.md))
+- [ ] Garage: tuning, upgrades and customisation
+- [ ] The other material programs; track dynamic objects
+- [x] Windows, Linux and macOS on x64 and ARM64, built by CI
+- [ ] PS Vita: races run on the console, still being made faster ([docs/port/vita.md](docs/port/vita.md))
 
 ## Layout
 
@@ -49,7 +51,7 @@ understood and ported, is in [docs/ROADMAP.md](docs/ROADMAP.md).
 | [`tests/`](tests/) | Unit tests and recorded races |
 
 Start with [docs/CONVENTIONS.md](docs/CONVENTIONS.md). To build and run the
-game (Windows and Linux, x64 and ARM64), see
+game (Windows, Linux and macOS, x64 and ARM64), see
 [docs/port/building.md](docs/port/building.md), "From a fresh clone".
 
 ## Tools

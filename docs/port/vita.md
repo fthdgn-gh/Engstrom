@@ -1,7 +1,9 @@
 # The PS Vita (homebrew)
 
-Engstrom's PS Vita build is in progress: the graphics backend runs on the
-console (`gfxcheck`, at 60 fps), the game itself is not built for it yet.
+Engstrom's PS Vita build is in progress: the game runs on the console
+through vitaGL (see "The vitaGL backend"), with sound, music and movies;
+a race runs at 15-23 fps for now. The first route, SDL_gpu on vkvita, still
+builds.
 It is homebrew for a Vita with HENkaku/Ensō, made with the open VitaSDK;
 Sony's own SDK is for licensed studios, which a GPL project cannot use.
 

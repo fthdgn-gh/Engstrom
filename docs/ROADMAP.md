@@ -21,10 +21,10 @@ The order we stick to. Each one ends with something you can run.
 | 4 | **Arcade mode** | All race types, the 75 races, unlocks and `ArcadeUnlock.sav`, reached from the menus | partial (series, races, unlocks and news from the menus; progress and lap records read from the player's profile and saved to the port's copy; custom race) |
 | 5 | **Front end** | The menus from `ui.dat`, options, all 8 languages | partial (boot, profile manager, main menu, options, arcade and custom race, 8 languages) |
 | 6 | **Garage** | Buying, selling and tuning cars: parts, upgrades and their effect on handling, paint, decals, wheels, neon, dyno | partial (looks only) |
-| 7 | **Career** | The crews, the calendar, races, bets, respect, crew members, money, and saves compatible with the game's | — |
-| 8 | **Audio and video** | Engine and world sounds, music, speech, movies | — |
+| 7 | **Career** | The crews, the calendar, races, bets, respect, crew members, money, and saves compatible with the game's | partial (playable from a new career's intro through events, the grid walk, bets, pink slips, results, respect and the dealership, saved in the game's format; the workshop, phone, hosting and crew to come) |
+| 8 | **Audio and video** | Engine and world sounds, music, speech, movies | partial (engines and car sounds, world sounds, the soundtrack, the movies with their sound; speech and EAX reverb to come) |
 | 9 | **More players** | The hidden split screen; LAN in place of GameSpy | — |
-| 10 | **Platforms** | Linux, macOS, x86_64 and ARM, beside Windows; then PS Vita, iOS and Android, PS4 and PS5 (PSP a stretch goal) | partial (Windows) |
+| 10 | **Platforms** | Linux, macOS, x86_64 and ARM, beside Windows; then PS Vita, iOS and Android, PS4 and PS5 (PSP a stretch goal) | partial (Windows, Linux and macOS on x64 and ARM64; PS Vita runs races) |
 | 11 | **Mods** | Cars, routes, parts, music and game modes added from a `mods/` folder without copying the game's files; Lua for mode rules; Time Trial as the first mode ([port/modding.md](port/modding.md)) | partial (mods/ folder and file layers) |
 
 Bugs and fidelity gaps found along the way go into the tables below, under
@@ -45,7 +45,7 @@ the feature they belong to.
 | UI windows (`.ui`), captions and fonts (`.d8f`) | done | partial | [formats/ui-windows.md](formats/ui-windows.md); drawn (boxes, text with Multiline, dials, meters, menus, movies, the race map), stretched or anchored, with their transitions; tickers, sliders, other 3D views not yet |
 | Text in 8 languages (1.1 adds Czech, Polish, Russian) | done | done | [formats/startup.md](formats/startup.md) "Languages"; `config/languages.toml`; English where an install lacks a file or line; the GAME page's LANGUAGE row |
 | Cameras (`.cam`) | done | done | Track intros: all 107 read; [formats/cameras.md](formats/cameras.md) |
-| Audio banks | done | done | [formats/audio-banks.md](formats/audio-banks.md); sampled banks read and playable (`soundcheck`), streamed (WMA) not decoded |
+| Audio banks | done | done | [formats/audio-banks.md](formats/audio-banks.md); sampled banks read and playable (`soundcheck`); streamed (WMA) decoded with FFmpeg as they play (`audio::Stream`) |
 | Movies (Bink 1) | done | partial | [formats/movies.md](formats/movies.md); played through a small static FFmpeg (Bink, and WebM / Ogg for mods), with their sound; the tutorial movies' five tracks open |
 | Attract-mode replays, small loose files | — | — | [formats/README.md](formats/README.md) |
 
@@ -90,7 +90,7 @@ the feature they belong to.
 | Race type: Sprint (drag) | done | done | [formats/game-modes.md](formats/game-modes.md#sprint): manual gears, shift messages, three heats with points |
 | Race type: ShowOff | done | partial | [formats/game-modes.md](formats/game-modes.md#show-off): the moves, chain, combo, specials, HUD and finish; bonus zones and the crowd open |
 | Opponents (the game's AI) | partial | partial | Ported ([formats/opponents.md](formats/opponents.md)): line choice, steering, speed, traffic, the crew drivers' skills, driver modes and their meter, car classes, rubber band, mistakes, reversing, reset, nitro; the oversteer correction, the grid's hold and a physics change by car class (open, needs a live read) not yet |
-| Respect points, bets, pink slips | — | — | |
+| Respect points, bets, pink slips | partial | partial | In the career ([formats/career.md](formats/career.md)): respect by category and its update after a race, the side bets (raise, lower, the rival bet bonus), pink slips handed over, the betting slip of a watched race; the respect overview and the leaders' respect speech open |
 | Replays | partial | partial | The port records its own input replays (`tests/replays/`, on autopilot); the results' REPLAY plays the race under `hud_replay` with its controls and cameras ([formats/race-hud.md](formats/race-hud.md#the-replay)); saving replays and the attract demo open |
 
 ## Modes
@@ -112,7 +112,7 @@ the feature they belong to.
 | Aftermarket parts, decals, neon, wheels | done | partial | [formats/car-defs.md](formats/car-defs.md#visual-parts): arcade races dress their cars (kits, vinyls, rims, paint, neon, tint, ride height); the garage, sponsor stickers and the save open |
 | Performance upgrades | partial | partial | Arcade mod levels; the garage's shop not decoded |
 | Dyno | — | — | |
-| Dealership: buying and selling | — | — | |
+| Dealership: buying and selling | done | partial | The career's dealer ([formats/career.md](formats/career.md)): the stock list, prices, buying in the showroom, repairs; selling's screen to come |
 
 ## Front end and settings
 
@@ -121,7 +121,7 @@ the feature they belong to.
 | Window manager and menus | partial | partial | Moving between windows, menus, input repeat, transitions, the boot and main menu decoded ([formats/front-end.md](formats/front-end.md), [formats/ui-windows.md](formats/ui-windows.md)); the logic ported and tested (`src/frontend/`); drawing and the game app next ([port/frontend.md](port/frontend.md)) |
 | Race pause, leaving a race | partial | partial | [formats/race-hud.md](formats/race-hud.md#the-pause): `hud_pause` freezing the race, RESTART (in place, with the intro), ABANDON RACE (not judged), "Quit Replay?" and the in-race OPTIONS ported (`play::PauseMenu`); the lap-record check on leaving not yet |
 | Options: graphics, sound, controls | partial | partial | The pages and `settings.toml` (`game::Options`); in effect: volumes, units, map, aids, stick sensitivity, motion blur, reflections, light flares (exposure), AUTO-GEARS, A.I. DIFFICULTY, BRIGHTNESS, the wheel page's USE STEERING WHEEL and SPEED DEPENDENT STEERING, CONTROLS (the port's own mapping page, `play::ControlsScreen`); SHADOWS (projected shadow, by day), TRACK DETAIL, SOUNDTRACKS, LANGUAGE (the port's), USE FORCE FEEDBACK and its STRENGTH; not yet: DEPTH OF FIELD (decoded, open points), voice. Registry settings mapped ([formats/startup.md](formats/startup.md#settings)); the controls page gets an in-game mapping screen of the port's own in place of DirectInput's dialog ([port/frontend.md](port/frontend.md#control-mapping-a-screen-of-our-own)); what `JuicedConfig.exe` sets outside the game becomes an in-game Setup page ([port/frontend.md](port/frontend.md#setup-what-juicedconfig-sets-in-the-game)) |
-| Profiles and saves (`juicey.dat`, `CMSGlobal.sav`, ...) | partial | partial | [formats/saves.md](formats/saves.md): the container, the profile folders, `ArcadeUnlock.sav` read; `settings.dat` read on the first run; the profile manager with CREATE NEW DRIVER and DELETE (a profile made by the port lacks the career and options sections until they are decoded); the arcade progress and new lap records written to the port's own copies (the game's saves never written); the career's to come |
+| Profiles and saves (`juicey.dat`, `CMSGlobal.sav`, ...) | partial | partial | [formats/saves.md](formats/saves.md): the container, the profile folders, `ArcadeUnlock.sav` read; `settings.dat` read on the first run; the profile manager with CREATE NEW DRIVER and DELETE (a profile made by the port lacks the career and options sections until they are decoded); the arcade progress, new lap records and the career (`CMSGlobal.sav`, byte for byte) written to the port's own copies (the game's saves never written) |
 
 ## Audio and video
 
@@ -137,9 +137,9 @@ the feature they belong to.
 
 | Feature | Decoded | Ported | Notes |
 |---|---|---|---|
-| Windows (x86_64) | — | done | [port/building.md](port/building.md) |
-| Linux, macOS (x86_64, ARM) | — | — | Floating-point differences: replays compare finish times and order there |
-| PS Vita | — | partial | The graphics backend runs on the console (SDL_gpu on vkvita, gfxcheck at 60 fps); the game not built for it yet. Car reflections and flare occlusion need Vita versions ([port/vita.md](port/vita.md)) |
+| Windows (x86_64, ARM64) | — | done | [port/building.md](port/building.md); ARM64 cross-built with llvm-mingw, its tests not run in CI |
+| Linux, macOS (x86_64, ARM) | — | partial | Built by CI with the tests on Linux x64 and ARM64 and macOS on Apple silicon; the game window run on Ubuntu (WSLg); macOS as an app bundle with Metal shaders ([port/building.md](port/building.md)). Floating-point differences: replays compare finish times and order there |
+| PS Vita | — | partial | The game runs on the console through vitaGL, with sound, music and movies: a 6-car race at 15-23 fps, CPU-bound. Mipmaps, faster draws and the reflection cube's cost open ([port/vita.md](port/vita.md)) |
 | iOS, Android | — | — | SDL3 and SDL GPU; an on-screen controller for the action layer; game files under the platforms' storage rules |
 | PS4, PS5 | — | — | Their own platform and graphics backends |
 | PSP | — | — | Stretch goal, if the Vita runs well: converted, reduced assets |
