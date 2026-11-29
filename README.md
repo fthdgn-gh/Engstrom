@@ -40,6 +40,53 @@ understood and ported, is in [docs/ROADMAP.md](docs/ROADMAP.md).
 - [x] Windows, Linux and macOS on x64 and ARM64, built by CI
 - [ ] PS Vita: races run on the console, still being made faster ([docs/port/vita.md](docs/port/vita.md))
 
+## Playing
+
+Each CI run (the repository's Actions tab, workflow "Build") uploads the
+game per platform as `engstrom-<target>`, for example
+`engstrom-macos-arm64` or `engstrom-linux-x64`. You also need your own
+Juiced folder: the one with `Juiced.exe` and `scripts.dat`, copied from a
+Windows install if need be.
+
+Start the game once with `--game` and the path to that folder. Engstrom
+remembers it, so later starts need nothing. If it cannot find the game, its
+log (`engstrom.log` in the user folder below) lists every folder it tried.
+
+**macOS** (`macos-arm64` for Apple silicon, `macos-x64` for Intel)
+
+1. Put `Engstrom.app` in Applications.
+2. It is not signed with a developer identity, so clear the download's
+   quarantine flag once (again after each update):
+   `xattr -dr com.apple.quarantine /Applications/Engstrom.app`
+3. Put the game anywhere you like, for example `~/Games/Juiced` (not in
+   `/Library`, which needs an administrator to change), and start it once:
+   `/Applications/Engstrom.app/Contents/MacOS/Engstrom --game ~/Games/Juiced`
+4. From then on, open it like any other app.
+
+Settings, saves and the log: `~/Library/Application Support/Engstrom/`
+(Finder hides `~/Library`: Go > Go to Folder, ⇧⌘G).
+
+**Linux** (`linux-x64` or `linux-arm64`)
+
+1. Unpack the download anywhere, for example `~/Games/Engstrom`, keeping
+   `config/` and `data/` next to `engstrom`. If it will not start
+   ("Permission denied"), run `chmod +x engstrom`.
+2. It draws with Vulkan, so the system needs a Vulkan driver (on Ubuntu,
+   `mesa-vulkan-drivers` or your GPU vendor's driver).
+3. Start it once: `./engstrom --game ~/Games/Juiced`.
+
+Settings, saves and the log: `~/.local/share/Engstrom/` (or
+`$XDG_DATA_HOME/Engstrom/`).
+
+**Windows:** with Juiced installed, Engstrom finds it through the registry.
+Otherwise put Engstrom (with its `config/` and `data/`) in the Juiced
+folder, or use `--game` as above.
+
+To keep everything in one place (a USB stick, say), make a folder named
+`user` next to the program (on macOS in `Engstrom.app/Contents/Resources`),
+or pass `--settings DIR`. More in
+[docs/port/building.md](docs/port/building.md), "Run".
+
 ## Layout
 
 | Path | What |
