@@ -27,6 +27,8 @@ endif()
 target_link_libraries(engstrom PRIVATE engstrom_play engstrom_frontend engstrom_scene engstrom_game engstrom_input
                                        engstrom_platform engstrom_gfx engstrom_audio_output)
 target_compile_options(engstrom PRIVATE ${ENGSTROM_WARNINGS})
+# The version, for the log's first line (CMakeLists.txt at the top).
+target_compile_definitions(engstrom PRIVATE ENGSTROM_VERSION="${PROJECT_VERSION}")
 
 # On the PS5 the link makes the title (cmake/ps5/ps5.cmake); on the PS Vita
 # a VPK carrying config/ and data/ (cmake/vita/vita.cmake).
@@ -59,6 +61,8 @@ elseif(APPLE)
         OUTPUT_NAME Engstrom
         MACOSX_BUNDLE_BUNDLE_NAME Engstrom
         MACOSX_BUNDLE_GUI_IDENTIFIER org.engstrom.Engstrom
+        MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}
+        MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
         MACOSX_BUNDLE_ICON_FILE icon.icns)
 endif()
 

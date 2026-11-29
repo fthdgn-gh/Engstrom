@@ -342,9 +342,12 @@ Windows x64 and ARM64 (llvm-mingw, FFmpeg in MSYS2), Linux x64 and ARM64
 Apple silicon). Each runs the developer build, its tests where the runner
 can run them (not Windows ARM64 or macOS Intel), checks the Metal shaders
 on macOS, then the release build, uploaded as the artifact
-`engstrom-<target>` (the game, `config/`, `data/`, the licence). The PS5
-title is a job of its own, `engstrom-ps5` ([ps5.md](ps5.md)). A newer push
-to the same branch cancels the run before it.
+`engstrom-<version>-<target>` (the game, `config/`, `data/`, the licence).
+The PS5 title and the Vita's VPK are jobs of their own, `-ps5` and `-vita`
+([ps5.md](ps5.md), [vita.md](vita.md)). `<version>` is the project's
+version, followed by the commit unless the run is a release tag
+(`0.0.2-1a2b3c4`; `tools/ci_version.sh`). A newer push to the same branch
+cancels the run before it.
 
 Each artifact carries a build provenance attestation (pushes and manual
 runs; not pull requests; only while the repository is public, as GitHub
@@ -352,7 +355,7 @@ keeps none for a personal account's private one): a signed record of the
 workflow, commit and runner that made its zip. To check a download:
 
 ```sh
-gh attestation verify engstrom-<target>.zip -R fthdgn-gh/Engstrom
+gh attestation verify engstrom-<version>-<target>.zip -R fthdgn-gh/Engstrom
 ```
 
 Kept between runs, so a run rebuilds only what changed:
@@ -371,3 +374,27 @@ flag removed (`xattr -dr com.apple.quarantine Engstrom.app`) before it
 runs. On Windows the icon is a resource in `engstrom.exe`; everywhere the
 window takes it from `data/icon.png` (docs/branding/, made by
 `tools/make_branding.py`).
+
+## Releases
+
+The version is written once, in `project(Engstrom VERSION x.y.z)` at the top
+of `CMakeLists.txt`. From it come the macOS bundle's version, the Windows
+executable's, the first line of the log, the Vita's `APP_VER` (`00.01` for
+0.0.1: the minor and patch a digit each) and the PS5's `contentVersion`
+(`00.000.001`). The PS5's `cmake/ps5/sce_sys/param.json` is committed, as
+ProsperoStore's catalog reads it at the release tag, so it is written there
+too; every build checks the two agree.
+
+To release:
+
+1. Raise the version in `CMakeLists.txt` and `contentVersion` in
+   `cmake/ps5/sce_sys/param.json` (the PS5 and the store find updates by it,
+   so it only ever rises), commit and push.
+2. Tag that commit `v<version>` and push the tag. The Build run on the tag
+   checks the tag against the version, builds every target and makes a draft
+   release: each artifact as uploaded and attested, the PS5's named after its
+   title ID (`PPSA98371.zip`, as the catalog takes it), and `SHA256SUMS`.
+3. Write the notes on the draft (they are the store's release notes too) and
+   publish it.
+4. ProsperoStore: the catalog's daily job proposes the new release for the
+   listing (`apps/PPSA98371.json` in darkxex/ps5-homebrew-catalog).

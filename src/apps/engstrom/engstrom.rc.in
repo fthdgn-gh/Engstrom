@@ -1,3 +1,26 @@
 // Windows resources of the game (CMake fills in the path): its icon, which
 // Explorer and the task bar show (docs/branding/icon.ico).
 1 ICON "@ENGSTROM_ICON_ICO@"
+
+// The version Explorer shows in the file's properties.
+1 VERSIONINFO
+FILEVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+PRODUCTVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "Engstrom"
+            VALUE "FileVersion", "@PROJECT_VERSION@"
+            VALUE "ProductName", "Engstrom"
+            VALUE "ProductVersion", "@PROJECT_VERSION@"
+            VALUE "OriginalFilename", "engstrom.exe"
+            VALUE "LegalCopyright", "GPL-3.0-or-later"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

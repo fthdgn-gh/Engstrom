@@ -22,7 +22,7 @@ and FFmpeg for the Vita, built once into `build/deps/ffmpeg-vita` by
 makes the game's VPK, `build/vita/src/apps/engstrom/engstrom.vpk`. On GitHub
 the `vita` job of `.github/workflows/build.yml` builds it in VitaSDK's image
 (`vitasdk/vitasdk`, 2026.08) without the developer tools; its artifact is
-`engstrom-vita`.
+`engstrom-<version>-vita`.
 
 The vkvita route builds its own dependencies:
 

@@ -1,5 +1,36 @@
 cmake_minimum_required(VERSION 3.24)
-project(Engstrom LANGUAGES C CXX)
+# The version, the one place it is written: the release tag is v<version>
+# (CI checks it), the consoles' own version fields come from it, and the
+# PS5's committed param.json must agree (cmake/ps5/ps5.cmake checks it).
+# Releasing: docs/port/building.md, "Releases".
+project(Engstrom VERSION 0.0.1 LANGUAGES C CXX)
+# The consoles' forms of it, number for number: the PS5's contentVersion
+# NN.NNN.NNN (0.0.1 -> 00.000.001; consoles and ProsperoStore compare it to
+# find updates, so it only ever rises), the Vita's APP_VER NN.NN (0.0.1 ->
+# 00.01: the minor and patch a digit each).
+if(PROJECT_VERSION_MAJOR GREATER 99 OR PROJECT_VERSION_MINOR GREATER 999 OR PROJECT_VERSION_PATCH GREATER 999)
+    message(FATAL_ERROR "version ${PROJECT_VERSION} does not fit the PS5's NN.NNN.NNN")
+endif()
+string(REGEX REPLACE "^(.)$" "0\\1" _major "${PROJECT_VERSION_MAJOR}")
+string(REGEX REPLACE "^(.)$" "00\\1" _minor "${PROJECT_VERSION_MINOR}")
+string(REGEX REPLACE "^(..)$" "0\\1" _minor "${_minor}")
+string(REGEX REPLACE "^(.)$" "00\\1" _patch "${PROJECT_VERSION_PATCH}")
+string(REGEX REPLACE "^(..)$" "0\\1" _patch "${_patch}")
+set(ENGSTROM_CONTENT_VERSION "${_major}.${_minor}.${_patch}")
+set(ENGSTROM_VITA_APP_VER "${_major}.${PROJECT_VERSION_MINOR}${PROJECT_VERSION_PATCH}")
+if(VITA AND (PROJECT_VERSION_MINOR GREATER 9 OR PROJECT_VERSION_PATCH GREATER 9))
+    message(FATAL_ERROR "version ${PROJECT_VERSION} does not fit the Vita's NN.NN (a digit for the minor and patch)")
+endif()
+# The PS5's param.json is committed (ProsperoStore reads it at the release
+# tag), so it carries the version too; every build checks the two agree.
+set(_param "${PROJECT_SOURCE_DIR}/cmake/ps5/sce_sys/param.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_param}")
+file(READ "${_param}" _param_json)
+string(JSON _param_version GET "${_param_json}" contentVersion)
+if(NOT _param_version STREQUAL ENGSTROM_CONTENT_VERSION)
+    message(FATAL_ERROR "cmake/ps5/sce_sys/param.json has contentVersion ${_param_version}; "
+                        "version ${PROJECT_VERSION} needs ${ENGSTROM_CONTENT_VERSION}")
+endif()
 
 # Architecture and layering: docs/port/architecture.md
 

@@ -44,8 +44,8 @@ understood and ported, is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Download the game for your platform from the
 [latest release](https://github.com/fthdgn-gh/Engstrom/releases/latest):
-`engstrom-<target>`, for example `engstrom-macos-arm64` or
-`engstrom-ps5`. For the newest build, each CI run (the repository's Actions
+`engstrom-<version>-<target>`, for example `engstrom-0.0.1-macos-arm64`,
+or `PPSA98371.zip` for the PS5. For the newest build, each CI run (the repository's Actions
 tab, workflow "Build") uploads the same packages. You also need your own
 Juiced folder: the one with `Juiced.exe` and `scripts.dat`, copied from a
 Windows install if need be.
@@ -87,7 +87,7 @@ folder, or use `--game` as above.
 **PS5** (homebrew: a jailbroken console with etaHEN and ShadowMountPlus;
 [docs/port/ps5.md](docs/port/ps5.md))
 
-1. Unpack `engstrom-ps5`: it holds the title's folder, `PPSA98371/`.
+1. Unpack `PPSA98371.zip`: it holds the title's folder, `PPSA98371/`.
 2. Copy that folder over FTP (etaHEN's FTP server) to
    `/data/homebrew/PPSA98371/`. An update replaces the whole folder.
 3. Copy the contents of your Juiced folder (`scripts.dat` and the rest)
@@ -103,7 +103,7 @@ there as `/data/engstrom/game-saves/`.
 **PS Vita** (homebrew: a Vita with HENkaku or Ensō;
 [docs/port/vita.md](docs/port/vita.md)). Still in progress: races run at
 15-23 fps, and the game crashes after the first career race. Download
-`engstrom-vita` like the others; to build it yourself, see vita.md, "How
+`engstrom-<version>-vita` like the others; to build it yourself, see vita.md, "How
 it is built".
 
 1. Install `engstrom-vita.vpk` with VitaShell.

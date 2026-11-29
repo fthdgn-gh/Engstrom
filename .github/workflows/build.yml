@@ -7,12 +7,18 @@
 # Ubuntu 26.04 container, its dependencies kept until their pins change.
 # The PS Vita (homebrew) too: tools/vita/build.sh in VitaSDK's image,
 # FFmpeg kept until its scripts change.
+#
+# Every artifact is named engstrom-<version>-<target> (tools/ci_version.sh:
+# the version in CMakeLists.txt, plus the commit unless the run is a release
+# tag) and attested. A pushed tag v<version> also makes a draft release of
+# them (the "release" job; docs/port/building.md, "Releases").
 
 name: Build
 
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -48,6 +54,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Version
+        id: version
+        shell: bash
+        run: bash tools/ci_version.sh
 
       - name: CMake and Ninja
         uses: lukka/get-cmake@latest
@@ -152,7 +163,8 @@ jobs:
             cp -R "$out/Engstrom.app" dist/engstrom/
           else
             cp -R "$out/config" "$out/data" dist/engstrom/
-            cp "$out"/engstrom* dist/engstrom/
+            cp "$out"/engstrom "$out"/engstrom.exe dist/engstrom/ 2> /dev/null || true
+            ls dist/engstrom/engstrom* > /dev/null
           fi
           cp LICENSE README.md dist/engstrom/
 
@@ -160,12 +172,12 @@ jobs:
         id: upload
         uses: actions/upload-artifact@v4
         with:
-          name: engstrom-${{ matrix.target }}
+          name: engstrom-${{ steps.version.outputs.name }}-${{ matrix.target }}
           path: dist/engstrom
 
       # Build provenance for the artifact as downloaded (its zip): which
       # workflow, commit and runner made it. Checked with
-      #   gh attestation verify engstrom-<target>.zip -R <owner>/Engstrom
+      #   gh attestation verify engstrom-<version>-<target>.zip -R <owner>/Engstrom
       # Not for pull requests (a fork's run gets no signing token), and only
       # while the repository is public (GitHub keeps no attestations for a
       # personal account's private repository).
@@ -173,7 +185,7 @@ jobs:
         if: github.event_name != 'pull_request' && !github.event.repository.private
         uses: actions/attest-build-provenance@v2
         with:
-          subject-name: engstrom-${{ matrix.target }}.zip
+          subject-name: engstrom-${{ steps.version.outputs.name }}-${{ matrix.target }}.zip
           subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
 
   ps5:
@@ -197,6 +209,11 @@ jobs:
 
       - name: Git in the container
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Version
+        id: version
+        shell: bash
+        run: bash tools/ci_version.sh
 
       # The SDKs, the built RADV, the patched SDL: about 1 GiB, not Mesa's
       # source or RADV's intermediate files (tools/ps5/build.sh skips Mesa
@@ -224,7 +241,7 @@ jobs:
         id: upload
         uses: actions/upload-artifact@v4
         with:
-          name: engstrom-ps5
+          name: engstrom-${{ steps.version.outputs.name }}-ps5
           path: |
             build/ps5-release/dist/
             !build/ps5-release/dist/*.zip
@@ -233,7 +250,7 @@ jobs:
         if: github.event_name != 'pull_request' && !github.event.repository.private
         uses: actions/attest-build-provenance@v2
         with:
-          subject-name: engstrom-ps5.zip
+          subject-name: engstrom-${{ steps.version.outputs.name }}-ps5.zip
           subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
 
   vita:
@@ -252,6 +269,11 @@ jobs:
 
       - name: Git in the container
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Version
+        id: version
+        shell: bash
+        run: bash tools/ci_version.sh
 
       - name: FFmpeg cache
         id: ffmpeg
@@ -278,12 +300,67 @@ jobs:
         id: upload
         uses: actions/upload-artifact@v4
         with:
-          name: engstrom-vita
+          name: engstrom-${{ steps.version.outputs.name }}-vita
           path: dist/engstrom
 
       - name: Attest
         if: github.event_name != 'pull_request' && !github.event.repository.private
         uses: actions/attest-build-provenance@v2
         with:
-          subject-name: engstrom-vita.zip
+          subject-name: engstrom-${{ steps.version.outputs.name }}-vita.zip
           subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
+
+  # A release tag (v<version>, checked against CMakeLists.txt by every job):
+  # the run's artifacts, byte for byte as uploaded and attested, in a draft
+  # release to write the notes on and publish. The PS5's is named after its
+  # title ID (PPSA98371.zip, the folder at its top), as ProsperoStore's
+  # catalog takes it; the others keep their artifact names.
+  release:
+    name: release
+    if: github.ref_type == 'tag'
+    needs: [build, ps5, vita]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write  # the release
+      actions: read    # the run's artifacts
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: version
+        run: bash tools/ci_version.sh
+
+      - name: Files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          mkdir release
+          title_id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["titleId"])' cmake/ps5/sce_sys/param.json)
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --paginate -q '.artifacts[] | "\(.id) \(.name)"' |
+          while read -r id name; do
+            file=$name.zip
+            [ "$name" = "engstrom-$VERSION-ps5" ] && file=$title_id.zip
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "release/$file"
+          done
+          cd release
+          sha256sum *.zip > SHA256SUMS
+          cat SHA256SUMS
+          [ "$(ls *.zip | wc -l)" -eq 8 ] || { echo "expected 8 files" >&2; exit 1; }
+
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          cat > notes.md <<EOF
+          **Draft: write what changed here before publishing.**
+
+          You need your own copy of Juiced; Engstrom contains no game data. How to install on each platform: the [README, "Playing"](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md#playing).
+
+          ## Provenance
+
+          Every file is an artifact of [this tag's Build run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID), byte for byte, each with a build attestation: \`gh attestation verify <file> -R $GITHUB_REPOSITORY\`. Checksums in \`SHA256SUMS\`.
+          EOF
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Engstrom $VERSION" \
+            --notes-file notes.md release/*.zip release/SHA256SUMS

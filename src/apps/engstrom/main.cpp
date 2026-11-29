@@ -165,7 +165,7 @@ int run(int argc, char** argv) {
     if (programFolder.empty() && argc > 0 && argv[0]) {
         programFolder = core::absolutePath(std::filesystem::path(argv[0])).parent_path().string();
     }
-    core::logInfo("Engstrom starting: program folder " + programFolder + ", " + std::to_string(argc) + " argument(s)");
+    core::logInfo("Engstrom " ENGSTROM_VERSION " starting: program folder " + programFolder + ", " + std::to_string(argc) + " argument(s)");
     play::ScreenSettings settings;
     settings.uiAnchored = args.uiAnchored;
     settings.uiScaledText = args.uiScaledText;
