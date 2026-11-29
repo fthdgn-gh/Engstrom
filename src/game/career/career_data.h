@@ -27,10 +27,11 @@ struct CareerCar {
     const assets::CarDef* def = nullptr;  // null when cardefs lacks it
     int value = 0;
     bool soldUsed = false;
-    int country = 0;  // index in config/career.toml `countries` (0 NONE)
-    int make = 0;     // index in `makes`
-    int drive = 0;    // 0 FWD, 1 RWD, 2 4WD
-    int tier = 0;     // the dealer's
+    int country = 0;                   // index in config/career.toml `countries` (0 NONE)
+    int make = 0;                      // index in `makes`
+    int drive = 0;                     // 0 FWD, 1 RWD, 2 4WD
+    int tier = 0;                      // the dealer's
+    std::array<int, 9> visualParts{};  // each visual slot's list length (assets::partList)
 };
 
 struct UnlockEntry {
@@ -80,6 +81,7 @@ struct CareerData {
 
     // The car table index of `id` (any case); 0 when none.
     int carIndex(const std::string& id) const;
+    std::map<std::string, int> carByName;  // lower-case id -> index
     // A power's class: 0..7 (docs/formats/career.md, "Events").
     int classOf(float bhp) const;
 };

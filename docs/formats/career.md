@@ -433,4 +433,6 @@ complete).
 **Open** (to be settled by live reads): the rival crews 7 and 8's names in
 `WillAttendAt`; the class of a country criterion; the parts-prize car; the
 prototype entry tests; the intro event's class; whether a race passes a
-day.
+day; that a car's country and make (the criteria and CarPref, saved as
+numbers) are its cardefs `MANUFACTURER` line's two words looked up in the
+game's lists (`config/career.toml`), as the names suggest.

@@ -4,22 +4,27 @@
 //       reads a profile's CMSGlobal.sav (game::career::readCareerSave),
 //       writes it back and checks the bytes are the same, prints a summary
 //       and checks every event against the rules ("Events").
-//   careercheck <juiced-folder> --new [seed] [days] [--events]
+//   careercheck <juiced-folder> --new [seed] [days] [--after-intro] [--events]
 //       starts a new career with rand() seeded `seed` (default 1), checks
 //       its events, passes `days` days (default 365) opening the calendar
-//       each day, and checks the events and the clock after each.
+//       each day, and checks the events and the clock after each. With
+//       --after-intro the intro ends at once and progress is made up (races
+//       judged, respect, bought cars), to reach the rules of a later career.
 //
 // Reads only; never writes a profile.
 
 #include "assets/frontend/profile_save.h"
 #include "core/game_files.h"
 #include "game/career/career.h"
+#include "game/career/career_cars.h"
 #include "game/career/career_save.h"
 
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
+#include <map>
+#include <set>
 #include <string>
 
 namespace {
@@ -187,6 +192,56 @@ void summary(const CareerState& s) {
     std::printf("\n");
 }
 
+// The saved cars against the port's rules: each garage car's power from its
+// parts, its capped value against the player's references, and each stock
+// car's price from its car, mileage and condition (one of the five price
+// draws must give it).
+int checkCars(const CareerState& s, const CareerData& d) {
+    int problems = 0;
+    for (const CarRecord& c : s.garage) {
+        const int car = recordCar(c, d);
+        const float power = d.power(car, c.parts);
+        const bool ok = std::fabs(power - c.bhp) < 0.05f;
+        std::printf("  %s: saved %.2f bhp, from its parts %.2f%s; value %d, capped %d\n", c.id().c_str(), double(c.bhp),
+                    double(power), ok ? "" : "  DIFFERENT", carValue(c, d), cappedCarValue(c, d));
+        problems += ok ? 0 : 1;
+    }
+    std::printf("  references: collection %d, best car %d\n", s.player.collectionCheck, s.player.bestCarCheck);
+    for (const StockCar& st : s.dealer.stock) {
+        const CareerCar& info = d.cars[size_t(st.car)];
+        bool found = false;
+        for (int r = 0; r < 5 && !found; ++r) {
+            int price = info.value + 100 * r;
+            if (st.used && !info.soldUsed) price = int(float(int(float(price) * 0.8f)) - float(st.mileage) * 0.1f);
+            if (st.condition == 2) price = int(float(price) * 0.9f);
+            found = price == st.price;
+        }
+        const int bhp = int(d.power(st.car, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
+        if (!found || bhp != st.bhp || st.drive != info.drive) {
+            std::printf("  stock car %d (%s): price %d, mileage %d, condition %d, %d bhp, drive %d: %s%s%s\n", st.car,
+                        info.id.c_str(), st.price, st.mileage, st.condition, st.bhp, st.drive,
+                        found ? "" : "no price draw gives it ", bhp != st.bhp ? "power differs " : "",
+                        st.drive != info.drive ? "drive differs" : "");
+            ++problems;
+        }
+    }
+    return problems;
+}
+
+// The dealer's most powerful car into the garage, as bought.
+void buyBest(Career& career) {
+    CareerState& s = career.state();
+    const StockCar* best = nullptr;
+    for (const StockCar& c : s.dealer.stock) {
+        if (!best || c.bhp > best->bhp) best = &c;
+    }
+    if (!best || s.garage.size() >= size_t(kGarageSize)) return;
+    CarRecord r = newCarRecord(career.data(), best->car);
+    computePower(r, career.data());
+    s.garage.push_back(r);
+    career.garageChanged();
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -196,8 +251,11 @@ int main(int argc, char** argv) {
                      "       careercheck <juiced-folder> --new [seed] [days] [--events]\n");
         return 2;
     }
-    bool events = false;
-    for (int i = 3; i < argc; ++i) events |= std::string(argv[i]) == "--events";
+    bool events = false, afterIntro = false;
+    for (int i = 3; i < argc; ++i) {
+        events |= std::string(argv[i]) == "--events";
+        afterIntro |= std::string(argv[i]) == "--after-intro";
+    }
     try {
         const auto data = loadCareerData(argv[1]);
         if (std::string(argv[2]) == "--new") {
@@ -209,20 +267,57 @@ int main(int argc, char** argv) {
             summary(career.state());
             if (events) printEvents(career.state());
             int problems = checkEvents(career.state(), *data);
+            CareerState& st = career.state();
+            if (afterIntro) {
+                // As if the intro ended at the dealer and the player bought its
+                // dearest car; then progress is made up: a race judged and
+                // respect from every rival every week, the dealer's most
+                // powerful car bought every two months.
+                st.player.introPending = 0;
+                st.introDone = 1;
+                st.garage.clear();
+                buyBest(career);
+            }
             int messages = 0;
+            std::map<std::string, int> tally;
+            std::set<std::pair<int, int>> seen;
             for (int day = 0; day < days; ++day) {
                 career.advanceDay();
+                if (afterIntro && day % 7 == 6) {
+                    ++st.player.racesJudged;
+                    for (int c = 1; c < kCrews; ++c) {
+                        CrewState& crew = st.crews[size_t(c)];
+                        crew.respect += 40 - 4 * c;
+                        for (int k = 0; k < 3; ++k)
+                            crew.rights[size_t(k)] = crew.respect >= data->rightsRespect[size_t(k)];
+                    }
+                }
+                if (afterIntro && day % 60 == 59) buyBest(career);
                 career.openCalendar();
-                problems += checkEvents(career.state(), *data);
+                problems += checkEvents(st, *data);
                 if (career.openEventCount() < 20) {
                     std::printf("  day %d: %d events open\n", day + 1, career.openEventCount());
                     ++problems;
                 }
+                for (const Event& e : st.events) {
+                    if (!e.used || !seen.insert({e.date.month, e.date.day}).second) continue;
+                    ++tally["host " + std::to_string(e.host)];
+                    ++tally[std::string("type ") + typeName(e.type)];
+                    ++tally["class " + std::to_string(e.carClass)];
+                    if (e.prototype) ++tally["prototype"];
+                    if (e.partsPrizeOn) ++tally["parts prize"];
+                    if (e.country || e.make) ++tally["criterion"];
+                    if (e.race.driversPerCrew > 1) ++tally["team race"];
+                }
                 messages += int(career.messages().size());
                 career.messages().clear();
             }
-            std::printf("after %d days: day %d month %d, %d open, %d messages\n", days, career.state().clock.today.day,
-                        career.state().clock.today.month, career.openEventCount(), messages);
+            std::printf("after %d days: day %d month %d, %d open, %d messages; %zu cars, races judged %d\n", days,
+                        st.clock.today.day, st.clock.today.month, career.openEventCount(), messages, st.garage.size(),
+                        st.player.racesJudged);
+            std::printf("events made:");
+            for (const auto& [what, n] : tally) std::printf(" %s %d,", what.c_str(), n);
+            std::printf("\n");
             if (events) printEvents(career.state());
             // The state survives a save and a read.
             const std::vector<uint8_t> saved = writeCareerSave(career.state());
@@ -244,7 +339,7 @@ int main(int argc, char** argv) {
                     same ? "same" : "DIFFERENT");
         summary(s);
         if (events) printEvents(s);
-        const int problems = checkEvents(s, *data);
+        const int problems = checkEvents(s, *data) + checkCars(s, *data);
         std::printf("%d problems\n", problems);
         return same && problems == 0 ? 0 : 1;
     } catch (const std::exception& e) {

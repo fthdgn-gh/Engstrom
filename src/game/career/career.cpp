@@ -1,5 +1,6 @@
 #include "game/career/career.h"
 
+#include "core/log.h"
 #include "game/career/career_cars.h"
 
 #include <algorithm>
@@ -293,13 +294,16 @@ void Career::dailyMateCheck() {
 void Career::topUp() {
     // "Keeping the list full". The game tries without end; the port stops
     // after many failures (none seen with the shipped files).
-    for (int tries = 0; openEventCount() < kOpenEvents && tries < 100000; ++tries) {
+    constexpr int kMostTries = 100000;
+    int tries = 0;
+    for (; openEventCount() < kOpenEvents && tries < kMostTries; ++tries) {
         Date latest{0, 0};
         for (const Event& e : state_.events) {
             if (e.used && latest.before(e.date)) latest = e.date;
         }
         tryAddEvent(addDays(latest, (random_.next() & 3) + 1), false);
     }
+    if (tries == kMostTries) core::logWarning("career: the event list could not be filled");
 }
 
 bool Career::openCalendar() {
@@ -350,11 +354,12 @@ const Event* Career::eventOn(Date date) const {
 }
 
 bool Career::addToList(const Event& event) {
+    // The first free slot takes the whole new record (the game copies a
+    // record made from zeros).
     for (Event& slot : state_.events) {
         if (slot.used) continue;
-        const auto raw = slot.raw;
         slot = event;
-        slot.raw = raw;
+        slot.raw.fill(0);
         slot.used = 1;
         return true;
     }

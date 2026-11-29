@@ -83,18 +83,17 @@ void randomiseRecord(CarRecord& car, const CareerData& data, bool best, int leve
     // docs/formats/car-dynamics.md, "Upgrades"; car-defs.md, "Visual parts".
     car.rideHeight = best ? 1.0f : 0.8f;
     car.tintPercent = int16_t(best ? 80 : 50);
-    if (const assets::CarDef* def = data.cars[size_t(recordCar(car, data))].def) {
-        for (int slot = 0; slot < 8; ++slot) {
-            const int n = int(assets::partList(*def, slot).meshes.size());
-            if (n == 1) car.visual[size_t(slot)] = 0;
-            if (n > 1) car.visual[size_t(slot)] = int8_t(1 + random.below(n - 1));
-        }
-        const int decals = int(assets::partList(*def, 8).meshes.size());
-        if (best) {
-            car.visual[8] = 0;  // the PROTO decal
-        } else if (decals > 9) {
-            car.visual[8] = int8_t(1 + random.below(decals - 1 - 8));  // never the crews' own decals
-        }
+    const CareerCar& info = data.cars[size_t(recordCar(car, data))];
+    for (int slot = 0; slot < 8; ++slot) {
+        const int n = info.visualParts[size_t(slot)];
+        if (n == 1) car.visual[size_t(slot)] = 0;
+        if (n > 1) car.visual[size_t(slot)] = int8_t(1 + random.below(n - 1));
+    }
+    const int decals = info.visualParts[8];
+    if (best) {
+        car.visual[8] = 0;  // the PROTO decal
+    } else if (decals > 9) {
+        car.visual[8] = int8_t(1 + random.below(decals - 1 - 8));  // never the crews' own decals
     }
     car.visual[9] = 1;  // neon
     int horn = 1;

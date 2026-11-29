@@ -1,8 +1,10 @@
 // Tests for the career (docs/formats/career.md) that need no game files:
 // the game's rand(), the calendar's dates, the unlock table on a new career
-// and after a race (against the bytes of the game's own saves), and a save
-// written and read back.
+// and after a race (against the bytes of the game's own saves), a save
+// written and read back, and the rules (a new career, its days, events,
+// dealer, crew mates, car values) on made-up data.
 
+#include "game/career/career.h"
 #include "core/crt_random.h"
 #include "game/career/career_cars.h"
 #include "game/career/career_data.h"
@@ -37,6 +39,66 @@ bool bytesAre(const std::array<int8_t, N>& a, const std::array<int, N>& want) {
         if (a[i] != int8_t(want[i])) return false;
     }
     return true;
+}
+
+// A career made here: 52 cars "car1".."car52" whose power grows with their
+// number, eight rival crews with two circuits, a point-to-point, a Show Off
+// and a sprint each, everyone attending everyone, the shipped config tables.
+std::shared_ptr<CareerData> madeUpData() {
+    auto data = std::make_shared<CareerData>();
+    readCareerConfig(*data, readConfig("career.toml"), "career.toml");
+    data->parts = std::make_shared<game::PartsData>();
+    for (int i = 1; i < kCarTable; ++i) {
+        CareerCar& c = data->cars[size_t(i)];
+        c.id = "car" + std::to_string(i);
+        c.value = 5000 + 500 * i;
+        c.soldUsed = i % 2 == 0;
+        c.country = i % 5;
+        c.make = i % 18;
+        c.tier = i % 13;
+        data->carByName[c.id] = i;
+    }
+    data->power = [](int car, const std::array<int8_t, kSlots>&) { return 100.0f + 15.0f * float(car); };
+    data->palette = {0xff102030, 0xff405060};
+    for (int crew = 1; crew < kCrews; ++crew) {
+        CrewData& c = data->crews[size_t(crew)];
+        c.file.entranceFee = 1000 * crew;
+        c.file.prizes = {5000 * crew, 2000 * crew, 1000 * crew};
+        c.file.attends.fill(true);
+        c.file.probP2P = 0.2f;
+        c.file.probCruising = 0.1f;
+        c.file.probSprint = 0.2f;
+        c.file.probTerritory = 0.2f;
+        c.circuits = {{crew * 10 + 1, 2.5f}, {crew * 10 + 2, 1.8f}};
+        c.p2p = {{crew * 10 + 3, 2.9f}};
+        c.cruises = {{crew * 10 + 4, 0.0f}};
+        c.sprints = {{crew * 10 + 5, 1.3f}};
+    }
+    data->mates[1].shortName = "Vito";
+    data->mates[1].joinThreshold = 650;
+    data->mates[1].joinCrew = 1;
+    data->mates[2].joinThreshold = 350;
+    data->mates[2].joinCrew = 2;
+    data->mates[3].joinThreshold = 400;
+    data->mates[3].joinCrew = 3;
+    assets::Paint paint;
+    data->startingGarage = {{"car19", paint}, {"car7", paint}};
+    return data;
+}
+
+bool eventsHold(const Career& career) {
+    const CareerState& s = career.state();
+    for (size_t i = 0; i < s.events.size(); ++i) {
+        const Event& e = s.events[i];
+        if (!e.used) continue;
+        for (size_t j = i + 1; j < s.events.size(); ++j) {
+            if (s.events[j].used && s.events[j].date == e.date) return false;
+        }
+        if (e.open() && e.date.before(s.clock.today)) return false;
+        if ((e.type == int(EventType::ShowOff)) != (e.carClass == 8)) return false;
+        if (e.race.cars != e.race.crewCount * e.race.driversPerCrew) return false;
+    }
+    return career.openEventCount() >= 20;
 }
 
 } // namespace
@@ -128,6 +190,59 @@ int main() {
             short_ = true;
         }
         check(short_, "a short section is refused");
+    }
+    {
+        // The rules on made-up data.
+        const auto data = madeUpData();
+        core::CrtRandom random(7);
+        Career career(data, random);
+        career.startNew("Tester");
+        const CareerState& s = career.state();
+        check(s.player.money == 40000 && s.player.mateCount == 1 && s.player.introPending == 1, "a new career");
+        check(s.garage.size() == 2 && std::string(s.crews[0].names[0].data()) == "Tester",
+              "the starting garage and the player in their crew");
+        check(s.crews[1].respect == 400 && s.crews[1].rights[0] && s.crews[1].rights[1] && !s.crews[1].rights[2],
+              "Urban Maulerz at 400 with ATTEND and RACE");
+        const Event* intro = career.eventOn({0, 0});
+        check(intro && intro->host == 1 && intro->race.routeId == 11 && intro->race.laps == 2 &&
+                  intro->race.prizes[0] == 5000,
+              "the intro event");
+        check(eventsHold(career), "a new career's events hold");
+        check(!s.dealer.stock.empty() && s.dealer.stock.front().bhp >= s.dealer.stock.back().bhp,
+              "the dealer's stock, by power");
+        bool stockTier0 = true;
+        for (const StockCar& c : s.dealer.stock) stockTier0 &= data->cars[size_t(c.car)].tier == 0;
+        check(stockTier0, "a new career's dealer offers tier 0 only");
+        bool hold = true;
+        for (int day = 0; day < 120; ++day) {
+            career.advanceDay();
+            career.openCalendar();
+            hold &= eventsHold(career);
+        }
+        check(hold, "120 days on, the events hold every day");
+        check(s.clock.dayCount == 120 && s.clock.today == addDays({0, 0}, 120), "the clock");
+
+        // A mate's offer: Vito once Urban Maulerz' respect passes 650.
+        career.messages().clear();
+        career.state().crews[1].respect = 651;
+        career.advanceDay();
+        bool offer = false;
+        for (const CareerMessage& m : career.messages())
+            offer |= m.kind == CareerMessage::Kind::JoinOffer && m.mate == 1;
+        check(offer, "a crew mate offers to join");
+        check(career.addMate(1) && s.player.mateCount == 2 && std::string(s.crews[0].names[1].data()) == "Vito",
+              "the mate joins");
+
+        CarRecord car = newCarRecord(*data, 4);
+        const int stock = carValue(car, *data);
+        car.visual[3] = 2;  // a custom spoiler: + 500 x 5
+        check(stock == 7000 && carValue(car, *data) == 9500, "car value with a visual part");
+        check(sellValue(car, *data, 1000.0f) == int(9500 * 0.7f - 3000.0f) && sellValue(car, *data, 5000.0f) == 1900,
+              "sell value, at least a fifth of the value");
+
+        const std::vector<uint8_t> bytes = writeCareerSave(s);
+        check(bytes.size() == kCareerSaveSize && writeCareerSave(readCareerSave(bytes)) == bytes,
+              "the career saved and read back");
     }
     std::printf("%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;

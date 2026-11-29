@@ -130,11 +130,8 @@ RouteRef routeRef(const assets::CareerRoute& r, const std::vector<std::string>& 
 } // namespace
 
 int CareerData::carIndex(const std::string& id) const {
-    const std::string want = core::toLower(id);
-    for (int i = 1; i < kCarTable; ++i) {
-        if (core::toLower(cars[size_t(i)].id) == want) return i;
-    }
-    return 0;
+    const auto it = carByName.find(core::toLower(id));
+    return it == carByName.end() ? 0 : it->second;
 }
 
 int CareerData::classOf(float bhp) const {
@@ -213,6 +210,11 @@ std::shared_ptr<const CareerData> loadCareerData(const std::string& installDir) 
         }
         if (auto tier = data->dealerTiers.find(core::toLower(c.id)); tier != data->dealerTiers.end())
             c.tier = tier->second;
+        if (c.def) {
+            for (int slot = 0; slot < int(c.visualParts.size()); ++slot)
+                c.visualParts[size_t(slot)] = int(assets::partList(*c.def, slot).meshes.size());
+        }
+        data->carByName[core::toLower(c.id)] = i;
         power->setCar(i, c.id);
         c.drive = power->drive(i);
     }
