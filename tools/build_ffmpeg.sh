@@ -20,6 +20,7 @@
 # the PS Vita's: tools/vita/build_ffmpeg.sh;
 # an Intel Mac build on Apple silicon: CC="cc -arch x86_64" with
 # --arch=x86_64 --enable-cross-compile).
+# FFMPEG_PATCHES: patch files for the target (the Vita's).
 # CMake finds the default install dir by itself (the target's, as above);
 # another with -DENGSTROM_FFMPEG_DIR=<install-dir>.
 #
@@ -64,6 +65,17 @@ if [ ! -d "$SRC" ]; then
     if command -v sha256sum >/dev/null 2>&1; then sum="sha256sum"; else sum="shasum -a 256"; fi
     echo "$SHA256  $WORK/ffmpeg-$VERSION.tar.xz" | $sum -c - || { rm -f "$WORK/ffmpeg-$VERSION.tar.xz"; exit 1; }
     tar -C "$WORK" -xJf "$WORK/ffmpeg-$VERSION.tar.xz"
+fi
+# FFMPEG_PATCHES (patch files, -p1): applied to a copy of the source of the
+# target's own, the shared one left as released.
+if [ -n "$FFMPEG_PATCHES" ]; then
+    rm -rf "$WORK/ffmpeg-$VERSION-$TARGET"
+    cp -R "$SRC" "$WORK/ffmpeg-$VERSION-$TARGET"
+    SRC=$WORK/ffmpeg-$VERSION-$TARGET
+    for p in $FFMPEG_PATCHES; do
+        echo "patch: $p"
+        patch -d "$SRC" -p1 < "$p"
+    done
 fi
 
 BUILD=$ROOT/build/deps/ffmpeg-build-$TARGET

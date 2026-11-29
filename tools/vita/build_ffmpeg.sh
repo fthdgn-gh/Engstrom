@@ -22,4 +22,9 @@ export CC=arm-vita-eabi-gcc AR=arm-vita-eabi-ar NM=arm-vita-eabi-nm RANLIB=arm-v
 export FFMPEG_CONFIGURE_EXTRA="--target-os=none --arch=arm --cpu=cortex-a9 --enable-cross-compile --enable-neon \
 --disable-pthreads --disable-w32threads --disable-os2threads --host-cc=gcc \
 --extra-cflags=-mfpu=neon --extra-cflags=-mfloat-abi=hard --extra-cflags=-fno-short-enums --extra-cflags=-std=gnu17"
+# patches/ffmpeg-small-fft-tables.patch: FFmpeg's transforms keep static
+# tables up to 2^21 points, ~18 MiB of .bss the Vita allocates whole at
+# start (a desktop maps it only when touched); the game's decoders (Bink
+# audio, WMA 2) use a few thousand points. Up to 2^16 kept.
+export FFMPEG_PATCHES="$here/tools/vita/patches/ffmpeg-small-fft-tables.patch"
 exec sh "$here/tools/build_ffmpeg.sh" "$@"
