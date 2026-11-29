@@ -21,6 +21,7 @@ add_library(engstrom_game STATIC
     career/career_cars.cpp
     career/career_data.cpp
     career/career_meeting.cpp
+    career/career_phone.cpp
     career/career_race.cpp
     career/career_results.cpp
     career/career_save.cpp

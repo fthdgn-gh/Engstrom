@@ -158,6 +158,15 @@ public:
     // Money in or out (never below 0), counted in the session's totals.
     void addMoney(int amount);
 
+    // --- Events the phone books ("The phone")
+    enum class Special { HostChallenge, PinkSlip, CrewChallenge };
+    // The first day after today with no event.
+    Date nextFreeDay() const;
+    // A host challenge, pink slip or crew challenge (`challenge` 0..2) with
+    // crew `host` on `date`; its slot, -1 when the date is taken or the list
+    // is full.
+    int addSpecialEvent(Special kind, int host, Date date, int challenge = -1);
+
     // A history sample (the graphs) of the money and the rivals' respect.
     void sampleHistory();
     // The career's rand().

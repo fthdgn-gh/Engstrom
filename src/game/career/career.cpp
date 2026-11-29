@@ -773,6 +773,60 @@ bool Career::tryAddEvent(Date date, bool fromCalendar) {
     return false;
 }
 
+// ---------------------------------------------------------------- the phone's events
+
+Date Career::nextFreeDay() const {
+    Date d = state_.clock.today;
+    do {
+        d = addDays(d, 1);
+    } while (eventOn(d));
+    return d;
+}
+
+int Career::addSpecialEvent(Special kind, int host, Date date, int challenge) {
+    // docs/formats/career.md, "Events the phone books".
+    if (eventOn(date) || host < 1 || host >= kCrews) return -1;
+    Event e;
+    e.date = date;
+    e.host = e.location = uint8_t(host);
+    e.attending[0] = e.attending[size_t(host)] = 1;
+    const CrewData& hc = data_->crews[size_t(host)];
+    if (kind == Special::CrewChallenge) {
+        e.crewChallenge = 1;
+        e.type = int32_t(EventType::CrewChallenge);
+        e.challenge = uint8_t(std::clamp(challenge, 0, assets::kCrewChallenges - 1));
+        e.model = hc.challengeCar[e.challenge];
+        e.carClass = 8;
+    } else {
+        if (kind == Special::HostChallenge) {
+            e.hostChallenge = 1;
+            state_.crews[size_t(host)].hostOffered = 1;
+        } else {
+            e.pinkSlip = 1;
+        }
+        // Open: the class (as the intro's); the port, the garage's best car's.
+        float best = 0;
+        for (const CarRecord& r : state_.garage) best = std::max(best, r.bhp);
+        e.carClass = data_->classOf(best);
+        e.type = int32_t(EventType::Circuit);
+        if (random_.unit() < hc.file.probP2P) e.type = int32_t(EventType::PointToPoint);
+        if (random_.unit() < hc.file.probSprint) e.type = int32_t(EventType::Sprint);
+    }
+    fillRace(e);
+    if (kind == Special::CrewChallenge) {
+        const int won = state_.crews[size_t(host)].challengeWon[e.challenge];
+        e.race.prizes = {won ? 0 : hc.challenges[e.challenge].reward, 0, 0};
+    }
+    e.currentRace = 0;
+    setConditions(e);
+    for (int slot = 0; slot < kEvents; ++slot) {
+        if (state_.events[size_t(slot)].used) continue;
+        addToList(e);
+        return slot;
+    }
+    return -1;
+}
+
 // ---------------------------------------------------------------- the garage
 
 void Career::openGarage() {
