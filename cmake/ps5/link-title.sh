@@ -111,6 +111,9 @@ mkdir -p "$app/sce_sys" "$app/sce_module" "$app/licenses"
 "$tool" self --inspect --file "$app/eboot.bin" > /dev/null
 cp "$param" "$app/sce_sys/"
 cp "$root/docs/branding/icon.png" "$app/sce_sys/icon0.png" # 512 x 512
+# The backgrounds (3840 x 2160 BC7, made by tools/make_branding.py): pic0 behind
+# the selected title on the home screen, pic1 while it starts.
+cp "$here/sce_sys/pic0.dds" "$here/sce_sys/pic1.dds" "$app/sce_sys/"
 # Engstrom's own files beside the program, where it looks for them
 cp -R "$root/config" "$root/data" "$app/"
 cp "$root/docs/branding/icon.png" "$app/data/icon.png"

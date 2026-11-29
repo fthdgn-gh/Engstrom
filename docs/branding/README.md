@@ -23,5 +23,11 @@ the LiveArea's background (840 x 500, the streaks alone);
 `livearea/contents/startup.png`, the gate (280 x 158, the word).
 `template.xml` beside them puts the two together.
 
+The PS5's, in [`cmake/ps5/sce_sys/`](../../cmake/ps5/sce_sys/): `pic0.dds`
+(behind the title when it is selected on the home screen) and `pic1.dds`
+(while it starts), 3840 x 2160, BC7 in a DX10 DDS with one level, as the
+console's homebrew titles carry them; the night sky alone, the system writes
+the title's name over it. The script encodes the BC7 itself (needs numpy).
+
 Made again (Pillow needed): `python tools/make_branding.py`. Same licence as
 the rest of the project.

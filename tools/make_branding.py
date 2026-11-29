@@ -6,7 +6,8 @@ diagonals here (no font), so the SVG and the PNG look the same everywhere.
 
 Outputs: banner.svg, banner.png (1280 x 320), icon.svg, icon.png (512),
 icon.ico (16..256), icon.icns (macOS, 16..1024); and the PS Vita's LiveArea
-images in cmake/vita/sce_sys/. Needs Pillow.
+images in cmake/vita/sce_sys/ and the PS5's backgrounds in cmake/ps5/sce_sys/.
+Needs Pillow and, for the PS5's BC7, numpy.
 """
 
 import math
@@ -362,7 +363,108 @@ def vita_livearea(out):
     palette(gate.resize((280, 158), Image.LANCZOS)).save(os.path.join(contents, "startup.png"))
 
 
+# --- the PS5's backgrounds ---------------------------------------------------------------
+# BC7 mode 6: one pair of RGBA endpoints a 4 x 4 block (7 bits a channel and
+# a shared low bit each), 16 levels between them. Enough for the night sky's
+# gradients and streaks; the alpha is 255 throughout (the low bits 1).
+BC7_WEIGHTS = [0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64]
+
+
+def bc7_mode6(rgb):
+    """BC7 blocks (bytes) of an RGB image (numpy, uint8, sides multiples of 4)."""
+    import numpy as np
+
+    h, w, _ = rgb.shape
+    blocks = rgb.reshape(h // 4, 4, w // 4, 4, 3).transpose(0, 2, 1, 3, 4).reshape(-1, 16, 3).astype(np.int32)
+    # Endpoints: the block's darkest and brightest corner of its colour box,
+    # each channel 7 bits with the low bit 1 (so the alpha can be 255).
+    lo, hi = blocks.min(axis=1), blocks.max(axis=1)
+    q0, q1 = np.clip((lo - 1 + 1) // 2, 0, 127), np.clip((hi - 1 + 1) // 2, 0, 127)
+    e0, e1 = q0 * 2 + 1, q1 * 2 + 1
+    wts = np.array(BC7_WEIGHTS, dtype=np.int32)
+    out = []
+    for start in range(0, len(blocks), 65536):
+        sl = slice(start, start + 65536)
+        pal = ((64 - wts)[None, :, None] * e0[sl, None, :] + wts[None, :, None] * e1[sl, None, :] + 32) >> 6
+        dist = ((blocks[sl, :, None, :] - pal[:, None, :, :]) ** 2).sum(axis=3)
+        out.append(dist.argmin(axis=2))
+    idx = np.concatenate(out)
+    # The first pixel's index has 3 bits: when its top bit would be set, the
+    # endpoints swap and the indices turn round.
+    swap = idx[:, 0] >= 8
+    q0[swap], q1[swap] = q1[swap].copy(), q0[swap].copy()
+    idx[swap] = 15 - idx[swap]
+    data = bytearray()
+    for a, b, ix in zip(q0.tolist(), q1.tolist(), idx.tolist()):
+        v, pos = 1 << 6, 7  # mode 6
+        for c in range(3):
+            v |= a[c] << pos | b[c] << (pos + 7)
+            pos += 14
+        v |= 127 << pos | 127 << (pos + 7)  # alpha
+        pos += 14
+        v |= 1 << pos | 1 << (pos + 1)  # the endpoints' low bits
+        pos += 2
+        v |= ix[0] << pos
+        pos += 3
+        for i in ix[1:]:
+            v |= i << pos
+            pos += 4
+        data += v.to_bytes(16, "little")
+    return bytes(data)
+
+
+def bc7_decode_mode6(block):
+    """The 16 RGB pixels of one mode 6 block (to check the encoder)."""
+    v = int.from_bytes(block, "little")
+    assert v & 0x7F == 1 << 6
+    f = lambda pos, n: (v >> pos) & ((1 << n) - 1)
+    e = [[f(7 + c * 14 + k * 7, 7) for c in range(3)] for k in range(2)]
+    p = [f(63, 1), f(64, 1)]
+    e = [[x * 2 + p[k] for x in e[k]] for k in range(2)]
+    idx, pos = [f(65, 3)], 68
+    for _ in range(15):
+        idx.append(f(pos, 4))
+        pos += 4
+    return [tuple(((64 - BC7_WEIGHTS[i]) * e[0][c] + BC7_WEIGHTS[i] * e[1][c] + 32) >> 6 for c in range(3)) for i in idx]
+
+
+def dds_bc7(width, height, blocks):
+    """A DDS file of one BC7 level: the header the PS5's homebrew titles carry
+    (DX10, BC7_UNORM, a 2D texture, straight alpha)."""
+    import struct
+
+    header = struct.pack("<4s7I44x", b"DDS ", 124, 0x000A1007, height, width, width * height, 1, 1)
+    header += struct.pack("<2I4s5I", 32, 0x4, b"DX10", 0, 0, 0, 0, 0)
+    header += struct.pack("<5I", 0x1000, 0, 0, 0, 0)
+    header += struct.pack("<5I", 98, 3, 0, 1, 1)
+    return header + blocks
+
+
+def ps5_backgrounds(out):
+    """sce_sys/ of the PS5's title: pic0.dds (behind the title when it is
+    selected on the home screen) and pic1.dds (while it starts), 3840 x 2160
+    BC7. The night sky alone: the system writes the title's name over it."""
+    import numpy as np
+
+    os.makedirs(out, exist_ok=True)
+    for name, seed in (("pic0", 21), ("pic1", 22)):
+        img = night((1920, 1080), 60, seed).resize((3840, 2160), Image.LANCZOS)
+        rgb = np.asarray(img.convert("RGB"))
+        blocks = bc7_mode6(rgb)
+        # Check a few blocks against the picture.
+        for b in (0, 1000, 250000, len(blocks) // 16 - 1):
+            by, bx = divmod(b, 3840 // 4)
+            want = rgb[by * 4:by * 4 + 4, bx * 4:bx * 4 + 4].reshape(16, 3)
+            got = np.array(bc7_decode_mode6(blocks[b * 16:b * 16 + 16]))
+            assert np.abs(got - want).max() <= 24, (name, b)
+        with open(os.path.join(out, name + ".dds"), "wb") as f:
+            f.write(dds_bc7(3840, 2160, blocks))
+
+
 VITA_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cmake", "vita", "sce_sys")
+
+
+PS5_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cmake", "ps5", "sce_sys")
 
 
 def main():
@@ -371,7 +473,8 @@ def main():
     icon(os.path.join(OUT, "icon.png"), os.path.join(OUT, "icon.svg"), os.path.join(OUT, "icon.ico"),
          os.path.join(OUT, "icon.icns"))
     vita_livearea(VITA_OUT)
-    print("written to", os.path.normpath(OUT), "and", os.path.normpath(VITA_OUT))
+    ps5_backgrounds(PS5_OUT)
+    print("written to", os.path.normpath(OUT), os.path.normpath(VITA_OUT), "and", os.path.normpath(PS5_OUT))
 
 
 if __name__ == "__main__":

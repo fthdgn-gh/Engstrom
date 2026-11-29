@@ -19,7 +19,10 @@ vdpm install sdl3 vitaGL vitaShaRK libmathneon SceShaccCgExt
 
 and FFmpeg for the Vita, built once into `build/deps/ffmpeg-vita` by
 `tools/vita/build_ffmpeg.sh`. Then `tools/vita/build.sh engstrom.vpk-vpk`
-makes the game's VPK, `build/vita/src/apps/engstrom/engstrom.vpk`.
+makes the game's VPK, `build/vita/src/apps/engstrom/engstrom.vpk`. On GitHub
+the `vita` job of `.github/workflows/build.yml` builds it in VitaSDK's image
+(`vitasdk/vitasdk`, 2026.08) without the developer tools; its artifact is
+`engstrom-vita`.
 
 The vkvita route builds its own dependencies:
 

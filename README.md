@@ -102,9 +102,9 @@ there as `/data/engstrom/game-saves/`.
 
 **PS Vita** (homebrew: a Vita with HENkaku or Ensō;
 [docs/port/vita.md](docs/port/vita.md)). Still in progress: races run at
-15-23 fps, and the game crashes after the first career race. The releases
-carry `engstrom-vita.vpk` (CI does not build the Vita yet); to build it
-yourself, see vita.md, "How it is built".
+15-23 fps, and the game crashes after the first career race. Download
+`engstrom-vita` like the others; to build it yourself, see vita.md, "How
+it is built".
 
 1. Install `engstrom-vita.vpk` with VitaShell.
 2. The Vita compiles the game's shaders itself, with Sony's shader

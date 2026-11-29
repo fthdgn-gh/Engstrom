@@ -45,7 +45,7 @@ keeps the dependencies (about 1 GiB) until the pins change; its artifact is
 
 - **Engstrom**: the title folder, copied (FTP) to
   `/data/homebrew/PPSA98371/`: the program (`eboot.bin`), `config/`,
-  `data/`, `sce_sys/` (its name and tile), `sce_module/libc.prx`, the
+  `data/`, `sce_sys/` (its name, tile and backgrounds), `sce_module/libc.prx`, the
   licences, `BUILD-INFO.txt`. An update replaces the folder.
 - **The game's files** (the user's Juiced install) and **Engstrom's own**
   (settings, controls, profile copies, `engstrom.log`): both in
