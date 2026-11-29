@@ -49,13 +49,13 @@ void FrontEndAudio::play(const std::string& name) {
     mixer_.play(it->second, params);
 }
 
-void FrontEndAudio::playMovieSound(const video::Audio* sound) {
+void FrontEndAudio::playMovieSound(std::shared_ptr<audio::Stream> sound) {
     if (movieVoice_) mixer_.stop(movieVoice_);
     if (movieSound_) mixer_.destroySound(movieSound_);
     movieVoice_ = 0;
     movieSound_ = 0;
-    if (!sound || sound->empty()) return;
-    movieSound_ = mixer_.createSound(sound->samples, sound->rate, sound->channels);
+    if (!sound) return;
+    movieSound_ = mixer_.createStream(std::move(sound), true);
     audio::VoiceParams params;
     params.volume = movieVolume_;
     movieVoice_ = mixer_.play(movieSound_, params);

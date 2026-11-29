@@ -30,6 +30,7 @@ add_library(engstrom_play STATIC
     replay_screen.cpp
     route_preview.cpp
     soundtrack_screen.cpp
+    streamed_sound.cpp
     track_effects.cpp
     track_session.cpp
     turntable_view.cpp

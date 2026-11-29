@@ -2,13 +2,17 @@
 
 // The port's software mixer: 16-bit sounds (mono, or stereo) played by voices, each
 // with its own pitch (playback rate), volume and pan, mixed to stereo
-// float. The game drove DirectSound buffers (frequency, volume, 3D
+// float. A sound is held whole, or streamed (audio::Stream: decoded as it
+// plays, by audio::Feeder). The game drove DirectSound buffers (frequency, volume, 3D
 // position); the game code here computes those per voice and the mixer
 // plays them the same on every platform. The audio backend
 // (audio::Output) pulls the mixed frames from its own thread.
 
+#include "audio/stream.h"
+
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <unordered_map>
 #include <vector>
@@ -38,6 +42,12 @@ public:
     // `samples`: 16-bit, `channels` (1 or 2) interleaved.
     SoundId createSound(std::vector<int16_t> samples, uint32_t sampleRate, int channels = 1);
     void destroySound(SoundId sound);
+    // A streamed sound: played once through (`loop` and `start` do not
+    // apply; nor setSound). While the stream runs dry the voice is silent;
+    // `keepTime` (a movie's sound, kept with its pictures) then skips what
+    // it missed once there is more, else it carries on where it was (the
+    // soundtrack, losing none of a track). It ends with its stream.
+    SoundId createStream(std::shared_ptr<Stream> stream, bool keepTime);
 
     // Starts a voice from the sound's beginning. Returns 0 for an unknown sound.
     VoiceId play(SoundId sound, const VoiceParams& params);
@@ -68,14 +78,22 @@ private:
         std::vector<int16_t> samples;
         uint32_t sampleRate = 0;
         int channels = 1;
+        std::shared_ptr<Stream> stream;  // a streamed sound (samples empty)
+        bool keepTime = false;
     };
     struct Voice {
         SoundId sound = 0;
         VoiceParams params;
-        double position = 0;                // in the sound's frames
+        double position = 0;                // in the sound's frames (a stream's: in window)
         float gainLeft = 0, gainRight = 0;  // last mixed, for ramps
         bool started = false;
+        std::vector<int16_t> window;  // a stream's frames taken from it, not yet played past
+        size_t debt = 0;              // a keepTime stream's frames missed, to skip
     };
+    // One voice into `out`, its gains ramped from (gainLeft, gainRight) by
+    // (dl, dr) a frame; true when it has ended.
+    bool mixSound(Voice& v, const Sound& s, float* out, size_t frames, float dl, float dr);
+    bool mixStream(Voice& v, const Sound& s, float* out, size_t frames, float dl, float dr);
 
     mutable std::mutex mutex_;
     uint32_t outputRate_;

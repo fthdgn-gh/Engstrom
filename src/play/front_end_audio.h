@@ -28,7 +28,7 @@ public:
     void stopMusic();
     // A movie's sound from its start (play::MoviePlayer::SoundOut); null
     // stops it.
-    void playMovieSound(const video::Audio* sound);
+    void playMovieSound(std::shared_ptr<audio::Stream> sound);
     // The movie's volume, 0..1 (the window's code sets it): now, and for the
     // next movie's sound.
     void setMovieVolume(float volume);

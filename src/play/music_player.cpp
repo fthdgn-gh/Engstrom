@@ -4,11 +4,10 @@
 #include "core/game_files.h"
 #include "core/log.h"
 #include "core/text.h"
+#include "play/streamed_sound.h"
 
 #include <algorithm>
-#include <chrono>
 #include <exception>
-#include <new>
 #include <random>
 
 namespace play {
@@ -43,8 +42,7 @@ MusicPlayer::MusicPlayer(const std::string& installDir) {
 }
 
 MusicPlayer::~MusicPlayer() {
-    if (loading_.valid()) loading_.wait();
-    for (auto& f : dropped_) f.wait();
+    stop();
     mixer_.stopAll();
     output_.reset();  // the output stops pulling from the mixer before it goes
 }
@@ -81,56 +79,33 @@ void MusicPlayer::play(int index) {
     stop();
     if (index < 0 || index >= int(tracks_.size()) || dsb_.empty()) return;
     current_ = index;
-    if (loading_.valid()) dropped_.push_back(std::move(loading_));  // (a future waits as it goes)
-    const Track t = tracks_[size_t(index)];
-    const std::string dsb = dsb_;
-    loading_ = std::async(std::launch::async, [dsb, t] { return video::decodeAudio(dsb, t.start, t.duration); });
+    const Track& t = tracks_[size_t(index)];
+    stream_ = streamFile(dsb_, t.start, t.duration);
+    sound_ = mixer_.createStream(stream_, false);
+    audio::VoiceParams p;
+    p.volume = volume_;
+    p.paused = paused_;
+    voice_ = mixer_.play(sound_, p);
+    core::logInfo("music: " + t.title);
 }
 
 void MusicPlayer::stop() {
     if (voice_) mixer_.stop(voice_);
     voice_ = 0;
-    if (sound_) mixer_.destroySound(sound_);
+    if (sound_) mixer_.destroySound(sound_);  // (its stream is fed no more)
     sound_ = 0;
+    stream_.reset();
     current_ = -1;
-    if (loading_.valid()) dropped_.push_back(std::move(loading_));  // left to finish
 }
 
 bool MusicPlayer::update() {
-    for (size_t i = 0; i < dropped_.size();) {
-        if (dropped_[i].wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-            dropped_.erase(dropped_.begin() + std::ptrdiff_t(i));
-        } else {
-            ++i;
-        }
-    }
-    if (loading_.valid() && loading_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        // A track too big for the memory left (a console in a race) is
-        // skipped like one that cannot be decoded.
-        video::Audio a;
-        try {
-            a = loading_.get();
-        } catch (const std::bad_alloc&) {
-            if (current_ >= 0) core::logWarning("music: no memory for " + tracks_[size_t(current_)].name);
-        }
-        if (current_ >= 0 && !a.empty()) {
-            sound_ = mixer_.createSound(std::move(a.samples), a.rate, a.channels);
-            audio::VoiceParams p;
-            p.volume = volume_;
-            p.paused = paused_;
-            voice_ = mixer_.play(sound_, p);
-            core::logInfo("music: " + tracks_[size_t(current_)].title);
-        } else if (current_ >= 0) {
-            core::logWarning("music: cannot decode " + tracks_[size_t(current_)].name);
-            current_ = -1;
-        }
-        return false;
-    }
-    if (voice_ && !mixer_.playing(voice_)) {
-        stop();
-        return true;
-    }
-    return false;
+    if (!voice_ || mixer_.playing(voice_)) return false;
+    // Ended: played through, or there was nothing to play (no next then:
+    // a soundtrack that cannot be read would run through every track).
+    const bool failed = stream_ && stream_->failed();
+    if (failed) core::logWarning("music: cannot decode " + tracks_[size_t(current_)].name);
+    stop();
+    return !failed;
 }
 
 void MusicPlayer::setVolume(float volume) {

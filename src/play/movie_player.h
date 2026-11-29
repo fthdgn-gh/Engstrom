@@ -7,6 +7,7 @@
 // another format (movies/<name>.webm, .ogv, .mkv, .mp4, .m4v, .mov, before
 // the game's .bik).
 
+#include "audio/stream.h"
 #include "gfx/device.h"
 #include "video/decoder.h"
 
@@ -36,10 +37,10 @@ public:
     bool finished() const;                               // a movie played once has ended
     double length() const { return decoder_ ? decoder_->seconds() : 0.0; }
 
-    // Where a movie's sound goes: given it as the movie starts (and again
-    // each time a looped one starts over), null when it stops. Movies
-    // without sound give nothing.
-    using SoundOut = std::function<void(const video::Audio* sound)>;
+    // Where a movie's sound goes: a stream of it (play::streamFile) as the
+    // movie starts, and again each time a looped one starts over; null when
+    // it stops. A movie without sound gives a stream that ends at once.
+    using SoundOut = std::function<void(std::shared_ptr<audio::Stream> sound)>;
     void setSoundOut(SoundOut out) { soundOut_ = std::move(out); }
     // The sound track movies play from (the language's: assets::Language).
     void setAudioTrack(int track) { track_ = track; }
@@ -48,6 +49,7 @@ private:
     gfx::Device& device_;
     std::string installDir_;
     std::string name_;
+    std::string path_;  // its file
     // The last movie that could not be opened: not looked for again until
     // another is asked for (windows ask every frame; the search is slow on
     // a console's memory card).
@@ -60,7 +62,6 @@ private:
     bool looped_ = false;
     SoundOut soundOut_;
     int track_ = 0;
-    video::Audio sound_;  // the movie's sound (empty: none)
 };
 
 } // namespace play

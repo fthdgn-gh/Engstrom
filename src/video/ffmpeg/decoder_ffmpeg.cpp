@@ -5,6 +5,7 @@
 #include "video/decoder.h"
 
 #include "core/log.h"
+#include "core/sections.h"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -17,6 +18,7 @@ extern "C" {
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <mutex>
 
 namespace video {
 
@@ -32,6 +34,15 @@ bool failed(const char* step, const std::string& path, int code = 0) {
     }
     core::logWarning(std::string("ffmpeg: ") + step + " failed for " + path + reason);
     return false;
+}
+
+// Held while FFmpeg opens or closes anything: built without threads (the
+// Vita's), its one-time set-ups are not guarded, and readers run on other
+// threads than the movies. Decoding in contexts of their own needs no lock.
+// Never destroyed: readers may close as the program's statics go.
+std::mutex& ffmpegLock() {
+    static auto* lock = new std::mutex;
+    return *lock;
 }
 
 // A file's path as FFmpeg is to open it: through its file protocol by name,
@@ -74,14 +85,17 @@ void appendSamples(const AVFrame& frame, int channels, std::vector<int16_t>& out
 class FfmpegDecoder final : public Decoder {
 public:
     ~FfmpegDecoder() override {
+        const std::lock_guard<std::mutex> lock(ffmpegLock());
         sws_freeContext(sws_);
         av_frame_free(&frame_);
+        av_frame_free(&due_);
         av_packet_free(&packet_);
         avcodec_free_context(&codec_);
         avformat_close_input(&format_);
     }
 
     bool open(const std::string& path) {
+        const std::lock_guard<std::mutex> lock(ffmpegLock());
         path_ = path;
         if (const int e = avformat_open_input(&format_, fileUrl(path).c_str(), nullptr, nullptr); e < 0) {
             return failed("opening", path, e);
@@ -97,6 +111,7 @@ public:
         if (const int e = avcodec_open2(codec_, codec, nullptr); e < 0) return failed("opening the decoder", path, e);
         packet_ = av_packet_alloc();
         frame_ = av_frame_alloc();
+        due_ = av_frame_alloc();
         timeBase_ = av_q2d(format_->streams[stream_]->time_base);
         const AVStream* s = format_->streams[stream_];
         if (s->duration > 0) {
@@ -104,12 +119,7 @@ public:
         } else if (format_->duration > 0) {
             length_ = double(format_->duration) / AV_TIME_BASE;
         }
-        return packet_ && frame_;
-    }
-
-    Audio audio(int track) override {
-        // A second reading of the file, for its sound only, decoded whole.
-        return decodeAudio(path_, 0.0, 1e12, track);
+        return packet_ && frame_ && due_;
     }
 
     uint32_t width() const override { return uint32_t(codec_->width); }
@@ -117,20 +127,30 @@ public:
     double seconds() const override { return length_; }
 
     bool frameAt(double t, Frame& out) override {
+        static core::Section& decoding = core::section("movie: decode");
+        static core::Section& converting = core::section("movie: convert");
         if (t < shown_) rewind();
         bool got = false;
-        for (;;) {
-            if (!pending_) {
-                if (!decodeNext()) break;
-                pending_ = true;
+        {
+            const core::SectionTimer timer(decoding);
+            for (;;) {
+                if (!pending_) {
+                    if (!decodeNext()) break;
+                    pending_ = true;
+                }
+                // A decoded picture is due once its time has come (the first
+                // one at once); of several due, only the last is converted.
+                if (pendingTime_ > t && (shown_ >= 0.0 || got)) break;
+                av_frame_unref(due_);
+                av_frame_move_ref(due_, frame_);
+                shown_ = pendingTime_;
+                pending_ = false;
+                got = true;
             }
-            // Show the decoded picture once its time has come (the first one
-            // at once).
-            if (pendingTime_ > t && (shown_ >= 0.0 || got)) break;
-            convert(out);
-            shown_ = pendingTime_;
-            pending_ = false;
-            got = true;
+        }
+        if (got) {
+            const core::SectionTimer timer(converting);
+            convert(*due_, out);
         }
         return got;
     }
@@ -163,16 +183,16 @@ private:
         ended_ = false;
     }
 
-    void convert(Frame& out) {
-        const int w = frame_->width, h = frame_->height;
-        sws_ = sws_getCachedContext(sws_, w, h, AVPixelFormat(frame_->format), w, h, AV_PIX_FMT_RGBA, SWS_BILINEAR,
+    void convert(const AVFrame& frame, Frame& out) {
+        const int w = frame.width, h = frame.height;
+        sws_ = sws_getCachedContext(sws_, w, h, AVPixelFormat(frame.format), w, h, AV_PIX_FMT_RGBA, SWS_BILINEAR,
                                     nullptr, nullptr, nullptr);
         out.width = uint32_t(w);
         out.height = uint32_t(h);
         out.rgba.resize(size_t(w) * size_t(h) * 4);
         uint8_t* dst[4] = {out.rgba.data(), nullptr, nullptr, nullptr};
         const int stride[4] = {w * 4, 0, 0, 0};
-        sws_scale(sws_, frame_->data, frame_->linesize, 0, h, dst, stride);
+        sws_scale(sws_, frame.data, frame.linesize, 0, h, dst, stride);
     }
 
     std::string path_;
@@ -180,108 +200,180 @@ private:
     AVCodecContext* codec_ = nullptr;
     SwsContext* sws_ = nullptr;
     AVPacket* packet_ = nullptr;
-    AVFrame* frame_ = nullptr;
+    AVFrame* frame_ = nullptr;  // the picture decoded last
+    AVFrame* due_ = nullptr;    // the last one due, kept to be converted
     int stream_ = -1;
     double timeBase_ = 0, length_ = 0;
     double shown_ = -1.0, pendingTime_ = 0;  // the picture last given; the decoded one waiting
     bool pending_ = false, ended_ = false;
 };
 
+// A stretch of a file's sound, decoded a block at a time.
+class FfmpegAudioReader final : public AudioReader {
+public:
+    ~FfmpegAudioReader() override {
+        const std::lock_guard<std::mutex> lock(ffmpegLock());
+        av_frame_free(&frame_);
+        av_packet_free(&packet_);
+        avcodec_free_context(&codec_);
+        avformat_close_input(&format_);
+    }
+
+    // False when there is no sound to read (a silent movie is no failure:
+    // only a decoder that will not open is logged).
+    bool open(const std::string& path, double start, double seconds, int track) {
+        const std::lock_guard<std::mutex> lock(ffmpegLock());
+        path_ = path;
+        av_log_set_level(AV_LOG_ERROR);  // not ASF's notes on its timestamps
+        if (const int e = avformat_open_input(&format_, fileUrl(path).c_str(), nullptr, nullptr); e < 0) {
+            return failed("opening", path, e);
+        }
+        packet_ = av_packet_alloc();
+        frame_ = av_frame_alloc();
+        const AVCodec* decoder = nullptr;
+        stream_ = avformat_find_stream_info(format_, nullptr) >= 0
+                      ? av_find_best_stream(format_, AVMEDIA_TYPE_AUDIO, -1, -1, &decoder, 0)
+                      : -1;
+        // Several tracks (a Bink movie's languages): the one with the id
+        // asked for, else none.
+        if (stream_ >= 0 && track >= 0) {
+            std::vector<int> audio;
+            for (unsigned i = 0; i < format_->nb_streams; ++i) {
+                if (format_->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO) audio.push_back(int(i));
+            }
+            if (audio.size() > 1) {
+                stream_ = -1;
+                for (int i : audio) {
+                    if (format_->streams[i]->id == track) stream_ = i;
+                }
+                decoder = stream_ >= 0 ? avcodec_find_decoder(format_->streams[stream_]->codecpar->codec_id) : nullptr;
+            }
+        }
+        if (stream_ < 0 || !decoder || !packet_ || !frame_) return false;
+        codec_ = avcodec_alloc_context3(decoder);
+        if (!codec_ || avcodec_parameters_to_context(codec_, format_->streams[stream_]->codecpar) < 0 ||
+            avcodec_open2(codec_, decoder, nullptr) < 0) {
+            return failed("opening the audio decoder", path);
+        }
+        rate_ = uint32_t(codec_->sample_rate);
+        channels_ = std::clamp(codec_->ch_layout.nb_channels, 1, 2);
+        base_ = format_->streams[stream_]->time_base;
+        // Seek a second before the start (ASF seeks land a little late); the
+        // blocks are then trimmed to the stretch by their timestamps, sample
+        // by sample.
+        if (start > 0.0) {
+            const auto at = int64_t(std::max(0.0, start - 1.0) / av_q2d(base_));
+            av_seek_frame(format_, stream_, at, AVSEEK_FLAG_BACKWARD);
+        }
+        first_ = int64_t(std::llround(start * rate_));
+        end_ = seconds >= 1e11 ? INT64_MAX : first_ + int64_t(std::llround(seconds * rate_));
+        placed_ = start <= 0.0;
+        return true;
+    }
+
+    uint32_t rate() const override { return rate_; }
+    int channels() const override { return channels_; }
+
+    size_t read(int16_t* out, size_t frames) override {
+        size_t done = 0;
+        while (done < frames) {
+            if (offset_ >= pending_.size() && !decodeMore()) break;
+            const size_t take = std::min(frames - done, (pending_.size() - offset_) / size_t(channels_));
+            std::copy_n(pending_.begin() + std::ptrdiff_t(offset_), take * size_t(channels_),
+                        out + done * size_t(channels_));
+            offset_ += take * size_t(channels_);
+            done += take;
+        }
+        return done;
+    }
+
+private:
+    // The next decoded blocks of the stretch into pending_; false at its end.
+    bool decodeMore() {
+        pending_.clear();
+        offset_ = 0;
+        while (!ended_) {
+            while (!ended_ && avcodec_receive_frame(codec_, frame_) == 0) place(*frame_);
+            if (!pending_.empty()) return true;
+            if (ended_ || flushed_) break;
+            if (av_read_frame(format_, packet_) < 0) {
+                avcodec_send_packet(codec_, nullptr);  // let the decoder give what it holds
+                flushed_ = true;
+                continue;
+            }
+            if (packet_->stream_index == stream_) avcodec_send_packet(codec_, packet_);
+            av_packet_unref(packet_);
+        }
+        ended_ = true;
+        return !pending_.empty();
+    }
+
+    // A block, trimmed to the stretch. Blocks follow on from the last; a
+    // timestamp places one only where it disagrees by more than 0.1 s (an
+    // ASF packet's blocks share its timestamp); after a seek nothing is
+    // placed until one has one.
+    void place(const AVFrame& frame) {
+        const int64_t pts = frame.best_effort_timestamp;
+        if (pts == AV_NOPTS_VALUE && !placed_) return;
+        int64_t at = cursor_;
+        if (pts != AV_NOPTS_VALUE) {
+            const auto stamped = int64_t(std::llround(double(pts) * av_q2d(base_) * rate_));
+            if (!placed_ || stamped - cursor_ > int64_t(rate_) / 10) at = stamped;  // forward only
+        }
+        placed_ = true;
+        block_.clear();
+        appendSamples(frame, channels_, block_);
+        const int64_t count = int64_t(block_.size()) / channels_;
+        const int64_t from = std::clamp<int64_t>(first_ - at, 0, count);
+        const int64_t to = std::clamp<int64_t>(end_ - at, 0, count);
+        if (to > from) {
+            pending_.insert(pending_.end(), block_.begin() + from * channels_, block_.begin() + to * channels_);
+        }
+        cursor_ = at + count;
+        if (cursor_ >= end_) ended_ = true;
+    }
+
+    std::string path_;
+    AVFormatContext* format_ = nullptr;
+    AVCodecContext* codec_ = nullptr;
+    AVPacket* packet_ = nullptr;
+    AVFrame* frame_ = nullptr;
+    int stream_ = -1;
+    AVRational base_{1, 1};
+    uint32_t rate_ = 0;
+    int channels_ = 1;
+    int64_t first_ = 0, end_ = 0;  // the stretch, in frames of the file's sound
+    int64_t cursor_ = 0;           // where the next block goes
+    bool placed_ = false, flushed_ = false, ended_ = false;
+    std::vector<int16_t> block_;    // a decoded block, before trimming
+    std::vector<int16_t> pending_;  // decoded, not yet read
+    size_t offset_ = 0;             // samples of pending_ read
+};
+
 } // namespace
 
+std::unique_ptr<AudioReader> openAudio(const std::string& path, double start, double seconds, int track) {
+    auto reader = std::make_unique<FfmpegAudioReader>();
+    if (!reader->open(path, start, seconds, track)) return nullptr;
+    return reader;
+}
+
 Audio decodeAudio(const std::string& path, double start, double seconds, int track) {
-    av_log_set_level(AV_LOG_ERROR);  // not ASF's notes on its timestamps
     Audio out;
-    AVFormatContext* format = nullptr;
-    if (const int e = avformat_open_input(&format, fileUrl(path).c_str(), nullptr, nullptr); e < 0) {
-        failed("opening", path, e);
-        return out;
+    const std::unique_ptr<AudioReader> reader = openAudio(path, start, seconds, track);
+    if (!reader) return out;
+    out.rate = reader->rate();
+    out.channels = reader->channels();
+    constexpr size_t kChunk = 4096;
+    for (;;) {
+        const size_t have = out.samples.size();
+        out.samples.resize(have + kChunk * size_t(out.channels));
+        const size_t got = reader->read(out.samples.data() + have, kChunk);
+        out.samples.resize(have + got * size_t(out.channels));
+        if (got < kChunk) break;
     }
-    AVCodecContext* codec = nullptr;
-    AVPacket* packet = av_packet_alloc();
-    AVFrame* frame = av_frame_alloc();
-    const AVCodec* decoder = nullptr;
-    int stream = avformat_find_stream_info(format, nullptr) >= 0
-                     ? av_find_best_stream(format, AVMEDIA_TYPE_AUDIO, -1, -1, &decoder, 0)
-                     : -1;
-    // Several tracks (a Bink movie's languages): the one with the id asked
-    // for, else none.
-    if (stream >= 0 && track >= 0) {
-        std::vector<int> audio;
-        for (unsigned i = 0; i < format->nb_streams; ++i) {
-            if (format->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO) audio.push_back(int(i));
-        }
-        if (audio.size() > 1) {
-            stream = -1;
-            for (int i : audio) {
-                if (format->streams[i]->id == track) stream = i;
-            }
-            decoder = stream >= 0 ? avcodec_find_decoder(format->streams[stream]->codecpar->codec_id) : nullptr;
-        }
-    }
-    // (No audio stream is no failure: many movies are silent.)
-    if (stream >= 0 && decoder && packet && frame) codec = avcodec_alloc_context3(decoder);
-    const bool opened = codec && avcodec_parameters_to_context(codec, format->streams[stream]->codecpar) >= 0 &&
-                        avcodec_open2(codec, decoder, nullptr) >= 0;
-    if (stream >= 0 && decoder && !opened) failed("opening the audio decoder", path);
-    if (opened) {
-        out.rate = uint32_t(codec->sample_rate);
-        out.channels = std::clamp(codec->ch_layout.nb_channels, 1, 2);
-        const AVRational base = format->streams[stream]->time_base;
-        // Seek a second before the start (ASF seeks land a little late);
-        // the blocks are then trimmed to the stretch by their timestamps,
-        // sample by sample.
-        if (start > 0.0) {
-            const auto at = int64_t(std::max(0.0, start - 1.0) / av_q2d(base));
-            av_seek_frame(format, stream, at, AVSEEK_FLAG_BACKWARD);
-        }
-        const auto first = int64_t(std::llround(start * out.rate));
-        const auto end = seconds >= 1e11 ? INT64_MAX : first + int64_t(std::llround(seconds * out.rate));
-        std::vector<int16_t> block;
-        bool done = false;
-        // Blocks follow on from the last. A timestamp places one only where
-        // it disagrees by more than 0.1 s (an ASF packet's blocks share its
-        // timestamp); after a seek nothing is placed until one has one.
-        int64_t cursor = 0;
-        bool placed = start <= 0.0;
-        const auto drain = [&] {
-            while (!done && avcodec_receive_frame(codec, frame) == 0) {
-                const int64_t pts = frame->best_effort_timestamp;
-                if (pts == AV_NOPTS_VALUE && !placed) continue;
-                int64_t at = cursor;
-                if (pts != AV_NOPTS_VALUE) {
-                    const auto stamped = int64_t(std::llround(double(pts) * av_q2d(base) * out.rate));
-                    if (!placed || stamped - cursor > int64_t(out.rate) / 10) at = stamped;  // forward only
-                }
-                placed = true;
-                block.clear();
-                appendSamples(*frame, out.channels, block);
-                const int64_t count = int64_t(block.size()) / out.channels;
-                const int64_t from = std::clamp<int64_t>(first - at, 0, count);
-                const int64_t to = std::clamp<int64_t>(end - at, 0, count);
-                if (to > from) {
-                    out.samples.insert(out.samples.end(), block.begin() + from * out.channels,
-                                       block.begin() + to * out.channels);
-                }
-                cursor = at + count;
-                if (cursor >= end) done = true;
-            }
-        };
-        while (!done && av_read_frame(format, packet) >= 0) {
-            if (packet->stream_index == stream && avcodec_send_packet(codec, packet) >= 0) drain();
-            av_packet_unref(packet);
-        }
-        if (!done) {
-            avcodec_send_packet(codec, nullptr);
-            drain();
-        }
-    }
-    av_frame_free(&frame);
-    av_packet_free(&packet);
-    avcodec_free_context(&codec);
-    avformat_close_input(&format);
     if (out.samples.empty()) {
-        if (opened) core::logWarning("ffmpeg: no sound decoded from " + path);
+        core::logWarning("ffmpeg: no sound decoded from " + path);
         return {};
     }
     return out;

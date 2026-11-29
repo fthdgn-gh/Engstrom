@@ -1,9 +1,11 @@
-# Audio: the portable mixer, and the output backend selected with
-# ENGSTROM_AUDIO (docs/port/architecture.md).
+# Audio: the portable mixer (and its streams, fed by a thread of their own),
+# and the output backend selected with ENGSTROM_AUDIO
+# (docs/port/architecture.md).
 
-add_library(engstrom_audio STATIC mixer.cpp)
+find_package(Threads REQUIRED)
+add_library(engstrom_audio STATIC mixer.cpp stream.cpp feeder.cpp)
 target_include_directories(engstrom_audio PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
-target_link_libraries(engstrom_audio PUBLIC engstrom_core)
+target_link_libraries(engstrom_audio PUBLIC engstrom_core Threads::Threads)
 target_compile_options(engstrom_audio PRIVATE ${ENGSTROM_WARNINGS})
 
 if(ENGSTROM_AUDIO STREQUAL "sdl3")

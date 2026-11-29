@@ -12,6 +12,10 @@ Audio decodeAudio(const std::string&, double, double, int) {
     return {};
 }
 
+std::unique_ptr<AudioReader> openAudio(const std::string&, double, double, int) {
+    return nullptr;
+}
+
 bool available() {
     return false;
 }

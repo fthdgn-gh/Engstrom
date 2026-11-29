@@ -4,17 +4,15 @@
 // .cfg names and titles them, its .dsb holds them as one WMA stream,
 // docs/formats/audio-banks.md), played one at a time on a mixer and sound
 // output of their own, so the AUDIO page's MUSIC sets its volume apart from
-// the effects. A track is decoded on a worker thread as it is asked for and
-// starts once decoded. The soundtrack's order (docs/formats/audio-banks.md,
+// the effects. A track is streamed (play::streamFile: decoded on the
+// feeder's thread as it plays), heard a moment after it is asked for. The soundtrack's order (docs/formats/audio-banks.md,
 // "The soundtrack"): the ticked tracks shuffled into a playlist, each start
 // taking the next and wrapping round; when they play is the caller's (a
 // race starts one as it loads and the next as one ends).
 
 #include "audio/mixer.h"
 #include "audio/output.h"
-#include "video/decoder.h"
 
-#include <future>
 #include <memory>
 #include <string>
 #include <vector>
@@ -45,14 +43,14 @@ public:
     // Held where it is, silent (the pause menu, a restart); and on again.
     void setPaused(bool paused);
 
-    // Starts track `index` (decoding it first: it is heard a moment later);
-    // any other stops.
+    // Starts track `index` (heard a moment later, once the first of it is
+    // decoded); any other stops.
     void play(int index);
     void stop();
     // The playing (or loading) track, -1 for none.
     int current() const { return current_; }
-    // Once a frame: starts a decoded track; true the frame a track has ended
-    // by itself (the caller picks the next).
+    // Once a frame: true the frame a track has ended by itself (the caller
+    // picks the next).
     bool update();
 
     // 0..1: the MUSIC volume times any duck or fade the caller applies.
@@ -67,8 +65,7 @@ private:
     std::vector<int> playlist_;
     size_t position_ = 0;
     bool paused_ = false;
-    std::future<video::Audio> loading_;
-    std::vector<std::future<video::Audio>> dropped_;  // decodes no longer wanted, left to finish
+    std::shared_ptr<audio::Stream> stream_;  // the track playing
     audio::SoundId sound_ = 0;
     audio::VoiceId voice_ = 0;
     float volume_ = 1.0f;

@@ -2,9 +2,10 @@
 
 #include "core/game_files.h"
 #include "core/log.h"
+#include "core/sections.h"
 #include "core/text.h"
+#include "play/streamed_sound.h"
 
-#include <chrono>
 #include <cmath>
 
 namespace play {
@@ -28,7 +29,9 @@ bool MoviePlayer::play(const std::string& name, bool looped) {
         const auto path = files.findLayered("movies/" + name + ext);
         if (!path) continue;
         decoder_ = video::open(*path);
-        if (decoder_) break;
+        if (!decoder_) continue;
+        path_ = *path;
+        break;
     }
     if (!decoder_) {
         if (video::available()) core::logWarning("movie " + name + ": cannot play");
@@ -41,26 +44,13 @@ bool MoviePlayer::play(const std::string& name, bool looped) {
     name_ = name;
     looped_ = looped;
     time_ = 0.0;
-    if (soundOut_) {
-        const auto before = std::chrono::steady_clock::now();
-        sound_ = decoder_->audio(track_);
-        if (!sound_.empty()) {
-            const double ms =
-                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - before).count();
-            core::logInfo("movie " + name + ": sound " + std::to_string(sound_.rate) + " Hz x" +
-                          std::to_string(sound_.channels) + ", " +
-                          std::to_string(double(sound_.samples.size()) / sound_.channels / sound_.rate) + " s (" +
-                          std::to_string(int(ms)) + " ms to decode)");
-            soundOut_(&sound_);
-        }
-    }
+    if (soundOut_) soundOut_(streamFile(path_, 0.0, 1e12, track_));
     advance(0.0);
     return true;
 }
 
 void MoviePlayer::stop() {
-    if (soundOut_ && !sound_.empty()) soundOut_(nullptr);
-    sound_ = {};
+    if (soundOut_ && decoder_) soundOut_(nullptr);
     decoder_.reset();
     name_.clear();
 }
@@ -73,14 +63,16 @@ void MoviePlayer::advance(double seconds) {
     if (!decoder_) return;
     const double length = decoder_->seconds();
     // A looped movie starting over starts its sound over.
-    if (looped_ && length > 0.0 && soundOut_ && !sound_.empty() &&
+    if (looped_ && length > 0.0 && soundOut_ &&
         std::floor((time_ + seconds) / length) > std::floor(time_ / length)) {
-        soundOut_(&sound_);
+        soundOut_(streamFile(path_, 0.0, 1e12, track_));
     }
     time_ += seconds;
     double t = time_;
     if (looped_ && length > 0.0) t = std::fmod(time_, length);
     if (!decoder_->frameAt(t, frame_)) return;
+    static core::Section& uploading = core::section("movie: upload");
+    const core::SectionTimer timer(uploading);
     const gfx::TextureLevel level{frame_.width, frame_.height, frame_.rgba.data(), frame_.rgba.size()};
     if (!texture_ || textureWidth_ != frame_.width || textureHeight_ != frame_.height) {
         if (texture_) device_.destroyTexture(texture_);
