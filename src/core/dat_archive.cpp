@@ -1,6 +1,7 @@
 #include "core/dat_archive.h"
 
 #include "core/byte_reader.h"
+#include "core/sections.h"
 #include "core/text.h"
 
 #include <cstdint>
@@ -58,6 +59,8 @@ std::ifstream DatArchive::open() const {
 }
 
 DatArchive::DatArchive(const std::string& path) : path_(path) {
+    static Section& opening = section("files: archives opened");
+    const SectionTimer timer(opening);
     std::ifstream file = open();
     file.seekg(0, std::ios::end);
     const uint64_t fileSize = uint64_t(file.tellg());
@@ -89,6 +92,8 @@ bool DatArchive::contains(const std::string& name) const {
 }
 
 std::optional<std::vector<uint8_t>> DatArchive::read(const std::string& name) {
+    static Section& reading = section("files: archive reads");
+    const SectionTimer timer(reading);
     auto it = entries_.find(datNameHash(name));
     if (it == entries_.end()) {
         return std::nullopt;

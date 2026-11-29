@@ -4,6 +4,11 @@
 // code Engstrom runs on its own threads (jobs, the sound's decoding, a
 // movie's) was written for a main thread's stack, larger than some targets'
 // default for a thread. Joined when it goes.
+//
+// A thread may say which core it belongs on. Only the Vita takes it (three
+// cores, and its threads left alone crowd the main thread's): the main
+// thread on the first, the jobs on the second, the rest (the sound's mixing
+// and decoding, a movie's) on the third. Elsewhere the system places them.
 
 #include <cstddef>
 #include <functional>
@@ -11,12 +16,18 @@
 
 namespace core {
 
+enum class CoreUse { Any, Main, Jobs, Background };
+
+// Puts the calling thread on its core (the main thread, and threads made by
+// others: SDL's sound threads).
+void placeThisThread(CoreUse use);
+
 class Thread {
 public:
     static constexpr size_t kStackBytes = 1 << 20;
 
     Thread() = default;
-    explicit Thread(std::function<void()> body, size_t stackBytes = kStackBytes);
+    explicit Thread(std::function<void()> body, CoreUse use = CoreUse::Any, size_t stackBytes = kStackBytes);
     ~Thread() { join(); }
     Thread(Thread&& other) noexcept;
     Thread& operator=(Thread&& other) noexcept;

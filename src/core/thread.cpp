@@ -11,6 +11,10 @@
 #else
 #include <pthread.h>
 #endif
+#if defined(__vita__)
+#include <psp2/kernel/cpu.h>
+#include <psp2/kernel/threadmgr.h>
+#endif
 
 namespace core {
 
@@ -55,8 +59,23 @@ void finish(void* handle) {
 
 } // namespace
 
-Thread::Thread(std::function<void()> body, size_t stackBytes)
-    : body_(std::make_unique<std::function<void()>>(std::move(body))) {
+void placeThisThread(CoreUse use) {
+#if defined(__vita__)
+    const int mask = use == CoreUse::Main         ? SCE_KERNEL_CPU_MASK_USER_0
+                     : use == CoreUse::Jobs       ? SCE_KERNEL_CPU_MASK_USER_1
+                     : use == CoreUse::Background ? SCE_KERNEL_CPU_MASK_USER_2
+                                                  : SCE_KERNEL_CPU_MASK_USER_ALL;
+    sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), mask);
+#else
+    (void)use;
+#endif
+}
+
+Thread::Thread(std::function<void()> body, CoreUse use, size_t stackBytes)
+    : body_(std::make_unique<std::function<void()>>([use, body = std::move(body)] {
+          placeThisThread(use);
+          body();
+      })) {
     handle_ = start(body_.get(), stackBytes);
     if (!handle_) logError("could not start a thread");
 }

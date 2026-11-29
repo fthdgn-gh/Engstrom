@@ -15,7 +15,7 @@ constexpr auto kInterval = std::chrono::milliseconds(20);
 
 } // namespace
 
-Feeder::Feeder() : thread_([this] { run(); }) {}
+Feeder::Feeder() : thread_([this] { run(); }, core::CoreUse::Background) {}
 
 Feeder::~Feeder() {
     {

@@ -78,7 +78,10 @@ private:
     std::optional<std::vector<uint8_t>> modFile(const std::string& name, bool fromArchive) const;
 
     std::string installDir_;
-    std::vector<std::unique_ptr<DatArchive>> archives_;
+    // Shared by every GameFiles (archiveAt): an archive's entry table is
+    // read once a run, not each time a screen opens one (slow from a
+    // console's card). Reads are safe from any thread (DatArchive).
+    std::vector<std::shared_ptr<DatArchive>> archives_;
     std::vector<std::string> archiveFolders_;  // each archive's path without ".dat", as mods mirror it
 };
 

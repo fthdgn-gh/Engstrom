@@ -52,7 +52,7 @@ bool MoviePlayer::play(const std::string& name, bool looped) {
     quit_ = false;
     wanted_ = -1.0;
     fresh_ = false;
-    thread_ = core::Thread([this] { decode(); });
+    thread_ = core::Thread([this] { decode(); }, core::CoreUse::Background);
     return true;
 }
 

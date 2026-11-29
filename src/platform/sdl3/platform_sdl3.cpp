@@ -8,6 +8,7 @@
 #include "platform/platform.h"
 
 #include "core/log.h"
+#include "core/thread.h"
 
 #include <SDL3/SDL.h>
 
@@ -235,6 +236,8 @@ public:
         if (scePowerGetBusClockFrequency() < 222) scePowerSetBusClockFrequency(222);
         if (scePowerGetGpuClockFrequency() < 222) scePowerSetGpuClockFrequency(222);
         if (scePowerGetGpuXbarClockFrequency() < 166) scePowerSetGpuXbarClockFrequency(166);
+        // The game's thread on the first core, the others elsewhere (core::CoreUse).
+        core::placeThisThread(core::CoreUse::Main);
 #endif
         SDL_SetLogOutputFunction(forwardSdlLog, nullptr);
         if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_JOYSTICK | SDL_INIT_HAPTIC)) {

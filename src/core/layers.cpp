@@ -43,6 +43,16 @@ namespace {
 // The path's parts from `index` on, under `path`: the exact name first, then
 // every other entry of the same name in another case (on a case-sensitive
 // system "Audio" and "audio" can both be there; the file may be in either).
+// Whether the target's file system ignores case itself (Windows', the
+// Vita's memory card; a Mac's volume may not): a name not found as it is
+// asked for is then not there, and its folder need not be listed (slow on a
+// console's card, and a movie is looked for under seven extensions).
+#if defined(_WIN32) || defined(__vita__)
+constexpr bool kFilesIgnoreCase = true;
+#else
+constexpr bool kFilesIgnoreCase = false;
+#endif
+
 bool findParts(const fs::path& path, const std::vector<std::string>& parts, size_t index, fs::path& out) {
     if (index == parts.size()) {
         out = path;
@@ -51,6 +61,7 @@ bool findParts(const fs::path& path, const std::vector<std::string>& parts, size
     std::error_code ec;
     const std::string& part = parts[index];
     if (fs::exists(path / part, ec) && findParts(path / part, parts, index + 1, out)) return true;
+    if (kFilesIgnoreCase) return false;
     const std::string wanted = toLower(part);
     for (fs::directory_iterator it(path, ec), endIt; !ec && it != endIt; it.increment(ec)) {
         const std::string name = it->path().filename().string();

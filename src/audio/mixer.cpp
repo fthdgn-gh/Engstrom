@@ -152,33 +152,81 @@ void Mixer::mix(float* out, size_t frames) {
     if (tap_) tap_(out, frames);
 }
 
+namespace {
+
+// The voices' inner loops are written for a slow CPU (the Vita's): the
+// gains ramp by adding, the sample scale is folded into them, and a stretch
+// whose frame pairs all lie inside the sound runs without checks.
+constexpr float kSampleScale = 1.0f / 32768.0f;
+
+// `count` frames from `data` (frame pairs i, i + 1 always inside) added to
+// `out`, the gains ramping; returns the position after them.
+template <int Channels>
+double addFrames(const int16_t* data, double position, double step, size_t count, float* out, float& gl,
+                 float& gr, float sl, float sr) {
+    for (size_t k = 0; k < count; ++k) {
+        const size_t i = size_t(position);
+        const float t = float(position - double(i));
+        const int16_t* at = data + i * Channels;
+        const float a = float(at[0]) + float(at[Channels] - at[0]) * t;
+        // A stereo sound keeps its sides; pan and volume weigh them as a mono one's.
+        const float b = Channels == 2 ? float(at[1]) + float(at[Channels + 1] - at[1]) * t : a;
+        out[k * 2] += a * gl;
+        out[k * 2 + 1] += b * gr;
+        gl += sl;
+        gr += sr;
+        position += step;
+    }
+    return position;
+}
+
+} // namespace
+
 bool Mixer::mixSound(Voice& v, const Sound& s, float* out, size_t frames, float dl, float dr) {
     const size_t length = s.samples.size() / size_t(s.channels);  // frames
     const bool stereo = s.channels == 2;
+    const int16_t* data = s.samples.data();
     // Source samples per output frame.
     const double step = double(std::max(v.params.pitch, 0.0f)) * s.sampleRate / outputRate_;
-    for (size_t f = 0; f < frames; ++f) {
-        if (v.position >= double(length)) {
-            if (!v.params.loop) return true;
-            v.position = std::fmod(v.position, double(length));
+    float gl = v.gainLeft * kSampleScale, gr = v.gainRight * kSampleScale;
+    const float sl = dl * kSampleScale, sr = dr * kSampleScale;
+    double position = v.position;
+    size_t f = 0;
+    while (f < frames) {
+        if (position >= double(length)) {
+            if (!v.params.loop) {
+                v.position = position;
+                return true;
+            }
+            position = std::fmod(position, double(length));
         }
-        // Linear interpolation; a looping sound wraps to its start.
-        const size_t i = size_t(v.position);
-        const float t = float(v.position - double(i));
-        const size_t j = i + 1 < length ? i + 1 : (v.params.loop ? 0 : i);
-        const auto at = [&](size_t frame, int channel) {
-            return float(s.samples[frame * size_t(s.channels) + size_t(channel)]);
-        };
-        const auto lerp = [&](int channel) {
-            return (at(i, channel) + (at(j, channel) - at(i, channel)) * t) / 32768.0f;
+        // The frames before the pair (i, i + 1) would reach past the end.
+        const double inside = double(length) - 1.0 - position;
+        size_t run = 0;
+        if (inside > 0.0) run = step > 0.0 ? std::min(frames - f, size_t(std::ceil(inside / step))) : frames - f;
+        if (run > 0) {
+            position = stereo ? addFrames<2>(data, position, step, run, out + f * 2, gl, gr, sl, sr)
+                              : addFrames<1>(data, position, step, run, out + f * 2, gl, gr, sl, sr);
+            f += run;
+            continue;
+        }
+        // The last frame: paired with the start (a loop) or itself.
+        const size_t i = size_t(position);
+        const size_t j = v.params.loop ? 0 : i;
+        const float t = float(position - double(i));
+        const auto lerp = [&](size_t channel) {
+            const float a = data[i * size_t(s.channels) + channel], b = data[j * size_t(s.channels) + channel];
+            return a + (b - a) * t;
         };
         const float a = lerp(0), b = stereo ? lerp(1) : a;
-        // A stereo sound keeps its sides; pan and volume weigh them as a mono one's.
-        const float gl = v.gainLeft + dl * float(f), gr = v.gainRight + dr * float(f);
         out[f * 2] += a * gl;
         out[f * 2 + 1] += b * gr;
-        v.position += step;
+        gl += sl;
+        gr += sr;
+        position += step;
+        ++f;
     }
+    v.position = position;
     return false;
 }
 
@@ -200,21 +248,17 @@ bool Mixer::mixStream(Voice& v, const Sound& s, float* out, size_t frames, float
             v.window.resize(have * c);
         }
     }
-    size_t f = 0;
-    for (; f < frames; ++f) {
-        const size_t i = size_t(v.position);
-        if (i + 1 >= have) break;
-        const float t = float(v.position - double(i));
-        const auto lerp = [&](size_t channel) {
-            const float a = v.window[i * c + channel], b = v.window[(i + 1) * c + channel];
-            return (a + (b - a) * t) / 32768.0f;
-        };
-        const float a = lerp(0), b = c == 2 ? lerp(1) : a;
-        const float gl = v.gainLeft + dl * float(f), gr = v.gainRight + dr * float(f);
-        out[f * 2] += a * gl;
-        out[f * 2 + 1] += b * gr;
-        v.position += step;
+    // The frames the window holds pairs for, at most a mix.
+    size_t run = 0;
+    if (have >= 2 && v.position < double(have - 1)) {
+        const double inside = double(have - 1) - v.position;
+        run = step > 0.0 ? std::min(frames, size_t(std::ceil(inside / step))) : frames;
     }
+    float gl = v.gainLeft * kSampleScale, gr = v.gainRight * kSampleScale;
+    const float sl = dl * kSampleScale, sr = dr * kSampleScale;
+    v.position = c == 2 ? addFrames<2>(v.window.data(), v.position, step, run, out, gl, gr, sl, sr)
+                        : addFrames<1>(v.window.data(), v.position, step, run, out, gl, gr, sl, sr);
+    const size_t f = run;
     // Frames played past leave the window.
     const size_t past = std::min(size_t(v.position), have);
     v.window.erase(v.window.begin(), v.window.begin() + std::ptrdiff_t(past * c));

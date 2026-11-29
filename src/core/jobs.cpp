@@ -48,7 +48,7 @@ double millisecondsOf(const std::function<void()>& work) {
 
 Jobs::Jobs(int workers) {
     for (int i = 0; i < workers; ++i) {
-        Thread t([this] { run(); });
+        Thread t([this] { run(); }, CoreUse::Jobs);
         if (t.joinable()) threads_.push_back(std::move(t));
     }
 }

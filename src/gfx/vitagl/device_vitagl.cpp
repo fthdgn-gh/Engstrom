@@ -19,6 +19,7 @@
 #include "gfx/vitagl/programs.h"
 #include "gfx/vitagl/uniforms.h"
 #include "core/log.h"
+#include "core/sections.h"
 #include "platform/platform.h"
 
 #include <psp2/display.h>
@@ -179,6 +180,8 @@ public:
     // Textures --------------------------------------------------------------
 
     TextureId createTexture(TextureFormat format, const std::vector<TextureLevel>& levels) override {
+        static core::Section& making = core::section("gfx: textures made");
+        const core::SectionTimer timer(making);
         if (levels.empty()) return 0;
         Texture t;
         t.width = levels[0].width;

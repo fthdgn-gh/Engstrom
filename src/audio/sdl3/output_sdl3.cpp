@@ -1,6 +1,7 @@
 #include "audio/output.h"
 
 #include "core/log.h"
+#include "core/thread.h"
 
 #include <SDL3/SDL.h>
 
@@ -41,6 +42,12 @@ private:
     // SDL asks for `additional` more bytes of the stream's format.
     static void SDLCALL callback(void* user, SDL_AudioStream* stream, int additional, int /*total*/) {
         auto* self = static_cast<SdlOutput*>(user);
+        // SDL's thread for the sound: off the game's cores (core::CoreUse).
+        static thread_local bool placed = false;
+        if (!placed) {
+            core::placeThisThread(core::CoreUse::Background);
+            placed = true;
+        }
         const size_t frames = size_t(additional) / (2 * sizeof(float));
         if (frames == 0) return;
         self->buffer_.resize(frames * 2);

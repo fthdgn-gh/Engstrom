@@ -8,6 +8,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <map>
+#include <mutex>
 
 namespace core {
 
@@ -41,9 +43,23 @@ std::vector<GameFiles::ModFile> GameFiles::modFiles(const std::string& folder) {
     return out;
 }
 
+namespace {
+
+// The archive at `path`, opened once for the whole run.
+std::shared_ptr<DatArchive> archiveAt(const std::string& path) {
+    static std::mutex lock;
+    static std::map<std::string, std::shared_ptr<DatArchive>> opened;
+    const std::lock_guard<std::mutex> guard(lock);
+    std::shared_ptr<DatArchive>& archive = opened[path];
+    if (!archive) archive = std::make_shared<DatArchive>(path);
+    return archive;
+}
+
+} // namespace
+
 void GameFiles::mount(const std::string& archive) {
     const auto path = findLoose(archive);
-    archives_.push_back(std::make_unique<DatArchive>(path ? *path : installDir_ + archive));
+    archives_.push_back(archiveAt(path ? *path : installDir_ + archive));
     std::string folder = archive;
     if (folder.size() > 4 && toLower(folder.substr(folder.size() - 4)) == ".dat") folder.resize(folder.size() - 4);
     archiveFolders_.push_back(folder);

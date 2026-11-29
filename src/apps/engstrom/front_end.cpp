@@ -65,6 +65,8 @@ play::FrontEndWindow& FrontEnd::window(const std::string& name) {
     if (!w) {
         // `ui`: the game's window it is drawn from, when not its own.
         const frontend::Flow::Entry* e = flow_.window(name);
+        static core::Section& opening = core::section("load: a window");
+        const core::SectionTimer timer(opening);
         w = std::make_unique<play::FrontEndWindow>(device_, settings_, name, e ? e->get("ui") : std::string());
     }
     return *w;

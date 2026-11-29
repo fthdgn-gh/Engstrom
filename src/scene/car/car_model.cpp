@@ -5,6 +5,7 @@
 #include "assets/graphics/pmd_material.h"
 #include "core/fast_rand.h"
 #include "core/log.h"
+#include "core/sections.h"
 #include "core/text.h"
 #include "scene/gpu_upload.h"
 
@@ -51,6 +52,8 @@ std::vector<assets::Paint> loadPaints(const std::string& installDir) {
 CarModel::CarModel(gfx::Device& device, const std::string& installDir, const std::string& car,
                    const assets::Paint* paint, const assets::CarLook* look, bool menuCopy)
     : device_(device), files_(installDir), car_(core::toLower(car)), paint_(paint) {
+    static core::Section& building = core::section("load: a car model");
+    const core::SectionTimer timer(building);
     // Later mounts are searched first: the car's own archive wins.
     for (const char* archive : {"scripts.dat", "textures.dat", "cartextures.dat", "mesh.dat", "carmesh.dat"}) {
         files_.mount(archive);
