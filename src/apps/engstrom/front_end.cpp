@@ -84,10 +84,12 @@ void FrontEnd::opened(const std::string& name) {
             audio_.setMovieVolume(e->number("movie_volume", 1.0f));
         }
         // Rows the window's code erases (`erase`: action words), each with a
-        // bar of the list that follows it.
+        // bar of the list that follows it; once (a window is kept, and opens
+        // again: a bar went with each opening, and the bars no longer matched).
         for (const std::string& action : e->list("erase", platform::target())) {
-            w.eraseMenuItem(e->get("menu", "MENU"), action);
-            if (!e->get("follow").empty()) w.eraseLastMenuItem(e->get("follow"));
+            if (w.eraseMenuItem(e->get("menu", "MENU"), action) && !e->get("follow").empty()) {
+                w.eraseLastMenuItem(e->get("follow"));
+            }
         }
         // A bar list that follows its text list (the main menu's BACKMENU).
         if (!e->get("follow").empty()) w.menus().follow(e->get("follow"), e->get("menu", "MENU"));

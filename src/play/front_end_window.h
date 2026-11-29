@@ -37,7 +37,8 @@ public:
     std::string movie() const;
     // Takes the items with `action` out of menu `menu`: from the drawing and
     // from the menu's rows (the game's code erases items it does not offer).
-    void eraseMenuItem(const std::string& menu, const std::string& action);
+    // False when it has none (erased already, as the window opened before).
+    bool eraseMenuItem(const std::string& menu, const std::string& action);
     // The same for a list's last row (a bar list that follows a text list).
     void eraseLastMenuItem(const std::string& menu);
     // The same for the row at `index`.
