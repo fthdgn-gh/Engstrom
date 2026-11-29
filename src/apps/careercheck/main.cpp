@@ -13,13 +13,19 @@
 //
 // Reads only; never writes a profile.
 
+#include "assets/frontend/high_scores.h"
 #include "assets/frontend/profile_save.h"
 #include "core/game_files.h"
+#include "core/text.h"
 #include "game/career/career.h"
 #include "game/career/career_cars.h"
 #include "game/career/career_meeting.h"
+#include "game/career/career_race.h"
 #include "game/career/career_results.h"
 #include "game/career/career_save.h"
+#include "game/race/race_session.h"
+#include "game/race/race_track.h"
+#include "physics/collision_mesh.h"
 
 #include <cmath>
 #include <cstdio>
@@ -244,10 +250,45 @@ void buyBest(Career& career) {
     career.garageChanged();
 }
 
+// Runs a career race without graphics, every car (the player's too)
+// driven by the AI, as racecheck does; its finishes as a RaceOutcome.
+RaceOutcome runRace(const std::string& installDir, const CareerRace& race) {
+    const game::RaceTrack track = game::loadRaceTrack(installDir, race.spec.location);
+    const physics::CollisionMesh ground(track.collision);
+    game::RaceSession session(track.route, &ground, race.spec.laps);
+    session.setSprint(race.spec.type == "Sprint");
+    session.setWet(core::toLower(race.spec.weather) == "wet");
+    session.setChallenge(game::RaceSession::challengeOf(race.spec.type), race.spec.challenge);
+    session.setAiLevel(race.spec.aiLevel, race.spec.aiLevelThrottle);
+    session.setCareerGrid(true);
+    const game::PartsData parts = game::loadPartsData(installDir);
+    for (const game::RaceEntry& e : race.entries) {
+        game::RaceCar car = game::loadRaceCar(installDir, e.car, e.parts, &parts);
+        session.addCar(e.car + (e.player ? "*" : ""), car.dynamics, false, std::move(car.shapes), e.skill,
+                       e.driver != 0, car.upgrades, e.parts);
+        session.setDamageShape(session.carCount() - 1, car.damage);
+        session.setDriverTraits(session.carCount() - 1, e.aggression, car.cornering);
+    }
+    session.placeOnGrid();
+    const float limit = session.raceDistance() / 100.0f / 8.0f + 60.0f;
+    while (session.raceTime() < limit) {
+        session.update(0.25f, {});
+        int finished = 0;
+        for (int i = 0; i < session.carCount(); ++i) finished += session.car(i).finished;
+        if (finished == session.carCount()) break;
+    }
+    RaceOutcome outcome;
+    for (int i = 0; i < session.carCount(); ++i) {
+        const auto& c = session.car(i);
+        outcome.drivers.push_back({c.finished, c.finishTime, -1});
+    }
+    return outcome;
+}
+
 // Going to events: the first the player can enter (entered, the cars
 // chosen, the grid built) and the first they can only watch (the grid and
 // the odds). Prints them; returns the problems found.
-int meetings(Career& career) {
+int meetings(Career& career, const std::string& installDir, bool raceIt) {
     int problems = 0;
     CareerState& s = career.state();
     bool entered = false, watched = false;
@@ -307,9 +348,24 @@ int meetings(Career& career) {
         // driver does not finish; the player's crew knocks crew 1 once.
         RaceOutcome outcome;
         outcome.recordTime = 60.0f;
-        for (size_t i = 0; i < m.grid().size(); ++i)
-            outcome.drivers.push_back({i + 1 < m.grid().size(), 100.0f - float(i), -1});
-        outcome.contactDamage[1] = 10;
+        if (raceIt && enter) {
+            const CareerRace cr = careerRace(career, m, r, assets::readNumberedList("record-routes.toml"));
+            std::printf("  racing %s %s, %d laps, %s %s, AI level %.0f:", cr.spec.type.c_str(),
+                        cr.spec.location.c_str(), cr.spec.laps, cr.spec.time.c_str(), cr.spec.weather.c_str(),
+                        double(cr.spec.aiLevel));
+            for (const auto& e : cr.entries)
+                std::printf(" %s%s (%.2f)", e.car.c_str(), e.player ? "*" : "", double(e.skill));
+            std::printf("\n");
+            outcome = runRace(installDir, cr);
+            outcome.recordTime = 60.0f;
+            for (size_t i = 0; i < outcome.drivers.size(); ++i)
+                std::printf("  driver %zu: %s %.1f s\n", i, outcome.drivers[i].finished ? "finished" : "dnf",
+                            double(outcome.drivers[i].time));
+        } else {
+            for (size_t i = 0; i < m.grid().size(); ++i)
+                outcome.drivers.push_back({i + 1 < m.grid().size(), 100.0f - float(i), -1});
+            outcome.contactDamage[1] = 10;
+        }
         const int moneyBefore = s.player.money;
         RaceResult result(career, m, outcome);
         std::printf("  places:");
@@ -343,10 +399,11 @@ int main(int argc, char** argv) {
                      "       careercheck <juiced-folder> --new [seed] [days] [--events]\n");
         return 2;
     }
-    bool events = false, afterIntro = false, meet = false;
+    bool events = false, afterIntro = false, meet = false, raceIt = false;
     for (int i = 3; i < argc; ++i) {
         events |= std::string(argv[i]) == "--events";
         meet |= std::string(argv[i]) == "--meet";
+        raceIt |= std::string(argv[i]) == "--race";
         afterIntro |= std::string(argv[i]) == "--after-intro";
     }
     try {
@@ -412,7 +469,7 @@ int main(int argc, char** argv) {
             for (const auto& [what, n] : tally) std::printf(" %s %d,", what.c_str(), n);
             std::printf("\n");
             if (events) printEvents(career.state());
-            if (meet) problems += meetings(career);
+            if (meet) problems += meetings(career, argv[1], raceIt);
             // The state survives a save and a read.
             const std::vector<uint8_t> saved = writeCareerSave(career.state());
             const bool same = writeCareerSave(readCareerSave(saved)) == saved && saved.size() == kCareerSaveSize;

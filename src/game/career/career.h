@@ -119,6 +119,11 @@ public:
 
     // The cars a crew can bring (crew 0 the garage).
     const std::vector<CrewCar>& crewCars(int crew) const { return crew == 0 ? garageCars_ : pool_; }
+    // A crew's car as a whole record (its parts and dress): the garage's for
+    // crew 0, else the rival pool's.
+    const CarRecord& crewCarRecord(int crew, int index) const {
+        return crew == 0 ? state_.garage[size_t(index)] : poolRecords_[size_t(index)];
+    }
     // The garage's list again after it changed.
     void garageChanged();
 
@@ -174,6 +179,7 @@ private:
     core::CrtRandom& random_;
     CareerState state_;
     std::vector<CrewCar> pool_, garageCars_;
+    std::vector<CarRecord> poolRecords_;
     std::vector<CareerMessage> messages_;
     float firstMessageWait_ = 0;
     std::array<int, kCrews> respectAfter_{};

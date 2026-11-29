@@ -1,0 +1,34 @@
+#pragma once
+
+// A career event as a race (docs/formats/career.md, "The race's settings"):
+// its route, laps, type, time of day and weather, the opponents' level, and
+// the grid's cars with their own parts, dress and drivers. The race itself
+// runs as any other (play::TrackSession); its finishes come back as a
+// RaceOutcome.
+
+#include "assets/car/car_look.h"
+#include "game/career/career_meeting.h"
+#include "game/race/race_car.h"
+#include "game/race/race_spec.h"
+
+#include <string>
+#include <vector>
+
+namespace game::career {
+
+struct CareerRace {
+    RaceSpec spec;
+    std::vector<RaceEntry> entries;      // in grid order
+    std::vector<assets::CarLook> looks;  // the same order
+    std::vector<int> gridIndex;          // entry i is Meeting::grid()[gridIndex[i]]
+};
+
+// `routes`: config/record-routes.toml by slot (the route ids' table).
+CareerRace careerRace(const Career& career, const Meeting& meeting, const Meeting::RaceSettings& settings,
+                      const std::vector<std::string>& routes);
+
+// A car record's dress (its visual slots, paint, rims, exhaust, neon,
+// tint, ride height).
+assets::CarLook recordLook(const CarRecord& car, const CareerData& data);
+
+} // namespace game::career

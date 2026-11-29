@@ -65,7 +65,9 @@ void Career::buildPool() {
     // "The rival car pool": stock (with nitro part 1), Street, Sports,
     // Competition, best; 52 cars each.
     pool_.clear();
+    poolRecords_.clear();
     pool_.reserve(5 * (kCarTable - 1));
+    poolRecords_.reserve(5 * (kCarTable - 1));
     for (int pass = 0; pass < 5; ++pass) {
         for (int car = 1; car < kCarTable; ++car) {
             CarRecord r = newCarRecord(*data_, car);
@@ -76,6 +78,7 @@ void Career::buildPool() {
             }
             computePower(r, *data_);
             pool_.push_back({car, data_->classOf(r.bhp), prototypeParts(r.parts, *data_), r.bhp, carValue(r, *data_)});
+            poolRecords_.push_back(std::move(r));
         }
     }
 }

@@ -1,0 +1,145 @@
+#include "game/career/career_race.h"
+
+#include "game/career/career_cars.h"
+
+#include <algorithm>
+
+namespace game::career {
+
+namespace {
+
+void rgb(uint32_t argb, float out[3]) {
+    out[0] = float((argb >> 16) & 0xff) / 255.0f;
+    out[1] = float((argb >> 8) & 0xff) / 255.0f;
+    out[2] = float(argb & 0xff) / 255.0f;
+}
+
+std::string shape(const assets::PartCatalogue& catalogue, assets::PartCategory c, int8_t index) {
+    const assets::PerformancePart* p = index >= 0 ? catalogue.find(c, index) : nullptr;
+    return p ? p->shape : std::string();
+}
+
+const char* typeName(const Event& e, const CareerData& data) {
+    switch (EventType(e.type)) {
+        case EventType::ShowOff:
+            return "ShowOff";
+        case EventType::PointToPoint:
+            return "P2P";
+        case EventType::Sprint:
+            return "Sprint";
+        case EventType::CrewChallenge: {
+            if (e.host == 0 || e.challenge > 2) return "TimedLap";
+            using T = assets::CrewChallengeFile::Type;
+            switch (data.crews[e.host].challenges[e.challenge].type) {
+                case T::PerfectLap:
+                    return "PerfectLap";
+                case T::Speed:
+                    return "Speed";
+                case T::Cruise:
+                    return "ShowOff";
+                default:
+                    return "TimedLap";
+            }
+        }
+        default:
+            return "Circuit";
+    }
+}
+
+} // namespace
+
+assets::CarLook recordLook(const CarRecord& car, const CareerData& data) {
+    assets::CarLook look;
+    for (int slot = 0; slot < assets::kVisualSlots; ++slot) look.slots[size_t(slot)] = car.visual[size_t(slot)];
+    look.neon = car.visual[9] > 0;
+    rgb(car.neonColour, look.neonColour);
+    rgb(car.decalColour, look.decalColour);
+    look.tint = float(car.tintPercent) / 100.0f;
+    look.rideHeight = car.rideHeight;
+    rgb(car.base, look.paint.base);
+    rgb(car.metallic, look.paint.metallic);
+    rgb(car.pearl, look.paint.pearlescent);
+    look.paint.metallicShine = car.metallicShine;
+    look.paint.pearlescentShine = car.pearlShine;
+    const assets::PartCatalogue& catalogue = data.parts->catalogue;
+    look.rim = shape(catalogue, assets::PartCategory::Wheel, car.parts[size_t(assets::PartCategory::Wheel)]);
+    look.exhaust = shape(catalogue, assets::PartCategory::Exhaust, car.parts[size_t(assets::PartCategory::Exhaust)]);
+    look.rimColoured = car.rimColoured != 0;
+    rgb(car.rimColour, look.rimColour);
+    return look;
+}
+
+CareerRace careerRace(const Career& career, const Meeting& meeting, const Meeting::RaceSettings& settings,
+                      const std::vector<std::string>& routes) {
+    const CareerData& data = career.data();
+    const CareerState& s = career.state();
+    const Event& e = meeting.event();
+    CareerRace r;
+    RaceSpec& spec = r.spec;
+    spec.career = true;
+    spec.type = typeName(e, data);
+    spec.location =
+        settings.routeId > 0 && size_t(settings.routeId) < routes.size() ? routes[size_t(settings.routeId)] : "";
+    spec.laps = spec.type == "ShowOff" ? 9999 : settings.laps;
+    static const char* const kTimes[5] = {"Morning", "Morning", "Afternoon", "Evening", "Night"};
+    spec.time = kTimes[std::clamp(settings.timeOfDay, 0, 4)];
+    spec.weather = settings.weather == 2 ? "Wet" : "Dry";
+    spec.challenge = float(settings.challengeTarget);
+    // The rivals' career level: their skill offset, the throttle by a
+    // quarter of it; in the intro 0.2 slower with the throttle x 0.98.
+    if (s.player.introPending) {
+        spec.aiLevel = -20.0f;
+        spec.aiLevelThrottle = 0.1f;
+    } else {
+        spec.aiLevel = s.player.rivalSkill * 100.0f;
+    }
+
+    for (size_t i = 0; i < meeting.grid().size(); ++i) {
+        const Meeting::GridEntry& g = meeting.grid()[i];
+        const CarRecord& record = career.crewCarRecord(g.crew, g.car);
+        RaceEntry entry;
+        entry.car = data.cars[size_t(g.carTable)].id;
+        entry.player = g.crew == 0 && g.member == 0 && meeting.playerDrives();
+        entry.driver = g.crew;
+        entry.driverName = g.name;
+        if (g.crew == 0) {
+            const int mate = g.member < s.player.mateCount ? s.player.mates[size_t(g.member)] : 0;
+            entry.skill = entry.player ? 1.0f : s.mates[size_t(mate)].ability / 100.0f;
+            entry.aggression = s.mates[size_t(mate)].recover;
+        } else {
+            const auto& members = data.crews[size_t(g.crew)].file.members;
+            if (g.member < int(members.size())) {
+                entry.skill = members[size_t(g.member)].skill / 100.0f;
+                entry.aggression = members[size_t(g.member)].aggression;
+            }
+        }
+        for (int c = 0; c < kSlots; ++c) entry.parts.slot[size_t(c)] = record.parts[size_t(c)];
+        entry.parts.nitroTank = record.nitroTank;
+        assets::CarLook look = recordLook(record, data);
+        if (g.crew != 0) {
+            // Open: how the game dresses a rival's car; the port gives it its
+            // crew's CarColours.
+            const assets::CrewFile& f = data.crews[size_t(g.crew)].file;
+            const auto set = [](const assets::CrewFile::Rgb& c, float out[3]) {
+                out[0] = float(c.r) / 255.0f;
+                out[1] = float(c.g) / 255.0f;
+                out[2] = float(c.b) / 255.0f;
+            };
+            set(f.base, look.paint.base);
+            set(f.metallic, look.paint.metallic);
+            set(f.pearl, look.paint.pearlescent);
+            look.paint.metallicShine = f.metallicShine;
+            look.paint.pearlescentShine = f.pearlShine;
+        }
+        RaceSpecCar car;
+        car.driver = entry.player ? 0 : g.crew == 0 ? -1 : g.crew;
+        car.car = entry.car;
+        spec.cars.push_back(car);
+        r.entries.push_back(entry);
+        r.looks.push_back(look);
+        r.gridIndex.push_back(int(i));
+    }
+    return r;
+}
+
+} // namespace game::career
