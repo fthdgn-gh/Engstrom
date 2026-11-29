@@ -1,0 +1,263 @@
+#include "career_event_screens.h"
+
+#include "assets/frontend/high_scores.h"
+#include "career_flyer.h"
+#include "career_text.h"
+#include "core/log.h"
+#include "game/career/career_cars.h"
+
+#include <algorithm>
+
+namespace engstrom {
+
+namespace {
+
+using game::career::EventType;
+
+constexpr int kEnterChallenge = 1923, kEnterShowOff = 1922, kEnterSprint = 1924, kEnterRace = 1925;
+constexpr int kWatchSprint = 1927, kWatchRace = 1928;
+constexpr int kOkItem = 29;  // the car list's OK row
+constexpr int kOkValue = 999;
+
+} // namespace
+
+CareerEventScreens::CareerEventScreens(gfx::Device& device, std::string gameDir,
+                                       const std::vector<std::string>& strings, bool widescreen)
+    : device_(device), gameDir_(std::move(gameDir)), strings_(strings), widescreen_(widescreen) {}
+
+CareerEventScreens::~CareerEventScreens() = default;
+
+std::string CareerEventScreens::line(int n) const {
+    return n >= 0 && size_t(n) < strings_.size() ? strings_[size_t(n)] : std::string();
+}
+
+void CareerEventScreens::begin(game::career::Career& career, int event) {
+    career_ = &career;
+    meeting_ = std::make_unique<game::career::Meeting>(career, event);
+    chosen_.clear();
+    race_.reset();
+}
+
+// --- The meeting -------------------------------------------------------------------
+
+void CareerEventScreens::openMeeting(play::FrontEndWindow& w) {
+    if (!meeting_) return;
+    const game::career::Event& e = meeting_->event();
+    fillCareerFlyer(w, *career_, strings_, e);
+    w.screen().setText("CASH", careerMoney(career_->state().player.money));
+    w.screen().setText("DATE", careerDate(career_->state().clock.today, strings_));
+    // ENTER and WATCH (docs/formats/career.md, "At the event").
+    std::vector<std::string> captions;
+    std::vector<frontend::MenuItem> items;
+    const auto add = [&](int textLine, const char* action) {
+        frontend::MenuItem item;
+        item.caption = line(textLine);
+        item.action = action;
+        captions.push_back(item.caption);
+        items.push_back(item);
+    };
+    if (meeting_->canEnter()) {
+        const int type = e.type;
+        add(type == int(EventType::CrewChallenge) ? kEnterChallenge
+            : type == int(EventType::ShowOff)     ? kEnterShowOff
+            : type == int(EventType::Sprint)      ? kEnterSprint
+                                                  : kEnterRace,
+            "enter");
+    }
+    if (meeting_->canWatch()) add(e.type == int(EventType::Sprint) ? kWatchSprint : kWatchRace, "watch");
+    w.screen().setMenuItems("RACEMENU", captions);
+    if (frontend::Menu* menu = w.menus().find("RACEMENU")) {
+        menu->setItems(items);
+        menu->select(0);
+    }
+}
+
+std::string CareerEventScreens::feeText() const {
+    return meeting_ ? " " + careerMoney(meeting_->event().fee) : std::string();
+}
+
+bool CareerEventScreens::enter() {
+    return meeting_ && meeting_->enter();
+}
+
+bool CareerEventScreens::leaveCostsRespect() const {
+    if (!meeting_) return false;
+    const game::career::Event& e = meeting_->event();
+    return e.hostChallenge || e.pinkSlip || e.crewChallenge;
+}
+
+void CareerEventScreens::leave() {
+    if (meeting_) meeting_->leave();
+}
+
+// --- The cars ------------------------------------------------------------------------
+
+void CareerEventScreens::openCars(play::FrontEndWindow& w) {
+    if (!meeting_) return;
+    chosen_.clear();
+    if (!turntable_) turntable_ = std::make_unique<play::TurntableView>(device_, gameDir_, widescreen_);
+    play::TurntableView* turntable = turntable_.get();
+    w.screen().setView("CAR3D",
+                       [turntable](gfx::Device& d, const scene::UiScreen::ViewRect& r) { turntable->draw(d, r); });
+    turntable_->restart();
+    shownCar_.clear();
+    // The drivers' pictures and names.
+    const game::career::CareerState& s = career_->state();
+    for (int k = 1; k <= 3; ++k) {
+        const std::string n = std::to_string(k);
+        const bool on = k <= meeting_->driversPerCrew();
+        for (const char* id : {"CREWMATE", "BORDER", "CREWBG", "DRIVER", "CAR", "SELECTION"})
+            w.screen().setVisible(id + n, on);
+        if (!on) continue;
+        const std::vector<int>& drivers = meeting_->drivers();
+        const int slot = size_t(k - 1) < drivers.size() ? drivers[size_t(k - 1)] : 0;
+        const int mate = s.player.mates[size_t(std::clamp(slot, 0, 3))];
+        char texture[32];
+        std::snprintf(texture, sizeof texture, "ui_crewmember_%02d", mate);
+        w.screen().setTexture("CREWMATE" + n, texture);
+        w.screen().setText("DRIVER" + n, career_->data().mates[size_t(mate)].shortName);
+        w.screen().setText("CAR" + n, "");
+    }
+    w.screen().setText("BACK_TEXT", line(s.player.mateCount == 1 ? 1724 : 1953));
+    showCars(w);
+}
+
+void CareerEventScreens::showCars(play::FrontEndWindow& w) {
+    // One row per car that may race ("(D)" needing a repair, "(P)" a
+    // prototype), then OK, enabled once every driver has a car.
+    const game::career::CareerState& s = career_->state();
+    std::vector<std::string> captions;
+    std::vector<frontend::MenuItem> items;
+    for (int g : meeting_->eligibleCars()) {
+        const game::career::CarRecord& car = s.garage[size_t(g)];
+        const game::career::CareerCar& info =
+            career_->data().cars[size_t(game::career::recordCar(car, career_->data()))];
+        std::string caption = info.def ? info.def->displayName : info.id;
+        if (meeting_->needsRepair(g)) caption += " (D)";
+        if (game::career::prototypeParts(car.parts, career_->data()) > 3) caption += " (P)";
+        if (std::find(chosen_.begin(), chosen_.end(), g) != chosen_.end()) caption = "* " + caption;
+        frontend::MenuItem item;
+        item.caption = caption;
+        item.value = float(g);
+        item.action = "car";
+        captions.push_back(caption);
+        items.push_back(item);
+    }
+    frontend::MenuItem ok;
+    ok.caption = line(kOkItem);
+    ok.value = float(kOkValue);
+    ok.action = "ok";
+    ok.enabled = int(chosen_.size()) == meeting_->driversPerCrew();
+    captions.push_back(ok.caption);
+    items.push_back(ok);
+    w.screen().setMenuItems("CARMENU", captions);
+    if (frontend::Menu* menu = w.menus().find("CARMENU")) {
+        const int at = menu->selected();
+        menu->setItems(items);
+        menu->select(int(chosen_.size()) == meeting_->driversPerCrew() ? int(items.size()) - 1 : at);
+    }
+    for (size_t k = 0; k < 3; ++k) {
+        const std::string n = std::to_string(k + 1);
+        std::string name;
+        if (k < chosen_.size()) {
+            const auto& car = s.garage[size_t(chosen_[k])];
+            const auto& info = career_->data().cars[size_t(game::career::recordCar(car, career_->data()))];
+            name = info.def ? info.def->displayName : info.id;
+        }
+        w.screen().setText("CAR" + n, name);
+    }
+}
+
+CareerEventScreens::Choice CareerEventScreens::stepCars(play::FrontEndWindow& w, frontend::UiCode code,
+                                                        frontend::UiSounds& sounds) {
+    using C = frontend::UiCode;
+    if (!meeting_) return Choice::None;
+    const game::career::CareerState& s = career_->state();
+    const frontend::Menu* menu = w.menus().find("CARMENU");
+    const frontend::MenuItem* item = menu ? menu->selectedItem() : nullptr;
+    // The highlighted car on the turntable, its power and drive.
+    if (item && item->action == "car") {
+        const int g = int(item->value);
+        const game::career::CarRecord& car = s.garage[size_t(g)];
+        const int index = game::career::recordCar(car, career_->data());
+        const std::string id = career_->data().cars[size_t(index)].id;
+        const std::string key = id + "/" + std::to_string(g);
+        if (turntable_ && key != shownCar_) {
+            shownCar_ = key;
+            turntable_->show(id, game::career::recordLook(car, career_->data()));
+        }
+        w.screen().setText("BHP", std::to_string(int(car.bhp)));
+        w.screen().setText("DRIVE", line(1830 + career_->data().cars[size_t(index)].drive));
+    }
+    if (code == C::Back) return Choice::Back;
+    if (code != C::Select || !item) return Choice::None;
+    if (item->action == "ok") {
+        if (!item->enabled) return Choice::NoGo;
+        return meeting_->chooseCars(chosen_) ? Choice::Go : Choice::NoGo;
+    }
+    const int g = int(item->value);
+    sounds.play("CLICK");
+    const auto it = std::find(chosen_.begin(), chosen_.end(), g);
+    if (it != chosen_.end()) {
+        chosen_.erase(it);
+    } else if (meeting_->needsRepair(g)) {
+        // A damaged car must be repaired before it races.
+        repairing_ = g;
+        return meeting_->repairCostOf(g) > float(s.player.money) ? Choice::NoCash : Choice::Repair;
+    } else if (int(chosen_.size()) < meeting_->driversPerCrew()) {
+        chosen_.push_back(g);
+    }
+    showCars(w);
+    return Choice::None;
+}
+
+int CareerEventScreens::repairCost() const {
+    return meeting_ && repairing_ >= 0 ? int(meeting_->repairCostOf(repairing_)) : 0;
+}
+
+void CareerEventScreens::repair(play::FrontEndWindow& w) {
+    if (meeting_ && repairing_ >= 0) meeting_->repair(repairing_);
+    repairing_ = -1;
+    showCars(w);
+}
+
+void CareerEventScreens::stepViews(play::FrontEndWindow& w, float seconds) {
+    if (!turntable_) return;
+    turntable_->step(seconds);
+    w.screen().setAlpha("FADEBOX", 1.0f - turntable_->visibility());
+}
+
+// --- The race ------------------------------------------------------------------------
+
+void CareerEventScreens::buildRace() {
+    if (!meeting_) return;
+    meeting_->buildGrid();
+    const game::career::Meeting::RaceSettings settings = meeting_->startRace();
+    race_ = std::make_unique<game::career::CareerRace>(
+        game::career::careerRace(*career_, *meeting_, settings, assets::readNumberedList("record-routes.toml")));
+    core::logInfo("career race: " + race_->spec.type + " " + race_->spec.location + ", " +
+                  std::to_string(race_->entries.size()) + " cars");
+}
+
+void CareerEventScreens::raceEnded(const std::vector<game::career::DriverFinish>& finishes,
+                                   const std::array<int, 9>& contacts, float showOffScore, bool challengePassed) {
+    if (!meeting_ || !race_) return;
+    game::career::RaceOutcome outcome;
+    // The race's cars are the grid's, in its order.
+    outcome.drivers.resize(meeting_->grid().size());
+    for (size_t i = 0; i < finishes.size() && i < race_->gridIndex.size(); ++i)
+        outcome.drivers[size_t(race_->gridIndex[i])] = finishes[i];
+    for (size_t c = 0; c < contacts.size(); ++c) outcome.contactDamage[c] = float(contacts[c]);
+    outcome.showOffScore = showOffScore;
+    outcome.challengePassed = challengePassed;
+    // Open: the route's record time the drivers who did not finish are timed
+    // from; the port uses none (180 s).
+    game::career::RaceResult result(*career_, *meeting_, outcome);
+    const int won = meeting_->event().crewChallenge ? result.payChallenge() : result.payOut();
+    result.close();
+    career_->commitRespect();
+    core::logInfo("career race: place " + std::to_string(result.playerPlace() + 1) + ", won " + std::to_string(won));
+    race_.reset();
+}
+
+} // namespace engstrom

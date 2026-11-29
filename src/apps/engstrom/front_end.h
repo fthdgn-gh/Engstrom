@@ -7,6 +7,7 @@
 
 #include "arcade_screens.h"
 #include "assets/frontend/languages.h"
+#include "career_event_screens.h"
 #include "career_screens.h"
 #include "custom_screens.h"
 #include "extras_screens.h"
@@ -55,7 +56,23 @@ public:
     // A race to run: its loading screen is up (the app loads and runs it,
     // then calls raceEnded).
     const game::RaceSpec* raceWanted() const {
-        return !raceWanted_ ? nullptr : customRace_ ? custom_.race() : wantedSpec_ ? &*wantedSpec_ : nullptr;
+        if (!raceWanted_) return nullptr;
+        if (careerRace_) return events_.race() ? &events_.race()->spec : nullptr;
+        return customRace_ ? custom_.race() : wantedSpec_ ? &*wantedSpec_ : nullptr;
+    }
+    // A career race's cars and their dress (null for other races).
+    const std::vector<game::RaceEntry>* raceEntries() const {
+        return careerRace_ && events_.race() ? &events_.race()->entries : nullptr;
+    }
+    const std::vector<assets::CarLook>* raceLooks() const {
+        return careerRace_ && events_.race() ? &events_.race()->looks : nullptr;
+    }
+    bool careerRaceRunning() const { return raceWanted_ && careerRace_; }
+    // A career race left: every car's finish and the knocks against each
+    // crew (before raceEnded).
+    void careerRaceEnded(const std::vector<game::career::DriverFinish>& finishes, const std::array<int, 9>& contacts,
+                         float showOffScore, bool challengePassed) {
+        events_.raceEnded(finishes, contacts, showOffScore, challengePassed);
     }
     // Back from the race: the arcade judges it and the front end goes on
     // (the loading screen again, then the race list, or the arcade results
@@ -176,6 +193,8 @@ private:
     CustomScreens custom_;
     ExtrasScreens extras_;
     CareerScreens career_;
+    CareerEventScreens events_;
+    bool careerRace_ = false;         // the race wanted (or run) is a career event's
     bool careerSavePending_ = false;  // the SAVING... window writes the career too
     bool careerLeaving_ = false;      // the career is left once it has been saved
     bool calendarOpened_ = false;     // this career's calendar has been open (it keeps its week after)

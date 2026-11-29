@@ -433,6 +433,8 @@ int run(int argc, char** argv) {
             const game::RaceSpec& wanted = *frontEnd.raceWanted();
             play::TrackSession::Config c;
             if (play::arcadeRaceConfig(settings.gameDir, wanted, wanted.number, c)) {
+                c.entries = frontEnd.raceEntries();  // a career race's grid
+                c.looks = frontEnd.raceLooks();
                 c.screen = settings;
                 c.widescreen = settings.widescreen;
                 // The options: the race takes them, and the pause's OPTIONS changes them.
@@ -466,6 +468,13 @@ int run(int argc, char** argv) {
                 std::vector<game::ArcadeProgress::Result> results;
                 for (const play::TrackSession::Outcome& o : race->finishes()) {
                     results.push_back({o.finished, o.place, o.sprintStanding, o.showOffScore, o.challengeFailed});
+                }
+                if (frontEnd.careerRaceRunning()) {
+                    std::vector<game::career::DriverFinish> finishes;
+                    for (const play::TrackSession::CarFinish& f : race->carFinishes())
+                        finishes.push_back({f.finished, f.time, -1});
+                    const play::TrackSession::Outcome o = race->outcome();
+                    frontEnd.careerRaceEnded(finishes, race->crewContacts(), o.showOffScore, !o.challengeFailed);
                 }
                 race.reset();
                 menuStats.reset();

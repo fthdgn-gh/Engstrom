@@ -41,6 +41,7 @@ public:
     // The drivers chosen: crew-mate slots (0 = the player).
     void setDrivers(const std::vector<int>& slots);
     bool playerDrives() const { return drives_; }
+    const std::vector<int>& drivers() const { return drivers_; }
     bool watching() const { return watching_; }
     // The garage's cars that may race here, most powerful first (garage
     // indices).

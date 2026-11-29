@@ -1,5 +1,7 @@
 #include "front_end.h"
 
+#include "career_text.h"
+
 #include "assets/frontend/game_text.h"
 #include "assets/frontend/high_scores.h"
 
@@ -48,6 +50,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       custom_(device, settings.gameDir, strings_, settings.widescreen, *arcade_.progress(), arcade_.races()),
       extras_(strings_, [this] { return recordsPath_ ? recordsPath_() : std::string(); }),
       career_(settings.gameDir, strings_),
+      events_(device, settings.gameDir, strings_, settings.widescreen),
       profileScreens_(strings_, settings.gameDir),
       optionsScreens_(options, strings_, [this] { optionsChanged(); }),
       saveOptions_(std::move(saveOptions)),
@@ -132,6 +135,8 @@ void FrontEnd::opened(const std::string& name) {
             showMessage("career_complete");
         }
         if (kind == "careercalendar") calendarOpened_ = true;
+        if (kind == "careermeeting") events_.openMeeting(w);
+        if (kind == "careercars") events_.openCars(w);
         if (kind == "profiles") openProfiles(w);
         // EXTRAS' SAVE: "SAVING..." (english.txt 1611) while the profile is written.
         if (kind == "saving") {
@@ -226,6 +231,16 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
         if (line < 0 || size_t(line) >= strings_.size()) continue;
         if (!out.empty()) out += "\n";
         out += strings_[size_t(line)];
+    }
+    // `career_text`: what the career's box adds to its first line (a fee, a
+    // repair's cost), then `then_lines`.
+    if (const std::string what = message.get("career_text"); !what.empty()) {
+        if (what == "fee") out += events_.feeText();
+        if (what == "repair") out += " " + careerMoney(events_.repairCost());
+        for (const std::string& n : message.list("then_lines")) {
+            const int l = std::atoi(n.c_str());
+            if (l >= 0 && size_t(l) < strings_.size()) out += "\n" + strings_[size_t(l)];
+        }
     }
     // `career_line`: the line the career's screens chose (its notices).
     if (message.get("career_line") == "yes" && career_.noticeLine() > 0 &&
@@ -344,6 +359,23 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
     // GO TO EVENT?: the days pass up to the event's.
     if (name == "career_go_to_event" && answer == play::MsgBox::Answer::Yes && career_.calendar()) {
         meetingEvent_ = career_.calendar()->goToEvent();
+        if (meetingEvent_ >= 0 && career_.career()) events_.begin(*career_.career(), meetingEvent_);
+    }
+    // ENTER's fee box answered YES: entered; the drivers or the cars next.
+    if (name == "career_enter_fee") {
+        if (answer == play::MsgBox::Answer::Yes) {
+            if (auto route = flow_.route("cmsatmeeting", events_.enter() ? "drivers" : "cars")) follow(*route);
+        }
+        return;
+    }
+    // Leaving the event: closed (and the respect it costs), the calendar.
+    if ((name == "career_leave_event" || name == "career_leave_special") && answer == play::MsgBox::Answer::Yes) {
+        events_.leave();
+    }
+    // A car repaired before it races.
+    if (name == "career_repair" && answer == play::MsgBox::Answer::Yes && !navigator_.top().empty()) {
+        events_.repair(window(navigator_.top()));
+        return;
     }
     // NEW GAME confirmed: the career begins again.
     if (name == "career_new_game" && answer == play::MsgBox::Answer::Yes) calendarOpened_ = false;
@@ -885,12 +917,51 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             case C::None:
                 break;
         }
+    } else if (kind == "careercars") {
+        using C = CareerEventScreens::Choice;
+        switch (events_.stepCars(window(name), code, sounds_)) {
+            case C::Back:
+                sounds_.play("CLICK");
+                showMessage(events_.leaveCostsRespect() ? "career_leave_special" : "career_leave_event");
+                break;
+            case C::Repair:
+                showMessage("career_repair");
+                break;
+            case C::NoCash:
+                showMessage("career_repair_nocash");
+                break;
+            case C::NoGo:
+                sounds_.play("NO");
+                break;
+            case C::Go:
+                sounds_.play("CLICK");
+                events_.buildRace();
+                if (auto route = flow_.route(name, "go")) follow(*route);
+                break;
+            case C::None:
+                break;
+        }
+    } else if (kind == "careerloading") {
+        // On the way back from the race: three frames, then the hub; else,
+        // once on screen, the app runs the race.
+        if (afterRace_) {
+            if (s.time < 3.0f / 60.0f || window(name).transitions().running()) return;
+            afterRace_ = false;
+            careerRace_ = false;
+            audio_.startMusic();
+            if (auto route = flow_.route(name, "done")) follow(*route);
+            return;
+        }
+        if (s.time > 0.1f && events_.race()) {
+            raceWanted_ = true;
+            careerRace_ = true;
+        }
     } else if (kind == "careerkey") {
         // The calendar key closes on SELECT only.
         if (code != frontend::UiCode::Select) return;
         sounds_.play("CLICK");
         navigator_.request(frontend::Navigator::Move::Close, {});
-    } else if (kind == "menu" || kind == "optionsmenu" || kind == "careerhub") {
+    } else if (kind == "menu" || kind == "optionsmenu" || kind == "careerhub" || kind == "careermeeting") {
         if (code != frontend::UiCode::Select && code != frontend::UiCode::Back) return;
         std::string action = "back";
         if (code == frontend::UiCode::Select) {
@@ -900,6 +971,22 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             action = item->action;
         }
         sounds_.play("CLICK");
+        // The meeting: ENTER asks for the fee first; BACK asks before
+        // leaving (docs/formats/career.md, "At the event").
+        if (kind == "careermeeting") {
+            if (action == "enter" && events_.meeting()) {
+                if (events_.meeting()->asksFee()) {
+                    showMessage("career_enter_fee");
+                } else if (auto route = flow_.route(name, events_.enter() ? "drivers" : "cars")) {
+                    follow(*route);
+                }
+                return;
+            }
+            if (action == "back") {
+                showMessage(events_.leaveCostsRespect() ? "career_leave_special" : "career_leave_event");
+                return;
+            }
+        }
         // CAREER: the profile's career read; CONTINUE / NEW GAME for one past
         // its intro, else a new career begins (docs/formats/career.md).
         if (core::toLower(action) == "cmshub") {
@@ -921,6 +1008,11 @@ void FrontEnd::raceEnded(const std::vector<game::ArcadeProgress::Result>& result
     // art and a new tip, as the game's way back to the front end
     // (docs/formats/game-modes.md, "Series and progress").
     raceWanted_ = false;
+    if (careerRace_) {
+        afterRace_ = true;
+        opened(navigator_.top());
+        return;
+    }
     // A custom race unlocks nothing (the arcade's rules judge only its own).
     afterRaceNews_ = !customRace_ && arcade_.finishRace(results).any();
     if (!customRace_) saveArcadeProgress();
@@ -937,6 +1029,7 @@ void FrontEnd::draw(gfx::Device& device, float width, float height, float second
     const std::string topKind = e ? core::toLower(e->get("kind")) : std::string();
     if (topKind == "arcaderaces") arcade_.stepRaceViews(window(top), frameSeconds);
     if (topKind == "careercalendar" && career_.calendar()) career_.calendar()->animate(window(top), frameSeconds);
+    if (topKind == "careercars") events_.stepViews(window(top), frameSeconds);
     if (topKind == "customcar" || topKind == "customsetup") custom_.stepViews(window(top), frameSeconds);
     const bool boxOpen = messageBox_ != nullptr;
     static core::Section& windows = core::section("menu draw: windows");

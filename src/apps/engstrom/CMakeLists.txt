@@ -5,6 +5,7 @@ add_executable(engstrom
     menu_stats.cpp
     arcade_screens.cpp
     career_calendar.cpp
+    career_event_screens.cpp
     career_flyer.cpp
     career_screens.cpp
     career_text.cpp
