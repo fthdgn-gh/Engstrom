@@ -102,10 +102,10 @@ there as `/data/engstrom/game-saves/`.
 
 **PS Vita** (homebrew: a Vita with HENkaku or Ensō;
 [docs/port/vita.md](docs/port/vita.md)). Still in progress: races run at
-15-23 fps, and there is no Vita package in the releases yet; build the VPK
-as in vita.md, "How it is built" (`tools/vita/build.sh engstrom.vpk-vpk`).
+15-23 fps. The releases carry `engstrom-vita.vpk` (CI does not build the
+Vita yet); to build it yourself, see vita.md, "How it is built".
 
-1. Install `engstrom.vpk` with VitaShell.
+1. Install `engstrom-vita.vpk` with VitaShell.
 2. The Vita compiles the game's shaders itself, with Sony's shader
    compiler: `libshacccg.suprx` in `ur0:data/`, extracted on your own
    console (most vitaGL ports need it, and their guides show how).
