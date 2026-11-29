@@ -30,6 +30,7 @@ public:
         std::function<std::optional<std::vector<uint8_t>>()> read;
         std::function<bool(const std::vector<uint8_t>&)> write;
         std::function<std::string()> name;
+        std::function<game::career::PlayerCrew()> crew;  // the profile's crew name and logo
     };
     void setProfile(Profile profile) { profile_ = std::move(profile); }
 

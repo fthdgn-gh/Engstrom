@@ -106,9 +106,14 @@ public:
     float distanceFromStart() const { return raceDistance_ - lapLength_; }
 
     float raceTime() const { return raceTime_; }  // since the start
-    float lapTime() const { return lapTime_; }    // this lap; lap 1 includes the run-up from the grid
-    float lastLap() const { return lastLap_; }    // the last lap completed, 0 if none (kept for the HUD)
-    float bestLap() const { return bestLap_; }    // 0 if none
+    // Ends the car's race at `raceTime` (a test's early finish: RaceSession::finishNow).
+    void finishAt(float raceTime) {
+        finished_ = true;
+        raceTime_ = raceTime;
+    }
+    float lapTime() const { return lapTime_; }  // this lap; lap 1 includes the run-up from the grid
+    float lastLap() const { return lastLap_; }  // the last lap completed, 0 if none (kept for the HUD)
+    float bestLap() const { return bestLap_; }  // 0 if none
     // The last lap completed was a new best for this car: faster
     // than its best, or its first.
     bool lastLapBest() const { return lastLapBest_; }

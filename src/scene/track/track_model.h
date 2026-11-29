@@ -249,7 +249,7 @@ private:
     // Where the static environment is seen from: the route's env_camera
     // node, else the game's default, 100 m over the origin.
     core::Vec3 environmentCamera_{0.0f, 10000.0f, 0.0f};
-    float nightRoadShine_ = 0;              // the atmosphere's NightRoadShininess
+    float nightRoadShine_ = 0;  // the atmosphere's NightRoadShininess
     float skyHeight_ = -50.0f;  // SkyHeightManual: the dome's drop below the eye (-50 without an atmosphere)
     uint8_t rainColour_[3] = {128, 128, 128};
     float effectLit_[3] = {128, 128, 128}, effectShade_[3] = {77, 77, 77};
@@ -306,11 +306,11 @@ private:
         gfx::DrawCall call;
         core::Vec3 centre;  // world bounding sphere
         float radius = 0.0f;
-        float environmentFarSq = 0.0f;                  // second distance pair's far^2; < 0: always (the sky)
-        const Material* animation = nullptr;            // set if its material animates
-        bool mainView = true;                           // false: environment map only (the *_reflect layers)
-        float nearSq = 0.0f, farSq = -1.0f;             // the first distance pair: the main view's; far < 0: always
-        const Material* tree = nullptr;                 // set if it sways (Tree-Standard with a wind)
+        float environmentFarSq = 0.0f;        // second distance pair's far^2; < 0: always (the sky); 0: not in it
+        const Material* animation = nullptr;  // set if its material animates
+        bool mainView = true;                 // false: environment map only (the *_reflect layers)
+        float nearSq = 0.0f, farSq = -1.0f;   // the first distance pair: the main view's; far < 0: always
+        const Material* tree = nullptr;       // set if it sways (Tree-Standard with a wind)
         float mirrorNearSq = 0.0f, mirrorFarSq = 0.0f;  // the third pair: the puddles' mirror; far 0: not in it
         float viewRadius = 0.0f;                        // `radius` scaled as the instance is: what the view culls by
     };

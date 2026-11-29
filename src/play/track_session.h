@@ -157,6 +157,10 @@ public:
     };
     std::vector<CarFinish> carFinishes() const;
     std::array<int, 9> crewContacts() const;
+    // (Testing) every car finishes now (game::RaceSession::finishNow).
+    void finishNow() {
+        if (driver_) driver_->finishNow();
+    }
     // Every finish of the live race (not of a replay): the first run, and
     // each RETRY's. A sprint's comes as its results are left (its final
     // standings). The arcade judges them all: a win stays a win.

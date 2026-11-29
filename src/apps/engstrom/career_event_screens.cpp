@@ -5,6 +5,7 @@
 #include "career_text.h"
 #include "core/log.h"
 #include "game/career/career_cars.h"
+#include "game/hud/race_hud.h"
 
 #include <algorithm>
 
@@ -252,12 +253,71 @@ void CareerEventScreens::raceEnded(const std::vector<game::career::DriverFinish>
     outcome.challengePassed = challengePassed;
     // Open: the route's record time the drivers who did not finish are timed
     // from; the port uses none (180 s).
-    game::career::RaceResult result(*career_, *meeting_, outcome);
-    const int won = meeting_->event().crewChallenge ? result.payChallenge() : result.payOut();
-    result.close();
-    career_->commitRespect();
-    core::logInfo("career race: place " + std::to_string(result.playerPlace() + 1) + ", won " + std::to_string(won));
+    result_ = std::make_unique<game::career::RaceResult>(*career_, *meeting_, outcome);
+    core::logInfo("career race: place " + std::to_string(result_->playerPlace() + 1));
     race_.reset();
+}
+
+void CareerEventScreens::openResults(play::FrontEndWindow& w) {
+    // docs/formats/career.md, "After the race": the first three places.
+    if (!result_) return;
+    scene::UiScreen& s = w.screen();
+    const game::career::CareerState& st = career_->state();
+    cashShown_ = float(st.player.money);
+    const int won = meeting_->event().crewChallenge ? result_->payChallenge() : result_->payOut();
+    winnings_ = float(won);
+    countStep_ = 0.05f * winnings_;
+    countDelay_ = 3.0f;
+    const auto& places = result_->places();
+    const int rows = std::min<int>(int(places.size()), std::min<int>(3, meeting_->event().race.crewCount));
+    for (int i = 0; i < 3; ++i) {
+        const std::string n = std::to_string(i + 1);
+        const bool on = i < rows;
+        for (const char* id : {"CREW", "TIMETITLE", "DRIVERS", "WINNINGS", "POS", "TIME", "BET"})
+            s.setVisible(id + n, on);
+        s.setVisible("BOX0" + n, on);
+        for (int m = 1; m <= 3; ++m) s.setText("DRIVER" + n + std::to_string(m), "");
+        if (!on) continue;
+        const auto& place = places[size_t(i)];
+        s.setText("POS" + n, std::to_string(i + 1) + line(i == 0 ? 37 : i == 1 ? 38 : 39));
+        s.setTexture("CREW" + n, career_->crewLogo(place.crew));
+        s.setText("TIME" + n, i == 0 ? game::formatRaceTime(place.time)
+                                     : "+" + game::formatRaceTime(place.time - places.front().time));
+        int m = 1;
+        for (const auto& g : meeting_->grid()) {
+            if (g.crew != place.crew || m > 3) continue;
+            s.setText("DRIVER" + n + std::to_string(m++), g.name);
+        }
+        const int prize = meeting_->event().race.prizes[size_t(i)];
+        s.setText("BET" + n, careerMoney(place.crew == 0 ? prize : 0));
+    }
+    s.setText("DATE", careerDate(st.clock.today, strings_));
+    s.setText("CASH", careerMoney(int(cashShown_)));
+    s.setText("TOTALWINNINGS", line(171) + " " + careerMoney(int(winnings_)));
+    s.setVisible("SEL2_BUT", false);  // VIEW WINNING CAR: not in the port yet
+    s.setVisible("SEL2_TEXT", false);
+}
+
+void CareerEventScreens::stepResults(play::FrontEndWindow& w, float seconds, frontend::UiSounds& sounds) {
+    // The winnings counted into the cash after 3 s, 5 % a step.
+    if (winnings_ <= 0) return;
+    if (countDelay_ > 0) {
+        countDelay_ -= seconds;
+        return;
+    }
+    const float step = std::min(countStep_, winnings_);
+    winnings_ -= step;
+    cashShown_ += step;
+    sounds.play("SWOOSH");
+    w.screen().setText("CASH", careerMoney(int(cashShown_)));
+    w.screen().setText("TOTALWINNINGS", line(171) + " " + careerMoney(int(winnings_)));
+}
+
+bool CareerEventScreens::closeResults() {
+    if (!result_) return false;
+    result_->close();
+    result_.reset();
+    return !career_->respectNotes().empty();
 }
 
 } // namespace engstrom

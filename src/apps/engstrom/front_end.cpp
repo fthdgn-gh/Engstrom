@@ -137,6 +137,7 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "careercalendar") calendarOpened_ = true;
         if (kind == "careermeeting") events_.openMeeting(w);
         if (kind == "careercars") events_.openCars(w);
+        if (kind == "careerresults") events_.openResults(w);
         if (kind == "profiles") openProfiles(w);
         // EXTRAS' SAVE: "SAVING..." (english.txt 1611) while the profile is written.
         if (kind == "saving") {
@@ -949,13 +950,24 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             afterRace_ = false;
             careerRace_ = false;
             audio_.startMusic();
-            if (auto route = flow_.route(name, "done")) follow(*route);
+            if (auto route = flow_.route(name, events_.judged() ? "done" : "left")) follow(*route);
             return;
         }
         if (s.time > 0.1f && events_.race()) {
             raceWanted_ = true;
             careerRace_ = true;
         }
+    } else if (kind == "careerresults") {
+        events_.stepResults(window(name), seconds, sounds_);
+        if (code != frontend::UiCode::Select) return;
+        sounds_.play("CLICK");
+        // CONTINUE: the event closed, the respect applied; the career saved
+        // (the game's autosave), then the hub.
+        events_.closeResults();
+        if (career_.career()) career_.career()->commitRespect();
+        if (auto route = flow_.route(name, "continue")) follow(*route);
+        // Open: the game's SAVING... window here; the port saves at once.
+        if (!career_.save()) showMessage("save_failed");
     } else if (kind == "careerkey") {
         // The calendar key closes on SELECT only.
         if (code != frontend::UiCode::Select) return;

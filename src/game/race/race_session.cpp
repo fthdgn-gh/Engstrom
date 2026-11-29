@@ -225,7 +225,10 @@ void RaceSession::slipstreams() {
 
 void RaceSession::step() {
     clock_ += kStep;
-    if (phase_ == Phase::Countdown && clock_ >= 0.0f) phase_ = Phase::Racing;
+    if (phase_ == Phase::Countdown && clock_ >= 0.0f) {
+        phase_ = Phase::Racing;
+        for (Car& car : cars_) car.startDistance = car.race.distanceFromStart();
+    }
     playerStep();
 
     // On the grid every car waits in neutral: the engine revs, the car stays.
@@ -405,6 +408,32 @@ RaceSession::Challenge RaceSession::challengeOf(const std::string& raceType) {
     if (t == "perfectlap") return Challenge::PerfectLap;
     if (t == "speed") return Challenge::Speed;
     return Challenge::None;
+}
+
+void RaceSession::finishNow() {
+    if (phase_ == Phase::Countdown) return;
+    if (showOffMinutes_ > 0.0f) {  // a show-off: its score so far
+        for (Car& car : cars_) {
+            if (car.player && !car.finished) finishCar(car, Completed);
+        }
+        return;
+    }
+    std::vector<std::pair<float, Car*>> projected;
+    for (Car& car : cars_) {
+        if (car.finished) continue;
+        // Its pace since the start, over what is left.
+        const float at = car.race.distanceFromStart();
+        const float pace = std::max(at - car.startDistance, 100.0f) / std::max(clock_, kStep);
+        projected.push_back({clock_ + std::max(finish_ - at, 0.0f) / pace, &car});
+    }
+    std::sort(projected.begin(), projected.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (auto& [time, car] : projected) {
+        car->finished = true;
+        car->finishTime = time;
+        car->place = ++finishers_;
+        car->race.finishAt(time);
+        if (car->player) finishReason_ = Completed;
+    }
 }
 
 void RaceSession::finishCar(Car& car, int reason) {

@@ -52,6 +52,14 @@ public:
     // does not check out.
     std::optional<Sections> read(const std::string& name) const;
     std::optional<assets::ArcadeSave> readArcade(const std::string& name) const;
+    // The profile's crew: its name and logo (0..18, -1 none) from its
+    // settings.dat (docs/formats/saves.md), else its profile.toml (a profile
+    // Engstrom made).
+    struct Crew {
+        std::string name;
+        int logo = -1;
+    };
+    Crew crew(const std::string& name) const;
 
     // Its ArcadeUnlock.sav replaced by `save` in Engstrom's copy (the
     // other sections kept as they are). False when it cannot be written.

@@ -922,4 +922,17 @@ float Career::progress() const {
     return std::min(std::clamp(s / 8960.0f, 0.0f, 1.0f), 0.99f);
 }
 
+std::string Career::crewLogo(int crew) const {
+    // The player's: the logo chosen (ui_chooselogo_01..18, then 20 for the
+    // 19th; docs/formats/career.md, "The screens"); a crew's: its flyer's Logo.
+    if (crew == 0) {
+        const int logo = playerCrew_.logo;
+        if (logo < 0 || logo > 18) return {};
+        char name[24];
+        std::snprintf(name, sizeof name, "ui_chooselogo_%02d", logo == 18 ? 20 : logo + 1);
+        return name;
+    }
+    return crew > 0 && crew < kCrews ? data_->crewLogos[size_t(crew)] : std::string();
+}
+
 } // namespace game::career

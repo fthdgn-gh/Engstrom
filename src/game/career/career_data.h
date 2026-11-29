@@ -80,6 +80,7 @@ struct CareerData {
     // player's colours by crew logo.
     std::array<uint32_t, kCrews> flyerColours{};
     std::vector<uint32_t> playerFlyerColours;
+    std::array<std::string, kCrews> crewLogos;  // cmsflyers.txt Logo, by crew
     // A track's district number (0 none).
     int districtOf(const std::string& track) const;
     std::map<std::string, int> dealerTiers;  // by lower-case car id

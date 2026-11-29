@@ -539,7 +539,10 @@ Hills. Port: `assets::ByteMap`; `TrackModel::puddles`.
 
 The game renders each car's reflection cube from the track around it,
 drawing objects within their second distance range (about 200 m, see
-[`.d8g`](#d8g-geometry-layers)) and the sky. The viewer does the same at
+[`.d8g`](#d8g-geometry-layers)) and the sky. An object whose second pair is
+0, 0 is not drawn into it: most overhead wires (856 of the telepole layers'
+wire objects) are such, so the cars' glass does not show them; a few wires
+and the lights' layers carry a pair and do. The viewer does the same at
 128×128 per face (the menu cube maps' size). How often follows the
 game's REFLECTION option: at
 3 all six faces every frame, at 1 or 2 the even faces one frame and the odd

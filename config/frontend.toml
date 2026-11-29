@@ -300,7 +300,14 @@ then_lines  = [1884]
 ui      = "custom_loader"
 kind    = "CareerLoading"
 overlay = "custom_loader_anim"
-on.done = "goto cmsmainmenu"
+on.done = "goto cmsraceresults"
+on.left = "goto cmscalendar"
+
+# The race's results: the places, the winnings counted in; CONTINUE closes the
+# event (the respect screens to come) and saves (SAVING...), then the hub.
+[window.cmsraceresults]
+kind        = "CareerResults"
+on.continue = "goto cmsmainmenu"
 
 # "Congratulations! Career 100% complete. ..." (1939)
 [message.career_complete]

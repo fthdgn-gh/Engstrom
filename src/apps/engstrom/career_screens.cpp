@@ -45,6 +45,7 @@ CareerScreens::Entry CareerScreens::enter() {
     // continued or begun again; otherwise a new one begins.
     if (!loadData()) return Entry::Failed;
     career_ = std::make_unique<game::career::Career>(data_, random_);
+    if (profile_.crew) career_->setPlayerCrew(profile_.crew());
     calendar_ = std::make_unique<CareerCalendar>(*career_, strings_);
     if (profile_.read) {
         if (const auto section = profile_.read()) {

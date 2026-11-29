@@ -182,7 +182,8 @@ void CareerCalendar::fillCrewPanel(play::FrontEndWindow& w, int host) {
                                             "ui_leader_melody",  "ui_leader_poppa", "ui_leader_carlos"};
     s.setTexture("CD_LEADER", kLeaders[host]);
     s.setText("CD_NAME", cd.file.members.empty() ? std::string() : cd.file.members[0].shortName);
-    s.setText("CD_CREW", line(108 + host));
+    s.setText("CD_CREW",
+              host == 0 && !career_.playerCrew().name.empty() ? career_.playerCrew().name : line(108 + host));
     const int district = cd.file.circuits.empty() ? 0 : d.districtOf(cd.file.circuits[0].track);
     s.setText("CD_LOCATION", line(575 + district));
     // What the crew respects most (its largest factor, damage aside).

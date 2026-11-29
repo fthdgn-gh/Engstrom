@@ -72,6 +72,13 @@ struct Entry {
     bool canRace() const { return allowed && reason == 6; }
 };
 
+// The player's crew from the profile: its name (empty: the game text's) and
+// its logo, the CREATE NEW DRIVER choice (0..18; -1 none).
+struct PlayerCrew {
+    std::string name;
+    int logo = -1;
+};
+
 class Career {
 public:
     Career(std::shared_ptr<const CareerData> data, core::CrtRandom& random);
@@ -84,6 +91,12 @@ public:
     CareerState& state() { return state_; }
     const CareerState& state() const { return state_; }
     const CareerData& data() const { return *data_; }
+    // The player's crew as the profile has it (its name and logo; not in
+    // the career's save), and what the screens show for a crew: the
+    // player's for crew 0, else the crew's own.
+    void setPlayerCrew(PlayerCrew crew) { playerCrew_ = std::move(crew); }
+    const PlayerCrew& playerCrew() const { return playerCrew_; }
+    std::string crewLogo(int crew) const;
 
     // --- Time ("Time")
     // One day passes.
@@ -199,6 +212,7 @@ private:
     std::shared_ptr<const CareerData> data_;
     core::CrtRandom& random_;
     CareerState state_;
+    PlayerCrew playerCrew_;
     std::vector<CrewCar> pool_, garageCars_;
     std::vector<CarRecord> poolRecords_;
     std::vector<CareerMessage> messages_;

@@ -44,8 +44,9 @@ public:
         std::string name;  // car id
         bool player = false;
         std::unique_ptr<physics::Vehicle> vehicle;
-        RaceProgress race;       // laps, place and finish, as the game counts them
-        RouteProgress progress;  // where on the smoothed line (for the reset onto it)
+        RaceProgress race;        // laps, place and finish, as the game counts them
+        float startDistance = 0;  // distanceFromStart at the start (its grid place; finishNow's pace)
+        RouteProgress progress;   // where on the smoothed line (for the reset onto it)
         AiDriver ai;
         int lap = 0;  // laps completed
         bool finished = false;
@@ -249,6 +250,10 @@ public:
     // did not reach it in time.
     enum FinishReason { Completed = 0, OutOfTime = 2, Crashed = 3, TooSlow = 4, SpeedNotReached = 5 };
     int finishReason() const { return finishReason_; }
+    // (Testing) ends the race now: every car still racing finishes at the
+    // time its pace so far would take it over the line, in that order. Not a
+    // game rule; the developer tools' quick finish.
+    void finishNow();
     bool challengeFailed() const { return finishReason_ >= OutOfTime && finishReason_ <= SpeedNotReached; }
     // Speed: whether the car has reached the target speed, and a
     // count that goes up when it does (the HUD's "SPEED ACHIEVED").

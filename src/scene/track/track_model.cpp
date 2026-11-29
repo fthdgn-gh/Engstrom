@@ -461,6 +461,10 @@ void TrackModel::drawEnvironment(gfx::Device& device, const core::Vec3& centre, 
             drawn(d.call);
             continue;
         }
+        // No second pair (far 0): not in the environment at all. (Measured to
+        // the sphere's surface, a car inside a long object's sphere, as the
+        // overhead wires', is at 0, which a far of 0 would let through.)
+        if (d.environmentFarSq == 0.0f) continue;
         const core::Vec3 v = d.centre - centre;
         const float distance = std::max(0.0f, std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z) - d.radius);
         if (distance * distance <= d.environmentFarSq * detailScale_ && face.resolves(distance, d.viewRadius) &&

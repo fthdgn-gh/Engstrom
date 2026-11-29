@@ -24,6 +24,9 @@ struct ScreenSettings {
     bool widescreen = true;
     bool trackMap = true;    // the GAME page's TRACK MAP: off hides the HUD's map
     bool driverAids = true;  // DRIVER AID INFO: the HUD's brake and bend hints
+    // The player's crew's name (the profile's) for the results' TEAM column;
+    // empty: the game text's "Player's crew".
+    std::string crewName;
 };
 
 } // namespace play

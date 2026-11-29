@@ -352,7 +352,9 @@ void RaceScreen::fillSprintResults() {
         const game::RaceSession::Car& c = session.car(who);
         const assets::CarDef* def = carDefs_ ? carDefs_->find(c.name) : nullptr;
         results_->setText("NAME" + n, c.driverName);
-        results_->setText("TEAM" + n, line(strings_, 108 + size_t(std::max(0, c.crew))));
+        results_->setText("TEAM" + n, c.crew <= 0 && !options_.crewName.empty()
+                                          ? options_.crewName
+                                          : line(strings_, 108 + size_t(std::max(0, c.crew))));
         results_->setText("CAR" + n, def ? def->displayName : c.name);
         const float shown = last ? total[size_t(who)] : times[size_t(who)];
         results_->setText("TIME" + n, std::to_string(points[size_t(who)]) + " - (" + game::formatRaceTime(shown) + ")");
@@ -381,7 +383,9 @@ void RaceScreen::fillResults() {
         const game::RaceSession::Car& c = session.car(who);
         const assets::CarDef* def = carDefs_ ? carDefs_->find(c.name) : nullptr;
         results_->setText("NAME" + n, c.driverName);  // (the player's own name is in the save: not read)
-        results_->setText("TEAM" + n, line(strings_, 108 + size_t(std::max(0, c.crew))));
+        results_->setText("TEAM" + n, c.crew <= 0 && !options_.crewName.empty()
+                                          ? options_.crewName
+                                          : line(strings_, 108 + size_t(std::max(0, c.crew))));
         results_->setText("CAR" + n, def ? def->displayName : c.name);
         results_->setText("TIME" + n, game::formatRaceTime(c.race.raceTime()));
     }

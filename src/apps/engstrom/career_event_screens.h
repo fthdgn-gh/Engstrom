@@ -52,9 +52,18 @@ public:
     // Builds the race from the grid (the cars chosen); null before.
     const game::career::CareerRace* race() const { return race_.get(); }
     void buildRace();
-    // After the race: the finishes and knocks it reports.
+    // After the race: the finishes and knocks it reports; the race judged.
     void raceEnded(const std::vector<game::career::DriverFinish>& finishes, const std::array<int, 9>& contacts,
                    float showOffScore, bool challengePassed);
+    bool judged() const { return result_ != nullptr; }
+
+    // --- The results (`CMSRaceResults`): the places, times, drivers and
+    // winnings; the money counted up after 3 s.
+    void openResults(play::FrontEndWindow& w);
+    void stepResults(play::FrontEndWindow& w, float seconds, frontend::UiSounds& sounds);
+    // CONTINUE: the event closed, the respect applied. True when there are
+    // respect notes to show.
+    bool closeResults();
 
 private:
     std::string line(int n) const;
@@ -71,6 +80,8 @@ private:
     std::unique_ptr<play::TurntableView> turntable_;
     std::string shownCar_;
     std::unique_ptr<game::career::CareerRace> race_;
+    std::unique_ptr<game::career::RaceResult> result_;
+    float winnings_ = 0, cashShown_ = 0, countStep_ = 0, countDelay_ = 0;
 };
 
 } // namespace engstrom

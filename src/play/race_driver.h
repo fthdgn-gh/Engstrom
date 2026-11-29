@@ -252,6 +252,7 @@ public:
     }
     bool replaying() const { return replaying_; }
     const game::RaceSession& session() const { return session_; }
+    void finishNow() { session_.finishNow(); }  // (testing) game::RaceSession::finishNow
     game::RaceSession::Phase phase() const { return session_.phase(); }
 
     // The player's pad motors since the last call (game::PadRumbleRules).

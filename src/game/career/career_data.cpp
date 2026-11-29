@@ -227,9 +227,12 @@ std::shared_ptr<const CareerData> loadCareerData(const std::string& installDir) 
             if (!(words >> key)) continue;
             key = core::toLower(key);
             int r = 0, g = 0, b = 0;
-            if (key == "crew")
+            if (key == "crew") {
                 ++crew;
-            else if ((key == "fontcolour" || key == "playerfontcolour") && (words >> r >> g >> b)) {
+            } else if (key == "logo") {
+                std::string name;
+                if ((words >> name) && crew >= 0 && crew < kCrews) data->crewLogos[size_t(crew)] = name;
+            } else if ((key == "fontcolour" || key == "playerfontcolour") && (words >> r >> g >> b)) {
                 const uint32_t c =
                     0xff000000u | uint32_t(r & 0xff) << 16 | uint32_t(g & 0xff) << 8 | uint32_t(b & 0xff);
                 if (key == "playerfontcolour")

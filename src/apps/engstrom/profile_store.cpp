@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 
 namespace engstrom {
@@ -216,6 +217,31 @@ std::optional<ProfileStore::Sections> ProfileStore::read(const std::string& name
         core::logWarning("profile " + profile->folder.filename().string() + ": " + e.what());
         return std::nullopt;
     }
+}
+
+ProfileStore::Crew ProfileStore::crew(const std::string& name) const {
+    Crew out;
+    if (const auto sections = read(name)) {
+        const auto it = sections->find("settings.dat");
+        if (it != sections->end() && it->second.size() >= 0x60 + 15) {
+            const uint8_t* d = it->second.data();
+            const char* text = reinterpret_cast<const char*>(d + 0x60);
+            out.name = core::latin1ToUtf8(std::string(text, strnlen(text, 15)));
+            out.logo = int(d[0x20] | d[0x21] << 8 | d[0x22] << 16 | uint32_t(d[0x23]) << 24);
+            if (!out.name.empty()) return out;
+        }
+    }
+    const auto profile = find(name);
+    if (!profile) return out;
+    const auto text = core::GameFiles::readFile((profile->folder / "profile.toml").string());
+    if (!text) return out;
+    try {
+        const toml::table t = core::parseConfig({text->begin(), text->end()}, "profile.toml");
+        out.name = t["crew"].value_or(std::string());
+        out.logo = t["logo"].value_or(-1);
+    } catch (const std::exception&) {
+    }
+    return out;
 }
 
 std::optional<assets::ArcadeSave> ProfileStore::readArcade(const std::string& name) const {

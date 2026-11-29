@@ -333,6 +333,10 @@ int run(int argc, char** argv) {
         return !current.empty() && profiles.writeCareer(current, section);
     };
     career.name = [&] { return current.empty() ? std::string("Player") : current; };
+    career.crew = [&] {
+        const engstrom::ProfileStore::Crew crew = profiles.crew(current);
+        return game::career::PlayerCrew{crew.name, crew.logo};
+    };
     frontEnd.setCareerProfile(std::move(career));
     // The soundtrack, made once: its playlist carries on from race to race.
     play::MusicPlayer music(settings.gameDir);
@@ -381,6 +385,7 @@ int run(int argc, char** argv) {
     };
     std::unique_ptr<play::TrackSession> race;                    // the race being run, if any
     std::array<bool, size_t(platform::Key::Count)> typedDown{};  // the keys down last frame (typing)
+    [[maybe_unused]] bool finishKeyDown = false;                 // (testing) F8 last frame
     platform::InputState input;
     // (Testing) the scripted keys, fed in before each frame's events.
     bool scriptShot = false, scriptQuit = false;
@@ -444,6 +449,7 @@ int run(int argc, char** argv) {
                 // The lap records: shown from Engstrom's copy (else the game's
                 // file), a new one written to the copy, held by the profile.
                 c.screen.records = profiles.recordsPath();
+                c.screen.crewName = profiles.crew(current).name;  // the results' TEAM
                 c.submitRecord = [&](const std::string& world, const std::string& car, float score) {
                     profiles.submitRecord(world, car, score, current);
                 };
@@ -464,6 +470,12 @@ int run(int argc, char** argv) {
             seconds = 0.0f;
         }
         if (race) {
+#if ENGSTROM_DEV_TOOLS
+            // (Testing) F8: the race finishes now, every car at its pace so far.
+            const bool f8 = window->devices().keys[size_t(platform::Key::F8)];
+            if (f8 && !finishKeyDown) race->finishNow();
+            finishKeyDown = f8;
+#endif
             if (race->update(seconds) == play::TrackSession::Event::Leave) {
                 std::vector<game::ArcadeProgress::Result> results;
                 for (const play::TrackSession::Outcome& o : race->finishes()) {
