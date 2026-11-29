@@ -292,7 +292,8 @@ What the measurements settled:
   decoded whole was ~40 MB, more than a race leaves of the heap, and a
   movie's sound decoded whole stalled its start (the intro: 7.7 s).
 
-Still open: the car screen's first draw compiles six programs (~2.4 s:
+Still open: a crash after the first career race (2026-11-30, reported from
+the console, not looked into yet); the car screen's first draw compiles six programs (~2.4 s:
 compile them at boot, during the warning screens); the THQ movie decodes
 slower than it plays (decode on a worker thread); the scene's own work in a
 race (~30 ms a frame outside the device).
