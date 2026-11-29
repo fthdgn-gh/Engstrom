@@ -22,16 +22,15 @@
 #include "platform/platform.h"
 
 #include <psp2/display.h>
+#include <psp2/kernel/processmgr.h>
 #include <vitaGL.h>
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstring>
 #include <stdexcept>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 namespace gfx {
@@ -67,19 +66,38 @@ constexpr bool powerOfTwo(uint32_t n) {
     return n != 0 && (n & (n - 1)) == 0;
 }
 
-// Adds the time it lives to a Device::Cost field.
+// Adds the time it lives to a Device::Cost field (the kernel's microsecond
+// clock: a read costs ~0.4 us, steady_clock more).
 class CostTimer {
 public:
-    explicit CostTimer(double& total) : total_(total), start_(std::chrono::steady_clock::now()) {}
-    ~CostTimer() {
-        total_ += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start_).count();
-    }
+    explicit CostTimer(double& total) : total_(total), start_(sceKernelGetProcessTimeWide()) {}
+    ~CostTimer() { total_ += double(sceKernelGetProcessTimeWide() - start_) / 1000.0; }
     CostTimer(const CostTimer&) = delete;
     CostTimer& operator=(const CostTimer&) = delete;
 
 private:
     double& total_;
-    std::chrono::steady_clock::time_point start_;
+    uint64_t start_;
+};
+
+// The device's textures or meshes, each at its id (0: none). A slot whose
+// GL name is 0 is empty (never made, or destroyed); ids are not reused.
+template <typename T>
+class Slots {
+public:
+    uint32_t add(const T& value) {
+        items_.push_back(value);
+        return uint32_t(items_.size() - 1);
+    }
+    T* find(uint32_t id) {
+        if (id == 0 || id >= items_.size()) return nullptr;
+        T& item = items_[id];
+        return item.name() ? &item : nullptr;
+    }
+    std::vector<T>& all() { return items_; }
+
+private:
+    std::vector<T> items_ = std::vector<T>(1);  // slot 0 stays empty
 };
 
 // A texture as the device keeps it.
@@ -89,13 +107,18 @@ struct Texture {
     bool mipmapped = false;
     uint32_t cubeFace = 0;  // a cube atlas: the side of a face (0: a plain 2D texture)
     GLuint framebuffer = 0;  // a render texture or render cube
+    bool standIn = false;    // a one-colour stand-in: any sampler state does
     // The sampler state it was last given (applied when a draw wants another).
     Sampler sampler{Filter::Nearest, Filter::Nearest, Filter::Nearest, AddressMode::Clamp, AddressMode::Clamp, -1.0f};
+
+    GLuint name() const { return gl; }
 };
 
 struct Mesh {
     GLuint vertices = 0;
     GLuint indices = 0;
+
+    GLuint name() const { return vertices; }
 };
 
 bool sameSampler(const Sampler& a, const Sampler& b) {
@@ -128,6 +151,7 @@ public:
             quad[i].position[1] = corners[i][1];
         }
         unitQuad_ = createMesh(quad, {0, 1, 2, 2, 1, 3});
+        for (TextureId id : {whiteTexture_, blackTexture_, blackCube_}) textures_.find(id)->standIn = true;
         logPools("started");
         glEnable(GL_SCISSOR_TEST);
         glDepthFunc(GL_LEQUAL);
@@ -135,8 +159,10 @@ public:
     }
 
     ~VitaGlDevice() override {
-        for (auto& [id, t] : textures_) release(t);
-        for (auto& [id, m] : meshes_) release(m);
+        for (Texture& t : textures_.all())
+            if (t.gl) release(t);
+        for (Mesh& m : meshes_.all())
+            if (m.vertices) release(m);
         if (keptFrame_) release(*keptFrame_);
         programs_.reset();
     }
@@ -220,17 +246,16 @@ public:
     }
 
     void destroyTexture(TextureId texture) override {
-        auto it = textures_.find(texture);
-        if (it == textures_.end()) return;
-        release(it->second);
-        textures_.erase(it);
+        Texture* t = textures_.find(texture);
+        if (!t) return;
+        release(*t);
         std::fill(std::begin(bound_), std::end(bound_), 0);
     }
 
     void updateTexture(TextureId texture, const TextureLevel& level) override {
-        auto it = textures_.find(texture);
-        if (it == textures_.end() || !level.data) return;
-        bindForUpload(it->second.gl);
+        const Texture* t = textures_.find(texture);
+        if (!t || !level.data) return;
+        bindForUpload(t->gl);
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, GLsizei(level.width), GLsizei(level.height), GL_RGBA,
                         GL_UNSIGNED_BYTE, level.data);
     }
@@ -247,16 +272,13 @@ public:
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(indices.size() * sizeof(uint16_t)), indices.data(),
                      GL_STATIC_DRAW);
         boundMesh_ = 0;
-        const MeshId id = nextId_++;
-        meshes_[id] = m;
-        return id;
+        return meshes_.add(m);
     }
 
     void destroyMesh(MeshId mesh) override {
-        auto it = meshes_.find(mesh);
-        if (it == meshes_.end()) return;
-        release(it->second);
-        meshes_.erase(it);
+        Mesh* m = meshes_.find(mesh);
+        if (!m) return;
+        release(*m);
         boundMesh_ = 0;
     }
 
@@ -322,8 +344,8 @@ public:
     void draw(const DrawCall& call) override {
         const CostTimer timer(cost_.drawMs);
         ++cost_.draws;
-        auto mesh = meshes_.find(call.mesh);
-        if (mesh == meshes_.end() || call.indexCount == 0) return;
+        const Mesh* mesh = meshes_.find(call.mesh);
+        if (!mesh || call.indexCount == 0) return;
 
         // The flares take the game's path for GPUs without occlusion queries:
         // at full strength, depth-tested (docs/formats/effects.md, "Light
@@ -366,9 +388,9 @@ public:
             setScissor(view_[0], view_[1], view_[2], view_[3]);
         }
 
-        bindMesh(call.mesh, mesh->second);
+        bindMesh(call.mesh, *mesh);
         if (!profile_) {
-            bindTextures(call);
+            bindTextures(call, *program);
             fillUniforms(call, blend, variant);
             program->set(vertexUniforms_, fragmentUniforms_);
             drawElements(call);
@@ -377,7 +399,7 @@ public:
         // The same, measured part by part (draw_profile.h).
         using Part = DrawProfile::Part;
         profile_->mark(Part::State);
-        bindTextures(call);
+        bindTextures(call, *program);
         profile_->mark(Part::Textures);
         fillUniforms(call, blend, variant);
         profile_->mark(Part::Uniforms);
@@ -488,16 +510,10 @@ private:
 
     TextureId keep(const Texture& t) {
         if (++texturesMade_ % 100 == 0) logPools("after " + std::to_string(texturesMade_) + " textures");
-        const TextureId id = nextId_++;
-        textures_[id] = t;
-        return id;
+        return textures_.add(t);
     }
 
-    const Texture* find(TextureId id) const {
-        if (!id) return nullptr;
-        auto it = textures_.find(id);
-        return it == textures_.end() ? nullptr : &it->second;
-    }
+    const Texture* find(TextureId id) { return textures_.find(id); }
 
     Texture renderTarget(uint32_t width, uint32_t height) {
         Texture t;
@@ -626,7 +642,7 @@ private:
             bound_[unit] = t->gl;
             if (profile_) profile_->count(DrawProfile::Counter::TextureBinds);
         }
-        if (sameSampler(t->sampler, sampler)) return;
+        if (t->standIn || sameSampler(t->sampler, sampler)) return;
         if (profile_) profile_->count(DrawProfile::Counter::Samplers);
         glActiveTexture(GL_TEXTURE0 + unit);
         const auto filter = [](Filter f) { return f == Filter::Nearest ? GL_NEAREST : GL_LINEAR; };
@@ -647,24 +663,26 @@ private:
     }
 
     Texture* texture(TextureId id, TextureId fallback) {
-        auto it = textures_.find(id ? id : fallback);
-        if (it == textures_.end()) it = textures_.find(fallback);
-        return &it->second;
+        Texture* t = textures_.find(id);
+        return t ? t : textures_.find(fallback);
     }
 
-    void bindTextures(const DrawCall& call) {
+    // The draw's textures on the units its program samples (the others keep
+    // what they had: vitaGL looks only at a program's own).
+    void bindTextures(const DrawCall& call, const Program& program) {
         static const Sampler wrap{Filter::Linear, Filter::Linear, Filter::Linear, AddressMode::Wrap, AddressMode::Wrap};
         static const Sampler clamp{Filter::Linear, Filter::Linear, Filter::Linear, AddressMode::Clamp,
                                    AddressMode::Clamp};
-        bindTexture(0, texture(call.texture, whiteTexture_), call.sampler);
-        bindTexture(1, texture(call.secondTexture, whiteTexture_), call.secondSampler);
+        if (program.samples(0)) bindTexture(0, texture(call.texture, whiteTexture_), call.sampler);
+        if (program.samples(1)) bindTexture(1, texture(call.secondTexture, whiteTexture_), call.secondSampler);
+        // The cube atlas's face side goes into the uniforms either way.
         Texture* environment = texture(call.environment ? call.environment : environmentMap_, blackCube_);
-        if (!environment->cubeFace) environment = texture(blackCube_, blackCube_);
-        bindTexture(2, environment, clamp);
+        if (!environment->cubeFace) environment = textures_.find(blackCube_);
         environmentFace_ = environment->cubeFace;
-        bindTexture(3, texture(call.detailTexture, whiteTexture_), wrap);
-        bindTexture(4, texture(cloudTexture_, whiteTexture_), wrap);
-        bindTexture(5, texture(water_.reflection, blackTexture_), clamp);
+        if (program.samples(2)) bindTexture(2, environment, clamp);
+        if (program.samples(3)) bindTexture(3, texture(call.detailTexture, whiteTexture_), wrap);
+        if (program.samples(4)) bindTexture(4, texture(cloudTexture_, whiteTexture_), wrap);
+        if (program.samples(5)) bindTexture(5, texture(water_.reflection, blackTexture_), clamp);
     }
 
     // The program for a draw: its shading kind and what it needs of it.
@@ -848,15 +866,14 @@ private:
         static const Sampler nearest{Filter::Nearest, Filter::Nearest, Filter::Nearest, AddressMode::Clamp,
                                      AddressMode::Clamp};
         bindTexture(0, keptFrame_.get(), nearest);
-        bindMesh(unitQuad_, meshes_.at(unitQuad_));
+        bindMesh(unitQuad_, *meshes_.find(unitQuad_));
         glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, nullptr);
     }
 
     std::unique_ptr<vitagl::Programs> programs_;
     std::unique_ptr<DrawProfile> profile_;  // a measuring build only
-    std::unordered_map<TextureId, Texture> textures_;
-    std::unordered_map<MeshId, Mesh> meshes_;
-    uint32_t nextId_ = 1;
+    Slots<Texture> textures_;
+    Slots<Mesh> meshes_;
     uint32_t texturesMade_ = 0;  // for the pools' log
     TextureId whiteTexture_ = 0, blackTexture_ = 0, blackCube_ = 0;
     MeshId unitQuad_ = 0;

@@ -41,6 +41,8 @@ public:
     Program& operator=(const Program&) = delete;
     bool ok() const { return id_ != 0; }
     const std::string& name() const { return name_; }
+    // Whether its fragment shader samples texture unit `unit` (the shaders' TEXUNITn).
+    bool samples(int unit) const { return (units_ >> unit) & 1; }
 
     void use() const;
     // Sends the uniforms whose values changed since this program last had
@@ -61,6 +63,7 @@ private:
     std::string name_;
     std::vector<Uniform> uniforms_;
     std::vector<float> last_;  // each uniform's last values, in uniforms_ order
+    uint32_t units_ = 0;       // the texture units it samples, a bit each
 };
 
 class Programs {

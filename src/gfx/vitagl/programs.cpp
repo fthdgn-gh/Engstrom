@@ -100,6 +100,14 @@ std::string compilerMessages(unsigned kind, const std::string& source) {
     return messages.empty() ? " (no messages)" : messages;
 }
 
+// Whether n floats hold the same values (NaN, as last_ starts, never does).
+// Compared as floats: newlib's memcmp goes a byte at a time.
+bool same(const float* a, const float* b, int n) {
+    for (int i = 0; i < n; ++i)
+        if (a[i] != b[i]) return false;
+    return true;
+}
+
 double millisecondsSince(std::chrono::steady_clock::time_point start) {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
 }
@@ -127,10 +135,15 @@ Program::Program(unsigned id, const std::string& name) : id_(id), name_(name) {
     }
     for (int unit = 0; unit < 6; ++unit) {
         const GLint at = glGetUniformLocation(id_, kSamplers[unit]);
-        if (at >= 0) glUniform1i(at, unit);
+        if (at < 0) continue;
+        glUniform1i(at, unit);
+        units_ |= 1u << unit;
     }
     const GLint frameAt = glGetUniformLocation(id_, "frameTexture");
-    if (frameAt >= 0) glUniform1i(frameAt, 0);
+    if (frameAt >= 0) {
+        glUniform1i(frameAt, 0);
+        units_ |= 1u;
+    }
 }
 
 Program::~Program() {
@@ -159,7 +172,7 @@ int Program::send(const float* const stages[3]) {
         const float* values = stages[u.stage];
         if (values) {
             values += u.offset;
-            if (std::memcmp(last, values, u.floats * sizeof(float)) != 0) {
+            if (!same(last, values, u.floats)) {
                 // Matrices too, as four rows: vitaGL copies them as they are.
                 glUniform4fv(u.at, u.floats / 4, values);
                 std::memcpy(last, values, u.floats * sizeof(float));
