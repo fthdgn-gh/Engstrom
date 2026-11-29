@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <chrono>
 #include <exception>
+#include <new>
 #include <random>
 
 namespace play {
@@ -104,7 +105,14 @@ bool MusicPlayer::update() {
         }
     }
     if (loading_.valid() && loading_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        video::Audio a = loading_.get();
+        // A track too big for the memory left (a console in a race) is
+        // skipped like one that cannot be decoded.
+        video::Audio a;
+        try {
+            a = loading_.get();
+        } catch (const std::bad_alloc&) {
+            if (current_ >= 0) core::logWarning("music: no memory for " + tracks_[size_t(current_)].name);
+        }
         if (current_ >= 0 && !a.empty()) {
             sound_ = mixer_.createSound(std::move(a.samples), a.rate, a.channels);
             audio::VoiceParams p;

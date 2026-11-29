@@ -23,7 +23,13 @@ if(_ffmpeg_found)
     foreach(lib ${_ffmpeg_libs})
         target_link_libraries(engstrom_video PRIVATE "${ENGSTROM_FFMPEG_DIR}/lib/lib${lib}.a")
     endforeach()
-    if(WIN32)
+    if(VITA)
+        # FFmpeg's enums are ints there too (tools/vita/build_ffmpeg.sh);
+        # the linker's note that sizes differ between objects is expected.
+        target_compile_options(engstrom_video PRIVATE -fno-short-enums)
+        target_link_options(engstrom_video INTERFACE -Wl,--no-enum-size-warning)
+        target_link_libraries(engstrom_video PRIVATE m)
+    elseif(WIN32)
         target_link_libraries(engstrom_video PRIVATE bcrypt)  # libavutil's random seed
     else()
         target_link_libraries(engstrom_video PRIVATE m)

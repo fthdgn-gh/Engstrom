@@ -17,6 +17,7 @@
 #   tools/build_ffmpeg.sh [install-dir]   default: build/deps/ffmpeg-<target>
 # Toolchain: CC, AR, NM, RANLIB from the environment; FFMPEG_CONFIGURE_EXTRA
 # for cross builds (e.g. --target-os=mingw32 --arch=x86_64 --enable-cross-compile;
+# the PS Vita's: tools/vita/build_ffmpeg.sh;
 # an Intel Mac build on Apple silicon: CC="cc -arch x86_64" with
 # --arch=x86_64 --enable-cross-compile).
 # CMake finds the default install dir by itself (the target's, as above);
@@ -41,6 +42,7 @@ case "$machine" in
 esac
 case "$machine" in
     *ps5* | *prospero*) platform=ps5 ;;
+    *vita*) platform=vita ;;
     *mingw* | *windows*) platform=windows ;;
     *apple* | *darwin*) platform=macos ;;
     *linux*) platform=linux ;;
@@ -48,6 +50,7 @@ case "$machine" in
 esac
 TARGET=$platform-$arch
 [ "$platform" = ps5 ] && TARGET=ps5 # one CPU: the target is the console
+[ "$platform" = vita ] && TARGET=vita
 
 PREFIX=${1:-$ROOT/build/deps/ffmpeg-$TARGET}
 WORK=$ROOT/build/deps/ffmpeg-src

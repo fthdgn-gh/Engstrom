@@ -34,6 +34,12 @@ bool failed(const char* step, const std::string& path, int code = 0) {
     return false;
 }
 
+// A file's path as FFmpeg is to open it: through its file protocol by name,
+// or a console's device prefix (the Vita's "ux0:") is taken for a protocol.
+std::string fileUrl(const std::string& path) {
+    return "file:" + path;
+}
+
 // One decoded block of sound, appended to `out` as 16-bit samples of
 // `channels` (the first two of the block's).
 void appendSamples(const AVFrame& frame, int channels, std::vector<int16_t>& out) {
@@ -77,7 +83,7 @@ public:
 
     bool open(const std::string& path) {
         path_ = path;
-        if (const int e = avformat_open_input(&format_, path.c_str(), nullptr, nullptr); e < 0) {
+        if (const int e = avformat_open_input(&format_, fileUrl(path).c_str(), nullptr, nullptr); e < 0) {
             return failed("opening", path, e);
         }
         if (const int e = avformat_find_stream_info(format_, nullptr); e < 0) return failed("reading streams", path, e);
@@ -187,7 +193,7 @@ Audio decodeAudio(const std::string& path, double start, double seconds, int tra
     av_log_set_level(AV_LOG_ERROR);  // not ASF's notes on its timestamps
     Audio out;
     AVFormatContext* format = nullptr;
-    if (const int e = avformat_open_input(&format, path.c_str(), nullptr, nullptr); e < 0) {
+    if (const int e = avformat_open_input(&format, fileUrl(path).c_str(), nullptr, nullptr); e < 0) {
         failed("opening", path, e);
         return out;
     }

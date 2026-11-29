@@ -38,6 +38,11 @@ endif()
 # (__gthread_active_p): pthread whole, or std::thread throws "Enable
 # multithreading" (tools/vita/probe found it).
 add_link_options(-Wl,--whole-archive -lpthread -Wl,--no-whole-archive)
+# Room after the code for what vita-elf-create appends to it (module info,
+# imports: ~4.5 KiB): VitaSDK's linker script starts the data at the next
+# 64 KiB after the code, so without headroom whether it fits depends on
+# where the code happens to end ("segment 1 overlaps"). Address space only.
+add_link_options(-Wl,--defsym=__sce_headroom=0x8000)
 
 # A VPK of `target`: LiveArea title ID `title` (four letters, five digits),
 # name `name`, with the extended memory budget (ATTRIBUTE2=12: ~356 MiB of
