@@ -46,7 +46,8 @@ public:
 private:
     std::string line(int n) const;
     void refresh(play::FrontEndWindow& w);
-    bool canBet(int slot);
+    // `afford`: also its middle offer under the money (the BET label's test).
+    bool canBet(int slot, bool afford = true);
     void showButtons(play::FrontEndWindow& w, bool on);
     const game::career::CarRecord& carOf(const game::career::Meeting::GridEntry& g) const;
 

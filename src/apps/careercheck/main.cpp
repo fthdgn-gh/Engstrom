@@ -216,6 +216,8 @@ int checkCars(const CareerState& s, const CareerData& d) {
         problems += ok ? 0 : 1;
     }
     std::printf("  references: collection %d, best car %d\n", s.player.collectionCheck, s.player.bestCarCheck);
+    std::printf("  crew references: Public Chaos collection %.1f, Omega Tau best car %.1f\n",
+                s.crews[6].collectionReference, s.crews[5].bestCarReference);
     for (const StockCar& st : s.dealer.stock) {
         const CareerCar& info = d.cars[size_t(st.car)];
         bool found = false;

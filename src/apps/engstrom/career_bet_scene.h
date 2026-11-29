@@ -36,6 +36,9 @@ public:
     void answer(play::FrontEndWindow& w, bool yes);
     // Choice::Popup / Contact: the box's text.
     const std::string& note() const { return note_; }
+    // Choice::Popup: the respect change (CMSRespectMsg's).
+    int popupCrew() const { return popupCrew_; }
+    int popupAmount() const { return popupAmount_; }
     // Choice::Save: the career is saved, then saved().
     void saved() { talk_->saved(); }
     game::career::BetTalk::End end() const { return talk_ ? talk_->end() : game::career::BetTalk::End::None; }
@@ -59,6 +62,7 @@ private:
     bool menuOnScreen_ = false, carsOnScreen_ = false;
     game::career::BetTalk::Ask ask_ = game::career::BetTalk::Ask::None;
     std::string note_;
+    int popupCrew_ = 0, popupAmount_ = 0;
     float fade_ = 1.0f;  // SKIPFADE
 
 public:

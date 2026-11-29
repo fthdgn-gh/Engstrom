@@ -144,19 +144,19 @@ void RaceResult::judge() {
                 bestValue = cappedCarValue(car, d);
             }
         }
-        float v = (best - float(omega.bestCarReference)) * factor(5, Cat::BestCar);
+        float v = (best - omega.bestCarReference) * factor(5, Cat::BestCar);
         v *= v > 0 ? 0.002222f : 0.000444f;
         omega.pending[cat(Cat::BestCar)] += v;
         p.bestCarCheck = bestValue;
-        omega.bestCarReference = int(best);
+        omega.bestCarReference = best;
 
         CrewState& chaos = s.crews[6];
         int total = 0;
         for (const CarRecord& car : s.garage) total += cappedCarValue(car, d);
         chaos.pending[cat(Cat::CarCollection)] +=
-            float(total - chaos.collectionReference) * factor(6, Cat::CarCollection) * 0.001f;
+            (float(total) - chaos.collectionReference) * factor(6, Cat::CarCollection) * 0.001f;
         p.collectionCheck = total;
-        chaos.collectionReference = total;
+        chaos.collectionReference = float(total);
     }
 
     // The places.
@@ -231,7 +231,7 @@ void RaceResult::judge() {
             CarRecord& car = s.garage[size_t(g.car)];
             car.parts[size_t(e.prizeCategory)] = int8_t(e.prizePart);
             computePower(car, d);
-            career_.awards().push_back({Award::Kind::PrototypePart, e.prizePart, e.prizeCategory});
+            career_.awards().push_back({Award::Kind::PrototypePart, e.prizePart, e.prizeCategory, g.carTable});
             p.partUnlocks[size_t(g.carTable)][size_t(e.prizeCategory)] = 3;
         }
         career_.garageChanged();

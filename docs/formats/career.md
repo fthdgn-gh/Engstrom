@@ -439,9 +439,10 @@ Six slots, one per grid entry (empty slots hidden), as a two-column grid
 name - car name", the car's power ("152bhp", no space), and the car on its
 own small turntable: still standing at yaw 2.356 rad, turning 0.5 rad/s,
 seen from (0, 110, −560) cm at zoom 0.9, with no mirror, disc or neon. A
-rival crew's cars wear that crew's look. Every slot but the player's own
-shows the driver's SKILL and COMPOSURE meters (skill and aggression / 100:
-the crew mate's, or the rival member's) and is a button. Under the slots:
+rival crew's cars wear that crew's look. Each slot is a button on a dark
+box; every slot but the player's own shows the driver's SKILL and
+COMPOSURE meters (skill and aggression / 100: the crew mate's, or the
+rival member's). Under the slots:
 the odds and stake (watching) or the agreed side bet's stake (on the rival
 leader's slot), "BET" blinking (0.75 s on, 0.25 s off) on each slot that
 can take a bet now, START RACE and BET WITH DRIVER (driving) / BET ON CAR
@@ -453,7 +454,10 @@ slot's frame pulses (alpha 1 → 0 → 1 every 0.5 s).
 - **BET …**: hides START RACE and the bet button, BACK becomes "BACK"
   (1953), the focus goes to slot 1; SELECT on a slot that can take a bet:
   watching, the betting slip (`CMSBet`); driving, the side bet with that
-  crew's leader ("Side bets").
+  crew's leader ("Side bets"). No respect or right is needed for a bet the
+  player proposes. The slot's test leaves out the money (the BET label's
+  has it): a crew whose middle offer is not under the money counts as
+  asked for this event and nothing opens.
 - **START RACE**: a pink slip goes to the leader's scene first; else, while
   driving with no side bet yet and none offered at this event, a draw
   (`unit() < 0.333`, not for a host challenge) lets a rival leader challenge
@@ -654,8 +658,7 @@ it away and the respect falls to 950 at once. The new respect is kept when
 the respect screen (`CMSRespectChanges`) closes.
 
 Respect also changes at once: leaving an event −35 (a host challenge:
-down to 980); in the bet dialogue (+20 a high bet, −25 a low one, −30 for
-waiting too long, …; **Open:** the dialogue's other choices).
+down to 980); in the leader's scene ("Side bets": its table of changes).
 
 ## The phone
 
@@ -900,6 +903,49 @@ aside: 297 + category) and its respect on a meter full at 1500.
 car's damaged cells, of their damage × 0.05, at most 1; a saved cell keeps
 its damage × 12.75 as a byte. **Open:** which cells count once a car is
 read from a save (the port counts the non-zero ones).
+
+### After the results
+
+CONTINUE on the results closes the event; with a side bet or pink slip the
+leader's scene after the race comes first. Then, in turn:
+
+1. **The race summary** (`CMSMeetingSummary`, "RACE SUMMARY"), when there
+   are awards: one at a time, NEXT for the next (no BACK). A prototype
+   part: "WON PROTOTYPE PART" (537), the maker's logo (`UI_<maker>_ON`) and
+   the part's kind (`ui_backbox_on`, `ui_nitro_on`, `ui_turbo_on`,
+   `ui_wheel_on`, `ui_brake_on`, `ui_tyre_on`, `ui_ice_on`,
+   `ui_airfilter_on`, `ui_gears_on`, else `ui_suspension_on`), the make and
+   car; mods unlocked: "UNLOCKED NEW MODS" (1788), the make's logo,
+   "Unlocked mods for <make> <car>" (1789); a crew challenge won (538, 539,
+   the crew's logo and leader); a crew mate's skill up or down (540 / 541,
+   the mate's portrait, its name + 307 / 310).
+2. **The respect update** (`CMSRespectChanges`, "RESPECT UPDATE"), when
+   there are respect notes: every crew's meter (respect / 1500) and value;
+   the RESPECT icon blinks for 2 s (SELECT skips it), then each crew's
+   changes leave the icon as two chips (its damage decrease, and the rest),
+   0.2 s apart by crew and 0.1 s by chip, flying 1 s to the crew, the
+   counter running down the total as each leaves. Then each note in turn:
+   the other crews dimmed, its kind blinking for 0.75 s ("RESPECT
+   INCREASE" green, "RESPECT DECREASE" red, "GAINED PRIVILEGE", "LOST
+   PRIVILEGE" with the right's title and threshold blinking), the crew's
+   name + the reason (277 + category up, 287 + category down, 269 + right
+   gained, 273 + right lost); after 0.5 s (1.5 s for a right) the change
+   counts into the crew's value 6 % of the rest a frame. NEXT goes to the
+   next note (the crew snaps to its new value), SKIP ALL applies them all.
+   The leader speaks a line per note (**not ported yet**). The music plays
+   at a quarter of its volume on both screens.
+3. Then the career is saved (the game's autosave) and the next screen:
+   the hub while a flag of the career is clear (it is then set; a lost
+   pink slip clears it; **Open:** its other writers), or when the player
+   neither drove nor entered; otherwise the garage on the car raced (**the
+   port: the hub**, until the garage is built).
+
+A respect change outside a race (a bet, leaving an event) shows its popup
+(`CMSRespectMsg`): "RESPECT INCREASE" / "RESPECT DECREASE" (533 / 534),
+the crew's logo and leader, the comment, the meter and value; after 1.5 s
+the change counts in, 10 a frame while more than 50 is left, else 0.5,
+the change shown running down to 0; 2.5 s later it closes itself (its out
+transitions 0.75 s before). SELECT or BACK close it once counted.
 
 ## The end of the career
 

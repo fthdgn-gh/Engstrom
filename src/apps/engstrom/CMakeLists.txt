@@ -4,6 +4,7 @@ add_executable(engstrom
     front_end.cpp
     menu_stats.cpp
     arcade_screens.cpp
+    career_after_race.cpp
     career_bet_scene.cpp
     career_calendar.cpp
     career_event_screens.cpp

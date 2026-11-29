@@ -46,6 +46,7 @@ struct Award {
     Kind kind = Kind::Unlocked;
     int value = 0;   // the part, the car, the mate
     int detail = 0;  // the part's category, the car
+    int car = 0;     // a prototype part: the car (its car table index) it went on
 };
 struct RespectNote {
     enum class Kind { Up, Down, Granted, Revoked };

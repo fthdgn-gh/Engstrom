@@ -186,6 +186,8 @@ CareerBetScene::Choice CareerBetScene::step(play::FrontEndWindow& w, play::Movie
     if (!popups.empty()) {
         const Talk::Popup p = popups.front();
         popups.erase(popups.begin());
+        popupCrew_ = p.crew;
+        popupAmount_ = p.amount;
         const auto& members = career_->data().crews[size_t(p.crew)].file.members;
         note_ = (members.empty() ? std::string() : members[0].name) + line(p.line) + " " + line(172) + " " +
                 (p.amount > 0 ? "+" : "") + std::to_string(p.amount);

@@ -305,6 +305,7 @@ on.yes      = "goto cmscalendar"
 # The leader's scene ("Side bets").
 [window.character]
 kind      = "CareerBet"
+on.popup  = "open cmsrespectmsg"
 on.go     = "goto career_loader"
 on.grid   = "goto cmsgridwalk"
 on.closed = "goto cmscalendar"
@@ -344,12 +345,31 @@ on.left = "goto cmscalendar"
 [window.cmsraceresults]
 kind        = "CareerResults"
 on.continue = "goto cmsmainmenu"
+on.summary  = "goto cmsmeetingsummary"
+on.respect  = "goto cmsrespectchanges"
 on.bet      = "goto characterpostrace"
+
+# After the results: the race summary (awards), the respect update, the
+# respect popup of a change made at once (docs/formats/career.md, "After the
+# results").
+[window.cmsmeetingsummary]
+kind        = "CareerSummary"
+on.continue = "goto cmsmainmenu"
+on.respect  = "goto cmsrespectchanges"
+
+[window.cmsrespectchanges]
+kind        = "CareerRespect"
+on.continue = "goto cmsmainmenu"
+
+[window.cmsrespectmsg]
+kind = "CareerRespectMsg"
 
 # The leader after a side bet or pink slip race ("Side bets").
 [window.characterpostrace]
 kind        = "CareerBetAfter"
 on.continue = "goto cmsmainmenu"
+on.summary  = "goto cmsmeetingsummary"
+on.respect  = "goto cmsrespectchanges"
 
 # "Congratulations! Career 100% complete. ..." (1939)
 [message.career_complete]

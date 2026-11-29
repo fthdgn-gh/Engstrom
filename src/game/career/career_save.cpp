@@ -354,8 +354,8 @@ CareerState readCareerSave(const std::vector<uint8_t>& section) {
         for (float& v : c.pending) v = r.f32();
         c.respect = r.i32();
         for (int32_t& v : c.rights) v = r.i32();
-        c.collectionReference = r.i32();
-        c.bestCarReference = r.i32();
+        c.collectionReference = r.f32();
+        c.bestCarReference = r.f32();
         c.showOffTarget = r.f32();
         if (i == 0) {
             for (auto& n : c.names) readInto(r, n);
@@ -473,8 +473,8 @@ std::vector<uint8_t> writeCareerSave(const CareerState& s) {
         for (float v : c.pending) w.f32(v);
         w.i32(c.respect);
         for (int32_t v : c.rights) w.i32(v);
-        w.i32(c.collectionReference);
-        w.i32(c.bestCarReference);
+        w.f32(c.collectionReference);
+        w.f32(c.bestCarReference);
         w.f32(c.showOffTarget);
         if (i == 0) {
             for (const auto& n : c.names) w.bytes(n.data(), n.size());

@@ -95,13 +95,14 @@ void CareerGridWalk::open(play::FrontEndWindow& w, game::career::Career& career,
         view->restart();
         view->show(info.id, game::career::recordLook(car, d));
         s.setView("CAR3D" + n, [view](gfx::Device& dev, const scene::UiScreen::ViewRect& r) { view->draw(dev, r); });
-        // The meters: every slot but the player's own.
+        // The meters: every slot but the player's own (its box and button
+        // stay).
         const bool player = g.crew == 0 && g.member == 0;
-        for (const std::string& id :
-             {"RECOVERY" + n, "ABILITY" + n + "T", "RECOVER" + n, "ABILITY" + n, std::string("BOX0") + n, n}) {
+        for (const std::string& id : {"RECOVERY" + n, "ABILITY" + n + "T", "RECOVER" + n, "ABILITY" + n})
             s.setVisible(id, !player);
-        }
-        focus_->setHidden(n, player);
+        s.setVisible(std::string("BOX0") + n, true);
+        s.setVisible(n, true);
+        focus_->setHidden(n, false);
         float skill = 0, aggression = 0;
         if (g.crew == 0) {
             const int mate = st.player.mates[size_t(std::clamp(g.member, 0, 3))];
@@ -129,7 +130,7 @@ void CareerGridWalk::close() {
     focus_.reset();
 }
 
-bool CareerGridWalk::canBet(int slot) {
+bool CareerGridWalk::canBet(int slot, bool afford) {
     // docs/formats/career.md, "The grid walk": a slot that can take a bet now.
     const auto& grid = meeting_->grid();
     if (slot >= int(grid.size())) return false;
@@ -140,6 +141,7 @@ bool CareerGridWalk::canBet(int slot) {
     if (meeting_->watching()) return meeting_->stakes()[size_t(g.crew)] == 0;
     if (e.hostChallenge || e.pinkSlip || bet.rivalChallenged || g.crew == 0 || bet.asked[size_t(g.crew)] || bet.agreed)
         return false;
+    if (!afford) return true;
     // The crew's offers as they stand: its middle one under the money.
     game::career::SideBet offers;
     offers.buildOffers(*career_, g.crew);
@@ -255,7 +257,9 @@ CareerGridWalk::Choice CareerGridWalk::step(play::FrontEndWindow& w, frontend::U
     // A slot.
     const int slot = std::atoi(f.c_str()) - 1;
     if (slot < 0 || slot >= int(meeting_->grid().size())) return Choice::None;
-    if (!canBet(slot)) {
+    // (The slot takes the bet whatever the money: a crew the player cannot
+    // afford counts as asked and nothing opens.)
+    if (!canBet(slot, false)) {
         sounds.play("NO");
         return Choice::None;
     }

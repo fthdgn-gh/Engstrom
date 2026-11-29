@@ -151,8 +151,8 @@ struct Phone {
 struct CrewState {
     std::array<float, assets::kRespectCategories> pending{};  // respect still to apply
     int32_t respect = 0;
-    std::array<int32_t, 4> rights{};  // ATTEND, RACE, PINK SLIP, HOST
-    int32_t collectionReference = 0, bestCarReference = 0;
+    std::array<int32_t, 4> rights{};                      // ATTEND, RACE, PINK SLIP, HOST
+    float collectionReference = 0, bestCarReference = 0;  // floats in the save
     float showOffTarget = 1000.0f;
     // The player's crew only: its drivers' names and short names.
     std::array<std::array<char, 25>, 4> names{}, shortNames{};

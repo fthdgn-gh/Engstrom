@@ -7,6 +7,7 @@
 
 #include "arcade_screens.h"
 #include "assets/frontend/languages.h"
+#include "career_after_race.h"
 #include "career_bet_scene.h"
 #include "career_event_screens.h"
 #include "career_gridwalk.h"
@@ -198,6 +199,10 @@ private:
     CareerEventScreens events_;
     CareerGridWalk gridWalk_;
     CareerBetScene betScene_;
+    CareerAfterRace careerAfter_;
+    // After the results (and the leader's scene): the summary, the respect
+    // update, else the career saved and the hub.
+    void careerNext(const std::string& from);
     void startCareerRace(const std::string& from);
     bool careerRace_ = false;         // the race wanted (or run) is a career event's
     bool careerSavePending_ = false;  // the SAVING... window writes the career too

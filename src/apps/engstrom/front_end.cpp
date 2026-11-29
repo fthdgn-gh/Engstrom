@@ -53,6 +53,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       events_(device, settings.gameDir, strings_, settings.widescreen),
       gridWalk_(device, settings.gameDir, strings_, settings.widescreen),
       betScene_(device, settings.gameDir, strings_, settings.widescreen),
+      careerAfter_(strings_),
       profileScreens_(strings_, settings.gameDir),
       optionsScreens_(options, strings_, [this] { optionsChanged(); }),
       saveOptions_(std::move(saveOptions)),
@@ -143,6 +144,12 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "careerresults") events_.openResults(w);
         if (kind == "careergridwalk" && career_.career() && events_.meeting())
             gridWalk_.open(w, *career_.career(), *events_.meeting());
+        if (kind == "careersummary" && career_.career()) careerAfter_.openSummary(w, *career_.career());
+        if (kind == "careerrespect" && career_.career()) {
+            careerAfter_.openRespect(w, *career_.career());
+            audio_.setMusicShare(0.25f);
+        }
+        if (kind == "careerrespectmsg" && career_.career()) careerAfter_.openPopup(w, *career_.career());
         if (kind == "careerbetafter" && career_.career() && events_.meeting()) {
             betScene_.openAftermath(w, *career_.career(), *events_.meeting());
             audio_.setMusicShare(0.0f);
@@ -1025,7 +1032,14 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             case C::Ask:
                 showMessage("career_bet_ask");
                 break;
-            case C::Popup:
+            case C::Popup: {
+                // The respect popup over the scene (the change is made).
+                const int crew = betScene_.popupCrew(), amount = betScene_.popupAmount();
+                const int now = career_.career() ? career_.career()->state().crews[size_t(crew)].respect : 0;
+                careerAfter_.setPopup(crew, std::max(0, now - amount), amount, betScene_.note());
+                if (auto route = flow_.route(name, "popup")) follow(*route);
+                break;
+            }
             case C::Contact:
                 showMessage("career_bet_note");
                 break;
@@ -1077,21 +1091,27 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         // CONTINUE: the event closed, the respect applied; the career saved
         // (the game's autosave), then the hub.
         events_.closeResults();
-        if (career_.career()) career_.career()->commitRespect();
         // A side bet or pink slip: the leader after the race first.
         if (events_.meeting() && events_.meeting()->sideBet().agreed) {
             if (auto route = flow_.route(name, "bet")) follow(*route);
             return;
         }
-        if (auto route = flow_.route(name, "continue")) follow(*route);
-        // Open: the game's SAVING... window here; the port saves at once.
-        if (!career_.save()) showMessage("save_failed");
+        careerNext(name);
     } else if (kind == "careerbetafter") {
         if (!betScene_.stepAftermath(window(name), movies_, code, sounds_)) return;
         audio_.setMusicShare(1.0f);
         audio_.setMovieVolume(options_.sfx);
-        if (auto route = flow_.route(name, "continue")) follow(*route);
-        if (!career_.save()) showMessage("save_failed");
+        careerNext(name);
+    } else if (kind == "careersummary") {
+        if (careerAfter_.stepSummary(window(name), code, sounds_)) careerNext(name);
+    } else if (kind == "careerrespect") {
+        if (!careerAfter_.stepRespect(window(name), code, sounds_)) return;
+        if (career_.career()) career_.career()->respectNotes().clear();
+        audio_.setMusicShare(1.0f);
+        careerNext(name);
+    } else if (kind == "careerrespectmsg") {
+        if (careerAfter_.stepPopup(window(name), code, sounds_))
+            navigator_.request(frontend::Navigator::Move::Close, "");
     } else if (kind == "careerkey") {
         // The calendar key closes on SELECT only.
         if (code != frontend::UiCode::Select) return;
@@ -1137,6 +1157,25 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             follow(*route);
         }
     }
+}
+
+void FrontEnd::careerNext(const std::string& from) {
+    // docs/formats/career.md, "After the results".
+    game::career::Career* c = career_.career();
+    if (c && !c->awards().empty()) {
+        if (auto route = flow_.route(from, "summary")) follow(*route);
+        return;
+    }
+    if (c && !c->respectNotes().empty()) {
+        if (auto route = flow_.route(from, "respect")) follow(*route);
+        return;
+    }
+    // The new respect kept; then, Open: the game's SAVING... window here (the
+    // port saves at once). The garage on the car raced comes later (the
+    // port: the hub).
+    if (c) c->commitRespect();
+    if (auto route = flow_.route(from, "continue")) follow(*route);
+    if (!career_.save()) showMessage("save_failed");
 }
 
 void FrontEnd::startCareerRace(const std::string& from) {

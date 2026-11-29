@@ -145,7 +145,7 @@ mileage, power, price, two 0 values, the damage pattern of a Poor car
 
 **A crew** (128 bytes; the player's crew 200 more): 10 pending respect
 changes (floats); the respect; the four rights; the car collection and best
-car references; the Show Off target (float); for the player's crew the 4
+car references (floats); the Show Off target (float); for the player's crew the 4
 drivers' names and the 4 short names (25 bytes each); then host challenge
 offered, won and lost; the pink slip offer counter; the three challenges
 won; contact damage; wins at this host; two values; the side-bet stake
