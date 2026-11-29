@@ -7,6 +7,9 @@
 #
 # --profile: the vitaGL backend measures its draws (src/gfx/vitagl/draw_profile.h),
 # in build/vita-profile.
+#
+# ENGSTROM_DEV_TOOLS=OFF: without the developer tools and testing options, as
+# the desktops' release builds (CI's Vita build); on by default.
 set -euo pipefail
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 export VITASDK=${VITASDK:-$HOME/vitasdk}
@@ -33,7 +36,7 @@ if [[ $gfx == sdl_gpu ]]; then
     extra=(-DENGSTROM_VITA_DEPS="$deps")
 fi
 cmake -S "$here" -B "$build" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$VITASDK/share/vita.toolchain.cmake" \
-    -DCMAKE_BUILD_TYPE=Release -DENGSTROM_DEV_TOOLS=ON -DENGSTROM_GFX="$gfx" -DENGSTROM_VITAGL_PROFILE=$profile "${extra[@]}" > "$build.configure.log" 2>&1 ||
+    -DCMAKE_BUILD_TYPE=Release -DENGSTROM_DEV_TOOLS="${ENGSTROM_DEV_TOOLS:-ON}" -DENGSTROM_GFX="$gfx" -DENGSTROM_VITAGL_PROFILE=$profile "${extra[@]}" > "$build.configure.log" 2>&1 ||
     { tail -30 "$build.configure.log"; exit 1; }
 ninja -C "$build" "${targets[@]}"
 find "$build" -name '*.vpk' -newer "$build.configure.log" -print

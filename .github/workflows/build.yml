@@ -5,6 +5,8 @@
 # the compiled objects (ccache) per target, llvm-mingw by version, MSYS2's
 # packages. The PS5 (homebrew) has a job of its own: tools/ps5/build.sh in an
 # Ubuntu 26.04 container, its dependencies kept until their pins change.
+# The PS Vita (homebrew) too: tools/vita/build.sh in VitaSDK's image,
+# FFmpeg kept until its scripts change.
 
 name: Build
 
@@ -225,3 +227,55 @@ jobs:
           path: |
             build/ps5-release/dist/
             !build/ps5-release/dist/*.zip
+
+  vita:
+    name: vita
+    runs-on: ubuntu-24.04
+    # VitaSDK's own image (github.com/vitasdk/docker), its full variant: the
+    # SDK's 2026.08 release with every vdpm package, vitaGL and SDL3 among
+    # them (docs/port/vita.md, "How it is built"). Dated tag: a newer
+    # snapshot is taken by changing it here.
+    container: vitasdk/vitasdk:2026.08-20261124
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Packages
+        run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xz-utils patch
+
+      - name: Git in the container
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: FFmpeg cache
+        id: ffmpeg
+        uses: actions/cache@v4
+        with:
+          path: build/deps/ffmpeg-vita
+          key: ffmpeg-vita-${{ hashFiles('tools/build_ffmpeg.sh', 'tools/vita/build_ffmpeg.sh', 'tools/vita/patches/ffmpeg-*.patch') }}
+
+      - name: FFmpeg
+        if: steps.ffmpeg.outputs.cache-hit != 'true'
+        run: bash tools/vita/build_ffmpeg.sh
+
+      # The game's VPK, as the desktops' release builds: no developer tools.
+      - name: Build
+        run: ENGSTROM_DEV_TOOLS=OFF ENGSTROM_VITA_BUILD="$GITHUB_WORKSPACE/build/vita-release" bash tools/vita/build.sh engstrom.vpk-vpk
+
+      - name: Package
+        run: |
+          mkdir -p dist/engstrom
+          cp build/vita-release/src/apps/engstrom/engstrom.vpk dist/engstrom/engstrom-vita.vpk
+          cp LICENSE README.md dist/engstrom/
+
+      - name: Upload
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: engstrom-vita
+          path: dist/engstrom
+
+      - name: Attest
+        if: github.event_name != 'pull_request' && !github.event.repository.private
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: engstrom-vita.zip
+          subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
