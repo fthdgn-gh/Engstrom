@@ -24,6 +24,8 @@ struct CrewCar {
     int car = 0;  // car table index
     int carClass = 7;
     int prototypeParts = 0;
+    float bhp = 0;
+    int value = 0;  // carValue
 };
 
 // What the career tells the phone (docs/formats/career.md: the dealer's new
@@ -58,6 +60,8 @@ public:
     // --- Time ("Time")
     // One day passes.
     void advanceDay();
+    // Going to event `slot`: the days pass up to its date.
+    void travelTo(int slot);
     // When the calendar opens: its own events ("The calendar's own events"),
     // then the end-of-career check. True when the career was just completed.
     bool openCalendar();
@@ -93,6 +97,11 @@ public:
     // Tries to make an event on `date` ("Making an event"); true when added.
     bool tryAddEvent(Date date, bool fromCalendar);
 
+    // A history sample (the graphs) of the money and the rivals' respect.
+    void sampleHistory();
+    // The career's rand().
+    core::CrtRandom& random() { return random_; }
+
 private:
     void resetCrews();
     void resetPlayer();
@@ -104,7 +113,6 @@ private:
     void setUpIntro();
     void topUp();
     void dailyMateCheck();
-    void sampleHistory();
     void applyRights(int crew);
 
     int pickClass(int crew);

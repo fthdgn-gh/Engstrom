@@ -75,7 +75,7 @@ void Career::buildPool() {
                 randomiseRecord(r, *data_, pass == 4, pass == 4 ? -1 : pass - 1, random_);
             }
             computePower(r, *data_);
-            pool_.push_back({car, data_->classOf(r.bhp), prototypeParts(r.parts, *data_)});
+            pool_.push_back({car, data_->classOf(r.bhp), prototypeParts(r.parts, *data_), r.bhp, carValue(r, *data_)});
         }
     }
 }
@@ -103,7 +103,8 @@ void Career::fillStartingGarage() {
 void Career::garageChanged() {
     garageCars_.clear();
     for (const CarRecord& r : state_.garage)
-        garageCars_.push_back({recordCar(r, *data_), data_->classOf(r.bhp), prototypeParts(r.parts, *data_)});
+        garageCars_.push_back(
+            {recordCar(r, *data_), data_->classOf(r.bhp), prototypeParts(r.parts, *data_), r.bhp, carValue(r, *data_)});
 }
 
 void Career::resetCrews() {
@@ -271,6 +272,12 @@ void Career::advanceDay() {
     if (clock.today.month != month) restock();
     dailyMateCheck();
     topUp();
+}
+
+void Career::travelTo(int slot) {
+    // "Time": the clock walks day by day to the event's date.
+    const Date date = state_.events[size_t(slot)].date;
+    for (int guard = 0; state_.clock.today.before(date) && guard < 10000; ++guard) advanceDay();
 }
 
 void Career::dailyMateCheck() {

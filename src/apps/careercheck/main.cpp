@@ -17,6 +17,7 @@
 #include "core/game_files.h"
 #include "game/career/career.h"
 #include "game/career/career_cars.h"
+#include "game/career/career_meeting.h"
 #include "game/career/career_save.h"
 
 #include <cmath>
@@ -242,6 +243,68 @@ void buyBest(Career& career) {
     career.garageChanged();
 }
 
+// Going to events: the first the player can enter (entered, the cars
+// chosen, the grid built) and the first they can only watch (the grid and
+// the odds). Prints them; returns the problems found.
+int meetings(Career& career) {
+    int problems = 0;
+    CareerState& s = career.state();
+    bool entered = false, watched = false;
+    for (int slot = 0; slot < kEvents && !(entered && watched); ++slot) {
+        if (!s.events[size_t(slot)].open()) continue;
+        Meeting m(career, slot);
+        const bool enter = !entered && m.canEnter();
+        const bool watch = !watched && !enter && m.canWatch();
+        if (!enter && !watch) continue;
+        const Event& e = m.event();
+        std::printf("meeting at slot %d: %s, host %d, class %d, %d x %d, %zu cars may race\n", slot, typeName(e.type),
+                    e.host, e.carClass, e.race.crewCount, e.race.driversPerCrew, m.eligibleCars().size());
+        if (enter) {
+            entered = true;
+            if (m.enter()) {
+                std::vector<int> drivers;
+                for (int k = 0; k < m.driversPerCrew(); ++k) drivers.push_back(k);
+                m.setDrivers(drivers);
+            }
+            std::vector<int> cars(m.eligibleCars().begin(), m.eligibleCars().begin() + m.driversPerCrew());
+            if (!m.chooseCars(cars)) {
+                std::printf("  the cars were refused\n");
+                ++problems;
+            }
+        } else {
+            watched = true;
+            m.watch();
+        }
+        m.buildGrid();
+        int fromPlayer = 0;
+        for (size_t i = 0; i < m.grid().size(); ++i) {
+            const Meeting::GridEntry& g = m.grid()[i];
+            fromPlayer += g.crew == 0 ? 1 : 0;
+            const auto& odds = m.odds()[size_t(g.crew)];
+            std::printf("  %zu: crew %d member %d (%s) in %s, %.0f bhp, class %d%s", i, g.crew, g.member,
+                        g.name.c_str(), career.data().cars[size_t(g.carTable)].id.c_str(),
+                        double(career.crewCars(g.crew)[size_t(g.car)].bhp),
+                        career.crewCars(g.crew)[size_t(g.car)].carClass, g.crew == 0 ? "  (player)" : "");
+            if (m.watching() && g.member == 0) std::printf("  odds %d:%d", odds.num, odds.den);
+            std::printf("\n");
+            if (e.carClass != 8 && career.crewCars(g.crew)[size_t(g.car)].carClass != e.carClass && g.crew != 0 &&
+                !s.player.introPending)
+                std::printf("    (a rival car not of the event's class)\n");
+        }
+        if (m.grid().size() != size_t(std::min(e.race.crewCount * e.race.driversPerCrew, 6))) {
+            std::printf("  the grid has %zu places\n", m.grid().size());
+            ++problems;
+        }
+        if (enter && fromPlayer != m.driversPerCrew()) {
+            std::printf("  the player's crew has %d places\n", fromPlayer);
+            ++problems;
+        }
+        const Meeting::RaceSettings r = m.startRace();
+        std::printf("  race: route %d, %d laps, time %d, weather %d\n", r.routeId, r.laps, r.timeOfDay, r.weather);
+    }
+    return problems;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -251,9 +314,10 @@ int main(int argc, char** argv) {
                      "       careercheck <juiced-folder> --new [seed] [days] [--events]\n");
         return 2;
     }
-    bool events = false, afterIntro = false;
+    bool events = false, afterIntro = false, meet = false;
     for (int i = 3; i < argc; ++i) {
         events |= std::string(argv[i]) == "--events";
+        meet |= std::string(argv[i]) == "--meet";
         afterIntro |= std::string(argv[i]) == "--after-intro";
     }
     try {
@@ -319,6 +383,7 @@ int main(int argc, char** argv) {
             for (const auto& [what, n] : tally) std::printf(" %s %d,", what.c_str(), n);
             std::printf("\n");
             if (events) printEvents(career.state());
+            if (meet) problems += meetings(career);
             // The state survives a save and a read.
             const std::vector<uint8_t> saved = writeCareerSave(career.state());
             const bool same = writeCareerSave(readCareerSave(saved)) == saved && saved.size() == kCareerSaveSize;
