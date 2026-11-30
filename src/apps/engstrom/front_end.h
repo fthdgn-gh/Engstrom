@@ -15,6 +15,7 @@
 #include "career_event_screens.h"
 #include "career_gridwalk.h"
 #include "career_host_screens.h"
+#include "career_info_screens.h"
 #include "career_phone_screens.h"
 #include "career_screens.h"
 #include "custom_screens.h"
@@ -214,9 +215,15 @@ private:
     CareerCarSpec carSpec_;
     CareerHostScreens host_;
     CareerPhoneScreens phone_;
+    CareerInfoScreens info_;
+    // The car a car's menu opens on, and whether it came from the stats'
+    // car collection (its leave goes back there).
+    int carselCar_ = -1;
+    bool carselFromStats_ = false;
     // While the player's phone is open the choose window is its purchase.
     bool careerPhoneOpen() { return phone_.phone() && phone_.phone()->state() == 1; }
     void stepPhone(const std::string& name, const std::string& kind, frontend::UiCode code, float seconds);
+    void stepInfo(const std::string& name, const std::string& kind, frontend::UiCode code, float seconds);
     int repairBill_ = 0;  // the intro's, for its box
     // After the results (and the leader's scene): the summary, the respect
     // update, else the career saved and the hub.

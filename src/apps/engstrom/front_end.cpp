@@ -59,6 +59,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       carSpec_(strings_),
       host_(device, settings.gameDir, strings_, settings.widescreen),
       phone_(strings_),
+      info_(strings_),
       profileScreens_(strings_, settings.gameDir),
       optionsScreens_(options, strings_, [this] { optionsChanged(); }),
       saveOptions_(std::move(saveOptions)),
@@ -156,7 +157,18 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "careerworkshop" && career_.career())
             dealer_.openList(w, *career_.career(), CareerDealer::Mode::Workshop);
         if (kind == "careercarbuy") dealer_.openBuy(w);
-        if (kind == "careercarmenu" && career_.career()) carMenu_.open(w, *career_.career(), dealer_.chosenCar());
+        if (kind == "careercarmenu" && career_.career()) carMenu_.open(w, *career_.career(), carselCar_);
+        // The crew and stats screens.
+        if (kind == "careercrew" || kind == "careerrespectoverview" || kind == "careerrespecthelp" ||
+            kind == "careerstatsmenu" || kind == "careerstats" || kind == "careerstatscars") {
+            info_.use(career_.career());
+            if (kind == "careercrew") info_.openCrew(w);
+            if (kind == "careerrespectoverview") info_.openOverview(w);
+            if (kind == "careerrespecthelp") info_.openHelp(w);
+            if (kind == "careerstatsmenu") info_.openStatsMenu(w);
+            if (kind == "careerstats") info_.openGraph(w);
+            if (kind == "careerstatscars") info_.openCars(w);
+        }
         // CAR SPEC: another car's view brings the logos overlay with it.
         if (kind == "careercarspec" && carSpec_.open(w))
             navigator_.request(frontend::Navigator::Move::Overlay, "car_statslogos");
@@ -901,6 +913,46 @@ void FrontEnd::step(frontend::UiCode code, const frontend::UiKeys& held, bool an
     stepScreen(name, code, anyPressed, anyHeld, seconds);
 }
 
+void FrontEnd::stepInfo(const std::string& name, const std::string& kind, frontend::UiCode code, float seconds) {
+    play::FrontEndWindow& w = window(name);
+    const auto go = [&](const char* action) {
+        if (auto route = flow_.route(name, action)) follow(*route);
+    };
+    if (kind == "careercrew") {
+        if (info_.stepCrew(w, code, sounds_)) go("back");
+    } else if (kind == "careerrespectoverview") {
+        bool help = false;
+        if (info_.stepOverview(w, code, sounds_, seconds, help)) go("back");
+        if (help) go("help");
+    } else if (kind == "careerrespecthelp") {
+        if (code == frontend::UiCode::Back) {
+            sounds_.play("CLICK");
+            go("back");
+        }
+    } else if (kind == "careerstatsmenu") {
+        const int r = info_.stepStatsMenu(w, code, sounds_);
+        if (r == -2) go("back");
+        if (r == 0) go("graph");
+        if (r == 1) go("cars");
+        if (r == 2) go("map");
+    } else if (kind == "careerstats") {
+        if (info_.stepGraph(w, code, sounds_)) go("back");
+    } else {
+        switch (info_.stepCars(w, code, sounds_)) {
+            case CareerInfoScreens::CarsChoice::Back:
+                go("back");
+                break;
+            case CareerInfoScreens::CarsChoice::ModCar:
+                carselCar_ = info_.modCar();
+                carselFromStats_ = true;
+                go("modcar");
+                break;
+            case CareerInfoScreens::CarsChoice::None:
+                break;
+        }
+    }
+}
+
 void FrontEnd::stepPhone(const std::string& name, const std::string& kind, frontend::UiCode code, float seconds) {
     using N = frontend::Navigator::Move;
     if (kind == "careerphone") {
@@ -957,12 +1009,18 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         if (!to.empty()) navigator_.request(frontend::Navigator::Move::SwitchTo, to);
     };
     // The phone rings on the hub and the calendar.
-    if ((kind == "careerhub" || kind == "careercalendar") && !navigator_.message() && !navigator_.pending()) {
+    if ((kind == "careerhub" || kind == "careercalendar" || kind == "careercrew" || kind == "careerrespectoverview") &&
+        !navigator_.message() && !navigator_.pending()) {
         phone_.use(career_.career());
         if (phone_.deliver(seconds, name)) {
             navigator_.request(frontend::Navigator::Move::Open, "cmsmobilephone");
             return;
         }
+    }
+    if (kind == "careercrew" || kind == "careerrespectoverview" || kind == "careerrespecthelp" ||
+        kind == "careerstatsmenu" || kind == "careerstats" || kind == "careerstatscars") {
+        stepInfo(name, kind, code, seconds);
+        return;
     }
     if (kind == "careerphone" || kind == "careerphonecontacts" || kind == "careerphonemenu" ||
         (kind == "choosephone" && careerPhoneOpen())) {
@@ -1350,6 +1408,8 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 if (auto route = flow_.route(name, "buy")) follow(*route);
                 break;
             case CareerDealer::Choice::Open:
+                carselCar_ = dealer_.chosenCar();
+                carselFromStats_ = false;
                 if (auto route = flow_.route(name, "open")) follow(*route);
                 break;
             case CareerDealer::Choice::Spec:
@@ -1399,8 +1459,9 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         using C = CareerCarMenu::Choice;
         switch (carMenu_.step(window(name), code, sounds_)) {
             case C::Leave:
-                // To the car collection, saved when the money changed.
-                if (auto route = flow_.route(name, "back")) follow(*route);
+                // To the car collection (or the stats' one it came from),
+                // saved when the money changed.
+                if (auto route = flow_.route(name, carselFromStats_ ? "stats" : "back")) follow(*route);
                 if (career_.career() && career_.career()->moneyChangedSinceMark() && !career_.save())
                     showMessage("save_failed");
                 break;

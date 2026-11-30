@@ -170,6 +170,13 @@ public:
     // elements whose id contains "FRAME_" (docs/formats/front-end.md, "Each
     // frame").
     void setFramesOnly(bool on) { framesOnly_ = on; }
+    // Lines over the window, drawn after its elements (a screen's own
+    // drawing, as the respect graph's): ends in the layout's fractions.
+    struct Line {
+        float x1 = 0, y1 = 0, x2 = 0, y2 = 0;
+        float colour[4] = {1, 1, 1, 1};
+    };
+    void setLines(std::vector<Line> lines) { lines_ = std::move(lines); }
     // The prompt pictures for the device in use (docs/port/frontend.md,
     // "Prompts"): for a texture name the windows use for a key prompt
     // (ui_selecta, ui_back...), a picture file of the port's to show instead
@@ -280,6 +287,7 @@ private:
     std::vector<ElementLook> looks_;             // by element index; empty: the window's own fade-ins
     std::map<std::string, MenuView> menuViews_;  // by lower-case id
     bool framesOnly_ = false;
+    std::vector<Line> lines_;
     float clip_[4] = {0, 0, 0, 0};              // the scissor of the menu being drawn (fractions; width 0: none)
     std::map<std::string, View> views_;         // by lower-case id
     std::map<std::string, float> fixedWidths_;  // by lower-case font name: units at 640 wide

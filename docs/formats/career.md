@@ -981,6 +981,45 @@ soundtrack the game switches to for a car that needs no repair. **Open:**
 the first camera pose's exact start (the game takes it from a car model
 field); BACK reads "CAREER MENU" when the workshop was reached after a race.
 
+## The crew and stats screens
+
+- **CREW** (`CMSCrew`): four slots (the player first), each a picture
+  (`ui_crewmember_NN`) and short name, "-" when empty; the focused one's
+  races, wins, "33.3%" of wins and "N Months" (1821) with the crew; a
+  crew mate's SKILL and COMPOSURE bars (ability and recover × 0.01; none
+  for the player). With no hired mate three hints cover the stats. Every
+  visit starts on the player; the phone rings here.
+- **RESPECT** (`CMSRespectOverview`): per crew a vertical bar of its
+  respect over 1500 (full from there) with the number, the rights' marks
+  100 / 300 / 600 / 1000, the leader and three challenge marks (`ui_yes`
+  won, `ui_no` not; one that can be raced now, with the crew a contact
+  and its car in the garage, blinks: hidden 0.75..1 of each second), the
+  completion bar and "NN% Completed" (338). HELP (the second select): each
+  crew's main source of respect, its largest respect factor (damage never
+  counted; 297 + the factor), and line 1969. The phone rings here.
+- **STATS** (`CMSStatsMenu`): RESPECT GRAPH, CAR COLLECTION (greyed with an
+  empty garage), CITY MAP AND CREW INFORMATION.
+- **The respect graph** (`CMSStats`): "$" and the eight leaders toggle
+  their series (SELECT), the tick under each shown one; Urban Maulerz shown
+  at first, the choice kept for the session. Drawn over the box (56..586 ×
+  90..350 of 640 × 480): a white frame; with any crew shown the rights'
+  lines at respect 100 / 300 / 600 / 1000 in blue and their labels; each
+  series as 49 segments, oldest at the left, 0.02 apart: cash over the
+  first of 10k / 100k / 1M above its highest sample (else 10M; "$10k" /
+  "$5k" labels), respect over 1500. Colours: cash white, then red, green,
+  light blue, yellow, magenta, cyan, pink, pale cyan by crew; each line 3
+  pixels with a black shadow.
+- **Car collection stats** (`CMSStatsCarCollection`): CARS, TOTAL VALUE
+  (the sell values' sum, kept as the career's collection value), TOTAL
+  SPENT, TOTAL WINNINGS; the cars ("CR-X (152)") and a column by the
+  filter (CLASS, VALUE, SPENT, WINNINGS, PROFIT, TOTAL / CIRCUIT / SPRINT
+  RACES with wins, SHOWOFFS, PINKSLIP RACES); a new filter changes the
+  column, SORT (OK) orders the cars by it, highest first; MOD CAR (the
+  second select) opens the car's workshop menu, whose leave comes back here.
+
+**Not yet:** the city map (`CMSRespect`). **Open:** the series colours'
+byte order (read as ARGB).
+
 ## Car spec
 
 CAR SPEC (`car_stats2` from a car's menu, `car_stats2purple` elsewhere: the

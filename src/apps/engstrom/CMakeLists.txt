@@ -11,6 +11,7 @@ add_executable(engstrom
     career_car_spec.cpp
     career_dealer.cpp
     career_host_screens.cpp
+    career_info_screens.cpp
     career_phone_screens.cpp
     career_event_screens.cpp
     career_flyer.cpp

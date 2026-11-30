@@ -217,9 +217,9 @@ follow        = "BACKMENU"
 on.GoRace     = "goto cmscalendar"
 on.Advice     = "message not_yet"
 on.Workshop   = "goto cmscarcollection2"
-on.Respect    = "message not_yet"
-on.Stats      = "message not_yet"
-on.Crew       = "message not_yet"
+on.Respect    = "goto cmsrespectoverview"
+on.Stats      = "goto cmsstatsmenu"
+on.Crew       = "goto cmscrew"
 on.Phone      = "open cmsmobilephone"
 on.Dealership = "goto cmscardealership"
 on.back       = "message career_leave"
@@ -684,6 +684,7 @@ menu    = "MENU"
 follow  = "BACKMENU"
 on.back = "goto cmscarcollection2"
 on.sold = "goto cmscarcollection2"
+on.stats = "goto cmsstatscarcollection"
 on.spec = "open car_stats2"
 
 # CAR SPEC (docs/formats/career.md, "Car spec"), opened on top; its logos
@@ -765,3 +766,36 @@ career_text = "phone_price"
 [message.career_phone_nocash]
 choices = "ok"
 lines   = [1825]
+
+# The crew and stats screens (docs/formats/career.md, "The crew and stats
+# screens").
+[window.cmscrew]
+kind    = "CareerCrew"
+on.back = "goto cmsmainmenu"
+
+[window.cmsrespectoverview]
+kind    = "CareerRespectOverview"
+on.back = "goto cmsmainmenu"
+on.help = "goto cmsrespecthelp"
+
+[window.cmsrespecthelp]
+kind    = "CareerRespectHelp"
+on.back = "goto cmsrespectoverview"
+
+[window.cmsstatsmenu]
+kind     = "CareerStatsMenu"
+menu     = "MENU"
+follow   = "MENUBG"
+on.back  = "goto cmsmainmenu"
+on.graph = "goto cmsstats"
+on.cars  = "goto cmsstatscarcollection"
+on.map   = "message not_yet"
+
+[window.cmsstats]
+kind    = "CareerStats"
+on.back = "goto cmsstatsmenu"
+
+[window.cmsstatscarcollection]
+kind      = "CareerStatsCars"
+on.back   = "goto cmsstatsmenu"
+on.modcar = "goto carsel"

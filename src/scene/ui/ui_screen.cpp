@@ -502,7 +502,8 @@ void UiScreen::text(gfx::Device& device, const assets::UiElement& e, const State
     // Native: the screen's font files at their size. Scaled: the files for
     // the layout's width, stretched to it.
     const bool native = textSize_ == TextSize::Native;
-    const Font* f = font(fp->values[0], native ? nativeFontWidth(width_, height_) : fontWidth(sp.scale, sp.scale * 0.75f));
+    const Font* f =
+        font(fp->values[0], native ? nativeFontWidth(width_, height_) : fontWidth(sp.scale, sp.scale * 0.75f));
     if (!f) return;
     float colour[4];
     colourOf(fp, 1, colour);
@@ -1192,6 +1193,18 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
                                    {px - dx * tail - sx * half, py - dy * tail - sy * half}};
             quad(device, c, texture(nt->values[0]), full, needle, additive);
         }
+    }
+    // Lines drawn over the window by its code (the game's PostDraw lines): a
+    // 3-pixel stroke and a 1-pixel black shadow one pixel right, three down.
+    if (framesOnly_) return;
+    const float black[4] = {0, 0, 0, 1};
+    for (const Line& l : lines_) {
+        const Span a = span(l.x1, 0.0f, 0), b = span(l.x2, 0.0f, 0);
+        const float x1 = a.x, x2 = b.x, y1 = l.y1 * height_, y2 = l.y2 * height_;
+        const float stroke[4][2] = {{x1, y1}, {x2, y2}, {x2, y2 + 3.0f}, {x1, y1 + 3.0f}};
+        const float shadow[4][2] = {{x1 + 1, y1 + 3}, {x2 + 1, y2 + 3}, {x2 + 1, y2 + 4}, {x1 + 1, y1 + 4}};
+        quad(device, shadow, 0, full, black, false);
+        quad(device, stroke, 0, full, l.colour, false);
     }
 }
 
