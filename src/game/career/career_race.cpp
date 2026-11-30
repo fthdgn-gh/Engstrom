@@ -113,8 +113,10 @@ CareerRace careerRace(const Career& career, const Meeting& meeting, const Meetin
         entry.player = g.crew == 0 && g.member == 0 && meeting.playerDrives();
         entry.driver = g.crew;
         entry.driverName = g.name;
+        entry.member = g.member;
         if (g.crew == 0) {
             const int mate = g.member < s.player.mateCount ? s.player.mates[size_t(g.member)] : 0;
+            entry.mate = mate;
             entry.skill = entry.player ? 1.0f : s.mates[size_t(mate)].ability / 100.0f;
             entry.aggression = s.mates[size_t(mate)].recover;
         } else {
@@ -127,6 +129,10 @@ CareerRace careerRace(const Career& career, const Meeting& meeting, const Meetin
         // A side bet's rival crew drives harder (docs/formats/career.md,
         // "Side bets"): by the stake against its own.
         const SideBet& bet = meeting.sideBet();
+        // The rival who speaks: the side bet's (or pink slip's) crew leader,
+        // T.K. in the intro (docs/formats/audio-banks.md, "Race speech").
+        const int voiceCrew = bet.agreed ? bet.rival : s.player.introPending ? 1 : 0;
+        entry.rivalVoice = voiceCrew > 0 && g.crew == voiceCrew && g.member == 0;
         if (meeting.watching()) entry.betStake = meeting.stakes()[size_t(g.crew)];
         if (bet.agreed && g.crew == bet.rival && g.crew != 0 && g.member == 0) entry.sideBetStake = int(bet.stake);
         if (bet.agreed && g.crew == bet.rival && g.crew != 0) {

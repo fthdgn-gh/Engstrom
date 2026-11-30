@@ -219,6 +219,7 @@ void Pace::update(const Input& in, Dice& dice, float seconds, float& throttle) {
 }
 
 Mistakes::Began Mistakes::update(DriverDecision& d, const Input& in, Dice& dice, float seconds) {
+    spunOut_ = false;
     if (left_ == 0.0f) {
         // Ready for one: a chance each frame while steering at speed.
         float every = in.every;
@@ -239,7 +240,10 @@ Mistakes::Began Mistakes::update(DriverDecision& d, const Input& in, Dice& dice,
         d.steering = side_;
         d.handbrake = 1.0f;
         d.brake = 0.0f;
-        if (in.forward < kSpunDown) left_ = kCalm;
+        if (in.forward < kSpunDown) {
+            left_ = kCalm;
+            spunOut_ = true;
+        }
     } else {
         d.steering = -0.2f * side_;
         d.handbrake = 0.7f;

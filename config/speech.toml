@@ -1,0 +1,39 @@
+# Career race speech (docs/formats/audio-banks.md, "Race speech"): which line
+# of the race bank (audio/speech/race<letter>) is said for what. Lines are
+# numbered from 0 within a speaker's set: a crew leader's ir_<NAME>_01..16
+# are 0..15, a crew voice's crw_<voice>_01..35 are 0..34.
+
+[bank]
+leader-lines = 16   # each leader's lines, leaders 1..8 in turn
+mate-base = 128     # the first crew voice's first entry
+mate-lines = 35     # each crew voice's lines (crw_bigg, crw_suez, crw_dizz)
+
+[mate]
+# A crew mate's place changed: gained (1st..5th; else other) or lost
+# (2nd..5th; else other); now last: last.
+place-gained = [0, 3, 5, 7, 9]
+place-lost = [2, 4, 6, 8]
+place-other = 1
+place-last = 1
+passed-player = 32       # it passed the player (no cooldown)
+attacking = 17           # its driver mode to attacking
+easing-off = 19          # to easing off
+steady = [18, 34, 33]    # to steady: one of two; the second from easing off, the third from attacking
+new-lap = 22
+finished-first = 24
+finished = 23
+nitro = 15
+out-of-nitro = 16
+spun = 10
+blocked = 30
+tailgated = 29
+car-knock = [25, 26]     # soft, hard
+wall-knock = [14, 12]    # soft, hard
+player-spun = 31
+steering = 13
+
+[rival]
+passed-player = [1, 3, 7, 9]      # it passed the player: one of four
+passed-by-player = [0, 0, 6, 6]   # the player passed it: one of four
+finished-ahead = [4, 10]          # it finished ahead of the player: one of two
+finished-behind = [5, 11]

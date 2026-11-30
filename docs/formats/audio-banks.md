@@ -76,6 +76,49 @@ Maria, Jack, Melody, Poppa, Carlos), 6 crew voices × 6, then the
 narrator's lines (`narrAC` … `narrDemo`). Played: the phone's calls and
 the city map's narration ([career.md](career.md)), at the SPEECH volume.
 
+### Race speech
+
+Only in career races (arcade and custom races are silent; there is no
+announcer). The race bank: 8 leaders × 16 (`ir_<NAME>_01..16`, entry (crew
+− 1) × 16 + line), then three crew voices × 35 from entry 128
+(`crw_bigg`, `crw_suez`, `crw_dizz`: Vito, Amber, Chief by crew-mate
+number; entry 128 + 35 × voice + line); only the `.dat`'s count of
+records (the bytes after are an older table's).
+
+- **Who**: each of the player's crew mates in the race, and the rival
+  leader of the side bet or pink slip agreed (T.K. in the intro); none in
+  a watched race or with no bet. One line at a time: while a line waits
+  or plays nobody is asked (their cooldowns and timers stand still); then
+  the rival first, then the mates in grid order, the first with a line
+  speaking. Each speaker: a cooldown of 5 s at the start, 2 s after a
+  line; nothing before the countdown ends, nothing in replays; a restart
+  starts them all again.
+- **A crew mate**, its checks in order (a firing check sets the cooldown,
+  so the first wins): its driver mode changed (the first change after the
+  start swallowed; to attacking, easing off, steady); its place changed
+  after the start (a gain, a loss, now last; passing the player instead
+  says so with no cooldown, the place seen again); a new lap, its finish
+  (first or not; then it is done); its nitro button (again after 5 s); out
+  of nitro (once, no cooldown); spun out or facing over 126° off its line
+  (again after 20 s); blocked (the meter over 0.5); tailgated (over 2) or
+  its driver-mode meter over 1.9; a knock by a car ahead or level going
+  over 5 m/s, or against anything else (soft up to 0.5 of damage, hard
+  above; spoken once); its steering damaged (once, whatever the cooldown).
+  The player's spin has a line the game never reaches (its flag is not set
+  for the player's car).
+- **The rival**, from its first crossing: when it passes the player or the
+  player passes it (its first change swallowed), and at its finish
+  (whether it beat the player).
+- **Playing**: 0.3 s after the queue, at the SPEECH volume, not placed;
+  from the queue to its end the effects and the soundtrack are at half.
+  SPEECH at 0: nothing is queued.
+
+Which line for what: `config/speech.toml`. Variants: the game's `rand()`
+(the port's own draws). Port: `game::CrewSpeech`, `play::RaceSpeech` (its
+own mixer and output). **Open:** the timers for the nitro and tailgated
+lines start at whatever memory held (the port: 0); whether a hosted,
+challenge or Show Off event has a speaking rival; the lines' words.
+
 ## The soundtrack
 
 The music bank (`audio/music`, loose files) has 25 tracks; `music.cfg`'s
@@ -101,8 +144,9 @@ race to race:
 Port: `play::MusicPlayer` (decodes a track on a worker thread; its own
 mixer and output), races through `TrackSession::Config::music`; the
 unticked tracks are `soundtracks-off` in `settings.toml`; the SOUNDTRACKS
-page is `play::SoundtrackScreen`. Not ported yet: the car select's song, Show Off's crowd volume, the
-speech duck (no speech yet). The game's shuffle seed is open.
+page is `play::SoundtrackScreen`; the workshop's song (the career's car
+select, [career.md](career.md)) is the front end's. Not ported yet: Show
+Off's crowd volume. The game's shuffle seed is open.
 
 ## Engine sound tables (`<car>.rev`, `<car>.vol`)
 

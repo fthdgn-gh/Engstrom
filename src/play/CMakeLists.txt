@@ -27,6 +27,7 @@ add_library(engstrom_play STATIC
     race_screen.cpp
     race_setup.cpp
     race_sound.cpp
+    race_speech.cpp
     replay_screen.cpp
     route_preview.cpp
     city_map_view.cpp

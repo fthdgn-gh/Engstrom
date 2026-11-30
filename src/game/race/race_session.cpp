@@ -280,6 +280,7 @@ void RaceSession::step() {
         s.raceLaps = laps_;
         s.extremeNitro = extremeNitro_;
 
+        if (!car.player) car.ai.watchBehind(s, kStep);
         physics::VehicleControls c;
         if (car.player) {
             car.ai.chooseLine(*car.vehicle, s, true);  // its line still shapes its progress
@@ -534,12 +535,20 @@ void RaceSession::knock(Car& car, bool human) {
     // A career race: a knock by a car of the player's crew into a rival's
     // car ahead (or level) going over 5 m/s counts against that crew
     // (docs/formats/career.md, "Respect").
+    // Its crew mate's speech marks it: a knock with no car (soft up to 0.5,
+    // else hard), or by such a car ahead.
     if (dented && careerGrid_ && car.crew == 0) {
+        const int mark = amount > 0.5f ? 2 : 1;
+        bool byCar = false;
         for (const Car& o : cars_) {
-            if (o.vehicle.get() != contact.other || o.crew <= 0 || o.crew >= int(contacts_.size())) continue;
-            if (o.place <= car.place && o.vehicle->forwardSpeed() > 5.0f)
-                contacts_[size_t(o.crew)] += amount > 0.5f ? 10 : 2;
+            if (o.vehicle.get() != contact.other) continue;
+            byCar = true;
+            if (o.place <= car.place && o.vehicle->forwardSpeed() > 5.0f) {
+                if (o.crew > 0 && o.crew < int(contacts_.size())) contacts_[size_t(o.crew)] += amount > 0.5f ? 10 : 2;
+                car.carMark = mark;
+            }
         }
+        if (!byCar) car.wallMark = mark;
     }
     // Contacts going on without a new damaging knock: it falls 5 a second.
     if (!dented && car.crash > 0.0f) car.crash = std::max(0.0f, car.crash - 5.0f * kStep);
@@ -619,6 +628,7 @@ std::vector<AiDriver::Neighbour> RaceSession::neighbours(int index) const {
         n.aheadOnLap = theirs > mine;
         n.line = other.ai.line();
         n.player = other.player;
+        n.teammate = other.crew == me.crew;
         n.car = int(j);
         // Cars up to 10 m behind first, then ahead by distance, then the rest.
         sorted.push_back({n.gap < -1000.0f ? n.gap + 999999.0f : n.gap, n});
@@ -652,10 +662,12 @@ int RaceSession::lastFinisher() const {
     return -1;
 }
 
-void RaceSession::setDriver(int index, int crew, const std::string& name) {
+void RaceSession::setDriver(int index, int crew, const std::string& name, int member, int mate) {
     Car& car = cars_[size_t(index)];
     car.crew = crew;
     car.driverName = name;
+    car.member = member;
+    car.mate = mate;
 }
 
 void RaceSession::trackLeader() {

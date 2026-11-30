@@ -14,6 +14,7 @@
 #include "game/camera/tv_camera.h"
 #include "game/options/options.h"
 #include "game/race/car_damage.h"
+#include "game/race/crew_speech.h"
 #include "game/race/force_feedback.h"
 #include "game/race/race_car.h"
 #include "game/race/race_spec.h"
@@ -35,6 +36,7 @@
 #include "play/race_opening.h"
 #include "play/race_screen.h"
 #include "play/race_sound.h"
+#include "play/race_speech.h"
 #include "play/replay_screen.h"
 #include "play/screen_settings.h"
 #include "play/track_effects.h"
@@ -233,6 +235,14 @@ private:
     game::TrackZones zones_;
     std::unique_ptr<TrackEffects> effects_;
     std::unique_ptr<RaceSound> sound_;
+    // A career race's speech (docs/formats/audio-banks.md, "Race speech"):
+    // the player and who speaks; the crew mates' cars in grid order.
+    std::unique_ptr<RaceSpeech> speech_;
+    std::unique_ptr<game::CrewSpeech> crewSpeech_;
+    std::vector<int> speechMates_;
+    int speechRival_ = -1;  // its car, -1 none
+    void startSpeech();
+    void stepSpeech(float seconds);
     std::unique_ptr<RaceOpening> opening_;
     std::unique_ptr<MotionBlur> motionBlur_;
     std::unique_ptr<Exposure> exposure_;

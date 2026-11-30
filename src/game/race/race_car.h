@@ -62,6 +62,10 @@ struct RaceEntry {
     // player's stake on its crew (watching), the side bet's (on the rival's
     // leader); 0 none.
     int betStake = 0, sideBetStake = 0;
+    // A career race's: the driver's place in its crew, and its crew-mate
+    // number in the player's crew (1..3; 0 none).
+    int member = 0, mate = 0;
+    bool rivalVoice = false;  // the rival leader who taunts the player (career race speech)
 };
 // With `catalogue`, every car gets parts by its mod level (game::arcadeParts),
 // drawn in grid order from a generator seeded with the race's number (the

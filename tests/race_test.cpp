@@ -13,6 +13,7 @@
 #include "game/camera/track_intro.h"
 #include "game/hud/race_hud.h"
 #include "game/race/car_value.h"
+#include "game/race/crew_speech.h"
 #include "game/race/fitted_parts.h"
 #include "game/race/force_feedback.h"
 #include "game/race/player_input.h"
@@ -165,6 +166,61 @@ struct FakeHudWindow : game::HudWindow {
 } // namespace
 
 // The force feedback's formulas (docs/formats/force-feedback.md).
+void testCrewSpeech() {
+    // docs/formats/audio-banks.md, "Race speech".
+    using S = game::CrewSpeech;
+    // config/speech.toml holds the game's line tables.
+    const S::Lines l = S::loadLines(), game;
+    check(l.placeGained == game.placeGained && l.placeLost == game.placeLost && l.steady == game.steady &&
+              l.wallKnock == game.wallKnock && l.rivalPassedByPlayer == game.rivalPassedByPlayer &&
+              l.mateBase == game.mateBase && l.steering == game.steering && l.passedPlayer == game.passedPlayer,
+          "crew speech: config/speech.toml is the game's tables");
+    S speech({{1, 1}}, 0);  // one crew mate (voice 1: crw_suez), no rival
+    speech.carCount = 4;
+    std::vector<S::Car> cars(1);
+    S::Car none;
+    S::Player player;
+    player.known = true;
+    player.place = 4;
+    cars[0].place = 3;
+    cars[0].lapsStarted = 1;
+    // Nothing for the first 5 s (the cooldown), then the place: 3rd first
+    // seen counts as gained (entry 128 + 35 + line 5).
+    int said = -1;
+    for (int i = 0; i < 290 && said < 0; ++i) said = speech.tick(1.0f / 60.0f, cars, none, player);
+    check(said == -1, "crew speech: silent for the first 5 s");
+    for (int i = 0; i < 30 && said < 0; ++i) said = speech.tick(1.0f / 60.0f, cars, none, player);
+    check(said == 128 + 35 + 5, "crew speech: a mate's place, 3rd gained");
+    // The first mode change is swallowed; the next one speaks.
+    for (int i = 0; i < 200; ++i) speech.tick(1.0f / 60.0f, cars, none, player);
+    cars[0].mode = 2;
+    said = speech.tick(1.0f / 60.0f, cars, none, player);
+    check(said == -1, "crew speech: the first mode change swallowed");
+    for (int i = 0; i < 200; ++i) speech.tick(1.0f / 60.0f, cars, none, player);
+    cars[0].mode = 0;
+    said = speech.tick(1.0f / 60.0f, cars, none, player);
+    check(said == 128 + 35 + 19, "crew speech: easing off");
+    // A hard knock against a wall, spoken once and cleared.
+    for (int i = 0; i < 200; ++i) speech.tick(1.0f / 60.0f, cars, none, player);
+    cars[0].wallMark = 2;
+    said = speech.tick(1.0f / 60.0f, cars, none, player);
+    check(said == 128 + 35 + 12 && cars[0].wallMark == 0, "crew speech: a hard wall knock, the mark cleared");
+    // The rival (crew 1, T.K.): passing the player, then its finish.
+    S rival({}, 1);
+    S::Car r;
+    r.lapsStarted = 1;
+    r.place = 3;
+    std::vector<S::Car> noMates;
+    for (int i = 0; i < 400; ++i) rival.tick(1.0f / 60.0f, noMates, r, player);  // its first place seen, swallowed
+    r.place = 2;
+    r.playerBehind = true;
+    said = rival.tick(1.0f / 60.0f, noMates, r, player);
+    check(said == 1 || said == 3 || said == 7 || said == 9, "crew speech: the rival passes the player");
+    r.finished = true;
+    said = rival.tick(1.0f / 60.0f, noMates, r, player);
+    check(said == 4 || said == 10, "crew speech: the rival finishes ahead of the player");
+}
+
 void testForceFeedback() {
     game::FeedbackCar car;
     car.contact = {true, true, true, true};
@@ -224,6 +280,7 @@ void testForceFeedback() {
 
 int main() {
     testForceFeedback();
+    testCrewSpeech();
     // The line: a stadium of 2 x 150 m + 2 x pi x 40 m.
     const assets::RouteSpline route = makeRoute();
     const game::RouteLine line(route, "FAST");

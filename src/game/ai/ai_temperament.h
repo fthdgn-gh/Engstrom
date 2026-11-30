@@ -123,11 +123,14 @@ public:
     // began this step, if one did.
     enum class Began { None, Wobble, Spin };
     Began update(DriverDecision& d, const Input& in, Dice& dice, float seconds);
+    // This update a spin was cut short, slow enough (a one-update flag).
+    bool spunOut() const { return spunOut_; }
 
 private:
     float left_ = 0;     // the mistake's time left plus the calm after it
     bool spin_ = false;  // a spin (else a wobble)
-    float side_ = 1;     // the way it was steering when it began
+    bool spunOut_ = false;
+    float side_ = 1;  // the way it was steering when it began
 };
 
 // When to fire the nitro: on straights at full throttle without sliding,

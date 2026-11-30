@@ -96,6 +96,15 @@ public:
         return t * t;
     }
     float meter() const { return mode_.meter(); }
+    // For its crew mate's speech (docs/formats/audio-banks.md, "Race
+    // speech"): this frame it spun out or faces more than 126 degrees off
+    // its line (a one-frame flag, cleared each drive); how long it has been
+    // tailgated (+2 a second with a car of another crew within 10 m behind;
+    // from the start it falls 1 a second, held to 0..10).
+    bool spun() const { return spun_; }
+    float tailgated() const { return tailgated_; }
+    // Each step, the countdown too: the tailgated meter.
+    void watchBehind(const Situation& s, float seconds);
 
 private:
     const ProgressLine& drivenLine(const Situation& s) const;
@@ -103,8 +112,11 @@ private:
     void speed(const physics::Vehicle& car, const Situation& s, float seconds);
 
     float steeringFactor_;
-    DriverDecision next_;  // the decision for the next step
-    float bend_ = 0;       // the bend measure ahead, from the last speed decision
+    DriverDecision next_;     // the decision for the next step
+    float bend_ = 0;          // the bend measure ahead, from the last speed decision
+    float headingError_ = 0;  // the last steering's angle off the line ahead, rad
+    bool spun_ = false;
+    float tailgated_ = 0;
     Dice dice_;
     LineChoice lineChoice_;
     LineKeeper keeper_;

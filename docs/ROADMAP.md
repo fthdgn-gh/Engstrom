@@ -22,7 +22,7 @@ The order we stick to. Each one ends with something you can run.
 | 5 | **Front end** | The menus from `ui.dat`, options, all 8 languages | partial (boot, profile manager, main menu, options, arcade and custom race, 8 languages) |
 | 6 | **Garage** | Buying, selling and tuning cars: parts, upgrades and their effect on handling, paint, decals, wheels, neon, dyno | partial (the career's workshop: parts, styling, paint, the tuning sliders, dyno with its engine sound, test drive, scheme; the test drive's cut scene to come) |
 | 7 | **Career** | The crews, the calendar, races, bets, respect, crew members, money, and saves compatible with the game's | partial (playable from a new career's intro through events, the grid walk, bets, pink slips, results, respect, the dealership, the workshop (repair, sell, car spec, customise, tuning, paint, scheme, dyno, test drive), hosting, the phone, the crew and the stats, saved in the game's format; advice to come) |
-| 8 | **Audio and video** | Engine and world sounds, music, speech, movies | partial (engines and car sounds, world sounds, the soundtrack, the movies with their sound; speech and EAX reverb to come) |
+| 8 | **Audio and video** | Engine and world sounds, music, speech, movies | partial (engines and car sounds, world sounds, the soundtrack, the movies with their sound, speech; EAX reverb to come) |
 | 9 | **More players** | The hidden split screen; LAN in place of GameSpy | — |
 | 10 | **Platforms** | Linux, macOS, x86_64 and ARM, beside Windows; then PS Vita, iOS and Android, PS4 and PS5 (PSP a stretch goal) | partial (Windows, Linux and macOS on x64 and ARM64; PS Vita runs races) |
 | 11 | **Mods** | Cars, routes, parts, music and game modes added from a `mods/` folder without copying the game's files; Lua for mode rules; Time Trial as the first mode ([port/modding.md](port/modding.md)) | partial (mods/ folder and file layers) |
@@ -130,7 +130,7 @@ the feature they belong to.
 | Engine and car sounds | partial | partial | [formats/audio-banks.md](formats/audio-banks.md): engines, transmission, turbo, nitro, gears, pops, road noise, horns, the start's airhorn, skids, scrapes, crashes, the crunch, the wet road and the rain (with the weather's bursts, its fade with the camera's height, silent in tunnels) ported (`game::EngineSound`, `game::CarSounds`, `game::CarEffects`, `game::RaceAudio`); Doppler (the game's own, factors read live); the aircraft's sounds on their moving objects; the tunnels' reverb send (EAX) open |
 | World sounds, 3D positioning | — | partial | DirectSound + EAX in the game; the port's software mixer (`audio::Mixer`) and SDL3 output |
 | Music (streamed WMA) | partial | partial | The race soundtrack ([formats/audio-banks.md](formats/audio-banks.md#the-soundtrack), `play::MusicPlayer`); the SOUNDTRACKS page (`play::SoundtrackScreen`); the car select song not yet |
-| Speech (crew, announcer) | partial | — | Banks read |
+| Speech (crew, announcer) | done | — | The phone, the respect update and the city map in the front end; career races' crew mates and rival leader ([formats/audio-banks.md](formats/audio-banks.md#race-speech), `config/speech.toml`); the game has no announcer |
 | Movies | done | partial | The boot's logos and intro with their sound, the menus' backgrounds |
 
 ## Platforms

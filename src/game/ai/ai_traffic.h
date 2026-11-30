@@ -28,6 +28,7 @@ struct CarNearby {
     bool aheadOnLap = false;  // its lap distance is the larger
     int line = kFastLine;     // the line it drives
     bool player = false;      // the player's car
+    bool teammate = false;    // of the same crew (the same driver id)
     int car = -1;             // its index in the race
 };
 

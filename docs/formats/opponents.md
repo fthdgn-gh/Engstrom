@@ -333,10 +333,19 @@ With the horn timer below zero and either meter above zero, the
 car sounds its horn and the timer is set to −5; otherwise the timer counts
 down and, below −5, is set to a random 0–9 s (`rand() % 10`). So it honks
 while held up, and once it lets go it waits 0–9 s before it may again.
-The game skips teammates when filling the blocked meter; the port has no
-crews yet, so every opponent is a rival. The port draws the horn's random
-numbers apart from the driver's, so honking never changes a race
-(`game::Traffic::horn`).
+The game skips teammates (cars of the same crew) in two of the three ways
+the blocked meter fills (not when backing off); the port knows a
+neighbour's crew (`CarNearby::teammate`) but still counts every car. The
+port draws the horn's random numbers apart from the driver's, so honking
+never changes a race (`game::Traffic::horn`).
+
+**Tailgated** (for the crew mates' speech, audio-banks.md, "Race speech"):
+2 a second while the nearest car behind, of another crew, is within 10 m
+of it on the lap, from the grid on; from the start the race's tick takes
+1 a second off it first and holds it to 0..10 (so it can start a race
+above 2). **Spun**: for one step when a spin is cut short below 5 m/s, and
+every step it faces more than 2.1991 rad (126°) off its line; never for
+the player's car (`AiDriver::spun`, `tailgated`).
 
 ## Nitro
 

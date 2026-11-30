@@ -66,6 +66,14 @@ public:
         // player's) and the driver's name.
         int crew = 0;
         std::string driverName;
+        // In a career race: the driver's place in its crew (0 the leader, or
+        // the player in the player's crew) and, in the player's crew, its
+        // crew-mate number (1..3; 0 none); a contact since its crew mate last
+        // spoke of one (docs/formats/audio-banks.md, "Race speech"): with
+        // another car, with the rest, 1 soft, 2 hard.
+        int member = 0, mate = 0;
+        bool rivalVoice = false;  // the rival leader whose taunts the player hears
+        int carMark = 0, wallMark = 0;
         FittedParts parts;       // its performance parts (for its sounds)
         CarEffects effects;      // skids, scrapes, crashes (game::CarEffects)
         CarDamage damage;        // dents and what fails (game::CarDamage)
@@ -169,7 +177,7 @@ public:
     }
     int lastFinisher() const;
     // Names a car's driver and crew (see Car::crew).
-    void setDriver(int index, int crew, const std::string& name);
+    void setDriver(int index, int crew, const std::string& name, int member = 0, int mate = 0);
     // An opponent's temperament: its crew driver's aggression, and its car's
     // cornering share (game::RaceCar::cornering).
     void setDriverTraits(int index, float aggression, float cornering, float skillBonus = 0) {
@@ -268,6 +276,7 @@ public:
 
     int carCount() const { return int(cars_.size()); }
     const Car& car(int i) const { return cars_[size_t(i)]; }
+    Car& car(int i) { return cars_[size_t(i)]; }
     // The dents car `i` took since the last call (its model draws them).
     std::vector<Dent> takeDents(int i) { return cars_[size_t(i)].damage.takeDents(); }
 

@@ -118,7 +118,21 @@ physics::VehicleControls AiDriver::drive(physics::Vehicle& car, const Situation&
     m.every = mode_.mistakeInterval();
     const Mistakes::Began began = mistakes_.update(next_, m, dice_, seconds);
     if (began != Mistakes::Began::None) mode_.afterMistake(named, began == Mistakes::Began::Spin);
+    spun_ = mistakes_.spunOut() || std::fabs(headingError_) > 2.1991f;
     return c;
+}
+
+void AiDriver::watchBehind(const Situation& s, float seconds) {
+    // Falls from the start only (clamped before this step's rise); the
+    // nearest car behind, of another crew, within 10 m makes it rise.
+    if (s.racing) tailgated_ = std::clamp(tailgated_ - seconds, 0.0f, 10.0f);
+    const CarNearby* behind = nullptr;
+    if (s.neighbours) {
+        for (const CarNearby& n : *s.neighbours) {
+            if (n.gap < 0.0f && (!behind || n.gap > behind->gap)) behind = &n;
+        }
+    }
+    if (behind && !behind->teammate && behind->gap > -1000.0f) tailgated_ += 2.0f * seconds;
 }
 
 float AiDriver::steering(physics::Vehicle& car, const Situation& s, float seconds) {
@@ -131,6 +145,7 @@ float AiDriver::steering(physics::Vehicle& car, const Situation& s, float second
 
     // Turn onto the line's direction a speed-dependent distance ahead.
     float angle = headingError(heading, directionAhead(place, lookAhead(forward)));
+    headingError_ = angle;
 
     // Unless sliding: back onto the line, and round the cars about.
     if (sideways < kSliding * std::fabs(forward)) {

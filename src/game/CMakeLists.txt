@@ -43,6 +43,7 @@ add_library(engstrom_game STATIC
     race/force_feedback.cpp
     race/player_input.cpp
     race/race_car.cpp
+    race/crew_speech.cpp
     race/race_progress.cpp
     race/race_spec.cpp
     race/race_session.cpp

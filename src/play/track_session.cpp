@@ -210,6 +210,10 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         if (effects_) effects_->drawReflections(centre);
     });
     logMemory("effects");
+    if (driver_ && c.sound && c.race && c.race->career && !c.replay) {
+        speech_ = std::make_unique<RaceSpeech>(c.gameDir, assets::language().letter);
+        startSpeech();
+    }
     if (driver_ && c.sound) {
         sound_ = std::make_unique<RaceSound>(c.gameDir, *driver_, c.weather, c.wet, c.recordAudio);
         sound_->setVolume(c.sfxVolume);
@@ -310,6 +314,77 @@ void TrackSession::setChasing(bool on) {
     if (on) chase_.snap();  // straight to its place behind the car
 }
 
+void TrackSession::startSpeech() {
+    // docs/formats/audio-banks.md, "Race speech": the player's crew mates
+    // (voices by crew-mate number: Amber's, Chief's, else Vito's) and the
+    // rival leader.
+    crewSpeech_.reset();
+    speechMates_.clear();
+    speechRival_ = -1;
+    if (!speech_ || !speech_->loaded() || !driver_) return;
+    const game::RaceSession& session = driver_->session();
+    std::vector<game::CrewSpeech::Mate> mates;
+    for (int i = 0; i < session.carCount(); ++i) {
+        const auto& car = session.car(i);
+        if (car.rivalVoice && session.playerIndex() != i) speechRival_ = i;
+        if (car.crew != 0 || car.member == 0 || car.player) continue;
+        speechMates_.push_back(i);
+        mates.push_back({car.mate == 2 ? 1 : car.mate == 3 ? 2 : 0, car.ai.mode()});
+    }
+    const int rivalCrew = speechRival_ >= 0 ? session.car(speechRival_).crew : 0;
+    crewSpeech_ = std::make_unique<game::CrewSpeech>(mates, rivalCrew, 1, game::CrewSpeech::loadLines());
+    crewSpeech_->carCount = session.carCount();
+}
+
+void TrackSession::stepSpeech(float seconds) {
+    if (!speech_ || !crewSpeech_ || !driver_) return;
+    game::RaceSession& session = driver_->session();
+    speech_->setVolume(config_.options ? config_.options->speech : 1.0f);
+    speech_->update(seconds);
+    if (session.phase() != game::RaceSession::Phase::Countdown && !speech_->busy()) {
+        const int me = session.playerIndex();
+        const auto carOf = [&](int i) {
+            auto& car = session.car(i);
+            game::CrewSpeech::Car out;
+            const physics::Vehicle& v = *car.vehicle;
+            out.place = car.place;
+            out.lapsStarted = car.race.laps();
+            out.finished = car.finished;
+            out.nitroButton = v.nitroOn();
+            out.nitroFitted = v.upgrades().nitroAmount > 0.0f;
+            out.nitroLeft = v.nitroLeft();
+            out.meter = car.ai.meter();
+            out.spun = car.ai.spun();
+            out.tailgated = car.ai.tailgated();
+            out.mode = car.ai.mode();
+            out.carMark = car.carMark;
+            out.wallMark = car.wallMark;
+            out.steeringDamaged = car.damage.steeringDamaged();
+            out.playerBehind = me >= 0 && session.position(me) == car.place + 1;
+            out.playerAhead = me >= 0 && session.position(me) == car.place - 1;
+            return out;
+        };
+        std::vector<game::CrewSpeech::Car> mates;
+        for (int i : speechMates_) mates.push_back(carOf(i));
+        const game::CrewSpeech::Car rival = speechRival_ >= 0 ? carOf(speechRival_) : game::CrewSpeech::Car{};
+        game::CrewSpeech::Player player;
+        player.known = me >= 0;
+        if (me >= 0) player.place = session.position(me);
+        const int entry = crewSpeech_->tick(seconds, mates, rival, player);
+        // The marks a line spoke of are spent.
+        for (size_t k = 0; k < speechMates_.size(); ++k) {
+            auto& car = session.car(speechMates_[k]);
+            car.carMark = mates[k].carMark;
+            car.wallMark = mates[k].wallMark;
+        }
+        if (entry >= 0) speech_->queue(entry);
+    }
+    // While a line waits or plays, the effects and the soundtrack at half.
+    const float duck = speech_->duck();
+    if (sound_) sound_->setVolume(config_.sfxVolume * duck);
+    if (config_.music) config_.music->setVolume((config_.options ? config_.options->music : 0.9f) * duck);
+}
+
 void TrackSession::restart(const game::Replay* play, bool intro) {
     frameStats_.reset();
     // The results menu's RETRY and REPLAY (docs/formats/race-hud.md, "The
@@ -349,6 +424,14 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
     chase_.setView(game::ChaseCamera::View::Near);
     chase_.snap();
     if (sound_) sound_->restart();
+    if (speech_) {
+        speech_->stop();
+        if (play) {
+            crewSpeech_.reset();  // (a replay says nothing)
+        } else {
+            startSpeech();
+        }
+    }
     if (play) {
         // The replay opens on a new TV shot if the director was running
         // (the first frame's cut), following the player.
@@ -503,6 +586,7 @@ bool TrackSession::paused(float seconds, Event& event) {
         case PauseMenu::Command::Resume:
             // The replay's sound follows its screen; the race's comes back.
             if (sound_ && !replayScreen_) sound_->setMuted(false);
+            if (speech_) speech_->setMuted(false);
             if (config_.music) config_.music->setPaused(false);
             if (replayScreen_) replayScreen_->holdKeys(*uiActions_);  // the NO's SELECT is not an icon's
             if (opening_ && opening_->inIntro()) hudInIntro_ = true;
@@ -531,6 +615,7 @@ TrackSession::Event TrackSession::update(float seconds) {
         return event;
     }
     const bool live = !replayScreen_ && !config_.replay;
+    if (live) stepSpeech(seconds);
     const int me = driver_->session().playerIndex();
     const bool finished = driver_->session().over();
     // PAUSE opens it in a live race until the player's finish, the opening
@@ -540,6 +625,7 @@ TrackSession::Event TrackSession::update(float seconds) {
     if (pause_ && live && config_.race && !finished && (actions_->active("PAUSE") || requested)) {
         pause_->open(*uiActions_);
         if (sound_) sound_->setMuted(true);
+        if (speech_) speech_->setMuted(true);
         if (config_.music) config_.music->setPaused(true);
         return Event::None;
     }

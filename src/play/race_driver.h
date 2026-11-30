@@ -252,6 +252,7 @@ public:
     }
     bool replaying() const { return replaying_; }
     const game::RaceSession& session() const { return session_; }
+    game::RaceSession& session() { return session_; }
     void finishNow() { session_.finishNow(); }  // (testing) game::RaceSession::finishNow
     // The car the camera and HUD follow: the player's, or with none (a
     // watched career race) the one picked (setViewed; wraps).
@@ -425,7 +426,8 @@ private:
             const int index = session_.addCar(e.car, c.car.dynamics, e.player, c.car.shapes, e.skill, e.driver != 0,
                                               c.car.upgrades, e.parts);
             session_.setDamageShape(index, c.car.damage);
-            session_.setDriver(index, e.driver, e.driverName);
+            session_.setDriver(index, e.driver, e.driverName, e.member, e.mate);
+            session_.car(index).rivalVoice = e.rivalVoice;
             session_.setDriverTraits(index, e.aggression, c.car.cornering, e.skillBonus);
             roll_.push_back({});
         }
