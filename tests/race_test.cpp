@@ -221,6 +221,36 @@ void testCrewSpeech() {
     check(said == 4 || said == 10, "crew speech: the rival finishes ahead of the player");
 }
 
+void testCrewOrders() {
+    // docs/formats/opponents.md, "Driver modes": a crew mate (a generic
+    // driver) keeps its mode; orders move it, a forced ease-off holds mode 0.
+    game::Dice dice(1);
+    game::DriverMode m;
+    m.start(false, dice);
+    check(m.mode() == 1, "crew orders: a crew mate starts steady");
+    m.order(1, 2);
+    m.order(1, 2);
+    check(m.mode() == 2, "crew orders: up to attacking, capped");
+    m.order(-1, 2);
+    m.order(-1, 2);
+    m.order(-1, 2);
+    check(m.mode() == 0, "crew orders: down to easing off, floored");
+    m.order(1, 2);
+    game::DriverMode::Input in;
+    m.startEaseOff(1);
+    for (int i = 0; i < 60; ++i) m.update(in, 1.0f / 60.0f);
+    check(m.mode() == 0, "crew orders: a forced ease-off");
+    m.order(1, 2);
+    check(m.mode() == 1, "crew orders: an order ends the ease-off");
+    in.teammateBehind = true;
+    m.order(-1, 2);
+    m.update(in, 1.0f / 60.0f);
+    for (int i = 0; i < 9 * 60; ++i) m.update(in, 1.0f / 60.0f);
+    in.teammateBehind = false;
+    for (int i = 0; i < 2 * 60; ++i) m.update(in, 1.0f / 60.0f);
+    check(m.mode() == 0, "crew orders: a teammate close behind: eases off (and stays in mode 0)");
+}
+
 void testForceFeedback() {
     game::FeedbackCar car;
     car.contact = {true, true, true, true};
@@ -281,6 +311,7 @@ void testForceFeedback() {
 int main() {
     testForceFeedback();
     testCrewSpeech();
+    testCrewOrders();
     // The line: a stadium of 2 x 150 m + 2 x pi x 40 m.
     const assets::RouteSpline route = makeRoute();
     const game::RouteLine line(route, "FAST");

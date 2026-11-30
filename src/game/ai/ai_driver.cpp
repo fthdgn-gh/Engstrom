@@ -80,11 +80,14 @@ physics::VehicleControls AiDriver::drive(physics::Vehicle& car, const Situation&
     d.named = named;
     d.aggression = aggression;
     if (s.neighbours) {
+        const CarNearby* behind = nullptr;
         for (const CarNearby& n : *s.neighbours) {
             const float m = std::fabs(n.gap) * 0.01f;
             float& nearest = n.gap > 0.0f ? d.gapAhead : d.gapBehind;
             if (nearest < 0.0f || m < nearest) nearest = m;
+            if (n.gap <= 0.0f && (!behind || n.gap > behind->gap)) behind = &n;
         }
+        d.teammateBehind = behind && behind->teammate && behind->gap > -1000.0f;
     }
     d.place = s.place;
     d.playerPlace = s.playerPlace;

@@ -376,6 +376,7 @@ void TrackSession::stepSpeech(float seconds) {
             auto& car = session.car(speechMates_[k]);
             car.carMark = mates[k].carMark;
             car.wallMark = mates[k].wallMark;
+            if (mates[k].easeOff) car.ai.startEaseOff(1);  // (its spin line: it eases off)
         }
         if (entry >= 0) speech_->queue(entry);
     }

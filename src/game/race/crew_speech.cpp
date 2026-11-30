@@ -159,6 +159,7 @@ int CrewSpeech::pickMate(Speaker& s, Car& car, const Player& player, float dt) {
     // 6. Spun or the wrong way.
     if (car.spun && s.spinTimer < 0.0f && ready()) {
         line = lines_.spun;
+        car.easeOff = true;
         s.spinTimer = kRepeatWait;
         s.cooldown = kCooldown;
     }

@@ -41,6 +41,7 @@ public:
         float speed = 0;      // m/s
         bool sprint = false;
         bool finished = false;
+        bool teammateBehind = false;  // the nearest car behind, within 10 m, is of its crew
     };
     void start(bool named, Dice& dice);
     void update(const Input& in, float seconds);
@@ -53,8 +54,19 @@ public:
     void afterMistake(bool named, bool spin);
     // Seconds of steering between mistakes, on average.
     float mistakeInterval() const;
+    // A forced ease-off: mode 0 for 10 s (`state` 1 after a spin its crew
+    // mate spoke of, 2 for a teammate close behind).
+    void startEaseOff(int state) {
+        easeState_ = state;
+        easeTime_ = 0;
+    }
+    // A crew order (the player's crew mates): the mode up or down by one,
+    // kept within 0..`cap`; any ease-off ends; a change is decided on at once.
+    void order(int step, int cap);
 
 private:
+    int easeState_ = 0;   // 0 none, 1 or 2 easing off
+    float easeTime_ = 0;  // s of it
     int mode_ = 2;
     float meter_ = 0, above_ = 0;  // the meter; seconds it has been above 1.9
     float decide_ = 1;             // s to the next decision

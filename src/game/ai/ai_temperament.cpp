@@ -90,14 +90,25 @@ float GridRevs::update(float countdown, float seconds, Dice& dice) {
 void DriverMode::start(bool named, Dice& dice) {
     mode_ = named ? 2 : 1;
     meter_ = above_ = 0.0f;
+    easeState_ = 0;
+    easeTime_ = 0.0f;
     decide_ = float(int(dice.roll() * 4.999f) + 1);  // 1..5 s
 }
 
 void DriverMode::update(const Input& in, float seconds) {
-    // A crew's driver decides every 0.2 s (at once again after a change).
+    // A crew's driver decides every 0.2 s (at once again after a change);
+    // a teammate close behind makes it ease off for 10 s instead. Anyone
+    // else keeps its mode, but eases off the same way from mode 0.
+    if (!in.named && in.teammateBehind && mode_ == 0) {
+        startEaseOff(2);
+        decide_ = 10.0f;
+    }
     if (in.named) {
         decide_ -= seconds;
-        if (decide_ <= 0.0f) {
+        if (decide_ <= 0.0f && in.teammateBehind) {
+            startEaseOff(2);
+            decide_ = 10.0f;
+        } else if (decide_ <= 0.0f) {
             const float a = in.gapAhead < 0.0f ? kNone : in.gapAhead;
             const float b = in.gapBehind < 0.0f ? kNone : in.gapBehind;
             int situation = 1;
@@ -123,6 +134,16 @@ void DriverMode::update(const Input& in, float seconds) {
             }
             decide_ = mode != mode_ ? -1.0f : kDecision;
             mode_ = mode;
+        }
+    }
+    // The forced ease-off: mode 0 for its 10 s.
+    if (easeState_ != 0) {
+        easeTime_ += seconds;
+        if (easeTime_ < 10.0f) {
+            mode_ = 0;
+        } else {
+            easeState_ = 0;
+            easeTime_ = 0.0f;
         }
     }
 
@@ -159,6 +180,14 @@ void DriverMode::afterMistake(bool named, bool spin) {
         decide_ = 0.0f;
         if (!named) meter_ = 0.0f;
     }
+}
+
+void DriverMode::order(int step, int cap) {
+    easeState_ = 0;
+    easeTime_ = 0.0f;
+    const int mode = std::clamp(mode_ + step, 0, std::max(cap, 0));
+    if (mode != mode_) decide_ = -1.0f;
+    mode_ = mode;
 }
 
 float DriverMode::mistakeInterval() const {

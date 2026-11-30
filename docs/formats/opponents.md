@@ -221,8 +221,14 @@ stays 0 after the finish. So in a fight the meter fills and mistakes come
 quicker; a leader alone eases off; a driver far from anyone settles
 around a meter of 0.5, between attacking and steady.
 
-A teammate close behind forces 10 s of easing off; arcade drivers have no
-teammates. Port: `game::DriverMode`.
+A teammate (a car of the same crew) within 10 m behind forces 10 s of
+easing off (mode 0): a crew's driver at its decision, instead of deciding;
+anyone else (the player's crew mates keep the mode they have, steady from
+the start) only when already easing off. A crew mate whose spin its speech
+spoke of eases off the same way (audio-banks.md, "Race speech"). A crew
+order (career.md, "The crew panel") moves a crew mate's mode up or down by
+one (0..2), ends any easing off, and is decided on at once. Arcade drivers
+have no teammates. Port: `game::DriverMode`.
 
 ## Mistakes
 

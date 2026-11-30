@@ -96,6 +96,9 @@ public:
         return t * t;
     }
     float meter() const { return mode_.meter(); }
+    // A crew order, and a forced ease-off (DriverMode::order, startEaseOff).
+    void order(int step, int cap) { mode_.order(step, cap); }
+    void startEaseOff(int state) { mode_.startEaseOff(state); }
     // For its crew mate's speech (docs/formats/audio-banks.md, "Race
     // speech"): this frame it spun out or faces more than 126 degrees off
     // its line (a one-frame flag, cleared each drive); how long it has been
