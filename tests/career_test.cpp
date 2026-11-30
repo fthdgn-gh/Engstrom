@@ -9,6 +9,7 @@
 #include "game/career/career_bets.h"
 #include "game/career/career_cars.h"
 #include "game/career/career_data.h"
+#include "game/career/career_hosting.h"
 #include "game/career/career_save.h"
 
 #include <cstdio>
@@ -280,6 +281,29 @@ int main() {
         repairCar(raced);
         check(bodyDamage(raced) == 0.0f && raced.steeringDamaged == 0 && raced.turboBlown == 1,
               "the repair leaves a blown turbo");
+
+        // Hosting's settings: their bounds; the prize tier's quirk.
+        {
+            Hosting h(career, s.clock.today);
+            using HS = Hosting::Setting;
+            h.change(HS::MeetType, -1);
+            h.change(HS::CarClass, 1);
+            h.change(HS::CarClass, -5);
+            h.change(HS::Location, 9);
+            h.change(HS::Criteria, 1);  // no criterion: nothing
+            check(h.meetType == 3 && h.carClass == 7 && h.location == 8 && h.country == 1,
+                  "hosting: the meet settings' bounds");
+            h.startRace();
+            h.change(HS::RaceType, 1);  // not a sprint meet: fixed
+            h.change(HS::Route, 1);     // one point-to-point route
+            check(h.raceType == 3 && h.route == 0 && h.prizeTier == 8, "hosting: the race settings' bounds");
+            h.change(HS::Prize, 1);
+            check(h.prizeTier == 9 && h.prizes()[0] == data->hostLaps[0], "hosting: the prize tier past the table");
+            h.prizeTier = 5;
+            h.change(HS::Prize, 1);
+            h.change(HS::Prize, 1);
+            check(h.prizeTier == 6, "hosting: the prize tier stops at 6 from below");
+        }
 
         const std::vector<uint8_t> bytes = writeCareerSave(s);
         check(bytes.size() == kCareerSaveSize && writeCareerSave(readCareerSave(bytes)) == bytes,

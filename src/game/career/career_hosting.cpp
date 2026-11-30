@@ -31,8 +31,15 @@ int Hosting::trackCost() const {
 }
 
 std::array<int, 3> Hosting::prizes() const {
-    const auto& tiers = career_.data().hostPrizeTiers;
-    return prizeTier >= 0 && prizeTier < int(tiers.size()) ? tiers[size_t(prizeTier)] : std::array<int, 3>{};
+    // Past the table's 9 tiers the game reads on into the laps table (tiers
+    // 9..11). Open: further tiers read other data (0 here).
+    const CareerData& d = career_.data();
+    const auto& tiers = d.hostPrizeTiers;
+    if (prizeTier >= 0 && prizeTier < int(tiers.size())) return tiers[size_t(prizeTier)];
+    const int at = 3 * (prizeTier - int(tiers.size()));
+    if (prizeTier >= int(tiers.size()) && at + 2 < int(d.hostLaps.size()))
+        return {d.hostLaps[size_t(at)], d.hostLaps[size_t(at + 1)], d.hostLaps[size_t(at + 2)]};
+    return {};
 }
 
 int Hosting::routeCount() const {
@@ -49,6 +56,48 @@ float Hosting::routeKm() const {
 int Hosting::laps() const {
     const auto& laps = career_.data().hostLaps;
     return raceType == 4 && lapsIndex >= 0 && lapsIndex < int(laps.size()) ? laps[size_t(lapsIndex)] : 1;
+}
+
+void Hosting::change(Setting setting, int delta) {
+    // Each its own bounds; RIGHT on CAR CLASS lowers the number (more power).
+    // The prize tier stops only at 6 from below: from a location's tier of 7
+    // or 8 it rises without end (the game then reads past its table).
+    switch (setting) {
+        case Setting::MeetType:
+            meetType = std::clamp(meetType + delta, 3, 5);
+            break;
+        case Setting::Location:
+            location = std::clamp(location + delta, 0, kCrews - 1);
+            break;
+        case Setting::CriteriaType:
+            criteriaType = std::clamp(criteriaType + delta, 0, 2);
+            break;
+        case Setting::Criteria:
+            if (criteriaType == 1) country = std::clamp(country + delta, 1, 4);
+            if (criteriaType == 2) make = std::clamp(make + delta, 1, 17);
+            break;
+        case Setting::CarClass:
+            carClass = std::clamp(carClass - delta, 0, 7);
+            break;
+        case Setting::RaceType:
+            if (meetType != 5) break;  // only a sprint meet's race changes type
+            raceType = std::clamp(raceType + delta, 3, 5);
+            route = 0;
+            break;
+        case Setting::Route:
+            route = std::max(std::min(route + delta, routeCount() - 1), 0);
+            break;
+        case Setting::Laps:
+            lapsIndex = std::clamp(lapsIndex + delta, 0, 10);
+            break;
+        case Setting::Drivers:
+            drivers = std::clamp(drivers + delta, 1, 3);
+            break;
+        case Setting::Prize:
+            prizeTier = std::max(prizeTier + delta, 0);
+            if (prizeTier == 7) prizeTier = 6;
+            break;
+    }
 }
 
 int Hosting::meetError() const {

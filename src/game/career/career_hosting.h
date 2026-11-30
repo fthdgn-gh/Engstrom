@@ -32,6 +32,11 @@ public:
     // location).
     void startRace();
 
+    // LEFT / RIGHT (delta -1 / +1) on a setting, as the setup screens change
+    // it (docs/formats/career.md, "Hosting").
+    enum class Setting { MeetType, Location, CriteriaType, Criteria, CarClass, RaceType, Route, Laps, Drivers, Prize };
+    void change(Setting setting, int delta);
+
     // What stops it, in the game's codes: 0 none, 1 no HOST right or under
     // 1000 respect with the location's crew, 2 not enough money, 4 fewer
     // than 2 crews coming, 5 no rival car meets the criterion.

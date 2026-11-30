@@ -40,6 +40,8 @@ public:
     // "GO TO EVENT?" answered yes: the days pass up to its date. The event's
     // slot, for the meeting.
     int goToEvent();
+    // The day HOST chose (the focused free day).
+    game::career::Date hostDate() const { return hostDate_; }
     // The day redrawn after a change elsewhere (a skipped day).
     void redraw(play::FrontEndWindow& w) { draw(w); }
 
@@ -56,7 +58,8 @@ private:
     int start_ = -1;          // the first day shown (days since the career began), a multiple of 7
     int selectedEvent_ = -1;  // the focused cell's event slot
     bool hostDay_ = false;    // the focused cell is a day the player could host on
-    bool scrollOn_ = false;   // a past day shows below the first row: one week on
+    game::career::Date hostDate_;
+    bool scrollOn_ = false;  // a past day shows below the first row: one week on
     float boxX_ = 0, boxY_ = 0, targetX_ = 0, targetY_ = 0;
     std::string lastFocus_;
     float stepClock_ = 0;

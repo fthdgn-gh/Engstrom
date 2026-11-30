@@ -150,6 +150,7 @@ void CareerCalendar::draw(play::FrontEndWindow& w) {
                 }
                 if (!blocked && st.clock.today.before(date)) {
                     hostDay_ = true;
+                    hostDate_ = date;
                     s.setVisible("HostEventText", true);
                     s.setVisible("Sel_but", true);
                     s.setVisible("FLYERNOENTRYTEXT2", true);
