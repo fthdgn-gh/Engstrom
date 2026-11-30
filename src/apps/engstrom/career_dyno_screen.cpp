@@ -41,7 +41,9 @@ CareerDynoScreen::CareerDynoScreen(gfx::Device& device, std::string gameDir, con
                                    bool widescreen)
     : device_(device), gameDir_(std::move(gameDir)), strings_(strings), widescreen_(widescreen) {}
 
-CareerDynoScreen::~CareerDynoScreen() = default;
+CareerDynoScreen::~CareerDynoScreen() {
+    stopEngine();
+}
 
 std::string CareerDynoScreen::line(int n) const {
     return n >= 0 && size_t(n) < strings_.size() ? strings_[size_t(n)] : std::string();
@@ -51,11 +53,13 @@ void CareerDynoScreen::say(play::FrontEndWindow& w, int n) {
     w.screen().setText("MSG", line(n));
 }
 
-void CareerDynoScreen::open(play::FrontEndWindow& w, game::career::Career& career, int car, bool mph) {
+void CareerDynoScreen::open(play::FrontEndWindow& w, game::career::Career& career, int car, bool mph, float sfx) {
     career_ = &career;
     car_ = car;
     mph_ = mph;
+    sfx_ = sfx;
     scene::UiScreen& s = w.screen();
+    stopEngine();
     dyno_.reset();
     s.setView("FRAME_CAR3D", nullptr);
     view_.reset();
@@ -72,6 +76,10 @@ void CareerDynoScreen::open(play::FrontEndWindow& w, game::career::Career& caree
         parts.nitroTank = r.nitroTank;
         const game::RaceCar raceCar = game::loadRaceCar(gameDir_, id, parts, d.parts.get());
         dyno_ = std::make_unique<game::career::Dynamometer>(raceCar, mph, career.random());
+        // Its engine bank as in a race: the "b" one with an exhaust fitted.
+        const assets::CarDef* def = d.cars[size_t(game::career::recordCar(r, d))].def;
+        const std::string bank = def && !def->engineSound.empty() ? def->engineSound : id;
+        startEngine(bank + (r.parts[size_t(assets::PartCategory::Exhaust)] >= 0 ? "b" : ""));
     } catch (const std::exception& e) {
         core::logWarning(std::string("dynamometer: ") + e.what());
     }
@@ -106,6 +114,7 @@ bool CareerDynoScreen::step(play::FrontEndWindow& w, frontend::UiCode code, fron
     scene::UiScreen& s = w.screen();
     if (code == C::Back) {
         sounds.play("CLICK");
+        stopEngine();
         return true;
     }
     if (!dyno_) return code == C::Select;
@@ -117,9 +126,11 @@ bool CareerDynoScreen::step(play::FrontEndWindow& w, frontend::UiCode code, fron
         showAll(s, "SEL_", false);
     } else if (code == C::Select && dyno_->state() == S::Done) {
         sounds.play("CLICK");
+        stopEngine();
         return true;
     }
     dyno_->step(seconds);
+    soundEngine(seconds);
     if (view_) view_->pose(dyno_->vehicle(), seconds);
     if (dyno_->takeWarning()) sounds.play("WARNING");
     // The readouts.
@@ -142,6 +153,39 @@ bool CareerDynoScreen::step(play::FrontEndWindow& w, frontend::UiCode code, fron
     }
     if (shown_ == S::Done) drawCurves(w);
     return false;
+}
+
+void CareerDynoScreen::startEngine(const std::string& bank) {
+    // docs/formats/career.md, "Dynamometer": the engine heard from the
+    // dyno's camera, at its full volume.
+    mixer_ = std::make_unique<audio::Mixer>();
+    output_ = audio::openOutput(*mixer_);
+    if (!output_->active()) return;
+    bank_ = game::loadEngineBank(*mixer_, gameDir_, bank);
+    if (bank_) engine_ = std::make_unique<game::EngineVoices>(*mixer_, *bank_, dyno_->vehicle(), true, 1, 0);
+}
+
+void CareerDynoScreen::stopEngine() {
+    engine_.reset();
+    if (bank_ && mixer_) game::destroyEngineBank(*mixer_, *bank_);
+    bank_.reset();
+    output_.reset();
+    mixer_.reset();
+}
+
+void CareerDynoScreen::soundEngine(float seconds) {
+    if (!engine_ || !dyno_) return;
+    engine_->sound().update(dyno_->vehicle(), seconds, false);
+    const float rate = float(std::max(engine_->bank().sampleRate, 1u));
+    engine_->forEach([&](audio::VoiceId voice, float volume, int pitch) {
+        // The pitch as a playback rate (48000 as recorded, 48 kHz at most),
+        // as in a race.
+        audio::VoiceParams p;
+        p.loop = true;
+        p.volume = std::clamp(volume, 0.0f, 1.0f) * sfx_;
+        p.pitch = std::min(rate * float(pitch) / 48000.0f, 48000.0f) / rate;
+        mixer_->set(voice, p);
+    });
 }
 
 void CareerDynoScreen::results(play::FrontEndWindow& w) {

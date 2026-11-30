@@ -258,7 +258,7 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "careerscheme") scheme_.open(w);
         // The dynamometer: the music at a quarter.
         if (kind == "careerdyno" && career_.career()) {
-            dyno_.open(w, *career_.career(), carselCar_, !options_.kph);
+            dyno_.open(w, *career_.career(), carselCar_, !options_.kph, options_.sfx);
             audio_.setMusicShare(0.25f);
         }
         if (driveKind(kind)) {

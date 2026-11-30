@@ -4,7 +4,8 @@
 // (docs/formats/audio-banks.md, "Engine sound"): from the
 // engine's rpm, the throttle and the clutch, a volume and a pitch for every
 // sample of the car's engine bank. The samples loop all the time; silence
-// is volume 0. Playing them (3D, the mixer) is game::RaceAudio's.
+// is volume 0. Its voices are game::EngineVoices'; where they are heard
+// from, game::RaceAudio's (a race) or the dynamometer's.
 // Details: docs/formats/audio-banks.md, "Engine sound".
 
 #include "assets/audio/engine_sound_tables.h"

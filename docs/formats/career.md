@@ -1002,10 +1002,7 @@ drive clears it, so the next leave saves.)
 - **CAR SPEC**: the spec (`car_stats2`) on top; the menu, its bars and the
   help bar hide until it closes.
 
-**Not yet:** CUSTOMIZE (`custmenu`), TUNING SHOP (`modshop`), DYNAMOMETER
-(`car_rolling`), TEST DRIVE (a one-car race on the test track) and CREW CAR
-SCHEME (`schememenu`) say "Not in Engstrom yet"; the menu's help line; the
-soundtrack the game switches to for a car that needs no repair. **Open:**
+**Not yet:** the menu's help line; the soundtrack the game switches to for a car that needs no repair. **Open:**
 the first camera pose's exact start (the game takes it from a car model
 field); BACK reads "CAREER MENU" when the workshop was reached after a race.
 
@@ -1322,8 +1319,13 @@ physics step (the port's tick; the game steps once per drawn frame).
 **Open:** a car that never passes 97 % in a gear never ends its run (the
 game's rule: BACK leaves); where the game puts the rollers (it takes a
 length of the car's dynamics off the wheels' places); which wheel turns
-them; whether the readouts round or truncate. **To come:** the engine's
-sound.
+them; whether the readouts round or truncate.
+
+The engine sounds throughout, as in a race (its bank, the `b` one with an
+exhaust fitted; the player's own blend), heard from the dyno's camera at
+its full volume, times the SFX option; it stops as the screen is left.
+**Open:** the dyno's 3D sound settings (its own listener object), so the
+port leaves out the distance and DirectSound's own fade.
 
 The curves (the game's StatGraph): 1-pixel lines in 640 × 480 units from
 (130, 342), a sample each 2 across, up by the value × 136 / (the run's top

@@ -12,6 +12,7 @@ add_library(engstrom_game STATIC
     audio/car_effects.cpp
     audio/car_sounds.cpp
     audio/engine_sound.cpp
+    audio/engine_voices.cpp
     audio/race_audio.cpp
     camera/camera_shake.cpp
     camera/chase_camera.cpp

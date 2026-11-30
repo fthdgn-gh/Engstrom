@@ -78,8 +78,6 @@ constexpr float kDs3dMin = 1.0f, kDs3dRolloff = 0.001f;
 constexpr size_t kVoiceLimit = 32;
 constexpr float kCullLevel = 0.01f;
 constexpr float kPlayerPriority = 200.0f, kOtherPriority = 1.0f;
-// Engine bands after idle, as the banks name their samples (<band>on, <band>off).
-const char* const kBands[] = {"min", "low", "mid", "high"};
 
 } // namespace
 
@@ -113,19 +111,12 @@ RaceAudio::RaceAudio(audio::Mixer& mixer, const std::string& installDir, const R
         // With an exhaust fitted the bank's "b" version plays.
         const FittedParts& fitted = rc.parts;
         const std::string bankName = def && !def->engineSound.empty() ? def->engineSound : rc.name;
-        car.bank = loadBank(bankName + (fitted[assets::PartCategory::Exhaust] >= 0 ? "b" : ""));
+        const EngineBank* bank = loadBank(bankName + (fitted[assets::PartCategory::Exhaust] >= 0 ? "b" : ""));
         car.hornName = "carhorn" + std::to_string(fitted.horn);
         float transmissionGain = 0;
-        if (car.bank) {
-            car.engine = std::make_unique<EngineSound>(car.bank->tables, v, rc.player, uint32_t(i + 1));
-            car.idle = start(car.bank->idle);
-            car.on.assign(size_t(car.bank->bands), 0);
-            car.off.assign(size_t(car.bank->bands), 0);
-            for (int b = 1; b < car.bank->bands; ++b) {
-                car.on[size_t(b)] = start(car.bank->on[size_t(b)]);
-                car.off[size_t(b)] = start(car.bank->off[size_t(b)]);
-            }
-            const auto& block2 = car.bank->tables.vol[2];
+        if (bank) {
+            car.engine = std::make_unique<EngineVoices>(mixer_, *bank, v, rc.player, uint32_t(i + 1), i);
+            const auto& block2 = bank->tables.vol[2];
             if (block2.size() > 2) transmissionGain = block2[2].value[0];
         }
         CarSounds::Parts parts;
@@ -153,9 +144,7 @@ RaceAudio::~RaceAudio() {
     mixer_.stop(airhorn_);
     mixer_.stop(rainVoice_);
     for (Car& c : cars_) {
-        mixer_.stop(c.idle);
-        for (audio::VoiceId v : c.on) mixer_.stop(v);
-        for (audio::VoiceId v : c.off) mixer_.stop(v);
+        c.engine.reset();
         for (audio::VoiceId v :
              {c.transmissionOn, c.transmissionOff, c.turbo, c.road, c.nitro, c.horn, c.skid, c.scrape, c.crash}) {
             mixer_.stop(v);
@@ -166,10 +155,7 @@ RaceAudio::~RaceAudio() {
         for (audio::VoiceId v : c.crunch) mixer_.stop(v);
     }
     for (auto& [name, bank] : banks_) {
-        if (!bank) continue;
-        mixer_.destroySound(bank->idle);
-        for (audio::SoundId s : bank->on) mixer_.destroySound(s);
-        for (audio::SoundId s : bank->off) mixer_.destroySound(s);
+        if (bank) destroyEngineBank(mixer_, *bank);
     }
     for (audio::SoundId s : raceSounds_) mixer_.destroySound(s);
 }
@@ -204,47 +190,11 @@ RaceAudio::Named RaceAudio::named(const std::string& name) const {
     return it == named_.end() ? Named{} : it->second;
 }
 
-const RaceAudio::Bank* RaceAudio::loadBank(const std::string& name) {
+const EngineBank* RaceAudio::loadBank(const std::string& name) {
     const std::string key = core::toLower(name);
     auto it = banks_.find(key);
     if (it != banks_.end()) return it->second.get();
-    std::unique_ptr<Bank> bank;
-    try {
-        core::GameFiles files(installDir_);
-        const std::string dir = "audio/cars/" + key + "/" + key;
-        auto dat = files.readLoose(dir + ".dat");
-        auto rev = files.readLoose(dir + ".rev");
-        auto vol = files.readLoose(dir + ".vol");
-        if (!dat || !rev || !vol) throw std::runtime_error("no engine bank " + dir);
-        const assets::AudioBank samples = assets::parseAudioBank(*dat, false, dir + ".dat");
-        bank = std::make_unique<Bank>();
-        bank->tables = assets::parseEngineSoundTables(*rev, *vol, dir);
-        bank->bands = bank->tables.bands;
-        const auto sound = [&](const std::string& sampleName) -> audio::SoundId {
-            const assets::AudioSample* s = samples.find(sampleName);
-            if (!s) return 0;
-            bank->sampleRate = s->sampleRate;
-            return mixer_.createSound(s->samples, s->sampleRate, s->channels);
-        };
-        bank->idle = sound("idle");
-        // The bands after idle are the ones the bank has samples for, in
-        // order (tries min, low, mid and high).
-        bank->on.assign(size_t(bank->bands), 0);
-        bank->off.assign(size_t(bank->bands), 0);
-        int band = 1;
-        for (const char* b : kBands) {
-            if (band >= bank->bands) break;
-            if (!samples.find(std::string(b) + "on")) continue;
-            bank->on[size_t(band)] = sound(std::string(b) + "on");
-            bank->off[size_t(band)] = sound(std::string(b) + "off");
-            ++band;
-        }
-        if (band != bank->bands) core::logWarning(dir + ": fewer engine samples than its .rev's bands");
-    } catch (const std::exception& e) {
-        core::logWarning(std::string("engine sound: ") + e.what());
-        bank.reset();
-    }
-    return (banks_[key] = std::move(bank)).get();
+    return (banks_[key] = loadEngineBank(mixer_, installDir_, key)).get();
 }
 
 void RaceAudio::place(core::Vec3 emitter) {
@@ -417,19 +367,14 @@ void RaceAudio::update(const RaceSession& session, const Listener& listener, flo
         const auto fade = [&](const Source& s) { return Fade{2.0f * s.distance, s.rolloff * factor, group, 2.0f}; };
 
         if (c.engine) {
-            c.engine->update(v, dt, preStart);
+            c.engine->sound().update(v, dt, preStart);
             const Fade engine = fade(kEngine);
-            const uint32_t rate = c.bank->sampleRate;
-            const auto set = [&](audio::VoiceId voice, float volume, int pitch) {
+            const uint32_t rate = c.engine->bank().sampleRate;
+            c.engine->forEach([&](audio::VoiceId voice, float volume, int pitch) {
                 submit(params(voice, volume, pitch, rate, engine, true));
-            };
-            set(c.idle, c.engine->idleVolume(), c.engine->pitch(0));
-            for (int b = 1; b < c.engine->bands(); ++b) {
-                set(c.on[size_t(b)], c.engine->onVolume(b), c.engine->pitch(b));
-                set(c.off[size_t(b)], c.engine->offVolume(b), c.engine->pitch(b));
-            }
+            });
             CarSounds& s = *c.sounds;
-            s.update(v, *c.engine, dt);
+            s.update(v, c.engine->sound(), dt);
 
             // Loops.
             const auto loop = [&](audio::VoiceId voice, const char* name, float volume, int pitch, const Fade& f) {

@@ -10,6 +10,7 @@
 #include "core/math.h"
 #include "game/audio/car_sounds.h"
 #include "game/audio/engine_sound.h"
+#include "game/audio/engine_voices.h"
 #include "game/race/race_session.h"
 
 #include <array>
@@ -85,19 +86,9 @@ public:
     void update(const RaceSession& session, const Listener& listener, float dt);
 
 private:
-    struct Bank {
-        int bands = 0;
-        assets::EngineSoundTables tables;
-        audio::SoundId idle = 0;
-        std::vector<audio::SoundId> on, off;  // by band (index 0 unused)
-        uint32_t sampleRate = 24000;
-    };
     struct Car {
-        const Bank* bank = nullptr;
-        std::unique_ptr<EngineSound> engine;
+        std::unique_ptr<EngineVoices> engine;  // none without a bank
         std::unique_ptr<CarSounds> sounds;
-        audio::VoiceId idle = 0;
-        std::vector<audio::VoiceId> on, off;
         audio::VoiceId transmissionOn = 0, transmissionOff = 0, turbo = 0, road = 0, nitro = 0;
         audio::VoiceId horn = 0;  // playing while the car sounds its horn
         // Effect sounds (game::CarEffects): the skid loop and its sample, the
@@ -134,7 +125,7 @@ private:
         float level = 0, key = 0;
     };
 
-    const Bank* loadBank(const std::string& name);
+    const EngineBank* loadBank(const std::string& name);
     void loadRaceBank(const std::string& bank);  // under audio/, no extension (e.g. "3d/3d")
     Named named(const std::string& name) const;
     // A voice's settings at the emitter last placed (place()): the game's
@@ -153,8 +144,8 @@ private:
 
     audio::Mixer& mixer_;
     std::string installDir_;
-    std::map<std::string, std::unique_ptr<Bank>> banks_;  // engine banks by lower-case name
-    std::map<std::string, Named> named_;                  // race banks' sounds by name
+    std::map<std::string, std::unique_ptr<EngineBank>> banks_;  // engine banks by lower-case name
+    std::map<std::string, Named> named_;                        // race banks' sounds by name
     std::vector<audio::SoundId> raceSounds_;
     std::vector<Car> cars_;
     // The start's airhorn: the count it last sounded, whether the race was
