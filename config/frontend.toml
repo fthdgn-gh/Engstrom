@@ -790,7 +790,7 @@ follow   = "MENUBG"
 on.back  = "goto cmsmainmenu"
 on.graph = "goto cmsstats"
 on.cars  = "goto cmsstatscarcollection"
-on.map   = "message not_yet"
+on.map   = "goto cmsrespect"
 
 [window.cmsstats]
 kind    = "CareerStats"
@@ -820,3 +820,9 @@ career_text = "shop_buy"
 [message.career_now_prototype]
 choices = "ok"
 lines   = [1542]
+
+# The city map (docs/formats/career.md, "The city map").
+[window.cmsrespect]
+kind    = "CareerCityMap"
+menu    = "MENU"
+on.back = "goto cmsstatsmenu"

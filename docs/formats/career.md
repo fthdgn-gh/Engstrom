@@ -1058,8 +1058,26 @@ win more mods". **Open:** German puts the pack's name before "BUY".
   column, SORT (OK) orders the cars by it, highest first; MOD CAR (the
   second select) opens the car's workshop menu, whose leave comes back here.
 
-**Not yet:** the city map (`CMSRespect`). **Open:** the series colours'
-byte order (read as ARGB).
+- **The city map** (`CMSRespect`, "CITY MAP AND CREW INFORMATION"): the city
+  (`Angel_City`, light `respect`) and its nine district overlays
+  (`ui_westanderson`, `ui_sanricardo`, `ui_campbellhills`, `ui_downtown`,
+  `ui_angelnorth`, `ui_westanderson`, `ui_southside`, `ui_eastangel`,
+  `ui_engstrom`) lifted 2000 cm over it (the seventh 4000), each tinted
+  ARGB (0x33, 255 − a, a, 0), a = min(respect, 1000) × 0.255 of crew k (red
+  at 0, green from 1000; overlay 0 the player's crew). A strip: OVERVIEW
+  (532), then the eight crews (118..125); every visit starts on OVERVIEW,
+  all districts shown, the camera orbiting (−0.1 rad/s, pitch held in
+  [−1.5, −0.4]) 4 km out; a crew: its district only, the camera gliding
+  to it and orbiting 3 km out, DETAILS shown. DETAILS opens the CREW INFO
+  panel (leader, location, main respect source, challenge marks, members
+  724 + i, experience 732 + i, favourite cars 740 + i, the respect bar and
+  number, the crew's logo); BACK closes it, BACK again goes to the stats.
+  The music drops to a quarter while it is open.
+
+**Not yet:** the city map's narration (the UI speech bank's `narrAC`..
+`narrWA`, 4 s after each view change). **Open:** the series colours' byte
+order (read as ARGB); how the game's overlay material uses the tint (the
+port multiplies by it).
 
 ## Car spec
 

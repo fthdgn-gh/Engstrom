@@ -10,6 +10,7 @@
 #include "frontend/ui_input.h"
 #include "frontend/ui_sounds.h"
 #include "game/career/career.h"
+#include "play/city_map_view.h"
 #include "play/front_end_window.h"
 
 #include <array>
@@ -21,7 +22,10 @@ namespace engstrom {
 
 class CareerInfoScreens {
 public:
-    explicit CareerInfoScreens(const std::vector<std::string>& strings) : strings_(strings) {}
+    CareerInfoScreens(gfx::Device& device, std::string gameDir, const std::vector<std::string>& strings,
+                      bool widescreen)
+        : device_(device), gameDir_(std::move(gameDir)), strings_(strings), widescreen_(widescreen) {}
+    ~CareerInfoScreens();
     void use(game::career::Career* career) { career_ = career; }
 
     // --- The crew: the four slots, the focused one's stats.
@@ -50,6 +54,11 @@ public:
     CarsChoice stepCars(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
     int modCar() const { return modCar_; }
 
+    // --- The city map: true from step: BACK (the panel closed).
+    void openMap(play::FrontEndWindow& w);
+    bool stepMap(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
+    void animateMap(float seconds);
+
 private:
     std::string line(int n) const;
     void showMate(play::FrontEndWindow& w);
@@ -58,9 +67,18 @@ private:
     int cashScale() const;
     void sortCars();
     void fillCars(play::FrontEndWindow& w);
+    int mainRespectSource(int crew) const;
+    void fillPanel(play::FrontEndWindow& w);
+    void showPanel(play::FrontEndWindow& w, bool on);
 
+    gfx::Device& device_;
+    std::string gameDir_;
     const std::vector<std::string>& strings_;
+    bool widescreen_;
     game::career::Career* career_ = nullptr;
+    std::unique_ptr<play::CityMapView> map_;
+    int mapView_ = -1;
+    bool panel_ = false;
     std::unique_ptr<frontend::ButtonFocus> crewFocus_, graphFocus_;
     std::string lastFocus_;
     // The overview: each crew's three challenges "can be raced now".

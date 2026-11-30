@@ -59,7 +59,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       carSpec_(strings_),
       host_(device, settings.gameDir, strings_, settings.widescreen),
       phone_(strings_),
-      info_(strings_),
+      info_(device, settings.gameDir, strings_, settings.widescreen),
       shop_(strings_),
       profileScreens_(strings_, settings.gameDir),
       optionsScreens_(options, strings_, [this] { optionsChanged(); }),
@@ -161,8 +161,13 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "careercarmenu" && career_.career()) carMenu_.open(w, *career_.career(), carselCar_);
         // The crew and stats screens.
         if (kind == "careercrew" || kind == "careerrespectoverview" || kind == "careerrespecthelp" ||
-            kind == "careerstatsmenu" || kind == "careerstats" || kind == "careerstatscars") {
+            kind == "careerstatsmenu" || kind == "careerstats" || kind == "careerstatscars" ||
+            kind == "careercitymap") {
             info_.use(career_.career());
+            if (kind == "careercitymap") {
+                info_.openMap(w);
+                audio_.setMusicShare(0.25f);
+            }
             if (kind == "careercrew") info_.openCrew(w);
             if (kind == "careerrespectoverview") info_.openOverview(w);
             if (kind == "careerrespecthelp") info_.openHelp(w);
@@ -953,6 +958,11 @@ void FrontEnd::stepInfo(const std::string& name, const std::string& kind, fronte
         if (r == 2) go("map");
     } else if (kind == "careerstats") {
         if (info_.stepGraph(w, code, sounds_)) go("back");
+    } else if (kind == "careercitymap") {
+        if (info_.stepMap(w, code, sounds_)) {
+            audio_.setMusicShare(1.0f);
+            go("back");
+        }
     } else {
         switch (info_.stepCars(w, code, sounds_)) {
             case CareerInfoScreens::CarsChoice::Back:
@@ -1034,7 +1044,7 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         }
     }
     if (kind == "careercrew" || kind == "careerrespectoverview" || kind == "careerrespecthelp" ||
-        kind == "careerstatsmenu" || kind == "careerstats" || kind == "careerstatscars") {
+        kind == "careerstatsmenu" || kind == "careerstats" || kind == "careerstatscars" || kind == "careercitymap") {
         stepInfo(name, kind, code, seconds);
         return;
     }
@@ -1691,6 +1701,7 @@ void FrontEnd::draw(gfx::Device& device, float width, float height, float second
     if (topKind == "careerdealer" || topKind == "careerworkshop") dealer_.animateList(window(top), frameSeconds);
     if (topKind == "careercarbuy") dealer_.animateBuy(frameSeconds);
     if (topKind == "careercarmenu") carMenu_.animate(frameSeconds);
+    if (topKind == "careercitymap") info_.animateMap(frameSeconds);
     if (topKind == "careerhostsetup" || topKind == "careerhostrace" || topKind == "careerhostsummary")
         host_.animate(frameSeconds);
     if (topKind == "careercarspec") carSpec_.animate(window(top), frameSeconds);

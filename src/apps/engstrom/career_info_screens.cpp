@@ -51,6 +51,8 @@ bool isContact(const game::career::Phone& p, int crew) {
 
 } // namespace
 
+CareerInfoScreens::~CareerInfoScreens() = default;
+
 std::string CareerInfoScreens::line(int n) const {
     return n >= 0 && size_t(n) < strings_.size() ? strings_[size_t(n)] : std::string();
 }
@@ -193,17 +195,7 @@ void CareerInfoScreens::openHelp(play::FrontEndWindow& w) {
     // Each crew's main respect source: its largest respect factor, the
     // damage one never counted, the first of equals.
     for (int i = 1; i < kCrews; ++i) {
-        const auto& f = career_->data().crews[size_t(i)].file.respectFactor;
-        int best = 0;
-        float top = 0.0f;
-        for (int k = 0; k < int(f.size()); ++k) {
-            if (k == 3) continue;
-            if (f[size_t(k)] > top) {
-                top = f[size_t(k)];
-                best = k;
-            }
-        }
-        s.setText("RESPECTTXT" + number(i), line(297 + best));
+        s.setText("RESPECTTXT" + number(i), line(297 + mainRespectSource(i)));
         s.setMultiline("RESPECTTXT" + number(i), true);
     }
     s.setText("HELP", line(1969));
@@ -528,6 +520,120 @@ CareerInfoScreens::CarsChoice CareerInfoScreens::stepCars(play::FrontEndWindow& 
         fillCars(w);
     }
     return CarsChoice::None;
+}
+
+int CareerInfoScreens::mainRespectSource(int crew) const {
+    // The largest respect factor (damage never counted; the first of equals).
+    const auto& f = career_->data().crews[size_t(crew)].file.respectFactor;
+    int best = 0;
+    float top = 0.0f;
+    for (int k = 0; k < int(f.size()); ++k) {
+        if (k == 3) continue;
+        if (f[size_t(k)] > top) {
+            top = f[size_t(k)];
+            best = k;
+        }
+    }
+    return best;
+}
+
+// --- The city map ------------------------------------------------------------------------
+
+void CareerInfoScreens::openMap(play::FrontEndWindow& w) {
+    if (!career_) return;
+    scene::UiScreen& s = w.screen();
+    // OVERVIEW and the eight crews; every visit starts on OVERVIEW.
+    if (frontend::Menu* menu = w.menus().find("MENU")) {
+        std::vector<frontend::MenuItem> items;
+        std::vector<std::string> captions;
+        for (int v = 0; v < kCrews; ++v) {
+            frontend::MenuItem item;
+            item.caption = v == 0 ? line(532) : line(117 + v);
+            item.value = float(v);
+            items.push_back(item);
+            captions.push_back(item.caption);
+        }
+        menu->setItems(items);
+        menu->select(0);
+        s.setMenuItems("MENU", captions);
+    }
+    showPanel(w, false);
+    for (const char* id : {"SEL_BUT", "SEL_TEXT"}) s.setVisible(id, false);
+    if (!map_) map_ = std::make_unique<play::CityMapView>(device_, gameDir_, widescreen_);
+    // Each district tinted by its crew's respect: red at 0, green from 1000.
+    for (int k = 0; k < kCrews; ++k) {
+        const int a = int(float(std::min(career_->state().crews[size_t(k)].respect, 1000)) * 255.0f * 0.001f);
+        map_->setTint(k, 0x33000000u | (uint32_t(255 - a) << 16) | (uint32_t(a) << 8));
+    }
+    mapView_ = -1;
+    play::CityMapView* map = map_.get();
+    s.setView("MAP3D", [map](gfx::Device& dev, const scene::UiScreen::ViewRect& r) { map->draw(dev, r); });
+}
+
+void CareerInfoScreens::showPanel(play::FrontEndWindow& w, bool on) {
+    panel_ = on;
+    for (const assets::UiElement& e : w.screen().window().elements) {
+        if (e.id.find("DATA") != std::string::npos) w.screen().setVisible(e.id, on);
+    }
+}
+
+void CareerInfoScreens::fillPanel(play::FrontEndWindow& w) {
+    // The shown crew's information (written whether the panel is open or
+    // not).
+    if (mapView_ <= 0) return;
+    scene::UiScreen& s = w.screen();
+    const int i = mapView_;
+    const game::career::CareerData& d = career_->data();
+    const game::career::CrewData& cd = d.crews[size_t(i)];
+    const game::career::CrewState& c = career_->state().crews[size_t(i)];
+    s.setTexture("DATA_LOGO", career_->crewLogo(i));
+    const int district = cd.file.circuits.empty() ? 0 : d.districtOf(cd.file.circuits[0].track);
+    s.setText("DATA_LOCATION_VAL", line(575 + district));
+    s.setText("DATA_LEADER_VAL", cd.file.members.empty() ? std::string() : cd.file.members[0].name);
+    s.setText("DATA_RESPECT_VAL", core::withThousands(c.respect));
+    s.setValue("DATA_RESPECT_METER", std::min(float(c.respect) / 1500.0f, 1.0f));
+    s.setText("DATA_BIO_VAL1", line(724 + i));
+    s.setText("DATA_BIO_VAL2", line(732 + i));
+    s.setText("DATA_BIO_VAL3", line(740 + i));
+    for (const char* id : {"DATA_BIO_VAL1", "DATA_BIO_VAL2", "DATA_BIO_VAL3"}) s.setMultiline(id, true);
+    s.setText("DATA_RESPECTS_VAL", line(297 + mainRespectSource(i)));
+    for (int n = 0; n < 3; ++n)
+        s.setTexture("DATA_CHALL" + number(n + 1), c.challengeWon[size_t(n)] ? "ui_yes" : "ui_no");
+}
+
+bool CareerInfoScreens::stepMap(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds) {
+    using C = frontend::UiCode;
+    if (!career_) return code == C::Back;
+    scene::UiScreen& s = w.screen();
+    if (code == C::Back && !panel_) {
+        sounds.play("CLICK");
+        return true;
+    }
+    // DETAILS opens the crew's panel, BACK closes it.
+    if (mapView_ > 0 && ((code == C::Select && !panel_) || (code == C::Back && panel_))) {
+        sounds.play("CLICK");
+        showPanel(w, !panel_);
+        for (const char* id : {"SEL_BUT", "SEL_TEXT"}) s.setVisible(id, !panel_);
+    }
+    const frontend::Menu* menu = w.menus().find("MENU");
+    const frontend::MenuItem* item = menu ? menu->selectedItem() : nullptr;
+    const int v = item ? int(item->value) : 0;
+    if (v != mapView_ && map_) {
+        mapView_ = v;
+        map_->show(v);
+        fillPanel(w);
+        if (v == 0) {
+            showPanel(w, false);
+            for (const char* id : {"SEL_BUT", "SEL_TEXT"}) s.setVisible(id, false);
+        } else if (!panel_) {
+            for (const char* id : {"SEL_BUT", "SEL_TEXT"}) s.setVisible(id, true);
+        }
+    }
+    return false;
+}
+
+void CareerInfoScreens::animateMap(float seconds) {
+    if (map_) map_->step(seconds);
 }
 
 } // namespace engstrom
