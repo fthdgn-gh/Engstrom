@@ -232,6 +232,8 @@ void CareerDealer::openBuy(play::FrontEndWindow& w) {
     if (chosen_ < 0 || chosen_ >= int(stock.size())) return;
     const game::career::StockCar& c = stock[size_t(chosen_)];
     const game::career::CarRecord r = stockRecord(c);
+    // A Poor car's damage, drawn as the screen opens.
+    career_->viewStock(chosen_);
     const play::ShowroomView::Kind kind = !c.used            ? play::ShowroomView::Kind::New
                                           : c.condition == 2 ? play::ShowroomView::Kind::Poor
                                                              : play::ShowroomView::Kind::Used;

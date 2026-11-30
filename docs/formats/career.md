@@ -878,12 +878,28 @@ highest first (equal power keeps its order).
 4. a NEW car sold used: price = trunc(trunc(price × 0.8) − mileage × 0.1);
 5. condition: Good when the mileage is over 20000, else Excellent;
 6. a used car: `rand() % 100` > 60 → Poor: `rand() % 3` + 1 = its damage
-   pattern (applied when the car is bought), price × 0.9;
+   pattern (below), price × 0.9;
 7. paint: a random palette entry (`rand() % entries`), its base colour for
    all three colours, no shine;
 8. its power as stock.
 
 Dealer cars are always stock.
+
+**A Poor car's damage** is drawn each time its purchase screen opens
+(`rand()`; bought or not), and the car bought keeps the last drawn: 25
+hits, each adding to the damage cell its point bins to (as a dent's,
+damage.md), capped at 20. With r a draw, k1 = 1/65534 and k2 = 1/32767
+(the game's floats), the coin is r × k2 > 0.5:
+
+- **1, the front:** x = r × k1 × 400 + 70, made negative on the coin;
+  y = r % 30 + 40; the point (x, y, 400); 8 a hit.
+- **3, the rear:** the same at z = −400.
+- **2, one side:** first the coin (+x side if it comes up, else −x); then
+  y = r % 100 + 40, z = (r × k2 − 0.5) × 400; the point (±400, y, z); 24
+  a hit (so every cell it reaches ends full).
+
+**Open:** whether the scrapyard shows the dents (the port does not yet);
+whether the draws share the career's `rand()` sequence (the port's do).
 
 **The dealership** (`CMSCarDealership`, "MR. JEFFS MOTORS"; the DEALERSHIP
 of the hub, and after the intro race): the stock as a list, one row per

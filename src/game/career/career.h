@@ -9,6 +9,7 @@
 // order the document lists them.
 
 #include "core/crt_random.h"
+#include "game/career/career_cars.h"
 #include "game/career/career_data.h"
 #include "game/career/career_state.h"
 
@@ -130,7 +131,11 @@ public:
     // goes to the hub, not the garage (the session's, as the game's).
     bool pinkSlipLost = false;
     enum class Deal { Done, NoMoney, GarageFull };
-    // Stock car `stock` bought: into the garage, the stock one fewer.
+    // The purchase screen opened on stock car `stock`: a Poor car's damage
+    // is drawn now (again at every opening), before it is bought.
+    void viewStock(int stock);
+    // Stock car `stock` bought: into the garage (a Poor car with the damage
+    // drawn as it was viewed), the stock one fewer.
     Deal buyCar(int stock);
     // Garage car `index` sold for its sell value.
     void sellCar(int index);
@@ -206,7 +211,9 @@ public:
     core::CrtRandom& random() { return random_; }
 
 private:
-    int moneyMark_ = -1;  // the money at the last leave (moneyChangedSinceMark)
+    int viewedStock_ = -1;     // the stock car the purchase screen shows
+    RaceDamage viewedDamage_;  // ... its damage (a Poor car's)
+    int moneyMark_ = -1;       // the money at the last leave (moneyChangedSinceMark)
     void resetCrews();
     void resetPlayer();
     void resetMates();

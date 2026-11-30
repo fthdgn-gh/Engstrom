@@ -1,5 +1,6 @@
 #include "game/career/career_cars.h"
 
+#include "game/race/car_damage.h"
 #include "game/race/fitted_parts.h"
 
 #include <algorithm>
@@ -103,6 +104,42 @@ void addRaceDamage(CarRecord& car, const RaceDamage& damage) {
     if (damage.steering) car.steeringDamaged = 1;
     if (damage.turbo) car.turboBlown = 1;
     if (damage.leak) car.nitroLeak = 1;
+}
+
+RaceDamage poorCarDamage(int pattern, core::CrtRandom& random) {
+    RaceDamage out;
+    if (pattern < 1 || pattern > 3) return out;
+    // The game's float constants: 1/65534 and 1/32767 (as stored).
+    float k1 = 0, k2 = 0;
+    const uint32_t b1 = 0x37800100u, b2 = 0x38000100u;
+    std::memcpy(&k1, &b1, sizeof k1);
+    std::memcpy(&k2, &b2, sizeof k2);
+    constexpr int kHits = 25;
+    constexpr float kMinX = 70.0f, kAmount = 8.0f, kReach = 400.0f;
+    std::array<float, 256> old{};
+    const auto hit = [&](core::Vec3 q, float amount) {
+        const int cell = game::dentCell(q);
+        if (cell >= 0 && cell < 256) old[size_t(cell)] = std::min(old[size_t(cell)] + amount, 20.0f);
+    };
+    if (pattern == 2) {
+        // One side, three times as hard.
+        const bool right = float(random.next()) * k2 > 0.5f;
+        for (int i = 0; i < kHits; ++i) {
+            const float y = float(random.next() % 100 + 40);
+            const float z = (float(random.next()) * k2 - 0.5f) * kReach;
+            hit({right ? kReach : -kReach, y, z}, kAmount * 3.0f);
+        }
+    } else {
+        // The front (1) or the rear (3).
+        for (int i = 0; i < kHits; ++i) {
+            float x = float(random.next()) * k1 * kReach + kMinX;
+            if (float(random.next()) * k2 > 0.5f) x = -x;
+            const float y = float(random.next() % 30 + 40);
+            hit({x, y, pattern == 1 ? kReach : -kReach}, kAmount);
+        }
+    }
+    for (size_t c = 0; c < old.size(); ++c) out.cells[c] = old[c];
+    return out;
 }
 
 CarRecord newCarRecord(const CareerData& data, int car) {

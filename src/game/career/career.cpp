@@ -838,9 +838,17 @@ void Career::openGarage() {
     sampleHistory();
 }
 
+void Career::viewStock(int stock) {
+    const Dealer& d = state_.dealer;
+    viewedStock_ = stock;
+    viewedDamage_ = {};
+    if (stock < 0 || stock >= int(d.stock.size())) return;
+    viewedDamage_ = poorCarDamage(d.stock[size_t(stock)].damagePattern, random_);
+}
+
 Career::Deal Career::buyCar(int stock) {
     // docs/formats/career.md, "The car dealer": at its price; the garage
-    // holds 55. Open: the damage a Poor car arrives with (not given here).
+    // holds 55; a Poor car with the damage drawn as it was viewed.
     Dealer& d = state_.dealer;
     if (stock < 0 || stock >= int(d.stock.size())) return Deal::NoMoney;
     const StockCar s = d.stock[size_t(stock)];
@@ -849,11 +857,13 @@ Career::Deal Career::buyCar(int stock) {
     CarRecord r = newCarRecord(*data_, s.car);
     r.base = r.metallic = r.pearl = s.base;
     computePower(r, *data_);
+    if (stock == viewedStock_) addRaceDamage(r, viewedDamage_);
     r.invested += float(s.price);
     state_.player.carSpending += s.price;
     addMoney(-s.price);
     state_.garage.push_back(r);
     d.stock.erase(d.stock.begin() + stock);
+    viewedStock_ = -1;
     for (size_t i = 0; i < d.stock.size(); ++i) d.stock[i].slot = int32_t(i);
     garageChanged();
     return Deal::Done;

@@ -13,6 +13,7 @@
 #include "game/career/career_save.h"
 #include "game/career/career_styling.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <sstream>
@@ -107,6 +108,30 @@ bool eventsHold(const Career& career) {
 } // namespace
 
 int main() {
+    {
+        // A Poor car's damage: patterns 1 and 3 hit 8 a time (capped at
+        // 20), pattern 2 24 (so every cell it touches is full).
+        core::CrtRandom r1(7), r2(7), r3(7);
+        const auto damaged = [](const game::career::RaceDamage& d, float& top) {
+            int n = 0;
+            top = 0;
+            for (float v : d.cells) {
+                n += v > 0.0f;
+                top = std::max(top, v);
+            }
+            return n;
+        };
+        float top1 = 0, top2 = 0, top3 = 0;
+        const int n1 = damaged(game::career::poorCarDamage(1, r1), top1);
+        const int n2 = damaged(game::career::poorCarDamage(2, r2), top2);
+        const int n3 = damaged(game::career::poorCarDamage(3, r3), top3);
+        bool side = true;
+        for (float v : game::career::poorCarDamage(2, r2).cells) side = side && (v == 0.0f || v == 20.0f);
+        check(n1 > 0 && n2 > 0 && n3 > 0 && top1 <= 20.0f && top3 <= 20.0f && top2 == 20.0f && side,
+              "a Poor car's damage: 25 hits into cells, capped at 20; one side's cells full");
+        check(game::career::poorCarDamage(0, r1).cells == game::career::RaceDamage{}.cells,
+              "a car that is not Poor arrives clean");
+    }
     {
         // Styling's prices and the body kits' unlock.
         using namespace game::career;
