@@ -133,6 +133,34 @@ int main() {
               "a car that is not Poor arrives clean");
     }
     {
+        // A rival crew's look on its car (docs/formats/career.md, "A rival
+        // crew's look"): crew 1's values from the game's files.
+        auto data = madeUpData();
+        check(data->crewVinyls == std::array<int, kCrews>{2, 2, 8, 7, 1, 4, 3, 5, 6}, "the crews' vinyls");
+        data->neonColours = {0xffff0000, 0xff00ff00, 0xff0000ff, 0xffff00ff, 0xffffff00, 0xffff8000};
+        data->wheelColours.assign(22, 0xff000000);
+        data->wheelColours[18] = 0xffffc000;
+        assets::CrewFile& f = data->crews[1].file;
+        f.base = {191, 150, 13};
+        f.metallicShine = 0.5f;
+        f.neon = 4;
+        f.wheels = 43;
+        f.wheelColour = 18;
+        CarRecord car;
+        game::career::applyCrewLook(car, 1, *data);
+        check(car.base == 0x80bf960d && car.metallicShine == 0.5f && car.parts[4] == 43 && car.visual[9] == 1 &&
+                  car.neonColour == 0xffffff00 && car.rimColoured == 1 && car.rimColour == 0xffffc000 &&
+                  car.decalColour == 0,
+              "crew 1's look: paint, rim, neon, rim colour, no decal colour");
+        f.neon = 9;
+        CarRecord other;
+        game::career::applyCrewLook(other, 1, *data);
+        check(other.neonColour == 0xffff0000, "a neon past the list: the first");
+        CarRecord own;
+        game::career::applyCrewLook(own, 0, *data);
+        check(own.base == CarRecord{}.base && own.visual[9] == -1, "the player's crew: its cars as they are");
+    }
+    {
         // Styling's prices and the body kits' unlock.
         using namespace game::career;
         check(bodyKitPrice(kNoPart, 0) == 500 && bodyKitPrice(0, 2) == 500 && bodyKitPrice(2, 2) == 0 &&

@@ -41,10 +41,10 @@ std::string CareerGridWalk::line(int n) const {
     return n >= 0 && size_t(n) < strings_.size() ? strings_[size_t(n)] : std::string();
 }
 
-const game::career::CarRecord& CareerGridWalk::carOf(const game::career::Meeting::GridEntry& g) const {
+game::career::CarRecord CareerGridWalk::carOf(const game::career::Meeting::GridEntry& g) const {
     const game::career::CareerState& s = career_->state();
     if (g.crew == 0 && g.car >= 0 && g.car < int(s.garage.size())) return s.garage[size_t(g.car)];
-    return career_->crewCarRecord(g.crew, g.car);
+    return career_->crewCarDressed(g.crew, g.car);
 }
 
 void CareerGridWalk::open(play::FrontEndWindow& w, game::career::Career& career, game::career::Meeting& meeting) {

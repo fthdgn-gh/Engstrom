@@ -3,6 +3,8 @@
 #include "game/race/car_damage.h"
 #include "game/race/fitted_parts.h"
 
+#include "assets/car/car_defs.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -204,6 +206,44 @@ void randomiseRecord(CarRecord& car, const CareerData& data, bool best, int leve
 
 void computePower(CarRecord& car, const CareerData& data) {
     car.bhp = data.power(recordCar(car, data), car.parts, car.chip);
+}
+
+void applyCrewLook(CarRecord& car, int crew, const CareerData& data) {
+    if (crew < 1 || crew >= kCrews) return;
+    const assets::CrewFile& f = data.crews[size_t(crew)].file;
+    // The paint, its alpha 0x80 as the crew file's colours are read.
+    const auto argb = [](const assets::CrewFile::Rgb& c) {
+        return 0x80000000u | uint32_t(c.r) << 16 | uint32_t(c.g) << 8 | uint32_t(c.b);
+    };
+    car.base = argb(f.base);
+    car.metallic = argb(f.metallic);
+    car.pearl = argb(f.pearl);
+    car.metallicShine = f.metallicShine;
+    car.pearlShine = f.pearlShine;
+    // The rim (a wheels.txt part), the neon (its colour: the cardefs list,
+    // the first out of range), the rim colour (the game does not check its
+    // range: the port leaves the car's own out of range).
+    car.parts[size_t(assets::PartCategory::Wheel)] = int8_t(f.wheels);
+    car.visual[9] = 1;
+    if (!data.neonColours.empty()) {
+        const bool in = f.neon >= 0 && size_t(f.neon) < data.neonColours.size();
+        car.neonColour = data.neonColours[in ? size_t(f.neon) : 0];
+    }
+    car.rimColoured = 1;
+    if (f.wheelColour >= 0 && size_t(f.wheelColour) < data.wheelColours.size())
+        car.rimColour = data.wheelColours[size_t(f.wheelColour)];
+    // The vinyl: PROTO on a prototype, else the crew's of the car's DECAL
+    // list (counted from its end); no decal colour.
+    if (prototypeParts(car.parts, data) > 3) {
+        car.visual[8] = 0;
+    } else {
+        const int index = recordCar(car, data);
+        const assets::CarDef* def = index > 0 ? data.cars[size_t(index)].def : nullptr;
+        const int n = def ? int(assets::partList(*def, 8).meshes.size()) : 0;
+        const int vinyl = n - data.crewVinyls[size_t(crew)];
+        if (vinyl >= 0) car.visual[8] = int8_t(vinyl);
+    }
+    car.decalColour = 0;
 }
 
 int prototypeParts(const std::array<int8_t, kSlots>& parts, const CareerData& data) {

@@ -107,7 +107,7 @@ CareerRace careerRace(const Career& career, const Meeting& meeting, const Meetin
 
     for (size_t i = 0; i < meeting.grid().size(); ++i) {
         const Meeting::GridEntry& g = meeting.grid()[i];
-        const CarRecord& record = career.crewCarRecord(g.crew, g.car);
+        const CarRecord record = career.crewCarDressed(g.crew, g.car);
         RaceEntry entry;
         entry.car = data.cars[size_t(g.carTable)].id;
         entry.player = g.crew == 0 && g.member == 0 && meeting.playerDrives();
@@ -141,22 +141,7 @@ CareerRace careerRace(const Career& career, const Meeting& meeting, const Meetin
         entry.parts.gearSlider = record.gearSlider;
         entry.parts.chip = record.chip;
         entry.parts.horn = int(record.horn);
-        assets::CarLook look = recordLook(record, data);
-        if (g.crew != 0) {
-            // Open: how the game dresses a rival's car; the port gives it its
-            // crew's CarColours.
-            const assets::CrewFile& f = data.crews[size_t(g.crew)].file;
-            const auto set = [](const assets::CrewFile::Rgb& c, float out[3]) {
-                out[0] = float(c.r) / 255.0f;
-                out[1] = float(c.g) / 255.0f;
-                out[2] = float(c.b) / 255.0f;
-            };
-            set(f.base, look.paint.base);
-            set(f.metallic, look.paint.metallic);
-            set(f.pearl, look.paint.pearlescent);
-            look.paint.metallicShine = f.metallicShine;
-            look.paint.pearlescentShine = f.pearlShine;
-        }
+        const assets::CarLook look = recordLook(record, data);
         RaceSpecCar car;
         car.driver = entry.player ? 0 : g.crew == 0 ? -1 : g.crew;
         car.car = entry.car;

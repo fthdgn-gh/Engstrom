@@ -499,7 +499,8 @@ void BetAftermath::close() {
             // A copy of the rival leader's car joins the garage.
             for (const Meeting::GridEntry& g : meeting_.grid()) {
                 if (g.crew != b.rival || g.member != 0) continue;
-                CarRecord car = career_.crewCarRecord(g.crew, g.car);
+                // (in its crew's look, which it keeps)
+                CarRecord car = career_.crewCarDressed(g.crew, g.car);
                 car.damage.fill(0);
                 s.garage.push_back(car);
                 ++rival.pinkSlips;

@@ -174,6 +174,13 @@ public:
     const CarRecord& crewCarRecord(int crew, int index) const {
         return crew == 0 ? state_.garage[size_t(index)] : poolRecords_[size_t(index)];
     }
+    // A crew's car as it is shown and raced: crews 1..8 in their crew's look
+    // (applyCrewLook) on a copy.
+    CarRecord crewCarDressed(int crew, int index) const {
+        CarRecord car = crewCarRecord(crew, index);
+        applyCrewLook(car, crew, *data_);
+        return car;
+    }
     // The garage's list again after it changed.
     void garageChanged();
 

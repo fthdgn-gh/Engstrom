@@ -24,6 +24,11 @@ class-bhp = [800, 700, 600, 500, 400, 300, 200]
 # The respect at which a rival gives ATTEND, RACE, PINK SLIP and HOST rights.
 rights-respect = [100, 300, 600, 1000]
 
+# A rival crew's vinyl on its cars, crews 0..8: the car's DECAL list's size
+# less this (crew 2 CREW_VS1 .. crew 8 CREW_VS3, the others FANDF_VS10;
+# docs/formats/career.md, "A rival crew's look").
+crew-vinyls = [2, 2, 8, 7, 1, 4, 3, 5, 6]
+
 # The unlock table ("Unlocks"): in order, each entry's kind ("part" a
 # performance category, "visual" a visual slot, "paint"), its slot (category
 # 0 SUSPENSION .. 9 GEARBOX, or visual slot 0 FBUMP .. 9 neon) and the level

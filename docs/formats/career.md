@@ -844,6 +844,32 @@ any race's; the track cost is paid, and the clock walks to the day (the
 meeting follows). A hosted race needs as many crew mates as drivers per
 crew, and 5000 left to race it.
 
+## A rival crew's look
+
+A rival crew's car is shown and raced in its crew's look (the crew file's
+`CarColours`, `Wheels`, `Neon`, `WheelColor`; the game paints the shared
+pool with it just before each use):
+
+- the paint: base, metallic and pearl with their shines (alpha 0x80);
+- the rim: the `Wheels` part of wheels.txt as the car's wheel part (it
+  races on it);
+- neon on, its colour entry `Neon` of cardefs.txt's `[NeonColour]` list (the
+  first past the list);
+- the rim coloured, entry `WheelColor` of `[WheelColour]` (the game does
+  not check the range; the port leaves the car's own);
+- the vinyl: PROTO on a prototype (4 or more Prototype parts), else the
+  car's DECAL list's size less the crew's number in `config/career.toml`
+  (`crew-vinyls`: crew 2 CREW_VS1, 3 CREW_VS2, 4 CREW_VS8, 5 CREW_VS5,
+  6 CREW_VS6, 7 CREW_VS4, 8 CREW_VS3, crew 1 FANDF_VS10; CREW_VS7 never);
+  no decal colour.
+
+Body kits, the other parts, tint, ride height and stickers stay the
+car's. A pink slip won keeps the look. The game's pool keeps the last
+crew's look between uses, which also changes those cars' values (the
+vinyl, neon and rim count in a car's value); the port dresses a copy at
+each use instead. **Open:** what reads the pool between uses (the value's
+change), whether the leader scenes can apply crew 0's look to the garage.
+
 ## The rival car pool
 
 Five passes over the 52 cars of the game's car table: stock (with the

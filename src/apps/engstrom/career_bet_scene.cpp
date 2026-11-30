@@ -100,9 +100,9 @@ void CareerBetScene::showCarViews(play::FrontEndWindow& w, const game::career::M
                           const game::career::Meeting::GridEntry* g) {
         if (!g) return;
         v = std::make_unique<play::TurntableView>(device_, gameDir_, widescreen_, sceneStyle());
-        const game::career::CarRecord& car = g->crew == 0 && g->car < int(st.garage.size())
-                                                 ? st.garage[size_t(g->car)]
-                                                 : career.crewCarRecord(g->crew, g->car);
+        const game::career::CarRecord car = g->crew == 0 && g->car < int(st.garage.size())
+                                                ? st.garage[size_t(g->car)]
+                                                : career.crewCarDressed(g->crew, g->car);
         v->show(d.cars[size_t(g->carTable)].id, game::career::recordLook(car, d));
         play::TurntableView* p = v.get();
         s.setView(id, [p](gfx::Device& dev, const scene::UiScreen::ViewRect& r) { p->draw(dev, r); });
@@ -323,7 +323,7 @@ game::career::CarRecord CareerBetScene::rivalCar() const {
     // The rival leader's car on the grid.
     const int rival = meeting_->sideBet().rival;
     for (const game::career::Meeting::GridEntry& g : meeting_->grid()) {
-        if (g.crew == rival && g.member == 0) return career_->crewCarRecord(g.crew, g.car);
+        if (g.crew == rival && g.member == 0) return career_->crewCarDressed(g.crew, g.car);
     }
     return {};
 }

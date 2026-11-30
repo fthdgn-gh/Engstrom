@@ -503,7 +503,7 @@ bool CareerEventScreens::winningCar(game::career::CarRecord& out) const {
     const int j = result_->winnerDriver();
     if (j < 0 || size_t(j) >= meeting_->grid().size()) return false;
     const auto& g = meeting_->grid()[size_t(j)];
-    out = career_->crewCarRecord(g.crew, g.car);
+    out = career_->crewCarDressed(g.crew, g.car);
     return true;
 }
 

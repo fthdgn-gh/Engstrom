@@ -166,6 +166,7 @@ void readCareerConfig(CareerData& data, const std::string& text, const std::stri
     }
     readArray(config, "side-bet-stakes", data.sideBetStakes);
     readArray(config, "class-limits", data.classLimits);
+    readArray(config, "crew-vinyls", data.crewVinyls);
     readArray(config, "class-prize-factors", data.classPrizeFactors);
     readArray(config, "class-bhp", data.classBhp);
     readArray(config, "rights-respect", data.rightsRespect);

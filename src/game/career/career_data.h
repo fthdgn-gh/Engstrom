@@ -68,6 +68,7 @@ struct CareerData {
     std::array<std::string, kCrews> crewNames;
     std::array<float, kCrews> sideBetStakes{};
     std::array<int, kCrews> classLimits{};
+    std::array<int, kCrews> crewVinyls{};  // a rival crew's vinyl: the DECAL list's size less this
     std::array<float, 9> classPrizeFactors{};
     std::array<int, 7> classBhp{};
     std::array<int, 4> rightsRespect{};

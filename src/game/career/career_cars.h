@@ -59,6 +59,10 @@ void computePower(CarRecord& car, const CareerData& data);
 // Fitted parts of Prototype level (the prototype events' test counts them).
 int prototypeParts(const std::array<int8_t, kSlots>& parts, const CareerData& data);
 
+// `car` in crew `crew`'s look (docs/formats/career.md, "A rival crew's
+// look"): its paint, rim, neon, rim colour and vinyl (PROTO on a prototype).
+void applyCrewLook(CarRecord& car, int crew, const CareerData& data);
+
 // A row of the workshop's list of the garage (docs/formats/career.md, "The
 // workshop"): the garage index, the car, damaged (any body damage), a
 // prototype (4 or more prototype-level parts), power, sell value and drive.
