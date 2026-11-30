@@ -127,6 +127,8 @@ CareerRace careerRace(const Career& career, const Meeting& meeting, const Meetin
         // A side bet's rival crew drives harder (docs/formats/career.md,
         // "Side bets"): by the stake against its own.
         const SideBet& bet = meeting.sideBet();
+        if (meeting.watching()) entry.betStake = meeting.stakes()[size_t(g.crew)];
+        if (bet.agreed && g.crew == bet.rival && g.crew != 0 && g.member == 0) entry.sideBetStake = int(bet.stake);
         if (bet.agreed && g.crew == bet.rival && g.crew != 0) {
             const float own = s.crews[size_t(g.crew)].sideBetStake;
             entry.skillBonus = bet.pinkSlip              ? 0.25f

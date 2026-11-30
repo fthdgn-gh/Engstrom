@@ -9,6 +9,7 @@
 #include "core/jobs.h"
 #include "core/log.h"
 #include "core/sections.h"
+#include "core/text.h"
 #include "game/camera/camera_lens.h"
 #include "game/race/car_looks.h"
 #include "game/race/car_value.h"
@@ -125,6 +126,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         driver_ = std::make_unique<RaceDriver>(device_, c.gameDir, track_->route(), collision_.get(), entries, laps,
                                                c.race != nullptr, car_.get(), &looks);
         logMemory("the race's cars");
+        for (const game::RaceEntry& e : entries) tagStakes_.emplace_back(e.betStake, e.sideBetStake);
         driver_->setAutopilot(c.autopilot);
         driver_->setViewed(c.spectated);
         driver_->setAutoGears(c.autoGears);
@@ -175,6 +177,28 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
     const bool sprint = c.race && c.race->type == "Sprint";
     screen_ = std::make_unique<RaceScreen>(device_, c.screen, track_.get(), driver_.get(), c.race,
                                            sprint ? &sprintSeries_ : nullptr);
+    if (driver_ && c.race) {
+        // The name tags: the crew's name (language line 108 + crew; the
+        // player's crew its own name), the driver's short name, the stakes.
+        const std::vector<std::string>& strings = screen_->strings();
+        const auto text = [&](size_t n) { return n < strings.size() ? strings[n] : std::string(); };
+        const auto money = [&](int v) { return c.money ? c.money(v) : "$" + core::withThousands(v); };
+        const game::RaceSession& session = driver_->session();
+        nameTags_.resize(size_t(session.carCount()));
+        for (int i = 0; i < session.carCount(); ++i) {
+            if (i == session.playerIndex()) continue;
+            const auto& car = session.car(i);
+            NameTag& tag = nameTags_[size_t(i)];
+            tag.crew = car.crew == 0 ? c.screen.crewName : text(size_t(108 + car.crew));
+            tag.driver = car.driverName;
+            tag.white = car.crew == 0;
+            if (size_t(i) < tagStakes_.size()) {
+                const auto [bet, side] = tagStakes_[size_t(i)];
+                if (bet > 0) tag.bet = text(1929) + " " + money(bet);
+                if (side > 0) tag.sideBet = money(side);
+            }
+        }
+    }
     // The rain of a wet race (game::Weather), from the track's atmosphere.
     if (driver_) {
         const assets::AtmosphereFile atm(track_->atmosphereText());
@@ -524,10 +548,18 @@ TrackSession::Event TrackSession::update(float seconds) {
     if (selectWaits_ && uiActions_->value("SELECT") < 0.5f) selectWaits_ = false;
     // A watched race (no player car): NEXT CAR follows the car one place
     // ahead, SELECT the one behind, round (docs/formats/career.md,
-    // "Watching"). Open: the name tags shown for 2 s.
+    // "Watching"), and the name tags show for 2 s.
+    if (live) {
+        nameTagTimer_ -= seconds;
+        for (const char* order : {"DRIVER_TACTICS_UP", "DRIVER_TACTICS_RIGHT", "DRIVER_TACTICS_DOWN",
+                                  "DRIVER_TACTICS_LEFT", "DRIVER_TACTICS3_UP", "DRIVER_TACTICS3_DOWN"}) {
+            if (actions_->active(order)) nameTagTimer_ = 2.0f;
+        }
+    }
     if (me < 0 && live) {
         const bool ahead = uiActions_->active("SELECT2"), behind = uiActions_->active("SELECT");
         if ((ahead && !spectateHeld_) || (behind && !spectateHeld_)) {
+            nameTagTimer_ = 2.0f;
             const game::RaceSession& session = driver_->session();
             const int n = session.carCount();
             const int place = session.position(driver_->viewedIndex());
@@ -927,7 +959,10 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
                     frame.fovX > 0.0f ? frame.fovX : 2.0f * std::atan(std::tan(frame.fovY * 0.5f) * width / height);
                 pv.width = width;
                 pv.height = height;
-                drawPanicMarks(device_, *screen_->window(), driver_->session(), pv);
+                if (nameTagTimer_ >= 0.0f && !nameTags_.empty())
+                    drawNameTags(device_, *screen_->window(), driver_->session(), pv, nameTags_);
+                else
+                    drawPanicMarks(device_, *screen_->window(), driver_->session(), pv);
             }
             screen_->draw(device_, showHud, inIntro && !hudInIntro_, elapsed);
         }

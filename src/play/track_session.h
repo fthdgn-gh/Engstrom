@@ -28,6 +28,7 @@
 #include "play/frame_stats.h"
 #include "play/motion_blur.h"
 #include "play/music_player.h"
+#include "play/panic_marks.h"
 #include "play/pause_menu.h"
 #include "play/puddle_mirror.h"
 #include "play/race_driver.h"
@@ -105,7 +106,9 @@ public:
         game::Options* options = nullptr;
         std::function<void()> optionsChanged, saveOptions;
         std::function<void(const std::string&)> uiSound;  // its menus' sounds (null: none)
-        std::string notYet = "Not in Engstrom yet";       // its note for what the port has not got yet
+        // Money as the game writes it (the name tags' stakes; null: "$1,000").
+        std::function<std::string(int)> money;
+        std::string notYet = "Not in Engstrom yet";  // its note for what the port has not got yet
         // The soundtrack (the app's, kept across races; null: none): a race
         // starts the next track as it loads and the next as one ends; the
         // pause holds it (docs/formats/audio-banks.md, "The soundtrack").
@@ -244,6 +247,11 @@ private:
     bool driving_ = false;       // the player drives (the motion blur is made then)
     int followed_ = -1;          // the car the cameras follow; -1 the player's
     bool spectateHeld_ = false;  // a watched race's car switch held
+    // The name tags (docs/formats/opponents.md, "Name tags"): by car, and
+    // how long they still show (>= 0; else the panic marks).
+    std::vector<NameTag> nameTags_;
+    std::vector<std::pair<int, int>> tagStakes_;  // by car: the bet's and the side bet's stakes
+    float nameTagTimer_ = 0;
     int frameNumber_ = 0;
     FrameStats frameStats_;  // the frame rate in the log
     std::vector<Outcome> finishes_;

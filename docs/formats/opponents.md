@@ -265,9 +265,35 @@ the screen's font width) floats over it:
   intro and with the HUD hidden.
 
 Its first mistake takes the meter below 1.9, so the mark shows briefly,
-then again once the meter fills back. The game swaps it for name tags for
-2 s after some controller buttons (which ones is not decoded; not ported).
-`play::drawPanicMarks`.
+then again once the meter fills back. `play::drawPanicMarks`.
+
+### Name tags
+
+For 2 s after a crew order (DRIVER_TACTICS_UP, _RIGHT, _DOWN, _LEFT; the
+game's own controls also have DRIVER_TACTICS3_UP and _DOWN, while watching)
+or a watched race's car switch, name tags take the marks' place over every
+car but the player's own (crew mates included). The 2 s count down only
+while the race runs (not in the pause); a race starts with the tags up
+(the timer at 0) until its first frame. Not in replays.
+
+- **Place:** 135 cm above the car, projected; every line centred across
+  that point in `goodtime11`, each line's y from the last one's, truncated:
+  1. the crew's name (language line 108 + crew; the player's crew: its own
+     name);
+  2. 15 lower: the driver's short name;
+  3. 30 higher than line 2: "BET" (1929), a space and the stake, when the
+     player has a stake on that crew (every car of the crew);
+  4. 30 higher again: the side bet's stake alone, over the side-bet
+     rival's leader.
+- **Colour:** white for the player's crew; otherwise red 230, blue 0, green
+  (2 − meter)·236, and 236 (yellow) on every other step while the meter is
+  over 1.9.
+- **Alpha:** 1 − depth/15000 cm.
+
+**Open:** which game types skip the tags (the game's types 3 and 4); the
+units of the +15/−30 (the port takes pixels, y down); whether a held key
+re-arms the timer (the port: yes, while held); an arcade driver's short
+name (the port uses the crew file's driver name). `play::drawNameTags`.
 
 **The difficulty** (A.I. DIFFICULTY, GAME page: NORMAL or HARD) is read
 live each frame, so a change in the pause's OPTIONS takes at once. Hard

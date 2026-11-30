@@ -2,9 +2,13 @@
 
 // The flashing "!" over an opponent under pressure: every car but the
 // player's whose driver's meter is at 1.9 or more (it makes mistakes then).
-// docs/formats/opponents.md, "Panic".
+// docs/formats/opponents.md, "Panic"; and in its place for 2 s after a crew
+// order or a watched race's car switch, the name tags ("Name tags").
 
 #include "core/math.h"
+
+#include <string>
+#include <vector>
 
 namespace gfx {
 class Device;
@@ -29,5 +33,15 @@ struct PanicView {
 // Draws the marks over the scene with `screen`'s fonts (the race HUD's).
 void drawPanicMarks(gfx::Device& device, scene::UiScreen& screen, const game::RaceSession& session,
                     const PanicView& view);
+
+// A car's name tag: up to four lines (empty: not drawn), white for the
+// player's crew.
+struct NameTag {
+    std::string crew, driver, bet, sideBet;
+    bool white = false;
+};
+// Draws `tags` (by car; the player's own car has none) over the scene.
+void drawNameTags(gfx::Device& device, scene::UiScreen& screen, const game::RaceSession& session, const PanicView& view,
+                  const std::vector<NameTag>& tags);
 
 } // namespace play

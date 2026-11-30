@@ -76,6 +76,7 @@ public:
     const std::array<Odds, kCrews>& odds() const { return odds_; }
     // The player's stake on a crew (watching).
     std::array<int, kCrews>& stakes() { return stakes_; }
+    const std::array<int, kCrews>& stakes() const { return stakes_; }
     // The race's side bet (docs/formats/career.md, "Side bets").
     SideBet& sideBet() { return sideBet_; }
     const SideBet& sideBet() const { return sideBet_; }
