@@ -540,8 +540,10 @@ pink slip).
 A side bet agreed, the leader's crew drives harder in the race: skill
 +0.066 when the stake is under 0.75 × the crew's stake, +0.2 when over 1.25
 ×, else +0.125 (a pink slip +0.25), clamped to 0..1 with the rest; its
-throttle also ramps up faster (+1, +3, +2; a pink slip +4: not ported,
-the port's AI has no such ramp yet).
+throttle limiter also recovers faster (+1, +3, +2 a second; a pink slip
++4), which by the code changes nothing: that limiter stays at 1
+(docs/formats/opponents.md; its one way down is unsettled), so the port has
+none.
 
 Respect changes here apply at once (never below 0), each with its popup
 (`CMSRespectMsg`). A bet agreed (accepted, or the player's offer taken)
