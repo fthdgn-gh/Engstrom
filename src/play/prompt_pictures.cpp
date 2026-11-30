@@ -92,16 +92,19 @@ PromptPictures::PromptPictures(const std::vector<input::ActionMap>& controls, st
     }
     // The UI map's first pad binding of each action; the driving map's
     // first key and first pad binding of each.
-    std::map<std::string, std::string> byAction, driveKey, drivePad;
+    std::map<std::string, std::string> byAction, uiKey, driveKey, drivePad;
     for (const input::ActionMap& m : controls) {
         for (const input::Binding& b : m.bindings) {
             const std::string p = place(b.control);
-            if (m.name == "UI" && !p.empty() && !byAction.count(b.action)) byAction[b.action] = p;
+            const std::string name = input::controlName(b.control);
+            const bool key = b.control.kind == input::Control::Kind::Key && name.rfind("KEY_", 0) == 0;
+            if (m.name == "UI") {
+                if (!p.empty() && !byAction.count(b.action)) byAction[b.action] = p;
+                if (key && !uiKey.count(b.action)) uiKey[b.action] = core::toLower(name.substr(4));
+            }
             if (m.name != "DRIVER1") continue;
             if (!p.empty() && !drivePad.count(b.action)) drivePad[b.action] = p;
-            const std::string name = input::controlName(b.control);
-            if (b.control.kind == input::Control::Kind::Key && name.rfind("KEY_", 0) == 0 && !driveKey.count(b.action))
-                driveKey[b.action] = core::toLower(name.substr(4));
+            if (key && !driveKey.count(b.action)) driveKey[b.action] = core::toLower(name.substr(4));
         }
     }
     for (const core::GameFiles::ConfigText& file : core::GameFiles::readConfigLayers("prompts.toml")) {
@@ -109,8 +112,11 @@ PromptPictures::PromptPictures(const std::vector<input::ActionMap>& controls, st
             const toml::table t = core::parseConfig(file.text, file.source);
             if (const toml::table* textures = t["textures"].as_table()) {
                 for (const auto& [name, action] : *textures) {
+                    const std::string texture = core::toLower(std::string(name.str()));
                     const auto it = byAction.find(core::configText(action));
-                    if (it != byAction.end()) places_[core::toLower(std::string(name.str()))] = it->second;
+                    if (it != byAction.end()) places_[texture] = it->second;
+                    const auto k = uiKey.find(core::configText(action));
+                    if (k != uiKey.end()) keys_[texture] = k->second;
                 }
             }
             if (const toml::table* pairs = t["pairs"].as_table()) {
@@ -151,9 +157,9 @@ std::string PromptPictures::picture(const std::string& texture, const input::Pro
         }
         return out;
     }
-    if (!device.pad) return {};
-    const auto it = places_.find(core::toLower(texture));
-    return it == places_.end() ? std::string() : glyph(sheet, it->second);
+    const auto& names = device.pad ? places_ : keys_;
+    const auto it = names.find(core::toLower(texture));
+    return it == names.end() ? std::string() : glyph(sheet, it->second);
 }
 
 } // namespace play

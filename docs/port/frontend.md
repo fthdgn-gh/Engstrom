@@ -278,9 +278,12 @@ used last:
   a pad there, the pad from the start.
 - **Pictures**: `config/prompts.toml` names the UI action each prompt
   texture stands for (`ui_selecta` SELECT, `ui_back` BACK, `ui_selectb`
-  SELECT2, `ui_selectc` SELECT3). With a pad, the prompt shows the picture
-  of the pad control that action is bound to in the controls' UI map
-  (so a rebinding shows): its glyph, cut from the layout's sheet
+  SELECT2, `ui_selectc` SELECT3). The prompt shows Engstrom's picture of
+  the control that action is bound to in the controls' UI map (so a
+  rebinding shows), the game's rough key pictures replaced: on the
+  keyboard a key cap (the sheet `data/prompts/keys.png`: Enter's arrow,
+  ESC, PG over UP or DN, Tab's arrow to a bar...), with a pad the pad
+  control's glyph, cut from the layout's sheet
   `data/prompts/<layout>.png` (64 × 64 cells, named in order in
   `<layout>.toml`; each sheet decoded once) (`play::PromptPictures`,
   through `scene::UiScreen::setPromptPictures`).

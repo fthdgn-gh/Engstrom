@@ -158,9 +158,9 @@ KEYS = {**{chr(c).lower(): chr(c) for c in range(ord("A"), ord("Z") + 1)},
         **{f"numpad{i}": f"NUM{i}" for i in range(10)},
         **{f"f{i}": f"F{i}" for i in range(1, 13)},
         "up": "", "down": "", "left": "", "right": "",
-        "space": "SPACE", "return": "ENTER", "escape": "ESC", "tab": "TAB", "back": "BKSP",
+        "space": "SPACE", "return": "", "escape": "ESC", "tab": "", "back": "BKSP",
         "insert": "INS", "delete": "DEL", "home": "HOME", "end": "END",
-        "prior": "PGUP", "pgup": "PGUP", "next": "PGDN", "pgdn": "PGDN",
+        "prior": "PG\nUP", "pgup": "PG\nUP", "next": "PG\nDN", "pgdn": "PG\nDN",
         "lcontrol": "CTRL", "rcontrol": "CTRL", "lshift": "SHIFT", "rshift": "SHIFT",
         "lmenu": "ALT", "rmenu": "ALT", "comma": ",", "period": ".", "minus": "-", "equals": "="}
 
@@ -171,11 +171,29 @@ def keycap(name, label, path):
     s = SIZE * SS
     m = 3 * SS
     d.rounded_rectangle((m, m, s - m, s - m), radius=10 * SS, outline=WHITE, width=6 * SS)
-    if label:
+    c, w = s / 2, 6 * SS
+    if "\n" in label:
+        # Two lines (PG over UP / DN), as the game's own picture.
+        top, bottom = label.split("\n")
+        centred_text(d, (m, m, s - m, c + SS), top, 30 * SS)
+        centred_text(d, (m, c - SS, s - m, s - m), bottom, 30 * SS)
+    elif label:
         centred_text(d, (m, m, s - m, s - m), label, 44 * SS)
+    elif name == "return":
+        # Enter: the down-and-left arrow.
+        x0, x1, y0, y1, h = s * 0.28, s * 0.70, s * 0.30, s * 0.60, s * 0.11
+        d.line((x1, y0, x1, y1), fill=WHITE, width=w)
+        d.line((x0 + h, y1, x1 + w / 2, y1), fill=WHITE, width=w)
+        d.polygon([(x0, y1), (x0 + h * 1.4, y1 - h), (x0 + h * 1.4, y1 + h)], fill=WHITE)
+    elif name == "tab":
+        # Tab: an arrow to a bar.
+        x0, x1, y, h = s * 0.26, s * 0.66, c, s * 0.11
+        d.line((x0, y, x1 - h, y), fill=WHITE, width=w)
+        d.polygon([(x1, y), (x1 - h * 1.4, y - h), (x1 - h * 1.4, y + h)], fill=WHITE)
+        d.line((x1 + w, y - h * 1.3, x1 + w, y + h * 1.3), fill=WHITE, width=w)
     else:
         # An arrow key: its arrow.
-        c, r = s / 2, s * 0.2
+        r = s * 0.2
         turn = {"up": 0, "right": 1, "down": 2, "left": 3}[name]
         pts = [(0, -r), (r, r * 0.6), (-r, r * 0.6)]
         for _ in range(turn):

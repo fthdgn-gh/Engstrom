@@ -1,10 +1,10 @@
 # The key prompts the game's windows show as pictures (the PC's keyboard
 # keys: ui_selecta_e is Enter, ui_back_e Esc...), by texture name, and the
-# UI action each stands for (docs/port/frontend.md, "Prompts"). With a pad
-# in use the picture of the pad control bound to that action (the UI map of
-# the controls) is shown instead: its glyph on the sheet data/prompts/<layout>.png
-# (named in <layout>.toml), the layout being the pad's face buttons
-# (letters, letters-mirrored, shapes).
+# UI action each stands for (docs/port/frontend.md, "Prompts"). Shown
+# instead: the picture of the key or pad control bound to that action (the
+# UI map of the controls), its glyph on the sheet data/prompts/keys.png or
+# data/prompts/<layout>.png (named in the .toml beside it), the layout
+# being the pad's face buttons (letters, letters-mirrored, shapes).
 
 [textures]
 ui_selecta = "SELECT"
