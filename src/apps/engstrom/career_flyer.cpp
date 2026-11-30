@@ -159,10 +159,8 @@ void fillCareerFlyer(play::FrontEndWindow& w, game::career::Career& career, cons
     if (e.carClass == 8) {
         show("FLYERBHP", false);
     } else {
-        static const int kLow[8] = {800, 700, 600, 500, 400, 300, 200, 0};
-        static const int kHigh[8] = {1200, 799, 699, 599, 499, 399, 299, 199};
-        const int c = std::clamp(e.carClass, 0, 7);
-        text("FLYERBHP", std::to_string(kLow[c]) + "-" + std::to_string(kHigh[c]) + " bhp");
+        text("FLYERBHP",
+             std::to_string(careerClassLow(e.carClass)) + "-" + std::to_string(careerClassHigh(e.carClass)) + " bhp");
     }
     text("FLYERCLASS", line(604 + std::clamp(e.carClass, 0, 8)));
     if (e.type == int(EventType::ShowOff) || e.crewChallenge) show("FLYERCLASS", false);

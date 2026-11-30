@@ -760,6 +760,36 @@ the prize tier (starts at the location's number; 3000/2000/1000 up to
 stops with fewer than 2 crews coming ("...at least 2 crews in attendance",
 480). The prizes are not paid by the player.
 
+**The screens.** UP and DOWN move between the settings (the layout's
+buttons, first focused at the start), LEFT and RIGHT change the focused one
+with a CLICK each press, changed or not; OK on an error shows its box
+(476 + the error, 1996 for no cars), else goes on; BACK asks "Cancel event
+setup?" (1827, 86), YES back to the hub. Colours: white, red (`0xffbc381d`),
+dark red (`0xffba381d`), grey (`0xff646432`).
+
+- Setup: MEET TYPE (143..145), LOCATION (the crew's name, the player's own
+  for theirs, and in brackets the district of its first circuit; red
+  without the right to host there), CAR CLASS ("8 (0 - 199bhp)"), CRITERIA
+  TYPE (184..186) and CRITERIA ("None" grey, the country 188 + n or the make
+  193 + n; with these two and the class dark red when no rival car meets
+  them), TRACK COST. The map shows the city.
+- Setup race: RACE TYPE, ROUTE ("1", "1 (Reversed)" for a point-to-point;
+  else 1..4, then reversed ones counted again; grey for a sprint), LAPS ("5
+  (12.5km)", "m" × 0.625 in miles; "1 (…)" grey when not a circuit), CREW
+  NUMBER (492..494; a sprint 1, grey), PRIZE MONEY "1st $3,000"…, TOTAL
+  COST. The map drops the chosen route in. In the layout only ROUTE, LAPS
+  and CREW NUMBER can be reached, so the race type stays the meet's and the
+  prize tier the location's.
+- Summary: the district, the event type, one row (type, route "1" / "1 R",
+  laps or "-", drivers, prizes "$3k"), TOTAL COST, ATTENDANCE (red with
+  fewer than 2). FINISH: "Create event. Cost: " (1826) + the cost + "ARE YOU
+  SURE?"; YES makes the event and the meeting follows.
+
+The cash and attendance values the setup screens colour red sit off screen
+in their layouts (only the summary's attendance shows). **Open:** the setup
+map centred on the location's district; whether TYPE and PRIZE can be
+focused another way (the mouse).
+
 **Who comes**: crews 1 and 2 always; crews 3..8 with their RACE right, when
 they attend the location crew's events and own a car meeting the criterion
 at the class; crews 5..8 not to the same meet type as the player's last

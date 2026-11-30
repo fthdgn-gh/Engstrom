@@ -14,6 +14,7 @@
 #include "career_dealer.h"
 #include "career_event_screens.h"
 #include "career_gridwalk.h"
+#include "career_host_screens.h"
 #include "career_screens.h"
 #include "custom_screens.h"
 #include "extras_screens.h"
@@ -210,6 +211,7 @@ private:
     CareerDealer dealer_;
     CareerCarMenu carMenu_;
     CareerCarSpec carSpec_;
+    CareerHostScreens host_;
     int repairBill_ = 0;  // the intro's, for its box
     // After the results (and the leader's scene): the summary, the respect
     // update, else the career saved and the hub.

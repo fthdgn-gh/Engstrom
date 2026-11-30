@@ -2,6 +2,7 @@
 
 #include "assets/frontend/languages.h"
 
+#include <algorithm>
 #include <cstdlib>
 
 namespace engstrom {
@@ -13,6 +14,16 @@ std::string lineOf(const std::vector<std::string>& strings, int n) {
 }
 
 } // namespace
+
+int careerClassLow(int carClass) {
+    static const int kLow[8] = {800, 700, 600, 500, 400, 300, 200, 0};
+    return kLow[std::clamp(carClass, 0, 7)];
+}
+
+int careerClassHigh(int carClass) {
+    static const int kHigh[8] = {1200, 799, 699, 599, 499, 399, 299, 199};
+    return kHigh[std::clamp(carClass, 0, 7)];
+}
 
 std::string careerMoney(int value) {
     // docs/formats/career.md, "The screens": thousands by ',' ('.' in French

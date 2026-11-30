@@ -57,6 +57,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       dealer_(device, settings.gameDir, strings_, settings.widescreen),
       carMenu_(device, settings.gameDir, strings_, settings.widescreen),
       carSpec_(strings_),
+      host_(device, settings.gameDir, strings_, settings.widescreen),
       profileScreens_(strings_, settings.gameDir),
       optionsScreens_(options, strings_, [this] { optionsChanged(); }),
       saveOptions_(std::move(saveOptions)),
@@ -159,6 +160,12 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "careercarspec" && carSpec_.open(w))
             navigator_.request(frontend::Navigator::Move::Overlay, "car_statslogos");
         if (kind == "careercarspeclogos") carSpec_.openLogos(w);
+        if (kind == "careerhostsetup") {
+            host_.setMiles(!options_.kph);
+            host_.openSetup(w);
+        }
+        if (kind == "careerhostrace") host_.openRace(w);
+        if (kind == "careerhostsummary") host_.openSummary(w);
         if (kind == "careerrespect" && career_.career()) {
             careerAfter_.openRespect(w, *career_.career());
             audio_.setMusicShare(0.25f);
@@ -290,6 +297,14 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
         }
         if (what == "carmenu_repair" || what == "carmenu_sell") {
             out += " " + (what == "carmenu_repair" ? carMenu_.repairPrice() : carMenu_.sellPrice());
+            if (strings_.size() > 86) out += "\n" + strings_[86];
+        }
+        if (what == "host_refusal") {
+            const int l = host_.refusal();
+            if (l > 0 && size_t(l) < strings_.size()) out += strings_[size_t(l)];
+        }
+        if (what == "host_cost") {
+            out += host_.cost();
             if (strings_.size() > 86) out += "\n" + strings_[86];
         }
         if (what == "workshop_repair") {
@@ -453,6 +468,18 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
     // The workshop's "Repair this car for": charged and repaired.
     if (name == "career_workshop_repair") {
         if (answer == play::MsgBox::Answer::Yes && !navigator_.top().empty()) dealer_.repair(window(navigator_.top()));
+        return;
+    }
+    // Hosting: "Create event": made, and the meeting on its day.
+    if (name == "career_host_create") {
+        if (answer == play::MsgBox::Answer::Yes && career_.career()) {
+            const int slot = host_.create();
+            if (slot >= 0) {
+                meetingEvent_ = slot;
+                events_.begin(*career_.career(), slot);
+                if (auto route = flow_.route("cmshostmeetingsummary", "created")) follow(*route);
+            }
+        }
         return;
     }
     // A car's menu: repaired (the menu again); sold (back to the collection).
@@ -1020,8 +1047,12 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 showMessage("career_go_to_event");
                 break;
             case C::Host:
+                // A day to host on: the meet's setup.
                 sounds_.play("CLICK");
-                showMessage("not_yet");
+                if (career_.career() && career_.calendar()) {
+                    host_.begin(*career_.career(), career_.calendar()->hostDate());
+                    if (auto route = flow_.route(name, "host")) follow(*route);
+                }
                 break;
             case C::None:
                 break;
@@ -1298,6 +1329,27 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             case C::None:
                 break;
         }
+    } else if (kind == "careerhostsetup" || kind == "careerhostrace" || kind == "careerhostsummary") {
+        using C = CareerHostScreens::Choice;
+        const C choice = kind == "careerhostsetup"  ? host_.stepSetup(window(name), code, sounds_)
+                         : kind == "careerhostrace" ? host_.stepRace(window(name), code, sounds_)
+                                                    : host_.stepSummary(window(name), code, sounds_);
+        switch (choice) {
+            case C::Next:
+                if (auto route = flow_.route(name, "next")) follow(*route);
+                break;
+            case C::Refused:
+                showMessage("career_host_refused");
+                break;
+            case C::Cancel:
+                showMessage("career_host_cancel");
+                break;
+            case C::AskCreate:
+                showMessage("career_host_create");
+                break;
+            case C::None:
+                break;
+        }
     } else if (kind == "careercarspec") {
         using C = CareerCarSpec::Choice;
         switch (carSpec_.step(code, sounds_)) {
@@ -1434,6 +1486,8 @@ void FrontEnd::draw(gfx::Device& device, float width, float height, float second
     if (topKind == "careerdealer" || topKind == "careerworkshop") dealer_.animateList(window(top), frameSeconds);
     if (topKind == "careercarbuy") dealer_.animateBuy(frameSeconds);
     if (topKind == "careercarmenu") carMenu_.animate(frameSeconds);
+    if (topKind == "careerhostsetup" || topKind == "careerhostrace" || topKind == "careerhostsummary")
+        host_.animate(frameSeconds);
     if (topKind == "careercarspec") carSpec_.animate(window(top), frameSeconds);
     if (topKind == "careermeeting") events_.stepMap(frameSeconds);
     if (topKind == "careergridwalk") gridWalk_.animate(window(top), frameSeconds);

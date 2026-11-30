@@ -231,6 +231,38 @@ on.left       = "goto menu"
 kind    = "CareerCalendar"
 on.back = "goto cmsmainmenu"
 on.key  = "open cmscalendarhelp"
+on.host = "goto cmshostmeetingsetup"
+
+# Hosting an event (docs/formats/career.md, "Hosting"): the meet's
+# settings, its race, the summary; FINISH creates it and the meeting
+# follows. BACK on any asks "Cancel event setup?" (1827, 86).
+[window.cmshostmeetingsetup]
+kind    = "CareerHostSetup"
+on.next = "goto cmshostmeetingsetuprace"
+
+[window.cmshostmeetingsetuprace]
+kind    = "CareerHostRace"
+on.next = "goto cmshostmeetingsummary"
+
+[window.cmshostmeetingsummary]
+kind       = "CareerHostSummary"
+menu       = "MENU"
+on.created = "goto cmsatmeeting"
+
+[message.career_host_refused]
+choices     = "ok"
+career_text = "host_refusal"
+
+[message.career_host_cancel]
+choices = "yesno"
+lines   = [1827, 86]
+on.yes  = "goto cmsmainmenu"
+
+# "Create event. Cost: " (1826), the track's cost, "ARE YOU SURE?" (86).
+[message.career_host_create]
+choices     = "yesno"
+lines       = [1826]
+career_text = "host_cost"
 
 # The calendar's key: SELECT closes it (BACK does nothing).
 [window.cmscalendarhelp]

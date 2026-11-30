@@ -14,6 +14,7 @@ class Hosting {
 public:
     // Hosting on `date` (a free day after today).
     Hosting(Career& career, Date date);
+    Date date() const { return date_; }
 
     // The meet's settings (CMSHostMeetingSetup); new each time it opens.
     int meetType = 3;      // 3 point-to-point, 4 circuit, 5 sprint
