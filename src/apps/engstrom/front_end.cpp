@@ -13,6 +13,7 @@
 #include "platform/platform.h"
 #include "video/decoder.h"
 
+#include <algorithm>
 #include <cstdlib>
 
 namespace engstrom {
@@ -61,6 +62,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       phone_(strings_),
       info_(device, settings.gameDir, strings_, settings.widescreen),
       shop_(strings_),
+      parts_(strings_),
       profileScreens_(strings_, settings.gameDir),
       optionsScreens_(options, strings_, [this] { optionsChanged(); }),
       saveOptions_(std::move(saveOptions)),
@@ -186,6 +188,19 @@ void FrontEnd::opened(const std::string& name) {
             host_.openSetup(w);
         }
         if (kind == "careerhostrace") host_.openRace(w);
+        // CUSTOMIZE's part-by-part buying.
+        if (kind == "careerpartcategories" || kind == "careerpartlevels") parts_.closeMakers(window("carsel"));
+        if (kind == "careerpartcategories") {
+            if (const int box = parts_.openCategories(w, window("carsel")); box > 0) {
+                careerBoxLine_ = box;
+                showMessage("career_part_box");
+            }
+        }
+        if (kind == "careerpartlevels") parts_.openLevels(w);
+        if (kind == "careerpartmakers") {
+            parts_.openMakers(w);
+            navigator_.request(frontend::Navigator::Move::Overlay, "performance");
+        }
         if (kind == "careertuningshop" && career_.career() && carMenu_.car() >= 0)
             shop_.open(w, *career_.career(), carMenu_.car());
         if (kind == "careerhostsummary") host_.openSummary(w);
@@ -365,6 +380,10 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
             if (strings_.size() > 86) out += "\n" + strings_[86];
         }
         if (what == "phone_price") out += phone_.price();
+        if (what == "part_buy") out += parts_.buyText();
+        if (what == "part_remove") out += parts_.removeText();
+        if (what == "part_box" && careerBoxLine_ > 0 && size_t(careerBoxLine_) < strings_.size())
+            out += strings_[size_t(careerBoxLine_)];
         if (what == "shop_none") out += shop_.noPacksText();
         if (what == "shop_buy") out += shop_.buyText();
         if (what == "host_refusal") {
@@ -546,6 +565,23 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
             carMenu_.refresh(window("carsel"));
             navigator_.request(frontend::Navigator::Move::Close);
             if (prototype) showMessage("career_now_prototype");
+        }
+        return;
+    }
+    // A part bought: fitted, back to the categories (the power again).
+    if (name == "career_part_buy") {
+        if (answer == play::MsgBox::Answer::Yes) {
+            parts_.buy();
+            parts_.closeMakers(window("carsel"));
+            navigator_.request(frontend::Navigator::Move::Replace, "tuningmenu");
+        }
+        return;
+    }
+    // A part taken off (no refund): back to the categories.
+    if (name == "career_part_remove") {
+        if (answer == play::MsgBox::Answer::Yes) {
+            parts_.remove();
+            navigator_.request(frontend::Navigator::Move::Replace, "tuningmenu");
         }
         return;
     }
@@ -1529,6 +1565,11 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 carMenu_.hideMenu(window(name));
                 if (auto route = flow_.route(name, "shop")) follow(*route);
                 break;
+            case C::Customise:
+                carMenu_.hideMenu(window(name));
+                if (career_.career()) parts_.use(*career_.career(), carMenu_.car());
+                if (auto route = flow_.route(name, "customise")) follow(*route);
+                break;
             case C::None:
                 break;
         }
@@ -1549,6 +1590,41 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 break;
             case C::AskCreate:
                 showMessage("career_host_create");
+                break;
+            case C::None:
+                break;
+        }
+    } else if (kind == "careerpartcategories" || kind == "careerpartlevels" || kind == "careerpartmakers") {
+        using C = CareerPartsShop::Choice;
+        play::FrontEndWindow& w = window(name);
+        const C c = kind == "careerpartcategories" ? parts_.stepCategories(w, code, sounds_)
+                    : kind == "careerpartlevels"   ? parts_.stepLevels(w, code, sounds_)
+                                                   : parts_.stepMakers(w, window("carsel"), code, sounds_);
+        if (kind == "careerpartmakers" && !navigator_.overlay().empty())
+            parts_.showMeters(window(navigator_.overlay()));
+        switch (c) {
+            case C::Back:
+                if (kind == "careerpartmakers") parts_.closeMakers(window("carsel"));
+                if (auto route = flow_.route(name, "back")) follow(*route);
+                break;
+            case C::Next:
+                if (auto route = flow_.route(name, "next")) follow(*route);
+                break;
+            case C::NotYet:
+                showMessage("not_yet");
+                break;
+            case C::Spec:
+                if (career_.career() && carMenu_.car() >= 0)
+                    carSpec_.show(*career_.career(), career_.career()->state().garage[size_t(carMenu_.car())], true);
+                if (auto route = flow_.route(name, "spec")) follow(*route);
+                break;
+            case C::Ask:
+                showMessage(kind == "careerpartlevels" ? "career_part_remove" : "career_part_buy");
+                break;
+            case C::Refused:
+            case C::Hint:
+                careerBoxLine_ = parts_.boxLine();
+                showMessage("career_part_box");
                 break;
             case C::None:
                 break;
@@ -1716,7 +1792,9 @@ void FrontEnd::draw(gfx::Device& device, float width, float height, float second
     if (topKind == "careercars") events_.stepViews(window(top), frameSeconds);
     if (topKind == "careerdealer" || topKind == "careerworkshop") dealer_.animateList(window(top), frameSeconds);
     if (topKind == "careercarbuy") dealer_.animateBuy(frameSeconds);
-    if (topKind == "careercarmenu") carMenu_.animate(frameSeconds);
+    // A car's menu keeps its garage view moving under the shops over it.
+    if (std::find(navigator_.stack().begin(), navigator_.stack().end(), "carsel") != navigator_.stack().end())
+        carMenu_.animate(frameSeconds);
     if (topKind == "careercitymap") {
         info_.animateMap(frameSeconds);
         const std::string line = info_.takeNarration();

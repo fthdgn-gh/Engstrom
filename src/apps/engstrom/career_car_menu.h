@@ -34,6 +34,7 @@ public:
         NoCash,     // the repair costs more than the money
         AskSell,    // "Sell this car for"
         Shop,       // TUNING SHOP
+        Customise,  // CUSTOMIZE
     };
     Choice step(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
     void animate(float seconds);

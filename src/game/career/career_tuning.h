@@ -36,4 +36,15 @@ std::vector<TuningPack> tuningPacks(const CarRecord& car, const CareerData& data
 // car (the money is the caller's: Career::addMoney).
 void fitPack(CarRecord& car, PlayerState& player, const TuningPack& pack, const CareerData& data);
 
+// A part bought in the workshop's CUSTOMIZE: in its slot (a nitro fills
+// the tank, tyres and brakes are new: no wear), the power again.
+void fitPart(CarRecord& car, int category, int part, const CareerData& data);
+// A part taken off (STOCK): the slot empty, no refund; the suspension also
+// takes the ride height back to 0.
+void removePart(CarRecord& car, int category, const CareerData& data);
+// The makers of `category` at `level` (file order) and a maker's first part
+// of that level, -1 none.
+std::vector<std::string> partMakers(const CareerData& data, int category, int level);
+int makersPart(const CareerData& data, int category, int level, const std::string& maker);
+
 } // namespace game::career

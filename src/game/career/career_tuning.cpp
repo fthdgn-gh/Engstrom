@@ -206,4 +206,38 @@ void fitPack(CarRecord& car, PlayerState& player, const TuningPack& pack, const 
     player.carSpending = int(float(player.carSpending) + pack.price);
 }
 
+void fitPart(CarRecord& car, int category, int part, const CareerData& data) {
+    car.parts[size_t(category)] = int8_t(part);
+    if (category == int(PC::Nitro)) car.nitroTank = 15.0f;
+    if (category == int(PC::Tyre)) car.tyreWear = 0;
+    if (category == int(PC::Brake)) car.brakeWear = 0;
+    computePower(car, data);
+}
+
+void removePart(CarRecord& car, int category, const CareerData& data) {
+    car.parts[size_t(category)] = -1;
+    if (category == int(PC::Suspension)) car.rideHeight = 0;
+    computePower(car, data);
+}
+
+std::vector<std::string> partMakers(const CareerData& data, int category, int level) {
+    std::vector<std::string> makers;
+    for (const assets::PerformancePart& p : data.parts->catalogue.of(PC(category))) {
+        if (p.level != level) continue;
+        const bool seen = std::any_of(makers.begin(), makers.end(), [&](const std::string& m) {
+            return core::toLower(m) == core::toLower(p.supplier);
+        });
+        if (!seen) makers.push_back(p.supplier);
+    }
+    return makers;
+}
+
+int makersPart(const CareerData& data, int category, int level, const std::string& maker) {
+    const auto& list = data.parts->catalogue.of(PC(category));
+    for (size_t i = 0; i < list.size(); ++i) {
+        if (list[i].level == level && core::toLower(list[i].supplier) == core::toLower(maker)) return int(i);
+    }
+    return -1;
+}
+
 } // namespace game::career

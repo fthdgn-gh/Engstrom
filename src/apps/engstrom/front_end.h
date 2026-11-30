@@ -16,6 +16,7 @@
 #include "career_gridwalk.h"
 #include "career_host_screens.h"
 #include "career_info_screens.h"
+#include "career_parts_shop.h"
 #include "career_phone_screens.h"
 #include "career_screens.h"
 #include "career_tuning_shop.h"
@@ -221,6 +222,8 @@ private:
     CareerPhoneScreens phone_;
     CareerInfoScreens info_;
     CareerTuningShop shop_;
+    CareerPartsShop parts_;
+    int careerBoxLine_ = 0;  // the line a career box shows (career_part_box)
     // The car a car's menu opens on, and whether it came from the stats'
     // car collection (its leave goes back there).
     int carselCar_ = -1;

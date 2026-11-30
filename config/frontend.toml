@@ -686,6 +686,7 @@ on.back = "goto cmscarcollection2"
 on.sold = "goto cmscarcollection2"
 on.stats = "goto cmsstatscarcollection"
 on.shop  = "open modshop"
+on.customise = "open custmenu"
 on.spec = "open car_stats2"
 
 # CAR SPEC (docs/formats/career.md, "Car spec"), opened on top; its logos
@@ -826,3 +827,49 @@ lines   = [1542]
 kind    = "CareerCityMap"
 menu    = "MENU"
 on.back = "goto cmsstatsmenu"
+
+# CUSTOMIZE's part-by-part buying (docs/formats/career.md, "Buying parts"),
+# over a car's menu: each screen replaces the last.
+# CUSTOMIZE: STYLING, TUNING, PAINT (each replaces it); BACK back to the
+# car's menu.
+[window.custmenu]
+kind       = "Menu"
+menu       = "MENU"
+on.tuning  = "replace tuningmenu"
+on.styling = "message not_yet"
+on.paint   = "message not_yet"
+on.back    = "close"
+
+[window.tuningmenu]
+kind    = "CareerPartCategories"
+menu    = "MENU"
+on.back = "replace custmenu"
+on.next = "replace performtype"
+on.spec = "open car_stats2"
+
+[window.performtype]
+kind    = "CareerPartLevels"
+menu    = "MENU"
+on.back = "replace tuningmenu"
+on.next = "replace performmod"
+
+[window.performmod]
+kind    = "CareerPartMakers"
+menu    = "MENU"
+on.back = "replace performtype"
+
+# The highlighted part's meters, an overlay over the makers.
+[window.performance]
+kind = "CareerPartMeters"
+
+[message.career_part_buy]
+choices     = "yesno"
+career_text = "part_buy"
+
+[message.career_part_remove]
+choices     = "yesno"
+career_text = "part_remove"
+
+[message.career_part_box]
+choices     = "ok"
+career_text = "part_box"

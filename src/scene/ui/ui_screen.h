@@ -82,6 +82,14 @@ public:
     // "" none), drawn selected or not alike.
     void setMenuItemTextures(const std::string& id, std::vector<std::string> textures) {
         state(id).itemTextures = std::move(textures);
+        state(id).itemHighTextures.clear();
+    }
+    // ... and with another texture for the highlighted item (a maker's logo
+    // off and on).
+    void setMenuItemTextures(const std::string& id, std::vector<std::string> textures,
+                             std::vector<std::string> highlighted) {
+        state(id).itemTextures = std::move(textures);
+        state(id).itemHighTextures = std::move(highlighted);
     }
     // Takes a menu's items with that action word (any case) out of the
     // window, as the game's code erases items (the pause menu's online rows).
@@ -215,7 +223,8 @@ private:
         std::string text;
         float value = 0.0f;
         std::string texture;
-        std::vector<std::string> itemTextures;  // setMenuItemTextures
+        std::vector<std::string> itemTextures;      // setMenuItemTextures
+        std::vector<std::string> itemHighTextures;  // its highlighted ones (none: the same)
         bool hasColour = false, hasTextColour = false, hasNeedleColour = false, hasRect = false;
         bool hasHighTextColour = false;
         float colour[4] = {}, textColour[4] = {}, needleColour[4] = {}, highTextColour[4] = {};

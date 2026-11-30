@@ -1086,6 +1086,38 @@ quarter); the series colours' byte
 order (read as ARGB); how the game's overlay material uses the tint (the
 port multiplies by it).
 
+## Buying parts
+
+A car's CUSTOMIZE (`custmenu`, over its menu, whose menu hides) offers
+STYLING, TUNING and PAINT; BACK closes it. TUNING's screens each replace
+the last, the car's menu and its orbiting car staying underneath:
+
+- `tuningmenu`, the categories. Opening it computes the power again and
+  shows the car's class, BHP and meter; a car that gains or loses its
+  prototype status (4 fitted prototype parts) says so (lines 1542, 1543),
+  and one that loses it takes its decal slot from 0 back to none. RIDE
+  shows only with a suspension fitted. Once, under $10,000, "remember to
+  save some cash" (1549). DETAILS opens the car's stats; BACK goes back to
+  CUSTOMIZE. Suspension, induction, nitro, turbo, brakes and tyres open
+  their levels; the exhaust (through its makers), ride height, gears and
+  the chip are still to come.
+- `performtype`, the levels: STOCK (102) when a part is fitted, then LEVEL
+  1, 2, 3, PROTOTYPE (547..550). A level above the car's unlock is locked
+  (LOCKED shown, SELECT ignored); the fitted level is ticked. STOCK asks
+  REMOVE MOD (with the NEW BHP for exhaust, turbo, wheels, ICE and
+  induction), ARE YOU SURE?: yes empties the slot, no refund; a suspension
+  also takes the ride height back to 0.
+- `performmod`, the makers of that level, as their logos
+  (`UI_<MAKER>_OFF` / `_ON`), in file order; the car's PRICE box follows
+  the highlighted maker's first part of the level, and the `performance`
+  overlay shows that part's four PHYSICS values. SELECT on the fitted part:
+  "You already have this mod" (103). Otherwise, with money at least the
+  price, NEW MOD PRICE $p, the NEW CLASS when it changes, the NEW BHP (for
+  the power categories), ARE YOU SURE?; short of it, INSUFFICIENT CASH
+  (1884). Yes pays (the car's investment and the car spending), fits the
+  part (a nitro's tank full, new tyres or brakes unworn) and goes back to
+  the categories.
+
 ## Car spec
 
 CAR SPEC (`car_stats2` from a car's menu, `car_stats2purple` elsewhere: the

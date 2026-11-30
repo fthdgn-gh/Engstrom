@@ -671,7 +671,8 @@ void UiScreen::drawMenu(gfx::Device& device, const assets::UiElement& e, State& 
     if (s.hasItems) {
         for (size_t i = 0; i < s.items.size(); ++i) {
             const std::string tex = i < s.itemTextures.size() ? s.itemTextures[i] : std::string();
-            items.push_back({s.items[i], tex, tex, false});
+            const std::string high = i < s.itemHighTextures.size() ? s.itemHighTextures[i] : tex;
+            items.push_back({s.items[i], tex, high, false});
         }
     } else {
         for (const assets::UiProperty& p : e.properties) {

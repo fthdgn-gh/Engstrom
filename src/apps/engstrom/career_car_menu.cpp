@@ -122,6 +122,7 @@ CareerCarMenu::Choice CareerCarMenu::step(play::FrontEndWindow& w, frontend::UiC
     if (a == "details") return Choice::Spec;
     if (a == "sell") return Choice::AskSell;
     if (a == "shop") return Choice::Shop;
+    if (a == "cust") return Choice::Customise;
     if (a == "repair") {
         if (!needsRepair_) return Choice::None;
         const game::career::CarRecord& r = record();
