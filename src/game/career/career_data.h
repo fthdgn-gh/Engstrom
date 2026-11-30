@@ -87,8 +87,9 @@ struct CareerData {
     std::map<std::string, int> dealerTiers;  // by lower-case car id
 
     // A car's power as the record keeps it (bhp; game::carPower) with the
-    // performance parts `parts` (indices per category, -1 stock).
-    std::function<float(int car, const std::array<int8_t, kSlots>& parts)> power;
+    // performance parts `parts` (indices per category, -1 stock) and the
+    // engine chip (1 neutral).
+    std::function<float(int car, const std::array<int8_t, kSlots>& parts, float chip)> power;
 
     // The car table index of `id` (any case); 0 when none.
     int carIndex(const std::string& id) const;

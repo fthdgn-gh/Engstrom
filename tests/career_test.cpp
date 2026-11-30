@@ -61,7 +61,7 @@ std::shared_ptr<CareerData> madeUpData() {
         c.tier = i % 13;
         data->carByName[c.id] = i;
     }
-    data->power = [](int car, const std::array<int8_t, kSlots>&) { return 100.0f + 15.0f * float(car); };
+    data->power = [](int car, const std::array<int8_t, kSlots>&, float) { return 100.0f + 15.0f * float(car); };
     data->palette = {0xff102030, 0xff405060};
     for (int crew = 1; crew < kCrews; ++crew) {
         CrewData& c = data->crews[size_t(crew)];

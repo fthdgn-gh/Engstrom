@@ -128,6 +128,9 @@ CareerRace careerRace(const Career& career, const Meeting& meeting, const Meetin
         }
         for (int c = 0; c < kSlots; ++c) entry.parts.slot[size_t(c)] = record.parts[size_t(c)];
         entry.parts.nitroTank = record.nitroTank;
+        entry.parts.gearSlider = record.gearSlider;
+        entry.parts.chip = record.chip;
+        entry.parts.horn = int(record.horn);
         assets::CarLook look = recordLook(record, data);
         if (g.crew != 0) {
             // Open: how the game dresses a rival's car; the port gives it its

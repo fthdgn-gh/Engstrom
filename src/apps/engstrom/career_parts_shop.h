@@ -7,6 +7,7 @@
 // (`buymod`). Each replaces the last over a car's menu, whose PRICE box and
 // car they use.
 
+#include "career_garage_preview.h"
 #include "frontend/ui_input.h"
 #include "frontend/ui_sounds.h"
 #include "game/career/career.h"
@@ -21,11 +22,21 @@ class CareerPartsShop {
 public:
     explicit CareerPartsShop(const std::vector<std::string>& strings) : strings_(strings) {}
     void use(game::career::Career& career, int car);
+    void setPreview(GaragePreview* preview) { preview_ = preview; }
+    void setInput(const frontend::UiKeys& held, float seconds) {
+        held_ = held;
+        seconds_ = seconds;
+    }
+    // The exhaust's level and maker (its makers' screen is the rims').
+    int category() const { return category_; }
+    int level() const { return level_; }
+    void setSupplier(const std::string& supplier) { supplier_ = supplier; }
 
     // --- The categories. Opened: the power again; a prototype gained or
     // lost (its box line, 0 none).
     int openCategories(play::FrontEndWindow& w, play::FrontEndWindow& carMenu);
-    enum class Choice { None, Back, Next, NotYet, Spec, Ask, Refused, Hint };
+    enum class Choice { None, Back, Next, NotYet, Spec, Ask, Refused, Hint, Go, AskGears };
+    const std::string& go() const { return go_; }
     Choice stepCategories(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
 
     // --- A category's levels.
@@ -40,6 +51,17 @@ public:
                       frontend::UiSounds& sounds);
     void closeMakers(play::FrontEndWindow& carMenu);
     void showMeters(play::FrontEndWindow& meters);
+
+    // --- The drives under the categories: an exhaust by its maker
+    // (`exhaustmenu`), the ride height (`suspensionmenu`), the engine chip
+    // (`enginechip`), the gear ratios (`gearboxmenu`).
+    void openDrive(const std::string& kind, play::FrontEndWindow& w, play::FrontEndWindow& carMenu);
+    Choice stepDrive(const std::string& kind, play::FrontEndWindow& w, play::FrontEndWindow& carMenu,
+                     frontend::UiCode code, frontend::UiSounds& sounds);
+    // The gear ratios' own box: "NEW MOD PRICE $500 / ARE YOU SURE?"; YES.
+    std::string gearsText() const;
+    void buyGears();
+    void showGearMeters(play::FrontEndWindow& meters);
 
     // --- The purchase: Ask (its text, title) or Refused ("INSUFFICIENT
     // CASH").
@@ -66,6 +88,21 @@ private:
     bool wasPrototype_ = false;
     bool hintShown_ = false;  // "Remember to save some cash" (the session's)
     int boxLine_ = 0;
+    // What is being bought, at what price.
+    enum class Buying { Part, RideHeight, Chip };
+    Buying buying_ = Buying::Part;
+    int price_ = 0;
+    GaragePreview* preview_ = nullptr;
+    frontend::UiKeys held_;
+    float seconds_ = 0;
+    std::string go_, supplier_;
+    // The drives' state.
+    std::vector<int> parts_;  // exhaustmenu's
+    int fitted_ = -1, shown_ = -1;
+    float slider_ = 0.5f, entry_ = 0;
+    float chipBhp_ = 0;  // the power with a neutral chip
+    int bhpNow_ = 0;     // trunc(the power now)
+    float newChip_ = 1.0f;
 };
 
 } // namespace engstrom

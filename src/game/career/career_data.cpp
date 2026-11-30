@@ -10,6 +10,8 @@
 #include "game/race/fitted_parts.h"
 
 #include <cmath>
+#include <cstring>
+#include <map>
 #include <mutex>
 #include <sstream>
 #include <stdexcept>
@@ -61,11 +63,15 @@ public:
 
     void setCar(int index, const std::string& id) { ids_[size_t(index)] = id; }
 
-    float power(int car, const std::array<int8_t, kSlots>& slots) {
+    float power(int car, const std::array<int8_t, kSlots>& slots, float chip) {
         if (car <= 0 || car >= kCarTable) return 0;
         using C = assets::PartCategory;
-        const int key = car * 1000000 + (slots[size_t(C::Exhaust)] + 1) * 10000 +
-                        (slots[size_t(C::Induction)] + 1) * 100 + (slots[size_t(C::Turbo)] + 1);
+        uint32_t chipBits = 0;
+        std::memcpy(&chipBits, &chip, sizeof chipBits);
+        const uint64_t key = (uint64_t(car * 1000000 + (slots[size_t(C::Exhaust)] + 1) * 10000 +
+                                       (slots[size_t(C::Induction)] + 1) * 100 + (slots[size_t(C::Turbo)] + 1))
+                              << 32) |
+                             chipBits;
         std::lock_guard<std::mutex> lock(mutex_);
         if (auto known = cache_.find(key); known != cache_.end()) return known->second;
         const assets::CarDynamics* stock = dynamics(car);
@@ -73,6 +79,7 @@ public:
         if (stock) {
             FittedParts fitted;
             for (int c = 0; c < kSlots; ++c) fitted.slot[size_t(c)] = slots[size_t(c)];
+            fitted.chip = chip;
             assets::CarDynamics d = *stock;
             physics::VehicleUpgrades upgrades;
             const assets::CarDef* def = parts_->carDefs.find(ids_[size_t(car)]);
@@ -115,7 +122,7 @@ private:
     std::array<std::string, kCarTable> ids_;
     std::array<std::unique_ptr<assets::CarDynamics>, kCarTable> dynamics_;
     std::array<bool, kCarTable> tried_{};
-    std::map<int, float> cache_;
+    std::map<uint64_t, float> cache_;
     std::mutex mutex_;
 };
 
@@ -273,7 +280,9 @@ std::shared_ptr<const CareerData> loadCareerData(const std::string& installDir) 
         power->setCar(i, c.id);
         c.drive = power->drive(i);
     }
-    data->power = [power](int car, const std::array<int8_t, kSlots>& slots) { return power->power(car, slots); };
+    data->power = [power](int car, const std::array<int8_t, kSlots>& slots, float chip) {
+        return power->power(car, slots, chip);
+    };
     for (const assets::Paint& p : parts->carDefs.paints) data->palette.push_back(argb(p.base));
     const LookTables looks = loadLookTables(installDir);
     for (const auto& c : looks.neon) data->neonColours.push_back(argb255(c));

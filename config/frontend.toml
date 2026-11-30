@@ -849,17 +849,21 @@ on.paint   = "replace colourmenu"
 on.back    = "close"
 
 [window.tuningmenu]
-kind    = "CareerPartCategories"
-menu    = "MENU"
-on.back = "replace custmenu"
-on.next = "replace performtype"
-on.spec = "open car_stats2"
+kind     = "CareerPartCategories"
+menu     = "MENU"
+on.back  = "replace custmenu"
+on.next  = "replace performtype"
+on.spec  = "open car_stats2"
+on.ride  = "replace suspensionmenu"
+on.chip  = "replace enginechip"
+on.gears = "replace gearboxmenu"
 
 [window.performtype]
-kind    = "CareerPartLevels"
-menu    = "MENU"
-on.back = "replace tuningmenu"
-on.next = "replace performmod"
+kind         = "CareerPartLevels"
+menu         = "MENU"
+on.back      = "replace tuningmenu"
+on.next      = "replace performmod"
+on.suppliers = "replace suppliers"
 
 [window.performmod]
 kind    = "CareerPartMakers"
@@ -911,10 +915,12 @@ on.back = "replace stylingmenu"
 on.done = "replace stylingmenu"
 
 [window.suppliers]
-kind      = "CareerSuppliers"
-menu      = "MENU"
-on.back   = "replace stylingmenu"
-on.wheels = "replace wheelsmenu"
+kind           = "CareerSuppliers"
+menu           = "MENU"
+on.back        = "replace stylingmenu"
+on.wheels      = "replace wheelsmenu"
+on.exhaust     = "replace exhaustmenu"
+on.performtype = "replace performtype"
 
 [window.wheelsmenu]
 kind    = "CareerWheels"
@@ -995,3 +1001,25 @@ on.back = "replace colourmenu"
 [message.career_paint_ask]
 choices     = "yesno"
 career_text = "paint_ask"
+
+# The tuning list's drives (docs/formats/career.md, "Buying parts").
+[window.exhaustmenu]
+kind    = "CareerExhaust"
+menu    = "MENU"
+on.back = "replace suppliers"
+
+[window.suspensionmenu]
+kind    = "CareerRide"
+on.back = "replace tuningmenu"
+
+[window.enginechip]
+kind    = "CareerChip"
+on.back = "replace tuningmenu"
+
+[window.gearboxmenu]
+kind    = "CareerGears"
+on.back = "replace tuningmenu"
+
+[message.career_gears_ask]
+choices     = "yesno"
+career_text = "gears_ask"

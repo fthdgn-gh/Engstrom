@@ -51,6 +51,13 @@ public:
                 frontend::UiSounds& sounds);
     void close(const std::string& kind, play::FrontEndWindow& carMenu);
     const std::string& go() const { return go_; }
+    // `suppliers` lists the makers of `category` at `level` (the rims', or
+    // the exhausts' from the tuning list); the maker chosen.
+    void makersOf(int category, int level) {
+        supCategory_ = category;
+        supLevel_ = level;
+    }
+    const std::string& supplier() const { return supplier_; }
     int boxLine() const { return boxLine_; }
 
     // buymod: money at least the price; its text; the answer (YES pays and
@@ -118,8 +125,9 @@ private:
     int shown_ = -1;           // the item last previewed
     std::vector<int> values_;  // each item's value
     std::vector<uint32_t> colours_;
-    std::string supplier_;      // the rims' maker ("" STOCK)
-    bool neonColours_ = false;  // neonmenu: the colours, not REMOVE / CHANGE
+    std::string supplier_;
+    int supCategory_ = 4, supLevel_ = 0;  // the rims' maker ("" STOCK)
+    bool neonColours_ = false;            // neonmenu: the colours, not REMOVE / CHANGE
     bool neonRemove_ = false;
     int decalSelection_ = -1;  // decalmenu's item when it last closed
 };

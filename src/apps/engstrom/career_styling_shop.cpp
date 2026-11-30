@@ -261,6 +261,7 @@ CareerStylingShop::Choice CareerStylingShop::stepStyling(play::FrontEndWindow& w
     if (code != C::Select || !si) return Choice::None;
     sounds.play("CLICK");
     if (si->slot >= 0) slot_ = si->slot;
+    if (item->action == "wheels") makersOf(int(PC::Wheel), 0);
     go_ = item->action;
     return Choice::Go;
 }
@@ -349,13 +350,15 @@ void CareerStylingShop::openSuppliers(play::FrontEndWindow& w) {
     std::vector<std::string> captions, off, on;
     values_.clear();
     colours_.clear();
-    if (car().parts[size_t(PC::Wheel)] != -1) {
+    // The rims' makers (street level) or, from the tuning list, the
+    // exhausts' at the level chosen; STOCK first for a fitted rim.
+    if (supCategory_ == int(PC::Wheel) && car().parts[size_t(PC::Wheel)] != -1) {
         values_.push_back(-1);
         captions.push_back(line(102));
         off.push_back("");
         on.push_back("");
     }
-    const std::vector<std::string> makers = game::career::partMakers(d, int(PC::Wheel), 0);
+    const std::vector<std::string> makers = game::career::partMakers(d, supCategory_, supLevel_);
     for (size_t i = 0; i < makers.size(); ++i) {
         values_.push_back(int(i));
         captions.push_back("");
@@ -369,17 +372,19 @@ void CareerStylingShop::openSuppliers(play::FrontEndWindow& w) {
 CareerStylingShop::Choice CareerStylingShop::stepSuppliers(play::FrontEndWindow& w, frontend::UiCode code,
                                                            frontend::UiSounds& sounds) {
     using C = frontend::UiCode;
+    const bool rims = supCategory_ == int(PC::Wheel);
     if (code == C::Back) {
         sounds.play("CLICK");
-        return Choice::Back;
+        go_ = rims ? "back" : "performtype";
+        return Choice::Go;
     }
     const int s = selected(w);
     if (code != C::Select || s < 0) return Choice::None;
     sounds.play("CLICK");
     const int v = values_[size_t(s)];
-    const std::vector<std::string> makers = game::career::partMakers(career_->data(), int(PC::Wheel), 0);
+    const std::vector<std::string> makers = game::career::partMakers(career_->data(), supCategory_, supLevel_);
     supplier_ = v < 0 || size_t(v) >= makers.size() ? std::string() : makers[size_t(v)];
-    go_ = "wheels";
+    go_ = rims ? "wheels" : "exhaust";
     return Choice::Go;
 }
 

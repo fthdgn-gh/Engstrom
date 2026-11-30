@@ -1098,9 +1098,9 @@ the last, the car's menu and its orbiting car staying underneath:
   and one that loses it takes its decal slot from 0 back to none. RIDE
   shows only with a suspension fitted. Once, under $10,000, "remember to
   save some cash" (1549). DETAILS opens the car's stats; BACK goes back to
-  CUSTOMIZE. Suspension, induction, nitro, turbo, brakes and tyres open
-  their levels; the exhaust (through its makers), ride height, gears and
-  the chip are still to come.
+  CUSTOMIZE. Suspension, induction, exhaust, nitro, turbo, brakes and
+  tyres open their levels; RIDE, GEARS and CHIP their sliders (below). RIDE
+  is left out without a suspension.
 - `performtype`, the levels: STOCK (102) when a part is fitted, then LEVEL
   1, 2, 3, PROTOTYPE (547..550). A level above the car's unlock is locked
   (LOCKED shown, SELECT ignored); the fitted level is ticked. STOCK asks
@@ -1117,6 +1117,30 @@ the last, the car's menu and its orbiting car staying underneath:
   (1884). Yes pays (the car's investment and the car spending), fits the
   part (a nitro's tank full, new tyres or brakes unworn) and goes back to
   the categories.
+
+The exhaust goes on from its level to its makers (`suppliers`, as the
+rims' makers) and then every exhaust of that maker at that level
+(`exhaustmenu`), by picture, name (TEXT) and COST, each put on the car as
+it is highlighted (BACK puts the one fitted back), with the part's meters;
+the box then shows the NEW BHP, and a YES fits it.
+
+The tuning sliders (half the bar a second while LEFT or RIGHT is held):
+
+- **RIDE HEIGHT** (`suspensionmenu`), 0 MM to −60 MM: the body lowers as it
+  moves; SELECT asks NEW MOD PRICE $0 (free); BACK puts it back.
+- **ENGINE CHIP** (`enginechip`), LOWER to HIGHER: the engine's torque ×
+  0.95..1.05 (1 + (slider − 0.5) × 0.1). NEW BHP shows round((1 + x) × the
+  power with a neutral chip); SELECT with it equal to the power now
+  (truncated) goes back free, else $250 (with the NEW BHP, and NEW CLASS
+  when it changes) — so on a car whose power rounds up, an unmoved chip
+  is charged, as in the game.
+- **GEAR RATIOS** (`gearboxmenu`), SPEED to ACCEL.: every forward gear ×
+  0.9..1.1; the meters show TOP SPEED (left of the middle) or ACCELERATION
+  (right), (distance from the middle) × 2. SELECT unmoved goes back free;
+  else its own box "NEW MOD PRICE $500 / ARE YOU SURE?" (money at least
+  $500, else INSUFFICIENT CASH), and YES also fits the gearbox part #1.
+
+A career race's cars race with their record's chip, gear setting and horn.
 
 ## Styling
 

@@ -3,6 +3,7 @@
 #include "career_text.h"
 #include "core/text.h"
 #include "game/career/career_cars.h"
+#include "game/career/career_styling.h"
 #include "game/career/career_tuning.h"
 
 #include <algorithm>
@@ -58,11 +59,36 @@ int CareerPartsShop::openCategories(play::FrontEndWindow& w, play::FrontEndWindo
         if (r.visual[8] == 0) r.visual[8] = -1;
     }
     wasPrototype_ = prototype;
-    // RIDE only with a suspension fitted.
-    if (frontend::Menu* menu = w.menus().find("MENU")) {
-        const int ride = menu->find("ride");
-        if (ride >= 0) menu->setEnabled(ride, r.parts[size_t(PC::Suspension)] != -1);
+    // The .ui's items, RIDE only with a suspension fitted (the highlight
+    // kept on its item).
+    std::vector<frontend::MenuItem> items;
+    std::vector<std::string> blanks, off, on;
+    if (const assets::UiElement* e = w.screen().window().find("MENU")) {
+        for (const assets::UiProperty& p : e->properties) {
+            // off, on, caption, value, action, help
+            if (core::toLower(p.key) != "addtextureditem" || p.values.size() < 5) continue;
+            frontend::MenuItem item;
+            item.action = core::toLower(p.values[4]);
+            item.help = std::atoi(p.values.size() > 5 ? p.values[5].c_str() : "-1");
+            if (item.action == "ride" && r.parts[size_t(PC::Suspension)] == -1) continue;
+            items.push_back(item);
+            blanks.push_back("");
+            off.push_back(p.values[0]);
+            on.push_back(p.values[1]);
+        }
     }
+    if (frontend::Menu* menu = w.menus().find("MENU")) {
+        const frontend::MenuItem* was = menu->selectedItem();
+        const std::string keep = was ? was->action : std::string();
+        menu->setItems(items);
+        int at = 0;
+        for (size_t i = 0; i < items.size(); ++i) {
+            if (items[i].action == keep) at = int(i);
+        }
+        menu->select(at);
+    }
+    w.screen().setMenuItems("MENU", blanks);
+    w.screen().setMenuItemTextures("MENU", off, on);
     return box;
 }
 
@@ -98,7 +124,15 @@ CareerPartsShop::Choice CareerPartsShop::stepCategories(play::FrontEndWindow& w,
                   : a == "brake"     ? int(PC::Brake)
                   : a == "tyre"      ? int(PC::Tyre)
                                      : -1;
-    if (k < 0) return Choice::NotYet;  // exhaust's makers, ride, gears, chip: to come
+    if (a == "ride" || a == "gears" || a == "chip") {
+        go_ = a;
+        return Choice::Go;
+    }
+    if (a == "exhaust") {
+        category_ = int(PC::Exhaust);
+        return Choice::Next;
+    }
+    if (k < 0) return Choice::None;
     category_ = k;
     return Choice::Next;
 }
@@ -156,7 +190,11 @@ CareerPartsShop::Choice CareerPartsShop::stepLevels(play::FrontEndWindow& w, fro
     sounds.play("CLICK");
     if (item->action == "stock") return Choice::Ask;
     level_ = std::atoi(item->action.c_str());
-    if (category_ == int(PC::Exhaust)) return Choice::NotYet;  // its makers' screen: to come
+    // The exhaust: its makers first.
+    if (category_ == int(PC::Exhaust)) {
+        go_ = "suppliers";
+        return Choice::Go;
+    }
     return Choice::Next;
 }
 
@@ -220,7 +258,9 @@ CareerPartsShop::Choice CareerPartsShop::stepMakers(play::FrontEndWindow& w, pla
     if (item && !makers_.empty()) {
         part_ = game::career::makersPart(d, category_, level_, makers_[size_t(item->value)]);
         const assets::PerformancePart* p = d.parts->catalogue.find(PC(category_), part_);
-        carMenu.screen().setText("PRICE", careerMoney(p ? p->cost : 0));
+        price_ = p ? p->cost : 0;
+        buying_ = Buying::Part;
+        carMenu.screen().setText("PRICE", careerMoney(price_));
         for (const char* id : {"PRICE", "PRICEBOX"})
             carMenu.screen().setVisible(id, true);  // set each frame: it is shown
     }
@@ -271,8 +311,7 @@ void CareerPartsShop::showMeters(play::FrontEndWindow& meters) {
 // --- The purchase ------------------------------------------------------------------------
 
 bool CareerPartsShop::canBuy() const {
-    const assets::PerformancePart* p = career_->data().parts->catalogue.find(PC(category_), part_);
-    return p && career_->state().player.money >= p->cost;
+    return career_ && career_->state().player.money >= price_;
 }
 
 bool CareerPartsShop::classChanges() const {
@@ -282,8 +321,7 @@ bool CareerPartsShop::classChanges() const {
 
 std::string CareerPartsShop::buyText() const {
     const game::career::CareerData& d = career_->data();
-    const assets::PerformancePart* p = d.parts->catalogue.find(PC(category_), part_);
-    std::string text = "\n" + line(1829) + " " + careerMoney(p ? p->cost : 0) + "\n";
+    std::string text = "\n" + line(1829) + " " + careerMoney(price_) + "\n";
     if (newBhp_ > 0.0f) {
         if (classChanges()) text += "\n" + line(676) + " " + line(604 + std::clamp(d.classOf(newBhp_), 0, 7)) + "\n";
         text += line(675) + " " + std::to_string(int(newBhp_)) + "\n" + line(86);
@@ -295,14 +333,216 @@ std::string CareerPartsShop::buyText() const {
 
 void CareerPartsShop::buy() {
     const game::career::CareerData& d = career_->data();
-    const assets::PerformancePart* p = d.parts->catalogue.find(PC(category_), part_);
-    if (!p) return;
-    const float price = float(p->cost);
-    career_->addMoney(-p->cost);
     game::career::CarRecord& r = car();
-    r.invested += price;
-    career_->state().player.carSpending = int(float(career_->state().player.carSpending) + price);
-    game::career::fitPart(r, category_, part_, d);
+    game::career::payStyling(*career_, r, price_);
+    // A part fitted; the ride height is already on; the chip set.
+    if (buying_ == Buying::Part) game::career::fitPart(r, category_, part_, d);
+    if (buying_ == Buying::Chip) {
+        r.chip = newChip_;
+        game::career::computePower(r, d);
+    }
+    career_->garageChanged();
+}
+
+// --- The drives ------------------------------------------------------------------------------
+
+void CareerPartsShop::openDrive(const std::string& kind, play::FrontEndWindow& w, play::FrontEndWindow& carMenu) {
+    if (!career_) return;
+    const game::career::CareerData& d = career_->data();
+    game::career::CarRecord& r = car();
+    scene::UiScreen& s = w.screen();
+    shown_ = -1;
+    bool priced = true;
+    if (kind == "careerexhaust") {
+        // Every exhaust of the maker at the level, by its picture; the first
+        // on the car at once.
+        buying_ = Buying::Part;
+        category_ = int(PC::Exhaust);
+        fitted_ = r.parts[size_t(PC::Exhaust)];
+        parts_ = game::career::supplierParts(d, category_, supplier_, level_);
+        std::vector<frontend::MenuItem> items;
+        std::vector<std::string> blanks, pictures;
+        for (int i : parts_) {
+            frontend::MenuItem item;
+            item.value = float(i);
+            items.push_back(item);
+            blanks.push_back("");
+            pictures.push_back(d.parts->catalogue.of(PC::Exhaust)[size_t(i)].uiTexture);
+        }
+        if (frontend::Menu* menu = w.menus().find("MENU")) {
+            menu->setItems(items);
+            menu->select(0);
+        }
+        s.setMenuItems("MENU", blanks);
+        s.setMenuItemTextures("MENU", pictures, pictures);
+        s.setTexture("SUPPLOGO", "UI_" + core::toUpper(supplier_) + "_ON");
+    }
+    if (kind == "careerride") {
+        // Free: the height as it was kept to go back to.
+        buying_ = Buying::RideHeight;
+        price_ = 0;
+        priced = false;
+        entry_ = slider_ = r.rideHeight;
+    }
+    if (kind == "careerchip") {
+        // $250; the power with a neutral chip, and now.
+        buying_ = Buying::Chip;
+        price_ = 250;
+        entry_ = r.chip;
+        slider_ = (r.chip - 1.0f) * 10.0f + 0.5f;
+        chipBhp_ = d.power(game::career::recordCar(r, d), r.parts, 1.0f);
+        bhpNow_ = int(d.power(game::career::recordCar(r, d), r.parts, r.chip));
+    }
+    if (kind == "careergears") {
+        price_ = 500;
+        entry_ = slider_ = r.gearSlider;
+    }
+    for (const char* id : {"HEIGHTSLIDER", "CHIPSLIDER", "GEARSLIDER"}) s.setValue(id, slider_);
+    for (const char* id : {"PRICE", "PRICEBOX"}) carMenu.screen().setVisible(id, priced);
+    carMenu.screen().setText("PRICE", careerMoney(price_));
+}
+
+CareerPartsShop::Choice CareerPartsShop::stepDrive(const std::string& kind, play::FrontEndWindow& w,
+                                                   play::FrontEndWindow& carMenu, frontend::UiCode code,
+                                                   frontend::UiSounds& sounds) {
+    using C = frontend::UiCode;
+    if (!career_) return Choice::Back;
+    const game::career::CareerData& d = career_->data();
+    game::career::CarRecord& r = car();
+    scene::UiScreen& s = w.screen();
+    const bool slider = kind != "careerexhaust";
+    if (slider && held_.left != held_.right)
+        slider_ = std::clamp(slider_ + (held_.right ? 0.5f : -0.5f) * seconds_, 0.0f, 1.0f);
+    for (const char* id : {"HEIGHTSLIDER", "CHIPSLIDER", "GEARSLIDER"}) s.setValue(id, slider_);
+
+    if (kind == "careerexhaust") {
+        const frontend::Menu* menu = w.menus().find("MENU");
+        const int sel = menu && !menu->items().empty() ? menu->selected() : -1;
+        if (sel >= 0) {
+            part_ = parts_[size_t(sel)];
+            const assets::PerformancePart& p = d.parts->catalogue.of(PC::Exhaust)[size_t(part_)];
+            s.setText("NAME", p.text);
+            price_ = p.cost;
+            carMenu.screen().setText("PRICE", careerMoney(price_));
+            if (sel != shown_) {
+                // The highlighted exhaust on the car (and in its record).
+                shown_ = sel;
+                r.parts[size_t(PC::Exhaust)] = int8_t(part_);
+                if (preview_) preview_->changed();
+            }
+        }
+        if (code == C::Back) {
+            sounds.play("CLICK");
+            r.parts[size_t(PC::Exhaust)] = int8_t(fitted_);
+            if (preview_) preview_->changed();
+            go_ = "back";
+            return Choice::Go;
+        }
+        if (code != C::Select || sel < 0) return Choice::None;
+        if (part_ == fitted_) {
+            boxLine_ = 103;
+            return Choice::Refused;
+        }
+        // The power with it, for the box.
+        game::career::CarRecord with = r;
+        with.parts[size_t(PC::Exhaust)] = int8_t(part_);
+        game::career::computePower(with, d);
+        newBhp_ = with.bhp;
+        sounds.play("CLICK");
+        if (!canBuy()) {
+            sounds.play("NO");
+            boxLine_ = 1884;
+            return Choice::Refused;
+        }
+        return Choice::Ask;
+    }
+    if (kind == "careerride") {
+        // The body lowered as the slider moves.
+        if (r.rideHeight != slider_) {
+            r.rideHeight = slider_;
+            if (preview_) preview_->changed();
+        }
+        if (code == C::Back) {
+            sounds.play("CLICK");
+            r.rideHeight = entry_;
+            if (preview_) preview_->changed();
+            go_ = "back";
+            return Choice::Go;
+        }
+        if (code != C::Select) return Choice::None;
+        sounds.play("CLICK");
+        newBhp_ = 0;
+        return Choice::Ask;  // $0
+    }
+    if (kind == "careerchip") {
+        // NEW BHP: round((1 + x) x the neutral power), x = (slider - 0.5) x 0.1.
+        const float x = (slider_ - 0.5f) * 0.1f;
+        const int n = int(std::nearbyint((x + 1.0f) * chipBhp_));
+        s.setText("NEWBHP", std::to_string(n));
+        if (code == C::Back) {
+            sounds.play("CLICK");
+            r.chip = entry_;
+            go_ = "back";
+            return Choice::Go;
+        }
+        if (code != C::Select) return Choice::None;
+        sounds.play("CLICK");
+        // Unchanged (against the power now, truncated): back, free.
+        if (n == bhpNow_) {
+            go_ = "back";
+            return Choice::Go;
+        }
+        newChip_ = x + 1.0f;
+        newBhp_ = float(n);
+        if (!canBuy()) {
+            sounds.play("NO");
+            boxLine_ = 1884;
+            return Choice::Refused;
+        }
+        return Choice::Ask;
+    }
+    // careergears: the ratios as the slider moves (the meters say which way).
+    r.gearSlider = slider_;
+    if (code == C::Back) {
+        r.gearSlider = entry_;
+        sounds.play("CLICK");
+        go_ = "back";
+        return Choice::Go;
+    }
+    if (code != C::Select) return Choice::None;
+    if (r.gearSlider == entry_) {
+        sounds.play("CLICK");
+        go_ = "back";
+        return Choice::Go;
+    }
+    if (career_->state().player.money < 500) {
+        sounds.play("NO");
+        boxLine_ = 1884;
+        return Choice::Refused;
+    }
+    sounds.play("CLICK");
+    return Choice::AskGears;
+}
+
+void CareerPartsShop::showGearMeters(play::FrontEndWindow& meters) {
+    // Below the middle: TOP SPEED; above: ACCELERATION.
+    const float g = career_ ? car().gearSlider : 0.5f;
+    scene::UiScreen& s = meters.screen();
+    s.setValue("SPEED", g < 0.5f ? (0.5f - g) * 2.0f : 0.0f);
+    s.setValue("ACCEL", g < 0.5f ? 0.0f : (g - 0.5f) * 2.0f);
+    s.setValue("BRAKING", 0.0f);
+    s.setValue("HANDLING", 0.0f);
+}
+
+std::string CareerPartsShop::gearsText() const {
+    return line(1829) + " " + careerMoney(500) + "\n" + line(86);
+}
+
+void CareerPartsShop::buyGears() {
+    // Paid whatever the money now (it stops at 0); the gearbox slot fitted.
+    game::career::CarRecord& r = car();
+    game::career::payStyling(*career_, r, 500);
+    r.parts[size_t(PC::Gearbox)] = 1;
     career_->garageChanged();
 }
 

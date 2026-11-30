@@ -161,7 +161,7 @@ CarRecord readCar(core::ByteReader& r) {
     readInto(r, c.visual);
     readInto(r, c.parts);
     c.rideHeight = r.f32();
-    c.unknown5c = r.f32();
+    c.gearSlider = r.f32();
     c.tintPercent = i16(r);
     for (auto& n : c.raceCounts) n = i16(r);
     c.invested = r.f32();
@@ -180,7 +180,7 @@ CarRecord readCar(core::ByteReader& r) {
     c.unknown94 = r.f32();
     c.hasDamageGrid = r.u32() != 0;
     if (c.hasDamageGrid) readInto(r, c.damage);
-    c.unknown60 = r.f32();
+    c.chip = r.f32();
     c.steeringDamaged = r.u32();
     c.turboBlown = r.u32();
     c.neonDamaged = r.u32();
@@ -206,7 +206,7 @@ void writeCar(Writer& w, const CarRecord& c) {
     w.bytes(c.visual.data(), kSlots);
     w.bytes(c.parts.data(), kSlots);
     w.f32(c.rideHeight);
-    w.f32(c.unknown5c);
+    w.f32(c.gearSlider);
     w.u16(uint16_t(c.tintPercent));
     for (int16_t n : c.raceCounts) w.u16(uint16_t(n));
     w.f32(c.invested);
@@ -225,7 +225,7 @@ void writeCar(Writer& w, const CarRecord& c) {
     w.f32(c.unknown94);
     w.u32(c.hasDamageGrid ? 1 : 0);
     if (c.hasDamageGrid) w.bytes(c.damage.data(), c.damage.size());
-    w.f32(c.unknown60);
+    w.f32(c.chip);
     w.u32(c.steeringDamaged);
     w.u32(c.turboBlown);
     w.u32(c.neonDamaged);

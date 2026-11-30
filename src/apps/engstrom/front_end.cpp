@@ -27,6 +27,11 @@ bool stylingKind(const std::string& kind) {
            kind == "careerhorns" || kind == "careertints" || kind == "careersponsor";
 }
 
+// The tuning list's drives (CareerPartsShop).
+bool driveKind(const std::string& kind) {
+    return kind == "careerexhaust" || kind == "careerride" || kind == "careerchip" || kind == "careergears";
+}
+
 // PAINT's windows (CareerPaintShop).
 bool paintKind(const std::string& kind) {
     return kind == "careerpaint" || kind == "careerpaintchart" || kind == "careerpaintshine" ||
@@ -247,6 +252,13 @@ void FrontEnd::opened(const std::string& name) {
             }
         }
         if (kind == "careerpartlevels") parts_.openLevels(w);
+        if (driveKind(kind)) {
+            parts_.setPreview(&preview_);
+            parts_.openDrive(kind, w, window("carsel"));
+            // The exhausts' and the gears' meters.
+            if (kind == "careerexhaust" || kind == "careergears")
+                navigator_.request(frontend::Navigator::Move::Overlay, "performance");
+        }
         if (kind == "careerpartmakers") {
             parts_.openMakers(w);
             navigator_.request(frontend::Navigator::Move::Overlay, "performance");
@@ -431,6 +443,7 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
         }
         if (what == "phone_price") out += phone_.price();
         if (what == "part_buy") out += parts_.buyText();
+        if (what == "gears_ask") out += parts_.gearsText();
         if (what == "style_buy") out += styling_.buyText();
         if (what == "paint_ask") out += paint_.askText();
         if (what == "part_remove") out += parts_.removeText();
@@ -649,6 +662,15 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
             const frontend::Flow::Entry* e = flow_.window(top);
             styling_.close(e ? core::toLower(e->get("kind")) : std::string(), window("carsel"));
             if (auto r = flow_.route(top, route)) follow(*r);
+        }
+        return;
+    }
+    // The gear ratios bought ($500, their own box).
+    if (name == "career_gears_ask") {
+        if (answer == play::MsgBox::Answer::Yes) {
+            parts_.buyGears();
+            parts_.closeMakers(window("carsel"));
+            navigator_.request(frontend::Navigator::Move::Replace, "tuningmenu");
         }
         return;
     }
@@ -1670,6 +1692,31 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             case C::None:
                 break;
         }
+    } else if (driveKind(kind)) {
+        using C = CareerPartsShop::Choice;
+        parts_.setInput(held_, seconds);
+        const C c = parts_.stepDrive(kind, window(name), window("carsel"), code, sounds_);
+        if (!navigator_.overlay().empty()) {
+            if (kind == "careerexhaust") parts_.showMeters(window(navigator_.overlay()));
+            if (kind == "careergears") parts_.showGearMeters(window(navigator_.overlay()));
+        }
+        switch (c) {
+            case C::Go:
+                if (auto route = flow_.route(name, parts_.go())) follow(*route);
+                break;
+            case C::Ask:
+                showMessage("career_part_buy");
+                break;
+            case C::AskGears:
+                showMessage("career_gears_ask");
+                break;
+            case C::Refused:
+                careerBoxLine_ = parts_.boxLine();
+                showMessage("career_part_box");
+                break;
+            default:
+                break;
+        }
     } else if (paintKind(kind)) {
         using PC = CareerPaintShop::Choice;
         paint_.setInput(held_, seconds);
@@ -1711,6 +1758,7 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 break;
             case SC::Go:
                 if (styling_.go() == "colour") paint_.stickerColour();
+                if (styling_.go() == "exhaust") parts_.setSupplier(styling_.supplier());
                 leave(styling_.go());
                 break;
             case SC::Done:
@@ -1753,6 +1801,12 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 break;
             case C::NotYet:
                 showMessage("not_yet");
+                break;
+            case C::Go:
+                if (parts_.go() == "suppliers") styling_.makersOf(int(assets::PartCategory::Exhaust), parts_.level());
+                if (auto route = flow_.route(name, parts_.go())) follow(*route);
+                break;
+            case C::AskGears:
                 break;
             case C::Spec:
                 if (career_.career() && carMenu_.car() >= 0)

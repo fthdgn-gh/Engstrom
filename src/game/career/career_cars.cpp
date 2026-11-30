@@ -166,7 +166,7 @@ void randomiseRecord(CarRecord& car, const CareerData& data, bool best, int leve
 }
 
 void computePower(CarRecord& car, const CareerData& data) {
-    car.bhp = data.power(recordCar(car, data), car.parts);
+    car.bhp = data.power(recordCar(car, data), car.parts, car.chip);
 }
 
 int prototypeParts(const std::array<int8_t, kSlots>& parts, const CareerData& data) {

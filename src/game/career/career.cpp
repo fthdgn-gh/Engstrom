@@ -315,7 +315,7 @@ StockCar Career::makeStockCar(int car) {
         s.metallic = s.pearl = s.base;
     }
     const std::array<int8_t, kSlots> stock{-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
-    s.bhp = int(data_->power(car, stock));
+    s.bhp = int(data_->power(car, stock, 1.0f));
     return s;
 }
 

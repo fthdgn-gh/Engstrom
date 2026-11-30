@@ -99,7 +99,7 @@ struct CarRecord {
     std::array<int8_t, kSlots> visual{-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
     std::array<int8_t, kSlots> parts{-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};  // by assets::PartCategory
     float rideHeight = 0;
-    float unknown5c = 0.5f;
+    float gearSlider = 0.5f;
     int16_t tintPercent = 0;              // window tint x 100
     std::array<int16_t, 8> raceCounts{};  // races and wins by kind
     float invested = 0, won = 0;
@@ -114,7 +114,7 @@ struct CarRecord {
     float unknown8c = -1.0f, unknown90 = -1.0f, unknown94 = -1.0f;
     bool hasDamageGrid = false;         // the damage grid is kept (every car the game makes has one)
     std::array<uint8_t, 256> damage{};  // per cell, 0..255 (docs/formats/damage.md)
-    float unknown60 = 1.0f;
+    float chip = 1.0f;
     // The failures latched in a race (docs/formats/damage.md, "What fails").
     uint32_t steeringDamaged = 0, turboBlown = 0, neonDamaged = 0, nitroLeak = 0;
     uint32_t stickers = 1;

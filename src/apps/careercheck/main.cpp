@@ -209,7 +209,7 @@ int checkCars(const CareerState& s, const CareerData& d) {
     int problems = 0;
     for (const CarRecord& c : s.garage) {
         const int car = recordCar(c, d);
-        const float power = d.power(car, c.parts);
+        const float power = d.power(car, c.parts, c.chip);
         const bool ok = std::fabs(power - c.bhp) < 0.05f;
         std::printf("  %s: saved %.2f bhp, from its parts %.2f%s; value %d, capped %d\n", c.id().c_str(), double(c.bhp),
                     double(power), ok ? "" : "  DIFFERENT", carValue(c, d), cappedCarValue(c, d));
@@ -227,7 +227,7 @@ int checkCars(const CareerState& s, const CareerData& d) {
             if (st.condition == 2) price = int(float(price) * 0.9f);
             found = price == st.price;
         }
-        const int bhp = int(d.power(st.car, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1}));
+        const int bhp = int(d.power(st.car, {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1}, 1.0f));
         if (!found || bhp != st.bhp || st.drive != info.drive) {
             std::printf("  stock car %d (%s): price %d, mileage %d, condition %d, %d bhp, drive %d: %s%s%s\n", st.car,
                         info.id.c_str(), st.price, st.mileage, st.condition, st.bhp, st.drive,
