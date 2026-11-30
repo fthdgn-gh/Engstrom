@@ -125,6 +125,12 @@ void CareerGridWalk::open(play::FrontEndWindow& w, game::career::Career& career,
     showButtons(w, true);
 }
 
+void CareerGridWalk::focusStart(play::FrontEndWindow& w) {
+    if (!focus_ || choosing_) return;
+    focus_->focus("GO");
+    for (const std::string& id : focus_->buttons()) w.screen().setHighlighted(id, focus_->focused(id));
+}
+
 void CareerGridWalk::close() {
     // The cars' views stay until the next grid walk replaces them: the
     // window may still be drawn while it goes.

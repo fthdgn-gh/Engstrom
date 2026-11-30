@@ -62,6 +62,13 @@ KeyScript::KeyScript(const std::string& script) {
             steps_.push_back(s);
             continue;
         }
+        // "if:<screen>:step": the step only while that screen is up.
+        if (word.rfind("if:", 0) == 0) {
+            const size_t colon = word.find(':', 3);
+            if (colon == std::string::npos) throw std::invalid_argument("--keys: bad '" + word + "'");
+            s.onlyOn = word.substr(3, colon - 3);
+            word = word.substr(colon + 1);
+        }
         // "word:seconds": a key or pad button held that long.
         if (const size_t colon = word.find(':'); colon != std::string::npos) {
             char* held = nullptr;
@@ -79,6 +86,9 @@ KeyScript::KeyScript(const std::string& script) {
             s.kind = Step::Kind::Shot;
         } else if (word == "quit") {
             s.kind = Step::Kind::Quit;
+        } else if (word == "event" || word == "start") {
+            s.kind = Step::Kind::Command;
+            s.screen = word;
         } else if (word == "pad_unplug" || word == "pad_plug") {
             s.kind = Step::Kind::PadConnected;
             s.connected = word == "pad_plug";
@@ -93,7 +103,7 @@ KeyScript::KeyScript(const std::string& script) {
     }
 }
 
-KeyScript::Due KeyScript::update(double now, platform::Window& window, const std::string& screen) {
+KeyScript::Due KeyScript::update(double now, platform::Window& window, const std::string& screen, bool message) {
     Due due;
     if (held_ != platform::Key::Count && now >= releaseAt_) {
         window.scriptKey(held_, false);
@@ -126,6 +136,7 @@ KeyScript::Due KeyScript::update(double now, platform::Window& window, const std
             continue;
         }
         ++next_;
+        if (!s.onlyOn.empty() && (s.onlyOn == "message" ? !message : core::toLower(screen) != s.onlyOn)) continue;
         switch (s.kind) {
             case Step::Kind::Wait:
                 readyAt_ = now + s.seconds;
@@ -154,6 +165,9 @@ KeyScript::Due KeyScript::update(double now, platform::Window& window, const std
                 break;
             case Step::Kind::Quit:
                 due.quit = true;
+                break;
+            case Step::Kind::Command:
+                due.command = s.screen;
                 break;
         }
     }

@@ -25,6 +25,8 @@ public:
 
     void open(play::FrontEndWindow& w, game::career::Career& career, game::career::Meeting& meeting);
     void close();
+    // (Testing: --keys `start`) the focus on START RACE.
+    void focusStart(play::FrontEndWindow& w);
 
     enum class Choice {
         None,

@@ -385,7 +385,10 @@ repaired first: "Repair this car for" (462) its repair cost, paid at once.
 OK puts the player's crew in the race: in a challenge or Show Off it takes
 the place of the first rival crew; otherwise it is added while the cars stay
 within 6 (4 in a sprint), else it takes the first rival crew's place. One
-car in all starts the race at once; otherwise the grid walk.
+car in all starts the race at once; otherwise the grid walk. The port
+starts the list on its first car each time (**Open:** the row the game
+starts on when the screen opens again; the row left on before may be the
+greyed OK).
 
 ### The grid
 

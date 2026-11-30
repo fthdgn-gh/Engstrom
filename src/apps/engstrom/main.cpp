@@ -9,6 +9,7 @@
 #include "assets/frontend/game_text.h"
 #include "assets/frontend/languages.h"
 #include "audio/output.h"
+#include "career_text.h"
 #include "core/folders.h"
 #include "core/game_files.h"
 #include "core/layers.h"
@@ -417,9 +418,10 @@ int run(int argc, char** argv) {
 #if ENGSTROM_DEV_TOOLS
         const engstrom::KeyScript::Due due =
             keyScript.update(std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(), *window,
-                             race ? std::string("race") : frontEnd.screen());
+                             race ? std::string("race") : frontEnd.screen(), !race && frontEnd.messageUp());
         scriptQuit = due.quit;
         scriptShot = scriptShot || due.shot;
+        if (!due.command.empty()) frontEnd.scriptCommand(due.command);
 #endif
         window->pollEvents(input);
         promptTracker.update(window->devices());
@@ -460,7 +462,8 @@ int run(int argc, char** argv) {
                 // The lap records: shown from Engstrom's copy (else the game's
                 // file), a new one written to the copy, held by the profile.
                 c.screen.records = profiles.recordsPath();
-                c.screen.crewName = profiles.crew(current).name;  // the results' TEAM
+                c.screen.crewName = profiles.crew(current).name;           // the results' TEAM
+                c.money = [](int v) { return engstrom::careerMoney(v); };  // the name tags' stakes
                 c.submitRecord = [&](const std::string& world, const std::string& car, float score) {
                     profiles.submitRecord(world, car, score, current);
                 };

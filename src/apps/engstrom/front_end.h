@@ -91,6 +91,11 @@ public:
     int raceSpectated() const { return careerRace_ ? events_.spectated() : 0; }
     // The window on top (testing: --keys until:).
     std::string screen() const { return navigator_.top(); }
+    bool messageUp() const { return navigator_.message() != nullptr; }
+    // (Testing: --keys) a script's command: `event`, the calendar's
+    // highlight on the next event to race; `start`, the grid walk's focus
+    // on START RACE.
+    void scriptCommand(const std::string& command);
     // A career race left: every car's finish and the knocks against each
     // crew (before raceEnded).
     void careerRaceEnded(const std::vector<game::career::DriverFinish>& finishes, const std::array<int, 9>& contacts,

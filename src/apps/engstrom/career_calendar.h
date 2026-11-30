@@ -45,6 +45,10 @@ public:
     // The day redrawn after a change elsewhere (a skipped day).
     void redraw(play::FrontEndWindow& w) { draw(w); }
 
+    // (Testing: --keys `event`) the highlight on the next event in view the
+    // player can race with a grid walk (a plain race, one driver a crew).
+    void focusNextEvent(play::FrontEndWindow& w);
+
 private:
     void draw(play::FrontEndWindow& w);
     void fillCrewPanel(play::FrontEndWindow& w, int host);

@@ -12,6 +12,10 @@
 //   <number>                                    wait that many seconds
 //   shot                                        save a screenshot (--shots, or screenshots/)
 //   quit                                        close the game
+//   event                                       on the career calendar: the
+//                                               highlight on the next event to race
+//   start                                       on the grid walk: the focus on
+//                                               START RACE
 //   pad_a, pad_b, pad_x, pad_y, pad_up, pad_down, pad_left, pad_right,
 //   pad_start, pad_back, pad_lb, pad_rb, pad_lt, pad_rt
 //                                               tap a virtual pad's button
@@ -24,6 +28,9 @@
 //                                               end window's name, or `race`), then
 //                                               0.5 s more for it to settle; after
 //                                               120 s a warning and the game closes
+//   if:<screen>:<step>                          the step only while that screen is up
+//                                               (if:character:enter); if:message:
+//                                               while a message box is up
 // e.g. --keys "6,enter,1.5,down,down,enter,1,shot,quit"
 
 #include "platform/platform.h"
@@ -43,15 +50,18 @@ public:
     // come to them. Returns what the frame should also do.
     struct Due {
         bool shot = false, quit = false;
+        std::string command;  // a `script` word for the front end (`event`)
     };
     // `screen`: what is up now (the front end's top window, or "race").
-    Due update(double now, platform::Window& window, const std::string& screen = {});
+    // `message`: a message box is up (if:message:).
+    Due update(double now, platform::Window& window, const std::string& screen = {}, bool message = false);
     bool empty() const { return steps_.empty(); }
 
 private:
     struct Step {
-        enum class Kind { Key, Pad, PadConnected, Wait, Until, Shot, Quit } kind = Kind::Wait;
+        enum class Kind { Key, Pad, PadConnected, Wait, Until, Shot, Quit, Command } kind = Kind::Wait;
         std::string screen;      // Until
+        std::string onlyOn;      // if:<screen>: the step only on that screen
         bool connected = false;  // PadConnected
         platform::Key key = platform::Key::Count;
         int padButton = -1, padAxis = -1;  // Pad: a button, or an axis (a trigger) pulled

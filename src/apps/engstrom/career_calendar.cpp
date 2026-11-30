@@ -80,6 +80,29 @@ bool CareerCalendar::open(play::FrontEndWindow& w, bool backToToday) {
     return completed;
 }
 
+void CareerCalendar::focusNextEvent(play::FrontEndWindow& w) {
+    if (!focus_) return;
+    const game::career::CareerState& st = career_.state();
+    const int today = st.clock.dayCount - start_;
+    for (int i = std::max(today, 0); i < 35; ++i) {
+        const Date date = game::career::addDays({0, 0}, start_ + i);
+        for (const game::career::Event& e : st.events) {
+            if (!e.open() || e.date != date) continue;
+            // (the ones the player can race, the green cells, with a grid
+            // walk: one driver a crew, a race, no pink slip, no challenge)
+            const game::career::Entry x = career_.entry(e);
+            if (!x.allowed || x.reason == 0 || x.reason == 1 || x.reason == 4 || x.reason == 7) continue;
+            using T = game::career::EventType;
+            if (T(e.type) == T::ShowOff || T(e.type) == T::CrewChallenge || e.race.driversPerCrew != 1 ||
+                e.race.crewCount < 2 || e.pinkSlip || e.crewChallenge)
+                continue;
+            focus_->focus(cellId(i % 7, i / 7));
+            draw(w);
+            return;
+        }
+    }
+}
+
 void CareerCalendar::draw(play::FrontEndWindow& w) {
     // docs/formats/career.md, "The calendar".
     scene::UiScreen& s = w.screen();

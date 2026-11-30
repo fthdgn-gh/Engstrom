@@ -286,6 +286,9 @@ void CareerEventScreens::openCars(play::FrontEndWindow& w) {
         w.screen().setText("CAR" + n, "");
     }
     w.screen().setText("BACK_TEXT", line(s.player.mateCount == 1 ? 1724 : 1953));
+    // The list is this meeting's: it starts on its first car (a port choice;
+    // the row left on before could be the greyed OK).
+    if (frontend::Menu* menu = w.menus().find("CARMENU")) menu->select(0);
     showCars(w);
 }
 

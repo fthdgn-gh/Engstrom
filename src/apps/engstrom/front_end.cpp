@@ -2014,6 +2014,14 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
     }
 }
 
+void FrontEnd::scriptCommand(const std::string& command) {
+    const std::string top = navigator_.top();
+    const frontend::Flow::Entry* e = top.empty() ? nullptr : flow_.window(top);
+    if (command == "event" && e && core::toLower(e->get("kind")) == "careercalendar" && career_.calendar())
+        career_.calendar()->focusNextEvent(window(top));
+    if (command == "start" && e && core::toLower(e->get("kind")) == "careergridwalk") gridWalk_.focusStart(window(top));
+}
+
 void FrontEnd::careerNext(const std::string& from) {
     // docs/formats/career.md, "After the results".
     game::career::Career* c = career_.career();
