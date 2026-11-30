@@ -629,6 +629,15 @@ const CarModel::Material& CarModel::material(const std::string& name) {
         m.texture = texture(assets::textureBaseName(path), m.sampler);
         if (m.texture) break;
     }
+    // A sponsor sticker (decal_spons_1..9): its part's maker's decal in the
+    // stickers' colour, else the blank alpha2.
+    if (look_ && key.rfind("decal_spons_", 0) == 0) {
+        const int k = std::atoi(key.c_str() + 12) - 1;
+        const std::string maker = k >= 0 && k < 9 ? look_->stickers[size_t(k)] : std::string();
+        m.texture = texture(maker.empty() ? "alpha2" : "decal_" + core::toLower(maker), m.sampler);
+        if (!maker.empty() && program == "coloured spec ablend")
+            std::memcpy(m.tint, look_->stickerColour, sizeof look_->stickerColour);
+    }
     return materials_[key] = m;
 }
 

@@ -25,6 +25,11 @@ struct LookTables {
 };
 LookTables loadLookTables(const std::string& installDir);
 
+// The sponsor stickers of a car whose stickers are on: the maker of each
+// performance part fitted, categories 0..8 (slot -1: none).
+void fitStickers(assets::CarLook& look, const std::array<int, assets::kPartCategories>& slots,
+                 const assets::PartCatalogue& catalogue);
+
 // One look per entry, in the entries' order (game::arcadeEntries).
 std::vector<assets::CarLook> arcadeLooks(const RaceSpec& race, const std::vector<RaceEntry>& entries,
                                          const assets::CarDefs& defs, const assets::PartCatalogue& catalogue,

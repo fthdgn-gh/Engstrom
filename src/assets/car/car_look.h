@@ -32,8 +32,13 @@ struct CarLook {
     float decalColour[3] = {0.5f, 0.5f, 0.5f};  // a Coloured Spec ABlend vinyl's tint
     bool neon = false;                          // slot 9 fitted
     float neonColour[3] = {1, 0, 0};
-    float tint = 0;                             // the glass's base opacity toward black
-    float rideHeight = 0;                       // the body drops MAXDROPHEIGHT x this, cm
+    float tint = 0;  // the glass's base opacity toward black
+    // The sponsor stickers (docs/formats/car-defs.md, "Sponsor stickers"):
+    // the maker of each performance part fitted (categories 0..8, "" none)
+    // on its sticker, in this colour; all "" with the stickers off.
+    std::array<std::string, 9> stickers{};
+    float stickerColour[3] = {1, 1, 1};
+    float rideHeight = 0;  // the body drops MAXDROPHEIGHT x this, cm
 
     static Paint defaultPaint() {
         Paint p;

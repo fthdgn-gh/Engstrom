@@ -169,8 +169,18 @@ How a car is dressed (the port:
   colour, `CarWheel` rim and colour, `CarNeon`; a colour of 1 1 x means
   none) and the bonnet `((raceA + 1) × (raceB + 1)) % bonnets`.
 
-Not ported: the sponsor stickers (`decal_spons_1..9`, the suppliers of the
-fitted parts), the garage, the save. The port draws from its own random
+### Sponsor stickers
+
+A car model's `<car>_SPONS` mesh carries nine sticker materials,
+`decal_spons_1..9`. With the car record's stickers on (the default; the
+workshop's sponsor decals turn them off and on), sticker k shows the maker
+of the performance part fitted in category k − 1 (suspension .. induction,
+not the gearbox) as the texture `decal_<maker>`, tinted by the stickers'
+colour (white by default; a Coloured Spec ABlend material); a category
+with no part, or stickers off, shows the blank `alpha2`. Where each sits on
+the car is the mesh's own. Race cars' stickers follow their fitted parts.
+
+The port draws from its own random
 generator, not the game's `rand()` sequence, so the kits differ from the
 game's in a given race.
 

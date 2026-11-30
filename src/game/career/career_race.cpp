@@ -1,6 +1,7 @@
 #include "game/career/career_race.h"
 
 #include "game/career/career_cars.h"
+#include "game/race/car_looks.h"
 
 #include <algorithm>
 
@@ -66,6 +67,13 @@ assets::CarLook recordLook(const CarRecord& car, const CareerData& data) {
     look.exhaust = shape(catalogue, assets::PartCategory::Exhaust, car.parts[size_t(assets::PartCategory::Exhaust)]);
     look.rimColoured = car.rimColoured != 0;
     rgb(car.rimColour, look.rimColour);
+    // The sponsor stickers, when on: the makers of its parts, in their colour.
+    if (car.stickers != 0) {
+        std::array<int, assets::kPartCategories> slots;
+        for (size_t k = 0; k < slots.size(); ++k) slots[k] = car.parts[k];
+        game::fitStickers(look, slots, catalogue);
+        rgb(car.stickerColour, look.stickerColour);
+    }
     return look;
 }
 

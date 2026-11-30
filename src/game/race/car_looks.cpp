@@ -54,6 +54,14 @@ void randomise(CarLook& look, const assets::CarDef& def, bool best, const LookTa
 
 } // namespace
 
+void fitStickers(CarLook& look, const std::array<int, assets::kPartCategories>& slots,
+                 const assets::PartCatalogue& catalogue) {
+    for (size_t k = 0; k < look.stickers.size(); ++k) {
+        const assets::PerformancePart* p = slots[k] < 0 ? nullptr : catalogue.find(PartCategory(k), slots[k]);
+        look.stickers[k] = p ? p->supplier : std::string();
+    }
+}
+
 LookTables loadLookTables(const std::string& installDir) {
     core::GameFiles files(installDir);
     files.mount("scripts.dat");
@@ -95,6 +103,8 @@ std::vector<CarLook> arcadeLooks(const RaceSpec& race, const std::vector<RaceEnt
         // Rims and exhaust: the fitted parts' (wheels.txt, exhausts.txt SHAPE).
         look.rim = shape(catalogue, PartCategory::Wheel, e.parts.slot[size_t(PartCategory::Wheel)]);
         look.exhaust = shape(catalogue, PartCategory::Exhaust, e.parts.slot[size_t(PartCategory::Exhaust)]);
+        // The sponsor stickers: on (the car record's default), white.
+        fitStickers(look, e.parts.slot, catalogue);
 
         // A custom race's colour (the palette's).
         const bool ownPaint = line && line->paint >= 0 && size_t(line->paint) < defs.paints.size();

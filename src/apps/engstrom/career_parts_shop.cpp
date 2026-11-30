@@ -42,6 +42,8 @@ int CareerPartsShop::openCategories(play::FrontEndWindow& w, play::FrontEndWindo
     game::career::CarRecord& r = car();
     game::career::computePower(r, d);
     career_->garageChanged();
+    // The sponsor stickers (and any part's look) again on the car.
+    if (preview_) preview_->changed();
     // The car's menu: class, power and meter again; a prototype gained or
     // lost says so (a lost one's decal slot back to none).
     scene::UiScreen& c = carMenu.screen();

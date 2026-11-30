@@ -221,6 +221,7 @@ void FrontEnd::opened(const std::string& name) {
         // turning again.
         if (name == "custmenu" && career_.career() && carMenu_.car() >= 0) {
             preview_.use(*career_.career(), carMenu_.car(), carMenu_.view());
+            parts_.setPreview(&preview_);
             styling_.use(*career_.career(), carMenu_.car(), carMenu_.view(), &preview_, !options_.kph);
             // PAINT's visit starts here (nothing CUSTOMIZE does changes the
             // paint, so its colours are the ones at PAINT).

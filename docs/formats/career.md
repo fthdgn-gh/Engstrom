@@ -1213,8 +1213,8 @@ already have this mod" (103). Then back to STYLING.
 The car is rebuilt in the garage for each preview, at most ten times a
 second (the port; the chart's cursor moves every 0.03 s). The neon shows
 as the garage's `gen_neon` mesh under the car (effects.md, "Car shadow and
-neon"). The port draws no sponsor decals on the car yet (in races
-either), so their preview shows nothing. Open: the highlighted dial swatch
+neon"). The sponsor decals show on the car as its stickers (car-defs.md,
+"Sponsor stickers"). Open: the highlighted dial swatch
 (`ui_dial_choose`, not in the game files; the port draws the item's own
 picture).
 

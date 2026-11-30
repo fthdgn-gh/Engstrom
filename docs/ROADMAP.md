@@ -20,7 +20,7 @@ The order we stick to. Each one ends with something you can run.
 | 3 | **One race, as the game plays it** | An arcade race with the game's rules, start, opponents (its AI), HUD and sound, matching the original side by side | partial |
 | 4 | **Arcade mode** | All race types, the 75 races, unlocks and `ArcadeUnlock.sav`, reached from the menus | partial (series, races, unlocks and news from the menus; progress and lap records read from the player's profile and saved to the port's copy; custom race) |
 | 5 | **Front end** | The menus from `ui.dat`, options, all 8 languages | partial (boot, profile manager, main menu, options, arcade and custom race, 8 languages) |
-| 6 | **Garage** | Buying, selling and tuning cars: parts, upgrades and their effect on handling, paint, decals, wheels, neon, dyno | partial (the career's workshop: parts, styling, paint, the tuning sliders, dyno, test drive, scheme; the dyno's engine sound, the test drive's cut scene, the sponsor stickers on the car to come) |
+| 6 | **Garage** | Buying, selling and tuning cars: parts, upgrades and their effect on handling, paint, decals, wheels, neon, dyno | partial (the career's workshop: parts, styling, paint, the tuning sliders, dyno, test drive, scheme; the dyno's engine sound and the test drive's cut scene to come) |
 | 7 | **Career** | The crews, the calendar, races, bets, respect, crew members, money, and saves compatible with the game's | partial (playable from a new career's intro through events, the grid walk, bets, pink slips, results, respect, the dealership, the workshop (repair, sell, car spec, customise, tuning, paint, scheme, dyno, test drive), hosting, the phone, the crew and the stats, saved in the game's format; advice to come) |
 | 8 | **Audio and video** | Engine and world sounds, music, speech, movies | partial (engines and car sounds, world sounds, the soundtrack, the movies with their sound; speech and EAX reverb to come) |
 | 9 | **More players** | The hidden split screen; LAN in place of GameSpy | — |
@@ -109,7 +109,7 @@ the feature they belong to.
 | Feature | Decoded | Ported | Notes |
 |---|---|---|---|
 | Stock parts and the paint palette | done | done | Viewer |
-| Aftermarket parts, decals, neon, wheels | done | partial | [formats/car-defs.md](formats/car-defs.md#visual-parts): arcade races dress their cars (kits, vinyls, rims, paint, neon, tint, ride height); the career's workshop sells them all ([formats/career.md](formats/career.md#styling)); the sponsor stickers on the car open |
+| Aftermarket parts, decals, neon, wheels | done | partial | [formats/car-defs.md](formats/car-defs.md#visual-parts): arcade races dress their cars (kits, vinyls, rims, paint, neon, tint, ride height); the career's workshop sells them all ([formats/career.md](formats/career.md#styling)); the sponsor stickers ([formats/car-defs.md](formats/car-defs.md#sponsor-stickers)) |
 | Performance upgrades | done | done | Arcade mod levels; the career's tuning shop (upgrade packs) and workshop (parts by category, level and maker; ride height, engine chip, gear ratios), raced with the record's chip and gears ([formats/career.md](formats/career.md#buying-parts)) |
 | Dyno | partial | — | The career's dynamometer ([formats/career.md](formats/career.md#dynamometer)): the run on the car's physics, its readouts, curves and last run; its engine sound to come |
 | Dealership: buying and selling | done | partial | The career's dealer ([formats/career.md](formats/career.md)): the stock list, prices, buying in the showroom, repairs; selling from the workshop |
