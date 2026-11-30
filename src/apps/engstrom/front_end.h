@@ -101,7 +101,10 @@ public:
     }
     void stopMusic() { audio_.stopMusic(); }
     // The options changed elsewhere (a race's pause): its volumes follow.
-    void optionsChanged() { audio_.setVolumes(options_.music, options_.sfx); }
+    void optionsChanged() {
+        audio_.setVolumes(options_.music, options_.sfx);
+        audio_.setSpeechVolume(options_.speech);
+    }
     // The CONTROLS page (the app makes it: it needs the devices and files).
     void setControlsScreen(play::ControlsScreen* screen) { controls_ = screen; }
     // The profile manager (`driver`): the profiles (the game's and

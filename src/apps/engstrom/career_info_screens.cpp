@@ -620,6 +620,8 @@ bool CareerInfoScreens::stepMap(play::FrontEndWindow& w, frontend::UiCode code, 
     const int v = item ? int(item->value) : 0;
     if (v != mapView_ && map_) {
         mapView_ = v;
+        narrationClock_ = 0;
+        narration_ = "stop";
         map_->show(v);
         fillPanel(w);
         if (v == 0) {
@@ -634,6 +636,18 @@ bool CareerInfoScreens::stepMap(play::FrontEndWindow& w, frontend::UiCode code, 
 
 void CareerInfoScreens::animateMap(float seconds) {
     if (map_) map_->step(seconds);
+    // The view's narration, 4 s after it was chosen.
+    static const char* const kNarration[9] = {"narrAC",  "narrSR", "narrCH",  "narrDT", "narrANC",
+                                              "narrAWS", "narrSB", "narrEAI", "narrWA"};
+    if (mapView_ >= 0 && narrationClock_ < 4.0f && narrationClock_ + seconds >= 4.0f)
+        narration_ = kNarration[std::clamp(mapView_, 0, 8)];
+    narrationClock_ += seconds;
+}
+
+std::string CareerInfoScreens::takeNarration() {
+    std::string n;
+    n.swap(narration_);
+    return n;
 }
 
 } // namespace engstrom

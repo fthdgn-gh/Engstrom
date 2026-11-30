@@ -63,6 +63,7 @@ void CareerPhoneScreens::showPicture(play::FrontEndWindow& phone, int type, int 
 
 bool CareerPhoneScreens::openPhone(play::FrontEndWindow& w) {
     if (!phone_) return false;
+    spoken_.clear();
     scene::UiScreen& s = w.screen();
     const Call& call = phone_->call();
     showPicture(w, call.type, call.value);
@@ -118,6 +119,7 @@ CareerPhoneScreens::Choice CareerPhoneScreens::stepPhone(play::FrontEndWindow& w
             if (!phone_->stepRingOut(seconds, code == C::Select)) return Choice::None;
             s.setText("CALLER", "");
             s.setText("MESSAGE", call.text);
+            sayLine();
             for (const char* id : {"BACK_BUT", "BACK_TEXT"}) s.setVisible(id, false);
             return Choice::Answers;
         }
@@ -134,15 +136,30 @@ CareerPhoneScreens::Choice CareerPhoneScreens::stepPhone(play::FrontEndWindow& w
             phone_->answer();
             s.setVisible("ANSWER", false);
             s.setText("MESSAGE", call.text);
+            sayLine();
             if (call.kind == Call::Dealer) s.setText("CALLER", call.caller);
             return Choice::Answers;
         case 4:
             for (const char* id : {"SEL2_TEXT", "SEL2_BUT"}) s.setVisible(id, false);
             s.setText("MESSAGE", call.text);
+            sayLine();
             return Choice::Answers;
         default:
             return Choice::None;
     }
+}
+
+void CareerPhoneScreens::sayLine() {
+    // Each call and each reply speaks once, as its text first shows: a crew
+    // leader's line (speaker = the crew, ids 0..32); crew mates and the
+    // dealer are silent.
+    const Call& call = phone_->call();
+    const std::string key = call.caller + "|" + std::to_string(call.kind) + "|" + std::to_string(call.speech) + "|" +
+                            call.text + "|" + std::to_string(call.answers.size());
+    if (key == spoken_) return;
+    spoken_ = key;
+    if (speak_ && call.speech >= 0 && call.speech < 33 && call.speaker >= 1)
+        speak_((call.speaker - 1) * 33 + call.speech);
 }
 
 int CareerPhoneScreens::takeBooked() {
@@ -203,6 +220,7 @@ CareerPhoneScreens::ContactChoice CareerPhoneScreens::stepContacts(play::FrontEn
     }
     if (code == C::Back) {
         phone_->hangUp();
+        if (speak_) speak_(-1);
         sounds.play("CLICK");
         return ContactChoice::Back;
     }

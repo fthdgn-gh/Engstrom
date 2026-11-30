@@ -66,6 +66,8 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       saveOptions_(std::move(saveOptions)),
       sounds_([this](const std::string& name) { audio_.play(name); }) {
     audio_.setVolumes(options_.music, options_.sfx);
+    audio_.setSpeechVolume(options_.speech);
+    audio_.loadSpeech(settings.gameDir, assets::language().letter);
     movies_.setSoundOut([this](std::shared_ptr<audio::Stream> sound) { audio_.playMovieSound(std::move(sound)); });
     movies_.setAudioTrack(assets::language().movieTrack);
     readJetText();
@@ -219,6 +221,12 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "careerphone") {
             phone_.use(career_.career());
             phone_.setMiles(!options_.kph);
+            phone_.setSpeaker([this](int entry) {
+                if (entry < 0)
+                    audio_.stopSpeech();
+                else
+                    audio_.playSpeech(entry);
+            });
             audio_.setMusicShare(0.25f);
             if (phone_.openPhone(w)) navigator_.request(frontend::Navigator::Move::Open, "cmsmobilephonecontacts");
         }
@@ -300,6 +308,7 @@ void FrontEnd::closed(const std::string& name) {
     // it (the days pass), a refusal's respect change shows.
     if (const frontend::Flow::Entry* e = flow_.window(name); e && core::toLower(e->get("kind")) == "careerphone") {
         audio_.setMusicShare(1.0f);
+        audio_.stopSpeech();
         game::career::CareerPhone::RespectChange change;
         if (const int slot = phone_.takeBooked(); slot >= 0 && career_.career()) {
             career_.career()->travelTo(slot);
@@ -960,6 +969,7 @@ void FrontEnd::stepInfo(const std::string& name, const std::string& kind, fronte
         if (info_.stepGraph(w, code, sounds_)) go("back");
     } else if (kind == "careercitymap") {
         if (info_.stepMap(w, code, sounds_)) {
+            audio_.stopSpeech();
             audio_.setMusicShare(1.0f);
             go("back");
         }
@@ -1701,7 +1711,14 @@ void FrontEnd::draw(gfx::Device& device, float width, float height, float second
     if (topKind == "careerdealer" || topKind == "careerworkshop") dealer_.animateList(window(top), frameSeconds);
     if (topKind == "careercarbuy") dealer_.animateBuy(frameSeconds);
     if (topKind == "careercarmenu") carMenu_.animate(frameSeconds);
-    if (topKind == "careercitymap") info_.animateMap(frameSeconds);
+    if (topKind == "careercitymap") {
+        info_.animateMap(frameSeconds);
+        const std::string line = info_.takeNarration();
+        if (line == "stop")
+            audio_.stopSpeech();
+        else if (!line.empty())
+            audio_.playSpeech(line);
+    }
     if (topKind == "careerhostsetup" || topKind == "careerhostrace" || topKind == "careerhostsummary")
         host_.animate(frameSeconds);
     if (topKind == "careercarspec") carSpec_.animate(window(top), frameSeconds);

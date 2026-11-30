@@ -58,6 +58,8 @@ public:
     void openMap(play::FrontEndWindow& w);
     bool stepMap(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
     void animateMap(float seconds);
+    // The narration's line name, once, 4 s after a view change ("" none).
+    std::string takeNarration();
 
 private:
     std::string line(int n) const;
@@ -78,6 +80,8 @@ private:
     game::career::Career* career_ = nullptr;
     std::unique_ptr<play::CityMapView> map_;
     int mapView_ = -1;
+    float narrationClock_ = 0;
+    std::string narration_;
     bool panel_ = false;
     std::unique_ptr<frontend::ButtonFocus> crewFocus_, graphFocus_;
     std::string lastFocus_;

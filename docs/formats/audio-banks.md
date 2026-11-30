@@ -65,6 +65,17 @@ blocks' timestamps; an ASF packet's blocks share one, so blocks follow on
 from the last and a timestamp only moves one forward). `soundcheck
 <juiced> music track01` plays one; `--wav` saves it.
 
+## Speech
+
+`audio/speech/race<l>` (the race, 233 lines) and `audio/speech/ui<l>` (the
+front end, 310 lines) are streamed banks, `<l>` the language's letter
+(`e`, `f`, `g`, `i`, `s`; Czech, Polish and Russian have none). The UI bank:
+8 leaders × 33 (`ldr_<leader>_01..22`, `re_<leader>_01..08`,
+`_GainRespect`, `_LoseRespect`, `_Damage`; the leaders T.K., Biggi, Sue Yen,
+Maria, Jack, Melody, Poppa, Carlos), 6 crew voices × 6, then the
+narrator's lines (`narrAC` … `narrDemo`). Played: the phone's calls and
+the city map's narration ([career.md](career.md)), at the SPEECH volume.
+
 ## The soundtrack
 
 The music bank (`audio/music`, loose files) has 25 tracks; `music.cfg`'s

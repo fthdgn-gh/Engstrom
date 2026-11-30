@@ -12,6 +12,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace play {
 
@@ -37,6 +38,16 @@ public:
     // The menu music's share of MUSIC, 0..1 (SOUNDTRACKS' audition fades it).
     void setMusicShare(float share);
 
+    // The front end's speech (the UI speech bank of the language, `letter`:
+    // docs/formats/audio-banks.md, "Speech"): the crew leaders' lines, the
+    // city map's narration. A line by its entry number or its name, at the
+    // SPEECH volume; a new line stops the last.
+    void loadSpeech(const std::string& installDir, const std::string& letter);
+    void playSpeech(int entry);
+    void playSpeech(const std::string& name);
+    void stopSpeech();
+    void setSpeechVolume(float volume) { speechVolume_ = volume; }
+
 private:
     void loadBank(const std::string& installDir, const std::string& bank);
 
@@ -49,6 +60,15 @@ private:
     float movieVolume_ = 1.0f;
     float musicVolume_ = 1.0f, sfxVolume_ = 1.0f;
     float musicShare_ = 1.0f;
+    struct SpeechLine {
+        std::string name;
+        float start = 0, duration = 0;
+    };
+    std::string speechDsb_;
+    std::vector<SpeechLine> speech_;
+    audio::SoundId speechSound_ = 0;
+    audio::VoiceId speechVoice_ = 0;
+    float speechVolume_ = 1.0f;
     void applyMusicVolume();
 };
 

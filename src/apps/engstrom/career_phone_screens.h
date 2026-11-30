@@ -12,6 +12,7 @@
 #include "game/career/career_phone.h"
 #include "play/front_end_window.h"
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -26,6 +27,9 @@ public:
     void use(game::career::Career* career);
     game::career::CareerPhone* phone() { return phone_.get(); }
     void setMiles(bool miles) { miles_ = miles; }
+    // The caller's line, as the UI speech bank's entry, when a call's text
+    // shows (-1: stop).
+    void setSpeaker(std::function<void(int entry)> speak) { speak_ = std::move(speak); }
 
     // Each frame a screen that takes calls is on top (the hub, the
     // calendar): true when a call rings (the phone opens).
@@ -78,6 +82,9 @@ private:
     int mate_ = -1;     // the crew mate whose meters the answers show
     int choosing_ = 0;  // the model the choose screen is on
     bool picHidden_ = false;
+    std::function<void(int)> speak_;
+    std::string spoken_;  // the call whose line was said
+    void sayLine();
 };
 
 } // namespace engstrom

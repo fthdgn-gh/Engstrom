@@ -762,9 +762,13 @@ of MUSIC while it is open.
   reply to "Join my crew?". The first host challenge of a career first shows
   "Host Rights Challenge. ..." (1636).
 
-**Not yet:** the leaders' lines (the UI speech bank's `ldr_<leader>_NN`,
-by the call); the crew and respect overview screens' rings (those screens
-are not in Engstrom yet); advice's dialling. **Open:** what gives ANSWER
+**Speech.** Each call and each reply says its line once, as its text first
+shows: the UI speech bank's (`audio/speech/ui<letter>`) entry (crew − 1) ×
+33 + the call's line (ids 0..32: `ldr_<leader>_01..22`, the leaders in the
+order T.K., Biggi, Sue Yen, Maria, Jack, Melody, Poppa, Carlos). Crew mates
+and the dealer are silent. Closing the phone stops it.
+
+**Not yet:** advice's dialling. **Open:** what gives ANSWER
 its focus (the port takes it as focused).
 
 ## Hosting
@@ -1074,8 +1078,11 @@ win more mods". **Open:** German puts the pack's name before "BUY".
   number, the crew's logo); BACK closes it, BACK again goes to the stats.
   The music drops to a quarter while it is open.
 
-**Not yet:** the city map's narration (the UI speech bank's `narrAC`..
-`narrWA`, 4 s after each view change). **Open:** the series colours' byte
+The city map's narration: 4 s after each view change the UI speech bank's
+`narrAC` (overview), `narrSR`, `narrCH`, `narrDT`, `narrANC`, `narrAWS`,
+`narrSB`, `narrEAI`, `narrWA` (crews 1..8); a view change stops the line.
+**Open:** the game's ducking of the music for it (the port keeps the map's
+quarter); the series colours' byte
 order (read as ARGB); how the game's overlay material uses the tint (the
 port multiplies by it).
 

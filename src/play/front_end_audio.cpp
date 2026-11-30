@@ -4,6 +4,7 @@
 #include "core/game_files.h"
 #include "core/log.h"
 #include "core/text.h"
+#include "play/streamed_sound.h"
 
 #include <stdexcept>
 
@@ -39,6 +40,53 @@ void FrontEndAudio::loadBank(const std::string& installDir, const std::string& b
     } catch (const std::exception& e) {
         core::logWarning(std::string("front-end sounds: ") + e.what());
     }
+}
+
+void FrontEndAudio::loadSpeech(const std::string& installDir, const std::string& letter) {
+    speech_.clear();
+    speechDsb_.clear();
+    if (!output_ || !output_->active()) return;
+    try {
+        core::GameFiles files(installDir);
+        const std::string dir = "audio/speech/ui" + letter + "/ui" + letter;
+        auto dat = files.readLoose(dir + ".dat");
+        const auto dsb = files.findLoose(dir + ".dsb");
+        if (!dat || !dsb) throw std::runtime_error("no speech bank " + dir);
+        speechDsb_ = *dsb;
+        for (const assets::AudioStreamEntry& e : assets::parseAudioBank(*dat, true, dir + ".dat").streams)
+            speech_.push_back({core::toLower(e.name), e.start, e.duration});
+        core::logInfo("front-end speech: " + std::to_string(speech_.size()) + " lines");
+    } catch (const std::exception& e) {
+        core::logWarning(std::string("front-end speech: ") + e.what());
+    }
+}
+
+void FrontEndAudio::playSpeech(int entry) {
+    stopSpeech();
+    if (entry < 0 || entry >= int(speech_.size()) || speechDsb_.empty()) return;
+    const SpeechLine& l = speech_[size_t(entry)];
+    core::logInfo("speech: " + l.name);
+    speechSound_ = mixer_.createStream(streamFile(speechDsb_, l.start, l.duration), false);
+    audio::VoiceParams params;
+    params.volume = speechVolume_;
+    speechVoice_ = mixer_.play(speechSound_, params);
+}
+
+void FrontEndAudio::playSpeech(const std::string& name) {
+    const std::string key = core::toLower(name);
+    for (size_t i = 0; i < speech_.size(); ++i) {
+        if (speech_[i].name == key) {
+            playSpeech(int(i));
+            return;
+        }
+    }
+}
+
+void FrontEndAudio::stopSpeech() {
+    if (speechVoice_) mixer_.stop(speechVoice_);
+    if (speechSound_) mixer_.destroySound(speechSound_);
+    speechVoice_ = 0;
+    speechSound_ = 0;
 }
 
 void FrontEndAudio::play(const std::string& name) {
