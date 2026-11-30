@@ -175,9 +175,9 @@ CarRecord readCar(core::ByteReader& r) {
     c.unknown78 = r.u32();
     c.nitroTank = r.f32();
     c.bhp = r.f32();
-    c.unknown8c = r.f32();
-    c.unknown90 = r.f32();
-    c.unknown94 = r.f32();
+    c.dynoTorque = r.f32();
+    c.dynoPower = r.f32();
+    c.dynoSpeed = r.f32();
     c.hasDamageGrid = r.u32() != 0;
     if (c.hasDamageGrid) readInto(r, c.damage);
     c.chip = r.f32();
@@ -220,9 +220,9 @@ void writeCar(Writer& w, const CarRecord& c) {
     w.u32(c.unknown78);
     w.f32(c.nitroTank);
     w.f32(c.bhp);
-    w.f32(c.unknown8c);
-    w.f32(c.unknown90);
-    w.f32(c.unknown94);
+    w.f32(c.dynoTorque);
+    w.f32(c.dynoPower);
+    w.f32(c.dynoSpeed);
     w.u32(c.hasDamageGrid ? 1 : 0);
     if (c.hasDamageGrid) w.bytes(c.damage.data(), c.damage.size());
     w.f32(c.chip);

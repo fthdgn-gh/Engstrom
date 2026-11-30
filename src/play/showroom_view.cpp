@@ -50,13 +50,16 @@ ShowroomView::ShowroomView(gfx::Device& device, const std::string& installDir, b
     for (const char* archive : {"ui.dat", "textures.dat", "cartextures.dat", "mesh.dat", "models.dat"}) {
         files_.mount(archive);
     }
-    const bool garage = kind == Kind::Garage;
+    const bool dyno = kind == Kind::Dyno;
+    const bool garage = kind == Kind::Garage || dyno;  // the dynamometer orbits as the garage
     const char* scene = kind == Kind::New    ? "showroom2"
                         : kind == Kind::Used ? "showroom3"
+                        : dyno               ? "rollingarage"
                         : garage             ? "don_garage1"
                                              : "scrapyard";
     const char* light = kind == Kind::New    ? "showroom"
                         : kind == Kind::Used ? "dealer"
+                        : dyno               ? "rolling"
                         : garage             ? "garage"
                                              : "scrapyard";
     try {
@@ -108,7 +111,19 @@ ShowroomView::ShowroomView(gfx::Device& device, const std::string& installDir, b
     }
     eye_ = kStartEye;
     anglesOf(kStartEye, kStartLook, lookYaw_, lookPitch_);
-    if (garage) {
+    if (dyno) {
+        // The dynamometer's .ui camera (-400, 120, 0) looking at the pivot;
+        // its rollers, one turned about.
+        eye_ = {-400.0f, 120.0f, 0.0f};
+        anglesOf(eye_, kPivot, lookYaw_, lookPitch_);
+        for (auto& r : rollers_) {
+            try {
+                r = std::make_unique<scene::PropModel>(device_, files_, "ROLLING_ROAD");
+            } catch (const std::exception& e) {
+                core::logWarning(std::string("dynamometer: ") + e.what());
+            }
+        }
+    } else if (garage) {
         // The workshop's first pose: from a point off the car's (Open: the
         // game takes it from a car model field, read as its origin here).
         const core::Vec3 at{50, 50, 50};
@@ -141,7 +156,8 @@ void ShowroomView::holdOrbit(float pitch, float yaw) {
 
 core::Vec3 ShowroomView::orbitEye() const {
     const core::Mat4 turn = core::Mat4::rotationY(-yaw_) * core::Mat4::rotationX(-pitch_);
-    const core::Vec3 off = turn.transformPoint({0, 0, kind_ == Kind::Garage ? -kGarageDistance : -kDistance});
+    const bool garage = kind_ == Kind::Garage || kind_ == Kind::Dyno;
+    const core::Vec3 off = turn.transformPoint({0, 0, garage ? -kGarageDistance : -kDistance});
     return {kPivot.x + off.x, kPivot.y + off.y, kPivot.z + off.z};
 }
 
@@ -173,7 +189,38 @@ void ShowroomView::step(float seconds) {
         tick();
         pending_ -= kStep;
     }
-    if (car_) car_->setPlacement(core::Mat4::rotationY(-spin_));
+    if (car_ && kind_ != Kind::Dyno) car_->setPlacement(core::Mat4::rotationY(-spin_));
+}
+
+void ShowroomView::pose(const physics::Vehicle& vehicle, float seconds) {
+    if (!car_) return;
+    car_->setPlacement(vehicle.placement());
+    // The rollers under the axles (the first turned about), at the front
+    // and rear wheels' z. Open: the game takes off a length of the car's
+    // (its dynamics +0xc8) from each; the port puts them under the wheels.
+    if (vehicle.wheelCount() >= 3) {
+        rollerAt_[0] = {0.0f, -3.0f, vehicle.wheelInfo(0).centre.z};
+        rollerAt_[1] = {0.0f, -3.0f, vehicle.wheelInfo(2).centre.z};
+    }
+    // Each 1/60 s frame the wheels roll with their spin and the rollers turn
+    // 0.0175 x a wheel's spin (Open: which wheel the game reads; the port:
+    // the first), the front ones back, the rear ones forward.
+    poseTime_ += seconds;
+    while (poseTime_ >= kStep) {
+        poseTime_ -= kStep;
+        for (int w = 0; w < vehicle.wheelCount() && w < 4; ++w)
+            wheelRoll_[size_t(w)] += vehicle.wheelInfo(w).spin * kStep;
+        if (vehicle.wheelCount() > 0) rollerTurn_ += 0.0175f * vehicle.wheelInfo(0).spin;
+    }
+    for (int w = 0; w < vehicle.wheelCount() && w < 4; ++w) {
+        const physics::Vehicle::WheelInfo& info = vehicle.wheelInfo(w);
+        car_->setWheelPose(w, info.lift, info.steer, wheelRoll_[size_t(w)]);
+    }
+    for (auto& r : rollers_) {
+        if (!r) continue;
+        r->setSpin("ROLLINGFRONT", -rollerTurn_);
+        r->setSpin("ROLLINGREAR", rollerTurn_);
+    }
 }
 
 void ShowroomView::draw(gfx::Device& device, const scene::UiScreen::ViewRect& r) const {
@@ -199,7 +246,12 @@ void ShowroomView::draw(gfx::Device& device, const scene::UiScreen::ViewRect& r)
     const core::Mat4 turn = core::Mat4::rotationY(-spin_);
     if (mirror_) mirror_->draw(device, mirror, nullptr, true);
     if (car_ && mirror_) car_->drawReflection(device, mirror);
-    if (room_) room_->draw(device, core::Mat4::identity());
+    if (room_) room_->draw(device, kind_ == Kind::Dyno ? core::Mat4::translation({0, -3, 0}) : core::Mat4::identity());
+    for (size_t i = 0; i < rollers_.size(); ++i) {
+        if (!rollers_[i]) continue;
+        const core::Mat4 at = core::Mat4::translation(rollerAt_[i]);
+        rollers_[i]->draw(device, i == 0 ? at * core::Mat4::rotationY(3.14f) : at);
+    }
     if (plinth_) {
         const core::Mat4 about = core::Mat4::translation(plinthAt_) * turn *
                                  core::Mat4::translation({-plinthAt_.x, -plinthAt_.y, -plinthAt_.z});

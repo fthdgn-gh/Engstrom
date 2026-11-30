@@ -39,7 +39,7 @@ PropModel::~PropModel() {
 void PropModel::addNode(const assets::BohNode& node, const core::Mat4& parent) {
     const core::Mat4 transform = parent * core::Mat4::fromArray(node.matrix);
     const size_t index = nodes_.size();
-    nodes_.push_back({core::toLower(node.name), transform, false});
+    nodes_.push_back({core::toLower(node.name), transform, false, 0.0f});
     if (node.type == assets::BohNode::Type::Mesh && !node.isAttachmentPoint()) {
         auto data = files_.read(node.mesh + ".d8m");
         if (!data) data = files_.read("mesh\\" + node.mesh + ".d8m");
@@ -140,7 +140,8 @@ void PropModel::draw(gfx::Device& device, const core::Mat4& placement, const flo
                 additive || p.call.blend == gfx::BlendMode::AlphaBlend || p.call.blend == gfx::BlendMode::Additive;
             if (isBlended != (blended == 1) || nodes_[p.node].hidden) continue;
             gfx::DrawCall call = p.call;
-            call.model = placement * call.model;
+            const float spin = nodes_[p.node].spin;
+            call.model = spin != 0.0f ? placement * call.model * core::Mat4::rotationX(spin) : placement * call.model;
             call.mirrored = mirrored;
             if (additive) {
                 call.blend = gfx::BlendMode::Additive;
@@ -160,6 +161,13 @@ std::optional<core::Mat4> PropModel::nodeTransform(const std::string& part) cons
         if (n.name.find(wanted) != std::string::npos) return n.transform;
     }
     return std::nullopt;
+}
+
+void PropModel::setSpin(const std::string& part, float angle) {
+    const std::string wanted = core::toLower(part);
+    for (Node& n : nodes_) {
+        if (n.name.find(wanted) != std::string::npos) n.spin = angle;
+    }
 }
 
 void PropModel::setHidden(const std::string& part, bool hidden) {

@@ -11,10 +11,12 @@
 #include "core/game_files.h"
 #include "core/math.h"
 #include "gfx/device.h"
+#include "physics/vehicle.h"
 #include "scene/car/car_model.h"
 #include "scene/prop_model.h"
 #include "scene/ui/ui_screen.h"
 
+#include <array>
 #include <memory>
 #include <string>
 
@@ -22,7 +24,7 @@ namespace play {
 
 class ShowroomView {
 public:
-    enum class Kind { New, Used, Poor, Garage };
+    enum class Kind { New, Used, Poor, Garage, Dyno };
     ShowroomView(gfx::Device& device, const std::string& installDir, bool widescreen, Kind kind, const std::string& car,
                  const assets::CarLook& look);
     ~ShowroomView();
@@ -41,6 +43,10 @@ public:
     // view of the highlighted part); resumeOrbit turns it on again.
     void holdOrbit(float pitch, float yaw);
     void resumeOrbit() { held_ = false; }
+    // The dynamometer's car as its physics has it, on its rollers: its
+    // body, its wheels (their suspension, steering and turning), the rollers
+    // turning with them.
+    void pose(const physics::Vehicle& vehicle, float seconds);
 
 private:
     void tick();
@@ -60,6 +66,11 @@ private:
     float lookYaw_ = 0, lookPitch_ = 0;
     float pending_ = 0;  // time not yet stepped
     std::string installDir_, carName_;
+    // The dynamometer's: its rollers (front, rear), their turn, the wheels'.
+    std::array<std::unique_ptr<scene::PropModel>, 2> rollers_;
+    std::array<core::Vec3, 2> rollerAt_{};
+    float rollerTurn_ = 0, poseTime_ = 0;
+    std::array<float, 4> wheelRoll_{};
     bool held_ = false;
 };
 

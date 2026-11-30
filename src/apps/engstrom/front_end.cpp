@@ -79,6 +79,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       careerAfter_(strings_),
       dealer_(device, settings.gameDir, strings_, settings.widescreen),
       carMenu_(device, settings.gameDir, strings_, settings.widescreen),
+      dyno_(device, settings.gameDir, strings_, settings.widescreen),
       carSpec_(strings_),
       host_(device, settings.gameDir, strings_, settings.widescreen),
       phone_(strings_),
@@ -254,6 +255,11 @@ void FrontEnd::opened(const std::string& name) {
         }
         if (kind == "careerpartlevels") parts_.openLevels(w);
         if (kind == "careerscheme") scheme_.open(w);
+        // The dynamometer: the music at a quarter.
+        if (kind == "careerdyno" && career_.career()) {
+            dyno_.open(w, *career_.career(), carselCar_, !options_.kph);
+            audio_.setMusicShare(0.25f);
+        }
         if (driveKind(kind)) {
             parts_.setPreview(&preview_);
             parts_.openDrive(kind, w, window("carsel"));
@@ -1690,6 +1696,9 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 carMenu_.hideMenu(window(name));
                 if (auto route = flow_.route(name, "shop")) follow(*route);
                 break;
+            case C::Dyno:
+                if (auto route = flow_.route(name, "dyno")) follow(*route);
+                break;
             case C::TestDrive:
                 // Alone on the Speedway (the game's cut scene first: to come).
                 if (career_.career()) {
@@ -1737,6 +1746,11 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 break;
             case C::None:
                 break;
+        }
+    } else if (kind == "careerdyno") {
+        if (dyno_.step(window(name), code, sounds_, seconds)) {
+            audio_.setMusicShare(1.0f);
+            if (auto route = flow_.route(name, "back")) follow(*route);
         }
     } else if (kind == "careerscheme") {
         using C = CareerSchemeScreen::Choice;
@@ -2083,6 +2097,7 @@ void FrontEnd::draw(gfx::Device& device, float width, float height, float second
     if (topKind == "careerhostsetup" || topKind == "careerhostrace" || topKind == "careerhostsummary")
         host_.animate(frameSeconds);
     if (topKind == "careercarspec") carSpec_.animate(window(top), frameSeconds);
+    if (topKind == "careerdyno") dyno_.animate(frameSeconds);
     if (topKind == "careermeeting") events_.stepMap(frameSeconds);
     if (topKind == "careergridwalk") gridWalk_.animate(window(top), frameSeconds);
     if (topKind == "careerbet" || topKind == "careerbetafter") betScene_.animate(window(top), frameSeconds);

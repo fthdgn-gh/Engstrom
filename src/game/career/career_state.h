@@ -111,7 +111,9 @@ struct CarRecord {
     uint32_t unknown78 = 0;
     float nitroTank = 0;
     float bhp = 0;
-    float unknown8c = -1.0f, unknown90 = -1.0f, unknown94 = -1.0f;
+    // The dynamometer's last run: its top torque, power and speed, in the
+    // units shown then (-1: none yet).
+    float dynoTorque = -1.0f, dynoPower = -1.0f, dynoSpeed = -1.0f;
     bool hasDamageGrid = false;         // the damage grid is kept (every car the game makes has one)
     std::array<uint8_t, 256> damage{};  // per cell, 0..255 (docs/formats/damage.md)
     float chip = 1.0f;

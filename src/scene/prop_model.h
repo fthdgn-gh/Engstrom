@@ -47,6 +47,10 @@ public:
     // Hides or shows the meshes of the nodes whose names contain `part` (any
     // case); their children are not affected.
     void setHidden(const std::string& part, bool hidden);
+    // Turns the meshes of the nodes whose names contain `part` by `angle`
+    // (radians) about their own x axis (a roller); their children are not
+    // affected.
+    void setSpin(const std::string& part, float angle);
     // The model's extent in its own space (its meshes' vertices).
     core::Vec3 boundsMin() const { return boundsMin_; }
     core::Vec3 boundsMax() const { return boundsMax_; }
@@ -60,6 +64,7 @@ private:
         std::string name;  // lower case
         core::Mat4 transform;
         bool hidden = false;
+        float spin = 0;  // about its own x axis
     };
     void addNode(const assets::BohNode& node, const core::Mat4& parent);
     gfx::TextureId texture(const std::string& path, gfx::Sampler& sampler);

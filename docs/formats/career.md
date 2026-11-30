@@ -1267,6 +1267,37 @@ decal matching any). Before either, the scheme's tint and shines within
 back. The scheme's other readers (crew races?) are **Open**; a profile
 Engstrom made has no `settings.dat` to keep one in yet.
 
+## Dynamometer
+
+A car's DYNAMOMETER (`car_rolling`, a screen of its own; shut while the car
+needs repair; free) puts the garage car, as its record has it (parts,
+chip, gears), on rollers in `rollingarage` (light `rolling`), the camera
+orbiting it as in the garage, the music at a quarter. "START DYNO TEST"
+(97): the brake on. OK: the live panel (speed, power, torque, rpm and
+gear, each with its top) and "INITIALIZING" (98): a second of full
+throttle in neutral, three idling; then third gear (WARNING) and
+"ANALYZING" (99): full throttle, up a gear the first time the engine
+passes 97 % of the torque curve's top, then after 2 s above it in each
+gear; 2 s above it in top gear (WARNING) and "RUN COMPLETE" (100): the
+brake at 0.512 until below 10 m/s; then the results (WARNING, "EXIT DYNO",
+101): MAX POWER at its rpm, MAX TORQUE, MAX SPEED, the car's last run
+beside them in salmon ("---" before the first, LAST RUN, 1600), and the
+torque and power curves. OK or BACK (BACK at any time) goes back to a fresh
+car's menu. The car is held where it stands (its x and z, upright, not
+turning) while its speed builds as if it drove; the readouts: speed in
+mph (× 2.235) or km/h (× 3.6), torque the engine's × 0.29 lb·ft (× 1.335818
+more for N·m) plus a draw of −2..1, power = torque × rad/s × 0.00048103448,
+its rpm with a draw of −5..4; the curves sampled in third gear each 74.62
+rpm with ASR off (each sample a draw of −3..2 more); the draws are the
+game's rand() (the career's sequence). The run's tops become the car's
+last run (saved with it, in the units shown). Each 1/60 s frame runs one
+physics step (the port's tick; the game steps once per drawn frame).
+**Open:** a car that never passes 97 % in a gear never ends its run (the
+game's rule: BACK leaves); where the game puts the rollers (it takes a
+length of the car's dynamics off the wheels' places); which wheel turns
+them; whether the readouts round or truncate. **To come:** the engine's
+sound, the curves' drawing.
+
 ## Test drive
 
 A car's TEST DRIVE (undamaged and serviced: the item is shut otherwise):

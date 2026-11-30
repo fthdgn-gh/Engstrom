@@ -12,6 +12,7 @@
 #include "career_car_menu.h"
 #include "career_car_spec.h"
 #include "career_dealer.h"
+#include "career_dyno_screen.h"
 #include "career_event_screens.h"
 #include "career_garage_preview.h"
 #include "career_gridwalk.h"
@@ -224,6 +225,7 @@ private:
     CareerAfterRace careerAfter_;
     CareerDealer dealer_;
     CareerCarMenu carMenu_;
+    CareerDynoScreen dyno_;
     CareerCarSpec carSpec_;
     CareerHostScreens host_;
     CareerPhoneScreens phone_;

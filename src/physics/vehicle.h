@@ -98,6 +98,12 @@ public:
         externalTorque_ = externalTorque_ + torque;
     }
     float brakePedal() const { return brakePedal_; }  // the last step's brake control, 0..1
+    // The engine's torque after its braking, as the last evaluation made it
+    // (the game's +0x360: the dynamometer reads it).
+    float engineTorque() const { return engineTorque_; }
+    // Held where place() put it (the dynamometer's rollers): the centre of
+    // gravity back over its x and z, no turning, upright; its speed kept.
+    void holdInPlace();
     float rpm() const;
     // How far the turbo has spooled, 0..1: none without one;
     // from PowerRangeMin it ramps up over the first tenth of the power band,
@@ -276,6 +282,9 @@ private:
     std::vector<BodyContactParams> bodyParams_;  // every contact block, in file order
 
     // Runtime.
+    float engineTorque_ = 0;
+    core::Vec3 heldAt_;
+    Quat heldOrientation_;
     State state_;
     std::vector<Wheel> wheels_;
     std::vector<Tyre> tyres_;

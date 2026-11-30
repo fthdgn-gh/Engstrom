@@ -164,6 +164,8 @@ void Vehicle::place(Vec3 originCm, float heading) {
     state_.orientation = {std::cos(heading * 0.5f), 0.0f, std::sin(heading * 0.5f), 0.0f};
     const Quat& q = state_.orientation;
     state_.position = originCm * 0.01f + rotation(q.w, q.x, q.y, q.z) * centreOfGravity_;
+    heldAt_ = state_.position;
+    heldOrientation_ = state_.orientation;
     state_.engine = engine_.idleSpeed();
     clutch_.open();
     shiftTimer_ = 0.0f;
@@ -172,6 +174,14 @@ void Vehicle::place(Vec3 originCm, float heading) {
     setGear(2);
     contacts_.clear();
     for (Wheel& w : wheels_) w.info = {};
+    updateWheelCentres();
+}
+
+void Vehicle::holdInPlace() {
+    state_.position.x = heldAt_.x;
+    state_.position.z = heldAt_.z;
+    state_.angularMomentum = {};
+    state_.orientation = heldOrientation_;
     updateWheelCentres();
 }
 
@@ -784,6 +794,7 @@ Vehicle::Derivative Vehicle::evaluate(const State& s, float dt) {
     demand.nitroFactor = upgrades_.nitroTorque;
     demand.nitroLeft = nitroLeft_ > 0.0f;
     float engineTorque = engine_.torque(s.engine, demand);
+    engineTorque_ = engineTorque;
     Coupling::transmit(clutch_, gearbox_, drivenWheels_, s.engine, s.wheel.data(), engineTorque, wheelTorque.data());
 
     for (const Tyre& t : tyres_) {
