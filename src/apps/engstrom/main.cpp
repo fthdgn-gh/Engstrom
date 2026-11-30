@@ -23,6 +23,7 @@
 #include "menu_stats.h"
 #include "platform/platform.h"
 #include "play/prompt_pictures.h"
+#include "play/showroom_view.h"
 #include "scene/ui/ui_screen.h"
 #if ENGSTROM_DEV_TOOLS
 #include "key_script.h"
@@ -518,6 +519,9 @@ int run(int argc, char** argv) {
         const bool pressed = down && !wasDown;
         wasDown = down;
         frontend::UiKeys keys = keyReader.read(ui);
+        // The right stick turns the menus' car views (the dealer's, the
+        // workshop's).
+        play::ShowroomView::setStick(ui.value("AXIS2_X"), ui.value("AXIS2_Y"));
         latched.left = latched.left || keys.left;
         latched.right = latched.right || keys.right;
         latched.up = latched.up || keys.up;

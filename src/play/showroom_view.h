@@ -43,6 +43,8 @@ public:
     // view of the highlighted part); resumeOrbit turns it on again.
     void holdOrbit(float pitch, float yaw);
     void resumeOrbit() { held_ = false; }
+    // The right stick this frame (-1..1; the views on screen turn with it).
+    static void setStick(float x, float y);
     // The dynamometer's car as its physics has it, on its rollers: its
     // body, its wheels (their suspension, steering and turning), the rollers
     // turning with them.
@@ -65,7 +67,8 @@ private:
     gfx::Atmosphere light_;
     core::Vec3 plinthAt_;  // the plinth's own origin (it turns about it)
     float spin_ = 0;       // the car's (and the plinth's) turn, rad
-    float yaw_ = 0, pitch_ = 0, yawSpeed_ = 0;
+    float yaw_ = 0, pitch_ = 0, yawSpeed_ = 0, pitchSpeed_ = 0;
+    float idle_ = 0;  // the auto orbit waits this long after the stick
     core::Vec3 eye_;  // the view's camera, gliding to the orbit's
     float lookYaw_ = 0, lookPitch_ = 0;
     float pending_ = 0;  // time not yet stepped

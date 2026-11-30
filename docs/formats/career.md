@@ -905,7 +905,12 @@ reflection turning 0.35 rad/s with the plinth, seen from 425 cm off (0, 50,
 0) at pitch −0.2; a used car in the second showroom (`showroom3`, light
 `dealer`), a Poor one in the scrapyard (`scrapyard`, with its dents), both
 still, seen side on (yaw −1.57, pitch −0.12) with the camera orbiting −0.1
-rad/s. Under the car the room is mirrored (its floor, plinth and trees
+rad/s. The right stick turns the camera (in all these views and the
+workshop's): it adds stick × dt × 0.2 a frame to the yaw and pitch speeds,
+which are held to ±0.2 and slow × 0.85 a frame; the orbit's own turning
+comes back 5 s after the stick is let go (a new car's camera has none,
+and its yaw stays within ±0.5); the pitch always stays within −0.628..−0.1.
+Under the car the room is mirrored (its floor, plinth and trees
 left out of the mirror). The view glides from (0, 70, 0) to the camera, 0.1
 of the way a frame. SELECT: "Buy this car for" (460) + the price + "ARE YOU
 SURE?" (86), or "INSUFFICIENT CASH" (1884), or with 55 cars "Cannot

@@ -23,6 +23,8 @@ constexpr float kGarageDistance = 500.0f;  // the workshop's
 const core::Vec3 kStartEye{0, 70, 0};      // the .ui's camera, which glides to the orbit
 const core::Vec3 kStartLook{650, 0, 0};
 
+float stickX = 0, stickY = 0;  // the right stick this frame (setStick)
+
 core::Mat4 scaling(float x, float y, float z) {
     core::Mat4 m = core::Mat4::identity();
     m.m[0] = x;
@@ -163,6 +165,11 @@ void ShowroomView::setLook(const assets::CarLook& look) {
     }
 }
 
+void ShowroomView::setStick(float x, float y) {
+    stickX = x;
+    stickY = y;
+}
+
 void ShowroomView::holdOrbit(float pitch, float yaw) {
     held_ = true;
     pitch_ = pitch;
@@ -180,14 +187,31 @@ core::Vec3 ShowroomView::orbitEye() const {
 void ShowroomView::tick() {
     // A new car (and its plinth) turns; a used one stays, the camera orbits
     // it (-0.1 rad a second, the speed at most 0.2 a step, x0.85 a step).
-    if (kind_ == Kind::New) {
-        spin_ = wrapPi(spin_ + kSpin * kStep);
-    } else if (!held_) {
-        yawSpeed_ = std::clamp(kStep * -0.1f, -0.2f, 0.2f);
+    // docs/formats/career.md, "The car dealer": the right stick turns the
+    // orbit (dt x 0.2 a frame into its speeds); 5 s after it the orbit's
+    // own turning comes back (-0.1 rad a second; none for a new car, which
+    // turns on its plinth instead); the speeds held to 0.2 and x 0.85 a
+    // frame; the pitch kept within -0.628..-0.1 (a new car's yaw within
+    // +-0.5). Held (stylingmenu): the angles set, no stick, no turning.
+    if (kind_ == Kind::New) spin_ = wrapPi(spin_ + kSpin * kStep);
+    if (!held_) {
+        yawSpeed_ += stickX * kStep * 0.2f;
+        pitchSpeed_ += stickY * kStep * 0.2f;
+        if (stickX != 0.0f || stickY != 0.0f) {
+            idle_ = 5.0f;
+        } else if (idle_ <= 0.0f) {
+            yawSpeed_ = kStep * (kind_ == Kind::New ? 0.0f : -0.1f);
+        } else {
+            idle_ = std::max(0.0f, idle_ - kStep);
+        }
+        yawSpeed_ = std::clamp(yawSpeed_, -0.2f, 0.2f);
+        pitchSpeed_ = std::clamp(pitchSpeed_, -0.2f, 0.2f);
         yaw_ = wrapPi(yaw_ + yawSpeed_);
+        pitch_ = wrapPi(pitch_ - pitchSpeed_);
         yawSpeed_ *= 0.85f;
-        pitch_ = std::clamp(pitch_, -0.628f, -0.1f);
+        pitchSpeed_ *= 0.85f;
     }
+    pitch_ = std::clamp(pitch_, -0.628f, -0.1f);
     if (kind_ == Kind::New) yaw_ = std::clamp(yaw_, -0.5f, 0.5f);
     // The view glides to the orbit's camera, 0.1 of the gap a step, and
     // turns to look at the pivot the same way.
