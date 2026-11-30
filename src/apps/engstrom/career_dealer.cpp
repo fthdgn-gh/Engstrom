@@ -47,9 +47,8 @@ game::career::CarRecord CareerDealer::stockRecord(const game::career::StockCar& 
 void CareerDealer::openList(play::FrontEndWindow& w, game::career::Career& career, Mode mode) {
     career_ = &career;
     mode_ = mode;
-    // The first visit to either ends the intro (the lent car goes back).
-    // Open: the game builds the workshop's list before that and so lists
-    // the lent car once (with no OK); the port lists the emptied garage.
+    // The first visit ends the intro (the lent car goes back): always the
+    // dealership, as the workshop opens only after the intro.
     career.openGarage();
     scene::UiScreen& s = w.screen();
     s.setText("CASH", careerMoney(career.state().player.money));

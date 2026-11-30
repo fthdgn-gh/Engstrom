@@ -937,9 +937,9 @@ used.
 - **OK** opens the car (`carsel`, below).
 - **BACK** goes to the hub, saving when the money changed.
 
-**Open:** on a workshop visit that ends the intro, the game builds its
-list before the lent cars go, so it lists them once (the port lists the
-emptied garage). The dents are not drawn on the turntable yet.
+The workshop cannot be opened before the intro ends (the intro goes from
+the race to the dealership). **Open:** the dents are not drawn on the
+turntable yet.
 
 **A car's menu** (`carsel`, built afresh each time): the car stands still
 in the garage (`don_garage1`, light `garage`, its shadow, its neon when
