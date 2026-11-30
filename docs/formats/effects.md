@@ -446,7 +446,10 @@ starting a new ribbon at the wheel (no mixed ribbon).
 
 In a race the drop shadow and the neon underglow are one ground decal per
 car, made with the car (the garage
-uses the static `gen_shadow`/`gen_neon` meshes instead). Footprint: the
+uses the static `gen_shadow`/`gen_neon` meshes instead: each stretched to
+the car, x to 1.25 × the car's width over the mesh's, z to its length over
+the mesh's; the neon mesh drawn added in the car's neon colour when its
+slot is fitted (the workshop and the dynamometer; `play::ShowroomView`)). Footprint: the
 car's model bounds with x × 1.25 and z × 1.1 about the model's origin.
 Each frame the footprint is laid flat, turned with the car's
 heading (the up axis's level part blended in as the car rolls or pitches);

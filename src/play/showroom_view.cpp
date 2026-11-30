@@ -82,6 +82,7 @@ ShowroomView::ShowroomView(gfx::Device& device, const std::string& installDir, b
             if (const auto at = plinth_->nodeTransform("show_plinth")) plinthAt_ = at->transformPoint({0, 0, 0});
         }
         shadow_ = std::make_unique<scene::PropModel>(device_, files_, "gen_shadow");
+        neon_ = std::make_unique<scene::PropModel>(device_, files_, "gen_neon");
     } catch (const std::exception& e) {
         core::logWarning(std::string("showroom: ") + e.what());
     }
@@ -89,6 +90,8 @@ ShowroomView::ShowroomView(gfx::Device& device, const std::string& installDir, b
     carName_ = car;
     try {
         car_ = std::make_unique<scene::CarModel>(device_, installDir, car, nullptr, &look, true);
+        neonOn_ = look.neon;
+        std::copy(look.neonColour, look.neonColour + 3, neonColour_);
         car_->setLights(false, false, false);
         car_->setWheelPose(0, 0.0f, 0.0f, 0.0f);
         car_->setWheelPose(1, 0.0f, 0.0f, 0.0f);
@@ -134,9 +137,22 @@ ShowroomView::ShowroomView(gfx::Device& device, const std::string& installDir, b
 
 ShowroomView::~ShowroomView() = default;
 
+core::Mat4 ShowroomView::fitted(const scene::PropModel& mesh) const {
+    // docs/formats/effects.md, "Car shadow and neon": the mesh's x scaled to
+    // 1.25 x the car's width, its z to the car's length.
+    if (!car_) return core::Mat4::identity();
+    const core::Vec3 c0 = car_->modelBoundsMin(), c1 = car_->modelBoundsMax();
+    const core::Vec3 m0 = mesh.boundsMin(), m1 = mesh.boundsMax();
+    const float sx = m1.x > m0.x ? 1.25f * (c1.x - c0.x) / (m1.x - m0.x) : 1.0f;
+    const float sz = m1.z > m0.z ? (c1.z - c0.z) / (m1.z - m0.z) : 1.0f;
+    return scaling(sx, 1.0f, sz);
+}
+
 void ShowroomView::setLook(const assets::CarLook& look) {
     try {
         auto car = std::make_unique<scene::CarModel>(device_, installDir_, carName_, nullptr, &look, true);
+        neonOn_ = look.neon;
+        std::copy(look.neonColour, look.neonColour + 3, neonColour_);
         car->setLights(false, false, false);
         car->setWheelPose(0, 0.0f, 0.0f, 0.0f);
         car->setWheelPose(1, 0.0f, 0.0f, 0.0f);
@@ -258,7 +274,12 @@ void ShowroomView::draw(gfx::Device& device, const scene::UiScreen::ViewRect& r)
         plinth_->draw(device, about);
     }
     if (car_) car_->draw(device);
-    if (shadow_) shadow_->draw(device, turn);
+    // The workshop's (and the dynamometer's) ground meshes are stretched to
+    // the car, its neon drawn in the car's colour, added; the dealer's
+    // shadow as it is (Open: whether the dealer's screens stretch it).
+    const bool garage = kind_ == Kind::Garage || kind_ == Kind::Dyno;
+    if (shadow_) shadow_->draw(device, garage ? turn * fitted(*shadow_) : turn);
+    if (neon_ && neonOn_ && garage) neon_->draw(device, turn * fitted(*neon_), neonColour_, false, true);
     device.endView();
 }
 

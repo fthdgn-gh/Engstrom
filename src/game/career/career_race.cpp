@@ -51,7 +51,7 @@ const char* typeName(const Event& e, const CareerData& data) {
 assets::CarLook recordLook(const CarRecord& car, const CareerData& data) {
     assets::CarLook look;
     for (int slot = 0; slot < assets::kVisualSlots; ++slot) look.slots[size_t(slot)] = car.visual[size_t(slot)];
-    look.neon = car.visual[9] > 0;
+    look.neon = car.visual[9] >= 0;  // -1 none (the game: a fitted slot reads 0 or 1)
     rgb(car.neonColour, look.neonColour);
     rgb(car.decalColour, look.decalColour);
     look.tint = float(car.tintPercent) / 100.0f;

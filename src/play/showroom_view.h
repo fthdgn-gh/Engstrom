@@ -56,7 +56,11 @@ private:
     bool widescreen_;
     Kind kind_;
     core::GameFiles files_;
-    std::unique_ptr<scene::PropModel> room_, mirror_, plinth_, shadow_;
+    std::unique_ptr<scene::PropModel> room_, mirror_, plinth_, shadow_, neon_;
+    // A ground mesh stretched to the car: 1.25 x its width, its length.
+    core::Mat4 fitted(const scene::PropModel& mesh) const;
+    bool neonOn_ = false;
+    float neonColour_[4] = {1, 1, 1, 1};
     std::unique_ptr<scene::CarModel> car_;
     gfx::Atmosphere light_;
     core::Vec3 plinthAt_;  // the plinth's own origin (it turns about it)
