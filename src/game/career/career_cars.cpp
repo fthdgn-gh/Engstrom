@@ -81,9 +81,23 @@ float bodyDamage(const CarRecord& car) {
 }
 
 void repairCar(CarRecord& car) {
+    // Open: the game also puts back a damaged neon's slot.
     car.damage.fill(0);
     car.brakeWear = car.tyreWear = 0;
     car.nitroTank = 15.0f;
+    car.steeringDamaged = car.neonDamaged = car.nitroLeak = 0;
+}
+
+void addRaceDamage(CarRecord& car, const RaceDamage& damage) {
+    car.hasDamageGrid = true;
+    for (size_t c = 0; c < car.damage.size(); ++c) {
+        const float old = float(car.damage[c]) / 255.0f * 20.0f;
+        const float total = std::min(old + std::max(damage.cells[c], 0.0f), 20.0f);
+        car.damage[c] = uint8_t(std::min(int(total * 12.75f), 255));
+    }
+    if (damage.steering) car.steeringDamaged = 1;
+    if (damage.turbo) car.turboBlown = 1;
+    if (damage.leak) car.nitroLeak = 1;
 }
 
 CarRecord newCarRecord(const CareerData& data, int car) {

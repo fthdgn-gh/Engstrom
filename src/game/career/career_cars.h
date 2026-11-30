@@ -9,6 +9,7 @@
 #include "game/career/career_data.h"
 #include "game/career/career_state.h"
 
+#include <array>
 #include <vector>
 
 namespace game::career {
@@ -22,8 +23,19 @@ float repairCost(const CarRecord& car, const CareerData& data, float bodyDamage)
 // The record's body damage 0..1: the mean of its damaged cells' damage x
 // 0.05 (docs/formats/career.md, "Car values").
 float bodyDamage(const CarRecord& car);
-// The full repair (the free repair's, the garage's): body, wear, nitro tank.
+// The full repair (the free repair's, the garage's): body, wear, nitro tank,
+// the steering, neon and nitro-leak failures (not a blown turbo).
 void repairCar(CarRecord& car);
+
+// What a race left on a car: each damage cell's dent (the grid's order) and
+// the failures latched.
+struct RaceDamage {
+    std::array<float, 256> cells{};
+    bool steering = false, turbo = false, leak = false;
+};
+// Kept with the car after a career race: each cell's damage up to its cap of
+// 20 (as the save keeps it, x 12.75 truncated), the failures latched.
+void addRaceDamage(CarRecord& car, const RaceDamage& damage);
 
 // A stock record of car table entry `car`: the record's defaults.
 CarRecord newCarRecord(const CareerData& data, int car);

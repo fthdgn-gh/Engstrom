@@ -603,6 +603,9 @@ challenge of its type with its target.
 
 ## After the race
 
+**The cars.** The player's crew's cars keep the damage the race left on
+them, and the failures it latched ([damage.md](damage.md#between-races)).
+
 **The order.** Finishers are taken in the order they cross the line; a
 crew is placed when its last driver finishes (its only one in a
 single-driver race), with that driver's time; the first finisher is the

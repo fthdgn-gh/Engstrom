@@ -64,6 +64,10 @@ public:
     void dent(int cell, core::Vec3 direction, float amount, std::array<float, kParts>& parts, std::vector<Dent>& log);
 
     void clear();
+    // A cell's dent this race (0 where there is no cell).
+    float cellDent(int cell) const { return cells_[size_t(cell)].dent; }
+
+    static constexpr int kCells = 16 * 16;
 
 private:
     static constexpr int kSide = 16;
@@ -107,6 +111,14 @@ public:
     // leaks: the local player's only); `turbo` (the turbo's boost factor,
     // 1 = none) is set to 1 when it blows. `player`: the local human.
     void update(float& steering, float& nitroLeft, float& turbo, bool hasTurbo, bool hasNitro, bool player);
+
+    // Each cell's dent this race, in the grid's order (the career keeps it
+    // with the car: docs/formats/damage.md, "Between races").
+    std::array<float, DentGrid::kCells> cellDents() const {
+        std::array<float, DentGrid::kCells> out{};
+        for (int c = 0; c < DentGrid::kCells; ++c) out[size_t(c)] = grid_.cellDent(c);
+        return out;
+    }
 
     // The dents taken since the last call (the car model draws them).
     std::vector<Dent> takeDents() { return std::move(dents_); }

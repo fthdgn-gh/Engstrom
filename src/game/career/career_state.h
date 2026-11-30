@@ -114,7 +114,8 @@ struct CarRecord {
     bool hasDamageGrid = false;         // the damage grid is kept (every car the game makes has one)
     std::array<uint8_t, 256> damage{};  // per cell, 0..255 (docs/formats/damage.md)
     float unknown60 = 1.0f;
-    uint32_t unknown64 = 0, turboBlown = 0, unknown6c = 0, unknown70 = 0;
+    // The failures latched in a race (docs/formats/damage.md, "What fails").
+    uint32_t steeringDamaged = 0, turboBlown = 0, neonDamaged = 0, nitroLeak = 0;
     uint32_t stickers = 1;
 
     std::string id() const;  // name without "_STOCK"

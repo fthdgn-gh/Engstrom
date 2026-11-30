@@ -284,7 +284,9 @@ RaceOutcome runRace(const std::string& installDir, const CareerRace& race) {
     RaceOutcome outcome;
     for (int i = 0; i < session.carCount(); ++i) {
         const auto& c = session.car(i);
-        outcome.drivers.push_back({c.finished, c.finishTime, -1});
+        const game::CarDamage& d = c.damage;
+        outcome.drivers.push_back(
+            {c.finished, c.finishTime, -1, {d.cellDents(), d.steeringDamaged(), d.turboBlown(), d.nitroLeaking()}});
     }
     for (size_t k = 0; k < outcome.contactDamage.size(); ++k)
         outcome.contactDamage[k] = float(session.crewContacts()[k]);
@@ -378,6 +380,9 @@ int meetings(Career& career, const std::string& installDir, bool raceIt) {
         for (const auto& place : result.places()) std::printf(" crew %d (%.1f s)", place.crew, double(place.time));
         const int won = result.payOut();
         std::printf("\n  winnings %d (money %d -> %d)\n", won, moneyBefore, s.player.money);
+        for (size_t g = 0; g < s.garage.size(); ++g)
+            std::printf("  garage car %zu: body damage %.3f, repair %.0f\n", g, double(bodyDamage(s.garage[g])),
+                        double(repairCost(s.garage[g], career.data(), bodyDamage(s.garage[g]))));
         result.close();
         for (const RespectNote& n : career.respectNotes())
             std::printf("  respect: crew %d %s %d by %.1f\n", n.crew,

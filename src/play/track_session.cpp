@@ -740,7 +740,12 @@ std::vector<TrackSession::CarFinish> TrackSession::carFinishes() const {
     std::vector<CarFinish> out;
     if (!driver_) return out;
     const game::RaceSession& session = driver_->session();
-    for (int i = 0; i < session.carCount(); ++i) out.push_back({session.car(i).finished, session.car(i).finishTime});
+    for (int i = 0; i < session.carCount(); ++i) {
+        const auto& car = session.car(i);
+        const game::CarDamage& d = car.damage;
+        out.push_back(
+            {car.finished, car.finishTime, d.cellDents(), d.steeringDamaged(), d.turboBlown(), d.nitroLeaking()});
+    }
     return out;
 }
 

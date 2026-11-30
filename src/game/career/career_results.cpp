@@ -35,6 +35,15 @@ RaceResult::RaceResult(Career& career, Meeting& meeting, const RaceOutcome& outc
     : career_(career), meeting_(meeting), outcome_(outcome) {
     drivers_ = outcome.drivers;
     drivers_.resize(meeting.grid().size());
+    // The player's crew's cars keep their damage (docs/formats/career.md,
+    // "After the race"). Open: whether the rivals' cars keep theirs.
+    auto& garage = career.state().garage;
+    for (size_t j = 0; j < drivers_.size(); ++j) {
+        const Meeting::GridEntry& g = meeting.grid()[j];
+        if (g.crew == 0 && g.car >= 0 && size_t(g.car) < garage.size())
+            addRaceDamage(garage[size_t(g.car)], drivers_[j].damage);
+    }
+    career.garageChanged();
     // The finishers in the order they crossed the line.
     std::vector<int> order;
     for (size_t j = 0; j < drivers_.size(); ++j) {

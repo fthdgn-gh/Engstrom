@@ -165,7 +165,8 @@ int run(int argc, char** argv) {
     if (programFolder.empty() && argc > 0 && argv[0]) {
         programFolder = core::absolutePath(std::filesystem::path(argv[0])).parent_path().string();
     }
-    core::logInfo("Engstrom " ENGSTROM_VERSION " starting: program folder " + programFolder + ", " + std::to_string(argc) + " argument(s)");
+    core::logInfo("Engstrom " ENGSTROM_VERSION " starting: program folder " + programFolder + ", " +
+                  std::to_string(argc) + " argument(s)");
     play::ScreenSettings settings;
     settings.uiAnchored = args.uiAnchored;
     settings.uiScaledText = args.uiScaledText;
@@ -486,7 +487,7 @@ int run(int argc, char** argv) {
                 if (frontEnd.careerRaceRunning()) {
                     std::vector<game::career::DriverFinish> finishes;
                     for (const play::TrackSession::CarFinish& f : race->carFinishes())
-                        finishes.push_back({f.finished, f.time, -1});
+                        finishes.push_back({f.finished, f.time, -1, {f.dents, f.steering, f.turbo, f.leak}});
                     const play::TrackSession::Outcome o = race->outcome();
                     frontEnd.careerRaceEnded(finishes, race->crewContacts(), o.showOffScore, !o.challengeFailed);
                 }

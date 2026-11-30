@@ -13,6 +13,7 @@
 #include "game/camera/chase_camera.h"
 #include "game/camera/tv_camera.h"
 #include "game/options/options.h"
+#include "game/race/car_damage.h"
 #include "game/race/force_feedback.h"
 #include "game/race/race_car.h"
 #include "game/race/race_spec.h"
@@ -156,6 +157,10 @@ public:
     struct CarFinish {
         bool finished = false;
         float time = 0;
+        // What the race left on the car: each damage cell's dent and the
+        // failures latched.
+        std::array<float, game::DentGrid::kCells> dents{};
+        bool steering = false, turbo = false, leak = false;
     };
     std::vector<CarFinish> carFinishes() const;
     std::array<int, 9> crewContacts() const;

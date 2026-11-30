@@ -88,9 +88,33 @@ meshes once a frame; RESTART and RETRY put the meshes back. Not ported:
 the caster groups of the projected shadow are not dented; the body shader
 does not show the damage byte yet.
 
+## Between races
+
+A career car keeps its damage: the race hits the car's own record, and the
+save holds each cell as one byte, `trunc(damage × 12.75)` (old and this
+race's together, so a full cell of 20 is 255), read back as byte / 255 ×
+20. The failures latched in a race (the steering, the turbo, the nitro
+leak, the neon) are kept with the record too. The garage's full repair
+clears the cells, the tyre and brake wear, refills the nitro tank and
+clears the steering, leak and neon failures, but **not a blown turbo**. The
+turbo works again in the next race (its part sets it), but it can never
+blow a second time and gives no message. A car with any body damage must
+be repaired before it races again ([career.md](career.md), "The cars"),
+so a race always starts with clean cells.
+
+When a car with saved damage is set up, the game replays each damaged
+cell at half its damage, along a random direction, with the neighbours'
+share 0.5, to dent the fresh model. Then it zeroes this race's part of
+the cells.
+
+Port: `game::CarDamage::cellDents` gives each cell's damage this race, and
+the career adds it to the record after the race (`addRaceDamage`).
+**Open:** the replay (not needed while damaged cars can't race; which
+random generator draws its directions), whether the rivals' cars keep their
+damage, the tyre and brake wear (what wears them is not decoded), the
+nitro used, and the neon's slot that the repair puts back.
+
 ## Not ported
 
-The neon's damage,
-force feedback, the crew stats and respect, keeping damage between career
-races (cells' old damage, the save) and the garage's repairs. A restart
-repairs everything in the game (the port does too).
+The neon's damage, force feedback, the replay of saved damage (above). A
+restart repairs everything in the game (the port does too).

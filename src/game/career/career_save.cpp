@@ -181,10 +181,10 @@ CarRecord readCar(core::ByteReader& r) {
     c.hasDamageGrid = r.u32() != 0;
     if (c.hasDamageGrid) readInto(r, c.damage);
     c.unknown60 = r.f32();
-    c.unknown64 = r.u32();
+    c.steeringDamaged = r.u32();
     c.turboBlown = r.u32();
-    c.unknown6c = r.u32();
-    c.unknown70 = r.u32();
+    c.neonDamaged = r.u32();
+    c.nitroLeak = r.u32();
     c.stickers = r.u32();
     return c;
 }
@@ -226,10 +226,10 @@ void writeCar(Writer& w, const CarRecord& c) {
     w.u32(c.hasDamageGrid ? 1 : 0);
     if (c.hasDamageGrid) w.bytes(c.damage.data(), c.damage.size());
     w.f32(c.unknown60);
-    w.u32(c.unknown64);
+    w.u32(c.steeringDamaged);
     w.u32(c.turboBlown);
-    w.u32(c.unknown6c);
-    w.u32(c.unknown70);
+    w.u32(c.neonDamaged);
+    w.u32(c.nitroLeak);
     w.u32(c.stickers);
 }
 

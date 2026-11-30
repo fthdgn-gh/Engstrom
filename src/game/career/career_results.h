@@ -6,6 +6,7 @@
 // crew mates' learning; then the results screen's winnings and the event's
 // close, where the respect is applied.
 
+#include "game/career/career_cars.h"
 #include "game/career/career_meeting.h"
 
 #include <vector>
@@ -17,6 +18,7 @@ struct DriverFinish {
     bool finished = false;
     float time = 0;      // s
     float bestLap = -1;  // s, -1 none
+    RaceDamage damage;   // what the race left on the car
 };
 struct RaceOutcome {
     std::vector<DriverFinish> drivers;  // in the order they crossed the line does not matter: by time

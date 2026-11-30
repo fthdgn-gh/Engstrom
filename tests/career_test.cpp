@@ -262,6 +262,25 @@ int main() {
               "the workshop's list: damaged first, then by power");
         check(rows[0].sellValue < rows[2].sellValue, "a damaged car sells for less");
 
+        // A race's damage kept: x 12.75 truncated, capped at 20 a cell; the
+        // repair clears all but a blown turbo.
+        CarRecord raced = newCarRecord(*data, 4);
+        RaceDamage hits;
+        hits.cells[3] = 4.0f;
+        hits.cells[9] = 30.0f;
+        hits.steering = hits.turbo = true;
+        addRaceDamage(raced, hits);
+        check(raced.damage[3] == 51 && raced.damage[9] == 255 && raced.damage[0] == 0 && raced.steeringDamaged == 1 &&
+                  raced.turboBlown == 1 && bodyDamage(raced) > 0.0f,
+              "a race's damage kept with the car");
+        hits = {};
+        hits.cells[3] = 18.0f;
+        addRaceDamage(raced, hits);
+        check(raced.damage[3] == 255, "the next race's added, up to the cap");
+        repairCar(raced);
+        check(bodyDamage(raced) == 0.0f && raced.steeringDamaged == 0 && raced.turboBlown == 1,
+              "the repair leaves a blown turbo");
+
         const std::vector<uint8_t> bytes = writeCareerSave(s);
         check(bytes.size() == kCareerSaveSize && writeCareerSave(readCareerSave(bytes)) == bytes,
               "the career saved and read back");
