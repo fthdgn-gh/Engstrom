@@ -24,6 +24,7 @@ play::TurntableView::Style slotStyle() {
     s.spin = -0.5f;
     s.eye = {0, 110, -560};
     s.zoom = 0.9f;
+    s.mirror = false;
     s.disc = false;
     return s;
 }

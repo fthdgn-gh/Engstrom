@@ -486,8 +486,10 @@ game asks for are missing from the data (every leader's
 the game may wait for SELECT instead). The scene shows the leader's crew,
 name, SKILL and COMPOSURE, the PREFERRED BET (the crew's side-bet stake,
 2000 in the intro) and the player's cash; the two cars (the leader's and the
-player's, still, yaw 3.74, zoom 0.82, eye (0, 110, −560)) appear from the
-car comment on (at once for a pink slip).
+player's, still, yaw 3.74, zoom 0.82, eye (0, 110, −560), on the
+`arcade_shadow` disc with their neon but no reflection; the leader's scene
+after the race the same) appear from the car comment on (at once for a
+pink slip).
 
 1. **Greeting**: the first side bet with this crew `_GREETING1`
    (`_CHALLENGE_INTRO1` in the intro); after one the crew won

@@ -34,7 +34,8 @@ public:
         float spin = -0.4f;            // rad a second
         core::Vec3 eye{0, 180, -760};  // cm, looking at (0, 20, 0)
         float zoom = 0.6f;             // the lens (scene::viewLens)
-        bool disc = true;              // the white disc, the reflection and the neon under the car
+        bool mirror = true;            // the car's reflection in the floor (the game's own switch)
+        bool disc = true;              // the white disc and the neon under the car (one switch in the game)
     };
     // `widescreen`: the game's option (the view's lens, scene::viewLens).
     TurntableView(gfx::Device& device, const std::string& installDir, bool widescreen);

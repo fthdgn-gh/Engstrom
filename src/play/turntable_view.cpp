@@ -132,7 +132,7 @@ void TurntableView::draw(gfx::Device& device, const scene::UiScreen::ViewRect& r
     device.beginView(view, rect);
     // In the game's order: the reflection, the car, the disc, the neon.
     const core::Mat4 turn = core::Mat4::rotationY(yaw_);
-    if (style_.disc) car_->drawReflection(device, scaling(1.0f, -1.0f, 1.0f));
+    if (style_.mirror) car_->drawReflection(device, scaling(1.0f, -1.0f, 1.0f));
     car_->draw(device);
     if (disc_) disc_->draw(device, turn);
     if (hasNeon_) neon_->draw(device, turn * neonFit_, neonColour_, false, true);

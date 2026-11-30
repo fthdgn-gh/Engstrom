@@ -13,15 +13,17 @@ namespace {
 
 using Talk = game::career::BetTalk;
 
-// The two cars stand still at yaw 3.74, zoom 0.82, eye (0, 110, -560), no
-// disc (the game's angle, negated: play::TurntableView::Style).
+// The two cars stand still at yaw 3.74, zoom 0.82, eye (0, 110, -560), on
+// the disc with their neon but no reflection (the game's angle, negated:
+// play::TurntableView::Style).
 play::TurntableView::Style sceneStyle() {
     play::TurntableView::Style s;
     s.startYaw = -3.74f;
     s.spin = 0.0f;
     s.eye = {0, 110, -560};
     s.zoom = 0.82f;
-    s.disc = false;
+    s.mirror = false;
+    s.disc = true;
     return s;
 }
 
