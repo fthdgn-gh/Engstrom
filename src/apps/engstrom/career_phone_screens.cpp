@@ -14,9 +14,9 @@ namespace {
 
 using Call = game::career::PhoneCall;
 
-// docs/formats/career.md, "The phone": the phones' pictures and prices.
+// docs/formats/career.md, "The phone": the phones' pictures (their prices:
+// config/career.toml).
 const char* const kModels[6] = {"ui_moto", "ui_moto_02", "ui_sharp_01", "ui_sharp_02", "ui_sony_02", "ui_sony"};
-constexpr int kPrices[6] = {100, 100, 150, 150, 200, 200};
 
 constexpr const char* kPanel[] = {"DATA1", "DATA2", "DATA3", "DATA4", "METER1", "METER2", "METER3", "METER4"};
 
@@ -320,16 +320,21 @@ CareerPhoneScreens::ChooseChoice CareerPhoneScreens::stepChoose(play::FrontEndWi
     if (code != C::Select) return ChooseChoice::None;
     sounds.play("CLICK");
     if (choosing_ == career_->state().phone.model) return ChooseChoice::Close;
-    return career_->state().player.money >= kPrices[choosing_] ? ChooseChoice::AskBuy : ChooseChoice::NoCash;
+    return career_->state().player.money >= priceOf(choosing_) ? ChooseChoice::AskBuy : ChooseChoice::NoCash;
+}
+
+int CareerPhoneScreens::priceOf(int model) const {
+    const auto& prices = career_->data().phonePrices;
+    return model >= 0 && model < int(prices.size()) ? prices[size_t(model)] : 0;
 }
 
 std::string CareerPhoneScreens::price() const {
-    return careerMoney(kPrices[choosing_]);
+    return careerMoney(priceOf(choosing_));
 }
 
 void CareerPhoneScreens::buy() {
     if (!career_) return;
-    career_->addMoney(-kPrices[choosing_]);
+    career_->addMoney(-priceOf(choosing_));
     career_->state().phone.model = choosing_;
 }
 

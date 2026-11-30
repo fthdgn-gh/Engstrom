@@ -75,6 +75,7 @@ struct CareerData {
     std::vector<std::string> countries, makes;
     std::vector<std::string> districts;  // by district number
     std::vector<int> hostTrackCosts, hostLaps;
+    std::vector<int> phonePrices;  // by phone model 0..5
     std::vector<std::array<int, 3>> hostPrizeTiers;
     // cmsflyers.txt: each crew's flyer text colour (0xAARRGGBB) and the
     // player's colours by crew logo.

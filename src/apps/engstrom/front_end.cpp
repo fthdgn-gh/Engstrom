@@ -290,6 +290,10 @@ void FrontEnd::closed(const std::string& name) {
             careerAfter_.setPopup(change.crew, int(change.newRespect - change.change), int(change.change), "");
             navigator_.request(frontend::Navigator::Move::Open, "cmsrespectmsg");
         }
+        // The screen beneath shows the money and date as they are now (a
+        // phone bought, a mate joined).
+        const std::string below = navigator_.top();
+        if (!below.empty() && career_.career()) career_.showHeader(window(below));
     }
 }
 

@@ -191,6 +191,7 @@ void readCareerConfig(CareerData& data, const std::string& text, const std::stri
     };
     ints("host-track-costs", data.hostTrackCosts);
     ints("host-laps", data.hostLaps);
+    ints("phone-prices", data.phonePrices);
     if (const toml::array* a = config["host-prize-tiers"].as_array()) {
         data.hostPrizeTiers.clear();
         for (const toml::node& n : *a) {

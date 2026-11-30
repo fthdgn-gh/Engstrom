@@ -56,9 +56,11 @@ public:
     game::career::Career* career() { return career_.get(); }
     CareerCalendar* calendar() { return calendar_.get(); }
 
+    // The header: CASH and DATE as they are now.
+    void showHeader(play::FrontEndWindow& w);
+
 private:
     bool loadData();
-    void showHeader(play::FrontEndWindow& w);
     std::string line(int n) const;
 
     std::string gameDir_;

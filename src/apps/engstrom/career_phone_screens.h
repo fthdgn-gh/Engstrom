@@ -68,6 +68,7 @@ private:
     void showPicture(play::FrontEndWindow& phone, int type, int value) const;
     void showModel(play::FrontEndWindow& phone) const;
     void hidePanel(play::FrontEndWindow& w) const;
+    int priceOf(int model) const;
 
     const std::vector<std::string>& strings_;
     game::career::Career* career_ = nullptr;

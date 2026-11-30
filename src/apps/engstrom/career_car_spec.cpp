@@ -66,6 +66,7 @@ void CareerCarSpec::fillIcons(play::FrontEndWindow& w) {
     pulsing_ = {"KEYICON3"};  // the key's MOD AVAILABLE icon
     const auto icon = [&](const std::string& id, bool got, bool locked, bool pulses) {
         s.setVisible(id, true);
+        s.setAlpha(id, 1.0f);  // a pulse left from another view ends
         s.setTexture(id, got ? "ui_mod_got" : locked ? "ui_mod_locked" : "ui_mod_available");
         if (!got && !locked && pulses) pulsing_.push_back(id);
     };
