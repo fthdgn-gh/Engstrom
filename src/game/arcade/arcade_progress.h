@@ -51,6 +51,9 @@ public:
         bool any() const { return seriesComplete || finalRaceUnlocked || newSeries || arcadeComplete; }
     };
     News won(int series, int race);
+    // A career completed: the Extreme Nitrous series shown, races 1-4 of
+    // each unlocked (docs/formats/career.md, "The end of the career").
+    void openExtreme();
 
     // Whether a finished arcade race counts as won: a circuit or
     // point-to-point finished first; a sprint first in the standings after

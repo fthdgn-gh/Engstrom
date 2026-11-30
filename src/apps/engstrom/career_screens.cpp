@@ -61,6 +61,15 @@ CareerScreens::Entry CareerScreens::enter() {
                         career_->addSpecialEvent(game::career::Career::Special::PinkSlip, std::atoi(crew),
                                                  career_->nextFreeDay());
                     }
+                    // ENGSTROM_CAREER_COMPLETE: every rival at 1000 respect
+                    // with its challenges won (the calendar then completes it).
+                    if (std::getenv("ENGSTROM_CAREER_COMPLETE")) {
+                        for (int c = 1; c < game::career::kCrews; ++c) {
+                            game::career::CrewState& crew = career_->state().crews[size_t(c)];
+                            crew.respect = std::max(crew.respect, 1000);
+                            crew.challengeWon.fill(1);
+                        }
+                    }
                     // ENGSTROM_CAREER_MATES=<n>: crew mates up to n drivers,
                     // the garage's first car copied up to n cars.
                     if (const char* mates = std::getenv("ENGSTROM_CAREER_MATES")) {

@@ -81,6 +81,9 @@ void testWins() {
     }
     check(n.arcadeComplete && p.shown(3) && p.open(3) && !p.shown(4), "every normal race: the developer series opens");
     check(!p.open(4), "the developer series do not open Extreme Nitrous");
+    p.openExtreme();
+    check(p.shown(4) && p.open(4) && !p.locked(4, 3) && p.locked(4, 4),
+          "a career completed: Extreme Nitrous shown, races 1-4 open");
 }
 
 void testPassed() {

@@ -49,6 +49,14 @@ void ArcadeProgress::unlockAll() {
     developerOpen_ = extremeOpen_ = true;
 }
 
+void ArcadeProgress::openExtreme() {
+    extremeOpen_ = true;
+    for (Series& s : series_) {
+        if (s.kind != Kind::ExtremeNitro) continue;
+        for (int i = 0; i < kRacesPerSeries - 1 && i < int(s.races.size()); ++i) s.races[size_t(i)].locked = false;
+    }
+}
+
 void ArcadeProgress::store(assets::ArcadeSave& save) const {
     save.series.resize(series_.size());
     for (size_t s = 0; s < series_.size(); ++s) {

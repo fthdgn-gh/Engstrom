@@ -174,6 +174,9 @@ void FrontEnd::opened(const std::string& name) {
         // time; a career just completed says so.
         if (kind == "careercalendar" && career_.calendar() && career_.calendar()->open(w, !calendarOpened_)) {
             showMessage("career_complete");
+            // ... and the Extreme Nitrous arcade series opens.
+            arcade_.progress()->openExtreme();
+            saveArcadeProgress();
         }
         if (kind == "careercalendar") calendarOpened_ = true;
         if (kind == "careercalendar" && career_.career()) career_.career()->pinkSlipLost = false;

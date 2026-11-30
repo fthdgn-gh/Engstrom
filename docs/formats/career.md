@@ -1603,7 +1603,8 @@ transitions 0.75 s before). SELECT or BACK close it once counted.
 Each time the calendar opens: when every rival's respect is at least 1000
 and all 24 crew challenges are won, once: the message "Career 100%
 complete" (game text 1939), every car's unlocks raised to 3, and the
-Extreme Nitrous arcade series opens. The career then goes on; there is no
+Extreme Nitrous arcade series opens (shown, its races 1–4 unlocked; saved
+with the arcade progress). The career then goes on; there is no
 game over. The progress shown is the sum over the rivals of min(respect,
 1000) + 40 per won challenge, divided by 8960 (at most 0.99 until
 complete).
