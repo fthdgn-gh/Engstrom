@@ -1390,6 +1390,10 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             action = item->action;
         }
         sounds_.play("CLICK");
+        // The hub's DEALERSHIP and WORKSHOP mark the money: leaving them
+        // saves only when it changed.
+        if (kind == "careerhub" && (action == "Dealership" || action == "Workshop") && career_.career())
+            career_.career()->markMoney();
         // The meeting: ENTER asks for the fee first; BACK asks before
         // leaving (docs/formats/career.md, "At the event").
         if (kind == "careermeeting") {

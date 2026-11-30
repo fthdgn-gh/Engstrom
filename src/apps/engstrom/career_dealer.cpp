@@ -291,7 +291,8 @@ void CareerDealer::animateBuy(float seconds) {
 }
 
 void CareerDealer::closeBuy() {
-    showroom_.reset();
+    // The view stays until the next purchase replaces it: the window may
+    // still be drawn while it goes.
 }
 
 } // namespace engstrom

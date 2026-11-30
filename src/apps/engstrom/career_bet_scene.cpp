@@ -110,9 +110,9 @@ void CareerBetScene::showCarViews(play::FrontEndWindow& w, const game::career::M
 }
 
 void CareerBetScene::close() {
+    // The cars' views stay until the next scene replaces them: the window
+    // may still be drawn while it goes.
     talk_.reset();
-    leaderCar_.reset();
-    playerCar_.reset();
 }
 
 void CareerBetScene::showCars(play::FrontEndWindow& w) {
@@ -314,8 +314,6 @@ bool CareerBetScene::stepAftermath(play::FrontEndWindow& w, play::MoviePlayer& m
     after_->close();
     after_.reset();
     movies.stop();
-    leaderCar_.reset();
-    playerCar_.reset();
     return true;
 }
 

@@ -914,7 +914,8 @@ emptied garage). The dents are not drawn on the turntable yet.
 in the garage (`don_garage1`, light `garage`, its shadow, its neon when
 fitted; no mirror), the camera gliding from a point off the car to an
 orbit 500 cm from (0, 50, 0) at pitch −0.12, yaw −1.57, turning −0.1 rad/s.
-Over it: the money, BHP (rounded, no unit), CLASS ("1".."8", " (P)" for a
+Over it: the money, BHP (rounded, no unit; **Open:** whether the game's
+conversion always rounds), CLASS ("1".."8", " (P)" for a
 prototype) and its meter, the power within its hundred (at most 999: 243
 → 0.43, 300 → 1.0, 301 → 0.01).
 
@@ -934,9 +935,10 @@ While REPAIR / MAINTAIN is highlighted, PRICE shows its cost.
 - **LEAVE WORKSHOP** and BACK go back to the car collection.
 - Each choice plays CLICK first.
 
-**Saving.** Leaving the dealership, the workshop or a car's menu saves the
-career when the money has changed since the last such leave (the mark is
-the session's, not saved, so the first leave after loading always saves).
+**Saving.** The hub's DEALERSHIP and WORKSHOP mark the money; leaving the
+dealership, the workshop or a car's menu saves the career when the money
+differs from the mark, and marks it again. The mark is not saved. (A test
+drive clears it, so the next leave saves.)
 
 - **CAR SPEC**: the spec (`car_stats2`) on top; the menu, its bars and the
   help bar hide until it closes.

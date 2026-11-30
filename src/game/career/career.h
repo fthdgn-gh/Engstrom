@@ -133,10 +133,12 @@ public:
     void sellCar(int index);
     // Garage car `index` repaired for its repair cost.
     Deal repairCar(int index);
+    // The hub's DEALERSHIP or WORKSHOP chosen: the money is marked.
+    void markMoney() { moneyMark_ = state_.player.money; }
     // Leaving the dealership, the workshop or a car's menu: true when the
-    // money has changed since the last such leave (the game then autosaves),
-    // and the money is marked. The mark is the session's (not saved): the
-    // first leave after loading always saves.
+    // money has changed since the mark (the game then autosaves), and the
+    // money is marked again. The mark is the session's (not saved); unset
+    // (the intro's dealership) it always differs.
     bool moneyChangedSinceMark() {
         const bool changed = state_.player.money != moneyMark_;
         moneyMark_ = state_.player.money;

@@ -13,6 +13,7 @@
 #include "play/front_end_window.h"
 #include "play/route_preview.h"
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>

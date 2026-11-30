@@ -126,7 +126,8 @@ void CareerGridWalk::open(play::FrontEndWindow& w, game::career::Career& career,
 }
 
 void CareerGridWalk::close() {
-    for (auto& v : views_) v.reset();
+    // The cars' views stay until the next grid walk replaces them: the
+    // window may still be drawn while it goes.
     focus_.reset();
 }
 
