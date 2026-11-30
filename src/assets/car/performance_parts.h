@@ -18,8 +18,10 @@ enum class PartCategory { Suspension, Exhaust, Nitro, Turbo, Wheel, Brake, Tyre,
 constexpr int kPartCategories = 10;
 
 struct PerformancePart {
-    int level = 2;  // 0 Street, 1 Sports, 2 Competition, 3 Prototype
+    int level = 0;  // 0 Street (also without a LEVEL line), 1 Sports, 2 Competition, 3 Prototype
     std::string supplier, shape;
+    std::string text;       // TEXT: its name in the shops (a rim's, an ICE unit's)
+    std::string uiTexture;  // UIONTEX: its picture in the shops' lists
     int cost = 0;
     float rating[4] = {};         // PHYSICS: the parts screen's four meters (0..1), not used by the physics
     float value = 0;              // DATAVAL: what the physics uses

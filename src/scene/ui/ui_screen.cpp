@@ -666,13 +666,18 @@ void UiScreen::drawMenu(gfx::Device& device, const assets::UiElement& e, State& 
         std::string caption;
         std::string unselected, selected;  // textures ("" none)
         bool additive = false;
+        float tint[3] = {1, 1, 1};
     };
     std::vector<Item> items;
     if (s.hasItems) {
         for (size_t i = 0; i < s.items.size(); ++i) {
             const std::string tex = i < s.itemTextures.size() ? s.itemTextures[i] : std::string();
             const std::string high = i < s.itemHighTextures.size() ? s.itemHighTextures[i] : tex;
-            items.push_back({s.items[i], tex, high, false});
+            Item item{s.items[i], tex, high, false};
+            if (i < s.itemColours.size()) {
+                for (int k = 0; k < 3; ++k) item.tint[k] = float((s.itemColours[i] >> (16 - 8 * k)) & 0xff) / 255.0f;
+            }
+            items.push_back(item);
         }
     } else {
         for (const assets::UiProperty& p : e.properties) {
@@ -816,13 +821,16 @@ void UiScreen::drawMenu(gfx::Device& device, const assets::UiElement& e, State& 
                 y0 = by, y1 = by + bh;
             }
             const float qw = x1 - x0, qh = y1 - y0;
-            float colour[4] = {1, 1, 1, alpha};
+            float colour[4] = {it.tint[0], it.tint[1], it.tint[2], alpha};
             std::string tex;
             if (selectedRow) {
                 // Inset by 0.15 x the distance the position still has to go.
                 const float k = 0.15f * std::fabs(d);
                 x0 += k * qw, x1 -= k * qw, y0 += k * qh, y1 -= k * qh;
-                tex = !it.selected.empty() ? it.selected : it.unselected;
+                // (A highlighted texture the game files lack: the item's own.
+                // Open: what the game draws then; hudcolourmenu names a
+                // ui_dial_choose that is not there.)
+                tex = !it.selected.empty() && texture(it.selected) != 0 ? it.selected : it.unselected;
             } else {
                 x0 += 0.15f * qw, x1 -= 0.15f * qw, y0 += 0.15f * qh, y1 -= 0.15f * qh;
                 const float shift = (1.0f - std::fabs(d)) * uo;

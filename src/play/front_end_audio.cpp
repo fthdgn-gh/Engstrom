@@ -97,6 +97,17 @@ void FrontEndAudio::play(const std::string& name) {
     mixer_.play(it->second, params);
 }
 
+void FrontEndAudio::playStoppable(const std::string& name) {
+    if (stoppable_) mixer_.stop(stoppable_);
+    stoppable_ = 0;
+    if (name.empty()) return;
+    const auto it = named_.find(core::toLower(name));
+    if (it == named_.end()) return;
+    audio::VoiceParams params;
+    params.volume = sfxVolume_;
+    stoppable_ = mixer_.play(it->second, params);
+}
+
 void FrontEndAudio::playMovieSound(std::shared_ptr<audio::Stream> sound) {
     if (movieVoice_) mixer_.stop(movieVoice_);
     if (movieSound_) mixer_.destroySound(movieSound_);

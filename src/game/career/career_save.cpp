@@ -166,7 +166,7 @@ CarRecord readCar(core::ByteReader& r) {
     for (auto& n : c.raceCounts) n = i16(r);
     c.invested = r.f32();
     c.won = r.f32();
-    c.unknownB0 = r.u32();
+    c.horn = r.u32();
     c.unknown50 = r.u32();
     c.unknown54 = r.u32();
     c.brakeWear = r.f32();
@@ -211,7 +211,7 @@ void writeCar(Writer& w, const CarRecord& c) {
     for (int16_t n : c.raceCounts) w.u16(uint16_t(n));
     w.f32(c.invested);
     w.f32(c.won);
-    w.u32(c.unknownB0);
+    w.u32(c.horn);
     w.u32(c.unknown50);
     w.u32(c.unknown54);
     w.f32(c.brakeWear);

@@ -836,7 +836,7 @@ on.back = "goto cmsstatsmenu"
 kind       = "Menu"
 menu       = "MENU"
 on.tuning  = "replace tuningmenu"
-on.styling = "message not_yet"
+on.styling = "replace stylingmenu"
 on.paint   = "message not_yet"
 on.back    = "close"
 
@@ -873,3 +873,75 @@ career_text = "part_remove"
 [message.career_part_box]
 choices     = "ok"
 career_text = "part_box"
+
+# CUSTOMIZE's STYLING (docs/formats/career.md, "Styling"): each shop
+# replaces the list and comes back to it, bought or not.
+[window.stylingmenu]
+kind         = "CareerStyling"
+menu         = "MENU"
+on.back      = "replace custmenu"
+on.fbump     = "replace modmenu"
+on.rbump     = "replace modmenu"
+on.bonnet    = "replace modmenu"
+on.spoil     = "replace modmenu"
+on.skirt     = "replace modmenu"
+on.headlight = "replace modmenu"
+on.wmirrors  = "replace modmenu"
+on.decal     = "replace decalmenu"
+on.neon      = "replace neonmenu"
+on.wheels    = "replace suppliers"
+on.hud       = "replace hudcolourmenu"
+on.ice       = "replace icemenu"
+on.horn      = "replace hornmenu"
+
+[window.modmenu]
+kind    = "CareerBodyKit"
+menu    = "MENU"
+on.back = "replace stylingmenu"
+on.done = "replace stylingmenu"
+
+[window.suppliers]
+kind      = "CareerSuppliers"
+menu      = "MENU"
+on.back   = "replace stylingmenu"
+on.wheels = "replace wheelsmenu"
+
+[window.wheelsmenu]
+kind    = "CareerWheels"
+menu    = "MENU"
+on.back = "replace suppliers"
+on.done = "replace stylingmenu"
+
+[window.decalmenu]
+kind    = "CareerDecals"
+menu    = "MENU"
+on.back = "replace stylingmenu"
+on.done = "replace stylingmenu"
+
+[window.neonmenu]
+kind    = "CareerNeon"
+menu    = "MENU"
+on.back = "replace stylingmenu"
+on.done = "replace stylingmenu"
+
+[window.hudcolourmenu]
+kind    = "CareerDials"
+menu    = "COLOURMENU"
+on.back = "replace stylingmenu"
+on.done = "replace stylingmenu"
+
+[window.icemenu]
+kind    = "CareerIce"
+menu    = "MENU"
+on.back = "replace stylingmenu"
+on.done = "replace stylingmenu"
+
+[window.hornmenu]
+kind    = "CareerHorns"
+menu    = "MENU"
+on.back = "replace stylingmenu"
+on.done = "replace stylingmenu"
+
+[message.career_style_buy]
+choices     = "yesno"
+career_text = "style_buy"

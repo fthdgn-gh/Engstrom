@@ -77,8 +77,16 @@ void addParts(PartCatalogue& catalogue, const std::string& text, const std::stri
             for (float& r : part.rating) words >> r;
         } else if (k == "DATAVAL") {
             words >> part.value;
+        } else if (k == "TEXT") {
+            std::string rest;
+            std::getline(words, rest);
+            rest = core::trim(rest);
+            if (rest.size() >= 2 && rest.front() == '"' && rest.back() == '"') rest = rest.substr(1, rest.size() - 2);
+            part.text = rest;
+        } else if (k == "UIONTEX") {
+            words >> part.uiTexture;
         }
-        // TEXT, UIONTEX, UIOFFTEX: the parts screen's.
+        // UIOFFTEX: not read by the shops.
     }
     if (category >= 0) fail("a part without [EndMod]");
 }

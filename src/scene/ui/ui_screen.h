@@ -84,6 +84,11 @@ public:
         state(id).itemTextures = std::move(textures);
         state(id).itemHighTextures.clear();
     }
+    // A textured item's colour, multiplying its texture (a neon's or a
+    // dial's colour swatch), 0xAARRGGBB.
+    void setMenuItemColours(const std::string& id, std::vector<uint32_t> colours) {
+        state(id).itemColours = std::move(colours);
+    }
     // ... and with another texture for the highlighted item (a maker's logo
     // off and on).
     void setMenuItemTextures(const std::string& id, std::vector<std::string> textures,
@@ -225,6 +230,7 @@ private:
         std::string texture;
         std::vector<std::string> itemTextures;      // setMenuItemTextures
         std::vector<std::string> itemHighTextures;  // its highlighted ones (none: the same)
+        std::vector<uint32_t> itemColours;          // setMenuItemColours (0xAARRGGBB; none: white)
         bool hasColour = false, hasTextColour = false, hasNeedleColour = false, hasRect = false;
         bool hasHighTextColour = false;
         float colour[4] = {}, textColour[4] = {}, needleColour[4] = {}, highTextColour[4] = {};

@@ -20,6 +20,7 @@ add_library(engstrom_game STATIC
     career/career.cpp
     career/career_cars.cpp
     career/career_tuning.cpp
+    career/career_styling.cpp
     career/career_data.cpp
     career/career_hosting.cpp
     career/career_bets.cpp

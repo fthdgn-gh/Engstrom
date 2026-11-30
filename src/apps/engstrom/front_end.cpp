@@ -20,6 +20,17 @@ namespace engstrom {
 
 namespace {
 
+// The workshop's styling windows (CareerStylingShop).
+bool stylingKind(const std::string& kind) {
+    return kind == "careerstyling" || kind == "careerbodykit" || kind == "careersuppliers" || kind == "careerwheels" ||
+           kind == "careerdecals" || kind == "careerneon" || kind == "careerdials" || kind == "careerice" ||
+           kind == "careerhorns";
+}
+
+} // namespace
+
+namespace {
+
 // The length of the movie a window shows (its Movie element), from the
 // movie's header; 0 when there is none.
 float movieLength(const std::string& installDir, const assets::UiWindow& window) {
@@ -63,6 +74,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       info_(device, settings.gameDir, strings_, settings.widescreen),
       shop_(strings_),
       parts_(strings_),
+      styling_(strings_),
       profileScreens_(strings_, settings.gameDir),
       optionsScreens_(options, strings_, [this] { optionsChanged(); }),
       saveOptions_(std::move(saveOptions)),
@@ -188,6 +200,22 @@ void FrontEnd::opened(const std::string& name) {
             host_.openSetup(w);
         }
         if (kind == "careerhostrace") host_.openRace(w);
+        // CUSTOMIZE: the car's styling shops start from it, the orbit
+        // turning again.
+        if (name == "custmenu" && career_.career() && carMenu_.car() >= 0) {
+            styling_.use(*career_.career(), carMenu_.car(), carMenu_.view(), !options_.kph);
+            styling_.setHorn([this](const std::string& sound) { audio_.playStoppable(sound); });
+            if (carMenu_.view()) carMenu_.view()->resumeOrbit();
+        }
+        if (stylingKind(kind)) {
+            using SC = CareerStylingShop::Choice;
+            const SC c = styling_.open(kind, w, window("carsel"));
+            if (c == SC::Ask) showMessage("career_style_buy");
+            if (c == SC::Box) {
+                careerBoxLine_ = styling_.boxLine();
+                showMessage("career_part_box");
+            }
+        }
         // CUSTOMIZE's part-by-part buying.
         if (kind == "careerpartcategories" || kind == "careerpartlevels") parts_.closeMakers(window("carsel"));
         if (kind == "careerpartcategories") {
@@ -381,6 +409,7 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
         }
         if (what == "phone_price") out += phone_.price();
         if (what == "part_buy") out += parts_.buyText();
+        if (what == "style_buy") out += styling_.buyText();
         if (what == "part_remove") out += parts_.removeText();
         if (what == "part_box" && careerBoxLine_ > 0 && size_t(careerBoxLine_) < strings_.size())
             out += strings_[size_t(careerBoxLine_)];
@@ -574,6 +603,20 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
             parts_.buy();
             parts_.closeMakers(window("carsel"));
             navigator_.request(frontend::Navigator::Move::Replace, "tuningmenu");
+        }
+        return;
+    }
+    // A styling purchase: kept (back to the parent), or a NO.
+    if (name == "career_style_buy") {
+        const std::string top = navigator_.top();
+        const CareerStylingShop::Choice c = styling_.answer(answer == play::MsgBox::Answer::Yes);
+        const char* route = c == CareerStylingShop::Choice::Done   ? "done"
+                            : c == CareerStylingShop::Choice::Back ? "back"
+                                                                   : nullptr;
+        if (route && !top.empty()) {
+            const frontend::Flow::Entry* e = flow_.window(top);
+            styling_.close(e ? core::toLower(e->get("kind")) : std::string(), window("carsel"));
+            if (auto r = flow_.route(top, route)) follow(*r);
         }
         return;
     }
@@ -1592,6 +1635,42 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 showMessage("career_host_create");
                 break;
             case C::None:
+                break;
+        }
+    } else if (stylingKind(kind)) {
+        using SC = CareerStylingShop::Choice;
+        const SC c = styling_.step(kind, window(name), window("carsel"), code, sounds_);
+        const auto leave = [&](const std::string& route) {
+            styling_.close(kind, window("carsel"));
+            if (auto r = flow_.route(name, route)) follow(*r);
+        };
+        switch (c) {
+            case SC::Back:
+                leave("back");
+                break;
+            case SC::Go:
+                leave(styling_.go());
+                break;
+            case SC::Done:
+                leave("done");
+                break;
+            case SC::NotYet:
+                showMessage("not_yet");
+                break;
+            case SC::Ask:
+                if (styling_.canBuy()) {
+                    showMessage("career_style_buy");
+                } else {
+                    sounds_.play("NO");
+                    careerBoxLine_ = 1884;  // INSUFFICIENT CASH
+                    showMessage("career_part_box");
+                }
+                break;
+            case SC::Box:
+                careerBoxLine_ = styling_.boxLine();
+                showMessage("career_part_box");
+                break;
+            case SC::None:
                 break;
         }
     } else if (kind == "careerpartcategories" || kind == "careerpartlevels" || kind == "careerpartmakers") {

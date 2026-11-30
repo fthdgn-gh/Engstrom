@@ -52,6 +52,8 @@ public:
     // again (the cursor kept).
     void refresh(play::FrontEndWindow& w);
     int car() const { return car_; }
+    // The garage view (the styling shops' previews and camera).
+    play::ShowroomView* view() { return view_.get(); }
 
 private:
     std::string line(int n) const;

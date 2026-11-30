@@ -19,6 +19,7 @@
 #include "career_parts_shop.h"
 #include "career_phone_screens.h"
 #include "career_screens.h"
+#include "career_styling_shop.h"
 #include "career_tuning_shop.h"
 #include "custom_screens.h"
 #include "extras_screens.h"
@@ -223,6 +224,7 @@ private:
     CareerInfoScreens info_;
     CareerTuningShop shop_;
     CareerPartsShop parts_;
+    CareerStylingShop styling_;
     int careerBoxLine_ = 0;  // the line a career box shows (career_part_box)
     // The car a car's menu opens on, and whether it came from the stats'
     // car collection (its leave goes back there).

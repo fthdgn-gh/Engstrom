@@ -82,6 +82,8 @@ ShowroomView::ShowroomView(gfx::Device& device, const std::string& installDir, b
     } catch (const std::exception& e) {
         core::logWarning(std::string("showroom: ") + e.what());
     }
+    installDir_ = installDir;
+    carName_ = car;
     try {
         car_ = std::make_unique<scene::CarModel>(device_, installDir, car, nullptr, &look, true);
         car_->setLights(false, false, false);
@@ -117,6 +119,26 @@ ShowroomView::ShowroomView(gfx::Device& device, const std::string& installDir, b
 
 ShowroomView::~ShowroomView() = default;
 
+void ShowroomView::setLook(const assets::CarLook& look) {
+    try {
+        auto car = std::make_unique<scene::CarModel>(device_, installDir_, carName_, nullptr, &look, true);
+        car->setLights(false, false, false);
+        car->setWheelPose(0, 0.0f, 0.0f, 0.0f);
+        car->setWheelPose(1, 0.0f, 0.0f, 0.0f);
+        car->setPlacement(core::Mat4::rotationY(-spin_));
+        car_ = std::move(car);
+    } catch (const std::exception& e) {
+        core::logWarning(std::string("showroom: ") + e.what());
+    }
+}
+
+void ShowroomView::holdOrbit(float pitch, float yaw) {
+    held_ = true;
+    pitch_ = pitch;
+    yaw_ = wrapPi(yaw);
+    yawSpeed_ = 0;
+}
+
 core::Vec3 ShowroomView::orbitEye() const {
     const core::Mat4 turn = core::Mat4::rotationY(-yaw_) * core::Mat4::rotationX(-pitch_);
     const core::Vec3 off = turn.transformPoint({0, 0, kind_ == Kind::Garage ? -kGarageDistance : -kDistance});
@@ -128,7 +150,7 @@ void ShowroomView::tick() {
     // it (-0.1 rad a second, the speed at most 0.2 a step, x0.85 a step).
     if (kind_ == Kind::New) {
         spin_ = wrapPi(spin_ + kSpin * kStep);
-    } else {
+    } else if (!held_) {
         yawSpeed_ = std::clamp(kStep * -0.1f, -0.2f, 0.2f);
         yaw_ = wrapPi(yaw_ + yawSpeed_);
         yawSpeed_ *= 0.85f;

@@ -35,6 +35,13 @@ public:
     // The view's draw (scene::UiScreen::setView).
     void draw(gfx::Device& device, const scene::UiScreen::ViewRect& rect) const;
 
+    // The car dressed again (the workshop's styling previews).
+    void setLook(const assets::CarLook& look);
+    // The orbit held at these angles, its own turning off (stylingmenu's
+    // view of the highlighted part); resumeOrbit turns it on again.
+    void holdOrbit(float pitch, float yaw);
+    void resumeOrbit() { held_ = false; }
+
 private:
     void tick();
     core::Vec3 orbitEye() const;
@@ -52,6 +59,8 @@ private:
     core::Vec3 eye_;  // the view's camera, gliding to the orbit's
     float lookYaw_ = 0, lookPitch_ = 0;
     float pending_ = 0;  // time not yet stepped
+    std::string installDir_, carName_;
+    bool held_ = false;
 };
 
 } // namespace play

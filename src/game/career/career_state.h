@@ -103,7 +103,8 @@ struct CarRecord {
     int16_t tintPercent = 0;              // window tint x 100
     std::array<int16_t, 8> raceCounts{};  // races and wins by kind
     float invested = 0, won = 0;
-    uint32_t unknownB0 = 1, unknown50 = 0, unknown54 = 0;
+    uint32_t horn = 1;  // carhorn1..6
+    uint32_t unknown50 = 0, unknown54 = 0;
     float brakeWear = 0;
     uint32_t unknown80 = 0;
     float tyreWear = 0;

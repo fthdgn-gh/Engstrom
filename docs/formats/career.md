@@ -1118,6 +1118,68 @@ the last, the car's menu and its orbiting car staying underneath:
   part (a nitro's tank full, new tyres or brakes unworn) and goes back to
   the categories.
 
+## Styling
+
+CUSTOMIZE's STYLING (`stylingmenu`) lists, as pictures: front bumper,
+bonnet, headlights, mirrors, wheels, side skirts, spoiler, rear bumper,
+decal, sponsor decals, tints, neon, dials, ICE, horn. A body-kit slot the
+car has no choices for (an empty list, or only a real STANDARD part) is
+left out, so HEADLIGHTS and MIRRORS never show with the game's cardefs;
+the sponsor decals need a performance part fitted. While an item is
+highlighted the car is seen from its part (pitch, yaw: front bumper 0,
+3.14; rear bumper 0, 0; bonnet −0.2, 3.28; spoiler −0.35, 4.5; skirts 0,
+4.1; headlights 0, 3.14; mirrors 0, 2.14; wheels 0, 3.75; decal 0, 5.0;
+neon −0.2, −2.0; dials 0, −2.0; ICE, horn, sponsor 0, −1.57; tints −0.25,
+−1.57), the orbit's own turning off until CUSTOMIZE opens again. Once,
+under $10,000, "remember to save some cash" (1549; its own, apart from the
+tuning list's). BACK goes to CUSTOMIZE.
+
+Every shop below previews the highlighted choice on the car (the record
+changed and the car built again), shows its price in the car menu's PRICE
+box, puts back what was fitted on BACK, and on SELECT of another choice
+asks NEW MOD PRICE $p, ARE YOU SURE? (money at least the price, else
+INSUFFICIENT CASH); YES pays (the money, the car's investment, the car
+spending) and keeps the choice, NO stays. SELECT on what is fitted: "You
+already have this mod" (103). Then back to STYLING.
+
+- **Body kits** (`modmenu`; front and rear bumper, bonnet, spoiler,
+  skirts): [None (164) when the car allows none,] STOCK (102), then each
+  CUSTOM part by its brand's logo (`UI_<BRAND>_OFF` / `_ON`; a cardefs
+  line without a brand draws one as the game loads the file: `rand() %
+  3`, 2 NUUK, else AERO; Open: the generator's state then, taken as its
+  first draws). The fitted entry is highlighted (a stock slot counts as
+  entry 0). Prices: None $500, the fitted one $0, STOCK $500, entry j
+  $500 × (j + 4). Entry j is unlocked when j ≤ the player's unlock for the
+  car's slot + 1 (LOCKED shown, SELECT plays NO).
+- **Rims** (`suppliers`, `wheelsmenu`): STOCK (when a rim is fitted), then
+  the rim makers in wheels.txt order. STOCK puts the car's own rims on and
+  asks $0 at once (NO goes back to the makers). A maker lists its rims
+  but the fitted one, by their pictures (UIONTEX), with the highlighted
+  one's name (TEXT) and its COST; BACK goes to the makers. A rim bought
+  clears the rim colour.
+- **Vinyls** (`decalmenu`): every entry of the car's DECAL list by its
+  picture (`UI_DECAL_<NAME>`), the PROTO decal (entry 0) captioned LOCKED
+  (775) on a car that is not a prototype, then None. Prices: None $0, PROTO
+  $12,000, 1..14 $1,000, 15..22 $5,000, 23..30 $9,000. PROTO on a car that
+  is not a prototype: "Logo for prototype cars only..." (778). On later
+  visits the item chosen when it last closed is highlighted.
+- **Neon** (`neonmenu`): without one, the colours at once ($1,000); with
+  one, REMOVE ($0, still asked) or CHANGE (the colours). Every colour is
+  locked while the car's neon unlock is below 0.
+- **Dials** (`hudcolourmenu`): the cardefs' dial colours, previewed on the
+  dial mock-up only (panels in the first colour, readouts in the second;
+  MPH or KPH as the options say); $100.
+- **ICE** (`icemenu`): KENWOOD's units then ALPINE's, the highlighted
+  one's logo, name and COST; nothing shows on the car.
+- **Horns** (`hornmenu`): six; the highlighted one sounds (`carhorn<n>`,
+  the last one stopped); $399.
+
+Still to come: tints and the sponsor decals (the Slider and the colour
+chart), vinyls 1..14 (coloured on the chart before they are bought). The
+port has no neon glow yet (in races either), so a neon's preview shows
+nothing. Open: the highlighted dial swatch (`ui_dial_choose`, not in the
+game files; the port draws the item's own picture).
+
 ## Car spec
 
 CAR SPEC (`car_stats2` from a car's menu, `car_stats2purple` elsewhere: the

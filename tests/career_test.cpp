@@ -11,6 +11,7 @@
 #include "game/career/career_data.h"
 #include "game/career/career_hosting.h"
 #include "game/career/career_save.h"
+#include "game/career/career_styling.h"
 
 #include <cstdio>
 #include <fstream>
@@ -106,6 +107,18 @@ bool eventsHold(const Career& career) {
 } // namespace
 
 int main() {
+    {
+        // Styling's prices and the body kits' unlock.
+        using namespace game::career;
+        check(bodyKitPrice(kNoPart, 0) == 500 && bodyKitPrice(0, 2) == 500 && bodyKitPrice(2, 2) == 0 &&
+                  bodyKitPrice(1, 0) == 2500 && bodyKitPrice(5, 0) == 4500,
+              "styling: body kit prices");
+        check(bodyKitUnlocked(0, -1) && !bodyKitUnlocked(1, -1) && bodyKitUnlocked(5, 4) && !bodyKitUnlocked(6, 4),
+              "styling: entry j unlocked iff j <= unlock + 1");
+        check(decalPrice(kNoPart) == 0 && decalPrice(0) == 12000 && decalPrice(14) == 1000 && decalPrice(15) == 5000 &&
+                  decalPrice(22) == 5000 && decalPrice(23) == 9000 && decalPrice(30) == 9000,
+              "styling: vinyl prices");
+    }
     {
         // The C runtime's rand() from its default seed.
         core::CrtRandom r;

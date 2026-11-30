@@ -264,9 +264,10 @@ the same (`game::applyParts`) before it builds the vehicle.
 `turbos.txt`, `brakes.txt`, `tyres.txt`, `ice.txt`, `induction.txt`;
 `moddefs.txt` is not read): blocks `[BeginMod] <TYPE>` ... `[EndMod]` with
 `LEVEL` (`Street` 0, `Sports` 1, `Prototype` 3, anything else Competition
-2), `SUPPLIER`, `SHAPE`, `COST`, `PHYSICS a b c d` (the parts screen's four
-meters only), `DATAVAL v` (what the physics uses), `TEXT`, `UIONTEX`,
-`UIOFFTEX`. The type word gives the category: SUSPENSION 0, EXHAUST 1,
+2; a block without one is Street: `[BeginMod]` resets it, so every rim is),
+`SUPPLIER`, `SHAPE`, `COST`, `PHYSICS a b c d` (the parts screen's four
+meters only), `DATAVAL v` (what the physics uses), `TEXT` (the part's name in the
+shops), `UIONTEX` (its picture in their lists), `UIOFFTEX` (unread). The type word gives the category: SUSPENSION 0, EXHAUST 1,
 NITRO 2, TURBO 3, WHEEL 4, BRAKE 5, TYRE 6, ICE 7, INDUCTION 8, GEARBOX 9.
 Reader: `assets::addParts`.
 

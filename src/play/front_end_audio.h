@@ -46,6 +46,9 @@ public:
     void playSpeech(int entry);
     void playSpeech(const std::string& name);
     void stopSpeech();
+    // One sound by name that can be stopped (the horns' preview): a new
+    // one stops the last; "" only stops.
+    void playStoppable(const std::string& name);
     void setSpeechVolume(float volume) { speechVolume_ = volume; }
 
 private:
@@ -68,6 +71,7 @@ private:
     std::vector<SpeechLine> speech_;
     audio::SoundId speechSound_ = 0;
     audio::VoiceId speechVoice_ = 0;
+    audio::VoiceId stoppable_ = 0;
     float speechVolume_ = 1.0f;
     void applyMusicVolume();
 };
