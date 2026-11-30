@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <set>
@@ -358,8 +359,39 @@ gfx::TextureId UiScreen::texture(const std::string& name) {
             for (size_t from = 0; read && from <= file.size();) {
                 const size_t bar = std::min(file.find('|', from), file.size());
                 Part part;
-                const auto data = core::GameFiles::readFile(file.substr(from, bar - from));
-                read = data && core::readPng(*data, part.w, part.h, part.rgba);
+                // "sheet.png@x,y,w,h": that cell of the sheet (decoded once).
+                const std::string spec = file.substr(from, bar - from);
+                const size_t at = spec.rfind('@');
+                int cell[4] = {0, 0, 0, 0};
+                const bool cut = at != std::string::npos && std::sscanf(spec.c_str() + at + 1, "%d,%d,%d,%d", &cell[0],
+                                                                        &cell[1], &cell[2], &cell[3]) == 4;
+                const std::string path = cut ? spec.substr(0, at) : spec;
+                struct Sheet {
+                    uint32_t w = 0, h = 0;
+                    std::vector<uint8_t> rgba;
+                    bool ok = false;
+                };
+                static std::map<std::string, Sheet> sheets;
+                auto [found, fresh] = sheets.try_emplace(path);
+                Sheet& sheet = found->second;
+                if (fresh) {
+                    const auto data = core::GameFiles::readFile(path);
+                    sheet.ok = data && core::readPng(*data, sheet.w, sheet.h, sheet.rgba);
+                }
+                read = sheet.ok;
+                if (read && !cut) {
+                    part.w = sheet.w, part.h = sheet.h, part.rgba = sheet.rgba;
+                } else if (read) {
+                    read = cell[0] >= 0 && cell[1] >= 0 && cell[2] > 0 && cell[3] > 0 &&
+                           uint32_t(cell[0] + cell[2]) <= sheet.w && uint32_t(cell[1] + cell[3]) <= sheet.h;
+                    if (read) {
+                        part.w = uint32_t(cell[2]), part.h = uint32_t(cell[3]);
+                        part.rgba.resize(size_t(part.w) * part.h * 4);
+                        for (uint32_t y = 0; y < part.h; ++y)
+                            std::copy_n(sheet.rgba.data() + ((size_t(cell[1]) + y) * sheet.w + size_t(cell[0])) * 4,
+                                        size_t(part.w) * 4, part.rgba.data() + size_t(y) * part.w * 4);
+                    }
+                }
                 part.x0 = part.w, part.y0 = part.h;
                 for (uint32_t y = 0; read && y < part.h; ++y) {
                     for (uint32_t x = 0; x < part.w; ++x) {

@@ -1,0 +1,4 @@
+# The glyphs of letters.png (tools/make_prompts.py): 64 x 64 cells, row by row.
+cell = 64
+columns = 8
+names = ["south", "east", "west", "north", "lb", "rb", "lt", "rt", "ls", "rs", "back", "start", "dpad_up", "dpad_down", "dpad_left", "dpad_right"]

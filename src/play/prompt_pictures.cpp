@@ -71,6 +71,25 @@ const char* layout(platform::GamepadFamily family) {
 
 PromptPictures::PromptPictures(const std::vector<input::ActionMap>& controls, std::string portDir)
     : portDir_(std::move(portDir)) {
+    // The sheets' indexes: the cells' size, the columns, the names in order.
+    for (const char* sheet : {"letters", "letters-mirrored", "shapes", "keys"}) {
+        const std::filesystem::path base = std::filesystem::path(portDir_) / "data" / "prompts" / sheet;
+        const auto text = core::GameFiles::readFile(base.string() + ".toml");
+        if (!text) continue;
+        try {
+            const toml::table t = core::parseConfig({text->begin(), text->end()}, base.string() + ".toml");
+            const int cell = int(t["cell"].value_or(int64_t(64))), columns = int(t["columns"].value_or(int64_t(8)));
+            const toml::array* names = t["names"].as_array();
+            for (size_t i = 0; names && columns > 0 && i < names->size(); ++i) {
+                const int x = int(i % size_t(columns)) * cell, y = int(i / size_t(columns)) * cell;
+                glyphs_[sheet][core::toLower(core::configText((*names)[i]))] =
+                    base.string() + ".png@" + std::to_string(x) + "," + std::to_string(y) + "," + std::to_string(cell) +
+                    "," + std::to_string(cell);
+            }
+        } catch (const std::exception& e) {
+            core::logWarning(e.what());
+        }
+    }
     // The UI map's first pad binding of each action; the driving map's
     // first key and first pad binding of each.
     std::map<std::string, std::string> byAction, driveKey, drivePad;
@@ -113,28 +132,28 @@ PromptPictures::PromptPictures(const std::vector<input::ActionMap>& controls, st
     }
 }
 
+std::string PromptPictures::glyph(const std::string& sheet, const std::string& name) const {
+    const auto s = glyphs_.find(sheet);
+    if (s == glyphs_.end()) return {};
+    const auto g = s->second.find(name);
+    return g == s->second.end() ? std::string() : g->second;
+}
+
 std::string PromptPictures::picture(const std::string& texture, const input::PromptDevice& device) const {
+    const std::string sheet = device.pad ? layout(device.family) : "keys";
     if (const auto pair = pairs_.find(core::toLower(texture)); pair != pairs_.end()) {
         // Both controls drawn, or the game's picture.
-        const std::string key = pair->first + (device.pad ? "/" + std::string(layout(device.family)) : "/keys");
-        if (const auto known = found_.find(key); known != found_.end()) return known->second;
-        std::string& answer = found_[key];
-        const std::filesystem::path base = std::filesystem::path(portDir_) / "data" / "prompts";
-        std::string files;
+        std::string out;
         for (int i = 0; i < 2; ++i) {
-            const std::string& name = device.pad ? pair->second.places[i] : pair->second.keys[i];
-            if (name.empty()) return answer;
-            const std::filesystem::path file = base / (device.pad ? layout(device.family) : "keys") / (name + ".png");
-            if (!std::filesystem::exists(file)) return answer;
-            files += (i ? "|" : "") + file.string();
+            const std::string g = glyph(sheet, device.pad ? pair->second.places[i] : pair->second.keys[i]);
+            if (g.empty()) return {};
+            out += (i ? "|" : "") + g;
         }
-        return answer = files;
+        return out;
     }
     if (!device.pad) return {};
     const auto it = places_.find(core::toLower(texture));
-    if (it == places_.end()) return {};
-    return (std::filesystem::path(portDir_) / "data" / "prompts" / layout(device.family) / (it->second + ".png"))
-        .string();
+    return it == places_.end() ? std::string() : glyph(sheet, it->second);
 }
 
 } // namespace play

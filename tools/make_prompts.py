@@ -5,15 +5,17 @@ Enter arrow) are white on the prompt bar; a button is its outline and its
 marking. Nothing is taken from any maker's art or names; the labels
 are the buttons' common markings.
 
-    python tools/make_prompts.py          # writes data/prompts/<layout>/<control>.png
-                                          # and data/prompts/keys/<key>.png
+    python tools/make_prompts.py          # writes data/prompts/<sheet>.png and <sheet>.toml
 
-The pad files are named after the control's place (south, east, west,
-north, lb, rb, lt, rt, ls, rs, back, start, dpad_up...), whatever the family
-calls it; the keyboard's after the controls files' key names without KEY_
-(a, 1, up, lshift...), drawn as a key cap with its marking, for the prompts
-the game has no picture of (the crew panel's orders). 64 x 64, drawn at 4x
-and reduced. Needs Pillow.
+One sheet per pad layout (letters, letters-mirrored, shapes) and one of
+keyboard keys (keys): 64 x 64 glyphs in a grid, row by row, and beside each
+sheet its index (the cell size, the columns, the glyphs' names in order),
+from which the game cuts the glyph it needs. Pad glyphs are named after the
+control's place (south, east, west, north, lb, rb, lt, rt, ls, rs, back,
+start, dpad_up...), whatever the family calls it; key glyphs after the
+controls files' key names without KEY_ (a, 1, up, lshift...), drawn as a key
+cap with its marking, for the prompts the game has no picture of (the crew
+panel's orders). Drawn at 4x and reduced. Needs Pillow.
 """
 
 import os
@@ -53,12 +55,31 @@ def canvas():
 CONTENT = 0.72
 
 
-def done(img, path):
+COLUMNS = 8
+SHEETS = {}  # sheet -> [(name, 64 x 64 glyph)] in order
+
+
+def done(img, sheet_name):
+    sheet, name = sheet_name
     inner = round(SIZE * CONTENT)
     out = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
     small = img.resize((inner, inner), Image.LANCZOS)
     out.paste(small, ((SIZE - inner) // 2, (SIZE - inner) // 2), small)
-    out.save(path)
+    SHEETS.setdefault(sheet, []).append((name, out))
+
+
+def write_sheets():
+    os.makedirs(OUT, exist_ok=True)
+    for sheet, glyphs in SHEETS.items():
+        rows = (len(glyphs) + COLUMNS - 1) // COLUMNS
+        img = Image.new("RGBA", (COLUMNS * SIZE, rows * SIZE), (0, 0, 0, 0))
+        for i, (_, g) in enumerate(glyphs):
+            img.paste(g, ((i % COLUMNS) * SIZE, (i // COLUMNS) * SIZE))
+        img.save(os.path.join(OUT, sheet + ".png"))
+        names = ", ".join('"%s"' % n for n, _ in glyphs)
+        with open(os.path.join(OUT, sheet + ".toml"), "w", newline="\n") as f:
+            f.write("# The glyphs of %s.png (tools/make_prompts.py): %d x %d cells, row by row.\n" % (sheet, SIZE, SIZE))
+            f.write("cell = %d\ncolumns = %d\nnames = [%s]\n" % (SIZE, COLUMNS, names))
 
 
 def centred_text(d, box, text, max_size):
@@ -164,19 +185,16 @@ def keycap(name, label, path):
 
 
 def main():
-    folder = os.path.join(OUT, "keys")
-    os.makedirs(folder, exist_ok=True)
     for name, label in KEYS.items():
-        keycap(name, label, os.path.join(folder, name + ".png"))
+        keycap(name, label, ("keys", name))
     for family in FACES:
-        folder = os.path.join(OUT, family)
-        os.makedirs(folder, exist_ok=True)
         for place, label in FACES[family].items():
-            face(label, os.path.join(folder, place + ".png"))
+            face(label, (family, place))
         for place, label in PILLS[family].items():
-            pill(label, os.path.join(folder, place + ".png"))
+            pill(label, (family, place))
         for direction in ("up", "down", "left", "right"):
-            dpad(direction, os.path.join(folder, "dpad_" + direction + ".png"))
+            dpad(direction, (family, "dpad_" + direction))
+    write_sheets()
     print("written to", os.path.normpath(OUT))
 
 
