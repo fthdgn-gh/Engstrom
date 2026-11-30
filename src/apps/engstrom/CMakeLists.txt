@@ -87,7 +87,11 @@ if(APPLE)
 else()
     set(_port_files "$<TARGET_FILE_DIR:engstrom>")
 endif()
-add_custom_command(TARGET engstrom POST_BUILD
+# Copied on every build, not only when the program links: a change to
+# config/ or data/ alone reaches it too.
+add_custom_target(engstrom_port_files ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/config ${_port_files}/config
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/data ${_port_files}/data
-    COMMAND ${CMAKE_COMMAND} -E copy ${PROJECT_SOURCE_DIR}/docs/branding/icon.png ${_port_files}/data/icon.png)
+    COMMAND ${CMAKE_COMMAND} -E copy ${PROJECT_SOURCE_DIR}/docs/branding/icon.png ${_port_files}/data/icon.png
+    COMMENT "Copying the port's config and data next to engstrom")
+add_dependencies(engstrom_port_files engstrom)

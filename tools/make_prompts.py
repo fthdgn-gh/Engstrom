@@ -171,30 +171,32 @@ def keycap(name, label, path):
     s = SIZE * SS
     m = 3 * SS
     d.rounded_rectangle((m, m, s - m, s - m), radius=10 * SS, outline=WHITE, width=6 * SS)
-    c, w = s / 2, 6 * SS
+    c, w = s / 2, 5 * SS
+    # The marking keeps clear of the rim: drawn in a smaller box inside.
+    p = m + 11 * SS
     if "\n" in label:
         # Two lines (PG over UP / DN), as the game's own picture.
         top, bottom = label.split("\n")
-        centred_text(d, (m, m, s - m, c + SS), top, 30 * SS)
-        centred_text(d, (m, c - SS, s - m, s - m), bottom, 30 * SS)
+        centred_text(d, (p, p - 2 * SS, s - p, c + 2 * SS), top, 26 * SS)
+        centred_text(d, (p, c - 2 * SS, s - p, s - p + 2 * SS), bottom, 26 * SS)
     elif label:
-        centred_text(d, (m, m, s - m, s - m), label, 44 * SS)
+        centred_text(d, (p, p, s - p, s - p), label, 38 * SS)
     elif name == "return":
         # Enter: the down-and-left arrow.
-        x0, x1, y0, y1, h = s * 0.28, s * 0.70, s * 0.30, s * 0.60, s * 0.11
+        x0, x1, y0, y1, h = s * 0.32, s * 0.66, s * 0.34, s * 0.58, s * 0.09
         d.line((x1, y0, x1, y1), fill=WHITE, width=w)
         d.line((x0 + h, y1, x1 + w / 2, y1), fill=WHITE, width=w)
         d.polygon([(x0, y1), (x0 + h * 1.4, y1 - h), (x0 + h * 1.4, y1 + h)], fill=WHITE)
     elif name == "tab":
         # Tab: an arrow to a bar.
-        x0, x1, y, h = s * 0.26, s * 0.66, c, s * 0.11
+        x0, x1, y, h = s * 0.31, s * 0.62, c, s * 0.09
         d.line((x0, y, x1 - h, y), fill=WHITE, width=w)
         d.polygon([(x1, y), (x1 - h * 1.4, y - h), (x1 - h * 1.4, y + h)], fill=WHITE)
         d.line((x1 + w, y - h * 1.3, x1 + w, y + h * 1.3), fill=WHITE, width=w)
     else:
         # An arrow key: its arrow.
-        r = s * 0.2
-        turn = {"up": 0, "right": 1, "down": 2, "left": 3}[name]
+        r = s * 0.16
+        turn ={"up": 0, "right": 1, "down": 2, "left": 3}[name]
         pts = [(0, -r), (r, r * 0.6), (-r, r * 0.6)]
         for _ in range(turn):
             pts = [(-y, x) for x, y in pts]
