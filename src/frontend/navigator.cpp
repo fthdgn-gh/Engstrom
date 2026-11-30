@@ -19,6 +19,14 @@ void Navigator::closeTop() {
     const std::string name = stack_.back();
     stack_.pop_back();
     if (onClose) onClose(name);
+    closeOverlay();
+}
+
+void Navigator::closeOverlay() {
+    if (overlay_.empty()) return;
+    const std::string name = overlay_;
+    overlay_.clear();
+    if (onClose) onClose(name);
 }
 
 void Navigator::closeAll() {
@@ -28,11 +36,7 @@ void Navigator::closeAll() {
     for (const std::string& name : closing) {
         if (onClose) onClose(name);
     }
-    if (!overlay_.empty()) {
-        const std::string name = overlay_;
-        overlay_.clear();
-        if (onClose) onClose(name);
-    }
+    closeOverlay();
 }
 
 void Navigator::step(const std::function<bool()>& exitDone) {
@@ -76,6 +80,9 @@ void Navigator::step(const std::function<bool()>& exitDone) {
             if (!overlay_.empty() && onClose) onClose(overlay_);
             overlay_ = r.name;
             if (onOpen) onOpen(r.name);
+            break;
+        case Move::CloseOverlay:
+            closeOverlay();
             break;
     }
 }

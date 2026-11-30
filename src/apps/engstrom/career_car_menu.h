@@ -36,6 +36,9 @@ public:
     };
     Choice step(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
     void animate(float seconds);
+    // A window opens on top (CAR SPEC): the menu and its bars hidden until
+    // the menu is on top again.
+    void hideMenu(play::FrontEndWindow& w);
 
     // The boxes' amounts: the repair cost, the sell value.
     std::string repairPrice() const;
@@ -59,6 +62,7 @@ private:
     std::vector<frontend::MenuItem> allItems_;  // the .ui's (the window is kept between visits)
     bool needsRepair_ = false;
     bool priceShown_ = false;
+    bool menuHidden_ = false;
 };
 
 } // namespace engstrom

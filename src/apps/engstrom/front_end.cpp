@@ -56,6 +56,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       careerAfter_(strings_),
       dealer_(device, settings.gameDir, strings_, settings.widescreen),
       carMenu_(device, settings.gameDir, strings_, settings.widescreen),
+      carSpec_(strings_),
       profileScreens_(strings_, settings.gameDir),
       optionsScreens_(options, strings_, [this] { optionsChanged(); }),
       saveOptions_(std::move(saveOptions)),
@@ -154,6 +155,10 @@ void FrontEnd::opened(const std::string& name) {
             dealer_.openList(w, *career_.career(), CareerDealer::Mode::Workshop);
         if (kind == "careercarbuy") dealer_.openBuy(w);
         if (kind == "careercarmenu" && career_.career()) carMenu_.open(w, *career_.career(), dealer_.chosenCar());
+        // CAR SPEC: another car's view brings the logos overlay with it.
+        if (kind == "careercarspec" && carSpec_.open(w))
+            navigator_.request(frontend::Navigator::Move::Overlay, "car_statslogos");
+        if (kind == "careercarspeclogos") carSpec_.openLogos(w);
         if (kind == "careerrespect" && career_.career()) {
             careerAfter_.openRespect(w, *career_.career());
             audio_.setMusicShare(0.25f);
@@ -1037,6 +1042,15 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             case C::NoGo:
                 sounds_.play("NO");
                 break;
+            case C::Spec:
+                if (career_.career()) {
+                    const auto& garage = career_.career()->state().garage;
+                    const int car = events_.specCar();
+                    if (car >= 0 && car < int(garage.size()))
+                        carSpec_.show(*career_.career(), garage[size_t(car)], true);
+                }
+                if (auto route = flow_.route(name, "spec")) follow(*route);
+                break;
             case C::Go:
                 sounds_.play("CLICK");
                 events_.meeting()->buildGrid();
@@ -1112,6 +1126,12 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             case C::Contact:
                 showMessage("career_bet_note");
                 break;
+            case C::CarStats:
+                // CHECK CAR: the rival's car's spec on top (another car's
+                // view: its logos at once).
+                if (career_.career()) carSpec_.show(*career_.career(), betScene_.rivalCar(), false);
+                if (auto route = flow_.route(name, "car")) follow(*route);
+                break;
             case C::Save:
                 // The game's autosave: a pink slip's car is out of the
                 // garage while it is written.
@@ -1155,6 +1175,13 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         }
     } else if (kind == "careerresults") {
         events_.stepResults(window(name), seconds, sounds_);
+        // VIEW WINNING CAR: its spec on top (another car's view).
+        game::career::CarRecord winner;
+        if (code == frontend::UiCode::Select2 && career_.career() && events_.winningCar(winner)) {
+            carSpec_.show(*career_.career(), winner, false);
+            if (auto route = flow_.route(name, "car")) follow(*route);
+            return;
+        }
         if (code != frontend::UiCode::Select) return;
         sounds_.play("CLICK");
         // CONTINUE: the event closed, the respect applied; the career saved
@@ -1199,6 +1226,12 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 if (auto route = flow_.route(name, "open")) follow(*route);
                 break;
             case CareerDealer::Choice::Spec:
+                if (career_.career()) {
+                    const auto& garage = career_.career()->state().garage;
+                    const int car = dealer_.chosenCar();
+                    if (car >= 0 && car < int(garage.size()))
+                        carSpec_.show(*career_.career(), garage[size_t(car)], true);
+                }
                 if (auto route = flow_.route(name, "spec")) follow(*route);
                 break;
             case CareerDealer::Choice::AskRepair:
@@ -1245,6 +1278,9 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                     showMessage("save_failed");
                 break;
             case C::Spec:
+                if (career_.career() && carMenu_.car() >= 0)
+                    carSpec_.show(*career_.career(), career_.career()->state().garage[size_t(carMenu_.car())], true);
+                carMenu_.hideMenu(window(name));
                 if (auto route = flow_.route(name, "spec")) follow(*route);
                 break;
             case C::NotYet:
@@ -1258,6 +1294,21 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 break;
             case C::AskSell:
                 showMessage("career_carmenu_sell");
+                break;
+            case C::None:
+                break;
+        }
+    } else if (kind == "careercarspec") {
+        using C = CareerCarSpec::Choice;
+        switch (carSpec_.step(code, sounds_)) {
+            case C::Close:
+                navigator_.request(frontend::Navigator::Move::Close);
+                break;
+            case C::ShowLogos:
+                navigator_.request(frontend::Navigator::Move::Overlay, "car_statslogos");
+                break;
+            case C::HideLogos:
+                navigator_.request(frontend::Navigator::Move::CloseOverlay);
                 break;
             case C::None:
                 break;
@@ -1383,6 +1434,7 @@ void FrontEnd::draw(gfx::Device& device, float width, float height, float second
     if (topKind == "careerdealer" || topKind == "careerworkshop") dealer_.animateList(window(top), frameSeconds);
     if (topKind == "careercarbuy") dealer_.animateBuy(frameSeconds);
     if (topKind == "careercarmenu") carMenu_.animate(frameSeconds);
+    if (topKind == "careercarspec") carSpec_.animate(window(top), frameSeconds);
     if (topKind == "careermeeting") events_.stepMap(frameSeconds);
     if (topKind == "careergridwalk") gridWalk_.animate(window(top), frameSeconds);
     if (topKind == "careerbet" || topKind == "careerbetafter") betScene_.animate(window(top), frameSeconds);

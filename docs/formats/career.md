@@ -872,7 +872,7 @@ used.
   to what the car and the player have spent on cars) and repairs the car
   fully. The list is then built again with the cursor on its first row.
 - **CAR SPEC** (the second select), once the car is shown: its spec
-  (`car_stats2purple`; not yet in Engstrom).
+  (`car_stats2purple`, below).
 - **OK** opens the car (`carsel`, below).
 - **BACK** goes to the hub, saving when the money changed.
 
@@ -908,12 +908,51 @@ While REPAIR / MAINTAIN is highlighted, PRICE shows its cost.
 career when the money has changed since the last such leave (the mark is
 the session's, not saved, so the first leave after loading always saves).
 
-**Not yet:** CAR SPEC (`car_stats2`, over the menu), CUSTOMIZE (`custmenu`), TUNING SHOP (`modshop`), DYNAMOMETER
+- **CAR SPEC**: the spec (`car_stats2`) on top; the menu, its bars and the
+  help bar hide until it closes.
+
+**Not yet:** CUSTOMIZE (`custmenu`), TUNING SHOP (`modshop`), DYNAMOMETER
 (`car_rolling`), TEST DRIVE (a one-car race on the test track) and CREW CAR
 SCHEME (`schememenu`) say "Not in Engstrom yet"; the menu's help line; the
 soundtrack the game switches to for a car that needs no repair. **Open:**
 the first camera pose's exact start (the game takes it from a car model
 field); BACK reads "CAREER MENU" when the workshop was reached after a race.
+
+## Car spec
+
+CAR SPEC (`car_stats2` from a car's menu, `car_stats2purple` elsewhere: the
+same screen in green or pink) opens on top of the screen that asked. Its
+car: from the car collection, the race's car choice (the highlighted car,
+once the turntable shows it; CLICK alone on GO) and a car's menu, the
+player's own car; from the grid walk's CHECK CAR the rival leader's car,
+and from the results' VIEW WINNING CAR (shown when the race has a winner)
+the winner's: another car.
+
+- **Data**: VALUE (the sell value), TOTAL SPENT and TOTAL WINNINGS (what
+  the car has cost and won, "NA" (432) when nothing), CAR (its name), BHP
+  (truncated), CLASS ("1".."8").
+- **Performance mods**, a column each: induction, suspension, exhaust,
+  brakes, tyres, turbo, nitro (the wheels sit in the styling row), four
+  levels bottom to top. The fitted part's level is MOD APPLIED; the other
+  levels are MOD LOCKED, except, for the player's car, those up to the
+  car's unlocked level, and for another car all of them: MOD AVAILABLE.
+- **Styling mods**, one icon each: front bumper, bonnet, skirts, rear
+  bumper, spoiler, neon: applied when a custom part is fitted, else
+  available (locked for the player's car without the unlock). A slot the car
+  has no choices for (no list, or only its standard part) is greyed and its
+  icon hidden. Paint: metallic and pearl, applied when that colour differs
+  from the base, locked past the car's paint unlock.
+- The available icons pulse for the player's car: alpha (sin t + 1) / 2, t
+  rising 8 a second and starting again past 6.282 (it runs on between
+  visits).
+- **TOGGLE LOGOS** (the second select, the player's car only) lays the
+  makers' logos over the styling row (`car_StatsLogos`): each fitted
+  performance part's maker (`ui_<maker>_on`), or STOCK. Another car's view
+  shows them at once, with no toggle.
+- **BACK** closes it (and the logos). CLICK on TOGGLE LOGOS and BACK.
+
+**Open:** the neon's list of choices (taken as there being some). The game
+also writes the two paint flags into the car's record as it draws them.
 
 ## Unlocks
 

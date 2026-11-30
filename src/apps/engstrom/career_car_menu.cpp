@@ -12,6 +12,9 @@ namespace engstrom {
 
 namespace {
 
+// What a window on top hides (the menu, its bars, the metal line, the help bar).
+constexpr const char* kMenuParts[] = {"MENU", "BACKMENU", "FRAME_METALLINE2", "INFOBOX"};
+
 // The items the menu shuts while the car needs repair (docs/formats/career.md,
 // "The workshop").
 bool shutWhileDamaged(const std::string& action) {
@@ -41,6 +44,8 @@ void CareerCarMenu::open(play::FrontEndWindow& w, game::career::Career& career, 
     career_ = &career;
     car_ = garageIndex;
     scene::UiScreen& s = w.screen();
+    for (const char* id : kMenuParts) s.setVisible(id, true);
+    menuHidden_ = false;
     if (car_ < 0 || car_ >= int(career.state().garage.size())) return;
     const game::career::CareerData& d = career.data();
     const game::career::CarRecord& r = record();
@@ -91,6 +96,10 @@ CareerCarMenu::Choice CareerCarMenu::step(play::FrontEndWindow& w, frontend::UiC
     using C = frontend::UiCode;
     if (!career_ || car_ < 0) return Choice::None;
     scene::UiScreen& s = w.screen();
+    if (menuHidden_) {
+        for (const char* id : kMenuParts) s.setVisible(id, true);
+        menuHidden_ = false;
+    }
     const frontend::Menu* menu = w.menus().find("MENU");
     const frontend::MenuItem* item = menu ? menu->selectedItem() : nullptr;
     // The repair's price, shown while REPAIR / MAINTAIN is highlighted.
@@ -124,6 +133,11 @@ CareerCarMenu::Choice CareerCarMenu::step(play::FrontEndWindow& w, frontend::UiC
         return Choice::AskRepair;
     }
     return Choice::NotYet;  // cust, shop, scheme, rolling, testtrack
+}
+
+void CareerCarMenu::hideMenu(play::FrontEndWindow& w) {
+    for (const char* id : kMenuParts) w.screen().setVisible(id, false);
+    menuHidden_ = true;
 }
 
 void CareerCarMenu::animate(float seconds) {

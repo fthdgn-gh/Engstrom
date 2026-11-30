@@ -357,6 +357,14 @@ CareerEventScreens::Choice CareerEventScreens::stepCars(play::FrontEndWindow& w,
         w.screen().setText("DRIVE", line(1830 + career_->data().cars[size_t(index)].drive));
     }
     if (code == C::Back) return Choice::Back;
+    // CAR SPEC: the highlighted car, once the turntable shows it (CLICK
+    // alone on the GO row).
+    if (code == C::Select2 && item && turntable_ && !turntable_->loading()) {
+        sounds.play("CLICK");
+        if (item->action != "car") return Choice::None;
+        specCar_ = int(item->value);
+        return Choice::Spec;
+    }
     if (code != C::Select || !item) return Choice::None;
     if (item->action == "ok") {
         if (!item->enabled) return Choice::NoGo;
@@ -479,8 +487,21 @@ void CareerEventScreens::openResults(play::FrontEndWindow& w) {
     s.setText("DATE", careerDate(st.clock.today, strings_));
     s.setText("CASH", careerMoney(int(cashShown_)));
     s.setText("TOTALWINNINGS", line(171) + " " + careerMoney(int(winnings_)));
-    s.setVisible("SEL2_BUT", false);  // VIEW WINNING CAR: not in the port yet
-    s.setVisible("SEL2_TEXT", false);
+    // VIEW WINNING CAR, when the race has a winner. Open: the game's "Win
+    // all races" cheat hides it.
+    game::career::CarRecord winner;
+    const bool hasWinner = winningCar(winner);
+    s.setVisible("SEL2_BUT", hasWinner);
+    s.setVisible("SEL2_TEXT", hasWinner);
+}
+
+bool CareerEventScreens::winningCar(game::career::CarRecord& out) const {
+    if (!result_ || !meeting_) return false;
+    const int j = result_->winnerDriver();
+    if (j < 0 || size_t(j) >= meeting_->grid().size()) return false;
+    const auto& g = meeting_->grid()[size_t(j)];
+    out = career_->crewCarRecord(g.crew, g.car);
+    return true;
 }
 
 void CareerEventScreens::stepResults(play::FrontEndWindow& w, float seconds, frontend::UiSounds& sounds) {

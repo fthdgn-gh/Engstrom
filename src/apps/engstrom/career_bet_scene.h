@@ -26,7 +26,7 @@ public:
     void close();
 
     // What the front end is to do next.
-    enum class Choice { None, Ask, Popup, Contact, Save, End };
+    enum class Choice { None, Ask, Popup, Contact, Save, CarStats, End };
     Choice step(play::FrontEndWindow& w, play::MoviePlayer& movies, frontend::UiCode code, frontend::UiSounds& sounds,
                 float seconds);
     void animate(play::FrontEndWindow& w, float seconds);
@@ -36,6 +36,8 @@ public:
     void answer(play::FrontEndWindow& w, bool yes);
     // Choice::Popup / Contact: the box's text.
     const std::string& note() const { return note_; }
+    // Choice::CarStats: the rival leader's car (CHECK CAR shows its spec).
+    game::career::CarRecord rivalCar() const;
     // Choice::Popup: the respect change (CMSRespectMsg's).
     int popupCrew() const { return popupCrew_; }
     int popupAmount() const { return popupAmount_; }

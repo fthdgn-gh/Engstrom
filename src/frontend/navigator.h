@@ -20,9 +20,10 @@ public:
         SwitchTo,         // close everything, open the window (one step later)
         SwitchAfterExit,  // the same once the top window's exit transitions are done
         Open,             // on top of the others
-        Close,            // the top window
+        Close,            // the top window, and the overlay (as the game's)
         Replace,          // close the top window, open another
         Overlay,          // above the stack, updated with it
+        CloseOverlay,     // the overlay alone
         Reopen,           // as SwitchTo, even when the window is already at the bottom (Engstrom's)
     };
     // Called as windows open and close (the owner builds and drops screens).
@@ -77,6 +78,7 @@ private:
     void closeAll();
     void open(const std::string& name);
     void closeTop();
+    void closeOverlay();
 };
 
 } // namespace frontend

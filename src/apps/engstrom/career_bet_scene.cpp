@@ -199,10 +199,8 @@ CareerBetScene::Choice CareerBetScene::step(play::FrontEndWindow& w, play::Movie
         return Choice::Contact;
     }
     if (talk_->takeSave()) return Choice::Save;
-    if (talk_->takeCarStats()) {
-        // Open: the rival car's stats window (`car_stats2purple`); the
-        // port goes straight on.
-    }
+
+    if (talk_->takeCarStats()) return Choice::CarStats;
     if (talk_->end() != Talk::End::None) return Choice::End;
 
     // The clip: ended (or missing: the port goes on at once), the next step.
@@ -319,6 +317,15 @@ bool CareerBetScene::stepAftermath(play::FrontEndWindow& w, play::MoviePlayer& m
     leaderCar_.reset();
     playerCar_.reset();
     return true;
+}
+
+game::career::CarRecord CareerBetScene::rivalCar() const {
+    // The rival leader's car on the grid.
+    const int rival = meeting_->sideBet().rival;
+    for (const game::career::Meeting::GridEntry& g : meeting_->grid()) {
+        if (g.crew == rival && g.member == 0) return career_->crewCarRecord(g.crew, g.car);
+    }
+    return {};
 }
 
 } // namespace engstrom

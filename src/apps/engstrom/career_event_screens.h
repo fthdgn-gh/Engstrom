@@ -52,9 +52,11 @@ public:
     DriversChoice stepDrivers(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
 
     // --- The cars
-    enum class Choice { None, Back, Repair, NoCash, Go, NoGo };
+    enum class Choice { None, Back, Repair, NoCash, Go, NoGo, Spec };
     void openCars(play::FrontEndWindow& w);
     Choice stepCars(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
+    // Choice::Spec: the garage car CAR SPEC shows.
+    int specCar() const { return specCar_; }
     // The repair the box asks about: its cost; done on YES.
     int repairCost() const;
     void repair(play::FrontEndWindow& w);
@@ -77,6 +79,8 @@ public:
     // --- The results (`CMSRaceResults`): the places, times, drivers and
     // winnings; the money counted up after 3 s.
     void openResults(play::FrontEndWindow& w);
+    // VIEW WINNING CAR: the winner's car (false: no winner).
+    bool winningCar(game::career::CarRecord& out) const;
     void stepResults(play::FrontEndWindow& w, float seconds, frontend::UiSounds& sounds);
     // CONTINUE: the event closed, the respect applied. True when there are
     // respect notes to show.
@@ -104,6 +108,7 @@ private:
     std::unique_ptr<game::career::CareerRace> race_;
     std::unique_ptr<game::career::RaceResult> result_;
     float winnings_ = 0, cashShown_ = 0, countStep_ = 0, countDelay_ = 0;
+    int specCar_ = -1;
 };
 
 } // namespace engstrom

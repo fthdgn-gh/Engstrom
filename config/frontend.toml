@@ -285,6 +285,7 @@ on.yes  = "goto cmscalendar"
 # for" 462, the cost, "ARE YOU SURE?" 86 or "INSUFFICIENT CASH" 1884).
 [window.cmsracesetup]
 kind    = "CareerCars"
+on.spec = "open car_stats2purple"
 on.go   = "goto career_loader"
 on.grid = "goto cmsgridwalk"
 
@@ -316,6 +317,7 @@ on.yes      = "goto cmscalendar"
 [window.character]
 kind      = "CareerBet"
 on.popup  = "open cmsrespectmsg"
+on.car    = "open car_stats2purple"
 on.go     = "goto career_loader"
 on.grid   = "goto cmsgridwalk"
 on.closed = "goto cmscalendar"
@@ -360,6 +362,7 @@ on.left = "goto cmscalendar"
 # event (the respect screens to come) and saves (SAVING...), then the hub.
 [window.cmsraceresults]
 kind        = "CareerResults"
+on.car      = "open car_stats2purple"
 on.continue = "goto cmsmainmenu"
 on.summary  = "goto cmsmeetingsummary"
 on.respect  = "goto cmsrespectchanges"
@@ -634,23 +637,33 @@ on.buy  = "goto carbuy"
 
 # The workshop (docs/formats/career.md, "The workshop"): the dealership's
 # screen for the player's own cars. OK opens the car's menu, CAR SPEC (the
-# second select) its spec (to come), REPAIR CAR (the third) repairs a
-# damaged one.
+# second select) its spec, REPAIR CAR (the third) repairs a damaged one.
 [window.cmscarcollection2]
 kind    = "CareerWorkshop"
 on.back = "goto cmsmainmenu"
 on.open = "goto carsel"
-on.spec = "message not_yet"
+on.spec = "open car_stats2purple"
 
-# A car's menu in the workshop: REPAIR / MAINTAIN, CAR SPEC (to come), the
-# shops and drives (to come), SELL CAR, LEAVE WORKSHOP; BACK leaves too.
+# A car's menu in the workshop: REPAIR / MAINTAIN, CAR SPEC, the shops and
+# drives (to come), SELL CAR, LEAVE WORKSHOP; BACK leaves too.
 [window.carsel]
 kind    = "CareerCarMenu"
 menu    = "MENU"
 follow  = "BACKMENU"
 on.back = "goto cmscarcollection2"
 on.sold = "goto cmscarcollection2"
-on.spec = "message not_yet"
+on.spec = "open car_stats2"
+
+# CAR SPEC (docs/formats/career.md, "Car spec"), opened on top; its logos
+# overlay (`car_StatsLogos`).
+[window.car_stats2]
+kind = "CareerCarSpec"
+
+[window.car_stats2purple]
+kind = "CareerCarSpec"
+
+[window.car_statslogos]
+kind = "CareerCarSpecLogos"
 
 # "Repair this car for" (462), "Sell this car for" (461), the amount, "ARE
 # YOU SURE?" (86).
