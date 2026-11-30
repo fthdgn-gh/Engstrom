@@ -85,7 +85,8 @@ frontend::Menu::Step FrontEndWindow::step(frontend::UiCode code, float seconds) 
         // carry on.
         transitions_->finish();
     }
-    return menus_->step(code, seconds);
+    // A hidden menu takes no input (the decal menu under its colour chart).
+    return menus_->step(code, seconds, [this](const std::string& id) { return screen_->visible(id); });
 }
 
 void FrontEndWindow::draw(gfx::Device& device, MoviePlayer& movies, float width, float height, float seconds,

@@ -10,6 +10,7 @@
 #include "frontend/menu.h"
 #include "frontend/navigator.h"
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -33,8 +34,9 @@ public:
     // leader's, without easing.
     void follow(const std::string& follower, const std::string& leader);
 
-    // One step for every menu; the moves and swooshes added up.
-    Menu::Step step(UiCode code, float seconds);
+    // One step for every menu; the moves and swooshes added up. A menu
+    // `shown` says is hidden takes no input (its time still passes).
+    Menu::Step step(UiCode code, float seconds, const std::function<bool(const std::string& id)>& shown = {});
     void finishSlideIn();
     bool slidingIn() const;
 

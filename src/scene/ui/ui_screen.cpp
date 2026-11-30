@@ -238,6 +238,11 @@ bool UiScreen::verticalMenu(const std::string& id) const {
     return !(type && !type->values.empty() && core::toLower(type->values[0]) == "horizontal");
 }
 
+bool UiScreen::visible(const std::string& id) const {
+    const auto it = states_.find(core::toLower(id));
+    return it == states_.end() || it->second.visible;
+}
+
 void UiScreen::setValue(const std::string& id, float value) {
     state(id).value = value;
 }

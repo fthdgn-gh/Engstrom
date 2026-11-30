@@ -164,7 +164,8 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         driver_->setWheel(c.steeringWheel, c.speedDependentSteering);
         // Recorded (to save it, and in a race for the results menu's REPLAY).
         // (A SOLO run records nothing: it has no results to replay from.)
-        if (c.record || (c.race && !c.replay && c.race->type != "Solo")) {
+        // (Nor does a career test drive: it has no results and no end.)
+        if (c.record || (c.race && !c.replay && c.race->type != "Solo" && c.race->type != "TestDrive")) {
             recording_.race = c.raceNumber;
             driver_->record(&recording_);
         }
@@ -297,7 +298,7 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
     if (intro) sprintSeries_.heat = 0;
     driver_->setHeat(sprintSeries_.heat);
     driver_->restart(hold, play);
-    const bool solo = config_.race && config_.race->type == "Solo";
+    const bool solo = config_.race && (config_.race->type == "Solo" || config_.race->type == "TestDrive");
     if (!play && !solo) {
         recording_ = game::Replay{};
         recording_.race = config_.raceNumber;

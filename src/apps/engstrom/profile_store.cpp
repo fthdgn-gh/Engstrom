@@ -328,11 +328,34 @@ namespace {
 constexpr size_t kSchemeAt = 0x245, kSchemeSize = 0x44;
 } // namespace
 
+// A profile Engstrom made keeps its scheme in profile.toml (no settings.dat
+// yet): crew-scheme = the 17 values.
+static std::optional<std::vector<uint8_t>> ownScheme(const std::filesystem::path& folder) {
+    const auto text = core::GameFiles::readFile((folder / "profile.toml").string());
+    if (!text) return std::nullopt;
+    try {
+        const toml::table t = core::parseConfig({text->begin(), text->end()}, "profile.toml");
+        const toml::array* a = t["crew-scheme"].as_array();
+        if (!a || a->size() != kSchemeSize / 4) return std::nullopt;
+        std::vector<uint8_t> bytes;
+        for (const toml::node& n : *a) {
+            const uint32_t v = uint32_t(n.value_or(int64_t(0)));
+            for (int k = 0; k < 4; ++k) bytes.push_back(uint8_t(v >> (8 * k)));
+        }
+        return bytes;
+    } catch (const std::exception&) {
+        return std::nullopt;
+    }
+}
+
 std::optional<std::vector<uint8_t>> ProfileStore::crewScheme(const std::string& name) const {
     const auto sections = read(name);
     if (!sections) return std::nullopt;
     const auto it = sections->find("settings.dat");
-    if (it == sections->end() || it->second.size() < kSchemeAt + kSchemeSize) return std::nullopt;
+    if (it == sections->end() || it->second.size() < kSchemeAt + kSchemeSize) {
+        const auto profile = find(name);
+        return profile ? ownScheme(profile->folder) : std::nullopt;
+    }
     return std::vector<uint8_t>(it->second.begin() + long(kSchemeAt),
                                 it->second.begin() + long(kSchemeAt + kSchemeSize));
 }
@@ -342,8 +365,30 @@ bool ProfileStore::writeCrewScheme(const std::string& name, const std::vector<ui
     if (!sections || scheme.size() != kSchemeSize) return false;
     const auto it = sections->find("settings.dat");
     if (it == sections->end() || it->second.size() < kSchemeAt + kSchemeSize) {
-        core::logWarning("profile " + name + ": no settings.dat to keep the crew's scheme in");
-        return false;
+        // Engstrom's own profile: into its profile.toml.
+        const auto profile = find(name);
+        if (!profile) return false;
+        const std::filesystem::path file = profile->folder / "profile.toml";
+        const auto old = core::GameFiles::readFile(file.string());
+        std::string text = old ? std::string(old->begin(), old->end()) : std::string();
+        std::string kept;
+        for (size_t at = 0; at < text.size();) {
+            const size_t end = text.find('\n', at);
+            const std::string row = text.substr(at, end == std::string::npos ? std::string::npos : end - at + 1);
+            if (row.rfind("crew-scheme", 0) != 0) kept += row;
+            at = end == std::string::npos ? text.size() : end + 1;
+        }
+        if (!kept.empty() && kept.back() != '\n') kept += '\n';
+        kept += "crew-scheme = [";
+        for (size_t i = 0; i + 3 < scheme.size(); i += 4) {
+            const uint32_t v = uint32_t(scheme[i]) | uint32_t(scheme[i + 1]) << 8 | uint32_t(scheme[i + 2]) << 16 |
+                               uint32_t(scheme[i + 3]) << 24;
+            kept += (i ? ", " : "") + std::to_string(v);
+        }
+        kept += "]  # the crew car scheme (settings.dat's 0x44 bytes at 0x245)\n";
+        if (!writeFile(file, {kept.begin(), kept.end()})) return false;
+        core::logInfo("profile " + name + ": crew scheme saved");
+        return true;
     }
     std::vector<uint8_t> settings = it->second;
     std::copy(scheme.begin(), scheme.end(), settings.begin() + long(kSchemeAt));

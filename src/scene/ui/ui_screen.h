@@ -67,6 +67,8 @@ public:
         return line >= 0 && size_t(line) < captions_.size() ? captions_[size_t(line)] : std::string();
     }
     void setVisible(const std::string& id, bool visible);
+    // Not hidden by setVisible (the file's own state otherwise).
+    bool visible(const std::string& id) const;
     // A text or button drawn highlighted (its HighFont), as the focused
     // button is; until set, as the file says (its `Highlight` line).
     void setHighlighted(const std::string& id, bool highlighted);

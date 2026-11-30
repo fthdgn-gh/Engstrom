@@ -73,10 +73,12 @@ void WindowMenus::follow(const std::string& follower, const std::string& leader)
     follows_.emplace_back(follower, leader);
 }
 
-Menu::Step WindowMenus::step(UiCode code, float seconds) {
+Menu::Step WindowMenus::step(UiCode code, float seconds, const std::function<bool(const std::string&)>& shown) {
     Menu::Step total;
-    for (Menu& m : menus_) {
-        const Menu::Step s = m.step(code, seconds);
+    for (size_t i = 0; i < menus_.size(); ++i) {
+        Menu& m = menus_[i];
+        const bool takes = !shown || shown(ids_[i]);
+        const Menu::Step s = m.step(takes ? code : UiCode::None, seconds);
         total.moved = total.moved || s.moved;
         total.swooshes += s.swooshes;
     }
