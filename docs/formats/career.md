@@ -1272,7 +1272,12 @@ leader's scene after the race comes first. Then, in turn:
    gained, 273 + right lost); after 0.5 s (1.5 s for a right) the change
    counts into the crew's value 6 % of the rest a frame. NEXT goes to the
    next note (the crew snaps to its new value), SKIP ALL applies them all.
-   The leader speaks a line per note (**not ported yet**). The music plays
+   The crew's leader speaks as each note shows (the UI speech bank,
+   entry (crew − 1) × 33 + b): respect up `_GainRespect` (b 30; a circuit
+   only for crew 1), down `_LoseRespect` (31; a circuit only for crew 1),
+   damage `_Damage` (32), a right gained `re_<leader>_01..04` (22..25), lost
+   `_05..08` (26..29); the last note stops it (**Open:** the player's own
+   crew, which the game would read before the bank). The music plays
    at a quarter of its volume on both screens.
 3. Then the career is saved (the game's autosave) and the next screen:
    the hub while a flag of the career is clear (it is then set; a lost

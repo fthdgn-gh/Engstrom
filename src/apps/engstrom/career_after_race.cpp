@@ -228,6 +228,19 @@ void CareerAfterRace::showNote(play::FrontEndWindow& w) {
         s.setText("COMMENT", crew + line(273 + t - 24));
     }
     s.setTextColour("COUNTER", t <= 9 || (t >= 20 && t <= 23) ? kGreen : kRed);
+    // The crew's leader says it: gained or lost respect (damage its own
+    // line), a right gained or lost; a circuit's respect only for crew 1.
+    // Open: the player's crew (the game would read before the bank).
+    if (speak_ && n.crew >= 1) {
+        int b = -1;
+        if (t <= 9)
+            b = t == 4 && n.crew > 1 ? -1 : 30;
+        else if (t <= 19)
+            b = t == 13 ? 32 : t == 14 && n.crew > 1 ? -1 : 31;
+        else
+            b = t + 2;
+        if (b >= 0) speak_((n.crew - 1) * 33 + b);
+    }
     shown_ = float(n.respectBefore);
     left_ = t <= 19 ? n.change : 0.0f;
     delay_ = t >= 20 ? 1.5f : 0.5f;
@@ -248,6 +261,7 @@ void CareerAfterRace::finishNote(play::FrontEndWindow& w) {
     }
     s.setText("COUNTER", "");
     if (++note_ >= notes.size()) {
+        if (speak_) speak_(-1);
         for (int c = 1; c < kCrews; ++c) s.setVisible("FADE" + std::to_string(c), false);
         for (const char* id : {"ATTENDTITLE", "RACETITLE", "ILLEGALTITLE", "HOSTTITLE", "NUM1", "NUM2", "NUM3", "NUM4"})
             s.setVisible(id, true);

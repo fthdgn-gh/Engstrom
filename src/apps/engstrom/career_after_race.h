@@ -10,6 +10,7 @@
 #include "play/front_end_window.h"
 
 #include <array>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -18,6 +19,9 @@ namespace engstrom {
 class CareerAfterRace {
 public:
     explicit CareerAfterRace(const std::vector<std::string>& strings) : strings_(strings) {}
+    // The leader's line as each respect note shows (the UI speech bank's
+    // entry; -1 stops it).
+    void setSpeaker(std::function<void(int entry)> speak) { speak_ = std::move(speak); }
 
     // --- The race summary: one award at a time; true once past the last.
     void openSummary(play::FrontEndWindow& w, game::career::Career& career);
@@ -66,6 +70,7 @@ private:
     float popupShown_ = 0, popupLeft_ = 0, popupFinal_ = 0, popupDelay_ = 0, popupHold_ = 0;
     bool popupOut_ = false;
     std::string popupComment_;
+    std::function<void(int)> speak_;
 };
 
 } // namespace engstrom

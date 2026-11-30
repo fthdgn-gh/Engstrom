@@ -190,6 +190,12 @@ void FrontEnd::opened(const std::string& name) {
             shop_.open(w, *career_.career(), carMenu_.car());
         if (kind == "careerhostsummary") host_.openSummary(w);
         if (kind == "careerrespect" && career_.career()) {
+            careerAfter_.setSpeaker([this](int entry) {
+                if (entry < 0)
+                    audio_.stopSpeech();
+                else
+                    audio_.playSpeech(entry);
+            });
             careerAfter_.openRespect(w, *career_.career());
             audio_.setMusicShare(0.25f);
         }
