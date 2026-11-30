@@ -846,6 +846,35 @@ purchase car. You have reached the maximum number of cars allowed."
 (saved). BACK goes back to the dealership. **Open:** which way the camera
 turns; the scrapyard's sun.
 
+## The workshop
+
+**The car collection** (`CMSCarCollection2`, "CAR COLLECTION"; the hub's
+WORKSHOP, only with cars in the garage) is the dealership's screen for the
+player's own cars, and opening it also ends the intro. One row per garage
+car: its name, " (D)" when it has any body damage. The rows are sorted by
+power, highest first, and then the damaged ones first (each pass keeps the
+order of equals). The six values of a car: STATE "Used", CONDITION "Good",
+or "Poor" when damaged, BHP (its power, rounded), DRIVE, CLASS and VALUE
+(its sell value). The turntable shows the car as it is, and OK and CAR SPEC
+are hidden when the garage is empty. The cursor comes back to the row last
+used.
+
+- **REPAIR CAR** (the third select) is shown while the car on the turntable
+  (not the highlighted row) is damaged. It asks "Repair this car for" (462)
+  + the repair cost + "ARE YOU SURE?" (86), or says "INSUFFICIENT CASH"
+  (1884) when the cost is more than the money. YES charges the cost (added
+  to what the car and the player have spent on cars) and repairs the car
+  fully. The list is then built again with the cursor on its first row.
+- **CAR SPEC** (the second select), once the car is shown: its spec
+  (`car_stats2purple`).
+- **OK** opens the car (`carsel`, below).
+- **BACK** goes to the hub, saving when the money changed.
+
+**Open:** the " (P)" marker the game adds to some own cars (its test is
+not decoded). On a workshop visit that ends the intro, the game builds its
+list before the lent cars go, so it lists them once (the port lists the
+emptied garage). The dents are not drawn on the turntable yet.
+
 ## Unlocks
 
 Per car of the car table, the player holds: each performance category's

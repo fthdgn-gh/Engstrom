@@ -216,7 +216,7 @@ menu          = "MENU"
 follow        = "BACKMENU"
 on.GoRace     = "goto cmscalendar"
 on.Advice     = "message not_yet"
-on.Workshop   = "message not_yet"
+on.Workshop   = "goto cmscarcollection2"
 on.Respect    = "message not_yet"
 on.Stats      = "message not_yet"
 on.Crew       = "message not_yet"
@@ -631,6 +631,22 @@ after   = "1."
 kind    = "CareerDealer"
 on.back = "goto cmsmainmenu"
 on.buy  = "goto carbuy"
+
+# The workshop (docs/formats/career.md, "The workshop"): the dealership's
+# screen for the player's own cars. OK opens the car (`carsel`, to come),
+# CAR SPEC (the second select) its spec (to come), REPAIR CAR (the third)
+# repairs a damaged one.
+[window.cmscarcollection2]
+kind    = "CareerWorkshop"
+on.back = "goto cmsmainmenu"
+on.open = "message not_yet"
+on.spec = "message not_yet"
+
+# "Repair this car for" (462), the cost, "ARE YOU SURE?" (86).
+[message.career_workshop_repair]
+choices     = "yesno"
+lines       = [462]
+career_text = "workshop_repair"
 
 [window.carbuy]
 kind     = "CareerCarBuy"

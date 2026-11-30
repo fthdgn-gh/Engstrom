@@ -9,6 +9,8 @@
 #include "game/career/career_data.h"
 #include "game/career/career_state.h"
 
+#include <vector>
+
 namespace game::career {
 
 // Value, capped value (each added term at most 15000), sell value.
@@ -35,6 +37,17 @@ void randomiseRecord(CarRecord& car, const CareerData& data, bool best, int leve
 void computePower(CarRecord& car, const CareerData& data);
 // Fitted parts of Prototype level (the prototype events' test counts them).
 int prototypeParts(const std::array<int8_t, kSlots>& parts, const CareerData& data);
+
+// A row of the workshop's list of the garage (docs/formats/career.md, "The
+// workshop"): the garage index, the car, damaged (any body damage), power,
+// sell value and drive. Sorted by power, highest first, then the damaged
+// ones first (each pass keeps the order of equals).
+struct GarageRow {
+    int index = 0, car = 0;
+    bool damaged = false;
+    int bhp = 0, sellValue = 0, drive = 0;
+};
+std::vector<GarageRow> garageRows(const std::vector<CarRecord>& garage, const CareerData& data);
 
 // Gives car table entry `car` up to `count` unlocks from its place in the
 // unlock table. False when the table ran out first.

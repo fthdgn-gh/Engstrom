@@ -2,7 +2,6 @@
 
 #include "career_text.h"
 #include "core/text.h"
-#include "game/career/career_cars.h"
 #include "game/career/career_race.h"
 
 #include <algorithm>
@@ -43,37 +42,29 @@ game::career::CarRecord CareerDealer::stockRecord(const game::career::StockCar& 
     return r;
 }
 
-// --- The dealership --------------------------------------------------------------------
+// --- The list ---------------------------------------------------------------------------
 
-void CareerDealer::openList(play::FrontEndWindow& w, game::career::Career& career) {
+void CareerDealer::openList(play::FrontEndWindow& w, game::career::Career& career, Mode mode) {
     career_ = &career;
-    // The first visit ends the intro (the lent car goes back).
+    mode_ = mode;
+    // The first visit to either ends the intro (the lent car goes back).
+    // Open: the game builds the workshop's list before that and so lists
+    // the lent car once (with no OK); the port lists the emptied garage.
     career.openGarage();
     moneyAtOpen_ = career.state().player.money;
     scene::UiScreen& s = w.screen();
     s.setText("CASH", careerMoney(career.state().player.money));
+    s.setText("REPAIR_TEXT", line(1593));
     for (const char* id : {"REPAIR_BUT", "REPAIR_TEXT"}) s.setVisible(id, false);
-    for (const char* id : {"STATE", "CONDITION", "BHP", "VALUE", "CLASS", "DRIVE"}) s.setText(id, "");
-    // One row per stock car: its name, " (D)" for a Poor one.
-    const game::career::CareerData& d = career.data();
-    std::vector<std::string> captions;
-    std::vector<frontend::MenuItem> items;
-    const auto& stock = career.state().dealer.stock;
-    for (size_t k = 0; k < stock.size(); ++k) {
-        const game::career::CareerCar& c = d.cars[size_t(stock[k].car)];
-        frontend::MenuItem item;
-        item.caption = (c.def ? c.def->displayName : c.id) + (stock[k].condition == 2 ? " (D)" : "");
-        item.value = float(k);
-        captions.push_back(item.caption);
-        items.push_back(item);
-    }
-    w.screen().setMenuItems("CARMENU", captions);
+    repairOffered_ = false;
+    fillMenu(w);
     if (frontend::Menu* menu = w.menus().find("CARMENU")) {
-        menu->setItems(items);
-        menu->select(remembered_ < int(items.size()) ? remembered_ : 0);
+        const int r = remembered_[int(mode_)];
+        menu->select(r < int(menu->items().size()) ? r : 0);
     }
-    const bool any = !items.empty();
-    for (const char* id : {"SEL_BUT", "SEL_TEXT"}) s.setVisible(id, any);
+    // OK and CAR SPEC: hidden with nothing to list.
+    const bool any = mode_ == Mode::Dealer ? !career.state().dealer.stock.empty() : !career.state().garage.empty();
+    for (const char* id : {"SEL_BUT", "SEL_TEXT", "SPEC_BUT", "SPEC_TEXT"}) s.setVisible(id, any);
     if (!turntable_) turntable_ = std::make_unique<play::TurntableView>(device_, gameDir_, widescreen_, dealerStyle());
     turntable_->restart();
     play::TurntableView* t = turntable_.get();
@@ -81,17 +72,78 @@ void CareerDealer::openList(play::FrontEndWindow& w, game::career::Career& caree
     shown_ = lastItem_ = -1;
 }
 
+void CareerDealer::fillMenu(play::FrontEndWindow& w) {
+    // One row per car: its name, " (D)" for a Poor stock car or a damaged
+    // own one. Open: the own cars' " (P)" marker (what the game tests).
+    scene::UiScreen& s = w.screen();
+    for (const char* id : {"STATE", "CONDITION", "BHP", "VALUE", "CLASS", "DRIVE"}) s.setText(id, "");
+    const game::career::CareerData& d = career_->data();
+    const auto name = [&](int car) {
+        const game::career::CareerCar& c = d.cars[size_t(car)];
+        return c.def ? c.def->displayName : c.id;
+    };
+    std::vector<std::string> captions;
+    std::vector<frontend::MenuItem> items;
+    const auto add = [&](std::string caption, int k) {
+        frontend::MenuItem item;
+        item.caption = std::move(caption);
+        item.value = float(k);
+        captions.push_back(item.caption);
+        items.push_back(item);
+    };
+    if (mode_ == Mode::Dealer) {
+        const auto& stock = career_->state().dealer.stock;
+        for (size_t k = 0; k < stock.size(); ++k)
+            add(name(stock[k].car) + (stock[k].condition == 2 ? " (D)" : ""), int(k));
+    } else {
+        rows_ = game::career::garageRows(career_->state().garage, d);
+        for (size_t k = 0; k < rows_.size(); ++k) add(name(rows_[k].car) + (rows_[k].damaged ? " (D)" : ""), int(k));
+    }
+    s.setMenuItems("CARMENU", captions);
+    if (frontend::Menu* menu = w.menus().find("CARMENU")) menu->setItems(items);
+}
+
 void CareerDealer::showValues(play::FrontEndWindow& w) {
     scene::UiScreen& s = w.screen();
-    const auto& stock = career_->state().dealer.stock;
-    if (shown_ < 0 || shown_ >= int(stock.size())) return;
-    const game::career::StockCar& c = stock[size_t(shown_)];
-    s.setText("STATE", line(445 + c.used));
-    s.setText("CONDITION", line(447 + c.condition));
-    s.setText("BHP", core::withThousands(c.bhp));
-    s.setText("DRIVE", line(1830 + c.drive));
-    s.setText("CLASS", line(604 + std::clamp(career_->data().classOf(float(c.bhp)), 0, 7)));
-    s.setText("VALUE", careerMoney(c.price));
+    const game::career::CareerData& d = career_->data();
+    int used = 1, condition = 1, bhp = 0, drive = 0, value = 0;
+    if (mode_ == Mode::Dealer) {
+        const auto& stock = career_->state().dealer.stock;
+        if (shown_ < 0 || shown_ >= int(stock.size())) return;
+        const game::career::StockCar& c = stock[size_t(shown_)];
+        used = c.used, condition = c.condition, bhp = c.bhp, drive = c.drive, value = c.price;
+    } else {
+        // An own car: Used; Good, or Poor when damaged; its sell value.
+        if (shown_ < 0 || shown_ >= int(rows_.size())) return;
+        const game::career::GarageRow& r = rows_[size_t(shown_)];
+        condition = r.damaged ? 2 : 1, bhp = r.bhp, drive = r.drive, value = r.sellValue;
+    }
+    s.setText("STATE", line(445 + used));
+    s.setText("CONDITION", line(447 + condition));
+    s.setText("BHP", core::withThousands(bhp));
+    s.setText("DRIVE", line(1830 + drive));
+    s.setText("CLASS", line(604 + std::clamp(d.classOf(float(bhp)), 0, 7)));
+    s.setText("VALUE", careerMoney(value));
+}
+
+void CareerDealer::load(play::FrontEndWindow& w, int k) {
+    shown_ = k;
+    const game::career::CareerData& d = career_->data();
+    game::career::CarRecord r;
+    if (mode_ == Mode::Dealer) {
+        r = stockRecord(career_->state().dealer.stock[size_t(k)]);
+    } else {
+        // The car as it is (Open: its dents are not drawn yet). REPAIR CAR
+        // follows the car loaded, not the cursor.
+        const game::career::GarageRow& row = rows_[size_t(k)];
+        r = career_->state().garage[size_t(row.index)];
+        repairOffered_ = row.damaged;
+        for (const char* id : {"REPAIR_BUT", "REPAIR_TEXT"}) w.screen().setVisible(id, repairOffered_);
+    }
+    const game::career::CareerCar& info = d.cars[size_t(game::career::recordCar(r, d))];
+    turntable_->show(info.id, game::career::recordLook(r, d));
+    // The make's logo.
+    w.screen().setTexture("LOGO", info.def ? "ui_" + core::toLower(info.def->manufacturer) : std::string());
 }
 
 CareerDealer::Choice CareerDealer::stepList(play::FrontEndWindow& w, frontend::UiCode code,
@@ -102,34 +154,67 @@ CareerDealer::Choice CareerDealer::stepList(play::FrontEndWindow& w, frontend::U
     const frontend::MenuItem* item = menu ? menu->selectedItem() : nullptr;
     const int k = item ? int(item->value) : -1;
     // A new row loads on its second frame.
-    if (k >= 0 && k != shown_ && k == lastItem_ && turntable_) {
-        shown_ = k;
-        const game::career::StockCar& c = career_->state().dealer.stock[size_t(k)];
-        const game::career::CarRecord r = stockRecord(c);
-        const game::career::CareerCar& info = career_->data().cars[size_t(c.car)];
-        turntable_->show(info.id, game::career::recordLook(r, career_->data()));
-        // The make's logo.
-        s.setTexture("LOGO", info.def ? "ui_" + core::toLower(info.def->manufacturer) : std::string());
-    }
+    if (k >= 0 && k != shown_ && k == lastItem_ && turntable_) load(w, k);
     lastItem_ = k;
     // The values, hidden while a car loads.
-    const bool idle = turntable_ && !turntable_->loading() && k >= 0;
-    for (const char* id : {"STATE", "CONDITION", "BHP", "VALUE", "CLASS", "DRIVE"}) s.setVisible(id, idle);
-    if (idle) showValues(w);
+    const bool idle = turntable_ && !turntable_->loading();
+    for (const char* id : {"STATE", "CONDITION", "BHP", "VALUE", "CLASS", "DRIVE"}) s.setVisible(id, idle && k >= 0);
+    if (idle && k >= 0) showValues(w);
+    const auto remember = [&] {
+        if (menu) remembered_[int(mode_)] = menu->selected();
+    };
     if (code == C::Back) {
         sounds.play("CLICK");
-        if (menu) remembered_ = menu->selected();
+        remember();
         return Choice::Back;
     }
-    if (code != C::Select) return Choice::None;
-    if (k < 0) {
-        sounds.play("NO");
-        return Choice::None;
+    const bool workshop = mode_ == Mode::Workshop;
+    if (code == C::Select) {
+        if (k < 0) {
+            sounds.play("NO");
+            return Choice::None;
+        }
+        sounds.play("CLICK");
+        remember();
+        chosen_ = workshop ? rows_[size_t(k)].index : k;
+        return workshop ? Choice::Open : Choice::Buy;
     }
-    sounds.play("CLICK");
-    if (menu) remembered_ = menu->selected();
-    chosen_ = k;
-    return Choice::Buy;
+    // CAR SPEC: the highlighted own car, once it is shown.
+    if (code == C::Select2 && workshop) {
+        if (k < 0 || !idle) {
+            sounds.play("NO");
+            return Choice::None;
+        }
+        sounds.play("CLICK");
+        chosen_ = rows_[size_t(k)].index;
+        return Choice::Spec;
+    }
+    // REPAIR CAR, for the damaged car shown.
+    if (code == C::Select3 && workshop && repairOffered_ && shown_ >= 0) {
+        sounds.play("CLICK");
+        const game::career::CarRecord& car = career_->state().garage[size_t(rows_[size_t(shown_)].index)];
+        const float cost = game::career::repairCost(car, career_->data(), game::career::bodyDamage(car));
+        return cost <= float(career_->state().player.money) ? Choice::AskRepair : Choice::NoCash;
+    }
+    return Choice::None;
+}
+
+std::string CareerDealer::repairText() const {
+    if (mode_ != Mode::Workshop || shown_ < 0 || shown_ >= int(rows_.size())) return {};
+    const game::career::CarRecord& car = career_->state().garage[size_t(rows_[size_t(shown_)].index)];
+    return careerMoney(int(game::career::repairCost(car, career_->data(), game::career::bodyDamage(car))));
+}
+
+void CareerDealer::repair(play::FrontEndWindow& w) {
+    if (mode_ != Mode::Workshop || shown_ < 0 || shown_ >= int(rows_.size())) return;
+    career_->repairCar(rows_[size_t(shown_)].index);
+    // The list again, the cursor on its first row, the car loaded again.
+    repairOffered_ = false;
+    for (const char* id : {"REPAIR_BUT", "REPAIR_TEXT"}) w.screen().setVisible(id, false);
+    fillMenu(w);
+    if (frontend::Menu* menu = w.menus().find("CARMENU")) menu->select(0);
+    shown_ = -1;
+    w.screen().setText("CASH", careerMoney(career_->state().player.money));
 }
 
 void CareerDealer::animateList(play::FrontEndWindow& w, float seconds) {
@@ -193,7 +278,7 @@ CareerDealer::BuyChoice CareerDealer::stepBuy(play::FrontEndWindow& w, frontend:
 bool CareerDealer::buy(play::FrontEndWindow& w) {
     if (career_->buyCar(chosen_) != game::career::Career::Deal::Done) return false;
     bought_ = true;
-    remembered_ = 0;
+    remembered_[int(Mode::Dealer)] = 0;
     w.screen().setText("CASHVAL", careerMoney(career_->state().player.money));
     return true;
 }

@@ -250,6 +250,18 @@ int main() {
         check(sellValue(car, *data, 1000.0f) == int(9500 * 0.7f - 3000.0f) && sellValue(car, *data, 5000.0f) == 1900,
               "sell value, at least a fifth of the value");
 
+        // The workshop's list: by power, then the damaged first.
+        std::vector<CarRecord> garage(3, newCarRecord(*data, 4));
+        garage[0].bhp = 150.4f;
+        garage[1].bhp = 300.0f;
+        garage[2].bhp = 120.0f;
+        garage[2].damage[7] = 40;
+        const std::vector<GarageRow> rows = garageRows(garage, *data);
+        check(rows.size() == 3 && rows[0].index == 2 && rows[0].damaged && rows[1].index == 1 && rows[2].index == 0 &&
+                  rows[2].bhp == 150 && !rows[1].damaged,
+              "the workshop's list: damaged first, then by power");
+        check(rows[0].sellValue < rows[2].sellValue, "a damaged car sells for less");
+
         const std::vector<uint8_t> bytes = writeCareerSave(s);
         check(bytes.size() == kCareerSaveSize && writeCareerSave(readCareerSave(bytes)) == bytes,
               "the career saved and read back");

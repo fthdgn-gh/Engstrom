@@ -3,6 +3,7 @@
 #include "game/race/fitted_parts.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 namespace game::career {
@@ -96,6 +97,27 @@ CarRecord newCarRecord(const CareerData& data, int car) {
 
 int recordCar(const CarRecord& car, const CareerData& data) {
     return data.carIndex(car.id());
+}
+
+std::vector<GarageRow> garageRows(const std::vector<CarRecord>& garage, const CareerData& data) {
+    std::vector<GarageRow> rows;
+    rows.reserve(garage.size());
+    for (size_t i = 0; i < garage.size(); ++i) {
+        const CarRecord& r = garage[i];
+        GarageRow row;
+        row.index = int(i);
+        row.car = recordCar(r, data);
+        const float damage = bodyDamage(r);
+        row.damaged = damage > 0.0f;
+        row.bhp = int(std::lround(r.bhp));
+        row.sellValue = sellValue(r, data, repairCost(r, data, damage));
+        row.drive = data.cars[size_t(row.car)].drive;
+        rows.push_back(row);
+    }
+    std::stable_sort(rows.begin(), rows.end(), [](const GarageRow& a, const GarageRow& b) { return a.bhp > b.bhp; });
+    std::stable_sort(rows.begin(), rows.end(),
+                     [](const GarageRow& a, const GarageRow& b) { return a.damaged && !b.damaged; });
+    return rows;
 }
 
 void randomiseRecord(CarRecord& car, const CareerData& data, bool best, int level, core::CrtRandom& random) {
