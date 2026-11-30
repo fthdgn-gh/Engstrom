@@ -5,6 +5,7 @@
 #include "core/text.h"
 #include "game/career/career_save.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <exception>
@@ -59,6 +60,17 @@ CareerScreens::Entry CareerScreens::enter() {
                     if (const char* crew = std::getenv("ENGSTROM_CAREER_PINKSLIP")) {
                         career_->addSpecialEvent(game::career::Career::Special::PinkSlip, std::atoi(crew),
                                                  career_->nextFreeDay());
+                    }
+                    // ENGSTROM_CAREER_MATES=<n>: crew mates up to n drivers,
+                    // the garage's first car copied up to n cars.
+                    if (const char* mates = std::getenv("ENGSTROM_CAREER_MATES")) {
+                        game::career::CareerState& st = career_->state();
+                        const int n = std::clamp(std::atoi(mates), 1, game::career::kMates);
+                        for (int m = 1; m < game::career::kMates && st.player.mateCount < n; ++m) {
+                            if (!st.mates[size_t(m)].joined) career_->addMate(m);
+                        }
+                        while (!st.garage.empty() && int(st.garage.size()) < n) st.garage.push_back(st.garage[0]);
+                        career_->garageChanged();
                     }
 #endif
                     return Entry::Continue;

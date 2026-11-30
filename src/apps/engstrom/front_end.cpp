@@ -2020,7 +2020,9 @@ void FrontEnd::scriptCommand(const std::string& command) {
     if (command == "event" && e && core::toLower(e->get("kind")) == "careercalendar" && career_.calendar())
         career_.calendar()->focusNextEvent(window(top));
     if (command == "pinkslip" && e && core::toLower(e->get("kind")) == "careercalendar" && career_.calendar())
-        career_.calendar()->focusNextEvent(window(top), true);
+        career_.calendar()->focusNextEvent(window(top), CareerCalendar::EventKind::PinkSlip);
+    if (command == "teamrace" && e && core::toLower(e->get("kind")) == "careercalendar" && career_.calendar())
+        career_.calendar()->focusNextEvent(window(top), CareerCalendar::EventKind::Team);
     if (command == "start" && e && core::toLower(e->get("kind")) == "careergridwalk") gridWalk_.focusStart(window(top));
 }
 

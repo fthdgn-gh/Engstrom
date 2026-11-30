@@ -80,7 +80,7 @@ bool CareerCalendar::open(play::FrontEndWindow& w, bool backToToday) {
     return completed;
 }
 
-void CareerCalendar::focusNextEvent(play::FrontEndWindow& w, bool pinkSlip) {
+void CareerCalendar::focusNextEvent(play::FrontEndWindow& w, EventKind kind) {
     if (!focus_) return;
     const game::career::CareerState& st = career_.state();
     const int today = st.clock.dayCount - start_;
@@ -89,12 +89,13 @@ void CareerCalendar::focusNextEvent(play::FrontEndWindow& w, bool pinkSlip) {
         for (const game::career::Event& e : st.events) {
             if (!e.open() || e.date != date) continue;
             // (the ones the player can race, the green cells, with a grid
-            // walk: one driver a crew, a race, no challenge; a pink slip or
-            // none as asked)
+            // walk: a race, no challenge; one driver a crew or more, a pink
+            // slip or none, as asked)
             const game::career::Entry x = career_.entry(e);
             if (!x.allowed || x.reason == 0 || x.reason == 1 || x.reason == 4 || x.reason == 7) continue;
             using T = game::career::EventType;
-            if (T(e.type) == T::ShowOff || T(e.type) == T::CrewChallenge || e.race.driversPerCrew != 1 ||
+            const bool team = kind == EventKind::Team, pinkSlip = kind == EventKind::PinkSlip;
+            if (T(e.type) == T::ShowOff || T(e.type) == T::CrewChallenge || (e.race.driversPerCrew > 1) != team ||
                 e.race.crewCount < 2 || bool(e.pinkSlip) != pinkSlip || e.crewChallenge)
                 continue;
             focus_->focus(cellId(i % 7, i / 7));
