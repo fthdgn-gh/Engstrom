@@ -11,6 +11,13 @@
 //       --after-intro the intro ends at once and progress is made up (races
 //       judged, respect, bought cars), to reach the rules of a later career.
 //
+//   careercheck <juiced-folder> --new [seed] [days] --soak N [--race]
+//       plays N of a new career's events after its intro, as the front end
+//       does: travels to the next one, enters it (or watches), races it
+//       (made up; with --race driven by the AI), its results and respect,
+//       repairs, tuning packs, styling, the dealer; checks every car, the
+//       events and a save that reads back the same after each.
+//
 // Reads only; never writes a profile.
 
 #include "assets/frontend/high_scores.h"
@@ -24,6 +31,8 @@
 #include "game/career/career_race.h"
 #include "game/career/career_results.h"
 #include "game/career/career_save.h"
+#include "game/career/career_styling.h"
+#include "game/career/career_tuning.h"
 #include "game/race/race_session.h"
 #include "game/race/race_track.h"
 #include "physics/collision_mesh.h"
@@ -401,6 +410,189 @@ int meetings(Career& career, const std::string& installDir, bool raceIt) {
     return problems;
 }
 
+// What must hold of a career at any time: the money, the garage, every
+// car's parts and power, the events, a save that reads back the same.
+int checkCareer(Career& career, const std::string& when) {
+    const CareerData& d = career.data();
+    CareerState& s = career.state();
+    int problems = 0;
+    const auto fail = [&](const std::string& what) {
+        std::printf("  %s: %s\n", when.c_str(), what.c_str());
+        ++problems;
+    };
+    if (s.player.money < 0) fail("money below 0");
+    if (s.garage.size() > size_t(kGarageSize)) fail("more than " + std::to_string(kGarageSize) + " cars");
+    for (size_t g = 0; g < s.garage.size(); ++g) {
+        const CarRecord& r = s.garage[g];
+        const std::string car = "car " + std::to_string(g) + " (" + r.id() + ")";
+        const int index = recordCar(r, d);
+        if (index <= 0) {
+            fail(car + ": not in the car table");
+            continue;
+        }
+        for (int k = 0; k < kSlots; ++k) {
+            const int part = r.parts[size_t(k)];
+            const size_t n = d.parts->catalogue.of(assets::PartCategory(k)).size();
+            if (part < -1 || (part >= 0 && size_t(part) >= n))
+                fail(car + ": part " + std::to_string(k) + " out of range");
+        }
+        const assets::CarDef* def = d.cars[size_t(index)].def;
+        for (int v = 0; def && v < assets::kVisualSlots; ++v) {
+            const int value = r.visual[size_t(v)];
+            const size_t n = assets::partList(*def, v).meshes.size();
+            if (value != -1 && value != 127 && (value < 0 || size_t(value) >= std::max<size_t>(n, 1)))
+                fail(car + ": visual slot " + std::to_string(v) + " = " + std::to_string(value));
+        }
+        CarRecord again = r;
+        computePower(again, d);
+        if (again.bhp != r.bhp)
+            fail(car + ": power " + std::to_string(r.bhp) + ", " + std::to_string(again.bhp) + " again");
+        if (r.nitroTank < 0.0f || r.nitroTank > 15.0f) fail(car + ": nitro tank " + std::to_string(r.nitroTank));
+        if (r.tyreWear < 0.0f || r.tyreWear > 1.0f || r.brakeWear < 0.0f || r.brakeWear > 1.0f) fail(car + ": wear");
+        if (r.chip < 0.95f - 1e-4f || r.chip > 1.05f + 1e-4f || r.gearSlider < 0.0f || r.gearSlider > 1.0f)
+            fail(car + ": chip or gears");
+    }
+    problems += checkEvents(s, d);
+    const std::vector<uint8_t> saved = writeCareerSave(s);
+    if (writeCareerSave(readCareerSave(saved)) != saved || saved.size() != kCareerSaveSize)
+        fail("the save does not read back the same");
+    return problems;
+}
+
+// The next open event from today on, -1 none.
+int nextEvent(const CareerState& s) {
+    int best = -1;
+    for (int slot = 0; slot < kEvents; ++slot) {
+        const Event& e = s.events[size_t(slot)];
+        if (!e.open() || e.date.before(s.clock.today)) continue;
+        if (best < 0 || e.date.before(s.events[size_t(best)].date)) best = slot;
+    }
+    return best;
+}
+
+int soak(Career& career, const std::string& installDir, int count, bool raceIt) {
+    CareerState& s = career.state();
+    const CareerData& d = career.data();
+    int problems = checkCareer(career, "start");
+    int entered = 0, watched = 0, skipped = 0, packs = 0, styled = 0, bought = 0, sold = 0, repaired = 0;
+    // The made-up races' own draws (the career's rand() keeps its sequence).
+    core::CrtRandom outcomes(12345);
+    for (int n = 0; n < count; ++n) {
+        career.openCalendar();
+        const int slot = nextEvent(s);
+        if (slot < 0) {
+            career.advanceDay();
+            continue;
+        }
+        career.travelTo(slot);
+        // The garage looked after first: what needs repair, repaired.
+        for (size_t g = 0; g < s.garage.size(); ++g) {
+            if (needsRepair(s.garage[g]) && career.repairCar(int(g)) == Career::Deal::Done) ++repaired;
+        }
+        Meeting m(career, slot);
+        const bool enter = m.canEnter() && int(m.eligibleCars().size()) >= m.driversPerCrew();
+        const bool watch = !enter && m.canWatch();
+        if (!enter && !watch) {
+            ++skipped;
+            career.advanceDay();
+            problems += checkCareer(career, "event " + std::to_string(n) + " (skipped)");
+            continue;
+        }
+        if (enter) {
+            if (m.enter()) {
+                std::vector<int> drivers;
+                for (int k = 0; k < m.driversPerCrew(); ++k) drivers.push_back(k);
+                m.setDrivers(drivers);
+            }
+            const std::vector<int> cars(m.eligibleCars().begin(), m.eligibleCars().begin() + m.driversPerCrew());
+            if (!m.chooseCars(cars)) {
+                std::printf("  event %d: the cars were refused\n", n);
+                ++problems;
+            }
+            ++entered;
+        } else {
+            m.watch();
+            ++watched;
+        }
+        m.buildGrid();
+        if (m.watching() && !m.grid().empty()) m.stakes()[size_t(m.grid().back().crew)] = 100;
+        const Meeting::RaceSettings settings = m.startRace();
+        RaceOutcome outcome;
+        outcome.recordTime = 60.0f;
+        if (raceIt && enter) {
+            const CareerRace cr = careerRace(career, m, settings, assets::readNumberedList("record-routes.toml"));
+            outcome = runRace(installDir, cr);
+            outcome.recordTime = 60.0f;
+        } else {
+            // A made-up finish: times drawn, now and then one not finishing;
+            // a little damage on each car, a knock on a crew.
+            for (size_t i = 0; i < m.grid().size(); ++i) {
+                DriverFinish f;
+                f.finished = outcomes.below(10) != 0;
+                f.time = 90.0f + float(outcomes.below(3000)) * 0.01f;
+                for (int k = outcomes.below(4); k > 0; --k) f.damage.cells[size_t(outcomes.below(256))] = 2.0f;
+                outcome.drivers.push_back(f);
+            }
+            outcome.contactDamage[size_t(1 + outcomes.below(kCrews - 1))] = float(outcomes.below(20));
+            outcome.challengePassed = outcomes.below(2) != 0;
+            outcome.showOffScore = float(outcomes.below(50000));
+        }
+        {
+            RaceResult result(career, m, outcome);
+            if (m.event().crewChallenge)
+                result.payChallenge();
+            else
+                result.payOut();
+            result.close();
+        }
+        career.commitRespect();
+        career.awards().clear();
+        career.respectNotes().clear();
+        if (!m.event().closed) {
+            std::printf("  event %d: not closed\n", n);
+            ++problems;
+        }
+        // The workshop and the dealer now and then.
+        if (n % 3 == 2 && !s.garage.empty()) {
+            const std::vector<TuningPack> offer = tuningPacks(s.garage[0], d, s.player, career.random());
+            for (const TuningPack& p : offer) {
+                if (float(s.player.money) <= p.price) continue;
+                career.addMoney(-int(p.price));
+                fitPack(s.garage[0], s.player, p, d);
+                career.garageChanged();
+                ++packs;
+                break;
+            }
+        }
+        if (n % 5 == 4 && !s.garage.empty()) {
+            CarRecord& r = s.garage[0];
+            const int price = bodyKitPrice(1, fittedEntry(r.visual[3]));
+            if (s.player.money >= price) {
+                payStyling(career, r, price);
+                ++styled;
+            }
+        }
+        if (n % 10 == 9 && !s.dealer.stock.empty() && s.garage.size() < 6) {
+            career.viewStock(0);
+            if (career.buyCar(0) == Career::Deal::Done) ++bought;
+        }
+        if (n % 7 == 6 && s.garage.size() > 4) {
+            career.sellCar(int(s.garage.size()) - 1);
+            ++sold;
+        }
+        career.advanceDay();
+        problems += checkCareer(career, "event " + std::to_string(n));
+    }
+    int respect = 0;
+    for (int c = 1; c < kCrews; ++c) respect += s.crews[size_t(c)].respect;
+    std::printf(
+        "soak: %d events (%d entered, %d watched, %d skipped); day %d month %d; money %d; %zu cars; "
+        "respect %d; %d repairs, %d packs, %d styling, %d bought, %d sold; %d problems\n",
+        count, entered, watched, skipped, s.clock.today.day, s.clock.today.month, s.player.money, s.garage.size(),
+        respect, repaired, packs, styled, bought, sold, problems);
+    return problems;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -411,7 +603,9 @@ int main(int argc, char** argv) {
         return 2;
     }
     bool events = false, afterIntro = false, meet = false, raceIt = false, hostIt = false;
+    int soakCount = 0;
     for (int i = 3; i < argc; ++i) {
+        if (std::string(argv[i]) == "--soak" && i + 1 < argc) soakCount = std::atoi(argv[i + 1]);
         events |= std::string(argv[i]) == "--events";
         meet |= std::string(argv[i]) == "--meet";
         raceIt |= std::string(argv[i]) == "--race";
@@ -482,6 +676,7 @@ int main(int argc, char** argv) {
             std::printf("\n");
             if (events) printEvents(career.state());
             if (meet) problems += meetings(career, argv[1], raceIt);
+            if (soakCount > 0) problems += soak(career, argv[1], soakCount, raceIt);
             if (hostIt) {
                 // The player's crew hosts a circuit in its own district.
                 Hosting h(career, career.nextFreeDay());
