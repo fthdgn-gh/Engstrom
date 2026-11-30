@@ -1291,7 +1291,8 @@ more for N·m) plus a draw of −2..1, power = torque × rad/s × 0.00048103448,
 its rpm with a draw of −5..4; the curves sampled in third gear each 74.62
 rpm with ASR off (each sample a draw of −3..2 more); the draws are the
 game's rand() (the career's sequence). The run's tops become the car's
-last run (saved with it, in the units shown). Each 1/60 s frame runs one
+last run (saved with it, in the units shown). Traction control (ASR) is on
+throughout. Each 1/60 s frame runs one
 physics step (the port's tick; the game steps once per drawn frame).
 **Open:** a car that never passes 97 % in a gear never ends its run (the
 game's rule: BACK leaves); where the game puts the rollers (it takes a
