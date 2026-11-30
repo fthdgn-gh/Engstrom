@@ -14,6 +14,7 @@
 //   quit                                        close the game
 //   event                                       on the career calendar: the
 //                                               highlight on the next event to race
+//   pinkslip                                    the same, the next pink slip
 //   start                                       on the grid walk: the focus on
 //                                               START RACE
 //   pad_a, pad_b, pad_x, pad_y, pad_up, pad_down, pad_left, pad_right,

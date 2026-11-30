@@ -2019,6 +2019,8 @@ void FrontEnd::scriptCommand(const std::string& command) {
     const frontend::Flow::Entry* e = top.empty() ? nullptr : flow_.window(top);
     if (command == "event" && e && core::toLower(e->get("kind")) == "careercalendar" && career_.calendar())
         career_.calendar()->focusNextEvent(window(top));
+    if (command == "pinkslip" && e && core::toLower(e->get("kind")) == "careercalendar" && career_.calendar())
+        career_.calendar()->focusNextEvent(window(top), true);
     if (command == "start" && e && core::toLower(e->get("kind")) == "careergridwalk") gridWalk_.focusStart(window(top));
 }
 

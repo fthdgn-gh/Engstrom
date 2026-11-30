@@ -101,7 +101,9 @@ int checkEvent(const Event& e, size_t slot, const CareerData& d, bool intro) {
     int attending = 0;
     for (uint8_t a : e.attending) attending += a;
     if (!e.attending[e.host]) bad("host not attending");
-    if (!intro && attending < 3) bad("fewer than 3 crews attending");
+    // (the phone's events, a pink slip or a challenge: the player and the host)
+    const bool special = e.pinkSlip || e.hostChallenge || e.crewChallenge;
+    if (!intro && !special && attending < 3) bad("fewer than 3 crews attending");
     int crews = 0;
     for (int c = 0; c < kCrews; ++c) {
         if (q.crews[c] && !e.attending[c]) bad("a racing crew does not attend");

@@ -86,7 +86,7 @@ KeyScript::KeyScript(const std::string& script) {
             s.kind = Step::Kind::Shot;
         } else if (word == "quit") {
             s.kind = Step::Kind::Quit;
-        } else if (word == "event" || word == "start") {
+        } else if (word == "event" || word == "pinkslip" || word == "start") {
             s.kind = Step::Kind::Command;
             s.screen = word;
         } else if (word == "pad_unplug" || word == "pad_plug") {

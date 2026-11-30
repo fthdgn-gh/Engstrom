@@ -51,7 +51,18 @@ CareerScreens::Entry CareerScreens::enter() {
         if (const auto section = profile_.read()) {
             try {
                 career_->load(game::career::readCareerSave(*section));
-                if (career_->state().introDone) return Entry::Continue;
+                if (career_->state().introDone) {
+#if ENGSTROM_DEV_TOOLS
+                    // (Testing) ENGSTROM_CAREER_PINKSLIP=<crew>: a pink slip
+                    // with that crew booked on the next free day, as its call
+                    // would book it.
+                    if (const char* crew = std::getenv("ENGSTROM_CAREER_PINKSLIP")) {
+                        career_->addSpecialEvent(game::career::Career::Special::PinkSlip, std::atoi(crew),
+                                                 career_->nextFreeDay());
+                    }
+#endif
+                    return Entry::Continue;
+                }
             } catch (const std::exception& e) {
                 core::logWarning(std::string("career: the profile's career cannot be read: ") + e.what());
             }

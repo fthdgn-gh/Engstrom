@@ -46,8 +46,9 @@ public:
     void redraw(play::FrontEndWindow& w) { draw(w); }
 
     // (Testing: --keys `event`) the highlight on the next event in view the
-    // player can race with a grid walk (a plain race, one driver a crew).
-    void focusNextEvent(play::FrontEndWindow& w);
+    // player can race with a grid walk (a plain race, one driver a crew; with
+    // `pinkSlip`, a pink slip's).
+    void focusNextEvent(play::FrontEndWindow& w, bool pinkSlip = false);
 
 private:
     void draw(play::FrontEndWindow& w);
