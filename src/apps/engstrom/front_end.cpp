@@ -668,6 +668,7 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
                             : c == CareerStylingShop::Choice::Back ? "back"
                                                                    : nullptr;
         if (route && !top.empty()) {
+            if (top == "neonmenu") stale_.insert(top);
             const frontend::Flow::Entry* e = flow_.window(top);
             styling_.close(e ? core::toLower(e->get("kind")) : std::string(), window("carsel"));
             if (auto r = flow_.route(top, route)) follow(*r);
@@ -1826,6 +1827,9 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         const SC c = styling_.step(kind, window(name), window("carsel"), code, sounds_);
         const auto leave = [&](const std::string& route) {
             styling_.close(kind, window("carsel"));
+            // Built afresh each time (Open: kept, its REMOVE / CHANGE row
+            // drew nothing on a second visit after the colours' row).
+            if (kind == "careerneon") stale_.insert(name);
             if (auto r = flow_.route(name, route)) follow(*r);
         };
         switch (c) {
