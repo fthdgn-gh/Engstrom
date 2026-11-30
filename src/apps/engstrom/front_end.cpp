@@ -1542,10 +1542,21 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             afterRace_ = false;
             careerRace_ = false;
             audio_.startMusic();
+            // After a test drive: the garage on the same car, BACK reading
+            // CAREER MENU; the money unmarked, so leaving it saves.
+            if (testDrive_) {
+                testDrive_.reset();
+                careerFromRace_ = true;
+                if (career_.career()) career_.career()->unmarkMoney();
+                if (auto route = flow_.route(name, "garage")) follow(*route);
+                return;
+            }
             if (auto route = flow_.route(name, events_.judged() ? "done" : "left")) follow(*route);
             return;
         }
-        if (s.time > 0.1f && events_.race()) {
+        if (s.time > 0.1f && testDrive_) {
+            raceWanted_ = true;
+        } else if (s.time > 0.1f && events_.race()) {
             raceWanted_ = true;
             careerRace_ = true;
         }
@@ -1678,6 +1689,14 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             case C::Shop:
                 carMenu_.hideMenu(window(name));
                 if (auto route = flow_.route(name, "shop")) follow(*route);
+                break;
+            case C::TestDrive:
+                // Alone on the Speedway (the game's cut scene first: to come).
+                if (career_.career()) {
+                    testDrive_ = std::make_unique<game::career::CareerRace>(
+                        game::career::testDriveRace(*career_.career(), carMenu_.car()));
+                    if (auto route = flow_.route(name, "testdrive")) follow(*route);
+                }
                 break;
             case C::Scheme:
                 if (career_.career()) {
@@ -2025,7 +2044,7 @@ void FrontEnd::raceEnded(const std::vector<game::ArcadeProgress::Result>& result
     // art and a new tip, as the game's way back to the front end
     // (docs/formats/game-modes.md, "Series and progress").
     raceWanted_ = false;
-    if (careerRace_) {
+    if (careerRace_ || testDrive_) {
         afterRace_ = true;
         opened(navigator_.top());
         return;

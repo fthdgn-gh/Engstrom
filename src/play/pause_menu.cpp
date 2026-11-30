@@ -60,6 +60,11 @@ std::string PauseMenu::lines(std::initializer_list<int> ids) const {
     return out;
 }
 
+void PauseMenu::setTestDrive() {
+    testDrive_ = true;
+    pause_->eraseMenuItem("MENU", "restart");
+}
+
 void PauseMenu::open(const input::Actions& ui) {
     sounds_.play("CLICK");
     keys_.holdAll(ui);
@@ -238,7 +243,10 @@ PauseMenu::Command PauseMenu::stepMenu(frontend::UiCode code, float seconds) {
     }
     if (action == "restart")
         ask(Asking::Restart, lines({kRestartRace, kProgressLost, kAreYouSure}), MsgBox::Choices::YesNo);
-    if (action == "quit") ask(Asking::Abandon, lines({kQuitRace, kProgressLost, kAreYouSure}), MsgBox::Choices::YesNo);
+    if (action == "quit")
+        ask(Asking::Abandon,
+            testDrive_ ? lines({kQuitRace, kAreYouSure}) : lines({kQuitRace, kProgressLost, kAreYouSure}),
+            MsgBox::Choices::YesNo);
     if (action == "options") {
         if (options_) {
             openOptions();

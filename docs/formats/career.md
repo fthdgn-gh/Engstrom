@@ -1267,6 +1267,19 @@ decal matching any). Before either, the scheme's tint and shines within
 back. The scheme's other readers (crew races?) are **Open**; a profile
 Engstrom made has no `settings.dat` to keep one in yet.
 
+## Test drive
+
+A car's TEST DRIVE (undamaged and serviced: the item is shut otherwise):
+alone on Speedway_R1 in Angel SuperSpeedway, morning, dry, laps without end
+(99,999), the track's intro first, the solo run's HUD (`hud_solo`); the
+pause menu has no RESTART and its ABANDON RACE asks only "QUIT RACE? / ARE
+YOU SURE?", the one way out. Nothing is paid, won or recorded (no results,
+no respect, no day passes). Then the garage on the same car, BACK reading
+CAREER MENU, its leave going to the hub and saving (the money is left
+unmarked). **To come:** the game's cut scene before it (CMSCutScene "SUPER
+SPEEDWAY GARAGE", three camera shots over cars rolling out; **Open:** which
+cars it shows). **Open:** damage, tyre wear and nitro on the drive.
+
 ## Car spec
 
 CAR SPEC (`car_stats2` from a car's menu, `car_stats2purple` elsewhere: the

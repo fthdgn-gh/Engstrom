@@ -72,14 +72,17 @@ public:
     // then calls raceEnded).
     const game::RaceSpec* raceWanted() const {
         if (!raceWanted_) return nullptr;
+        if (testDrive_) return &testDrive_->spec;
         if (careerRace_) return events_.race() ? &events_.race()->spec : nullptr;
         return customRace_ ? custom_.race() : wantedSpec_ ? &*wantedSpec_ : nullptr;
     }
     // A career race's cars and their dress (null for other races).
     const std::vector<game::RaceEntry>* raceEntries() const {
+        if (testDrive_) return &testDrive_->entries;
         return careerRace_ && events_.race() ? &events_.race()->entries : nullptr;
     }
     const std::vector<assets::CarLook>* raceLooks() const {
+        if (testDrive_) return &testDrive_->looks;
         return careerRace_ && events_.race() ? &events_.race()->looks : nullptr;
     }
     bool careerRaceRunning() const { return raceWanted_ && careerRace_; }
@@ -233,6 +236,8 @@ private:
     GaragePreview preview_;        // the workshop's car as the shops change it
     int careerBoxLine_ = 0;        // the line a career box shows (career_part_box)
     bool careerFromRace_ = false;  // back in the career from a race, until the hub opens
+    // A car's TEST DRIVE: its race while it is wanted or run.
+    std::unique_ptr<game::career::CareerRace> testDrive_;
     // The car a car's menu opens on, and whether it came from the stats'
     // car collection (its leave goes back there).
     int carselCar_ = -1;

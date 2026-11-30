@@ -27,6 +27,11 @@ struct CareerRace {
 CareerRace careerRace(const Career& career, const Meeting& meeting, const Meeting::RaceSettings& settings,
                       const std::vector<std::string>& routes);
 
+// A garage car's TEST DRIVE (docs/formats/career.md, "Test drive"): alone
+// on Speedway_R1, morning, dry, laps without end (only ABANDON RACE ends
+// it); the solo run's HUD; nothing paid, won or recorded.
+CareerRace testDriveRace(const Career& career, int garageIndex);
+
 // A car record's dress (its visual slots, paint, rims, exhaust, neon,
 // tint, ride height).
 assets::CarLook recordLook(const CarRecord& car, const CareerData& data);

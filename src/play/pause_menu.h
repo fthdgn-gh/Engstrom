@@ -42,6 +42,10 @@ public:
     PauseMenu(gfx::Device& device, const ScreenSettings& settings, std::vector<std::string> strings,
               std::function<void(const std::string&)> sound, std::string notYet, OptionsHooks options);
 
+    // A career test drive's: no RESTART, and ABANDON RACE asks only "QUIT
+    // RACE? / ARE YOU SURE?".
+    void setTestDrive();
+
     // PAUSE in a race: CLICK, hud_pause with CONTINUE selected. `ui`: the
     // keys down now wait to be let go (the ESC that paused is not a BACK).
     void open(const input::Actions& ui);
@@ -102,9 +106,10 @@ private:
     std::string pageKind_;                                          // its kind (OptionsAudio, ...)
     State state_ = State::Closed;
     Asking asking_ = Asking::None;
-    bool replay_ = false;  // the box is the replay's (no pause menu under it)
-    int updates_ = 0;      // steps in a black screen (the game counts its updates)
-    float timer_ = 0;      // seconds into the fade
+    bool replay_ = false;
+    bool testDrive_ = false;  // the box is the replay's (no pause menu under it)
+    int updates_ = 0;         // steps in a black screen (the game counts its updates)
+    float timer_ = 0;         // seconds into the fade
 };
 
 } // namespace play

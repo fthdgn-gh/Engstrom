@@ -37,6 +37,7 @@ public:
         Shop,       // TUNING SHOP
         Customise,  // CUSTOMIZE
         Scheme,     // CREW CAR SCHEME
+        TestDrive,  // TEST DRIVE
     };
     Choice step(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
     void animate(float seconds);

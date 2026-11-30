@@ -35,8 +35,9 @@ RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene
         window = race && race->type == "Sprint"    ? "hud_sprint"
                  : race && race->type == "ShowOff" ? "hud_cruise"
                  : challenge                       ? "hud_solo"
-                 : race && race->type == "Solo"    ? "hud_solo"  // a custom race's SOLO run
-                                                   : "hud_race";
+                 : race && (race->type == "Solo" || race->type == "TestDrive")
+                     ? "hud_solo"  // a custom race's SOLO run, the career's test drive
+                     : "hud_race";
     }
     if (!window.empty()) {
         screen_ = std::make_unique<scene::UiScreen>(device, o.gameDir, window);
@@ -109,7 +110,8 @@ void RaceScreen::openRaceHud(const ScreenSettings& o, const scene::TrackModel& t
     game::RaceHud::Options hud;
     hud.mph = !o.kph;
     // (Show Off: type 4, kept; SOLO's record panel stays.)
-    hud.fadeRecords = !race || (race->type != "Sprint" && race->type != "ShowOff" && race->type != "Solo");
+    hud.fadeRecords = !race || (race->type != "Sprint" && race->type != "ShowOff" && race->type != "Solo" &&
+                                race->type != "TestDrive");
     hud.aidArrow = aidArrow(o.driverAids);
     hud.splits = !race || race->type != "Sprint";
     hud.aidText = aidText(o.driverAids);

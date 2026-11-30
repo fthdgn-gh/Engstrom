@@ -138,6 +138,8 @@ public:
     Deal repairCar(int index);
     // The hub's DEALERSHIP or WORKSHOP chosen: the money is marked.
     void markMoney() { moneyMark_ = state_.player.money; }
+    // Unmarked (after a test drive): the next leave saves.
+    void unmarkMoney() { moneyMark_ = -1; }
     // Leaving the dealership, the workshop or a car's menu: true when the
     // money has changed since the mark (the game then autosaves), and the
     // money is marked again. The mark is the session's (not saved); unset

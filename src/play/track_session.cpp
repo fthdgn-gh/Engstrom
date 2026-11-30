@@ -209,6 +209,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
             hooks.save = config_.saveOptions;
         }
         pause_ = std::make_unique<PauseMenu>(device_, c.screen, screen_->strings(), c.uiSound, c.notYet, hooks);
+        if (c.race && c.race->type == "TestDrive") pause_->setTestDrive();
     }
     // The soundtrack's next track, as the race has loaded (before the intro).
     if (c.music && driver_ && c.race) {

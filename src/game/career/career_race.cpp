@@ -158,4 +158,35 @@ CareerRace careerRace(const Career& career, const Meeting& meeting, const Meetin
     return r;
 }
 
+CareerRace testDriveRace(const Career& career, int garageIndex) {
+    const CareerData& data = career.data();
+    const CareerState& s = career.state();
+    CareerRace r;
+    if (garageIndex < 0 || size_t(garageIndex) >= s.garage.size()) return r;
+    const CarRecord& record = s.garage[size_t(garageIndex)];
+    RaceSpec& spec = r.spec;
+    spec.career = true;
+    spec.type = "TestDrive";
+    spec.location = "Speedway_R1";
+    spec.laps = 99999;
+    spec.time = "Morning";
+    spec.weather = "Dry";
+    RaceEntry entry;
+    entry.car = data.cars[size_t(recordCar(record, data))].id;
+    entry.player = true;
+    entry.skill = 1.0f;
+    for (int c = 0; c < kSlots; ++c) entry.parts.slot[size_t(c)] = record.parts[size_t(c)];
+    entry.parts.nitroTank = record.nitroTank;
+    entry.parts.gearSlider = record.gearSlider;
+    entry.parts.chip = record.chip;
+    entry.parts.horn = int(record.horn);
+    RaceSpecCar car;
+    car.car = entry.car;
+    spec.cars.push_back(car);
+    r.entries.push_back(entry);
+    r.looks.push_back(recordLook(record, data));
+    r.gridIndex.push_back(0);
+    return r;
+}
+
 } // namespace game::career
