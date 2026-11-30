@@ -83,10 +83,12 @@ std::string CareerStylingShop::line(int n) const {
     return n >= 0 && size_t(n) < strings_.size() ? strings_[size_t(n)] : std::string();
 }
 
-void CareerStylingShop::use(game::career::Career& career, int car, play::ShowroomView* view, bool miles) {
+void CareerStylingShop::use(game::career::Career& career, int car, play::ShowroomView* view, GaragePreview* preview,
+                            bool miles) {
     career_ = &career;
     car_ = car;
     view_ = view;
+    preview_ = preview;
     miles_ = miles;
 }
 
@@ -95,7 +97,7 @@ game::career::CarRecord& CareerStylingShop::car() {
 }
 
 void CareerStylingShop::relook() {
-    if (view_) view_->setLook(game::career::recordLook(car(), career_->data()));
+    if (preview_) preview_->changed();
 }
 
 int CareerStylingShop::unlock(int slot) const {
@@ -131,6 +133,8 @@ CareerStylingShop::Choice CareerStylingShop::open(const std::string& kind, play:
     if (kind == "careerdials") openDials(w);
     if (kind == "careerice") openIce(w);
     if (kind == "careerhorns") openHorns(w);
+    if (kind == "careertints") openTints(w);
+    if (kind == "careersponsor") openSponsor(w);
     showPrice(carMenu);
     return c;
 }
@@ -150,6 +154,8 @@ CareerStylingShop::Choice CareerStylingShop::step(const std::string& kind, play:
     if (kind == "careerdials") c = stepDials(w, code, sounds);
     if (kind == "careerice") c = stepIce(w, code, sounds);
     if (kind == "careerhorns") c = stepHorns(w, code, sounds);
+    if (kind == "careertints") c = stepTints(w, code, sounds);
+    if (kind == "careersponsor") c = stepSponsor(w, code, sounds);
     showPrice(carMenu);
     return c;
 }
@@ -255,7 +261,6 @@ CareerStylingShop::Choice CareerStylingShop::stepStyling(play::FrontEndWindow& w
     if (code != C::Select || !si) return Choice::None;
     sounds.play("CLICK");
     if (si->slot >= 0) slot_ = si->slot;
-    if (item->action == "tints" || item->action == "sponsor") return Choice::NotYet;
     go_ = item->action;
     return Choice::Go;
 }
@@ -474,9 +479,17 @@ void CareerStylingShop::openDecals(play::FrontEndWindow& w) {
         if (values_[i] == fitted_) at = int(i);
     }
     select(w, decalSelection_ >= 0 ? decalSelection_ : at);
+    decalColours(w, false);
+}
+
+void CareerStylingShop::decalColours(play::FrontEndWindow& w, bool on) {
+    // The vinyl's colour chart and its labels instead of the vinyls.
+    decalChart_ = on;
     for (const assets::UiElement& e : w.screen().window().elements) {
-        if (e.id.find("DECAL_COLOUR") != std::string::npos) w.screen().setVisible(e.id, false);
+        if (e.id.find("DECAL_COLOUR") != std::string::npos) w.screen().setVisible(e.id, on);
     }
+    w.screen().setVisible("MENU", !on);
+    if (on) chart_.find(car().decalColour);
 }
 
 CareerStylingShop::Choice CareerStylingShop::stepDecals(play::FrontEndWindow& w, frontend::UiCode code,
@@ -490,6 +503,26 @@ CareerStylingShop::Choice CareerStylingShop::stepDecals(play::FrontEndWindow& w,
         shown_ = s;
         r.visual[8] = int8_t(v);
         relook();
+    }
+    if (decalChart_) {
+        // The colour under the chart's cursor, on the vinyl.
+        chart_.step(held_, seconds_);
+        w.screen().setChartCursor("DECAL_COLOUR_CHART", chart_.column(), chart_.row(), frontend::ColourChart::kColumns,
+                                  chart_.pulse());
+        w.screen().setText("DECAL_COLOUR_GRIDX", "X" + std::to_string(chart_.column()));
+        w.screen().setText("DECAL_COLOUR_GRIDY", "Y" + std::to_string(chart_.row()));
+        if (chart_.colour() != r.decalColour) {
+            r.decalColour = chart_.colour();
+            relook();
+        }
+        if (code == C::Back) {
+            // Back to the vinyls, the colour as it was.
+            decalColours(w, false);
+            r.decalColour = fittedColour_;
+            relook();
+            sounds.play("CLICK");
+            return Choice::None;
+        }
     }
     if (code == C::Back) {
         sounds.play("CLICK");
@@ -505,13 +538,28 @@ CareerStylingShop::Choice CareerStylingShop::stepDecals(play::FrontEndWindow& w,
         boxLine_ = 778;  // "Logo for prototype cars only"
         return Choice::Box;
     }
-    sounds.play("CLICK");
-    // Vinyls 1..14 are coloured on the colour chart before they are bought.
-    if (v >= 1 && v <= 14) return Choice::NotYet;
+    const bool colourable = v >= 1 && v <= 14;
     if (v == fitted_) {
+        sounds.play("CLICK");
+        // The fitted vinyl: its colour chart, then a new colour is bought.
+        if (colourable && !decalChart_) {
+            decalColours(w, true);
+            return Choice::None;
+        }
+        if (colourable && r.decalColour != fittedColour_) {
+            decalSelection_ = s;
+            price_ = game::career::decalPrice(v);
+            return Choice::Ask;
+        }
         boxLine_ = 103;
         return Choice::Box;
     }
+    // Another vinyl: 1..14 through the colour chart first.
+    if (colourable && !decalChart_) {
+        decalColours(w, true);
+        return Choice::None;
+    }
+    sounds.play("CLICK");
     decalSelection_ = s;
     return Choice::Ask;
 }
@@ -746,6 +794,93 @@ CareerStylingShop::Choice CareerStylingShop::stepHorns(play::FrontEndWindow& w, 
     }
     sounds.play("CLICK");
     return Choice::Ask;
+}
+
+// --- tintsmenu --------------------------------------------------------------------------------
+
+void CareerStylingShop::openTints(play::FrontEndWindow& w) {
+    price_ = 299;
+    fittedTint_ = float(car().tintPercent) / 100.0f;
+    slider_ = fittedTint_;
+    w.screen().setValue("TINTSLIDER", slider_);
+}
+
+CareerStylingShop::Choice CareerStylingShop::stepTints(play::FrontEndWindow& w, frontend::UiCode code,
+                                                       frontend::UiSounds& sounds) {
+    using C = frontend::UiCode;
+    game::career::CarRecord& r = car();
+    // The slider: half its length a second while LEFT or RIGHT is held; the
+    // glass darkens with it.
+    if (held_.left != held_.right) slider_ = std::clamp(slider_ + (held_.right ? 0.5f : -0.5f) * seconds_, 0.0f, 1.0f);
+    w.screen().setValue("TINTSLIDER", slider_);
+    const int16_t tint = int16_t(std::lround(slider_ * 100.0f));
+    if (tint != r.tintPercent) {
+        r.tintPercent = tint;
+        relook();
+    }
+    if (code == C::Back) {
+        sounds.play("CLICK");
+        r.tintPercent = int16_t(std::lround(fittedTint_ * 100.0f));
+        relook();
+        priced_ = false;
+        return Choice::Back;
+    }
+    if (code != C::Select) return Choice::None;
+    sounds.play("CLICK");
+    // Unmoved: back, nothing to pay.
+    if (slider_ == fittedTint_) {
+        priced_ = false;
+        return Choice::Back;
+    }
+    return Choice::Ask;
+}
+
+// --- sponsordecalmenu ------------------------------------------------------------------------
+
+void CareerStylingShop::openSponsor(play::FrontEndWindow& w) {
+    // Shown: REMOVE and COLOR; not shown: SHOW. Free.
+    const bool on = car().stickers != 0;
+    std::vector<frontend::MenuItem> items;
+    std::vector<std::string> captions;
+    if (const assets::UiElement* e = w.screen().window().find("MENU")) {
+        for (const assets::UiProperty& p : e->properties) {
+            if (core::toLower(p.key) != "additem" || p.values.size() < 3) continue;
+            const std::string action = core::toLower(p.values[2]);
+            if (on == (action == "show")) continue;
+            frontend::MenuItem item;
+            item.action = action;
+            item.caption = w.screen().caption(std::atoi(p.values[0].c_str()));
+            items.push_back(item);
+            captions.push_back(item.caption);
+        }
+    }
+    if (frontend::Menu* menu = w.menus().find("MENU")) menu->setItems(items);
+    w.screen().setMenuItems("MENU", captions);
+    priced_ = false;
+}
+
+CareerStylingShop::Choice CareerStylingShop::stepSponsor(play::FrontEndWindow& w, frontend::UiCode code,
+                                                         frontend::UiSounds& sounds) {
+    using C = frontend::UiCode;
+    if (code == C::Back) {
+        sounds.play("CLICK");
+        return Choice::Back;
+    }
+    const frontend::Menu* menu = w.menus().find("MENU");
+    const frontend::MenuItem* item = menu ? menu->selectedItem() : nullptr;
+    if (code != C::Select || !item) return Choice::None;
+    sounds.play("CLICK");
+    game::career::CarRecord& r = car();
+    if (item->action == "remove") {
+        r.stickers = 0;
+        career_->garageChanged();
+        return Choice::Back;
+    }
+    // SHOW turns them on; both go to the colour chart for their colour.
+    if (item->action == "show") r.stickers = 1;
+    career_->garageChanged();
+    go_ = "colour";
+    return Choice::Go;
 }
 
 } // namespace engstrom

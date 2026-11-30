@@ -21,7 +21,7 @@ namespace game {
 
 // cardefs.txt's colour lists the randomiser picks from.
 struct LookTables {
-    std::vector<std::array<float, 3>> neon, decal;  // RGB 0..255
+    std::vector<std::array<float, 3>> neon, decal, wheel;  // RGB 0..255
 };
 LookTables loadLookTables(const std::string& installDir);
 

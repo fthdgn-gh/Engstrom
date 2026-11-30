@@ -114,7 +114,14 @@ public:
     bool verticalMenu(const std::string& id) const;  // MenuType not HORIZONTAL
     // A dial's needle (0 at its start angle, 1 at its end; beyond 1 past
     // it) or a meter's fill (0..1).
-    void setValue(const std::string& id, float value);
+    void setValue(const std::string& id, float value);  // a meter's, a dial's, a slider's (0..1)
+    // A ColourChart's cursor: its cell (columns across, of `columns`; 23
+    // rows down) and its pulse (0..1).
+    void setChartCursor(const std::string& id, int column, int row, int columns, float pulse) {
+        State& s = state(id);
+        s.chartCursor[0] = column, s.chartCursor[1] = row, s.chartCursor[2] = columns;
+        s.chartPulse = pulse;
+    }
     void setTexture(const std::string& id, const std::string& texture);  // a box's (empty: its own)
     // Colours (r, g, b, a in 0..1) instead of the file's: the box, the text,
     // a dial's needle.
@@ -227,6 +234,8 @@ private:
         gfx::TextureId movie = 0;        // a Movie element's current picture
         std::string text;
         float value = 0.0f;
+        int chartCursor[3] = {0, 0, 49};  // a ColourChart's cursor column, row, and its columns
+        float chartPulse = 0;
         std::string texture;
         std::vector<std::string> itemTextures;      // setMenuItemTextures
         std::vector<std::string> itemHighTextures;  // its highlighted ones (none: the same)

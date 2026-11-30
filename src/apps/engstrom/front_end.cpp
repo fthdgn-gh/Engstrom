@@ -24,7 +24,13 @@ namespace {
 bool stylingKind(const std::string& kind) {
     return kind == "careerstyling" || kind == "careerbodykit" || kind == "careersuppliers" || kind == "careerwheels" ||
            kind == "careerdecals" || kind == "careerneon" || kind == "careerdials" || kind == "careerice" ||
-           kind == "careerhorns";
+           kind == "careerhorns" || kind == "careertints" || kind == "careersponsor";
+}
+
+// PAINT's windows (CareerPaintShop).
+bool paintKind(const std::string& kind) {
+    return kind == "careerpaint" || kind == "careerpaintchart" || kind == "careerpaintshine" ||
+           kind == "careerrimcolour";
 }
 
 } // namespace
@@ -75,6 +81,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       shop_(strings_),
       parts_(strings_),
       styling_(strings_),
+      paint_(strings_),
       profileScreens_(strings_, settings.gameDir),
       optionsScreens_(options, strings_, [this] { optionsChanged(); }),
       saveOptions_(std::move(saveOptions)),
@@ -206,9 +213,21 @@ void FrontEnd::opened(const std::string& name) {
         // CUSTOMIZE: the car's styling shops start from it, the orbit
         // turning again.
         if (name == "custmenu" && career_.career() && carMenu_.car() >= 0) {
-            styling_.use(*career_.career(), carMenu_.car(), carMenu_.view(), !options_.kph);
+            preview_.use(*career_.career(), carMenu_.car(), carMenu_.view());
+            styling_.use(*career_.career(), carMenu_.car(), carMenu_.view(), &preview_, !options_.kph);
+            // PAINT's visit starts here (nothing CUSTOMIZE does changes the
+            // paint, so its colours are the ones at PAINT).
+            paint_.use(*career_.career(), carMenu_.car(), &preview_);
+            paint_.beginVisit();
             styling_.setHorn([this](const std::string& sound) { audio_.playStoppable(sound); });
             if (carMenu_.view()) carMenu_.view()->resumeOrbit();
+        }
+        if (paintKind(kind)) {
+            using PC = CareerPaintShop::Choice;
+            if (paint_.open(kind, w, window("carsel")) == PC::Box) {
+                careerBoxLine_ = paint_.boxLine();
+                showMessage("career_part_box");
+            }
         }
         if (stylingKind(kind)) {
             using SC = CareerStylingShop::Choice;
@@ -413,6 +432,7 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
         if (what == "phone_price") out += phone_.price();
         if (what == "part_buy") out += parts_.buyText();
         if (what == "style_buy") out += styling_.buyText();
+        if (what == "paint_ask") out += paint_.askText();
         if (what == "part_remove") out += parts_.removeText();
         if (what == "part_box" && careerBoxLine_ > 0 && size_t(careerBoxLine_) < strings_.size())
             out += strings_[size_t(careerBoxLine_)];
@@ -606,6 +626,15 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
             parts_.buy();
             parts_.closeMakers(window("carsel"));
             navigator_.request(frontend::Navigator::Move::Replace, "tuningmenu");
+        }
+        return;
+    }
+    // PAINT's boxes: the paint bought, the changes lost, a rim colour bought.
+    if (name == "career_paint_ask") {
+        const std::string top = navigator_.top();
+        if (paint_.answer(answer == play::MsgBox::Answer::Yes) == CareerPaintShop::Choice::Go && !top.empty()) {
+            paint_.close(window("carsel"));
+            if (auto r = flow_.route(top, paint_.go())) follow(*r);
         }
         return;
     }
@@ -1641,8 +1670,36 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             case C::None:
                 break;
         }
+    } else if (paintKind(kind)) {
+        using PC = CareerPaintShop::Choice;
+        paint_.setInput(held_, seconds);
+        const PC c = paint_.step(kind, window(name), window("carsel"), code, sounds_);
+        switch (c) {
+            case PC::Back:
+            case PC::Go:
+                paint_.close(window("carsel"));
+                if (auto r = flow_.route(name, c == PC::Back ? std::string("back") : paint_.go())) follow(*r);
+                break;
+            case PC::Ask:
+                if (paint_.question() == CareerPaintShop::Question::RimColour && !paint_.canBuyRimColour()) {
+                    sounds_.play("NO");
+                    careerBoxLine_ = 1884;
+                    showMessage("career_part_box");
+                } else {
+                    showMessage("career_paint_ask");
+                }
+                break;
+            case PC::Box:
+            case PC::Refused:
+                careerBoxLine_ = paint_.boxLine();
+                showMessage("career_part_box");
+                break;
+            case PC::None:
+                break;
+        }
     } else if (stylingKind(kind)) {
         using SC = CareerStylingShop::Choice;
+        styling_.setInput(held_, seconds);
         const SC c = styling_.step(kind, window(name), window("carsel"), code, sounds_);
         const auto leave = [&](const std::string& route) {
             styling_.close(kind, window("carsel"));
@@ -1653,6 +1710,7 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 leave("back");
                 break;
             case SC::Go:
+                if (styling_.go() == "colour") paint_.stickerColour();
                 leave(styling_.go());
                 break;
             case SC::Done:
@@ -1897,6 +1955,7 @@ void FrontEnd::draw(gfx::Device& device, float width, float height, float second
     // A car's menu keeps its garage view moving under the shops over it.
     if (std::find(navigator_.stack().begin(), navigator_.stack().end(), "carsel") != navigator_.stack().end())
         carMenu_.animate(frameSeconds);
+    preview_.step(frameSeconds);
     if (topKind == "careercitymap") {
         info_.animateMap(frameSeconds);
         const std::string line = info_.takeNarration();

@@ -845,7 +845,7 @@ kind       = "Menu"
 menu       = "MENU"
 on.tuning  = "replace tuningmenu"
 on.styling = "replace stylingmenu"
-on.paint   = "message not_yet"
+on.paint   = "replace colourmenu"
 on.back    = "close"
 
 [window.tuningmenu]
@@ -901,6 +901,8 @@ on.wheels    = "replace suppliers"
 on.hud       = "replace hudcolourmenu"
 on.ice       = "replace icemenu"
 on.horn      = "replace hornmenu"
+on.tints     = "replace tintsmenu"
+on.sponsor   = "replace sponsordecalmenu"
 
 [window.modmenu]
 kind    = "CareerBodyKit"
@@ -953,3 +955,43 @@ on.done = "replace stylingmenu"
 [message.career_style_buy]
 choices     = "yesno"
 career_text = "style_buy"
+
+[window.tintsmenu]
+kind    = "CareerTints"
+on.back = "replace stylingmenu"
+on.done = "replace stylingmenu"
+
+[window.sponsordecalmenu]
+kind      = "CareerSponsor"
+menu      = "MENU"
+on.back   = "replace stylingmenu"
+on.colour = "replace colourchoose"
+
+# CUSTOMIZE's PAINT (docs/formats/career.md, "Paint").
+[window.colourmenu]
+kind        = "CareerPaint"
+menu        = "MENU"
+on.custmenu = "replace custmenu"
+on.chart    = "replace colourchoose"
+on.wheel    = "replace wheelcolourmenu"
+
+[window.colourchoose]
+kind       = "CareerPaintChart"
+on.back    = "replace colourmenu"
+on.shine   = "replace colourfocus"
+on.sponsor = "replace sponsordecalmenu"
+on.styling = "replace stylingmenu"
+
+[window.colourfocus]
+kind      = "CareerPaintShine"
+on.back   = "replace colourchoose"
+on.layers = "replace colourmenu"
+
+[window.wheelcolourmenu]
+kind    = "CareerRimColour"
+menu    = "COLOURMENU"
+on.back = "replace colourmenu"
+
+[message.career_paint_ask]
+choices     = "yesno"
+career_text = "paint_ask"

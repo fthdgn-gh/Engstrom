@@ -12,6 +12,7 @@ add_executable(engstrom
     career_dealer.cpp
     career_host_screens.cpp
     career_info_screens.cpp
+    career_paint_shop.cpp
     career_parts_shop.cpp
     career_styling_shop.cpp
     career_phone_screens.cpp

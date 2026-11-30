@@ -5,6 +5,7 @@
 add_library(engstrom_frontend STATIC
     button_focus.cpp
     flow.cpp
+    colour_chart.cpp
     menu.cpp
     navigator.cpp
     transition.cpp

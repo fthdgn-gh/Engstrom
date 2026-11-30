@@ -1050,8 +1050,8 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
             uv[2] = float(col + 1) / float(cols);
             uv[3] = float(row + 1) / float(rows);
         }
-        const bool drawsBox =
-            type == "box" || type == "text" || type == "meter" || type == "dial" || type == "button" || type == "menu";
+        const bool drawsBox = type == "box" || type == "text" || type == "meter" || type == "dial" ||
+                              type == "button" || type == "menu" || type == "slider" || type == "colourchart";
         // VertexColour (its corners, A R G B), interpolated across the box,
         // and UVScroll (the texture's drift, its width a second): the
         // scrolled texture drawn in pieces split where it wraps (the footer's
@@ -1107,6 +1107,36 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
         } else if (drawsBox && colour[3] > 0.0f) {
             rect(device, x, y, w, h, texName.empty() ? 0 : texture(texName), texName.empty() ? full : uv, colour,
                  additive);
+        }
+        if (type == "slider") {
+            // docs/formats/ui-windows.md, "Slider": the box is the bar; a
+            // square knob, 0.8 x the bar's thickness, on the track (the bar
+            // less 8 % of its length at each end) at the value.
+            const bool vertical = [&] {
+                const assets::UiProperty* t = e.find("SliderType");
+                return t && !t->values.empty() && core::toUpper(t->values[0]) == "VERTICAL";
+            }();
+            const float along = vertical ? h : w, across = vertical ? w : h;
+            const float k = 0.04f * along, half = 0.4f * across;
+            const float from = (vertical ? y : x) + 2.0f * k, to = (vertical ? y + h : x + w) - 2.0f * k;
+            const float at = from + (to - from) * std::clamp(s.value, 0.0f, 1.0f);
+            const float cx = vertical ? x + 0.5f * w : at, cy = vertical ? at : y + 0.5f * h;
+            float knob[4] = {1, 1, 1, 1};
+            if (const assets::UiProperty* sc = e.find("SliderColour")) colourOf(sc, 0, knob);
+            knob[3] *= alpha;
+            const assets::UiProperty* kt = e.find("KnobTexture");
+            const std::string knobTex = kt && !kt->values.empty() ? kt->values[0] : std::string("ui_sliderhandle");
+            rect(device, cx - half, cy - half, 2.0f * half, 2.0f * half, texture(knobTex), full, knob, false);
+        }
+        if (type == "colourchart") {
+            // docs/formats/ui-windows.md, "ColourChart": only the cursor, over
+            // its cell grown with the pulse; opaque whatever the fade.
+            const float cw = w / float(std::max(1, s.chartCursor[2])), ch = h / 23.0f;
+            const float l = x + float(s.chartCursor[0]) * cw, t = y + float(s.chartCursor[1]) * ch;
+            const float grow = s.chartPulse * cw, rise = 4.0f * s.chartPulse * std::clamp(ch, 0.0f, 10.0f);
+            const float white[4] = {1, 1, 1, 1};
+            rect(device, l - grow, t - rise, cw + 2.0f * grow, ch + 2.0f * rise, texture("ui_colourselect"), full,
+                 white, false);
         }
         if (look && look->flash > 0.0f && type == "box") {
             const float white[4] = {1, 1, 1, look->flash};  // FALSH: a white flash over the box

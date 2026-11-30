@@ -61,6 +61,7 @@ LookTables loadLookTables(const std::string& installDir) {
     if (auto text = files.read("cardefs.txt")) {
         t.neon = assets::parseNeonColours(*text);
         t.decal = assets::parseColourList(*text, "[decalColour]");
+        t.wheel = assets::parseColourList(*text, "[WheelColour]");
     }
     return t;
 }

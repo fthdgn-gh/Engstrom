@@ -13,9 +13,11 @@
 #include "career_car_spec.h"
 #include "career_dealer.h"
 #include "career_event_screens.h"
+#include "career_garage_preview.h"
 #include "career_gridwalk.h"
 #include "career_host_screens.h"
 #include "career_info_screens.h"
+#include "career_paint_shop.h"
 #include "career_parts_shop.h"
 #include "career_phone_screens.h"
 #include "career_screens.h"
@@ -225,6 +227,8 @@ private:
     CareerTuningShop shop_;
     CareerPartsShop parts_;
     CareerStylingShop styling_;
+    CareerPaintShop paint_;
+    GaragePreview preview_;        // the workshop's car as the shops change it
     int careerBoxLine_ = 0;        // the line a career box shows (career_part_box)
     bool careerFromRace_ = false;  // back in the career from a race, until the hub opens
     // The car a car's menu opens on, and whether it came from the stats'

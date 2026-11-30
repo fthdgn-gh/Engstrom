@@ -8,6 +8,8 @@
 // its dial mock-up, or its horn), BACK puts back what was fitted, SELECT on
 // another asks the price (buymod) and a YES keeps it.
 
+#include "career_garage_preview.h"
+#include "frontend/colour_chart.h"
 #include "frontend/ui_input.h"
 #include "frontend/ui_sounds.h"
 #include "game/career/career.h"
@@ -23,8 +25,14 @@ namespace engstrom {
 class CareerStylingShop {
 public:
     explicit CareerStylingShop(const std::vector<std::string>& strings) : strings_(strings) {}
-    // The car being styled, its garage view; `miles`: the dials say MPH.
-    void use(game::career::Career& career, int car, play::ShowroomView* view, bool miles);
+    // The car being styled, its garage view and preview; `miles`: the dials
+    // say MPH.
+    void use(game::career::Career& career, int car, play::ShowroomView* view, GaragePreview* preview, bool miles);
+    // This frame's held directions and time (the sliders, the colour chart).
+    void setInput(const frontend::UiKeys& held, float seconds) {
+        held_ = held;
+        seconds_ = seconds;
+    }
     // Plays a horn by its sound name ("" stops it).
     void setHorn(std::function<void(const std::string&)> horn) { horn_ = std::move(horn); }
 
@@ -77,11 +85,23 @@ private:
     Choice stepIce(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
     void openHorns(play::FrontEndWindow& w);
     Choice stepHorns(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
+    void openTints(play::FrontEndWindow& w);
+    Choice stepTints(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
+    void openSponsor(play::FrontEndWindow& w);
+    Choice stepSponsor(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
+    void decalColours(play::FrontEndWindow& w, bool on);
 
     const std::vector<std::string>& strings_;
     game::career::Career* career_ = nullptr;
     int car_ = -1;
     play::ShowroomView* view_ = nullptr;
+    GaragePreview* preview_ = nullptr;
+    frontend::UiKeys held_;
+    float seconds_ = 0;
+    frontend::ColourChart chart_;  // decalmenu's
+    bool decalChart_ = false;      // decalmenu: choosing the vinyl's colour
+    float slider_ = 0;             // tintsmenu's value
+    float fittedTint_ = 0;
     bool miles_ = true;
     std::function<void(const std::string&)> horn_;
 

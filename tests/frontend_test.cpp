@@ -3,6 +3,7 @@
 
 #include "core/byte_reader.h"
 #include "frontend/button_focus.h"
+#include "frontend/colour_chart.h"
 #include "frontend/flow.h"
 #include "frontend/menu.h"
 #include "frontend/navigator.h"
@@ -486,7 +487,26 @@ void testButtonFocus() {
     check(f.focused("B_BUT") && !f.step(UiCode::Select), "buttons: focus set by code; SELECT does not move it");
 }
 
+void testColourChart() {
+    using frontend::ColourChart;
+    check(ColourChart::cell(0, 0) == 0xffffffffu && ColourChart::cell(0, 11) == 0xffff0000u &&
+              ColourChart::cell(0, 22) == 0xff000000u,
+          "colour chart: white at the top, the hue in the middle, black at the bottom");
+    check(ColourChart::cell(3, 11) == 0xffff6d00u, "colour chart: red to yellow, k = 3 gives 109 green");
+    check(ColourChart::cell(45, 11) == 0xff808080u && ColourChart::cell(45, 0) == 0xffffffffu,
+          "colour chart: the grey block");
+    ColourChart c;
+    c.find(0xffbf0000u);  // the chart's own red (255 x 0.75)
+    // Row 10's (255, 2, 2) is within 7 of red and comes first, row by row.
+    check(c.column() == 0 && c.row() == 10, "colour chart: the first cell near the colour");
+    frontend::UiKeys held;
+    held.right = true;
+    for (int i = 0; i < 10; ++i) c.step(held, 0.01f);
+    check(c.column() >= 3 && c.column() <= 4, "colour chart: a held direction moves a cell every 0.03 s");
+}
+
 int main() {
+    testColourChart();
     testButtonFocus();
     testInput();
     testTransitions();

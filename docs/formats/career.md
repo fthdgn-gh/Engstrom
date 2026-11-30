@@ -1174,11 +1174,53 @@ already have this mod" (103). Then back to STYLING.
 - **Horns** (`hornmenu`): six; the highlighted one sounds (`carhorn<n>`,
   the last one stopped); $399.
 
-Still to come: tints and the sponsor decals (the Slider and the colour
-chart), vinyls 1..14 (coloured on the chart before they are bought). The
-port has no neon glow yet (in races either), so a neon's preview shows
-nothing. Open: the highlighted dial swatch (`ui_dial_choose`, not in the
-game files; the port draws the item's own picture).
+- **Vinyls 1..14** go through the colour chart (DECAL_COLOUR_CHART, its
+  X / Y labels) before they are bought: SELECT on one opens the chart
+  over the list (the fitted one too: a new colour costs its price again;
+  the same colour, "You already have this mod"); BACK closes the chart,
+  the colour as it was.
+- **Tints** (`tintsmenu`): the slider, light to dark, the glass with it;
+  $299; SELECT unmoved goes back free.
+- **Sponsor decals** (`sponsordecalmenu`, free): REMOVE and COLOR when
+  shown, SHOW when not; SHOW and COLOR go to the colour chart for their
+  colour (the cursor on the pearlescent colour), SELECT keeping it and
+  going back to STYLING.
+
+The car is rebuilt in the garage for each preview, at most ten times a
+second (the port; the chart's cursor moves every 0.03 s). The port has no
+neon glow and no sponsor decals on the car yet (in races either), so their
+previews show nothing. Open: the highlighted dial swatch
+(`ui_dial_choose`, not in the game files; the port draws the item's own
+picture).
+
+## Paint
+
+CUSTOMIZE's PAINT (`colourmenu`) starts a visit: the colours as they are
+kept to go back to, no bill. Its layers: BASE COLOR, METALLIC COLOR,
+PEARLESCENT COLOR, and WHEEL COLOR on a custom rim. The PRICE box shows
+the bill with the highlighted layer's fee while that layer is not in it
+yet (base $1,000, metallic $3,000, pearlescent $5,000), or $1,000 for the
+rim colour. Metallic needs the car's paint unlock at 0 or more, pearlescent
+1 or more (LOCKED shown, SELECT plays NO). SELECT with less money than the
+price: INSUFFICIENT CASH. A layer opens the colour chart (`colourchoose`),
+its cursor on the layer's colour; the colour under the cursor goes on the
+car: the base also sets the pearlescent colour, and the metallic one to
+black until a metallic or pearlescent colour has been chosen this visit.
+SELECT on the base adds its fee to the bill (once a visit) and goes back;
+on metallic or pearlescent, the shine next (`colourfocus`: INTENSITY, the
+slider, metallic shine 0..1, pearlescent 0..0.2), whose SELECT adds that
+layer's fee (once) and goes back to the layers — but with no more money
+than the price shown it is billed as a base change and the shine is
+skipped. BACK on the chart puts the layer (and the shines) back.
+
+With a bill, BUY PAINT (SELECT2) asks "CONFIRM NEW CAR COLOR / $bill /
+ARE YOU SURE?" and YES pays it, whatever the money (it stops at 0; the
+car's investment and the car spending too), back to CUSTOMIZE. BACK with a
+bill asks "LOSE PAINT CHANGES?": YES puts the colours at PAINT back (not
+the shines). WHEEL COLOR (`wheelcolourmenu`): the cardefs' rim colours,
+each previewed on the rims; $500 (asked; money at least that); BACK puts
+back the colour numbered at the open, the third when the rim had none
+(coloured, free).
 
 ## Car spec
 

@@ -278,6 +278,7 @@ std::shared_ptr<const CareerData> loadCareerData(const std::string& installDir) 
     const LookTables looks = loadLookTables(installDir);
     for (const auto& c : looks.neon) data->neonColours.push_back(argb255(c));
     for (const auto& c : looks.decal) data->decalColours.push_back(argb255(c));
+    for (const auto& c : looks.wheel) data->wheelColours.push_back(argb255(c));
 
     // The crews: their routes resolved, their challenges' cars.
     const std::vector<std::string> routes = assets::readNumberedList("record-routes.toml");

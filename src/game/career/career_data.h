@@ -62,7 +62,7 @@ struct CareerData {
     std::array<CareerCar, kCarTable> cars;  // [0] = NONE
     std::shared_ptr<const PartsData> parts;
     std::vector<uint32_t> palette;  // cardefs [BeginColour] base colours, 0xAARRGGBB
-    std::vector<uint32_t> neonColours, decalColours;
+    std::vector<uint32_t> neonColours, decalColours, wheelColours;
 
     // config/career.toml
     std::array<std::string, kCrews> crewNames;

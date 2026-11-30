@@ -64,8 +64,8 @@ Counts over all 208 windows.
 | `3d` | 45 | 3D model or map view (`SetModel`, `CameraPosition`, `CameraLookAt`, `Atmosphere`, `MoveMode`) |
 | `Movie` | 40 | Bink movie (`Movie <name>`, `Looped`, `PlayFast`) |
 | `Dial` | 10 | Needle gauge, e.g. rev counter (`NeedleTexture`, `NeedleData`) |
-| `Slider` | 5 | Slider |
-| `ColourChart` | 2 | Colour picker |
+| `Slider` | 5 | Slider ([below](#slider)) |
+| `ColourChart` | 2 | Colour picker ([below](#colourchart)) |
 
 Boxes with `VertexColour TOPLEFT|TOPRIGHT|BOTLEFT|BOTRIGHT a r g b` shade
 across their corners, and `UVScroll du dv` drifts their texture (screen
@@ -94,6 +94,41 @@ Most common, with an example value:
 | `Additive` | | Additive blending |
 | `Animated` | `4 2 12` | Texture animation: columns, rows, cells a second (below) |
 | `HelpText` | `0.000 1.250 1.000 0.050 concielian14 ...` | Help line position and font |
+
+### Slider
+
+The five (the garage's tint, ride height, gears, chip and paint shine
+bars) are alike: `SliderType HORIZONTAL` (or `VERTICAL`), `SliderColour
+A R G B` (the knob's), `KnobTexture` (default `ui_sliderhandle`),
+`SliderTexture` (read, never used). The bar is the element's own box
+(`Colour`, `Texture ui_slider_bar`). The knob is a square 0.8 × the bar's
+thickness, centred across it, along a track that is the bar less 8 % of
+its length at each end, at the value (0..1; a vertical one 0 at the top);
+drawn in the knob colour (fading with the bar). The value moves half the
+track a second while LEFT or RIGHT (UP or DOWN) is held. **Open:** what
+makes a slider inactive (its knob then grey 50, 50, 50 and still); the
+port's are always active.
+
+### ColourChart
+
+It draws only its cursor: the palette is the `ui_colourbar` box under it,
+a picture that only approximates the chart's own colours. The chart is 23
+rows by 49 columns over its box: six hue blocks of seven columns (red to
+yellow, yellow to green, green to cyan, cyan to blue, blue to magenta,
+magenta to red; column k of a block at t = 255/7 × k), then a grey block.
+Row r has the shade s = (11 − r)/11: a hue's channels + 255·s² above the
+middle row, × (1 + s) below it, so white at the top and black at the
+bottom; the grey block is 0.5 × 255·s + 128 across its seven columns. The
+colour chosen is the cell's × 0.75 per channel. Asked to find a colour (one
+it gave: × 4/3 first), the cursor goes to the first cell, row by row,
+within 7 of it in each channel; it stays put when none is. A held
+direction moves the cursor a cell, then waits 0.03 s (LEFT, RIGHT, UP,
+DOWN, one a frame). The cursor is `ui_colourselect` over its cell, opaque,
+grown by p × the cell's width each side and 4·p × its height (at most 10
+pixels) above and below, p rising 0 to 1 in half a second, again.
+**Open:** whether the game rounds or truncates the cells' channels (a CPU
+flag picks; the port rounds), and what sets the 42-column mode (no grey
+block).
 
 ### 3D views
 
