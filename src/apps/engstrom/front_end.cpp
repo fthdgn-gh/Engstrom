@@ -190,8 +190,12 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "careerworkshop" && career_.career())
             dealer_.openList(w, *career_.career(), CareerDealer::Mode::Workshop);
         if (kind == "careercarbuy") dealer_.openBuy(w);
-        if (kind == "careercarmenu" && career_.career())
+        if (kind == "careercarmenu" && career_.career()) {
             carMenu_.open(w, *career_.career(), carselCar_, careerFromRace_);
+            // A car that needs no repair: the soundtrack instead of the menu
+            // music.
+            if (!carMenu_.needsRepair()) switchToSoundtrack();
+        }
         // The crew and stats screens.
         if (kind == "careercrew" || kind == "careerrespectoverview" || kind == "careerrespecthelp" ||
             kind == "careerstatsmenu" || kind == "careerstats" || kind == "careerstatscars" ||
@@ -256,10 +260,11 @@ void FrontEnd::opened(const std::string& name) {
         }
         if (kind == "careerpartlevels") parts_.openLevels(w);
         if (kind == "careerscheme") scheme_.open(w);
-        // The dynamometer: the music at a quarter.
+        // The dynamometer: the menu music off, the soundtrack at a quarter.
         if (kind == "careerdyno" && career_.career()) {
             dyno_.open(w, *career_.career(), carselCar_, !options_.kph, options_.sfx);
-            audio_.setMusicShare(0.25f);
+            audio_.setMusicShare(0.0f);
+            soundtrackTarget_ = 0.25f;
         }
         if (driveKind(kind)) {
             parts_.setPreview(&preview_);
@@ -385,6 +390,13 @@ void FrontEnd::setPromptPad(bool pad) {
 void FrontEnd::closed(const std::string& name) {
     window(name).closing(navigator_);
     screens_.erase(core::toLower(name));
+    // The workshop left: the soundtrack fades out, the menu music is back;
+    // the dynamometer left: the soundtrack at MUSIC again.
+    if (const frontend::Flow::Entry* e = flow_.window(name)) {
+        const std::string kind = core::toLower(e->get("kind"));
+        if (kind == "careercarmenu") restoreMenuMusic();
+        if (kind == "careerdyno") soundtrackTarget_ = 1.0f;
+    }
     if (const frontend::Flow::Entry* e = flow_.window(name); e && core::toLower(e->get("kind")) == "optionssongs") {
         if (songs_) songs_->close();
     }
@@ -1069,6 +1081,41 @@ void FrontEnd::follow(const frontend::Flow::Route& route) {
     }
 }
 
+void FrontEnd::switchToSoundtrack() {
+    // docs/formats/career.md, "The workshop": the menu music off; with MUSIC
+    // on, the playlist's next track if none plays, fading in to MUSIC.
+    audio_.setMusicShare(0.0f);
+    if (!music_ || options_.music <= 0.0f) return;
+    if (music_->current() < 0) {
+        soundtrackLevel_ = 0.0f;
+        music_->setPlaylist(options_.soundtracksOff);
+        music_->next();
+    }
+    soundtrackTarget_ = 1.0f;
+}
+
+void FrontEnd::restoreMenuMusic() {
+    soundtrackTarget_ = 0.0f;
+    audio_.setMusicShare(1.0f);
+}
+
+void FrontEnd::stepSoundtrack(float seconds) {
+    // 0.12 of the way a 1/60 s tick; faded out, the track stops; a track
+    // that ends goes on to the next.
+    if (!music_ || (soundtrackLevel_ == 0.0f && soundtrackTarget_ == 0.0f)) return;
+    for (soundtrackClock_ += seconds; soundtrackClock_ >= 1.0 / 60.0; soundtrackClock_ -= 1.0 / 60.0) {
+        soundtrackLevel_ += (soundtrackTarget_ - soundtrackLevel_) * 0.12f;
+        if (soundtrackTarget_ == 0.0f && soundtrackLevel_ <= 0.001f) {
+            soundtrackLevel_ = 0.0f;
+            music_->stop();
+            break;
+        }
+        if (std::abs(soundtrackTarget_ - soundtrackLevel_) <= 0.001f) soundtrackLevel_ = soundtrackTarget_;
+    }
+    music_->setVolume(options_.music * soundtrackLevel_);
+    if (music_->update() && soundtrackTarget_ > 0.0f) music_->next();
+}
+
 void FrontEnd::step(frontend::UiCode code, const frontend::UiKeys& held, bool anyPressed, bool anyHeld, float seconds) {
     static core::Section& sounds = core::section("menu step: sounds");
     static core::Section& navigator = core::section("menu step: navigator");
@@ -1076,6 +1123,7 @@ void FrontEnd::step(frontend::UiCode code, const frontend::UiKeys& held, bool an
     static core::Section& screenStep = core::section("menu step: screen");
     held_ = held;
     clock_ += seconds;
+    stepSoundtrack(seconds);
     {
         const core::SectionTimer timer(sounds);
         sounds_.step(seconds);

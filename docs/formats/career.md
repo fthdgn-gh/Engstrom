@@ -1032,7 +1032,13 @@ drive clears it, so the next leave saves.)
 - **CAR SPEC**: the spec (`car_stats2`) on top; the menu, its bars and the
   help bar hide until it closes.
 
-**Not yet:** the menu's help line; the soundtrack the game switches to for a car that needs no repair. **Open:**
+With a car that needs no repair the menu music goes off and the soundtrack
+plays instead: with MUSIC on, the playlist's next track if none plays,
+easing to MUSIC by 0.12 of the gap each 1/60 s; leaving the workshop eases
+it out (stopped once under 0.001) and brings the menu music back (the game
+eases that too, 0.06 a tick; the port switches it at once).
+
+**Not yet:** the menu's help line. **Open:**
 the first camera pose's exact start (the game takes it from a car model
 field); BACK reads "CAREER MENU" when the workshop was reached after a race.
 
@@ -1325,7 +1331,8 @@ has no `settings.dat` yet, keeps it in its `profile.toml` (`crew-scheme`).
 A car's DYNAMOMETER (`car_rolling`, a screen of its own; shut while the car
 needs repair; free) puts the garage car, as its record has it (parts,
 chip, gears), on rollers in `rollingarage` (light `rolling`), the camera
-orbiting it as in the garage, the music at a quarter. "START DYNO TEST"
+orbiting it as in the garage, the menu music off and the soundtrack at a
+quarter of MUSIC (back to MUSIC as it closes). "START DYNO TEST"
 (97): the brake on. OK: the live panel (speed, power, torque, rpm and
 gear, each with its top) and "INITIALIZING" (98): a second of full
 throttle in neutral, three idling; then third gear (WARNING) and

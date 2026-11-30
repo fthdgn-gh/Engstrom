@@ -168,6 +168,7 @@ public:
     void setLanguages(std::vector<assets::Language> languages) { optionsScreens_.setLanguages(std::move(languages)); }
     // The soundtrack (the app's): the SOUNDTRACKS page ticks and auditions it.
     void setMusicPlayer(play::MusicPlayer* music) {
+        music_ = music;
         songs_ = music ? std::make_unique<play::SoundtrackScreen>(options_, *music, audio_, strings_) : nullptr;
     }
 
@@ -292,6 +293,15 @@ private:
     bool raceWanted_ = false;
     bool afterRace_ = false, afterRaceNews_ = false;  // back from a race: the loading screen, then on
     double clock_ = 0;                                // seconds of front end so far (the log)
+    // The workshop's soundtrack (docs/formats/career.md, "The workshop"):
+    // the playlist instead of the menu music, its level (a share of MUSIC)
+    // easing to its target on the 1/60 s clock.
+    play::MusicPlayer* music_ = nullptr;
+    float soundtrackLevel_ = 0, soundtrackTarget_ = 0;
+    double soundtrackClock_ = 0;
+    void switchToSoundtrack();
+    void restoreMenuMusic();
+    void stepSoundtrack(float seconds);
 };
 
 } // namespace engstrom

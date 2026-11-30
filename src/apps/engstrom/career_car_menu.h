@@ -55,6 +55,7 @@ public:
     // After a purchase on top: the money, class, power and the car shown
     // again (the cursor kept).
     void refresh(play::FrontEndWindow& w);
+    bool needsRepair() const { return needsRepair_; }
     int car() const { return car_; }
     // The garage view (the styling shops' previews and camera).
     play::ShowroomView* view() { return view_.get(); }
