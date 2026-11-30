@@ -6,9 +6,9 @@
 // element ids (setText, setValue, ...), as the game's own screens do.
 // Formats: docs/formats/ui-windows.md.
 //
-// Not drawn yet: 3D views (the race map), movies, tickers, menus and their
-// navigation, transitions other than FADEIN, and per-corner vertex colours
-// on boxes (meters blend theirs along the bar).
+// Drawn by their owners: 3D views, movies, menus' navigation, transitions
+// other than FADEIN (UiScreen::setLooks). Not drawn yet: the vertical part
+// of per-corner vertex colours on boxes (meters blend theirs along the bar).
 
 #include "assets/frontend/ui_window.h"
 #include "assets/graphics/d8f_font.h"
@@ -186,8 +186,11 @@ public:
         bool scrolling = false;
         float captionAlpha = 1;
         std::vector<bool> disabled;
+        int help = -1;  // the selected item's help caption line (its HelpText ticker), -1 none
     };
     void setMenuView(const std::string& id, MenuView view);
+    // The window opened (again): its tickers start over.
+    void restartTickers();
     // While a message box is open the windows behind it draw only their
     // elements whose id contains "FRAME_" (docs/formats/front-end.md, "Each
     // frame").
@@ -258,6 +261,16 @@ private:
         float arrowSpread = -1;  // AutoArrows' distance from the centre (-1 until first drawn)
         bool hasItems = false;
         std::vector<std::string> items;  // a menu's items set by code (setMenuItems)
+        // A ticker's run (a Ticker element's, or a menu's HelpText line):
+        // what it shows and for what (restarted when either changes), its
+        // offset from the right edge, fade in and speed ramp.
+        struct Ticker {
+            std::string text;
+            int key = -1;
+            bool started = false;
+            float offset = 0, fade = 0, ramp = 0, loop = 0;
+        };
+        mutable Ticker ticker, help;
     };
     float lastDraw_ = -1;  // draw()'s `seconds` last time (the menus' easing)
     float frameTime_ = 0;  // seconds since then
@@ -295,6 +308,12 @@ private:
                   float alpha, float seconds);
     void text(gfx::Device& device, const assets::UiElement& e, const State& state, const Span& span, float top,
               float height, const std::string& s, float alpha);
+    // A ticker (docs/formats/ui-windows.md, "Tickers"): `s` in font
+    // `fontName` and `colour` scrolling right to left through the rectangle
+    // (pixels), clipped to it; `key` restarts it when it changes, as a new
+    // text does.
+    void ticker(gfx::Device& device, State::Ticker& t, const std::string& fontName, const float colour[4],
+                const Span& sp, float top, float height, const std::string& s, int key, float speed, float alpha);
     // Draws `cps` from `pen` on `baseline` (pixels); `fixedAdvance` > 0: that
     // advance (in the font's units) for every character but ' ' and '_'.
     void glyphs(gfx::Device& device, const Font& f, float scale, float pen, float baseline,

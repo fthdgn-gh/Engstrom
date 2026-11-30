@@ -155,6 +155,13 @@ void UiScreen::setMenuView(const std::string& id, MenuView view) {
     menuViews_[core::toLower(id)] = std::move(view);
 }
 
+void UiScreen::restartTickers() {
+    for (auto& [id, s] : states_) {
+        s.ticker.started = false;
+        s.help.started = false;
+    }
+}
+
 void UiScreen::setSelected(const std::string& id, int item) {
     state(id).selected = item;
 }
@@ -494,6 +501,51 @@ UiScreen::Span UiScreen::span(float x, float width, int edges) const {
     const float centre = x + width / 2;
     const float offset = centre < 0.3f ? 0.0f : centre > 0.7f ? width_ - base : (width_ - base) / 2;
     return {offset + x * base, width * base, base};
+}
+
+void UiScreen::ticker(gfx::Device& device, State::Ticker& t, const std::string& fontName, const float colour[4],
+                      const Span& sp, float top, float height, const std::string& s, int key, float speed,
+                      float alpha) {
+    const bool native = textSize_ == TextSize::Native;
+    const Font* f = font(fontName, native ? nativeFontWidth(width_, height_) : fontWidth(sp.scale, sp.scale * 0.75f));
+    if (!f) return;
+    const float scale = native ? nativeDrawScale(width_, height_) : sp.scale / float(f->screenWidth);
+    const std::vector<uint32_t> cps = codePoints(s);
+    const float textWidth = measure(*f, scale, cps);
+    // A new text (or what it is for): back to the start, still and unseen.
+    if (!t.started || t.text != s || t.key != key) {
+        t.started = true;
+        t.text = s;
+        t.key = key;
+        t.loop = textWidth + sp.width;
+        t.offset = std::clamp(std::min(t.loop * 0.5f, 0.95f * sp.width), 0.0f, 550.0f);
+        t.fade = 0.0f;
+        t.ramp = 0.0f;
+    }
+    if (s.empty()) return;
+    // A second's fade in where it starts; then the speed ramps up over a
+    // second to `speed` x 400 pixels a second; past its loop it comes in at
+    // the right edge again.
+    if (alpha < 1.0f) {
+        t.fade = 0.0f;  // (held while its window's transition runs)
+    } else if (t.fade < 1.0f) {
+        t.fade = std::min(1.0f, t.fade + frameTime_);
+    } else {
+        t.ramp = std::min(1.0f, t.ramp + frameTime_);
+        t.offset += frameTime_ * speed * t.ramp * 400.0f;
+        if (t.offset > t.loop) t.offset = 0.0f;
+    }
+    float savedClip[4];
+    std::copy(clip_, clip_ + 4, savedClip);
+    clip_[0] = sp.x / width_;
+    clip_[1] = top / height_;
+    clip_[2] = sp.width / width_;
+    clip_[3] = height / height_;
+    float c[4] = {colour[0], colour[1], colour[2], t.fade * alpha};
+    const float lineHeight = float(f->data.lineHeight()) * scale;
+    const float pen = sp.x + sp.width - 2.0f - t.offset;
+    glyphs(device, *f, scale, std::trunc(pen), std::trunc(top + height * 0.5f + lineHeight * 0.3f), cps, c, 0.0f);
+    std::copy(savedClip, savedClip + 4, clip_);
 }
 
 void UiScreen::text(gfx::Device& device, const assets::UiElement& e, const State& state, const Span& sp, float top,
@@ -1156,8 +1208,40 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
                 str = line >= 0 && size_t(line) < captions_.size() ? captions_[size_t(line)] : "";
             }
             text(device, e, s, sp, y, h, str, alpha);
+        } else if (type == "ticker") {
+            // docs/formats/ui-windows.md, "Tickers": its text (set by code,
+            // else its Caption) in its Font, at TickerSpeed (0.25).
+            std::string str = s.text;
+            if (!s.hasText || !firstOfId) {
+                const assets::UiProperty* cap = e.find("Caption");
+                const int line = cap && !cap->values.empty() ? std::atoi(cap->values[0].c_str()) : -1;
+                str = line >= 0 && size_t(line) < captions_.size() ? captions_[size_t(line)] : "";
+            }
+            const assets::UiProperty* fp = e.find("Font");
+            if (fp && !fp->values.empty()) {
+                float colour[4];
+                colourOf(fp, 1, colour);
+                if (s.hasTextColour) std::copy(s.textColour, s.textColour + 4, colour);
+                ticker(device, s.ticker, fp->values[0], colour, sp, y, h, str, 0,
+                       number(e.find("TickerSpeed"), 0, 0.25f), alpha);
+            }
         } else if (type == "menu") {
             drawMenu(device, e, s, x, y, w, h, alpha, seconds);
+            // Its HelpText: a ticker at its own place (screen fractions)
+            // showing the selected item's help line, restarted at each move.
+            const assets::UiProperty* hp = e.find("HelpText");
+            const auto view = menuViews_.find(core::toLower(e.id));
+            if (hp && hp->values.size() >= 5 && view != menuViews_.end()) {
+                const int line = view->second.help;
+                const std::string str = line >= 0 && size_t(line) < captions_.size() ? captions_[size_t(line)] : "";
+                float colour[4];
+                colourOf(hp, 5, colour);
+                const float hx = number(hp, 0, 0.0f), hy = number(hp, 1, 0.0f);
+                const float hw = number(hp, 2, 0.0f), hh = number(hp, 3, 0.0f);
+                const Span hs = span(hx, hw, 1);
+                ticker(device, s.help, hp->values[4], colour, hs, hy * height_, hh * height_, str,
+                       view->second.selected, 0.25f, alpha);
+            }
         } else if (type == "meter") {
             // The fill: MeterTexture over the value's share of the width
             // (HORIZONTAL) or height (from the bottom), shaded from the

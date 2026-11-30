@@ -130,6 +130,35 @@ pixels) above and below, p rising 0 to 1 in half a second, again.
 flag picks; the port rounds), and what sets the 42-column mode (no grey
 block).
 
+### Tickers
+
+A `Ticker` element (`BeginTicker name x y w h`) is one line of text that
+scrolls right to left through its rectangle, clipped to it, in its `Font`
+and colour (its `Align`, `HighFont`, `Shadowed`, `Multiline` and
+`Autoscroll` do nothing), at `TickerSpeed` (0.25). A menu's `HelpText x y w
+h font A R G B` makes one of its own at that place (screen fractions, not
+the menu's), speed 0.25, showing the selected item's help line (none for
+−1), drawn after the menu.
+
+- **A new text** (the code sets one, the menu's selection moves, the
+  window opens) starts it again: its loop is the text's width plus the
+  rectangle's; the text's end sits clamp(min(loop / 2, 0.95 × the width), 0,
+  550) pixels from the right edge, less 2 (so short text starts centred);
+  unseen and still.
+- **Each frame** (dt capped at 0.1 s): for its first second it only fades in
+  (its alpha replaces the colour's); then its speed ramps up over a second
+  to speed × 400 pixels a second (0.25: 100), the offset growing by it,
+  back to 0 once past the loop (the text comes in again at the right edge;
+  one copy, no fade). It scrolls even when it fits. The baseline is the
+  rectangle's middle plus 0.3 of a line. While its window's transition
+  runs, it stays unseen.
+- Speeds are screen pixels, as the game's (not scaled to the layout).
+
+Seen: the career menu's help line (y 0.804), the workshop's and its shops'
+(0.808, 0.813); the options pages' and the grid walk's RACEINFO tickers sit
+below the screen (y 1.25). **Open:** the start position and the still
+second, read live; whether a `Caption`-only ticker keeps its text.
+
 ### 3D views
 
 A `Begin3d` element is a 3D view drawn in its rectangle. Its lens is fixed
@@ -304,8 +333,9 @@ Corner colours shade boxes with or without a texture (left to right only).
 A text the code makes Multiline with `Autoscroll` (the credits) starts at
 its box's bottom and rises 30 pixels a second, clipped to the box, and
 starts again once its last line has gone past the top.
-Not drawn yet: `3d` elements other than the race map, movies, tickers,
-sliders, colour charts, the vertical part of corner shading.
+Not drawn yet: the vertical part of corner shading (3D views, movies,
+tickers, sliders and colour charts are drawn by their owners' code or as
+above).
 
 ## The race map
 

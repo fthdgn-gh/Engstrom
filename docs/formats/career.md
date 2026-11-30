@@ -1038,7 +1038,8 @@ easing to MUSIC by 0.12 of the gap each 1/60 s; leaving the workshop eases
 it out (stopped once under 0.001) and brings the menu music back (the game
 eases that too, 0.06 a tick; the port switches it at once).
 
-**Not yet:** the menu's help line. **Open:**
+The selected item's help line runs on the menu's help ticker (ui-windows.md,
+"Tickers"). **Open:**
 the first camera pose's exact start (the game takes it from a car model
 field); BACK reads "CAREER MENU" when the workshop was reached after a race.
 

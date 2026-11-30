@@ -170,7 +170,9 @@ eh (fractions of the screen); IH is `ItemHeight`.
   selected caption's width + 15) / 2 + 25; no left arrow on the first item,
   no right arrow on the last.
 - **HelpText** puts a ticker at its own rectangle (screen fractions) showing
-  the selected item's help line; the options menu's sits below the screen.
+  the selected item's help line, started again at each move and when the
+  window opens ([ui-windows.md](ui-windows.md#tickers)); the options menu's
+  sits below the screen.
 
 **Buttons** (`Button` elements) move focus by the names in their
 `UpButton`/`DownButton`/`LeftButton`/`RightButton` (wrap only if the data

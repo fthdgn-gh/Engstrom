@@ -71,6 +71,7 @@ void FrontEndWindow::eraseMenuItemAt(const std::string& menu, size_t index) {
 
 void FrontEndWindow::opened(const frontend::Navigator& navigator) {
     transitions_->restart();
+    screen_->restartTickers();
     menus_->opened(navigator, name_);
 }
 
@@ -119,6 +120,7 @@ void FrontEndWindow::draw(gfx::Device& device, MoviePlayer& movies, float width,
         view.scrolling = menu->scrolling();
         view.captionAlpha = menu->captionAlpha();
         for (const frontend::MenuItem& item : menu->items()) view.disabled.push_back(!item.enabled);
+        if (const frontend::MenuItem* item = menu->selectedItem()) view.help = item->help;
         screen_->setMenuView(e.id, std::move(view));
     }
     // Its movies: `Movie <name>`, looped when `Looped` follows.
