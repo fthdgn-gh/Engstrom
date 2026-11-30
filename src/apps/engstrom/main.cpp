@@ -338,6 +338,13 @@ int run(int argc, char** argv) {
         const engstrom::ProfileStore::Crew crew = profiles.crew(current);
         return game::career::PlayerCrew{crew.name, crew.logo};
     };
+    career.readScheme = [&]() -> std::optional<std::vector<uint8_t>> {
+        if (current.empty()) return std::nullopt;
+        return profiles.crewScheme(current);
+    };
+    career.writeScheme = [&](const std::vector<uint8_t>& scheme) {
+        return !current.empty() && profiles.writeCrewScheme(current, scheme);
+    };
     frontEnd.setCareerProfile(std::move(career));
     // The soundtrack, made once: its playlist carries on from race to race.
     play::MusicPlayer music(settings.gameDir);

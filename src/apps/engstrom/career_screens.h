@@ -31,7 +31,16 @@ public:
         std::function<bool(const std::vector<uint8_t>&)> write;
         std::function<std::string()> name;
         std::function<game::career::PlayerCrew()> crew;  // the profile's crew name and logo
+        // The crew's car scheme (the profile's settings.dat), and saving it.
+        std::function<std::optional<std::vector<uint8_t>>()> readScheme;
+        std::function<bool(const std::vector<uint8_t>&)> writeScheme;
     };
+    std::optional<std::vector<uint8_t>> crewScheme() const {
+        return profile_.readScheme ? profile_.readScheme() : std::nullopt;
+    }
+    bool saveCrewScheme(const std::vector<uint8_t>& scheme) const {
+        return profile_.writeScheme && profile_.writeScheme(scheme);
+    }
     void setProfile(Profile profile) { profile_ = std::move(profile); }
 
     // CAREER chosen: the profile's career read. Continue: it has one past its

@@ -186,6 +186,7 @@ said:
 | 0x225 | SPEED DEPENDENT STEERING, 0 = ticked (0x229: a second value) |
 | 0x22d | FORCE FEEDBACK strength (a float; 0x231: a second one) |
 | 0x23d | STEERING SENSITIVITY (a float; 0x241: a second one) |
+| 0x245 | the crew's car scheme, 17 values: base, metallic, pearlescent colours, metallic and pearlescent shine (floats), the dials' two colours, tint (float 0..1), sponsor decals shown, their colour, the decal, its colour, rim colour, rim coloured, rim, neon, its colour (docs/formats/career.md, "The crew's scheme"; **Open:** a new profile's) |
 | 0x289 | A.I. DIFFICULTY: 0 normal, 1 hard |
 | 0x28d, 0x2cd | VOICE: the input and output devices' names (64 bytes each, 0-ended) |
 

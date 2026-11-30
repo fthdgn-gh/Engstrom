@@ -87,6 +87,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       parts_(strings_),
       styling_(strings_),
       paint_(strings_),
+      scheme_(strings_),
       profileScreens_(strings_, settings.gameDir),
       optionsScreens_(options, strings_, [this] { optionsChanged(); }),
       saveOptions_(std::move(saveOptions)),
@@ -252,6 +253,7 @@ void FrontEnd::opened(const std::string& name) {
             }
         }
         if (kind == "careerpartlevels") parts_.openLevels(w);
+        if (kind == "careerscheme") scheme_.open(w);
         if (driveKind(kind)) {
             parts_.setPreview(&preview_);
             parts_.openDrive(kind, w, window("carsel"));
@@ -444,6 +446,7 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
         if (what == "phone_price") out += phone_.price();
         if (what == "part_buy") out += parts_.buyText();
         if (what == "gears_ask") out += parts_.gearsText();
+        if (what == "scheme") out += scheme_.text();
         if (what == "style_buy") out += styling_.buyText();
         if (what == "paint_ask") out += paint_.askText();
         if (what == "part_remove") out += parts_.removeText();
@@ -662,6 +665,19 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
             const frontend::Flow::Entry* e = flow_.window(top);
             styling_.close(e ? core::toLower(e->get("kind")) : std::string(), window("carsel"));
             if (auto r = flow_.route(top, route)) follow(*r);
+        }
+        return;
+    }
+    // The crew's scheme saved (the profile's), or applied to the car (paid).
+    if (name == "career_scheme_ask") {
+        if (answer != play::MsgBox::Answer::Yes) return;
+        const std::string top = navigator_.top();
+        if (scheme_.answer(true) && !career_.saveCrewScheme(CareerSchemeScreen::toBytes(scheme_.crew())))
+            showMessage("save_failed");
+        window("carsel").screen().setText("FRAME_CASH",
+                                          careerMoney(career_.career() ? career_.career()->state().player.money : 0));
+        if (!top.empty()) {
+            if (auto r = flow_.route(top, "back")) follow(*r);
         }
         return;
     }
@@ -1663,6 +1679,17 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 carMenu_.hideMenu(window(name));
                 if (auto route = flow_.route(name, "shop")) follow(*route);
                 break;
+            case C::Scheme:
+                if (career_.career()) {
+                    // The crew's scheme as the profile keeps it (none: all 0).
+                    carMenu_.hideMenu(window(name));
+                    preview_.use(*career_.career(), carMenu_.car(), carMenu_.view());
+                    const auto bytes = career_.crewScheme();
+                    scheme_.use(*career_.career(), carMenu_.car(), &preview_,
+                                bytes ? CareerSchemeScreen::fromBytes(*bytes) : CareerSchemeScreen::Scheme{});
+                    if (auto route = flow_.route(name, "scheme")) follow(*route);
+                }
+                break;
             case C::Customise:
                 carMenu_.hideMenu(window(name));
                 if (career_.career()) parts_.use(*career_.career(), carMenu_.car());
@@ -1688,6 +1715,22 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 break;
             case C::AskCreate:
                 showMessage("career_host_create");
+                break;
+            case C::None:
+                break;
+        }
+    } else if (kind == "careerscheme") {
+        using C = CareerSchemeScreen::Choice;
+        switch (scheme_.step(window(name), code, sounds_)) {
+            case C::Back:
+                if (auto route = flow_.route(name, "back")) follow(*route);
+                break;
+            case C::Ask:
+                showMessage("career_scheme_ask");
+                break;
+            case C::Box:
+            case C::Refused:
+                showMessage("career_scheme_box");
                 break;
             case C::None:
                 break;

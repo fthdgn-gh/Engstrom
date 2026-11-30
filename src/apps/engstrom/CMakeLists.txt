@@ -20,6 +20,7 @@ add_executable(engstrom
     career_event_screens.cpp
     career_flyer.cpp
     career_gridwalk.cpp
+    career_scheme_screen.cpp
     career_screens.cpp
     career_text.cpp
     custom_screens.cpp

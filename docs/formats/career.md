@@ -1246,6 +1246,27 @@ each previewed on the rims; $500 (asked; money at least that); BACK puts
 back the colour numbered at the open, the third when the rim had none
 (coloured, free).
 
+## The crew's scheme
+
+A car's CREW CAR SCHEME (`schememenu`, over its menu): SAVE AS CREW'S
+SCHEME keeps the car's look (as it was when the screen opened) as the
+crew's, the profile's (`settings.dat`, [saves.md](saves.md)), free: "SAVE
+THIS SCHEME. YOUR EXISTING CREW SCHEME WILL BE OVERWRITTEN!" (1916), or
+"THIS SCHEME IS ALREADY SAVED" (1919). APPLY SCHEME TO CAR puts the crew's
+look on the car while it is highlighted (the PROTO decal only on a
+prototype); its SELECT asks "APPLY YOUR CREW'S SCHEME TO THIS CAR." (1917)
+with the cost of what differs: base $1,000, metallic $3,000 (a scheme
+metallic with all three channels lit), pearlescent $5,000 (one other than
+the scheme's base), rim colour $500, tint $299, a rim its price, a decal
+$2,000; the dials, sponsor decals, colours, neon and shine are free. It
+needs more money than that (else the cost and INSUFFICIENT CASH, NO); YES
+pays (not counted in the car's investment) and the car keeps the look.
+"THIS SCHEME IS ALREADY APPLIED" (1920) when nothing differs (a crew PROTO
+decal matching any). Before either, the scheme's tint and shines within
+0.05 of the car's are taken as the car's. BACK puts the car's own look
+back. The scheme's other readers (crew races?) are **Open**; a profile
+Engstrom made has no `settings.dat` to keep one in yet.
+
 ## Car spec
 
 CAR SPEC (`car_stats2` from a car's menu, `car_stats2purple` elsewhere: the

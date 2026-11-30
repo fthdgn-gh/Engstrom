@@ -36,6 +36,7 @@ public:
         AskSell,    // "Sell this car for"
         Shop,       // TUNING SHOP
         Customise,  // CUSTOMIZE
+        Scheme,     // CREW CAR SCHEME
     };
     Choice step(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
     void animate(float seconds);

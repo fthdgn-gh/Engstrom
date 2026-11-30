@@ -20,6 +20,7 @@
 #include "career_paint_shop.h"
 #include "career_parts_shop.h"
 #include "career_phone_screens.h"
+#include "career_scheme_screen.h"
 #include "career_screens.h"
 #include "career_styling_shop.h"
 #include "career_tuning_shop.h"
@@ -228,6 +229,7 @@ private:
     CareerPartsShop parts_;
     CareerStylingShop styling_;
     CareerPaintShop paint_;
+    CareerSchemeScreen scheme_;
     GaragePreview preview_;        // the workshop's car as the shops change it
     int careerBoxLine_ = 0;        // the line a career box shows (career_part_box)
     bool careerFromRace_ = false;  // back in the career from a race, until the hub opens

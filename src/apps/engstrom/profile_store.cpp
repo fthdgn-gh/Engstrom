@@ -324,6 +324,34 @@ bool ProfileStore::writeCareer(const std::string& name, const std::vector<uint8_
     return true;
 }
 
+namespace {
+constexpr size_t kSchemeAt = 0x245, kSchemeSize = 0x44;
+} // namespace
+
+std::optional<std::vector<uint8_t>> ProfileStore::crewScheme(const std::string& name) const {
+    const auto sections = read(name);
+    if (!sections) return std::nullopt;
+    const auto it = sections->find("settings.dat");
+    if (it == sections->end() || it->second.size() < kSchemeAt + kSchemeSize) return std::nullopt;
+    return std::vector<uint8_t>(it->second.begin() + long(kSchemeAt),
+                                it->second.begin() + long(kSchemeAt + kSchemeSize));
+}
+
+bool ProfileStore::writeCrewScheme(const std::string& name, const std::vector<uint8_t>& scheme) {
+    const auto sections = read(name);
+    if (!sections || scheme.size() != kSchemeSize) return false;
+    const auto it = sections->find("settings.dat");
+    if (it == sections->end() || it->second.size() < kSchemeAt + kSchemeSize) {
+        core::logWarning("profile " + name + ": no settings.dat to keep the crew's scheme in");
+        return false;
+    }
+    std::vector<uint8_t> settings = it->second;
+    std::copy(scheme.begin(), scheme.end(), settings.begin() + long(kSchemeAt));
+    if (!writeSection(name, "settings.dat", settings)) return false;
+    core::logInfo("profile " + name + ": crew scheme saved");
+    return true;
+}
+
 bool ProfileStore::writeSection(const std::string& name, const std::string& section, const std::vector<uint8_t>& data) {
     const auto profile = find(name);
     if (!profile) return false;
