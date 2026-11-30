@@ -1384,10 +1384,13 @@ its rpm with a draw of −5..4; the curves sampled in third gear each 74.62
 rpm with ASR off (each sample a draw of −3..2 more); the draws are the
 game's rand() (the career's sequence). The run's tops become the car's
 last run (saved with it, in the units shown). Traction control (ASR) is on
-throughout. Each 1/60 s frame runs one
+throughout, and the car has no air drag (its DragCoefficient is 0 on the
+rollers, against 1.55 in a race; read live): a stock CR-X's run goes 3rd
+to 5th in about 30 s (152 bhp at 7498 rpm, 124 lb·ft, 151 mph). Each 1/60 s frame runs one
 physics step (the port's tick; the game steps once per drawn frame).
 **Open:** a car that never passes 97 % in a gear never ends its run (the
-game's rule: BACK leaves); where the game puts the rollers (it takes a
+game's rule: BACK leaves); whether a car's airfoils lose their drag on the
+rollers too (the CR-X has none); where the game puts the rollers (it takes a
 length of the car's dynamics off the wheels' places); which wheel turns
 them; whether the readouts round or truncate.
 

@@ -29,10 +29,11 @@ physics::CollisionMesh flatGround() {
     return physics::CollisionMesh(c, 20000.0f);
 }
 
-// The dynamometer turns the car's traction control on (every frame, in the
-// game).
-assets::CarDynamics withAsr(assets::CarDynamics d) {
+// The dynamometer's car: traction control on (every frame, in the game) and
+// no air drag (its DragCoefficient reads 0 on the rollers, 1.55 in a race).
+assets::CarDynamics onRollers(assets::CarDynamics d) {
     d.asr = true;
+    d.dragCoefficient = 0.0f;
     return d;
 }
 
@@ -45,7 +46,7 @@ int Dynamometer::whole(float v) {
 
 Dynamometer::Dynamometer(const RaceCar& car, bool mph, core::CrtRandom& random)
     : ground_(std::make_unique<physics::CollisionMesh>(flatGround())),
-      vehicle_(std::make_unique<physics::Vehicle>(withAsr(car.dynamics), car.upgrades, car.shapes)),
+      vehicle_(std::make_unique<physics::Vehicle>(onRollers(car.dynamics), car.upgrades, car.shapes)),
       mph_(mph),
       random_(random) {
     vehicle_->place({0, 0, 0}, 0.0f);
