@@ -981,6 +981,47 @@ soundtrack the game switches to for a car that needs no repair. **Open:**
 the first camera pose's exact start (the game takes it from a car model
 field); BACK reads "CAREER MENU" when the workshop was reached after a race.
 
+## The tuning shop
+
+The workshop's TUNING SHOP (`modshop`, over a car's menu) sells **packs**,
+built afresh at every visit (so the makers, and the rand() stream, change):
+
+1. Every (turbo, exhaust, induction) level triple, each −1 (none) to 3,
+   turbo outermost and induction innermost, not all −1, each at most the
+   car's unlock for that category and at least its fitted level. For each,
+   a part per category: a maker drawn among those with parts of that level
+   (`rand() % makers`, file order), its first part of the level. The
+   induction goes on when above the fitted level; the exhaust and turbo
+   go on when the **induction's** level is above their fitted level (the
+   game compares that one; so a fitted exhaust or turbo is only upgraded
+   in packs with a higher induction).
+2. The power with those parts gives the class; the triple is kept when the
+   rounded power is above the car's (truncated) and its class has no pack
+   yet or a weaker one. Then extras: nitro, suspension, brakes, tyres at
+   min(unlock, the triple's highest level) when above the fitted ones.
+3. A category whose level is the fitted one is not in the pack. The price
+   is the parts' COST. The meters: ACCELERATION 0.3 × the PHYSICS first
+   value of induction, exhaust and turbo; TOP SPEED their second, set to
+   0.1 / 0.25 / 0.35 by a nitro of level 0 / 1 / 2; BRAKING 0.4 × brakes'
+   and tyres' third; HANDLING 0.4 × suspension's and tyres' fourth; each 0..1
+   (a better triple of a class adds to the earlier values).
+4. A nitro-only pack in the car's class when the nitro unlock is above the
+   fitted nitro and no pack landed there.
+
+The screen: "ASSESSING TUNING UPGRADE AVAILABILIY" for 3 s with three
+WARNING beeps (BACK leaves), then "UPGRADE CLASS n" strongest at the top,
+the cursor on the weakest; per pack NEW BHP, CLASS and its meter (1.0 above
+900 bhp), PRICE, the four meters, and per row (induction, suspension,
+exhaust, brakes, tyres, turbo, nitro) its level ("1".."3", "P") and maker's
+logo, or a grey icon. OK: bought only with more money than the price
+("INSUFFICIENT CASH" and NO otherwise); "BUY UPGRADE CLASS n / $price / ARE
+YOU SURE?"; YES fits the parts, the nitro tank is full and wear cleared,
+the price is spent on the car, the car's menu shows the new power (and
+"Congratulations! This is now a prototype car.", 1542, when it is one now)
+and the shop closes. With no pack: "No upgrades available!" and "This car's
+performance is maxed" (every unlock at 3) or "Race this car to unlock or
+win more mods". **Open:** German puts the pack's name before "BUY".
+
 ## The crew and stats screens
 
 - **CREW** (`CMSCrew`): four slots (the player first), each a picture

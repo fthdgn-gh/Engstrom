@@ -685,6 +685,7 @@ follow  = "BACKMENU"
 on.back = "goto cmscarcollection2"
 on.sold = "goto cmscarcollection2"
 on.stats = "goto cmsstatscarcollection"
+on.shop  = "open modshop"
 on.spec = "open car_stats2"
 
 # CAR SPEC (docs/formats/career.md, "Car spec"), opened on top; its logos
@@ -799,3 +800,23 @@ on.back = "goto cmsstatsmenu"
 kind      = "CareerStatsCars"
 on.back   = "goto cmsstatsmenu"
 on.modcar = "goto carsel"
+
+# The tuning shop (docs/formats/career.md, "The tuning shop") over a car's
+# menu.
+[window.modshop]
+kind = "CareerTuningShop"
+
+# "No upgrades available!" (1799) and why (1800 / 1801).
+[message.career_shop_none]
+choices     = "ok"
+career_text = "shop_none"
+
+# "BUY UPGRADE CLASS n", the price, "ARE YOU SURE?".
+[message.career_shop_buy]
+choices     = "yesno"
+career_text = "shop_buy"
+
+# "Congratulations! This is now a prototype car." (1542)
+[message.career_now_prototype]
+choices = "ok"
+lines   = [1542]

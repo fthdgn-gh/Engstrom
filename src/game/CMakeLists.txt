@@ -19,6 +19,7 @@ add_library(engstrom_game STATIC
     camera/tv_camera.cpp
     career/career.cpp
     career/career_cars.cpp
+    career/career_tuning.cpp
     career/career_data.cpp
     career/career_hosting.cpp
     career/career_bets.cpp

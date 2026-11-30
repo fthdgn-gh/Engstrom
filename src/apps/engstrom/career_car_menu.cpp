@@ -121,6 +121,7 @@ CareerCarMenu::Choice CareerCarMenu::step(play::FrontEndWindow& w, frontend::UiC
     if (a == "leave") return Choice::Leave;
     if (a == "details") return Choice::Spec;
     if (a == "sell") return Choice::AskSell;
+    if (a == "shop") return Choice::Shop;
     if (a == "repair") {
         if (!needsRepair_) return Choice::None;
         const game::career::CarRecord& r = record();
@@ -162,6 +163,15 @@ void CareerCarMenu::repair(play::FrontEndWindow& w) {
     career_->repairCar(car_);
     // The menu again on the clean car.
     open(w, *career_, car_);
+}
+
+void CareerCarMenu::refresh(play::FrontEndWindow& w) {
+    if (!career_ || car_ < 0) return;
+    const frontend::Menu* menu = w.menus().find("MENU");
+    const int at = menu ? menu->selected() : 0;
+    open(w, *career_, car_);
+    if (frontend::Menu* m = w.menus().find("MENU")) m->select(at);
+    hideMenu(w);  // the shop is still on top
 }
 
 void CareerCarMenu::sell() {

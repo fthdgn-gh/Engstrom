@@ -18,6 +18,7 @@
 #include "career_info_screens.h"
 #include "career_phone_screens.h"
 #include "career_screens.h"
+#include "career_tuning_shop.h"
 #include "custom_screens.h"
 #include "extras_screens.h"
 #include "frontend/flow.h"
@@ -216,6 +217,7 @@ private:
     CareerHostScreens host_;
     CareerPhoneScreens phone_;
     CareerInfoScreens info_;
+    CareerTuningShop shop_;
     // The car a car's menu opens on, and whether it came from the stats'
     // car collection (its leave goes back there).
     int carselCar_ = -1;

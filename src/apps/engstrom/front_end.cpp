@@ -60,6 +60,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       host_(device, settings.gameDir, strings_, settings.widescreen),
       phone_(strings_),
       info_(strings_),
+      shop_(strings_),
       profileScreens_(strings_, settings.gameDir),
       optionsScreens_(options, strings_, [this] { optionsChanged(); }),
       saveOptions_(std::move(saveOptions)),
@@ -178,6 +179,8 @@ void FrontEnd::opened(const std::string& name) {
             host_.openSetup(w);
         }
         if (kind == "careerhostrace") host_.openRace(w);
+        if (kind == "careertuningshop" && career_.career() && carMenu_.car() >= 0)
+            shop_.open(w, *career_.career(), carMenu_.car());
         if (kind == "careerhostsummary") host_.openSummary(w);
         if (kind == "careerrespect" && career_.career()) {
             careerAfter_.openRespect(w, *career_.career());
@@ -342,6 +345,8 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
             if (strings_.size() > 86) out += "\n" + strings_[86];
         }
         if (what == "phone_price") out += phone_.price();
+        if (what == "shop_none") out += shop_.noPacksText();
+        if (what == "shop_buy") out += shop_.buyText();
         if (what == "host_refusal") {
             const int l = host_.refusal();
             if (l > 0 && size_t(l) < strings_.size()) out += strings_[size_t(l)];
@@ -511,6 +516,17 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
     // The workshop's "Repair this car for": charged and repaired.
     if (name == "career_workshop_repair") {
         if (answer == play::MsgBox::Answer::Yes && !navigator_.top().empty()) dealer_.repair(window(navigator_.top()));
+        return;
+    }
+    // The tuning shop's pack bought: the car's menu shows it, the shop
+    // closes (a prototype now: the game's box).
+    if (name == "career_shop_buy") {
+        if (answer == play::MsgBox::Answer::Yes) {
+            const bool prototype = shop_.buy();
+            carMenu_.refresh(window("carsel"));
+            navigator_.request(frontend::Navigator::Move::Close);
+            if (prototype) showMessage("career_now_prototype");
+        }
         return;
     }
     // "Buy this phone for": bought, the choice closes.
@@ -1483,6 +1499,10 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             case C::AskSell:
                 showMessage("career_carmenu_sell");
                 break;
+            case C::Shop:
+                carMenu_.hideMenu(window(name));
+                if (auto route = flow_.route(name, "shop")) follow(*route);
+                break;
             case C::None:
                 break;
         }
@@ -1503,6 +1523,25 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 break;
             case C::AskCreate:
                 showMessage("career_host_create");
+                break;
+            case C::None:
+                break;
+        }
+    } else if (kind == "careertuningshop") {
+        using C = CareerTuningShop::Choice;
+        switch (shop_.step(window(name), code, sounds_, seconds)) {
+            case C::Close:
+                navigator_.request(frontend::Navigator::Move::Close);
+                break;
+            case C::NoPacks:
+                navigator_.request(frontend::Navigator::Move::Close);
+                showMessage("career_shop_none");
+                break;
+            case C::AskBuy:
+                showMessage("career_shop_buy");
+                break;
+            case C::NoCash:
+                showMessage("career_buy_nocash");
                 break;
             case C::None:
                 break;

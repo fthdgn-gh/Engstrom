@@ -33,6 +33,7 @@ public:
         AskRepair,  // "Repair this car for"
         NoCash,     // the repair costs more than the money
         AskSell,    // "Sell this car for"
+        Shop,       // TUNING SHOP
     };
     Choice step(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
     void animate(float seconds);
@@ -46,6 +47,9 @@ public:
     // YES: repaired (the menu opens again on the clean car); sold.
     void repair(play::FrontEndWindow& w);
     void sell();
+    // After a purchase on top: the money, class, power and the car shown
+    // again (the cursor kept).
+    void refresh(play::FrontEndWindow& w);
     int car() const { return car_; }
 
 private:
