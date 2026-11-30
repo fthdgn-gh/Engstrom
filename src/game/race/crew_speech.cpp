@@ -112,6 +112,7 @@ int CrewSpeech::pickMate(Speaker& s, Car& car, const Player& player, float dt) {
                    : s.lastMode == 0 ? lines_.steady[1]
                                      : lines_.steady[2];
             s.cooldown = kCooldown;
+            car.popup = true;
         }
         s.lastMode = car.mode;
     }
@@ -121,6 +122,7 @@ int CrewSpeech::pickMate(Speaker& s, Car& car, const Player& player, float dt) {
         if (gained && player.known && s.passArmed && car.playerBehind) {
             // Passed the player: no cooldown, the place not kept.
             line = lines_.passedPlayer;
+            car.popup = true;
             s.passArmed = false;
         } else {
             const int p = car.place;
@@ -129,6 +131,7 @@ int CrewSpeech::pickMate(Speaker& s, Car& car, const Player& player, float dt) {
             if (p == carCount) line = lines_.placeLast;  // now last
             s.lastPlace = p;
             s.passArmed = true;
+            car.popup = true;
             s.cooldown = kCooldown;
         }
     }
@@ -160,18 +163,21 @@ int CrewSpeech::pickMate(Speaker& s, Car& car, const Player& player, float dt) {
     if (car.spun && s.spinTimer < 0.0f && ready()) {
         line = lines_.spun;
         car.easeOff = true;
+        car.popup = true;
         s.spinTimer = kRepeatWait;
         s.cooldown = kCooldown;
     }
     // 7. Blocked.
     if (car.blocked > 0.5f && s.blockedTimer < 0.0f && ready()) {
         line = lines_.blocked;
+        car.popup = true;
         s.blockedTimer = kRepeatWait;
         s.cooldown = kCooldown;
     }
     // 8. Tailgated, or the meter over 1.9.
     if ((car.tailgated > 2.0f || car.meter > 1.9f) && s.tailgateTimer < 0.0f && ready()) {
         line = lines_.tailgated;
+        car.popup = true;
         s.tailgateTimer = kRepeatWait;
         s.cooldown = kCooldown;
     }
@@ -180,6 +186,7 @@ int CrewSpeech::pickMate(Speaker& s, Car& car, const Player& player, float dt) {
         if (car.carMark == mark && ready()) {
             line = lines_.carKnock[size_t(mark - 1)];
             car.carMark = 0;
+            car.popup = true;
             s.cooldown = kCooldown;
         }
     }
@@ -187,6 +194,7 @@ int CrewSpeech::pickMate(Speaker& s, Car& car, const Player& player, float dt) {
         if (car.wallMark == mark && ready()) {
             line = lines_.wallKnock[size_t(mark - 1)];
             car.wallMark = 0;
+            car.popup = true;
             s.cooldown = kCooldown;
         }
     }

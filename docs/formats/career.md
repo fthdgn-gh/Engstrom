@@ -846,6 +846,36 @@ any race's; the track cost is paid, and the clock walks to the day (the
 meeting follows). A hosted race needs as many crew mates as drivers per
 crew, and 5000 left to race it.
 
+## The crew panel
+
+In a career race with the player's crew mates in it (driving or watching),
+the race HUD (`hud_race`, `hud_sprint`) shows a row per crew mate, up to
+three, all race long (no other race shows them): `DPAD1` at the bottom,
+`DPAD2`, `DPAD3` above (`goodtime11`, left aligned), each with its key
+picture (`DPADCONTROL01..03`, the game's own textures: they show the
+game's Q/W, A/S, Z/X keys and pad buttons whatever the controls are). Row k
+is the k-th crew mate in grid order, fixed for the race.
+
+- **Text**: short name, the place with its suffix ("st", "nd", "rd", "th":
+  lines 37–40 by the place's last digit) and the driving mode ("Low",
+  "Medium", "High": lines 464–466), e.g. "Amber 2nd High".
+- **Colour**: red 236, blue 1, green (2 − meter) × 118 (0..236, rounded),
+  236 on every other step while the meter is over 1.9.
+- **Blink**: when the mate's speech makes one of its checks that blink
+  (its mode, its place, a spin, blocked, tailgated, a knock; audio-banks.md,
+  "Race speech"), its row blinks: blank while a 0.25 s cycle is in its
+  first 0.1 s, 1 s of those blank moments in all.
+- **Crew orders**: DRIVER_TACTICS_UP / DOWN move row 1's mate's mode up or
+  down, _RIGHT / _LEFT row 2's, DRIVER_TACTICS3_UP / DOWN row 3's (0..2;
+  each press once); an order ends a forced ease-off. Crew mates never
+  choose a mode themselves, so an order holds for the race (but for a
+  forced ease-off: opponents.md, "Driver modes"). No sound but the mate's
+  speech line for its new mode. The keys also show the name tags
+  (opponents.md, "Name tags").
+
+**Open:** row 3's cap in 1.1 (2 in 1.0); whether a held key repeats an
+order (the port: once a press).
+
 ## A rival crew's look
 
 A rival crew's car is shown and raced in its crew's look (the crew file's

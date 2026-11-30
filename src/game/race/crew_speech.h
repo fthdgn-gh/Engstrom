@@ -32,6 +32,7 @@ public:
         bool playerBehind = false;  // the car one place behind is the player's
         bool playerAhead = false;   // the car one place ahead is the player's
         bool easeOff = false;       // out: its spin line was picked; it eases off (mode 0, 10 s)
+        bool popup = false;         // out: a check that blinks its crew panel row fired
     };
     struct Player {
         bool known = false;  // the player drives

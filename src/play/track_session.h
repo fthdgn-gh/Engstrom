@@ -243,6 +243,13 @@ private:
     int speechRival_ = -1;  // its car, -1 none
     void startSpeech();
     void stepSpeech(float seconds);
+    // The crew panel (docs/formats/career.md, "The crew panel"): a career
+    // race's crew mates' rows on the HUD all race, and the crew orders.
+    std::array<float, 3> rowBlink_{};  // s of blinking left, by row
+    float blinkClock_ = 0;             // the blink's 0.25 s cycle
+    std::array<bool, 6> orderHeld_{};  // the order keys last step
+    std::vector<int> crewRows() const;
+    void stepCrewPanel(float seconds);
     std::unique_ptr<RaceOpening> opening_;
     std::unique_ptr<MotionBlur> motionBlur_;
     std::unique_ptr<Exposure> exposure_;

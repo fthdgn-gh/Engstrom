@@ -379,11 +379,73 @@ void TrackSession::stepSpeech(float seconds) {
             if (mates[k].easeOff) car.ai.startEaseOff(1);  // (its spin line: it eases off)
         }
         if (entry >= 0) speech_->queue(entry);
+        // Its crew panel row blinks.
+        for (size_t k = 0; k < mates.size() && k < rowBlink_.size(); ++k) {
+            if (mates[k].popup) rowBlink_[k] = 1.0f;
+        }
     }
     // While a line waits or plays, the effects and the soundtrack at half.
     const float duck = speech_->duck();
     if (sound_) sound_->setVolume(config_.sfxVolume * duck);
     if (config_.music) config_.music->setVolume((config_.options ? config_.options->music : 0.9f) * duck);
+}
+
+std::vector<int> TrackSession::crewRows() const {
+    // The player's crew mates in the race, in grid order (the first three).
+    std::vector<int> rows;
+    if (!driver_ || !config_.race || !config_.race->career) return rows;
+    const game::RaceSession& session = driver_->session();
+    for (int i = 0; i < session.carCount() && rows.size() < 3; ++i) {
+        const auto& car = session.car(i);
+        if (car.crew == 0 && car.member != 0 && !car.player) rows.push_back(i);
+    }
+    return rows;
+}
+
+void TrackSession::stepCrewPanel(float seconds) {
+    // docs/formats/career.md, "The crew panel": row k (1 at the bottom) the
+    // k-th crew mate: its name, place and mode, coloured by its meter; a row
+    // blinks after its mate's speech.
+    const std::vector<int> rows = crewRows();
+    if (rows.empty() || !screen_ || !screen_->window()) return;
+    game::RaceSession& session = driver_->session();
+    scene::UiScreen& w = *screen_->window();
+    const std::vector<std::string>& strings = screen_->strings();
+    const auto line = [&](int n) { return n >= 0 && size_t(n) < strings.size() ? strings[size_t(n)] : std::string(); };
+    blinkClock_ -= seconds;
+    if (blinkClock_ < 0.0f) blinkClock_ += 0.25f;
+    const bool flash = (session.steps() & 1) != 0;
+    for (size_t r = 0; r < 3; ++r) {
+        const std::string text = "DPAD" + std::to_string(r + 1), icon = "DPADCONTROL0" + std::to_string(r + 1);
+        const bool on = r < rows.size();
+        w.setVisible(text, on);
+        w.setVisible(icon, on);
+        if (!on) continue;
+        const auto& car = session.car(rows[r]);
+        const int place = car.place, ten = place % 10;
+        const int suffix = ten == 1 ? 37 : ten == 2 ? 38 : ten == 3 ? 39 : 40;  // st, nd, rd, th
+        std::string row = car.driverName + " " + std::to_string(place) + line(suffix) + " " +
+                          line(464 + std::clamp(car.ai.mode(), 0, 2));  // Low, Medium, High
+        if (rowBlink_[r] > 0.0f && blinkClock_ < 0.1f) {
+            row.clear();
+            rowBlink_[r] -= seconds;
+        }
+        w.setText(text, row);
+        const float meter = car.ai.meter();
+        const float green =
+            flash && meter > 1.9f ? 236.0f : std::round(std::clamp((2.0f - meter) * 118.0f, 0.0f, 236.0f));
+        const float colour[4] = {236.0f / 255.0f, green / 255.0f, 1.0f / 255.0f, 1.0f};
+        w.setTextColour(text, colour);
+    }
+    // The orders: up and down for rows 1, 2, 3 (each press once).
+    static const char* const kOrders[6] = {"DRIVER_TACTICS_UP",   "DRIVER_TACTICS_DOWN", "DRIVER_TACTICS_RIGHT",
+                                           "DRIVER_TACTICS_LEFT", "DRIVER_TACTICS3_UP",  "DRIVER_TACTICS3_DOWN"};
+    for (size_t k = 0; k < 6; ++k) {
+        const bool held = actions_->active(kOrders[k]);
+        const size_t row = k / 2;
+        if (held && !orderHeld_[k] && row < rows.size()) session.car(rows[row]).ai.order(k % 2 == 0 ? 1 : -1, 2);
+        orderHeld_[k] = held;
+    }
 }
 
 void TrackSession::restart(const game::Replay* play, bool intro) {
@@ -616,7 +678,10 @@ TrackSession::Event TrackSession::update(float seconds) {
         return event;
     }
     const bool live = !replayScreen_ && !config_.replay;
-    if (live) stepSpeech(seconds);
+    if (live) {
+        stepSpeech(seconds);
+        stepCrewPanel(seconds);
+    }
     const int me = driver_->session().playerIndex();
     const bool finished = driver_->session().over();
     // PAUSE opens it in a live race until the player's finish, the opening
