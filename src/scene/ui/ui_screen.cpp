@@ -346,8 +346,54 @@ gfx::TextureId UiScreen::texture(const std::string& name) {
             gfx::TextureId id = 0;
             uint32_t w = 0, h = 0;
             std::vector<uint8_t> rgba;
-            const auto data = core::GameFiles::readFile(file);
-            if (data && core::readPng(*data, w, h, rgba)) {
+            // "a|b": the pictures side by side, cropped to their drawings
+            // (a shared height) with a gap between, to fill a small slot.
+            struct Part {
+                uint32_t w = 0, h = 0;
+                std::vector<uint8_t> rgba;
+                uint32_t x0 = 0, x1 = 0, y0 = 0, y1 = 0;  // the drawing's bounds (alpha), x1/y1 past it
+            };
+            std::vector<Part> parts;
+            bool read = true;
+            for (size_t from = 0; read && from <= file.size();) {
+                const size_t bar = std::min(file.find('|', from), file.size());
+                Part part;
+                const auto data = core::GameFiles::readFile(file.substr(from, bar - from));
+                read = data && core::readPng(*data, part.w, part.h, part.rgba);
+                part.x0 = part.w, part.y0 = part.h;
+                for (uint32_t y = 0; read && y < part.h; ++y) {
+                    for (uint32_t x = 0; x < part.w; ++x) {
+                        if (part.rgba[(size_t(y) * part.w + x) * 4 + 3] < 16) continue;
+                        part.x0 = std::min(part.x0, x), part.x1 = std::max(part.x1, x + 1);
+                        part.y0 = std::min(part.y0, y), part.y1 = std::max(part.y1, y + 1);
+                    }
+                }
+                if (read && part.x1 == 0) part.x0 = 0, part.x1 = part.w, part.y0 = 0, part.y1 = part.h;
+                parts.push_back(std::move(part));
+                from = bar + 1;
+            }
+            if (parts.size() == 1 && read) {
+                w = parts[0].w, h = parts[0].h;
+                rgba = std::move(parts[0].rgba);
+            } else if (read) {
+                uint32_t top = UINT32_MAX, bottom = 0;
+                for (const Part& p : parts) top = std::min(top, p.y0), bottom = std::max(bottom, p.y1);
+                h = bottom - top;
+                const uint32_t gap = h / 6;
+                for (const Part& p : parts) w += (p.x1 - p.x0) + (w ? gap : 0);
+                rgba.assign(size_t(w) * h * 4, 0);
+                uint32_t at = 0;
+                for (const Part& p : parts) {
+                    if (at) at += gap;
+                    for (uint32_t y = 0; y < h; ++y) {
+                        if (top + y >= p.h) break;
+                        std::copy_n(p.rgba.data() + (size_t(top + y) * p.w + p.x0) * 4, size_t(p.x1 - p.x0) * 4,
+                                    rgba.data() + (size_t(y) * w + at) * 4);
+                    }
+                    at += p.x1 - p.x0;
+                }
+            }
+            if (read && w > 0) {
                 id = device_.createTexture(gfx::TextureFormat::RGBA8, {{w, h, rgba.data(), rgba.size()}});
                 gfx::Sampler sampler;
                 sampler.addressU = sampler.addressV = gfx::AddressMode::Clamp;
@@ -1089,6 +1135,12 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
             uv[1] = s.uvs[2];
             uv[2] = s.uvs[1];
             uv[3] = s.uvs[3];
+        }
+        // A prompt shown as the port's picture: the whole of it (the UVs
+        // are the game's texture's).
+        if (!texName.empty() && promptPictures() && !promptPictures()(core::toLower(texName)).empty()) {
+            uv[0] = uv[1] = 0.0f;
+            uv[2] = uv[3] = 1.0f;
         }
         // Animated <cols> <rows> <fps> (the loading spinner, the parts
         // screens' arrows): the texture is a grid of cells, numbered row by

@@ -852,9 +852,11 @@ In a career race with the player's crew mates in it (driving or watching),
 the race HUD (`hud_race`, `hud_sprint`) shows a row per crew mate, up to
 three, all race long (no other race shows them): `DPAD1` at the bottom,
 `DPAD2`, `DPAD3` above (`goodtime11`, left aligned), each with its key
-picture (`DPADCONTROL01..03`, the game's own textures: they show the
-game's Q/W, A/S, Z/X keys and pad buttons whatever the controls are). Row k
-is the k-th crew mate in grid order, fixed for the race.
+picture (`DPADCONTROL01..03`: the game's textures show its Q/W, A/S, Z/X
+keys whatever the controls; the port shows the keys or pad controls bound
+to the row's orders, its own pictures, in the row's colour: the game's
+stay white; docs/port/frontend.md, "Prompts"). Row k is the k-th crew mate
+in grid order, fixed for the race.
 
 - **Text**: short name, the place with its suffix ("st", "nd", "rd", "th":
   lines 37–40 by the place's last digit) and the driving mode ("Low",

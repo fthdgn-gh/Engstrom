@@ -10,3 +10,12 @@ ui_selecta = "SELECT"
 ui_back    = "BACK"
 ui_selectb = "SELECT2"
 ui_selectc = "SELECT3"
+
+# Pictures the game draws of its own keys (Q W, A S, Z X: the race HUD's crew
+# panel, docs/formats/career.md, "The crew panel"), shown instead as the keys
+# or pad controls bound to these driving actions (the DRIVER1 map), side by
+# side in this order, on the device in use.
+[pairs]
+ui_crewcontrol_updown    = ["DRIVER_TACTICS_DOWN", "DRIVER_TACTICS_UP"]
+ui_crewcontrol_leftright = ["DRIVER_TACTICS_LEFT", "DRIVER_TACTICS_RIGHT"]
+ui_crewcontrol_buttons   = ["DRIVER_TACTICS3_DOWN", "DRIVER_TACTICS3_UP"]

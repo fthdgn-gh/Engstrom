@@ -436,6 +436,7 @@ void TrackSession::stepCrewPanel(float seconds) {
             flash && meter > 1.9f ? 236.0f : std::round(std::clamp((2.0f - meter) * 118.0f, 0.0f, 236.0f));
         const float colour[4] = {236.0f / 255.0f, green / 255.0f, 1.0f / 255.0f, 1.0f};
         w.setTextColour(text, colour);
+        w.setColour(icon, colour);  // (the port's key pictures in the row's colour; the game's stay white)
     }
     // The orders: up and down for rows 1, 2, 3 (each press once).
     static const char* const kOrders[6] = {"DRIVER_TACTICS_UP",   "DRIVER_TACTICS_DOWN", "DRIVER_TACTICS_RIGHT",

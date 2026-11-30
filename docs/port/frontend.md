@@ -282,6 +282,12 @@ used last:
   of the pad control that action is bound to in the controls' UI map
   (so a rebinding shows), `data/prompts/<layout>/<control>.png`
   (`play::PromptPictures`, through `scene::UiScreen::setPromptPictures`).
+  A picture the game draws of its own keys for two driving actions (the
+  crew panel's Q W, A S, Z X; `config/prompts.toml`'s `[pairs]`) shows
+  the two controls bound to them in the player's controls preset, on
+  either device: pad pictures, or key caps (`data/prompts/keys/<key>.png`,
+  the controls files' key names), side by side and cropped to fill the
+  slot. A port picture is drawn whole (not by the game texture's UVs).
   The layout is the pad's face buttons: `letters` (A bottom, B right, X
   left, Y top), `letters-mirrored` (the same letters, B bottom and A
   right), `shapes` (cross, circle, square, triangle); any other pad takes

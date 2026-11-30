@@ -23,6 +23,7 @@
 #include "input/prompt_device.h"
 #include "menu_stats.h"
 #include "platform/platform.h"
+#include "play/controls_preset.h"
 #include "play/prompt_pictures.h"
 #include "play/showroom_view.h"
 #include "scene/ui/ui_screen.h"
@@ -249,9 +250,16 @@ int run(int argc, char** argv) {
     const auto promptDevice = [&]() -> const input::PromptDevice& {
         return promptsForced ? forcedPrompts : promptTracker.device();
     };
-    const play::PromptPictures promptPictures(controls, programFolder);
+    // From the player's controls (the preset's driving keys for the crew
+    // panel's pictures); again as each race starts (OPTIONS may change it).
+    std::unique_ptr<play::PromptPictures> promptPictures;
+    const auto makePromptPictures = [&] {
+        promptPictures = std::make_unique<play::PromptPictures>(
+            play::loadPlayerControls(files, options.controlsPreset, settingsDir), programFolder);
+    };
+    makePromptPictures();
     scene::UiScreen::setPromptPictures(
-        [&](const std::string& texture) { return promptPictures.picture(texture, promptDevice()); });
+        [&](const std::string& texture) { return promptPictures->picture(texture, promptDevice()); });
     const auto saveOptions = [&] { engstrom::saveOptions(settingsDir, options); };
     play::ControlsScreen controlsScreen(files, settingsDir, window->devices(), strings, options);
     engstrom::FrontEnd frontEnd(*device, settings, std::move(flow), std::move(strings), args.first, options,
@@ -448,6 +456,7 @@ int run(int argc, char** argv) {
         if (!race && frontEnd.raceWanted()) {
             shoot(0.0f, true);  // (the loading screen, as it stays during the load)
             const game::RaceSpec& wanted = *frontEnd.raceWanted();
+            makePromptPictures();
             play::TrackSession::Config c;
             if (play::arcadeRaceConfig(settings.gameDir, wanted, wanted.number, c)) {
                 c.entries = frontEnd.raceEntries();  // a career race's grid

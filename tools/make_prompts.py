@@ -6,10 +6,14 @@ marking. Nothing is taken from any maker's art or names; the labels
 are the buttons' common markings.
 
     python tools/make_prompts.py          # writes data/prompts/<layout>/<control>.png
+                                          # and data/prompts/keys/<key>.png
 
-The files are named after the control's place (south, east, west, north,
-lb, rb, lt, rt, ls, rs, back, start, dpad_up...), whatever the family calls
-it. 64 x 64, drawn at 4x and reduced. Needs Pillow.
+The pad files are named after the control's place (south, east, west,
+north, lb, rb, lt, rt, ls, rs, back, start, dpad_up...), whatever the family
+calls it; the keyboard's after the controls files' key names without KEY_
+(a, 1, up, lshift...), drawn as a key cap with its marking, for the prompts
+the game has no picture of (the crew panel's orders). 64 x 64, drawn at 4x
+and reduced. Needs Pillow.
 """
 
 import os
@@ -106,22 +110,64 @@ def pill(label, path):
 
 
 def dpad(direction, path):
+    # The cross's outline, the arm pressed filled (bold enough to read small,
+    # as on the race HUD's crew panel).
     img = canvas()
     d = ImageDraw.Draw(img)
     s = SIZE * SS
-    c, arm, half = s / 2, s * 0.42, s * 0.15
-    for name, box in {
-        "up": (c - half, c - arm, c + half, c),
-        "down": (c - half, c, c + half, c + arm),
-        "left": (c - arm, c - half, c, c + half),
-        "right": (c, c - half, c + arm, c + half),
-    }.items():
-        d.rounded_rectangle(box, radius=3 * SS, fill=WHITE if name == direction else FAINT)
-    d.rectangle((c - half, c - half, c + half, c + half), fill=FAINT)
+    c, arm, half, w = s / 2, s * 0.46, s * 0.17, 5 * SS
+    cross = [(c - half, c - arm), (c + half, c - arm), (c + half, c - half), (c + arm, c - half),
+             (c + arm, c + half), (c + half, c + half), (c + half, c + arm), (c - half, c + arm),
+             (c - half, c + half), (c - arm, c + half), (c - arm, c - half), (c - half, c - half)]
+    d.polygon(cross, outline=WHITE, width=w)
+    arms = {
+        "up": (c - half, c - arm, c + half, c - half),
+        "down": (c - half, c + half, c + half, c + arm),
+        "left": (c - arm, c - half, c - half, c + half),
+        "right": (c + half, c - half, c + arm, c + half),
+    }
+    d.rectangle(arms[direction], fill=WHITE)
+    done(img, path)
+
+
+# The keyboard keys a key cap is drawn for: the controls files' names
+# (KEY_<name>) and their marking ("" for an arrow).
+KEYS = {**{chr(c).lower(): chr(c) for c in range(ord("A"), ord("Z") + 1)},
+        **{str(i): str(i) for i in range(10)},
+        **{f"numpad{i}": f"NUM{i}" for i in range(10)},
+        **{f"f{i}": f"F{i}" for i in range(1, 13)},
+        "up": "", "down": "", "left": "", "right": "",
+        "space": "SPACE", "return": "ENTER", "escape": "ESC", "tab": "TAB", "back": "BKSP",
+        "insert": "INS", "delete": "DEL", "home": "HOME", "end": "END",
+        "prior": "PGUP", "pgup": "PGUP", "next": "PGDN", "pgdn": "PGDN",
+        "lcontrol": "CTRL", "rcontrol": "CTRL", "lshift": "SHIFT", "rshift": "SHIFT",
+        "lmenu": "ALT", "rmenu": "ALT", "comma": ",", "period": ".", "minus": "-", "equals": "="}
+
+
+def keycap(name, label, path):
+    img = canvas()
+    d = ImageDraw.Draw(img)
+    s = SIZE * SS
+    m = 3 * SS
+    d.rounded_rectangle((m, m, s - m, s - m), radius=10 * SS, outline=WHITE, width=6 * SS)
+    if label:
+        centred_text(d, (m, m, s - m, s - m), label, 44 * SS)
+    else:
+        # An arrow key: its arrow.
+        c, r = s / 2, s * 0.2
+        turn = {"up": 0, "right": 1, "down": 2, "left": 3}[name]
+        pts = [(0, -r), (r, r * 0.6), (-r, r * 0.6)]
+        for _ in range(turn):
+            pts = [(-y, x) for x, y in pts]
+        d.polygon([(c + x, c + y) for x, y in pts], fill=WHITE)
     done(img, path)
 
 
 def main():
+    folder = os.path.join(OUT, "keys")
+    os.makedirs(folder, exist_ok=True)
+    for name, label in KEYS.items():
+        keycap(name, label, os.path.join(folder, name + ".png"))
     for family in FACES:
         folder = os.path.join(OUT, family)
         os.makedirs(folder, exist_ok=True)
