@@ -736,6 +736,37 @@ any class, its reward as the first prize unless already won.
 
 A refusal's respect change is shown (`CMSRespectMsg`) and applied at once.
 
+**The screens.** The phone (`CMSMobilePhone`) covers the screen beneath:
+the phone model's picture (`ui_moto`, `ui_moto_02`, `ui_sharp_01`,
+`ui_sharp_02`, `ui_sony_02`, `ui_sony`), the caller's portrait (a leader's,
+`ui_crewmember_NN` for a crew mate, `ui_MrJeff` for the dealer), the caller
+line and the call's text (wrapped, centred). The music drops to a quarter
+of MUSIC while it is open.
+
+- **Opened by the player** (the hub's MOBILE PHONE): "CONTACTS" (314) and
+  the contact list over it (`CMSMobilePhoneContacts`; the names as stored,
+  the cursor on the first, the portrait of the leader of crew *value*
+  following it, for a crew mate's contact too, as the game codes it). OK
+  dials (`Dial`, then "RINGING" (1638) 0.8 s of each second and `RingOut`
+  every 2 s from 3 s on; OK while ringing answers at once); CHANGE PHONE
+  (the second select) opens `CMSMobileChoose`: the six phones, OK on another
+  asks "Buy this phone for " (1824) + 100, 100, 150, 150, 200 or 200, or
+  "Cannot buy this phone. Insufficient cash." (1825); BACK hangs up.
+- **A call ringing**: the caller's name ("NEW MESSAGE", 336, for the
+  dealer), `RingIn` at once and every 2 s; only ANSWER (OK); no BACK.
+- **The answers** (`CMSMobilePhoneMenu`), a centred list under the text; a
+  crew leader's challenge list shows the highlighted challenge's kind (372
+  + type, " (Completed)" when won), its car and its target ("Score n", "n
+  MPH" or "n KPH" × 1.6093, "Time m:s:h") over the portrait; a crew mate's
+  call shows Skill (1767) and Composure (1769) meters, which stay on the
+  reply to "Join my crew?". The first host challenge of a career first shows
+  "Host Rights Challenge. ..." (1636).
+
+**Not yet:** the leaders' lines (the UI speech bank's `ldr_<leader>_NN`,
+by the call); the crew and respect overview screens' rings (those screens
+are not in Engstrom yet); advice's dialling. **Open:** what gives ANSWER
+its focus (the port takes it as focused).
+
 ## Hosting
 
 OK on a free day the calendar offers ("The calendar") opens the meet's

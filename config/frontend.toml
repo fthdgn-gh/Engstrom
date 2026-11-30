@@ -220,7 +220,7 @@ on.Workshop   = "goto cmscarcollection2"
 on.Respect    = "message not_yet"
 on.Stats      = "message not_yet"
 on.Crew       = "message not_yet"
-on.Phone      = "message not_yet"
+on.Phone      = "open cmsmobilephone"
 on.Dealership = "goto cmscardealership"
 on.back       = "message career_leave"
 on.left       = "goto menu"
@@ -737,3 +737,31 @@ lines   = [1613]
 [message.career_buy_done]
 choices = "ok"
 lines   = [458]
+
+# The mobile phone (docs/formats/career.md, "The phone"): rings over the hub
+# and the calendar, or the hub's MOBILE PHONE; the contacts, the answers,
+# buying another phone (the profile's phone choice, here as a purchase).
+[window.cmsmobilephone]
+kind = "CareerPhone"
+
+[window.cmsmobilephonecontacts]
+kind = "CareerPhoneContacts"
+
+[window.cmsmobilephonemenu]
+kind = "CareerPhoneMenu"
+
+# "Host Rights Challenge. If you win this race ..." (1636), once a career.
+[message.career_phone_host_rights]
+choices = "ok"
+lines   = [1636]
+
+# "Buy this phone for " (1824) + the price; "Cannot buy this phone.
+# Insufficient cash." (1825).
+[message.career_phone_buy]
+choices     = "yesno"
+lines       = [1824]
+career_text = "phone_price"
+
+[message.career_phone_nocash]
+choices = "ok"
+lines   = [1825]

@@ -58,6 +58,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       carMenu_(device, settings.gameDir, strings_, settings.widescreen),
       carSpec_(strings_),
       host_(device, settings.gameDir, strings_, settings.widescreen),
+      phone_(strings_),
       profileScreens_(strings_, settings.gameDir),
       optionsScreens_(options, strings_, [this] { optionsChanged(); }),
       saveOptions_(std::move(saveOptions)),
@@ -192,7 +193,17 @@ void FrontEnd::opened(const std::string& name) {
         }
         if (kind == "keyboard") profileScreens_.openKeyboard(w);
         if (kind == "chooselogo") profileScreens_.openLogo(w);
-        if (kind == "choosephone") profileScreens_.openPhone(w);
+        if (kind == "choosephone" && !careerPhoneOpen()) profileScreens_.openPhone(w);
+        // The phone: the music low while it is open; the player's opening
+        // brings the contacts over it.
+        if (kind == "careerphone") {
+            phone_.use(career_.career());
+            phone_.setMiles(!options_.kph);
+            audio_.setMusicShare(0.25f);
+            if (phone_.openPhone(w)) navigator_.request(frontend::Navigator::Move::Open, "cmsmobilephonecontacts");
+        }
+        if (kind == "careerphonecontacts") phone_.openContacts(w);
+        if (kind == "careerphonemenu" && phone_.openAnswers(w)) showMessage("career_phone_host_rights");
         if (kind == "saveprofile") {
             // A driver of the name already: the game asks to overwrite.
             if (profileActions_.exists && profileActions_.exists(profileScreens_.name())) {
@@ -265,6 +276,21 @@ void FrontEnd::closed(const std::string& name) {
     if (const frontend::Flow::Entry* e = flow_.window(name)) {
         if (core::toLower(e->get("music")) == "after") audio_.startMusic();
     }
+    // The phone closed: the music back; a booked event takes the player to
+    // it (the days pass), a refusal's respect change shows.
+    if (const frontend::Flow::Entry* e = flow_.window(name); e && core::toLower(e->get("kind")) == "careerphone") {
+        audio_.setMusicShare(1.0f);
+        game::career::CareerPhone::RespectChange change;
+        if (const int slot = phone_.takeBooked(); slot >= 0 && career_.career()) {
+            career_.career()->travelTo(slot);
+            meetingEvent_ = slot;
+            events_.begin(*career_.career(), slot);
+            navigator_.request(frontend::Navigator::Move::SwitchTo, "cmsatmeeting");
+        } else if (phone_.takeRespectChange(change)) {
+            careerAfter_.setPopup(change.crew, int(change.newRespect - change.change), int(change.change), "");
+            navigator_.request(frontend::Navigator::Move::Open, "cmsrespectmsg");
+        }
+    }
 }
 
 std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
@@ -299,6 +325,7 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
             out += " " + (what == "carmenu_repair" ? carMenu_.repairPrice() : carMenu_.sellPrice());
             if (strings_.size() > 86) out += "\n" + strings_[86];
         }
+        if (what == "phone_price") out += phone_.price();
         if (what == "host_refusal") {
             const int l = host_.refusal();
             if (l > 0 && size_t(l) < strings_.size()) out += strings_[size_t(l)];
@@ -468,6 +495,14 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
     // The workshop's "Repair this car for": charged and repaired.
     if (name == "career_workshop_repair") {
         if (answer == play::MsgBox::Answer::Yes && !navigator_.top().empty()) dealer_.repair(window(navigator_.top()));
+        return;
+    }
+    // "Buy this phone for": bought, the choice closes.
+    if (name == "career_phone_buy") {
+        if (answer == play::MsgBox::Answer::Yes) {
+            phone_.buy();
+            navigator_.request(frontend::Navigator::Move::Close);
+        }
         return;
     }
     // Hosting: "Create event": made, and the meeting on its day.
@@ -862,6 +897,50 @@ void FrontEnd::step(frontend::UiCode code, const frontend::UiKeys& held, bool an
     stepScreen(name, code, anyPressed, anyHeld, seconds);
 }
 
+void FrontEnd::stepPhone(const std::string& name, const std::string& kind, frontend::UiCode code, float seconds) {
+    using N = frontend::Navigator::Move;
+    if (kind == "careerphone") {
+        switch (phone_.stepPhone(window(name), code, sounds_, seconds)) {
+            case CareerPhoneScreens::Choice::Close:
+                navigator_.request(N::Close);
+                break;
+            case CareerPhoneScreens::Choice::Answers:
+                navigator_.request(N::Open, "cmsmobilephonemenu");
+                break;
+            default:
+                break;
+        }
+    } else if (kind == "careerphonecontacts") {
+        switch (phone_.stepContacts(window(name), window("cmsmobilephone"), code, sounds_)) {
+            case CareerPhoneScreens::ContactChoice::Dialled:
+            case CareerPhoneScreens::ContactChoice::Back:
+                navigator_.request(N::Close);
+                break;
+            case CareerPhoneScreens::ContactChoice::ChangePhone:
+                navigator_.request(N::Open, "cmsmobilechoose");
+                break;
+            case CareerPhoneScreens::ContactChoice::None:
+                break;
+        }
+    } else if (kind == "careerphonemenu") {
+        if (phone_.stepAnswers(window(name), window("cmsmobilephone"), code, sounds_)) navigator_.request(N::Close);
+    } else {
+        switch (phone_.stepChoose(window(name), code, sounds_)) {
+            case CareerPhoneScreens::ChooseChoice::Close:
+                navigator_.request(N::Close);
+                break;
+            case CareerPhoneScreens::ChooseChoice::AskBuy:
+                showMessage("career_phone_buy");
+                break;
+            case CareerPhoneScreens::ChooseChoice::NoCash:
+                showMessage("career_phone_nocash");
+                break;
+            case CareerPhoneScreens::ChooseChoice::None:
+                break;
+        }
+    }
+}
+
 void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool anyPressed, bool anyHeld,
                           float seconds) {
     const frontend::Flow::Entry* e = flow_.window(name);
@@ -873,6 +952,19 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
     const auto go = [&](const std::string& to) {
         if (!to.empty()) navigator_.request(frontend::Navigator::Move::SwitchTo, to);
     };
+    // The phone rings on the hub and the calendar.
+    if ((kind == "careerhub" || kind == "careercalendar") && !navigator_.message() && !navigator_.pending()) {
+        phone_.use(career_.career());
+        if (phone_.deliver(seconds, name)) {
+            navigator_.request(frontend::Navigator::Move::Open, "cmsmobilephone");
+            return;
+        }
+    }
+    if (kind == "careerphone" || kind == "careerphonecontacts" || kind == "careerphonemenu" ||
+        (kind == "choosephone" && careerPhoneOpen())) {
+        stepPhone(name, kind, code, seconds);
+        return;
+    }
     if (kind == "pass") {
         go(next);
     } else if (kind == "timed") {
@@ -1394,6 +1486,11 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         // saves only when it changed.
         if (kind == "careerhub" && (action == "Dealership" || action == "Workshop") && career_.career())
             career_.career()->markMoney();
+        // MOBILE PHONE: the player opens it.
+        if (kind == "careerhub" && action == "Phone") {
+            phone_.use(career_.career());
+            phone_.openByPlayer();
+        }
         // The meeting: ENTER asks for the fee first; BACK asks before
         // leaving (docs/formats/career.md, "At the event").
         if (kind == "careermeeting") {
