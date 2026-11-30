@@ -197,7 +197,7 @@ void ShowroomView::pose(const physics::Vehicle& vehicle, float seconds) {
     car_->setPlacement(vehicle.placement());
     // The rollers under the axles (the first turned about), at the front
     // and rear wheels' z. Open: the game takes off a length of the car's
-    // (its dynamics +0xc8) from each; the port puts them under the wheels.
+    // (one of its dynamics values) from each; the port puts them under the wheels.
     if (vehicle.wheelCount() >= 3) {
         rollerAt_[0] = {0.0f, -3.0f, vehicle.wheelInfo(0).centre.z};
         rollerAt_[1] = {0.0f, -3.0f, vehicle.wheelInfo(2).centre.z};

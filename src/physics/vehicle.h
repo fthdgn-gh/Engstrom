@@ -99,7 +99,7 @@ public:
     }
     float brakePedal() const { return brakePedal_; }  // the last step's brake control, 0..1
     // The engine's torque after its braking, as the last evaluation made it
-    // (the game's +0x360: the dynamometer reads it).
+    // (what the dynamometer reads).
     float engineTorque() const { return engineTorque_; }
     // Held where place() put it (the dynamometer's rollers): the centre of
     // gravity back over its x and z, no turning, upright; its speed kept.
