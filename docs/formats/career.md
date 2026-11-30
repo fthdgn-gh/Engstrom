@@ -852,9 +852,11 @@ turns; the scrapyard's sun.
 WORKSHOP, only with cars in the garage) is the dealership's screen for the
 player's own cars, and opening it also ends the intro. One row per garage
 car: its name, " (D)" when it has any body damage. The rows are sorted by
-power, highest first, and then the damaged ones first (each pass keeps the
-order of equals). The six values of a car: STATE "Used", CONDITION "Good",
-or "Poor" when damaged, BHP (its power, rounded), DRIVE, CLASS and VALUE
+power, highest first, and then the damaged ones first (**Open:** the sort
+directions and whether the second pass keeps the order of equals are
+not checked in the game's code yet). The six values of a car: STATE "Used",
+CONDITION "Good", or "Poor" when damaged, BHP (its power, truncated), DRIVE,
+CLASS and VALUE
 (its sell value). The turntable shows the car as it is, and OK and CAR SPEC
 are hidden when the garage is empty. The cursor comes back to the row last
 used.
