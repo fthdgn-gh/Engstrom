@@ -40,7 +40,7 @@ const game::career::CarRecord& CareerCarMenu::record() const {
     return career_->state().garage[size_t(car_)];
 }
 
-void CareerCarMenu::open(play::FrontEndWindow& w, game::career::Career& career, int garageIndex) {
+void CareerCarMenu::open(play::FrontEndWindow& w, game::career::Career& career, int garageIndex, bool afterRace) {
     career_ = &career;
     car_ = garageIndex;
     scene::UiScreen& s = w.screen();
@@ -49,8 +49,8 @@ void CareerCarMenu::open(play::FrontEndWindow& w, game::career::Career& career, 
     if (car_ < 0 || car_ >= int(career.state().garage.size())) return;
     const game::career::CareerData& d = career.data();
     const game::career::CarRecord& r = record();
-    // Open: "CAREER MENU" (1970) when the workshop was reached from a race.
-    s.setText("BACK_TEXT", line(1953));
+    // "CAREER MENU" after a race (its leave goes to the hub), else "BACK".
+    s.setText("BACK_TEXT", line(afterRace ? 1970 : 1953));
     s.setText("FRAME_CASH", careerMoney(career.state().player.money));
     s.setText("PRICE", "");
     for (const char* id : {"PRICE", "PRICEBOX"}) s.setVisible(id, false);

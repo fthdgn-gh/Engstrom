@@ -154,6 +154,7 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "tutorial") openTutorial(w);
         // The hub: its header; a notice the day's rules bring (the bail-out,
         // the free repair) over it.
+        if (kind == "careerhub") careerFromRace_ = false;
         if (kind == "careerhub" && career_.openHub(w) > 0) showMessage("career_notice");
         // The calendar: its own events, the view on today's week the first
         // time; a career just completed says so.
@@ -161,6 +162,7 @@ void FrontEnd::opened(const std::string& name) {
             showMessage("career_complete");
         }
         if (kind == "careercalendar") calendarOpened_ = true;
+        if (kind == "careercalendar" && career_.career()) career_.career()->pinkSlipLost = false;
         if (kind == "careermeeting") events_.openMeeting(w);
         if (kind == "careercars") events_.openCars(w);
         if (kind == "careerdrivers") events_.openDrivers(w);
@@ -174,7 +176,8 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "careerworkshop" && career_.career())
             dealer_.openList(w, *career_.career(), CareerDealer::Mode::Workshop);
         if (kind == "careercarbuy") dealer_.openBuy(w);
-        if (kind == "careercarmenu" && career_.career()) carMenu_.open(w, *career_.career(), carselCar_);
+        if (kind == "careercarmenu" && career_.career())
+            carMenu_.open(w, *career_.career(), carselCar_, careerFromRace_);
         // The crew and stats screens.
         if (kind == "careercrew" || kind == "careerrespectoverview" || kind == "careerrespecthelp" ||
             kind == "careerstatsmenu" || kind == "careerstats" || kind == "careerstatscars" ||
@@ -1582,7 +1585,8 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             case C::Leave:
                 // To the car collection (or the stats' one it came from),
                 // saved when the money changed.
-                if (auto route = flow_.route(name, carselFromStats_ ? "stats" : "back")) follow(*route);
+                if (auto route = flow_.route(name, carselFromStats_ ? "stats" : careerFromRace_ ? "hub" : "back"))
+                    follow(*route);
                 if (career_.career() && career_.career()->moneyChangedSinceMark() && !career_.save())
                     showMessage("save_failed");
                 break;
@@ -1829,11 +1833,30 @@ void FrontEnd::careerNext(const std::string& from) {
         return;
     }
     // The new respect kept; then, Open: the game's SAVING... window here (the
-    // port saves at once). The garage on the car raced comes later (the
-    // port: the hub).
+    // port saves at once).
     if (c) c->commitRespect();
-    if (auto route = flow_.route(from, "continue")) follow(*route);
+    careerFromRace_ = true;
     if (!career_.save()) showMessage("save_failed");
+    // Then: the intro's dealership; the hub after a lost pink slip or a race
+    // watched; else the garage on the car raced (the player's grid car, else
+    // the crew's first, else the first). The money is marked either way.
+    const game::career::Meeting* m = events_.meeting();
+    std::string route = "continue";
+    if (c && c->state().player.introPending) {
+        route = "dealer";
+    } else if (c && !c->pinkSlipLost && m && !m->watching()) {
+        int car = -1, crewCar = -1;
+        for (const game::career::Meeting::GridEntry& g : m->grid()) {
+            if (g.crew != 0) continue;
+            if (crewCar < 0) crewCar = g.car;
+            if (g.member == 0 && car < 0) car = g.car;
+        }
+        carselCar_ = car >= 0 ? car : crewCar >= 0 ? crewCar : 0;
+        carselFromStats_ = false;
+        if (carselCar_ < int(c->state().garage.size())) route = "garage";
+    }
+    if (c && route != "continue") c->markMoney();
+    if (auto r = flow_.route(from, route)) follow(*r);
 }
 
 void FrontEnd::startCareerRace(const std::string& from) {

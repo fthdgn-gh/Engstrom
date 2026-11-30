@@ -24,7 +24,8 @@ public:
     ~CareerCarMenu();
 
     // Opened on garage car `garageIndex` (the window is built afresh).
-    void open(play::FrontEndWindow& w, game::career::Career& career, int garageIndex);
+    // `afterRace`: reached from a race's end (BACK reads CAREER MENU).
+    void open(play::FrontEndWindow& w, game::career::Career& career, int garageIndex, bool afterRace = false);
     enum class Choice {
         None,
         Leave,      // LEAVE WORKSHOP or BACK: to the car collection

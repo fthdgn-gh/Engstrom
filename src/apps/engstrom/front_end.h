@@ -225,7 +225,8 @@ private:
     CareerTuningShop shop_;
     CareerPartsShop parts_;
     CareerStylingShop styling_;
-    int careerBoxLine_ = 0;  // the line a career box shows (career_part_box)
+    int careerBoxLine_ = 0;        // the line a career box shows (career_part_box)
+    bool careerFromRace_ = false;  // back in the career from a race, until the hub opens
     // The car a car's menu opens on, and whether it came from the stats'
     // car collection (its leave goes back there).
     int carselCar_ = -1;

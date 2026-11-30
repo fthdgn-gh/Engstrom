@@ -494,6 +494,7 @@ void BetAftermath::close() {
             // The staked car (the garage's last since the save) is gone.
             if (!s.garage.empty()) s.garage.pop_back();
             rival.pinkSlips = 0;
+            career_.pinkSlipLost = true;
         } else if (int(s.garage.size()) < kGarageSize) {
             // A copy of the rival leader's car joins the garage.
             for (const Meeting::GridEntry& g : meeting_.grid()) {

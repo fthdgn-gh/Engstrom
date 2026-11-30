@@ -126,6 +126,9 @@ public:
     // The intro's repair bill for the lent car has been charged (the
     // session's: the game keeps it outside the career's save).
     bool introBillCharged = false;
+    // A pink slip lost since the calendar last opened: the next race's end
+    // goes to the hub, not the garage (the session's, as the game's).
+    bool pinkSlipLost = false;
     enum class Deal { Done, NoMoney, GarageFull };
     // Stock car `stock` bought: into the garage, the stock one fewer.
     Deal buyCar(int stock);

@@ -1373,11 +1373,17 @@ leader's scene after the race comes first. Then, in turn:
    `_05..08` (26..29); the last note stops it (**Open:** the player's own
    crew, which the game would read before the bank). The music plays
    at a quarter of its volume on both screens.
-3. Then the career is saved (the game's autosave) and the next screen:
-   the hub while a flag of the career is clear (it is then set; a lost
-   pink slip clears it; **Open:** its other writers), or when the player
-   neither drove nor entered; otherwise the garage on the car raced (**the
-   port: the hub**, until the garage is built).
+3. Then the career is saved (the game's autosave), the money is marked
+   ("Saving"), and the next screen is the first of:
+   - the intro still running: the dealership;
+   - a pink slip lost since the calendar last opened: the hub;
+   - the race watched, not entered: the hub;
+   - else the garage (`carsel`) on the car raced: the player's car on the
+     grid, else the crew's first, else the garage's first.
+   Back in the career from a race (until the hub opens), the garage's BACK
+   reads CAREER MENU (1970) and leaving goes to the hub. **Open:** a lost
+   pink slip with no summary or respect notes, which the game sends to
+   the garage on the car it is about to hand over (the port: the hub).
 
 A respect change outside a race (a bet, leaving an event) shows its popup
 (`CMSRespectMsg`): "RESPECT INCREASE" / "RESPECT DECREASE" (533 / 534),
