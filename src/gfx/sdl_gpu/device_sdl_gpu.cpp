@@ -596,6 +596,17 @@ public:
                        int(std::ceil(call.scissor[2] * float(frameSize_[0]))),
                        int(std::ceil(call.scissor[3] * float(frameSize_[1])))};
         }
+        // Inside the frame: a view or overlay reaching past its edges (the
+        // custom race's map starts a pixel or two above the screen) would
+        // give a scissor Vulkan and Metal take as invalid (drivers drop the
+        // draws; llvmpipe and Direct3D let it pass).
+        {
+            const int fw = int(frameSize_[0]), fh = int(frameSize_[1]);
+            const int x0 = std::clamp(scissor.x, 0, fw), y0 = std::clamp(scissor.y, 0, fh);
+            const int x1 = std::clamp(scissor.x + scissor.w, x0, fw);
+            const int y1 = std::clamp(scissor.y + scissor.h, y0, fh);
+            scissor = {x0, y0, x1 - x0, y1 - y0};
+        }
         if (!bound_.scissorSet || std::memcmp(&bound_.scissor, &scissor, sizeof scissor) != 0) {
             SDL_SetGPUScissor(pass_, &scissor);
             bound_.scissor = scissor;
