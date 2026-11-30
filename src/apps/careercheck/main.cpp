@@ -371,7 +371,7 @@ int meetings(Career& career, const std::string& installDir, bool raceIt) {
                             double(outcome.drivers[i].time));
         } else {
             for (size_t i = 0; i < m.grid().size(); ++i)
-                outcome.drivers.push_back({i + 1 < m.grid().size(), 100.0f - float(i), -1});
+                outcome.drivers.push_back({i + 1 < m.grid().size(), 100.0f - float(i), -1, {}});
             outcome.contactDamage[1] = 10;
         }
         const int moneyBefore = s.player.money;
