@@ -62,6 +62,10 @@ public:
     // some when it opens); drawn after the file's.
     void addElement(const assets::UiElement& element) { window_.elements.push_back(element); }
     void setText(const std::string& id, const std::string& text);  // instead of its caption
+    // The window's caption line `line` (its language file), empty when none.
+    std::string caption(int line) const {
+        return line >= 0 && size_t(line) < captions_.size() ? captions_[size_t(line)] : std::string();
+    }
     void setVisible(const std::string& id, bool visible);
     // A text or button drawn highlighted (its HighFont), as the focused
     // button is; until set, as the file says (its `Highlight` line).
@@ -241,7 +245,7 @@ private:
     float areaWidth() const { return layout_ == Layout::Stretched ? std::min(width_, height_ * 16.0f / 9.0f) : width_; }
     gfx::TextureId texture(const std::string& name);
     const Font* font(const std::string& name, int fileWidth);
-    int fontWidth(float width, float height) const;  // which font files a screen uses
+    int fontWidth(float width, float height) const;        // which font files a screen uses
     int nativeFontWidth(float width, float height) const;  // the files native text uses (finer below 720 lines)
     // cornerColours (optional): top left, top right, bottom left, bottom
     // right, interpolated across the quad in place of `colour`.

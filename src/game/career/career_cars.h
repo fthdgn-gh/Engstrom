@@ -27,6 +27,11 @@ float bodyDamage(const CarRecord& car);
 // the steering, neon and nitro-leak failures (not a blown turbo).
 void repairCar(CarRecord& car);
 
+// A car that must be repaired before it races (and whose workshop menu
+// offers REPAIR / MAINTAIN): body damage, tyres or brakes worn past 0.1, or
+// a fitted nitro's tank not full.
+bool needsRepair(const CarRecord& car);
+
 // What a race left on a car: each damage cell's dent (the grid's order) and
 // the failures latched.
 struct RaceDamage {
@@ -51,12 +56,13 @@ void computePower(CarRecord& car, const CareerData& data);
 int prototypeParts(const std::array<int8_t, kSlots>& parts, const CareerData& data);
 
 // A row of the workshop's list of the garage (docs/formats/career.md, "The
-// workshop"): the garage index, the car, damaged (any body damage), power,
-// sell value and drive. Sorted by power, highest first, then the damaged
-// ones first (each pass keeps the order of equals).
+// workshop"): the garage index, the car, damaged (any body damage), a
+// prototype (4 or more prototype-level parts), power, sell value and drive.
+// Sorted by power, highest first, then the damaged ones first (each pass
+// keeps the order of equals).
 struct GarageRow {
     int index = 0, car = 0;
-    bool damaged = false;
+    bool damaged = false, prototype = false;
     int bhp = 0, sellValue = 0, drive = 0;
 };
 std::vector<GarageRow> garageRows(const std::vector<CarRecord>& garage, const CareerData& data);

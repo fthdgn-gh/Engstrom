@@ -51,7 +51,6 @@ void CareerDealer::openList(play::FrontEndWindow& w, game::career::Career& caree
     // Open: the game builds the workshop's list before that and so lists
     // the lent car once (with no OK); the port lists the emptied garage.
     career.openGarage();
-    moneyAtOpen_ = career.state().player.money;
     scene::UiScreen& s = w.screen();
     s.setText("CASH", careerMoney(career.state().player.money));
     s.setText("REPAIR_TEXT", line(1593));
@@ -74,7 +73,7 @@ void CareerDealer::openList(play::FrontEndWindow& w, game::career::Career& caree
 
 void CareerDealer::fillMenu(play::FrontEndWindow& w) {
     // One row per car: its name, " (D)" for a Poor stock car or a damaged
-    // own one. Open: the own cars' " (P)" marker (what the game tests).
+    // own one, then " (P)" for an own prototype.
     scene::UiScreen& s = w.screen();
     for (const char* id : {"STATE", "CONDITION", "BHP", "VALUE", "CLASS", "DRIVE"}) s.setText(id, "");
     const game::career::CareerData& d = career_->data();
@@ -97,7 +96,8 @@ void CareerDealer::fillMenu(play::FrontEndWindow& w) {
             add(name(stock[k].car) + (stock[k].condition == 2 ? " (D)" : ""), int(k));
     } else {
         rows_ = game::career::garageRows(career_->state().garage, d);
-        for (size_t k = 0; k < rows_.size(); ++k) add(name(rows_[k].car) + (rows_[k].damaged ? " (D)" : ""), int(k));
+        for (size_t k = 0; k < rows_.size(); ++k)
+            add(name(rows_[k].car) + (rows_[k].damaged ? " (D)" : "") + (rows_[k].prototype ? " (P)" : ""), int(k));
     }
     s.setMenuItems("CARMENU", captions);
     if (frontend::Menu* menu = w.menus().find("CARMENU")) menu->setItems(items);
@@ -144,6 +144,7 @@ void CareerDealer::load(play::FrontEndWindow& w, int k) {
     turntable_->show(info.id, game::career::recordLook(r, d));
     // The make's logo.
     w.screen().setTexture("LOGO", info.def ? "ui_" + core::toLower(info.def->manufacturer) : std::string());
+    w.screen().setVisible("LOGO", true);
 }
 
 CareerDealer::Choice CareerDealer::stepList(play::FrontEndWindow& w, frontend::UiCode code,
@@ -156,6 +157,8 @@ CareerDealer::Choice CareerDealer::stepList(play::FrontEndWindow& w, frontend::U
     // A new row loads on its second frame.
     if (k >= 0 && k != shown_ && k == lastItem_ && turntable_) load(w, k);
     lastItem_ = k;
+    // An empty list: no logo (the turntable has no car).
+    if (k < 0) s.setVisible("LOGO", false);
     // The values, hidden while a car loads.
     const bool idle = turntable_ && !turntable_->loading();
     for (const char* id : {"STATE", "CONDITION", "BHP", "VALUE", "CLASS", "DRIVE"}) s.setVisible(id, idle && k >= 0);

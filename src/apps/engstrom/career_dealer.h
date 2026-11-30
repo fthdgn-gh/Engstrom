@@ -31,8 +31,6 @@ public:
     enum class Choice { None, Back, Buy, Open, Spec, AskRepair, NoCash };
     Choice stepList(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
     void animateList(play::FrontEndWindow& w, float seconds);
-    // The money when the list opened (BACK saves when it changed).
-    int moneyAtOpen() const { return moneyAtOpen_; }
 
     // --- The workshop's repair of the shown car.
     // "Repair this car for" + the cost.
@@ -73,7 +71,6 @@ private:
     bool repairOffered_ = false;  // the shown car is damaged
     int chosen_ = -1;             // the stock car being bought; the garage car opened
     bool bought_ = false;
-    int moneyAtOpen_ = 0;
 };
 
 } // namespace engstrom

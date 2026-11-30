@@ -633,14 +633,36 @@ on.back = "goto cmsmainmenu"
 on.buy  = "goto carbuy"
 
 # The workshop (docs/formats/career.md, "The workshop"): the dealership's
-# screen for the player's own cars. OK opens the car (`carsel`, to come),
-# CAR SPEC (the second select) its spec (to come), REPAIR CAR (the third)
-# repairs a damaged one.
+# screen for the player's own cars. OK opens the car's menu, CAR SPEC (the
+# second select) its spec (to come), REPAIR CAR (the third) repairs a
+# damaged one.
 [window.cmscarcollection2]
 kind    = "CareerWorkshop"
 on.back = "goto cmsmainmenu"
-on.open = "message not_yet"
+on.open = "goto carsel"
 on.spec = "message not_yet"
+
+# A car's menu in the workshop: REPAIR / MAINTAIN, CAR SPEC (to come), the
+# shops and drives (to come), SELL CAR, LEAVE WORKSHOP; BACK leaves too.
+[window.carsel]
+kind    = "CareerCarMenu"
+menu    = "MENU"
+follow  = "BACKMENU"
+on.back = "goto cmscarcollection2"
+on.sold = "goto cmscarcollection2"
+on.spec = "message not_yet"
+
+# "Repair this car for" (462), "Sell this car for" (461), the amount, "ARE
+# YOU SURE?" (86).
+[message.career_carmenu_repair]
+choices     = "yesno"
+lines       = [462]
+career_text = "carmenu_repair"
+
+[message.career_carmenu_sell]
+choices     = "yesno"
+lines       = [461]
+career_text = "carmenu_sell"
 
 # "Repair this car for" (462), the cost, "ARE YOU SURE?" (86).
 [message.career_workshop_repair]

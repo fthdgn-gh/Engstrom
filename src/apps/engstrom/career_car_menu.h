@@ -1,0 +1,64 @@
+#pragma once
+
+// The workshop's menu for one of the player's cars (`carsel`;
+// docs/formats/career.md, "The workshop"): the car in the garage, its class,
+// power and the money; REPAIR / MAINTAIN (only while the car needs it, and
+// then the menu's ways to drive or change the car are shut), CAR SPEC, the
+// shops and drives, SELL CAR, LEAVE WORKSHOP.
+
+#include "frontend/ui_input.h"
+#include "frontend/ui_sounds.h"
+#include "game/career/career.h"
+#include "play/front_end_window.h"
+#include "play/showroom_view.h"
+
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace engstrom {
+
+class CareerCarMenu {
+public:
+    CareerCarMenu(gfx::Device& device, std::string gameDir, const std::vector<std::string>& strings, bool widescreen);
+    ~CareerCarMenu();
+
+    // Opened on garage car `garageIndex` (the window is built afresh).
+    void open(play::FrontEndWindow& w, game::career::Career& career, int garageIndex);
+    enum class Choice {
+        None,
+        Leave,      // LEAVE WORKSHOP or BACK: to the car collection
+        Spec,       // CAR SPEC
+        NotYet,     // a shop, the scheme, a drive: not in Engstrom yet
+        AskRepair,  // "Repair this car for"
+        NoCash,     // the repair costs more than the money
+        AskSell,    // "Sell this car for"
+    };
+    Choice step(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
+    void animate(float seconds);
+
+    // The boxes' amounts: the repair cost, the sell value.
+    std::string repairPrice() const;
+    std::string sellPrice() const;
+    // YES: repaired (the menu opens again on the clean car); sold.
+    void repair(play::FrontEndWindow& w);
+    void sell();
+    int car() const { return car_; }
+
+private:
+    std::string line(int n) const;
+    const game::career::CarRecord& record() const;
+
+    gfx::Device& device_;
+    std::string gameDir_;
+    const std::vector<std::string>& strings_;
+    bool widescreen_;
+    game::career::Career* career_ = nullptr;
+    int car_ = -1;  // the garage index
+    std::unique_ptr<play::ShowroomView> view_;
+    std::vector<frontend::MenuItem> allItems_;  // the .ui's (the window is kept between visits)
+    bool needsRepair_ = false;
+    bool priceShown_ = false;
+};
+
+} // namespace engstrom

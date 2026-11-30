@@ -854,10 +854,11 @@ turns; the scrapyard's sun.
 **The car collection** (`CMSCarCollection2`, "CAR COLLECTION"; the hub's
 WORKSHOP, only with cars in the garage) is the dealership's screen for the
 player's own cars, and opening it also ends the intro. One row per garage
-car: its name, " (D)" when it has any body damage. The rows are sorted by
-power, highest first, and then the damaged ones first (**Open:** the sort
-directions and whether the second pass keeps the order of equals are
-not checked in the game's code yet). The six values of a car: STATE "Used",
+car: its name, " (D)" when it has any body damage (worn parts or a used
+nitro tank do not count here), then " (P)" for a prototype (four or more
+fitted performance parts of Prototype level). The rows are sorted by power,
+highest first, and then the damaged ones first; both passes keep the order
+of equals, so ties stay in garage order. The six values of a car: STATE "Used",
 CONDITION "Good", or "Poor" when damaged, BHP (its power, truncated), DRIVE,
 CLASS and VALUE
 (its sell value). The turntable shows the car as it is, and OK and CAR SPEC
@@ -871,14 +872,48 @@ used.
   to what the car and the player have spent on cars) and repairs the car
   fully. The list is then built again with the cursor on its first row.
 - **CAR SPEC** (the second select), once the car is shown: its spec
-  (`car_stats2purple`).
+  (`car_stats2purple`; not yet in Engstrom).
 - **OK** opens the car (`carsel`, below).
 - **BACK** goes to the hub, saving when the money changed.
 
-**Open:** the " (P)" marker the game adds to some own cars (its test is
-not decoded). On a workshop visit that ends the intro, the game builds its
+**Open:** on a workshop visit that ends the intro, the game builds its
 list before the lent cars go, so it lists them once (the port lists the
 emptied garage). The dents are not drawn on the turntable yet.
+
+**A car's menu** (`carsel`, built afresh each time): the car stands still
+in the garage (`don_garage1`, light `garage`, its shadow, its neon when
+fitted; no mirror), the camera gliding from a point off the car to an
+orbit 500 cm from (0, 50, 0) at pitch −0.12, yaw −1.57, turning −0.1 rad/s.
+Over it: the money, BHP (rounded, no unit), CLASS ("1".."8", " (P)" for a
+prototype) and its meter, the power within its hundred (at most 999: 243
+→ 0.43, 300 → 1.0, 301 → 0.01).
+
+A car **needs repair** when it has body damage, its tyres or brakes are
+worn past 0.1, or a fitted nitro's tank is not full. Then REPAIR /
+MAINTAIN is the first item, under the cursor, and CUSTOMIZE, TUNING SHOP,
+DYNAMOMETER, TEST DRIVE and CREW CAR SCHEME are shut (greyed, skipped). A
+car that needs none has no REPAIR item, and the cursor starts on CAR SPEC.
+While REPAIR / MAINTAIN is highlighted, PRICE shows its cost.
+
+- **REPAIR / MAINTAIN**: "Repair this car for" (462) + the cost + "ARE YOU
+  SURE?" (86), or "INSUFFICIENT CASH" (1884) and the NO sound when the cost
+  is more than the money. YES charges and repairs it, and the menu opens
+  again on the clean car.
+- **SELL CAR**: "Sell this car for" (461) + its sell value + "ARE YOU SURE?";
+  YES sells it (even the last car) and goes back to the car collection.
+- **LEAVE WORKSHOP** and BACK go back to the car collection.
+- Each choice plays CLICK first.
+
+**Saving.** Leaving the dealership, the workshop or a car's menu saves the
+career when the money has changed since the last such leave (the mark is
+the session's, not saved, so the first leave after loading always saves).
+
+**Not yet:** CAR SPEC (`car_stats2`, over the menu), CUSTOMIZE (`custmenu`), TUNING SHOP (`modshop`), DYNAMOMETER
+(`car_rolling`), TEST DRIVE (a one-car race on the test track) and CREW CAR
+SCHEME (`schememenu`) say "Not in Engstrom yet"; the menu's help line; the
+soundtrack the game switches to for a car that needs no repair. **Open:**
+the first camera pose's exact start (the game takes it from a car model
+field); BACK reads "CAREER MENU" when the workshop was reached after a race.
 
 ## Unlocks
 

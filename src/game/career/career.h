@@ -133,6 +133,15 @@ public:
     void sellCar(int index);
     // Garage car `index` repaired for its repair cost.
     Deal repairCar(int index);
+    // Leaving the dealership, the workshop or a car's menu: true when the
+    // money has changed since the last such leave (the game then autosaves),
+    // and the money is marked. The mark is the session's (not saved): the
+    // first leave after loading always saves.
+    bool moneyChangedSinceMark() {
+        const bool changed = state_.player.money != moneyMark_;
+        moneyMark_ = state_.player.money;
+        return changed;
+    }
 
     // --- Crew mates
     // Mate `mate` joins the player's crew (false when it is full).
@@ -190,6 +199,7 @@ public:
     core::CrtRandom& random() { return random_; }
 
 private:
+    int moneyMark_ = -1;  // the money at the last leave (moneyChangedSinceMark)
     void resetCrews();
     void resetPlayer();
     void resetMates();

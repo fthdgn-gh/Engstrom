@@ -109,9 +109,7 @@ void Meeting::setDrivers(const std::vector<int>& slots) {
 }
 
 bool Meeting::needsRepair(int garageIndex) const {
-    const CarRecord& car = career_.state().garage[size_t(garageIndex)];
-    return bodyDamage(car) > 0.0f || car.tyreWear > 0.1f || car.brakeWear > 0.1f ||
-           (car.parts[size_t(assets::PartCategory::Nitro)] != -1 && car.nitroTank != 15.0f);
+    return game::career::needsRepair(career_.state().garage[size_t(garageIndex)]);
 }
 
 float Meeting::repairCostOf(int garageIndex) const {

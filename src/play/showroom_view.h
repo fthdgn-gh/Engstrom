@@ -4,7 +4,8 @@
 // docs/formats/career.md, "The car dealer"): the car in a showroom (new), a
 // second showroom (used) or the scrapyard (Poor), with the room mirrored
 // under it, its shadow, and a camera orbiting it. Lit by the scene's
-// atmosphere (ui atmospheres).
+// atmosphere (ui atmospheres). Also the workshop's (`carsel`, "The
+// workshop"): the player's car in the garage, no mirror.
 
 #include "assets/car/car_look.h"
 #include "core/game_files.h"
@@ -21,7 +22,7 @@ namespace play {
 
 class ShowroomView {
 public:
-    enum class Kind { New, Used, Poor };
+    enum class Kind { New, Used, Poor, Garage };
     ShowroomView(gfx::Device& device, const std::string& installDir, bool widescreen, Kind kind, const std::string& car,
                  const assets::CarLook& look);
     ~ShowroomView();

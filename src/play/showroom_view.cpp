@@ -15,11 +15,12 @@ namespace {
 // docs/formats/career.md, "The car dealer". The game's angles turn the
 // other way from core::Mat4's rotations (as the turntable's), so they are
 // negated where they are used. Open: which way the game's camera turns.
-constexpr float kStep = 1.0f / 60.0f;  // the game's per-frame steps run on this tick
-constexpr float kSpin = 0.35f;         // a new car's turn (and the plinth's), rad a second
-const core::Vec3 kPivot{0, 50, 0};     // cm: what the camera orbits
-constexpr float kDistance = 425.0f;    // cm from it
-const core::Vec3 kStartEye{0, 70, 0};  // the .ui's camera, which glides to the orbit
+constexpr float kStep = 1.0f / 60.0f;      // the game's per-frame steps run on this tick
+constexpr float kSpin = 0.35f;             // a new car's turn (and the plinth's), rad a second
+const core::Vec3 kPivot{0, 50, 0};         // cm: what the camera orbits
+constexpr float kDistance = 425.0f;        // cm from it
+constexpr float kGarageDistance = 500.0f;  // the workshop's
+const core::Vec3 kStartEye{0, 70, 0};      // the .ui's camera, which glides to the orbit
 const core::Vec3 kStartLook{650, 0, 0};
 
 core::Mat4 scaling(float x, float y, float z) {
@@ -49,14 +50,24 @@ ShowroomView::ShowroomView(gfx::Device& device, const std::string& installDir, b
     for (const char* archive : {"ui.dat", "textures.dat", "cartextures.dat", "mesh.dat", "models.dat"}) {
         files_.mount(archive);
     }
-    const char* scene = kind == Kind::New ? "showroom2" : kind == Kind::Used ? "showroom3" : "scrapyard";
-    const char* light = kind == Kind::New ? "showroom" : kind == Kind::Used ? "dealer" : "scrapyard";
+    const bool garage = kind == Kind::Garage;
+    const char* scene = kind == Kind::New    ? "showroom2"
+                        : kind == Kind::Used ? "showroom3"
+                        : garage             ? "don_garage1"
+                                             : "scrapyard";
+    const char* light = kind == Kind::New    ? "showroom"
+                        : kind == Kind::Used ? "dealer"
+                        : garage             ? "garage"
+                                             : "scrapyard";
     try {
         room_ = std::make_unique<scene::PropModel>(device_, files_, scene);
-        // The mirror: the room without its floor, plinth and trees.
-        mirror_ = std::make_unique<scene::PropModel>(device_, files_, scene);
-        for (const char* part : {"show_plinth", "resessft", "show_floor", "scrapfloor1", "ssb_tree"})
-            mirror_->setHidden(part, true);
+        // The mirror: the room without its floor, plinth and trees (none in
+        // the garage).
+        if (!garage) {
+            mirror_ = std::make_unique<scene::PropModel>(device_, files_, scene);
+            for (const char* part : {"show_plinth", "resessft", "show_floor", "scrapfloor1", "ssb_tree"})
+                mirror_->setHidden(part, true);
+        }
         if (kind == Kind::New) {
             // The plinth turns with the car, about its own origin: drawn
             // apart from the room.
@@ -95,13 +106,20 @@ ShowroomView::ShowroomView(gfx::Device& device, const std::string& installDir, b
     }
     eye_ = kStartEye;
     anglesOf(kStartEye, kStartLook, lookYaw_, lookPitch_);
+    if (garage) {
+        // The workshop's first pose: from a point off the car's (Open: the
+        // game takes it from a car model field, read as its origin here).
+        const core::Vec3 at{50, 50, 50};
+        eye_ = {at.x - 233.37f, at.y + 115.84f, at.z + 493.664f};
+        anglesOf(eye_, at, lookYaw_, lookPitch_);
+    }
 }
 
 ShowroomView::~ShowroomView() = default;
 
 core::Vec3 ShowroomView::orbitEye() const {
     const core::Mat4 turn = core::Mat4::rotationY(-yaw_) * core::Mat4::rotationX(-pitch_);
-    const core::Vec3 off = turn.transformPoint({0, 0, -kDistance});
+    const core::Vec3 off = turn.transformPoint({0, 0, kind_ == Kind::Garage ? -kGarageDistance : -kDistance});
     return {kPivot.x + off.x, kPivot.y + off.y, kPivot.z + off.z};
 }
 
@@ -158,7 +176,7 @@ void ShowroomView::draw(gfx::Device& device, const scene::UiScreen::ViewRect& r)
     const core::Mat4 mirror = scaling(1.0f, -1.0f, 1.0f);
     const core::Mat4 turn = core::Mat4::rotationY(-spin_);
     if (mirror_) mirror_->draw(device, mirror, nullptr, true);
-    if (car_) car_->drawReflection(device, mirror);
+    if (car_ && mirror_) car_->drawReflection(device, mirror);
     if (room_) room_->draw(device, core::Mat4::identity());
     if (plinth_) {
         const core::Mat4 about = core::Mat4::translation(plinthAt_) * turn *

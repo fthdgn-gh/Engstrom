@@ -88,6 +88,11 @@ void repairCar(CarRecord& car) {
     car.steeringDamaged = car.neonDamaged = car.nitroLeak = 0;
 }
 
+bool needsRepair(const CarRecord& car) {
+    return bodyDamage(car) > 0.0f || car.tyreWear > 0.1f || car.brakeWear > 0.1f ||
+           (car.parts[size_t(assets::PartCategory::Nitro)] != -1 && car.nitroTank != 15.0f);
+}
+
 void addRaceDamage(CarRecord& car, const RaceDamage& damage) {
     car.hasDamageGrid = true;
     for (size_t c = 0; c < car.damage.size(); ++c) {
@@ -123,6 +128,7 @@ std::vector<GarageRow> garageRows(const std::vector<CarRecord>& garage, const Ca
         row.car = recordCar(r, data);
         const float damage = bodyDamage(r);
         row.damaged = damage > 0.0f;
+        row.prototype = prototypeParts(r.parts, data) >= 4;
         row.bhp = int(r.bhp);  // truncated
         row.sellValue = sellValue(r, data, repairCost(r, data, damage));
         row.drive = data.cars[size_t(row.car)].drive;
