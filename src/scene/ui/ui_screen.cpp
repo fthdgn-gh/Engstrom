@@ -1238,11 +1238,15 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
     if (framesOnly_) return;
     const float black[4] = {0, 0, 0, 1};
     for (const Line& l : lines_) {
-        const Span a = span(l.x1, 0.0f, 0), b = span(l.x2, 0.0f, 0);
-        const float x1 = a.x, x2 = b.x, y1 = l.y1 * height_, y2 = l.y2 * height_;
-        const float stroke[4][2] = {{x1, y1}, {x2, y2}, {x2, y2 + 3.0f}, {x1, y1 + 3.0f}};
+        float x1 = l.x1, x2 = l.x2, y1 = l.y1, y2 = l.y2;
+        if (!l.pixels) {
+            const Span a = span(l.x1, 0.0f, 0), b = span(l.x2, 0.0f, 0);
+            x1 = a.x, x2 = b.x, y1 = l.y1 * height_, y2 = l.y2 * height_;
+        }
+        const float w = l.width;
+        const float stroke[4][2] = {{x1, y1}, {x2, y2}, {x2, y2 + w}, {x1, y1 + w}};
         const float shadow[4][2] = {{x1 + 1, y1 + 3}, {x2 + 1, y2 + 3}, {x2 + 1, y2 + 4}, {x1 + 1, y1 + 4}};
-        quad(device, shadow, 0, full, black, false);
+        if (l.shadow) quad(device, shadow, 0, full, black, false);
         quad(device, stroke, 0, full, l.colour, false);
     }
 }

@@ -193,8 +193,11 @@ public:
     // Lines over the window, drawn after its elements (a screen's own
     // drawing, as the respect graph's): ends in the layout's fractions.
     struct Line {
-        float x1 = 0, y1 = 0, x2 = 0, y2 = 0;
+        float x1 = 0, y1 = 0, x2 = 0, y2 = 0;  // fractions of the screen (pixels with `pixels`)
         float colour[4] = {1, 1, 1, 1};
+        float width = 3;      // pixels, downwards
+        bool shadow = true;   // a 1-pixel black shadow one pixel right, three down
+        bool pixels = false;  // the ends in screen pixels, not scaled
     };
     void setLines(std::vector<Line> lines) { lines_ = std::move(lines); }
     // The prompt pictures for the device in use (docs/port/frontend.md,

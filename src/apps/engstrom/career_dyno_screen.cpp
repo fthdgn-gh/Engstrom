@@ -6,6 +6,7 @@
 #include "game/career/career_race.h"
 #include "game/race/race_car.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -169,10 +170,45 @@ void CareerDynoScreen::results(play::FrontEndWindow& w) {
 }
 
 void CareerDynoScreen::drawCurves(play::FrontEndWindow& w) {
-    // The torque and power curves draw in a sample a frame (StatGraph: to
-    // come; the port draws nothing yet).
-    (void)w;
-    ++curveFrames_;
+    // docs/formats/career.md, "Dynamometer": 1-pixel lines in 640 x 480
+    // units from (130, 342), a sample each 2 across, up by the value x 136 /
+    // (the top x 1.2); torque blue, power yellow, each segment's black
+    // shadow (+3, +2) under it where its end is not 0; a faint baseline in
+    // the screen's own pixels. One more sample shows each frame (the
+    // port's 1/60 s step).
+    const int count = dyno_->sampleCount();
+    curveFrames_ = std::min(curveFrames_ + 1, count);
+    std::vector<scene::UiScreen::Line> lines;
+    const auto line = [&](float x1, float y1, float x2, float y2, uint32_t argb, bool pixels) {
+        scene::UiScreen::Line l;
+        l.x1 = pixels ? x1 : x1 / 640.0f, l.y1 = pixels ? y1 : y1 / 480.0f;
+        l.x2 = pixels ? x2 : x2 / 640.0f, l.y2 = pixels ? y2 : y2 / 480.0f;
+        for (int k = 0; k < 3; ++k) l.colour[k] = float((argb >> (16 - 8 * k)) & 0xff) / 255.0f;
+        l.colour[3] = float(argb >> 24) / 255.0f;
+        l.width = 1.0f;
+        l.shadow = false;
+        l.pixels = pixels;
+        lines.push_back(l);
+    };
+    line(130.0f, 342.0f, 2.0f * float(count), 342.0f, 0x80ffffffu, true);
+    struct Series {
+        const std::vector<float>* samples;
+        float top;
+        uint32_t colour;
+    };
+    const Series series[2] = {{&dyno_->torqueSamples(), dyno_->topTorque(), 0xff4eacd4u},
+                              {&dyno_->powerSamples(), dyno_->topPower(), 0xffffff00u}};
+    for (const Series& s : series) {
+        const float scale = s.top > 0.0f ? 136.0f / (s.top * 1.2f) : 0.0f;
+        const auto value = [&](int k) { return size_t(k) < s.samples->size() ? (*s.samples)[size_t(k)] : 0.0f; };
+        for (int k = 0; k + 1 < curveFrames_; ++k) {
+            const float x1 = 130.0f + 2.0f * float(k), x2 = x1 + 2.0f;
+            const float y1 = 342.0f - value(k) * scale, y2 = 342.0f - value(k + 1) * scale;
+            if (value(k + 1) != 0.0f) line(x1 + 3.0f, y1 + 2.0f, x2 + 3.0f, y2 + 2.0f, 0xff000000u, false);
+            line(x1, y1, x2, y2, s.colour, false);
+        }
+    }
+    w.screen().setLines(std::move(lines));
 }
 
 } // namespace engstrom

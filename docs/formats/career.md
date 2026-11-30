@@ -1296,7 +1296,16 @@ physics step (the port's tick; the game steps once per drawn frame).
 game's rule: BACK leaves); where the game puts the rollers (it takes a
 length of the car's dynamics off the wheels' places); which wheel turns
 them; whether the readouts round or truncate. **To come:** the engine's
-sound, the curves' drawing.
+sound.
+
+The curves (the game's StatGraph): 1-pixel lines in 640 × 480 units from
+(130, 342), a sample each 2 across, up by the value × 136 / (the run's top
+× 1.2); torque (78, 172, 212), power (255, 255, 0) (not its key's colour);
+under each segment whose end is not 0 a black copy (+3, +2); samples never
+written are 0, so each curve falls to the baseline after its last. They
+unroll one sample a frame. A faint white baseline (alpha 0x80) runs from
+(130, 342) to (2 × the sample count, 342) in the screen's own pixels, not
+scaled (**Open:** how it shows in the game).
 
 ## Test drive
 
