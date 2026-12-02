@@ -59,6 +59,9 @@ public:
     // per meeting (docs/formats/movies.md, "The Show Off tutorials"): true
     // the first time it opens for one.
     bool askTutorial();
+    // The "Win all races" cheat (WIN.): the results no longer offer VIEW
+    // WINNING CAR.
+    void setWinAll() { winAll_ = true; }
     Choice stepCars(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
     // Choice::Spec: the garage car CAR SPEC shows.
     int specCar() const { return specCar_; }
@@ -110,6 +113,7 @@ private:
     std::unique_ptr<game::career::Meeting> meeting_;
     std::vector<int> chosen_;   // garage indices, in the order chosen
     bool tutorialAsked_ = false;  // this meeting's
+    bool winAll_ = false;
     std::vector<int> drivers_;  // crew-mate slots chosen, in order
     std::unique_ptr<frontend::ButtonFocus> driverFocus_;
     void showDrivers(play::FrontEndWindow& w);

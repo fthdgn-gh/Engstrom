@@ -1060,7 +1060,10 @@ void FrontEnd::applyCheat(const std::string& effect) {
     if (effect == "respect") career_.cheat([](gc::Career& c, const std::string&) { gc::cheatRespect(c); });
     if (effect == "all-cars") career_.cheat([](gc::Career& c, const std::string&) { gc::cheatAllCars(c); });
     if (effect == "full-crew") career_.cheat([](gc::Career& c, const std::string& n) { gc::cheatFullCrew(c, n); });
-    if (effect == "win-all") arcade_.setWinAll();
+    if (effect == "win-all") {
+        arcade_.setWinAll();
+        events_.setWinAll();
+    }
     if (effect == "all") career_.cheat([](gc::Career& c, const std::string& n) { gc::cheatAll(c, n); });
     if (effect == "unlock-cars") career_.cheat([](gc::Career& c, const std::string&) { gc::cheatShowroom(c); });
     if (effect != "unlock-arcade" && effect != "all") return;

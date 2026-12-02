@@ -506,8 +506,9 @@ void CareerEventScreens::openResults(play::FrontEndWindow& w) {
     s.setText("DATE", careerDate(st.clock.today, strings_));
     s.setText("CASH", careerMoney(int(cashShown_)));
     s.setText("TOTALWINNINGS", line(171) + " " + careerMoney(int(winnings_)));
-    // VIEW WINNING CAR, when the race has a winner. Open: the game's "Win
-    // all races" cheat hides it.
+    // VIEW WINNING CAR, when the race has a winner. With the "Win all
+    // races" cheat the game no longer points it at the winner: it shows the
+    // car last shown that way, if any (not kept here: hidden).
     game::career::CarRecord winner;
     const bool hasWinner = winningCar(winner);
     s.setVisible("SEL2_BUT", hasWinner);
@@ -515,7 +516,7 @@ void CareerEventScreens::openResults(play::FrontEndWindow& w) {
 }
 
 bool CareerEventScreens::winningCar(game::career::CarRecord& out) const {
-    if (!result_ || !meeting_) return false;
+    if (!result_ || !meeting_ || winAll_) return false;
     const int j = result_->winnerDriver();
     if (j < 0 || size_t(j) >= meeting_->grid().size()) return false;
     const auto& g = meeting_->grid()[size_t(j)];
