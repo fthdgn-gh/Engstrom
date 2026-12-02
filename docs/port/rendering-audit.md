@@ -43,7 +43,7 @@ Every program the 9 tracks use, by instances across all routes' layers
 | `0x0f` | Unlit ABlend | 98 | done | |
 | `0x06` | Specular Opaque | 53 | done | light 1's highlight in Specular Colour inside the clamp, x Specular Highlight after it; no shadow map. Where the game applies its Z-Bias open |
 | `0x2e` | Water | 9 | done | the wet races' puddles: a mirrored render of the scene, rippled by noise, faded in by the road's wetness |
-| `0x27` | Shiny Unlit Opaque | 6 | partial | the texture x the static environment done; the game writes no depth for it |
+| `0x27` | Shiny Unlit Opaque | 6 | done | the texture x the static environment, no depth writes |
 
 Cars (Car Body, Car Glass) are covered in material-programs.md; the
 remaining programs are not used by tracks.

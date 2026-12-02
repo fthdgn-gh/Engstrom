@@ -760,7 +760,8 @@ public:
         fu.waterFrame[2] = water_.phase;
         // Only unblended draws choose their written alpha: a blended draw's
         // alpha weighs its colour.
-        const bool unblended = call.blend == BlendMode::Opaque || call.blend == BlendMode::AlphaTest;
+        const bool unblended =
+            call.blend == BlendMode::Opaque || call.blend == BlendMode::AlphaTest || call.blend == BlendMode::Sky;
         fu.writtenAlpha[0] = unblended && !call.overlay ? float(call.alpha) : 0.0f;
         fu.writtenAlpha[1] = call.environment ? 1.0f : 0.0f;
         fu.roadNight[0] = call.roadShine;

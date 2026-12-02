@@ -1481,8 +1481,9 @@ const TrackModel::Material& TrackModel::material(uint32_t remapIndex) {
             break;
         case program::ShinyUnlitOpaque:
             // Material_ShinyUnlitOpaque: the texture x the static environment
-            // along the reflected view; no lights, no shadow map. (The game
-            // writes no depth for it; drawn here with depth writes.)
+            // along the reflected view; no lights, no shadow map, no depth
+            // writes.
+            out.blend = BlendMode::Sky;
             out.lighting = gfx::Lighting::Reflected;
             out.shadowed = false;
             break;
