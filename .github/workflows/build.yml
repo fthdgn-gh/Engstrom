@@ -53,7 +53,7 @@ jobs:
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Version
         id: version
@@ -61,10 +61,10 @@ jobs:
         run: bash tools/ci_version.sh
 
       - name: CMake and Ninja
-        uses: lukka/get-cmake@latest
+        uses: lukka/get-cmake@v4.5.1
 
       - name: ccache
-        uses: hendrikmuhs/ccache-action@v1.2
+        uses: hendrikmuhs/ccache-action@v1
         with:
           key: ${{ matrix.target }}
           max-size: 1G
@@ -84,7 +84,7 @@ jobs:
 
       - name: llvm-mingw cache
         if: runner.os == 'Windows'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: C:\llvm-mingw
           key: llvm-mingw-${{ env.LLVM_MINGW }}
@@ -113,7 +113,7 @@ jobs:
 
       - name: FFmpeg cache
         id: ffmpeg
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/deps/ffmpeg-${{ matrix.target }}
           key: ffmpeg-${{ matrix.target }}-${{ hashFiles('tools/build_ffmpeg.sh') }}
@@ -170,7 +170,7 @@ jobs:
 
       - name: Upload
         id: upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: engstrom-${{ steps.version.outputs.name }}-${{ matrix.target }}
           path: dist/engstrom
@@ -183,7 +183,7 @@ jobs:
       # personal account's private repository).
       - name: Attest
         if: github.event_name != 'pull_request' && !github.event.repository.private
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-name: engstrom-${{ steps.version.outputs.name }}-${{ matrix.target }}.zip
           subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
@@ -205,7 +205,7 @@ jobs:
             clang lld llvm llvm-dev libclang-dev libclang-cpp21-dev libclang-rt-21-dev libclc-21 libclc-21-dev \
             libllvmspirvlib-21-dev llvm-spirv-21 spirv-tools spirv-tools-dev
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Git in the container
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -219,7 +219,7 @@ jobs:
       # source or RADV's intermediate files (tools/ps5/build.sh skips Mesa
       # when RADV is built at its pin).
       - name: PS5 dependencies cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             /github/home/engstrom-ps5-deps
@@ -228,7 +228,7 @@ jobs:
           key: ps5-deps-${{ hashFiles('tools/ps5/pins.sh', 'tools/ps5/patch_sdl_conformance.py') }}
 
       - name: FFmpeg cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/deps/ffmpeg-ps5
           key: ffmpeg-ps5-${{ hashFiles('tools/build_ffmpeg.sh') }}
@@ -239,7 +239,7 @@ jobs:
       # The title's folder (PPSA98371/, to copy to /data/homebrew/).
       - name: Upload
         id: upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: engstrom-${{ steps.version.outputs.name }}-ps5
           path: |
@@ -248,7 +248,7 @@ jobs:
 
       - name: Attest
         if: github.event_name != 'pull_request' && !github.event.repository.private
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-name: engstrom-${{ steps.version.outputs.name }}-ps5.zip
           subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
@@ -262,7 +262,7 @@ jobs:
     # snapshot is taken by changing it here.
     container: vitasdk/vitasdk:2026.08-20261124
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Packages
         run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xz-utils patch
@@ -277,7 +277,7 @@ jobs:
 
       - name: FFmpeg cache
         id: ffmpeg
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: build/deps/ffmpeg-vita
           key: ffmpeg-vita-${{ hashFiles('tools/build_ffmpeg.sh', 'tools/vita/build_ffmpeg.sh', 'tools/vita/patches/ffmpeg-*.patch') }}
@@ -298,14 +298,14 @@ jobs:
 
       - name: Upload
         id: upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: engstrom-${{ steps.version.outputs.name }}-vita
           path: dist/engstrom
 
       - name: Attest
         if: github.event_name != 'pull_request' && !github.event.repository.private
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-name: engstrom-${{ steps.version.outputs.name }}-vita.zip
           subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
@@ -324,7 +324,7 @@ jobs:
       contents: write  # the release
       actions: read    # the run's artifacts
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Version
         id: version
