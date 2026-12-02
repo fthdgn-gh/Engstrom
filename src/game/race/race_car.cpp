@@ -1,5 +1,7 @@
 #include "game/race/race_car.h"
 
+#include "game/race/race_session.h"
+
 #include "assets/car/collision_shape.h"
 #include "core/config_file.h"
 #include "core/game_files.h"
@@ -119,6 +121,16 @@ std::vector<assets::Crew> loadCrews(const std::string& installDir) {
     auto text = files.read("cmscrews.txt");
     if (!text) return {};
     return assets::parseCrews(std::string(text->begin(), text->end()));
+}
+
+int addRaceEntry(RaceSession& session, const RaceEntry& entry, RaceCar car, bool player, const std::string& label) {
+    const int index = session.addCar(label.empty() ? entry.car : label, car.dynamics, player, std::move(car.shapes),
+                                     entry.skill, entry.driver != 0, car.upgrades, entry.parts);
+    session.setDamageShape(index, car.damage);
+    session.setDriver(index, entry.driver, entry.driverName, entry.member, entry.mate);
+    session.car(index).rivalVoice = entry.rivalVoice;
+    session.setDriverTraits(index, entry.aggression, car.cornering, entry.skillBonus);
+    return index;
 }
 
 } // namespace game

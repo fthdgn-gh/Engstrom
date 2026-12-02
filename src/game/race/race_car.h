@@ -74,6 +74,13 @@ struct RaceEntry {
 std::vector<RaceEntry> arcadeEntries(const RaceSpec& race, const std::vector<assets::Crew>& crews,
                                      const assets::PartCatalogue* catalogue = nullptr);
 
+class RaceSession;
+// `entry` into `session`, driving `car`: the car (named `label`, else its
+// own name), its damage shape, its driver (crew, name, place in the crew),
+// its traits. `player`: the human drives it. The game and the check tools
+// all add cars so, so a headless race is the game's race. Returns its index.
+int addRaceEntry(RaceSession& session, const RaceEntry& entry, RaceCar car, bool player, const std::string& label = {});
+
 // A car's cornering share for the opponents (config/car-classes.toml, else
 // from its driven wheels).
 float carCornering(const std::string& car, const assets::CarDynamics& dynamics);

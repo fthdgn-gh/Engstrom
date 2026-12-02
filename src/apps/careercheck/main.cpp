@@ -279,12 +279,8 @@ RaceOutcome runRace(const std::string& installDir, const CareerRace& race, const
     session.setCareerGrid(true);
     const game::PartsData parts = game::loadPartsData(installDir);
     for (const game::RaceEntry& e : race.entries) {
-        game::RaceCar car = game::loadRaceCar(installDir, e.car, e.parts, &parts);
-        session.addCar(e.car + (e.player ? "*" : ""), car.dynamics, false, std::move(car.shapes), e.skill,
-                       e.driver != 0, car.upgrades, e.parts);
-        session.setDamageShape(session.carCount() - 1, car.damage);
-        session.setDriverTraits(session.carCount() - 1, e.aggression, car.cornering);
-        session.setDriver(session.carCount() - 1, e.driver, e.driverName);
+        game::addRaceEntry(session, e, game::loadRaceCar(installDir, e.car, e.parts, &parts), false,
+                           e.car + (e.player ? "*" : ""));
     }
     session.placeOnGrid();
     const float limit = session.raceDistance() / 100.0f / 8.0f + 60.0f;

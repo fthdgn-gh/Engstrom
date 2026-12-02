@@ -423,12 +423,7 @@ private:
         roll_.clear();
         for (const Car& c : cars_) {
             const game::RaceEntry& e = c.entry;
-            const int index = session_.addCar(e.car, c.car.dynamics, e.player, c.car.shapes, e.skill, e.driver != 0,
-                                              c.car.upgrades, e.parts);
-            session_.setDamageShape(index, c.car.damage);
-            session_.setDriver(index, e.driver, e.driverName, e.member, e.mate);
-            session_.car(index).rivalVoice = e.rivalVoice;
-            session_.setDriverTraits(index, e.aggression, c.car.cornering, e.skillBonus);
+            game::addRaceEntry(session_, e, c.car, e.player);
             roll_.push_back({});
         }
     }

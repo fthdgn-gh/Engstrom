@@ -86,11 +86,8 @@ int main(int argc, char** argv) {
                 const game::PartsData parts = game::loadPartsData(installDir);
                 const bool showOff = race->type == "ShowOff";
                 for (const game::RaceEntry& e : game::arcadeEntries(spec, crews, &parts.catalogue)) {
-                    game::RaceCar car = game::loadRaceCar(installDir, e.car, e.parts, &parts);
-                    session.addCar(e.car + (e.player ? "*" : ""), car.dynamics, showOff && e.player,
-                                   std::move(car.shapes), e.skill, e.driver != 0, car.upgrades, e.parts);
-                    session.setDamageShape(session.carCount() - 1, car.damage);
-                    session.setDriverTraits(session.carCount() - 1, e.aggression, car.cornering);
+                    game::addRaceEntry(session, e, game::loadRaceCar(installDir, e.car, e.parts, &parts),
+                                       showOff && e.player, e.car + (e.player ? "*" : ""));
                 }
                 session.placeOnGrid();
                 if (showOff) session.setAutopilot(true);

@@ -116,11 +116,8 @@ std::unique_ptr<Race> setUp(const std::string& installDir, const assets::ArcadeR
     session.setAiLevel(race->aiLevel);
     const game::PartsData parts = game::loadPartsData(installDir);
     for (const game::RaceEntry& e : game::arcadeEntries(spec, game::loadCrews(installDir), &parts.catalogue)) {
-        game::RaceCar car = game::loadRaceCar(installDir, e.car, e.parts, &parts);
-        session.addCar(e.car + (e.player ? "*" : ""), car.dynamics, e.player, std::move(car.shapes), e.skill,
-                       e.driver != 0, car.upgrades, e.parts);
-        session.setDamageShape(session.carCount() - 1, car.damage);
-        session.setDriverTraits(session.carCount() - 1, e.aggression, car.cornering);
+        game::addRaceEntry(session, e, game::loadRaceCar(installDir, e.car, e.parts, &parts), e.player,
+                           e.car + (e.player ? "*" : ""));
     }
     session.placeOnGrid(heat);
     return r;
