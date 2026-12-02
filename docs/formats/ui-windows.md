@@ -70,8 +70,8 @@ Counts over all 208 windows.
 Boxes with `VertexColour TOPLEFT|TOPRIGHT|BOTLEFT|BOTRIGHT a r g b` shade
 across their corners, and `UVScroll du dv` drifts their texture (screen
 widths of texture a second): the footers' animated stripe (`don_ui_ani`)
-fades from transparent on the left. The port blends the left and right
-corners across slices and scrolls u (the vertical shading and v not yet).
+fades from transparent on the left. The port blends all four corners
+across the box and scrolls u (v's drift not yet).
 Language-specific textures (`ui_selecta_e`, the PC key prompts) are found
 from the plain name. Each texture is sampled as its `.ddt` says: the HUD panels
 (`ui_hud_pan`) are point sampled, so their borders stay crisp when stretched.
@@ -329,13 +329,12 @@ default is that; the viewer's `--hud-colour N` picks a garage entry.
 
 Menus are drawn as the game draws them ([front-end.md](front-end.md#how-a-menu-is-drawn)),
 and a window's transitions when its owner plays them (`UiScreen::setLooks`).
-Corner colours shade boxes with or without a texture (left to right only).
+Corner colours shade boxes with or without a texture.
 A text the code makes Multiline with `Autoscroll` (the credits) starts at
 its box's bottom and rises 30 pixels a second, clipped to the box, and
 starts again once its last line has gone past the top.
-Not drawn yet: the vertical part of corner shading (3D views, movies,
-tickers, sliders and colour charts are drawn by their owners' code or as
-above).
+Not drawn yet: `UVScroll`'s v drift (3D views, movies, tickers, sliders
+and colour charts are drawn by their owners' code or as above).
 
 ## The race map
 

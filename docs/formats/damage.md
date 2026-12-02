@@ -17,7 +17,7 @@ same impulse as the crash sounds (audio-banks.md, "Effect sounds"):
 - It is dealt as hits of at most 50, the remainder first, each at a random
   contact's point (from the centre of gravity) scattered ±25 cm. The car hit
   takes the same hits, mirrored (−q, −n).
-- A crash in a PerfectLap race ends it (not ported: no such races yet).
+- A crash in a PerfectLap race ends it (`game::RaceSession`).
 
 ## The deformer
 
@@ -118,5 +118,6 @@ nitro used, and the neon's slot that the repair puts back.
 
 ## Not ported
 
-The neon's damage, force feedback, the replay of saved damage (above). A
+The replay of saved damage (above). The neon's damage and the crash jolts
+of force feedback ([force-feedback.md](force-feedback.md)) are ported. A
 restart repairs everything in the game (the port does too).

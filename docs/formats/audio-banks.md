@@ -296,7 +296,7 @@ is 4·lateral + slide + spin of the wheel skidding most; STL 0.1; pitch
 200·speed + 30000 + a random offset of ±4000, drawn again on a new surface
 and when a wheel leaves the ground; Dmin 10 m, rolloff 1 × 5. In the dry the
 wheels' own skid effects are smoke only; in the wet each wheel's
-`wet_Tarmac` plays `wetroad` by speed (not ported).
+`wet_Tarmac` plays `wetroad` by speed (`game::RaceAudio`).
 
 **Knocks** (from the car's body contacts): the impulse I
 is twice the car's change of velocity in a frame, cm/s (four times against

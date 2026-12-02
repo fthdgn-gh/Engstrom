@@ -231,9 +231,9 @@ atmosphere (`.atm`), whose three lights, ambient and fog light the scene
 with the game's Standard Opaque formula. With a car (`viewer track ...
 --car 350z`) the car stands on the route's pole position and reflects a
 cube rendered from the track around it. Overhead wires are drawn as lines;
-water, sea and signs scroll and animate (`Model::update`). Missing: the sky
-gradient and sun, dynamic objects and lights, tree wind, and the programs'
-other effects. One draw call per instance (3,192 for Campbell Hills
+water, sea and signs scroll and animate (`Model::update`). Since added: the
+sky gradient and sun, dynamic objects and lights, tree wind; some programs'
+other effects are still missing ([rendering-audit.md](rendering-audit.md)). One draw call per instance (3,192 for Campbell Hills
 R1) is fine for a viewer; the game proper will want batching.
 
 ## Third milestone: an arcade race (first pass done)
@@ -246,8 +246,9 @@ log, and the finish. `src/game/` holds the race: `RaceSession` (every car on
 the game's physics at a fixed 60 Hz), `RouteLine` (progress along the racing
 line), `PlayerInput` (the game's input shaping) and `AiDriver`, the
 opponents' driving as the game does it ([../formats/opponents.md](../formats/opponents.md)). `racecheck` runs all 75 races without
-graphics; every car finishes every race. Missing: walls and car-to-car
-contact (decoded, being ported), the real AI, a HUD, sound, the front end.
+graphics; every car finishes every race. Since added: walls and car-to-car
+contact, the game's AI, the HUD, sound and the front end (see the
+[roadmap](../ROADMAP.md)).
 
 ## Open questions
 

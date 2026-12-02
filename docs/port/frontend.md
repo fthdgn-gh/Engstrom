@@ -394,17 +394,17 @@ want the player's own progress.
    and the save folder, the extras.
 8. The control mapping screen and the Setup page (the port's own, above).
 
-## Status (2026-11-26)
+## Status (2026-12-02)
 
 Done: steps 1-3; step 4's loop (series list, race list, loading screen, the
 race through `play::TrackSession`, back to the list with the race ticked and
 the next selected, the arcade results on news); the race's pause menu
 (CONTINUE, RESTART, ABANDON RACE) and "Quit Replay?" (`play::PauseMenu`;
-docs/formats/race-hud.md, "The pause"); movies with their sound (step 5); the boot (step 6). Not yet: the turntable car and the route
-map on the race list, the cars' bhp, the loading spinner's animation
-the pause menu's OPTIONS pages, the profile manager,
-the options, extras, career, custom race, multiplayer, the menu sounds'
-choice of sample (to check by ear).
+docs/formats/race-hud.md, "The pause"); movies with their sound (step 5); the boot (step 6);
+the turntable car and the route map on the race list, the cars' bhp, the
+loading spinner's animation, the pause menu's OPTIONS pages, the profile
+manager, the options, extras, career and custom race. Not yet: multiplayer,
+the menu sounds' choice of sample (to check by ear).
 
 ## Open
 

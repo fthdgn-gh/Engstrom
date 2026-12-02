@@ -6,8 +6,9 @@ Definition File" (Redline appears to be the game's working title).
 
 Reader: `src/assets/car/car_defs.cpp`. **Status:** car entries and the paint
 palette are parsed and used by the viewer (stock parts, wheels, exhaust,
-paint). **Open:** the `[decalColour]`, `[WheelColour]`, `[DialColour]` and
-`[NeonColour]` palettes, `STATE`, `STOCKTURBO`, `MAXDROPHEIGHT`.
+paint), and the `[DialColour]`, `[NeonColour]`, `[decalColour]` and
+`[WheelColour]` palettes are read and used (HUD colours, neon, decals,
+rims), as are `STOCKTURBO` and `MAXDROPHEIGHT`. **Open:** `STATE`.
 
 `scripts.dat` holds many more data tables as text, for later: `wheels.txt`
 (aftermarket wheels), `tyres.txt`, `brakes.txt`, `exhausts.txt`,
@@ -210,14 +211,16 @@ A car's own colours live in its record; a new record (every car of an
 arcade race) has entry 5, the blue (read from the running game on the
 player's car of an arcade Show Off; the record keeps the panel colour at
 alpha 200, but the HUD draws it opaque). The garage's choice replaces them
-on a saved car (not ported). The panels coloured: the rev counter's and
+on a saved car (a career race's HUD takes the car's own). The panels coloured: the rev counter's and
 speedo's backgrounds, the map glow, and the digital readouts' boxes (time,
 best, record, world, and Show Off's score, move points, combo and bonus
 move); the text colour goes to the speed, gear, times and Show Off's
 readouts (score, move points, combo, the bonus move, top scores).
 
-`[NeonColour]`, `[DecalColour]` and `[WheelColour]` lines follow the same
-pattern for the other garage colour options (not read yet).
+`[NeonColour]`, `[decalColour]` and `[WheelColour]` lines follow the same
+pattern for the other garage colour options: one `r g b` colour a line,
+read by `parseNeonColours` and `parseColourList` for the neon, decals and
+rims.
 
 ## Car value
 

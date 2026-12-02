@@ -274,7 +274,7 @@ the car's size for the "too close" tests is a GUESS (250 cm).
 
 - The cut transition's look (the frame it blends over is captured as the view begins).
 - Which point of the car the look target uses.
-- Modes 3, 4, 5, 6 (the in-car views), 8 and 11–15 (replay
-  and finish cameras).
+- Modes 3 and 4 (in-car views), 8, 14 and 15 (replay and finish cameras);
+  5, 6 and 11–13 are ported (`game::ChaseCamera`, `game::TvCamera`).
 - Whether the car's matrix the camera follows is the model origin (the port
   uses `physics::Vehicle::placement()`).

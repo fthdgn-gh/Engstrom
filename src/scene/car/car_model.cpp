@@ -538,7 +538,8 @@ const CarModel::Material& CarModel::material(const std::string& name) {
         // The Car Body program class (docs/formats/material-programs.md):
         // metallic paint uses 80% of the car colour as its base and the
         // metallic colour as its highlight. A palette paint replaces the
-        // material's colours; its 0-1 "shineyness" values are not used yet.
+        // material's colours, and its 0-1 "shineyness" values the shininess
+        // (below).
         const float black[3] = {0, 0, 0};
         float metallicColour[3];
         pmd.colour("Car Colour", m.tint, white);

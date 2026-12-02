@@ -120,8 +120,8 @@ Texture stages, from the two shader paths:
 The viewer implements the pearlescent shift, the metallic highlight, the
 `Paint Work` overlay and the shader model 2.0 reflection with the fresnel
 boost, reflecting the menu's `garage_env.dds` cube. The cloud shadows are applied as on
-the roads (effects.md, "Tarmac"). **Open:** flake noise, scratches; how the palette's 0–1 "shineyness" maps to the
-material's shininess values.
+the roads (effects.md, "Tarmac"). A car look's paint sets the shininess values from the palette's 0–1
+"shineyness" ([car-defs.md](car-defs.md)). **Open:** flake noise, scratches.
 
 ### Standard Opaque (`0x03`): the shader
 

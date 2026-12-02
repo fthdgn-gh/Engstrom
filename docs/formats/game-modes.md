@@ -6,8 +6,10 @@ setup (a route, cars, laps, time of day, weather) run by the race code.
 **Status:** Arcade races are parsed (`src/assets/arcade_races.*`, checked by
 `assetcheck`) and run (`game::RaceSession`): `viewer race <n>`
 drives one, `racecheck <folder>` runs all 75 without graphics with every car
-on the stand-in AI, and every car finishes every race. **Open:** the game's
-own race and AI code, Career (CMS), Custom Race, unlocks and saves.
+on the game's AI (`game::AiDriver`, [opponents.md](opponents.md)), and every
+car finishes every race. Career (CMS, [career.md](career.md)), Custom Race,
+the arcade's unlocks and the saves are ported too; what each still lacks is
+in the [roadmap](../ROADMAP.md).
 
 ## Arcade (`arcaderaces.txt`)
 
@@ -249,8 +251,9 @@ heat).
 
 - the start: the AI drives once a race clock passes 5 s, and its controls go onto the car squared (throttle), cubed
   (brake), clamped (steering);
-- opponents: see [opponents.md](opponents.md); the port has the game's
-  steering and speed, the rest is to come.
+- opponents: see [opponents.md](opponents.md); the port has the game's AI
+  but for the pieces its sections list (the oversteer correction among
+  them).
 
 ### Challenges: TimedLap, PerfectLap, Speed
 

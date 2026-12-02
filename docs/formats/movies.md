@@ -70,4 +70,5 @@ It is reached by "VIEW SHOWOFF TUTORIAL?" (yes / no):
   series list; either way the race then loads (after the videos too).
 - **Custom race**: the setup asks it as it opens, once each time SHOWOFF
   is chosen; after the videos the setup opens again from its first page.
-- The extras' VIDEOS and the career's race setup also open it (not ported).
+- **Extras**: VIDEOS opens it directly.
+- The career's race setup also asks it (not ported).

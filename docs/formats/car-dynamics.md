@@ -8,8 +8,9 @@ mirrors) has a physics description in `scripts.dat`: `dynamic_<name>.txt`,
 (`src/assets/car_dynamics.*`, `assetcheck`); every car has four wheels and
 four tyre contacts. The vehicle simulation is decoded and ported (`src/physics/`,
 tested): see [Simulation](#simulation), including the `.ocd` collision
-meshes and [collisions](#collisions) with walls and other cars. **Open:**
-upgrades, `Sleep`, sphere colliders (props only), and the points listed there.
+meshes and [collisions](#collisions) with walls and other cars, and the
+[upgrades](#upgrades). **Open:** `Sleep`, sphere colliders (props only), and
+the points listed there.
 
 ## Structure
 
@@ -488,5 +489,3 @@ compression of the last RK stage.
 - Wheel rays against other cars and walls; sphere colliders and clipping
   planes (props); the global contact pools (150 rigid, 150 spring); the
   world clipping planes (`.cld`, source unclear).
-- The low-speed creep killer in the game's collision step (below 0.3 m/s the body loses
-  2 m/s²) is not ported.

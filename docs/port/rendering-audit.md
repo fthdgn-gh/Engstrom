@@ -24,12 +24,12 @@ Every program the 9 tracks use, by instances across all routes' layers
 | `0x21` | Anim Alpha-Add | 8 613 | partial | cell animation done; check blending and fog |
 | `0x05` | Standard Alpha Test | 7 855 | partial | lit; Single-sided and Z-Bias read; shadows not checked |
 | `0x23` | Crowd Sprite | 7 669 | done | each spectator's cell from its colour, camera-facing (`Shading::Crowd`) |
-| `0x2a` | Building Opaque | 6 196 | partial | night windows done; Side/Front Fresnel reflection missing |
+| `0x2a` | Building Opaque | 6 196 | partial | night windows done; by day the static environment's reflection done ([effects.md](../formats/effects.md#building-glass); its Side/Front Fresnel constants are never set on PC) |
 | `0x13` | Unlit Sign Anim | 4 477 | done | |
 | `0x0e` | Unlit Opaque | 4 234 | done | |
 | `0x12` | Unlit Sign Scroll | 4 066 | done | |
 | `0x02` | Constant Colour | 2 450 | done | (overhead wires) |
-| `0x0b` | Tarmac | 2 040 | partial | `road3` ported (noise, highlight, ambient, moving cloud shadows); which technique the game picks not confirmed (below) |
+| `0x0b` | Tarmac | 2 040 | done | `road3` ported (noise, highlight, ambient, moving cloud shadows), and the night's; the technique the game picks settled (below) |
 | `0x1f` | Tree-Sprite | 1 943 | done | camera-facing sprites (before: their leaves collapsed to points), sway and per-object lighting; cModelScale taken as the instance's vertical scale |
 | `0x1e` | Tree-Standard | 1 911 | done | wind sway and per-object lighting; only one material in the game sways (Angel SuperSpeedway) |
 | `0x26` | AmbientLit | 1 766 | partial | unlit; Ambient 4x Mult not used |
@@ -92,14 +92,14 @@ port draws `Material_TarmacNight`'s `road3` (effects.md, "Tarmac").
 | Wheel sand / dust `wheel_sand` | SPARKS class, wheels off-road | done (and `wheel_spray` in the wet) |
 | Wheelspin smoke `wheelspin_tarmac` | SMOKE (WHEELSPIN) | none: the definition is commented out; the WHEELSPIN records of surfaceeffects.txt are the skid sounds |
 | Ambient aircraft models | `.dlh` meshes on splines (blimp, helicopters, planes) | done (spline movers; their lights follow; propellers and rotors spin) |
-| Car drop shadow and neon underglow | a ground decal per car on the collision mesh, made with the car | done (the car light level for the neon's day dimming, damage flicker and the player's neon part open) |
+| Car drop shadow and neon underglow | a ground decal per car on the collision mesh, made with the car | done (the damage flicker too; the car light level for the neon's day dimming and the player's neon part open) |
 | Car light flares | `LIGHTFLARE_*` keys in the cars' `.boh` files | done (head- and brake lights by the game's rule, the night `headlight_b` beam on the road) |
 | Sky gradient (dome) and the fog's front/back colour | atmosphere sky keys (the sky dome's vertex colours) | done (the dome's scale constant not decoded; irrelevant to the look) |
 | Fog | `.atm` FogFar: exponential, 0.5 / FogFar by view depth ([formats/track.md](../formats/track.md)) | done (the front/back colour's heading sign open) |
 | Exposure | the race frame times a gain that follows its brightness ([formats/effects.md](../formats/effects.md#exposure-and-glow)) | done, on by default (`engstrom --no-exposure` turns it off; whether the game runs it is open); the glow not ported |
 | Sun flare and its reflection | atmosphere `SunFlare`, `SunReflection`, `SunShape` … | flare and the reflection in the cars' env map done |
 | Sky clouds | `sky.dlh`, Cloud Sprite program | partial: drawn as plain meshes; check |
-| Screen effects | `MotionBlur`, `SceneRadialBlur` (nitro?), `SceneColorMatrix`, `Exposure` (atmosphere `ExposureBias`), `2DBlur`, light blur (`LightBlur`), `Antialias` effects in effects.dat | `MotionBlur` done (speed and nitro, effects.md, "Motion blur"); `SceneRadialBlur` unused; depth of field (`DOF_BUT`), glow (`GLOW_BUT`, 2DBlur) and exposure open |
+| Screen effects | `MotionBlur`, `SceneRadialBlur` (nitro?), `SceneColorMatrix`, `Exposure` (atmosphere `ExposureBias`), `2DBlur`, light blur (`LightBlur`), `Antialias` effects in effects.dat | `MotionBlur` done (speed and nitro, effects.md, "Motion blur"); `SceneRadialBlur` unused; `Exposure` done (above); depth of field (`DOF_BUT`) and glow (`GLOW_BUT`, 2DBlur) open |
 
 `.dlh` node types, from the 107 files: 3 lights (the flares), 4 effect
 references (`effect_<name>`), 6 markers (crowds, cruise-mode moves,
@@ -108,10 +108,8 @@ guesses and need correcting.
 
 ## Order of work
 
-1. Tarmac: confirm the technique against the game; cloud shadows.
-2. The SMOKE particle class: steam, chimney smoke, wheel spray, tyre smoke,
-   exhaust; then placing `effect_` nodes.
-3. LEAVES: leaves and litter.
-4. Light flares.
-5. Tree wind sway, crowd animation, fade-out, building and shiny
-   reflections.
+Done: Tarmac (its technique and cloud shadows), the SMOKE particle class
+(steam, wheel spray, tyre smoke) and the `effect_` nodes, leaves and litter,
+light flares, tree wind sway, crowd animation, the buildings' reflection.
+Left: chimney smoke (its placement), Standard Fade-Out's fade, the shiny
+programs' reflections, and the other partial and missing rows above.

@@ -12,7 +12,7 @@ table, the geometry layers (`.d8g`) and the baked shadow maps (`.shd`,
 files. So are the weather/time state and the condition masks, the node
 hierarchies (`.dlh`, 130 of 132 files) and the atmospheres (`.atm`).
 **Open:** the end of `.d8w`,
-`.cld`, `.ocl`, `.spl`, `.pqh`/`.sqh`, the sky gradient, glow, and the
+`.cld`, `.ocl`, `.spl`, `.pqh`/`.sqh`, glow, and the
 drawing of unindexed (kind 3) objects. See [Open](#open).
 
 ## Files
@@ -565,8 +565,10 @@ cube size, the exact selection, and what tells levels 1 and 2 apart.
 - The end of `.d8w`; the `.cld` 0x60-byte
   object (world clipping planes?) and the quadtree's file layout; `.ocl`; what `.spl` `POINT`'s last two values
   mean.
-- The sky gradient, sun and flares; how the ambient colour is scaled for the
-  shaders; the exact fog formula. The lighting is not right yet by eye.
+- How the ambient colour is scaled for the shaders. The lighting is not
+  right yet by eye. (The sky gradient, the sky dome above; the sun and
+  flares, [effects.md](effects.md) "The sun" and "Light flares"; and the
+  fog formula, above, are decoded and ported.)
 - Glow: night shaders write window brightness to alpha (presumably for a
   bloom pass, `LightBlur`), which is not implemented.
 - Whether the game draws the wires as line strips (assumed) or lists.
