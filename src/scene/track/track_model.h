@@ -252,6 +252,7 @@ private:
     gfx::TextureId roadNoise() { return effectsTexture("roadnoise_DXT1.dds"); }
     float reflectionDistance_ = 0;  // see reflectionDistance()
     std::optional<assets::ByteMap> puddles_, lightMap_;
+    mutable gfx::TextureId frameEnvironment_ = 0;  // the frame's cube (setupFrame)
     gfx::TextureId staticEnvironment_ = 0;  // renderStaticEnvironment's cube (BuildingOpaque by day)
     gfx::TextureId testEnvironment_ = 0;    // testenv.dds: what glass reflects inside environment renders
     // Where the static environment is seen from: the route's env_camera

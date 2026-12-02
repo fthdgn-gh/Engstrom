@@ -6,7 +6,7 @@
 //   ATMOSPHERE  1: lit by the track's atmosphere (FrameParams::hasAtmosphere)
 //   BUILDING    1: Textured as BuildingOpaque by day (WrittenAlpha::Building)
 //   ELLIPSE     1: an overlay clipped to an ellipse (DrawCall::scissorEllipse)
-//   LIGHT       gfx::Lighting: Textured's lighting with an atmosphere (0..4)
+//   LIGHT       gfx::Lighting: Textured's lighting with an atmosphere (0..6)
 // so each runs only its own work: the Vita's GPU pays for every instruction
 // a pixel runs, branches on uniforms too (docs/port/vita.md, "Our shaders on
 // the GPU"). Colour in half precision, world positions (cm) in full. No
@@ -260,7 +260,11 @@ float4 main(float3 normal : TEXCOORD0, half4 colourIn : TEXCOORD1, float2 uv : T
         float3 n = normalize(normal);
         float3 toCamera = normalize(cameraPosition.xyz - world);
         half3 environment = environmentAt(reflect(-toCamera, n)).rgb;
+#if ATMOSPHERE
+        half3 shaded = 2.0 * texel.rgb * saturate3((half3)ambient.rgb + lights((half3)n));
+#else
         half3 shaded = lit(texel.rgb, (half3)n, 1.0);
+#endif
         colour = half4(lerp(2.0 * environment * (half3)tint.rgb, shaded, texel.a), texel.a);
     }
 #elif KIND == 12
@@ -300,6 +304,21 @@ float4 main(float3 normal : TEXCOORD0, half4 colourIn : TEXCOORD1, float2 uv : T
             half s = dot((float3)n, toLight) > 0.0 && nh > 0.0 ? (half)pow(nh, lightParams.w) : 0.0;
             colour.rgb = 2.0 * colour.rgb * saturate3((half3)ambient.rgb + lights(n) + s * (half3)lightParams.rgb) +
                          saturate(s * (half)lightModel.y);
+        }
+#elif LIGHT == 5 || LIGHT == 6
+        // Shiny and Reflected: the environment along the reflected view.
+        {
+            float3 toCamera = normalize(cameraPosition.xyz - world);
+            half4 environment = environmentAt(reflect(-toCamera, (float3)n));
+#if LIGHT == 6
+            colour.rgb *= environment.rgb;
+#else
+            half facing = (half)saturate(dot((float3)n, toCamera));
+            half f = saturate(facing * (half)lightParams.x + (1.0 - facing) * (half)lightParams.y);
+            half k = saturate((f + saturate(4.0 * environment.a * f)) * (1.0 - colour.a));
+            half3 shaded = 2.0 * colour.rgb * saturate3((half3)ambient.rgb + lights(n));
+            colour.rgb = saturate3(k * environment.rgb + (1.0 - k) * shaded);
+#endif
         }
 #else
         colour.rgb = lit(colour.rgb, n, shadow);

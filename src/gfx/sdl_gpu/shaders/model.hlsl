@@ -304,6 +304,25 @@ float4 programLight(float4 colour, VertexOutput input, float3 shadow)
     {
         colour.rgb = 2.0 * colour.rgb * clamp01(ambient.rgb * lightParams.rgb);  // Ambient (AmbientLit)
     }
+    else if (lightModel.x == 5.0 || lightModel.x == 6.0)
+    {
+        // Shiny (Shiny Opaque) and Reflected (Shiny Unlit Opaque): the
+        // environment along the reflected view.
+        float3 toCamera = normalize(cameraPosition.xyz - input.world);
+        float4 environment = environmentTexture.Sample(environmentSampler, reflect(-toCamera, n));
+        if (lightModel.x == 6.0)
+        {
+            colour.rgb *= environment.rgb;
+        }
+        else
+        {
+            float facing = saturate(dot(n, toCamera));
+            float f = saturate(facing * lightParams.x + (1.0 - facing) * lightParams.y);
+            float k = saturate((f + saturate(4.0 * environment.a * f)) * (1.0 - colour.a));
+            float3 lit = 2.0 * colour.rgb * clamp01(ambient.rgb + lights(n));
+            colour.rgb = clamp01(k * environment.rgb + (1.0 - k) * lit);
+        }
+    }
     else
     {
         // Specular (Specular Opaque): light 1's Blinn highlight (D3D's lit():
@@ -484,7 +503,9 @@ float4 shade(VertexOutput input)
         float3 n = normalize(input.normal);
         float3 toCamera = normalize(cameraPosition.xyz - input.world);
         float3 environment = environmentTexture.Sample(environmentSampler, reflect(-toCamera, n)).rgb;
-        float3 lit = light(texel.rgb, n, float3(1, 1, 1));
+        // (The vertex light, ambient included, reaches the pixel clamped.)
+        float3 lit = options.w == 1.0 ? 2.0 * texel.rgb * clamp01(ambient.rgb + lights(n))
+                                      : light(texel.rgb, n, float3(1, 1, 1));
         return float4(lerp(2.0 * environment * tint.rgb, lit, texel.a), texel.a);
     }
     else if (SHADING == 12.0)

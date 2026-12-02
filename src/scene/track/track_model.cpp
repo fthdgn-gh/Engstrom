@@ -485,6 +485,14 @@ void TrackModel::draw(gfx::Device& device) const {
             const float sq = core::dot(v, v);
             if (sq < d.nearSq * detailScale_ || sq > d.farSq * detailScale_) continue;
         }
+        if (d.call.shading == gfx::Shading::Chrome && !d.call.environment && !frameEnvironment_) {
+            // Track Chrome reflects the frame's cube (the cars'), else, as the
+            // game with no live one, the static environment.
+            gfx::DrawCall chrome = d.call;
+            chrome.environment = staticEnvironment_;
+            device.draw(chrome);
+            continue;
+        }
         device.draw(d.call);
     }
 }
@@ -864,6 +872,7 @@ void TrackModel::buildSkyDome(const assets::AtmosphereFile& atm) {
 
 void TrackModel::setupFrame(gfx::FrameParams& frame) const {
     camera_ = frame.cameraPosition;
+    frameEnvironment_ = frame.environmentMap;
     // The view's sides, to skip what is behind or beside the camera. Without
     // an explicit horizontal angle, the window's (last frame's), at least a
     // wide one.
@@ -1327,10 +1336,20 @@ const TrackModel::Material& TrackModel::material(uint32_t remapIndex) {
             break;
         }
         case program::ShinyOpaque:
-            // Its Z-Bias is never read by the program.
+            // Material_ShinyOpaque: the static environment by a fresnel
+            // between Side and Front Fresnel where the texture's alpha is
+            // below 1, over the clamped vertex light. No shadow map; its
+            // Z-Bias is never read by the program.
+            out.lighting = gfx::Lighting::Shiny;
+            out.shadowed = false;
+            out.lightParams[0] = floatProperty(m, 1);  // Front Fresnel
+            out.lightParams[1] = floatProperty(m, 0);  // Side Fresnel
             break;
         case program::Chrome:
-            colourProperty(m, 0, out.tint);  // its Z-Bias is never read
+            // Material_Chrome, as the cars' (gfx::Shading::Chrome), reflecting
+            // the frame's cube; its Z-Bias is never read.
+            colourProperty(m, 0, out.tint);
+            out.shading = Shading::Chrome;
             break;
         case program::StandardFadeOut:
             // Material_StdFadeOut: alpha blended, its alpha the texture's x
@@ -1457,7 +1476,11 @@ const TrackModel::Material& TrackModel::material(uint32_t remapIndex) {
             out.shading = Shading::Unlit;
             break;
         case program::ShinyUnlitOpaque:
-            out.shading = Shading::Unlit;
+            // Material_ShinyUnlitOpaque: the texture x the static environment
+            // along the reflected view; no lights, no shadow map. (The game
+            // writes no depth for it; drawn here with depth writes.)
+            out.lighting = gfx::Lighting::Reflected;
+            out.shadowed = false;
             break;
         case program::Sky:
             // Vertex = position + colour: the sky's colour is in its vertices.
@@ -1477,6 +1500,11 @@ const TrackModel::Material& TrackModel::material(uint32_t remapIndex) {
         case program::Tarmac:          // 2 x texture alpha x lit blue (x 4 at night)
         case program::Sky:             // the vertex alpha
             out.alpha = gfx::WrittenAlpha::Shaded;
+            break;
+        case program::ShinyOpaque:
+        case program::ShinyUnlitOpaque:
+            out.alpha = gfx::WrittenAlpha::Zero;
+            out.environment = staticEnvironment_;
             break;
         case program::BuildingOpaque:
             if (out.shading == Shading::BuildingNight) {

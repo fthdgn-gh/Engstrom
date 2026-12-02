@@ -139,6 +139,12 @@ enum class Lighting {
     // DrawCall::highlight), s light 1's Blinn highlight to the power
     // lightParams[3]: Specular Opaque.
     Specular,
+    // Shiny Opaque: 2 x texture x saturate(ambient + lights), blended towards
+    // the environment along the reflected view by a fresnel between
+    // lightParams[1] (edge-on) and lightParams[0] (face-on), raised by the
+    // environment's alpha, where the texture's alpha is below 1.
+    Shiny,
+    Reflected,  // texture x the environment along the reflected view: Shiny Unlit Opaque
 };
 
 // Opaque handles. 0 is "none".
