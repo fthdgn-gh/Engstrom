@@ -11,6 +11,7 @@
 #include "play/front_end_window.h"
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -41,6 +42,9 @@ public:
     Choice stepCheats(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
     const std::string& cheatEffect() const { return cheatEffect_; }
     int cheatMessage() const { return cheatMessage_; }
+    // A cheat's own text (cheats.toml `text`) in `language`, else English;
+    // "" when it has none.
+    std::string cheatText(const std::string& language) const;
 
 private:
     std::string line(size_t n) const;
@@ -56,6 +60,7 @@ private:
     char letters_[4] = {'A', 'A', 'A', 'A'};
     std::string cheatEffect_;
     int cheatMessage_ = 0;
+    std::map<std::string, std::string> cheatText_;  // by language id
 };
 
 } // namespace engstrom

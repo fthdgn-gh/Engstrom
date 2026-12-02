@@ -163,6 +163,12 @@ ExtrasScreens::Choice ExtrasScreens::stepCredits(play::FrontEndWindow& w, fronte
 
 // --- CHEATS ----------------------------------------------------------------------
 
+std::string ExtrasScreens::cheatText(const std::string& language) const {
+    auto it = cheatText_.find(language);
+    if (it == cheatText_.end()) it = cheatText_.find("english");
+    return it == cheatText_.end() ? std::string() : it->second;
+}
+
 void ExtrasScreens::openCheats(play::FrontEndWindow& w) {
     focus_ = std::make_unique<frontend::ButtonFocus>(w.screen().window());
     focus_->focus("L1");
@@ -216,6 +222,11 @@ ExtrasScreens::Choice ExtrasScreens::stepCheats(play::FrontEndWindow& w, fronten
                     if (!t || !t->get("code") || core::configText(*t->get("code")) != entered) continue;
                     cheatEffect_ = t->get("effect") ? core::configText(*t->get("effect")) : std::string();
                     cheatMessage_ = t->get("message") ? int(t->get("message")->value_or<int64_t>(0)) : 0;
+                    cheatText_.clear();
+                    if (const toml::table* text = t->get_as<toml::table>("text")) {
+                        for (const auto& [language, value] : *text)
+                            cheatText_[std::string(language.str())] = core::configText(value);
+                    }
                     sounds.play("WARNING");
                     return Choice::Applied;
                 }

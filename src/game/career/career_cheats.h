@@ -25,4 +25,9 @@ void cheatFullCrew(Career& career, const std::string& playerName);
 // rivals' skill offset at its maximum (0).
 void cheatAll(Career& career, const std::string& playerName);
 
+// Engstrom's own (not the game's): DOSH's money and CARS's unlocks, every
+// model in the dealer's showroom (the judged races raised to its highest
+// tier, nothing else counted) and the stock drawn again; no cars given.
+void cheatShowroom(Career& career);
+
 } // namespace game::career

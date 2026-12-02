@@ -17,6 +17,19 @@ void racePlaced(CareerState& s) {
     for (CrewState& crew : s.crews) ++crew.pinkSlipCounter;
 }
 
+// CARS's unlocks: every car's unlock steps (100), its performance,
+// styling and paint levels at 10, then a block write puts every car's
+// performance parts at 3 (Prototype) over the 10s.
+void unlockEveryCar(PlayerState& p, const CareerData& d) {
+    for (int c = 0; c < kCarTable; ++c) {
+        giveUnlocks(p, c, 100, d);
+        p.partUnlocks[size_t(c)].fill(10);
+        p.visualUnlocks[size_t(c)].fill(10);
+        p.paintUnlock[size_t(c)] = 10;
+    }
+    for (auto& parts : p.partUnlocks) parts.fill(3);
+}
+
 } // namespace
 
 void cheatMoney(Career& career) {
@@ -50,17 +63,8 @@ void cheatRespect(Career& career) {
 void cheatAllCars(Career& career) {
     CareerState& s = career.state();
     const CareerData& d = career.data();
-    PlayerState& p = s.player;
-    for (int c = 0; c < kCarTable; ++c) {
-        racePlaced(s);
-        giveUnlocks(p, c, 100, d);
-        p.partUnlocks[size_t(c)].fill(10);
-        p.visualUnlocks[size_t(c)].fill(10);
-        p.paintUnlock[size_t(c)] = 10;
-    }
-    // A block write then sets every car's performance parts to 3
-    // (Prototype) over the 10s; styling and paint stay at 10.
-    for (auto& parts : p.partUnlocks) parts.fill(3);
+    for (int c = 0; c < kCarTable; ++c) racePlaced(s);
+    unlockEveryCar(s.player, d);
     career.awards().clear();
     career.respectNotes().clear();
     // One new car of each model (1..52), owned or not, until the garage is
@@ -79,6 +83,18 @@ void cheatFullCrew(Career& career, const std::string& playerName) {
     for (int mate = 0; mate < kMates; ++mate) {
         if (!career.state().mates[size_t(mate)].joined) career.addMate(mate, playerName);
     }
+}
+
+void cheatShowroom(Career& career) {
+    cheatMoney(career);
+    CareerState& s = career.state();
+    const CareerData& d = career.data();
+    unlockEveryCar(s.player, d);
+    // The dealer stocks a model once the judged races reach 3 x its tier.
+    int top = 0;
+    for (int car = 1; car < kCarTable; ++car) top = std::max(top, d.cars[size_t(car)].tier);
+    s.player.racesJudged = int16_t(std::max(int(s.player.racesJudged), 3 * top));
+    career.restockNow();
 }
 
 void cheatAll(Career& career, const std::string& playerName) {

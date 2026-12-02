@@ -368,6 +368,14 @@ scores from its own copy of the records file, else the game's; PINT's
 unlock is saved with the arcade progress ([saves.md](saves.md));
 `UiScreen::setMenuFit` cuts the PLAYER column's names.
 
+Engstrom adds a code of its own, SHOP (`game::career::cheatShowroom`):
+DOSH's money and CARS's unlocks (every car's upgrades and styling), with
+every model in the dealer's showroom (the judged races raised to the
+highest tier's 3 × tier, nothing else counted, so no pink-slip calls) and
+the stock drawn again at once; no cars are given. A cheat of the port's
+own says its `text` from `cheats.toml` (by language, English for the
+others) where the game's codes say their line.
+
 ## The main menu (`menu`)
 
 Eight items over the looping `hub_01` movie: CAREER (`CMSHub`), ARCADE

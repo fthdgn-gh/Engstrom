@@ -183,6 +183,8 @@ public:
     }
     // The garage's list again after it changed.
     void garageChanged();
+    // The dealer's stock drawn again now (as at a new month).
+    void restockNow() { restock(); }
 
     // Tries to make an event on `date` ("Making an event"); true when added.
     bool tryAddEvent(Date date, bool fromCalendar);

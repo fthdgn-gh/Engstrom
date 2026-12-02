@@ -510,10 +510,13 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
         if (!out.empty()) out += "\n";
         out += strings_[size_t(career_.noticeLine())];
     }
-    // `cheat_line`: the line of the cheat just entered.
-    if (message.get("cheat_line") == "yes" && extras_.cheatMessage() > 0 &&
-        size_t(extras_.cheatMessage()) < strings_.size()) {
-        out += strings_[size_t(extras_.cheatMessage())];
+    // `cheat_line`: the line of the cheat just entered, or its own text.
+    if (message.get("cheat_line") == "yes") {
+        if (extras_.cheatMessage() > 0 && size_t(extras_.cheatMessage()) < strings_.size()) {
+            out += strings_[size_t(extras_.cheatMessage())];
+        } else {
+            out += extras_.cheatText(assets::language().id);
+        }
     }
     // `jet_lines`: jettext<letter>.txt lines (the save messages; its PC block).
     for (const std::string& n : message.list("jet_lines")) {
@@ -1048,6 +1051,7 @@ void FrontEnd::applyCheat(const std::string& effect) {
     if (effect == "full-crew") career_.cheat([](gc::Career& c, const std::string& n) { gc::cheatFullCrew(c, n); });
     if (effect == "win-all") arcade_.setWinAll();
     if (effect == "all") career_.cheat([](gc::Career& c, const std::string& n) { gc::cheatAll(c, n); });
+    if (effect == "unlock-cars") career_.cheat([](gc::Career& c, const std::string&) { gc::cheatShowroom(c); });
     if (effect != "unlock-arcade" && effect != "all") return;
     // unlock-arcade: every race, car and route of the arcade unlocked, both
     // special series open (the game's unlock-all); saved with the progress.

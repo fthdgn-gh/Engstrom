@@ -437,6 +437,26 @@ int main() {
         check(s.player.mateCount == kMates, "CREW: every mate joined");
         check(s.player.rivalSkill == 0.0f, "ALL.: the rivals' skill offset at 0");
     }
+    {
+        // Engstrom's SHOP: the money and every car's unlocks, every model in
+        // the showroom; no cars given, no pink-slip counters touched.
+        const auto data = madeUpData();
+        core::CrtRandom random(7);
+        Career career(data, random);
+        career.startNew("Tester");
+        const size_t garage = career.state().garage.size();
+        const int counter = career.state().crews[3].pinkSlipCounter;
+        game::career::cheatShowroom(career);
+        const CareerState& s = career.state();
+        check(s.player.money == 10000000, "SHOP: 10,000,000");
+        check(s.garage.size() == garage, "SHOP: no cars given");
+        check(s.player.partUnlocks[40][2] == 3 && s.player.visualUnlocks[40][6] == 10 && s.player.paintUnlock[40] == 10,
+              "SHOP: every car's upgrades unlocked");
+        check(s.crews[3].pinkSlipCounter == counter, "SHOP: no pink-slip counters raised");
+        bool topTier = false;
+        for (const auto& stock : s.dealer.stock) topTier = topTier || data->cars[size_t(stock.car)].tier == 12;
+        check(topTier, "SHOP: the top tier's models in the showroom");
+    }
     std::printf("%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;
 }

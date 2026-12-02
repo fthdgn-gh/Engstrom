@@ -18,6 +18,10 @@
 #                  until the game is closed
 #   all            unlock-arcade, money, respect, all-cars, full-crew, and
 #                  the rivals' skill at its highest
+#   unlock-cars    Engstrom's own: money and all-cars' unlocks, every model
+#                  in the dealer's showroom (restocked at once), no cars given
+# `message` is the game's text line; a cheat of Engstrom's own gives `text`
+# instead, by language id (config/languages.toml; English for the others).
 # The career ones change the profile's saved career (none yet: nothing).
 # Not listed: CHAR (line 400, "Character test mode"), the game's
 # developer clip browser in the grid walk, which Engstrom does not have.
@@ -56,3 +60,9 @@ message = 401
 code    = "ALL."
 effect  = "all"
 message = 402
+
+# Engstrom's own, not the game's.
+[[cheat]]
+code   = "SHOP"
+effect = "unlock-cars"
+text   = { english = "Cash, cars and upgrades unlocked", french = "Argent, voitures et améliorations débloqués", german = "Geld, Autos und Upgrades freigeschaltet", italian = "Soldi, auto e potenziamenti sbloccati", spanish = "Dinero, coches y mejoras desbloqueados" }
