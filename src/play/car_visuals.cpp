@@ -311,7 +311,8 @@ void CarVisuals::driveWheelSmoke(float wetness) {
     // wheel's ground, 25 cm under its contact point, moving with the car
     // (the effects are attached to it). Dry: the slide and spin x 0.4 (1.0
     // in Cruise). Wet: the speed and the road's wetness, as spray.
-    constexpr float kScale = 0.4f;  // outside Cruise
+    // Cruise is the game's own name for Show Off (its routes and zones).
+    const float scale = driver_->session().showOff() ? 1.0f : 0.4f;
     for (size_t i = 0; i < wheelSmoke_.size(); ++i) {
         const game::RaceSession::Car& car = driver_->session().car(int(i));
         const core::Vec3 velocity = car.vehicle->velocity() * 100.0f;  // cm/s
@@ -328,9 +329,10 @@ void CarVisuals::driveWheelSmoke(float wetness) {
             }
             float a;
             if (!wet_) {
-                // (+ the racer's crash smoke, 50 after a deforming
-                // crash: not ported.)
-                a = std::clamp((wheel.slide + wheel.spin) * kScale, 0.0f, 1.0f);
+                // Plus the car's crash value: 50 after a crash that dented
+                // it, so every wheel on the ground smokes fully until the
+                // body is free.
+                a = std::clamp((car.crash + wheel.slide + wheel.spin) * scale, 0.0f, 1.0f);
             } else {
                 // (0.05 + the puddle map under the wheel) x 0.04 x wetness x speed.
                 const float speed = std::sqrt(core::dot(velocity, velocity)) * 0.01f;  // m/s

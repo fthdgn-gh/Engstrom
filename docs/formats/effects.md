@@ -321,9 +321,10 @@ the other is set to 0 (its puffs fade out). The emitter sits 25 cm under
 the contact point and moves with the car (its velocity, cm/s, feeds
 FOLLOW_FRAC). The amount, for a wheel in contact:
 
-- dry: (crash smoke + slide + spin) × k, k = 0.4 (1.0 in Cruise), clamped to
-  0..1. The car's crash smoke is 50 after a crash that deformed the car, 0 again once
-  the body is free (not ported).
+- dry: (crash smoke + slide + spin) × k, k = 0.4 (1.0 in Cruise, the game's
+  name for Show Off), clamped to 0..1. The car's crash smoke is its crash
+  value: 50 after a crash that deformed the car, 0 again once the body is
+  free, so a dented car's wheels smoke fully until then.
 - wet: (0.05 + the puddle map under the wheel) × 0.04 × road wetness ×
   the car's speed (m/s), clamped; the puddle map is the track's `.pqh`
   ([track.md](track.md#byte-maps-pqh-sqh)), 0, ⅓, ⅔ or 1 under the wheel.
