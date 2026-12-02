@@ -4,6 +4,7 @@
 // renders one live on tracks; its menu scenes use fixed ones in textures.dat
 // (garage_env, dealer_env, show1_env, arcade_env, scrapyard_env).
 
+#include "assets/track/atmosphere.h"
 #include "core/math.h"
 #include "gfx/device.h"
 
@@ -15,6 +16,12 @@ namespace scene {
 // Loads textures\<name>.dds (e.g. "garage_env") from the install's
 // textures.dat as a cube map. Returns 0 if it is missing or not a cube map.
 gfx::TextureId loadEnvironmentMap(gfx::Device& device, const std::string& installDir, const std::string& name);
+
+// A front-end scene's environment: its atmosphere's `Envmap` cube, or
+// arcade_env when it names none (the scene's and its cars' reflections;
+// docs/formats/effects.md, "Environment maps").
+gfx::TextureId sceneEnvironment(gfx::Device& device, const std::string& installDir,
+                                const assets::AtmosphereFile& atmosphere);
 
 // A face of a cube map: where it looks (90 degrees across, square), and
 // its side in pixels.

@@ -58,6 +58,7 @@ private:
     bool widescreen_;
     Kind kind_;
     core::GameFiles files_;
+    gfx::TextureId environment_ = 0;  // the atmosphere's Envmap cube (the scene's and the car's reflections)
     std::unique_ptr<scene::PropModel> room_, mirror_, plinth_, shadow_, neon_;
     // A ground mesh stretched to the car: 1.25 x its width, its length.
     core::Mat4 fitted(const scene::PropModel& mesh) const;

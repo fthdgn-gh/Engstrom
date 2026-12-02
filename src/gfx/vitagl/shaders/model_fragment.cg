@@ -6,7 +6,7 @@
 //   ATMOSPHERE  1: lit by the track's atmosphere (FrameParams::hasAtmosphere)
 //   BUILDING    1: Textured as BuildingOpaque by day (WrittenAlpha::Building)
 //   ELLIPSE     1: an overlay clipped to an ellipse (DrawCall::scissorEllipse)
-//   LIGHT       gfx::Lighting: Textured's lighting with an atmosphere (0..6);
+//   LIGHT       gfx::Lighting: Textured's lighting with an atmosphere (0..7);
 //               for the sea (KIND 13) its look, DrawCall::Sea::look (0..2)
 // so each runs only its own work: the Vita's GPU pays for every instruction
 // a pixel runs, branches on uniforms too (docs/port/vita.md, "Our shaders on
@@ -388,8 +388,8 @@ float4 main(float3 normal : TEXCOORD0, half4 colourIn : TEXCOORD1, float2 uv : T
             colour.rgb = 2.0 * colour.rgb * saturate3((half3)ambient.rgb + lights(n) + s * (half3)lightParams.rgb) +
                          saturate(s * (half)lightModel.y);
         }
-#elif LIGHT == 5 || LIGHT == 6
-        // Shiny and Reflected: the environment along the reflected view.
+#elif LIGHT == 5 || LIGHT == 6 || LIGHT == 7
+        // Shiny, Reflected and Window: the environment along the reflected view.
         {
             float3 toCamera = normalize(cameraPosition.xyz - world);
             half4 environment = environmentAt(reflect(-toCamera, (float3)n));
@@ -401,6 +401,12 @@ float4 main(float3 normal : TEXCOORD0, half4 colourIn : TEXCOORD1, float2 uv : T
             half k = saturate((f + saturate(4.0 * environment.a * f)) * (1.0 - colour.a));
             half3 shaded = 2.0 * colour.rgb * saturate3((half3)ambient.rgb + lights(n));
             colour.rgb = saturate3(k * environment.rgb + (1.0 - k) * shaded);
+#if LIGHT == 7
+            // Window (Building): the Opacity faded towards 1 by view depth.
+            float depth = dot(world - cameraPosition.xyz, fogParams.xyz);
+            half fade = (half)saturate((depth - lightModel.z) * lightModel.w);
+            colour.a = lerp(lerp((half)lightParams.z, 1.0, fade), 1.0, colour.a);
+#endif
 #endif
         }
 #else

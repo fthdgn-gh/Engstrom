@@ -175,6 +175,27 @@ as `gfx::Lighting` and blend modes.
 | Building Opaque (`0x2a`) by day | `BuildingOpaque2b`: the lit texture (`2 × texture × saturate(ambient + lights)`) mixed with the static cube by `(1 − texture.a) / 2`, the reflection's direction moved by `(noise × 2 − 0.5) × 0.012` (noise at uv); then × `noise.g × 0.12 + 0.94` (noise at uv × 8) and × the cloud shadows `cloud.g × 0.7 + 0.5` (read at the cloud uv + red × 0.05); alpha = env.a × `(1 − texture.a) / 2` ([effects.md](effects.md#building-glass)) |
 | Sea (`0x30`) | An instance with a shadow map draws `sea2b` by day, which ignores the scroll and tile keys: `T` = the scene's seconds / 32; noise `n1` at uv + (0, 1.01 T) and `n2` at 3.5 uv + T (0.21, 1.581); `w = 0.4 (saturate(n1.rg) − 0.5)(n2.rg − 0.5)`; `N' = normalize(N + 104 (w.x, 0, w.y))`; the frame's cube along the reflection − 0.05 N' mixed with the (unscrolled) texture by `k = (1 − N'.y) × facing³`, × (shadow map at uv1 + 0.1 N'.xz + ambient / 255), × `(0.6 c + 0.2)` with `c` the noise's green at the cloud projection + 0.1 N'.xz (× N'.y); alpha its blue. One without draws `SeaNoShadow`: the texture twice (uv0 + frac(t × scroll 1), uv0 × tile + frac(t × scroll 2), frac truncating), `a = sat(t0 t1)`, `b = sat((1 − t0)(1 − t1))`, `m = sat(a (1 − b) + (1 − a) a)`, `m = m² + (1 − m) × ZenithColour / 511`, plus `sat((2 N·H − 1) × both alphas) × sat(2 × light 1's colour / 511)` with H between the view and the sun (the game reads it from a 128² cube it fills at start-up); alpha 0. At night an instance with a shadow map takes the same × the shadow map (the effect's name probable). Ported as `gfx::Shading::Sea` |
 
+### Building (`0x0a`): the front end's windows
+
+Not Building Opaque: no route uses it; seven materials in mesh.dat do (the
+garage's `don_window`, `don_window1`, `don_windowdirt`, the scrapyard's
+`scrap_doors1`; two hotel window materials and one more that no mesh
+uses). Its keys are stored as Side Fresnel and Front Fresnel (pixel
+`c1.w`, `c0.w`), Opacity (`c0.z`), Fade Start and Fade End × 0.8 (vertex
+`c52`), Light-Tile as 1 / value (0 counting 1). By day (no front-end
+atmosphere has Night) it draws `Material_Building`, shader model 1.1:
+alpha blended (SRCALPHA, INVSRCALPHA, RGB only), no depth writes, no alpha
+test, fogged, culled as the opaque programs; colour as Shiny Opaque
+(`saturate(lerp(2 × texture × saturate(ambient + lights), env, k))`, `k`
+from the fresnel between Side and Front and the environment's alpha where
+the texture's alpha is below 1), the environment being the scene's (its
+atmosphere's `Envmap`); alpha = `lerp(lerp(Opacity, 1, f), 1,
+texture.a)`, `f` rising from 0.8 × Fade Start to 0.8 × Fade End of view
+depth. So the garage's windows (texture alpha 0) are the lit glass at
+half opacity face-on and mostly the reflection edge-on. At night it would
+draw the Night-Light map (probably `Material_BuildingNight`). Ported in
+`scene::PropModel` as `gfx::Lighting::Window`.
+
 Cloud Sprite (`0x25`) is used by no track or model: the skies' clouds are
 Unlit ABlend, Standard Alpha Blend, Anim Alpha-Add, Standard Alpha Test and
 Constant Colour meshes.

@@ -307,7 +307,7 @@ float4 programLight(float4 colour, VertexOutput input, float3 shadow)
     {
         colour.rgb = 2.0 * colour.rgb * clamp01(ambient.rgb * lightParams.rgb);  // Ambient (AmbientLit)
     }
-    else if (lightModel.x == 5.0 || lightModel.x == 6.0)
+    else if (lightModel.x == 5.0 || lightModel.x == 6.0 || lightModel.x == 7.0)
     {
         // Shiny (Shiny Opaque) and Reflected (Shiny Unlit Opaque): the
         // environment along the reflected view.
@@ -324,6 +324,14 @@ float4 programLight(float4 colour, VertexOutput input, float3 shadow)
             float k = saturate((f + saturate(4.0 * environment.a * f)) * (1.0 - colour.a));
             float3 lit = 2.0 * colour.rgb * clamp01(ambient.rgb + lights(n));
             colour.rgb = clamp01(k * environment.rgb + (1.0 - k) * lit);
+            if (lightModel.x == 7.0)
+            {
+                // Window (Building): the Opacity faded towards 1 by view depth,
+                // and to 1 where the texture is opaque.
+                float depth = dot(input.world - cameraPosition.xyz, fogParams.xyz);
+                float fade = saturate((depth - lightModel.z) * lightModel.w);
+                colour.a = lerp(lerp(lightParams.z, 1.0, fade), 1.0, colour.a);
+            }
         }
     }
     else

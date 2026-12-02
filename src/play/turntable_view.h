@@ -70,6 +70,7 @@ private:
     Style style_;
     std::string installDir_;
     core::GameFiles files_;  // models.dat, mesh.dat, the textures
+    gfx::TextureId environment_ = 0;  // the atmosphere's Envmap cube
     std::unique_ptr<scene::CarModel> car_;
     std::unique_ptr<scene::PropModel> disc_, neon_;
     bool hasNeon_ = false;

@@ -5,6 +5,7 @@
 #include "assets/graphics/dds_texture.h"
 #include "core/game_files.h"
 #include "core/log.h"
+#include "core/text.h"
 
 namespace scene {
 
@@ -67,6 +68,13 @@ void renderEnvironment(gfx::Device& device, gfx::TextureId cube, uint32_t side, 
             device.endFrame();
         }
     }
+}
+
+gfx::TextureId sceneEnvironment(gfx::Device& device, const std::string& installDir,
+                                const assets::AtmosphereFile& atmosphere) {
+    std::string name = core::toLower(atmosphere.word("Envmap"));
+    if (name.empty()) name = "arcade_env";
+    return loadEnvironmentMap(device, installDir, name);
 }
 
 } // namespace scene

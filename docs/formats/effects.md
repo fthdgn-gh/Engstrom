@@ -872,4 +872,8 @@ Environment maps: tracks render theirs live (the second distance pass of
 cube maps in `textures.dat` (`garage_env`, `dealer_env`, `show1_env`,
 `arcade_env`, `scrapyard_env`: 128×128 DXT4, i.e. premultiplied alpha, used
 as is). Their colours are dark; the alpha marks bright spots (the garage's
-light tubes), which the shaders use to boost the reflection.
+light tubes), which the shaders use to boost the reflection. A front-end scene
+reflects its atmosphere's `Envmap` cube (garage and rolling: `garage_env`;
+showroom, dealer, scrapyard: `show1_env`, `dealer_env`, `scrapyard_env`;
+none named: `arcade_env`), both its cars and its glass
+(`scene::sceneEnvironment`).

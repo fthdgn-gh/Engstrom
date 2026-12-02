@@ -2,6 +2,7 @@
 
 #include "assets/track/atmosphere.h"
 #include "core/log.h"
+#include "scene/environment.h"
 #include "scene/ui/view_lens.h"
 #include "scene/view_atmosphere.h"
 
@@ -101,7 +102,9 @@ ShowroomView::ShowroomView(gfx::Device& device, const std::string& installDir, b
         core::logWarning(std::string("showroom: ") + e.what());
     }
     if (auto atm = files_.read(std::string("atmospheres\\") + light + ".atm")) {
-        light_ = scene::viewAtmosphere(assets::AtmosphereFile(std::string(atm->begin(), atm->end())));
+        const assets::AtmosphereFile file(std::string(atm->begin(), atm->end()));
+        light_ = scene::viewAtmosphere(file);
+        environment_ = scene::sceneEnvironment(device_, installDir_, file);
     } else {
         core::logWarning(std::string("showroom: no atmospheres\\") + light + ".atm");
     }
@@ -137,7 +140,9 @@ ShowroomView::ShowroomView(gfx::Device& device, const std::string& installDir, b
     }
 }
 
-ShowroomView::~ShowroomView() = default;
+ShowroomView::~ShowroomView() {
+    if (environment_) device_.destroyTexture(environment_);
+}
 
 core::Mat4 ShowroomView::fitted(const scene::PropModel& mesh) const {
     // docs/formats/effects.md, "Car shadow and neon": the mesh's x scaled to
@@ -277,6 +282,7 @@ void ShowroomView::draw(gfx::Device& device, const scene::UiScreen::ViewRect& r)
     view.zFar = 5000000.0f;
     view.hasAtmosphere = true;
     view.atmosphere = light_;
+    view.environmentMap = environment_;
     const float rect[4] = {r.rect[0] / r.screenWidth, r.rect[1] / r.screenHeight, r.rect[2] / r.screenWidth,
                            r.rect[3] / r.screenHeight};
     device.beginView(view, rect);

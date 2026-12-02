@@ -93,6 +93,65 @@ void PropModel::addNode(const assets::BohNode& node, const core::Mat4& parent) {
                         if (program == "sprite (unlit)") call.shading = gfx::Shading::Unlit;
                     } else if (program == "coloured spec ablend") {
                         call.blend = gfx::BlendMode::AlphaBlend;
+                    } else if (program == "building") {
+                        // Building (0x0a; docs/formats/material-programs.md,
+                        // "Building"): glass blended over the scene, no depth
+                        // writes, both colour and opacity by a fresnel between
+                        // Side and Front: Shiny Opaque's colour, its alpha the
+                        // Opacity faded to 1 from 0.8 x Fade Start to 0.8 x
+                        // Fade End of view depth, and 1 where the texture is
+                        // opaque. Its night effect (no front-end atmosphere
+                        // has Night) is not drawn.
+                        const auto number = [&](const char* key) {
+                            return std::strtof(pmd.get(key, "0").c_str(), nullptr);
+                        };
+                        call.blend = gfx::BlendMode::AlphaBlend;
+                        call.lighting = gfx::Lighting::Window;
+                        call.lightParams[0] = number("Front Fresnel");
+                        call.lightParams[1] = number("Side Fresnel");
+                        call.lightParams[2] = number("Opacity");
+                        call.fade[0] = 0.8f * number("Fade Start");
+                        call.fade[1] = 0.8f * number("Fade End");
+                        call.alpha = gfx::WrittenAlpha::Zero;
+                    } else if (program == "shiny opaque") {
+                        // As on the tracks: the scene's environment by a fresnel
+                        // between Side and Front where the texture is clear.
+                        call.lighting = gfx::Lighting::Shiny;
+                        call.lightParams[0] = std::strtof(pmd.get("Front Fresnel", "0").c_str(), nullptr);
+                        call.lightParams[1] = std::strtof(pmd.get("Side Fresnel", "0").c_str(), nullptr);
+                    } else if (program == "ambientlit") {
+                        // As on the tracks: 2 x texture x saturate(ambient x
+                        // Ambient 4x Mult / 64), alpha-tested, both sides.
+                        call.blend = gfx::BlendMode::AlphaTest;
+                        call.doubleSided = true;
+                        call.lighting = gfx::Lighting::Ambient;
+                        float mult[3] = {0, 0, 0};
+                        const float none[3] = {0, 0, 0};
+                        pmd.colour("Ambient 4x Mult", mult, none);
+                        for (int c = 0; c < 3; ++c) call.lightParams[c] = mult[c] * 255.0f / 64.0f;
+                    } else if (program == "tree-standard" || program == "tree-sprite") {
+                        // As on the tracks (scene::TreeWind, gfx::Shading::Tree):
+                        // lit by the object's factors, alpha-tested, both sides.
+                        call.blend = gfx::BlendMode::AlphaTest;
+                        call.doubleSided = true;
+                        call.shading = gfx::Shading::Tree;
+                        call.tree.sprite = program == "tree-sprite";
+                        TreeWind::Properties p{};
+                        const float grey[3] = {128.0f / 255.0f, 128.0f / 255.0f, 128.0f / 255.0f};
+                        pmd.colour("Diffuse 2x Min", p.diffuseMin, grey);
+                        pmd.colour("Diffuse 2x Max", p.diffuseMax, grey);
+                        pmd.colour("Ambient 4x Min", p.ambientMin, grey);
+                        pmd.colour("Ambient 4x Max", p.ambientMax, grey);
+                        const auto number = [&](const char* key) {
+                            return std::strtof(pmd.get(key, "0").c_str(), nullptr);
+                        };
+                        p.minXZ = number("Min XZ Magnitude");
+                        p.maxXZ = number("Max XZ Magnitude");
+                        p.minY = number("Min Y Magnitude");
+                        p.maxY = number("Max Y Magnitude");
+                        p.minSpeed = number("Min Speed");
+                        p.maxSpeed = number("Max Speed");
+                        part.wind = TreeWind::make(p, uint32_t(parts_.size()) + 1u);
                     } else if (program == "anim alpha-add") {
                         // As on the tracks (docs/formats/material-programs.md,
                         // "Track programs"): added ONE, ONE, both sides,
@@ -157,6 +216,12 @@ void PropModel::draw(gfx::Device& device, const core::Mat4& placement, const flo
             const float spin = nodes_[p.node].spin;
             call.model = spin != 0.0f ? placement * call.model * core::Mat4::rotationX(spin) : placement * call.model;
             call.mirrored = mirrored;
+            if (p.wind) {
+                // The object's weights by where it stands, its light from them.
+                const std::array<float, 4> w = treeWeights(call.model.transformPoint({0, 0, 0}));
+                std::copy(w.begin(), w.end(), call.tree.weights);
+                p.wind->light(call.tree.weights, call.tree.diffuse, call.tree.ambient);
+            }
             if (additive) {
                 call.blend = gfx::BlendMode::Additive;
                 call.shading = gfx::Shading::Unlit;

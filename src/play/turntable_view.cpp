@@ -2,6 +2,7 @@
 
 #include "assets/track/atmosphere.h"
 #include "core/log.h"
+#include "scene/environment.h"
 #include "scene/ui/view_lens.h"
 #include "scene/view_atmosphere.h"
 
@@ -53,13 +54,17 @@ TurntableView::TurntableView(gfx::Device& device, const std::string& installDir,
         core::logWarning(std::string("turntable: ") + e.what());
     }
     if (auto atm = files_.read("atmospheres\\arcadecars.atm")) {
-        light_ = scene::viewAtmosphere(assets::AtmosphereFile(std::string(atm->begin(), atm->end())));
+        const assets::AtmosphereFile file(std::string(atm->begin(), atm->end()));
+        light_ = scene::viewAtmosphere(file);
+        environment_ = scene::sceneEnvironment(device_, installDir_, file);
     } else {
         core::logWarning("turntable: no atmospheres\\arcadecars.atm");
     }
 }
 
-TurntableView::~TurntableView() = default;
+TurntableView::~TurntableView() {
+    if (environment_) device_.destroyTexture(environment_);
+}
 
 void TurntableView::show(const std::string& car, const assets::CarLook& look) {
     wanted_ = Wanted{car, look};
@@ -127,6 +132,7 @@ void TurntableView::draw(gfx::Device& device, const scene::UiScreen::ViewRect& r
     view.zFar = 100000.0f;
     view.hasAtmosphere = true;
     view.atmosphere = light_;
+    view.environmentMap = environment_;
     const float rect[4] = {r.rect[0] / r.screenWidth, r.rect[1] / r.screenHeight, r.rect[2] / r.screenWidth,
                            r.rect[3] / r.screenHeight};
     device.beginView(view, rect);

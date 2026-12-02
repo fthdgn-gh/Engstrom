@@ -149,6 +149,10 @@ enum class Lighting {
     // environment's alpha, where the texture's alpha is below 1.
     Shiny,
     Reflected,  // texture x the environment along the reflected view: Shiny Unlit Opaque
+    // Building (0x0a, the front end's garage windows): Shiny's colour; alpha
+    // = lerp(lerp(lightParams[2] (Opacity), 1, the depth fade), 1, texture
+    // alpha), the fade rising from DrawCall::fade[0] to fade[1] of view depth.
+    Window,
 };
 
 // Opaque handles. 0 is "none".

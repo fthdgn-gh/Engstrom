@@ -704,6 +704,8 @@ public:
         fu.lightModel[2] = call.fade[0];
         fu.lightModel[3] = call.fade[1] > call.fade[0] ? 1.0f / (call.fade[1] - call.fade[0]) : 0.0f;
         SDL_memcpy(fu.lightParams, call.lightParams, sizeof fu.lightParams);
+        // (The fog's forward axis is set with the atmosphere: Clamped's and
+        // Window's fade read it.)
         if (call.shading == Shading::Sea) {
             fu.lightModel[0] = float(call.sea.look);
             fu.seaLayer[0] = call.sea.tile[0];

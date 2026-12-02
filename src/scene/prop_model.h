@@ -15,6 +15,7 @@
 #include "core/game_files.h"
 #include "core/math.h"
 #include "gfx/device.h"
+#include "scene/track/tree_wind.h"
 
 #include <map>
 #include <optional>
@@ -59,6 +60,9 @@ private:
     struct Part {
         gfx::DrawCall call;  // its mesh, material and node transform
         size_t node = 0;     // index into nodes_
+        // Tree-Standard / Tree-Sprite: its light factors by where it is drawn
+        // (scene::TreeWind; no sway: the front end's trees have none).
+        std::optional<TreeWind> wind;
     };
     struct Node {
         std::string name;  // lower case
