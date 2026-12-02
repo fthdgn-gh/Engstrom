@@ -31,6 +31,16 @@ if(NOT tomlplusplus_FOUND)
     FetchContent_MakeAvailable(tomlplusplus)
 endif()
 
+# stb_truetype (public domain / MIT): draws Engstrom's own font
+# (data/fonts, play::TextFont: the error screen). One header, pinned.
+FetchContent_Declare(stb_truetype
+    URL https://raw.githubusercontent.com/nothings/stb/6b5799bae8a1fe3792691ef4b72ae26434c3e799/stb_truetype.h
+    URL_HASH SHA256=428cfe93520f2aed5e413a220b0db5bba5b17e2ebe5a64e4a8efa9eeeb67ec5f
+    DOWNLOAD_NO_EXTRACT TRUE)
+FetchContent_MakeAvailable(stb_truetype)
+add_library(stb_truetype INTERFACE)
+target_include_directories(stb_truetype SYSTEM INTERFACE ${stb_truetype_SOURCE_DIR})
+
 # SDL3: windowing, input and the GPU API used by the sdl_gpu backend.
 if(PS5)
     # The PS5's: SDL with the console's drivers (cmake/ps5/ps5.cmake).

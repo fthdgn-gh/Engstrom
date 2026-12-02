@@ -478,7 +478,7 @@ private:
     Devices devices_;
 };
 
-}  // namespace
+} // namespace
 
 bool desktopSize(int& width, int& height) {
     const SDL_DisplayMode* mode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
@@ -534,11 +534,22 @@ std::string memoryNote() {
     const struct mallinfo heap = mallinfo();  // uordblks: the bytes in use
     return "heap " + std::to_string(size_t(heap.uordblks) >> 20) + " of " + std::to_string(kHeapSize >> 20) +
            " MiB in use; free: main " + std::to_string(info.size_user >> 20) + " MiB, cdram " +
-           std::to_string(info.size_cdram >> 20) + " MiB, phycont " + std::to_string(info.size_phycont >> 20) +
-           " MiB";
+           std::to_string(info.size_cdram >> 20) + " MiB, phycont " + std::to_string(info.size_phycont >> 20) + " MiB";
 #else
     return {};
 #endif
+}
+
+std::vector<std::string> preferredLanguages() {
+    std::vector<std::string> out;
+    int count = 0;
+    if (SDL_Locale** locales = SDL_GetPreferredLocales(&count)) {
+        for (int i = 0; i < count; ++i) {
+            if (locales[i] && locales[i]->language) out.push_back(locales[i]->language);
+        }
+        SDL_free(locales);
+    }
+    return out;
 }
 
 std::vector<std::string> gameFolderHints() {
@@ -559,4 +570,4 @@ std::unique_ptr<Window> createWindow(const std::string& title, int width, int he
     return std::make_unique<Sdl3Window>(title, width, height, fullscreen);
 }
 
-}  // namespace platform
+} // namespace platform

@@ -7,6 +7,7 @@ add_library(engstrom_play STATIC
     controls_preset.cpp
     controls_screen.cpp
     error_screen.cpp
+    error_texts.cpp
     exposure.cpp
     frame_stats.cpp
     front_end_audio.cpp
@@ -34,11 +35,28 @@ add_library(engstrom_play STATIC
     city_map_view.cpp
     soundtrack_screen.cpp
     streamed_sound.cpp
+    text_font.cpp
     track_effects.cpp
     track_session.cpp
     showroom_view.cpp
     turntable_view.cpp
     ui_keys.cpp
 )
+# Engstrom's own font and the error screen's texts, compiled in: the screen
+# that tells files are missing needs none (cmake/EmbedFile.cmake).
+function(engstrom_embed file name)
+    set(out ${CMAKE_CURRENT_BINARY_DIR}/embedded_${name}.cpp)
+    add_custom_command(OUTPUT ${out}
+        COMMAND ${CMAKE_COMMAND} -DIN=${file} -DOUT=${out} -DNAME=${name} -DNAMESPACE=play::embedded
+                -P ${PROJECT_SOURCE_DIR}/cmake/EmbedFile.cmake
+        DEPENDS ${file} ${PROJECT_SOURCE_DIR}/cmake/EmbedFile.cmake
+        COMMENT "Embedding ${file}"
+        VERBATIM)
+    target_sources(engstrom_play PRIVATE ${out})
+endfunction()
+engstrom_embed(${PROJECT_SOURCE_DIR}/data/fonts/NotoSans-Regular.ttf notoSans)
+engstrom_embed(${PROJECT_SOURCE_DIR}/data/error-screen.toml errorScreenTexts)
+
 target_link_libraries(engstrom_play PUBLIC engstrom_scene engstrom_game engstrom_input engstrom_audio engstrom_platform engstrom_frontend engstrom_video)
+target_link_libraries(engstrom_play PRIVATE stb_truetype)
 target_compile_options(engstrom_play PRIVATE ${ENGSTROM_WARNINGS})

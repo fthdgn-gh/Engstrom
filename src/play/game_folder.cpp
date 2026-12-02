@@ -28,56 +28,54 @@ std::string normal(const std::string& folder) {
     return core::absolutePath(fs::path(folder)).string();
 }
 
-// What a candidate folder holds: "" when it holds Juiced (scripts.dat).
+// What a candidate folder holds: a verdict's id, "" when it holds Juiced
+// (scripts.dat).
 std::string verdict(const std::string& folder) {
-    if (folder.empty()) return "not set";
+    if (folder.empty()) return "verdict_not_set";
     std::error_code ec;
-    if (!fs::is_directory(fs::path(folder), ec)) return "no such folder";
-    if (!fs::exists(fs::path(folder) / "scripts.dat", ec)) return "no scripts.dat in it";
+    if (!fs::is_directory(fs::path(folder), ec)) return "verdict_no_folder";
+    if (!fs::exists(fs::path(folder) / "scripts.dat", ec)) return "verdict_no_scripts";
     return {};
 }
 
 // What to do, by platform: the consoles' own places, else the desktop's.
-std::vector<std::string> whatToDo() {
+std::vector<Message> whatToDo() {
     const std::vector<std::string> hints = platform::gameFolderHints();
     if (!hints.empty()) {
-        return {
-            "Copy every file and folder of your Juiced install (scripts.dat, ui.dat, the audio, cars, movies "
-            "and tracks folders and the rest) into " +
-                hints.front() + ", then start Engstrom again.",
-            "Engstrom contains no game data: you need your own copy of Juiced."};
+        return {Message::text("todo_console_copy", {Message::plain(hints.front())}), Message::text("todo_console_own")};
     }
-    return {"Put Engstrom's files into your Juiced folder (the one with scripts.dat in it) and start it from there,",
-            "or start Engstrom once with --game and that folder, e.g.   engstrom --game \"C:\\Games\\Juiced\"   "
-            "(it is remembered after that).",
-            "Engstrom contains no game data: you need your own copy of Juiced installed. "
-            "The README's \"Playing\" section has the details."};
+    return {Message::text("todo_desktop_put"),
+            Message::text("todo_desktop_game", {Message::text("example_command", {Message::text("example_folder")})}),
+            Message::text("todo_desktop_own")};
 }
 
 // The install found lacks files Engstrom reads (a copy cut short).
 void checkComplete(const std::string& folder, const char* where) {
-    std::vector<std::string> missing;
+    std::vector<Message> missing;
+    std::string logged;
     std::error_code ec;
     for (const char* name : kArchives) {
-        if (!fs::exists(fs::path(folder) / name, ec)) missing.push_back(name);
+        if (fs::exists(fs::path(folder) / name, ec)) continue;
+        missing.push_back(Message::plain(name));
+        logged += std::string(logged.empty() ? "" : ", ") + name;
     }
     for (const char* name : kFolders) {
-        if (!fs::is_directory(fs::path(folder) / name, ec)) missing.push_back(std::string(name) + " (folder)");
+        if (fs::is_directory(fs::path(folder) / name, ec)) continue;
+        missing.push_back(Message::text("folder_name", {Message::plain(name)}));
+        logged += std::string(logged.empty() ? "" : ", ") + name + "/";
     }
     for (const char* name : kOptionalFolders) {
         if (!fs::is_directory(fs::path(folder) / name, ec))
             core::logWarning("game folder " + folder + " has no " + name + " folder: Engstrom goes on without it");
     }
     if (missing.empty()) return;
+    core::logInfo("game folder " + folder + " lacks " + logged);
     Problem p;
-    p.title = "Juiced's files are incomplete";
-    std::string list;
-    for (const std::string& m : missing) list += (list.empty() ? "" : ", ") + m;
-    p.what = {"Engstrom found Juiced in " + folder + " (" + where + "), but these are missing there: " + list + "."};
-    p.looked.push_back({where, folder, "missing: " + list});
+    p.title = Message::text("title_incomplete");
+    p.what = {Message::text("what_incomplete", {Message::plain(folder), Message::list(missing)})};
+    p.looked.push_back({Message::text(where), folder, Message::text("verdict_missing", {Message::list(missing)})});
     p.todo = whatToDo();
-    p.todo.insert(p.todo.begin(),
-                  "Copy the missing files from your Juiced install (or reinstall Juiced) into " + folder + ".");
+    p.todo.insert(p.todo.begin(), Message::text("todo_copy_missing", {Message::plain(folder)}));
     throw ProblemError(std::move(p));
 }
 
@@ -91,13 +89,13 @@ std::string resolveGameFolder(const std::string& given, const std::string& execu
         const std::string folder = normal(given);
         if (const std::string v = verdict(folder); !v.empty()) {
             Problem p;
-            p.title = "Engstrom can't find Juiced";
-            p.what = {"The folder given with --game does not hold Juiced (its scripts.dat)."};
-            p.looked.push_back({"the folder you gave (--game)", folder, v});
+            p.title = Message::text("title_not_found");
+            p.what = {Message::text("what_given")};
+            p.looked.push_back({Message::text("place_given"), folder, Message::text(v)});
             p.todo = whatToDo();
             throw ProblemError(std::move(p));
         }
-        checkComplete(folder, "the folder you gave (--game)");
+        checkComplete(folder, "place_given");
         if (!remembered.empty()) {
             std::ofstream out(remembered);
             out << folder << "\n";
@@ -114,30 +112,28 @@ std::string resolveGameFolder(const std::string& given, const std::string& execu
         std::getline(in, rememberedFolder);
     }
     const GameRegistry registry = readGameRegistry();
-    std::vector<std::pair<std::string, std::string>> candidates = {
-        {rememberedFolder, "the folder remembered from an earlier --game"},
-        {executableFolder, "Engstrom's own folder"},
+    std::vector<std::pair<std::string, const char*>> candidates = {
+        {rememberedFolder, "place_remembered"},
+        {executableFolder, "place_own"},
     };
-    for (const std::string& hint : platform::gameFolderHints()) candidates.push_back({hint, "the system's place"});
+    for (const std::string& hint : platform::gameFolderHints()) candidates.push_back({hint, "place_system"});
 #ifdef _WIN32
-    candidates.push_back({registry.appPath, "the game's registry entry (App Paths)"});
-    candidates.push_back({registry.installLocation, "the game's uninstall entry"});
+    candidates.push_back({registry.appPath, "place_registry"});
+    candidates.push_back({registry.installLocation, "place_uninstall"});
 #else
     (void)registry;
 #endif
     Problem p;
-    p.title = "Engstrom can't find Juiced";
-    p.what = {
-        "Engstrom needs the files of your own Juiced (PC) install, and none of the places it looks holds "
-        "them (a folder with scripts.dat in it)."};
+    p.title = Message::text("title_not_found");
+    p.what = {Message::text("what_searched")};
     for (const auto& [folder, where] : candidates) {
-        const std::string v = searchNothing ? std::string("(not searched: testing)") : verdict(folder);
+        const std::string v = searchNothing ? std::string("verdict_testing") : verdict(folder);
         if (v.empty()) {
             core::logInfo("game folder " + normal(folder) + " (" + where + ")");
-            checkComplete(normal(folder), where.c_str());
+            checkComplete(normal(folder), where);
             return normal(folder);
         }
-        p.looked.push_back({where, folder.empty() ? std::string() : normal(folder), v});
+        p.looked.push_back({Message::text(where), folder.empty() ? std::string() : normal(folder), Message::text(v)});
         core::logInfo("game folder: " + (folder.empty() ? std::string("(none)") : folder) + " (" + where + "): " + v);
     }
     p.todo = whatToDo();

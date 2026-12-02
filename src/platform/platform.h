@@ -199,6 +199,9 @@ std::string target();
 // in the order to try (the PS5's /data/engstrom...); none on a
 // desktop, where the player names the folder or Engstrom finds it.
 std::vector<std::string> gameFolderHints();
+// The system's languages, most preferred first, as ISO 639 codes ("en",
+// "fr", ...); empty when it does not say.
+std::vector<std::string> preferredLanguages();
 // Backend: a note on the memory left, for the log (the PS5's free flexible
 // memory, its title's own heap); empty where the system has none to give.
 std::string memoryNote();

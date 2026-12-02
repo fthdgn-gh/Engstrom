@@ -107,3 +107,8 @@ target_link_libraries(career_test PRIVATE engstrom_game)
 target_compile_definitions(career_test PRIVATE ENGSTROM_CONFIG_DIR="${PROJECT_SOURCE_DIR}/config")
 target_compile_options(career_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME career COMMAND career_test)
+
+add_executable(error_screen_test error_screen_test.cpp)
+target_link_libraries(error_screen_test PRIVATE engstrom_play)
+target_compile_options(error_screen_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME error_screen COMMAND error_screen_test)

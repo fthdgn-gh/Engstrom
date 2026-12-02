@@ -336,9 +336,14 @@ sound plays through the front end's mixer (docs/formats/movies.md). The front-en
 Anything that stops Engstrom (`engstrom` catches it in `main`) is shown on
 a screen of its own before it quits, never as a silent exit or an OS
 dialog: `play::showProblem` opens a window and draws in Engstrom's own
-pixel font (`play::PixelFont`, all of printable ASCII, case kept), so it
-needs none of the game's files nor the port's `config/` and `data/`. It
-shows:
+font (Noto Sans, `data/fonts`, compiled in with the texts: `play::TextFont`,
+stb_truetype), so it needs none of the game's files nor the port's
+`config/` and `data/`. Its texts are in every language the game has
+(`data/error-screen.toml`, Engstrom's own translations), shown in turn, 12 s
+each with a short fade, the player's language first (the GAME page's
+LANGUAGE, else the system's), with the language and its number at the
+bottom. One text size fits every language (the longest one sets it). If
+the font cannot be set up, the pixel font shows it in English. It shows:
 
 - what is wrong, as a `play::Problem` (thrown as `play::ProblemError`
   where it is found), or an exception's own text ("Engstrom stopped");
@@ -356,8 +361,10 @@ shows:
 
 Any key or button quits (keys held as it opens count once let go). The
 text shrinks to fit small screens (the Vita's). Testing: `--shots DIR`
-saves `problem.png` and quits; `ENGSTROM_NO_GAME_SEARCH` (dev builds) makes
-the search find nothing.
+saves `problem-<language>.png` for each language and quits;
+`ENGSTROM_NO_GAME_SEARCH` (dev builds) makes the search find nothing;
+`error_screen_test` checks that every language has every text with the
+same `{n}` and every letter has a glyph in the font.
 
 ## Saves and progress
 

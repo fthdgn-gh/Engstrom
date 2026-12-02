@@ -169,6 +169,10 @@ toml++ (MIT) and, for movies, FFmpeg (LGPL 2.1 or later; built from its sources 
 its source is at https://ffmpeg.org, version and download pinned in that
 script).
 
+Its own font is Noto Sans (SIL Open Font License 1.1: `data/fonts/NotoSans-OFL.txt`,
+shipped beside it in `data/fonts/` and compiled in), drawn with stb_truetype
+(public domain / MIT).
+
 ## Legal
 
 Engstrom is an unofficial, non-commercial fan project. It is not affiliated

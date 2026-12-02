@@ -596,10 +596,19 @@ int showStopped(int argc, char** argv, const play::Problem& problem) {
     parseArgs(argc, argv, args);
     play::ErrorScreenOptions screen;
     if (args.windowGiven) screen.width = args.width, screen.height = args.height;
+    // The player's language first (the GAME page's LANGUAGE, if the options
+    // can be read), then the system's.
+    try {
+        const std::string language = engstrom::loadOptions(platform::settingsFolder()).language;
+        if (!language.empty()) screen.preferred.push_back(language);
+    } catch (const std::exception&) {
+    }
+    for (const std::string& l : platform::preferredLanguages()) screen.preferred.push_back(l);
 #if ENGSTROM_DEV_TOOLS
     if (!args.shots.empty()) {
-        std::filesystem::create_directories(args.shots);
-        screen.shot = args.shots + "/problem.png";
+        std::error_code ec;
+        std::filesystem::create_directories(args.shots, ec);
+        screen.shots = args.shots;
     }
 #endif
     play::showProblem(problem, screen);

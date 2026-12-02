@@ -2,27 +2,34 @@
 
 // A problem shown on screen before Engstrom quits (docs/port/frontend.md,
 // "When Engstrom cannot start"): in a window of its own, in Engstrom's own
-// pixel font, so it needs none of the game's files: the problem, where
-// Engstrom looked, what to do, and where the log is. Any key or button
-// quits.
+// font (compiled in), so it needs none of the game's files nor the port's:
+// the problem, where Engstrom looked, what to do, where the log is; in
+// every language the game has, one after another. Any key or button quits.
 
 #include "play/problem.h"
 
+#include <exception>
 #include <string>
+#include <vector>
 
 namespace play {
 
 struct ErrorScreenOptions {
     int width = 1280, height = 720;  // the window's size (consoles: their screen)
-    std::string shot;                // (testing) a PNG of the screen taken here, then it quits
+    // The languages to show first, most wanted first: config/languages.toml
+    // ids or ISO 639 codes ("french", "fr"); the rest follow in the table's order.
+    std::vector<std::string> preferred;
+    float seconds = 12.0f;  // each language's turn
+    // (Testing) a folder: problem-<language>.png of each language, then it quits.
+    std::string shots;
 };
 
 // Shows `problem` until the player quits; logs it first. Returns false when
-// no window could be opened (the log has it then).
-bool showProblem(const Problem& problem, const ErrorScreenOptions& options = {});
+// no window could be opened (the log has it then). Never throws.
+bool showProblem(const Problem& problem, const ErrorScreenOptions& options = {}) noexcept;
 
-// A problem from an exception's text (anything else that stopped Engstrom;
-// a ProblemError carries its own: ProblemError::problem()).
+// A problem from an exception's own words (anything else that stopped
+// Engstrom; a ProblemError carries its own: ProblemError::problem()).
 Problem problemFrom(const std::exception& e);
 
 } // namespace play
