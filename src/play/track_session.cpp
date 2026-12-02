@@ -178,6 +178,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
     screen_ = std::make_unique<RaceScreen>(device_, c.screen, track_.get(), driver_.get(), c.race,
                                            sprint ? &sprintSeries_ : nullptr, config_.respect.get());
     screen_->setSound(config_.uiSound);
+    screen_->setCareer(config_.career);
     if (driver_ && c.race) {
         // The name tags: the crew's name (language line 108 + crew; the
         // player's crew its own name), the driver's short name, the stakes.
@@ -492,6 +493,7 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
     screen_ = std::make_unique<RaceScreen>(device_, config_.screen, track_.get(), driver_.get(), config_.race,
                                            sprint ? &sprintSeries_ : nullptr, config_.respect.get());
     screen_->setSound(config_.uiSound);
+    screen_->setCareer(config_.career);
     finishCut_ = false;
     const bool director = tv_.active();
     tv_.stop();

@@ -329,8 +329,10 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
         // The respect earned is the career's (not shown in a quick or arcade race).
         showFinishRespect(*results_, respectFinal_);
         // RETRY, REPLAY, CONTINUE with CONTINUE highlighted (a gameplay
-        // video; the game's default selection is not decoded).
-        results_->setSelected("MENU", 2);
+        // video; the game's default selection is not decoded); a career
+        // race's has no RETRY.
+        if (career_) results_->eraseMenuItem("MENU", "restart");
+        results_->setSelected("MENU", int(results_->menuActions("MENU").size()) - 1);
     }
     fillResults();
 }

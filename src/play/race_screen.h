@@ -55,6 +55,8 @@ public:
         resultsJustOpened_ = Results::None;
         return r;
     }
+    // A career race: the results' menu has no RETRY (docs/formats/race-hud.md, "The finish").
+    void setCareer(bool career) { career_ = career; }
     // The UI sounds the finish's respect lines play (null: none).
     void setSound(std::function<void(const std::string&)> sound) { sound_ = std::move(sound); }
     // english.txt's lines (empty if missing).
@@ -95,6 +97,7 @@ private:
     // the best car's and the collection's still to fly in, each one's
     // hold, the delay before the first, the blink clock, the final total.
     game::RespectFeed* respect_ = nullptr;
+    bool career_ = false;
     std::function<void(const std::string&)> sound_;
     bool respectAtFinish_ = false;
     float respectTotal_ = 0, respectBestCar_ = 0, respectCollection_ = 0;

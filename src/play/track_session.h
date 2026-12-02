@@ -120,6 +120,7 @@ public:
         // A career race's respect (its HUD readout, messages and finish
         // lines; null: none).
         std::shared_ptr<game::RespectFeed> respect;
+        bool career = false;  // a career race: its results offer no RETRY
     };
     TrackSession(gfx::Device& device, platform::Window& window, const Config& config);
     ~TrackSession();
