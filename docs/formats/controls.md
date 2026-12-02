@@ -89,6 +89,18 @@ left shoulder, reset right shoulder, rear view right stick down, pause Start.
 know as gamepads: wheels, pedals and other joysticks, axes and buttons in
 the device's own order.
 
+### Dead zones
+
+The file Engstrom reads gives `DRIVER1`'s sticks no `Deadzone` (steering,
+rear view, camera pan); another Xbox controls file in `scripts.dat` gives
+the pan 0.3. The PC game never read either: it took pads through
+DirectInput, whose device dead zone hides a stick resting a little off
+centre. So the port gives a pad's stick bound with no dead zone of its own
+the rest dead zones pads are made for (XInput's: 7849 / 32767 for the left
+stick, 8689 / 32767 for the right), cut out and the rest rescaled to the
+full range; a binding's own `Deadzone` wins. Without it a resting right
+stick turned the in-car view sideways (the glance snaps on any pan).
+
 ## Your own bindings (port)
 
 The port reads a bindings file of your own: `controls.toml` in the

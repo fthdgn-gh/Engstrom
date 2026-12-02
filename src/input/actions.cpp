@@ -41,6 +41,24 @@ float read(const Control& c, const platform::Devices& d, const Seat& seat) {
     }
 }
 
+// A pad's stick bound with no dead zone of its own gets the rest dead zone
+// pads are made for (the XInput ones: 7849 and 8689 of 32767), as the PC
+// game had through DirectInput's device dead zone: a stick resting a little
+// off centre reads 0 (docs/formats/controls.md, "Dead zones").
+float restDeadzone(const Control& c) {
+    if (c.kind != Control::Kind::GamepadAxis) return 0.0f;
+    switch (platform::GamepadAxis(c.index)) {
+        case platform::GamepadAxis::LeftX:
+        case platform::GamepadAxis::LeftY:
+            return 7849.0f / 32767.0f;
+        case platform::GamepadAxis::RightX:
+        case platform::GamepadAxis::RightY:
+            return 8689.0f / 32767.0f;
+        default:
+            return 0.0f;  // the triggers rest at 0
+    }
+}
+
 // The binding's value before smoothing: a pair gives control2 - control;
 // a signed binding only its half of the axis, made positive; then the
 // deadzone is cut out and the rest rescaled to keep the full range.
@@ -48,9 +66,10 @@ float evaluate(const Binding& b, const platform::Devices& d, const Seat& seat) {
     float v = b.control2.valid() ? read(b.control2, d, seat) - read(b.control, d, seat) : read(b.control, d, seat);
     if (b.sign > 0) v = std::max(0.0f, v);
     if (b.sign < 0) v = std::max(0.0f, -v);
+    const float deadzone = b.deadzone > 0.0f ? b.deadzone : restDeadzone(b.control);
     const float magnitude = std::fabs(v);
-    if (magnitude <= b.deadzone) return 0.0f;
-    if (b.deadzone > 0.0f && b.deadzone < 1.0f) v = std::copysign((magnitude - b.deadzone) / (1.0f - b.deadzone), v);
+    if (magnitude <= deadzone) return 0.0f;
+    if (deadzone > 0.0f && deadzone < 1.0f) v = std::copysign((magnitude - deadzone) / (1.0f - deadzone), v);
     return std::clamp(v, -1.0f, 1.0f);
 }
 

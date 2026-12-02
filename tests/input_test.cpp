@@ -167,6 +167,27 @@ int main() {
     check(near(actions.value("THROTTLE"), 0.75f), "right trigger drives throttle");
     check(actions.active("REAR_VIEW"), "right stick down: rear view");
 
+    {
+        // A pad's stick with no dead zone of its own gets the pads' rest
+        // dead zone; one with its own keeps it (controls.md, "Dead zones").
+        const auto sticks = input::parseControls(
+            "[BeginActionMap]\nName DRIVER1\n"
+            "[BeginAction]\nName DRIVER_CAMERA_PAN\nType ANALOGUE\nControl GAMEPAD_RIGHT_THUMB_X\n[EndAction]\n"
+            "[BeginAction]\nName STEERING\nType ANALOGUE\nControl GAMEPAD_LEFT_THUMB_X\nDeadzone 0.1\n[EndAction]\n"
+            "[EndActionMap]\n");
+        input::Actions a(sticks, "DRIVER1");
+        platform::Devices pd;
+        pd.gamepads.resize(1);
+        pd.gamepads[0].axes[size_t(GamepadAxis::RightX)] = 0.2f;
+        pd.gamepads[0].axes[size_t(GamepadAxis::LeftX)] = 0.2f;
+        a.update(pd, 0.016);
+        check(a.value("DRIVER_CAMERA_PAN") == 0.0f, "a right stick resting at 0.2: no pan");
+        check(near(a.value("STEERING"), 0.1f / 0.9f), "a stick with its own dead zone keeps it");
+        pd.gamepads[0].axes[size_t(GamepadAxis::RightX)] = -1.0f;
+        a.update(pd, 0.016);
+        check(near(a.value("DRIVER_CAMERA_PAN"), -1.0f), "the right stick pushed fully: full pan");
+    }
+
     // One-shot: active on the frame the press starts only.
     d.keys[size_t(Key::PageDown)] = true;
     actions.update(d, 0.016);
