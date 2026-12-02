@@ -108,6 +108,7 @@ Vehicle::Vehicle(const assets::CarDynamics& car, const VehicleUpgrades& upgrades
         t.point = cmToM(ray->point) - centreOfGravity_;
         t.end = cmToM(ray->end) - centreOfGravity_;
         t.maxCompression = c.maxCompression;
+        t.restitution = c.restitution;
         t.mu = c.mu;
         t.stiffness = c.stiffness * localGravity_;
         const bool front = c.id == 0 || c.id == 1;
@@ -327,6 +328,7 @@ void Vehicle::castRays(const CollisionMesh* ground) {
     const Mat3 r = rotation(q.w, q.x, q.y, q.z);
     for (Tyre& t : tyres_) {
         t.hit = false;
+        t.other = nullptr;
         if (!ground) continue;
         const Vec3 from = (state_.position + r * t.point) * 100.0f;
         const Vec3 to = (state_.position + r * t.end) * 100.0f;
@@ -408,6 +410,7 @@ void Vehicle::collide(const CollisionMesh* ground, const std::vector<Vehicle*>& 
             t.normal = r.transposed(rb * t.normal);
             if (core::dot(t.v[0] - cog, t.normal) > 0.0f) continue;
             collect(t, 0.0f, b->collideeMu_, b->collideeRestitution_, b);
+            tyresOnCar(t, b);
         }
     }
 
@@ -420,6 +423,37 @@ void Vehicle::collide(const CollisionMesh* ground, const std::vector<Vehicle*>& 
             if (c.params->kind != assets::DynamicsContact::Kind::Rigid) continue;
             c.weight = (c.normal.y > 0.0f && !c.other) ? share * c.normal.y : 0.0f;
         }
+    }
+}
+
+void Vehicle::tyresOnCar(const Triangle& face, Vehicle* other) {
+    // docs/formats/car-dynamics.md, "Other cars": each wheel ray that crosses
+    // the face is a tyre contact as on the ground, with the box's Mu; a
+    // wheel keeps the deeper of its track and car hits.
+    const Quat& q = state_.orientation;
+    const Mat3 r = rotation(q.w, q.x, q.y, q.z);
+    for (Tyre& t : tyres_) {
+        const Vec3 from = (t.point + centreOfGravity_) * 100.0f;
+        const Vec3 to = (t.end + centreOfGravity_) * 100.0f;
+        const Vec3 d = to - from;
+        const float along = core::dot(d, face.normal);
+        if (along >= 0.0f) continue;  // going into the face only
+        const float s = core::dot(face.v[0] - from, face.normal) / along;
+        if (s < 0.0f || s > 1.0f) continue;
+        const Vec3 at = from + d * s;
+        if (!insideTriangle(face, at)) continue;
+        const float depth = core::dot(face.v[0] - to, face.normal) * 0.01f;  // m: the ray's end below the face
+        if (t.hit) {
+            const Vec3 end = state_.position + r * t.end;
+            if (!(depth > core::dot(t.groundPoint - end, t.groundNormal))) continue;
+        }
+        t.hit = true;
+        t.groundPoint = modelToWorld(at) * 0.01f;
+        t.groundNormal = r * face.normal;
+        t.surfaceMu = other->collideeMu_;
+        t.surfaceType = 0;
+        t.other = other;
+        t.otherRestitution = other->collideeRestitution_;
     }
 }
 
@@ -508,6 +542,30 @@ void Vehicle::collisionImpulses(float dt) {
                 restitution = 1.0f;
             }
             impulse(c, approach, restitution, linear, angular);
+        }
+        if (pass != 0) continue;
+        // A tyre on another car deeper than its MaxCompression: a two-body
+        // normal impulse (no friction or spin part).
+        const Quat& q = state_.orientation;
+        const Mat3 r = rotation(q.w, q.x, q.y, q.z);
+        for (const Tyre& t : tyres_) {
+            if (!t.hit || !t.other) continue;
+            const Vec3 end = state_.position + r * t.end;
+            const Vec3& n = t.groundNormal;
+            const float compression = core::dot(t.groundPoint - end, n);
+            float restitution = t.restitution * t.otherRestitution;
+            if (!(compression > t.maxCompression) || restitution < 0.0f) continue;
+            BodyContact c;
+            c.normal = n;
+            c.point = end + n * compression;
+            c.depth = compression;
+            c.other = t.other;
+            float approach = core::dot(pointVelocity(c.point) - t.other->pointVelocity(c.point), n);
+            if (approach > 0.0f && approach < 1.0f) {
+                approach = std::max(t.maxCompression - compression, -0.3f);
+                restitution = 1.0f;
+            }
+            impulse(c, approach, restitution, {0, 0, 0}, {0, 0, 0});
         }
     }
 }
@@ -612,7 +670,7 @@ struct TyrePatch {
 };
 
 TyrePatch tyrePatch(const TyreContact& t, const assets::DynamicsWheel& wheel, float spin, float steer,
-                    const BodyMotion& body, float localGravity, float throttle) {
+                    const BodyMotion& body, float localGravity, float throttle, Vec3 groundVelocity) {
     TyrePatch p;
     const Mat3& r = body.rotation;
     const float radius = wheel.radius;
@@ -621,7 +679,7 @@ TyrePatch tyrePatch(const TyreContact& t, const assets::DynamicsWheel& wheel, fl
     const float compression = core::dot(t.groundPoint - end, n);
     p.contact = end + n * std::max(0.0f, compression);
     p.arm = p.contact - body.position;
-    p.pointVelocity = body.velocity + core::cross(body.angularVelocity, p.arm);
+    p.pointVelocity = body.velocity + core::cross(body.angularVelocity, p.arm) - groundVelocity;
 
     // Spring and damper along the ground normal.
     p.compression = std::clamp(compression, 0.0f, t.maxCompression);
@@ -750,7 +808,15 @@ Vehicle::Derivative Vehicle::evaluate(const State& s, float dt) {
         const size_t i = size_t(t.wheel);
         Wheel& w = wheels_[i];
         const float steer = w.params.maxSteerAngle * steering_;
-        const TyrePatch p = tyrePatch(t, w.params, s.wheel[i], steer, body, localGravity_, throttle_);
+        // On another car the ground moves: the tyre works on the speed
+        // between them.
+        Vec3 groundVelocity{0, 0, 0};
+        if (t.other) {
+            const Vec3 end = body.position + r * t.end;
+            groundVelocity = t.other->pointVelocity(
+                end + t.groundNormal * std::max(0.0f, core::dot(t.groundPoint - end, t.groundNormal)));
+        }
+        const TyrePatch p = tyrePatch(t, w.params, s.wheel[i], steer, body, localGravity_, throttle_, groundVelocity);
         apply(t.groundNormal * p.load, p.arm, 1.0f);
         apply(r * p.grip, p.arm, 0.5f);  // tyre forces turn the body with half their torque
         // The tyre's push along the wheel slows or speeds the wheel.

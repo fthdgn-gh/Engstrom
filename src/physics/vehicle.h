@@ -242,6 +242,8 @@ private:
     void fix(State& s) const;                       // limits and the locked clutch
     void castRays(const CollisionMesh* ground);
     void collide(const CollisionMesh* ground, const std::vector<Vehicle*>& others);  // the hull's hits
+    // The wheel rays on one face of another car's box (model space, cm).
+    void tyresOnCar(const Triangle& face, Vehicle* other);
     void addBodyHit(core::Vec3 point, core::Vec3 normal, float depth, float mu, float restitution,
                     Vehicle* other);  // a hull hit to a contact (model space, cm)
     // A body contact in state `s` and its forces, world: the normal force (rigid

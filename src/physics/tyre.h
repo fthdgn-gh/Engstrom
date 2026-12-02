@@ -42,15 +42,21 @@ TyreForce tyreForce(const TyreModel& tyre, float kappa, float alpha, float load)
 
 // A wheel's contact with the ground: its suspension ray (one per wheel), the
 // spring on it, the tyre model, and what the ray found this frame.
+class Vehicle;
+
 struct TyreContact {
     int wheel = -1;
     core::Vec3 point, end;  // ray, body frame relative to the centre of gravity (m)
-    float maxCompression = 0, mu = 0, stiffness = 0, damping = 0;
+    float maxCompression = 0, mu = 0, stiffness = 0, damping = 0, restitution = 0;
     float surfaceMu = 1;  // the track surface under it (CollisionSurface::mu)
     int surfaceType = 0;  // ... and its type
     TyreModel model;
     bool hit = false;
     core::Vec3 groundPoint, groundNormal;  // world (m)
+    // Resting on another car's box instead of the track: that car (its
+    // velocity is the ground's) and its box's Restitution; 0: the track.
+    Vehicle* other = nullptr;
+    float otherRestitution = 0;
     // Results of the last evaluation.
     float slip = 0, groundSpeed = 0;
 };

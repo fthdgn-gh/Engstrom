@@ -430,9 +430,15 @@ interval test: both must straddle each other's plane) gives one hit:
 
 **Other cars**: if the bounding spheres meet, this car's hull
 is tested against the faces of the other's box that face this car's centre
-of gravity (`(v0 − CoG)·n ≤ 0`), with the box's `Mu` and `Restitution`. The
-game also casts this car's wheel rays at the box (tyres on another car's
-roof); the port does not yet.
+of gravity (`(v0 − CoG)·n ≤ 0`), with the box's `Mu` and `Restitution`.
+The same faces take this car's wheel rays (tyres on another car's roof):
+a hit is the wheel's tyre contact as on the ground, with the box's `Mu`
+for the surface's, the car under it as the ground (the tyre works on the
+speed between them); a wheel keeps the deeper of its track and car hits.
+The tyre's force acts on this car only; the other car gets a two-body
+normal impulse (no friction or spin part) when the tyre is past its
+MaxCompression and the tyre's Restitution × the box's is ≥ 0, with the
+contacts' slow-separation rule. Ported (`physics::Vehicle::tyresOnCar`).
 
 **Contacts from hits**: the first
 contact block with the hull's ID whose `ClippingPlane` the hit point is in
