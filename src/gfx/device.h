@@ -125,6 +125,10 @@ enum class Shading {
     // its alpha x the mean of the texture's blue at four taps half a texel
     // of a 256 texture apart. docs/formats/effects.md, "Car shadow and neon".
     BlurredShadow,
+    // The sea (Material_SeaShadow's sea2b, Material_SeaNoShadow and the
+    // shadowed night effect; docs/formats/material-programs.md, "Track
+    // programs"), by DrawCall::sea.
+    Sea,
 };
 
 // How Shading::Textured lights a surface with an atmosphere, by the track
@@ -275,6 +279,20 @@ struct DrawCall {
         float minFps = 0, maxFps = 0;
         float time = 0;  // seconds
     } crowd;
+    // Shading::Sea: which look, the second layer's tiling and scroll, and
+    // sea2b's clock.
+    struct Sea {
+        // 0: sea2b (an instance with a shadow map, by day): a normal rippled
+        // by the noise (DrawCall::detailTexture), the frame's environment, the
+        // shadow map; 1: SeaNoShadow, two scrolled layers of the texture, the
+        // zenith colour and a highlight towards the sun; 2: the same x the
+        // shadow map (an instance with one at night; the effect's name is
+        // probable).
+        int look = 1;
+        float tile[2] = {1, 1};  // layer 2 = layer 1's uv x tile + offset
+        float offset[2] = {0, 0};
+        float time = 0;  // sea2b: the scene's seconds / 32
+    } sea;
     // Shading::Water parameters, as the Water program uploads them.
     struct Water {
         float frontOpacity = 0.0f;  // seen from straight above or at a grazing angle
@@ -306,6 +324,8 @@ struct Atmosphere {
     // sets them again so for some draws (the port: the cars;
     // docs/formats/track.md, "`.atm`: atmosphere").
     float unsortedColour[2][3] = {};
+    // ZenithColour / 511 (the sea's tint, Shading::Sea).
+    float zenith[3] = {};
     float fogColour[3] = {};
     // Exponential fog by the view's depth z (cm along the camera's forward
     // axis): the fog's share is 1 - exp(-fogDensity z). 0: no fog. The game

@@ -49,6 +49,9 @@ struct FragmentUniforms {
     float environmentInset[4];  // x: half a texel of a cube face, of its side
     float lightModel[4];        // y: DrawCall::highlight, z: fade start, w: 1 / (end - start) (0: off)
     float lightParams[4];       // DrawCall::lightParams
+    float seaLayer[4];          // Shading::Sea: layer 2's tile (xy), its offset from layer 1's uv (zw)
+    float seaSky[4];            // rgb: the zenith colour / 511, w: sea2b's clock
+    float seaSun[4];            // rgb: SeaNoShadow's highlight colour
 };
 
 struct PresentUniforms {

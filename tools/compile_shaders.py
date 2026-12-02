@@ -30,7 +30,7 @@ OUTPUT = os.path.join(SHADER_DIR, "compiled_shaders.inc")
 # ENGSTROM_SHADING: model.hlsl's fragment shader, one per gfx::Shading kind
 # (src/gfx/device.h; kModelFragments in device_sdl_gpu.cpp), in place of the
 # plain one.
-SHADING_KINDS = 13
+SHADING_KINDS = 14
 STAGES = ([("VSMain", "vs_6_0", "Vertex", None, None),
            ("VSMain", "vs_6_0", "VertexOcclusion", "ENGSTROM_OCCLUSION", 1),
            ("PSMain", "ps_6_0", "Fragment", None, None)] +

@@ -173,7 +173,7 @@ as `gfx::Lighting` and blend modes.
 | Shiny Unlit Opaque (`0x27`) | `texture × env` (the static cube along the reflected view), no depth writes; the fresnel keys unused |
 | Chrome (`0x1a`) on tracks | The cars' chrome formula, reflecting the frame's environment cube (the cars' live one, else the static one); its Z-Bias is never read |
 | Building Opaque (`0x2a`) by day | `BuildingOpaque2b`: the lit texture (`2 × texture × saturate(ambient + lights)`) mixed with the static cube by `(1 − texture.a) / 2`, the reflection's direction moved by `(noise × 2 − 0.5) × 0.012` (noise at uv); then × `noise.g × 0.12 + 0.94` (noise at uv × 8) and × the cloud shadows `cloud.g × 0.7 + 0.5` (read at the cloud uv + red × 0.05); alpha = env.a × `(1 − texture.a) / 2` ([effects.md](effects.md#building-glass)) |
-| Sea (`0x30`) | Not ported yet. An instance with a shadow map draws `sea2b`, which ignores the scroll and tile keys: a normal rippled by two noise reads animated by the effect's own clock, the frame's cube mixed with the (unscrolled) texture by `(1 − n.y) × facing³`, × (shadow + ambient / 255), × a noise term. One without draws `SeaNoShadow`: the texture twice (uv0 + scroll 1, uv0 × tile + scroll 2), combined overlay-style, tinted by the atmosphere's ZenithColour, plus a highlight read through a normalising texture the game makes at start-up (open) |
+| Sea (`0x30`) | An instance with a shadow map draws `sea2b` by day, which ignores the scroll and tile keys: `T` = the scene's seconds / 32; noise `n1` at uv + (0, 1.01 T) and `n2` at 3.5 uv + T (0.21, 1.581); `w = 0.4 (saturate(n1.rg) − 0.5)(n2.rg − 0.5)`; `N' = normalize(N + 104 (w.x, 0, w.y))`; the frame's cube along the reflection − 0.05 N' mixed with the (unscrolled) texture by `k = (1 − N'.y) × facing³`, × (shadow map at uv1 + 0.1 N'.xz + ambient / 255), × `(0.6 c + 0.2)` with `c` the noise's green at the cloud projection + 0.1 N'.xz (× N'.y); alpha its blue. One without draws `SeaNoShadow`: the texture twice (uv0 + frac(t × scroll 1), uv0 × tile + frac(t × scroll 2), frac truncating), `a = sat(t0 t1)`, `b = sat((1 − t0)(1 − t1))`, `m = sat(a (1 − b) + (1 − a) a)`, `m = m² + (1 − m) × ZenithColour / 511`, plus `sat((2 N·H − 1) × both alphas) × sat(2 × light 1's colour / 511)` with H between the view and the sun (the game reads it from a 128² cube it fills at start-up); alpha 0. At night an instance with a shadow map takes the same × the shadow map (the effect's name probable). Ported as `gfx::Shading::Sea` |
 
 Cloud Sprite (`0x25`) is used by no track or model: the skies' clouds are
 Unlit ABlend, Standard Alpha Blend, Anim Alpha-Add, Standard Alpha Test and
@@ -185,7 +185,7 @@ Implemented from the properties alone; the programs' own handling isn't decoded 
 
 | Program | Properties used | Viewer |
 |---|---|---|
-| Sea (`0x30`) | `U-Scroll1`, `V-Scroll1`, `U-Tile`, `V-Tile` | First layer: tiled, scrolling (its two looks above not ported yet) |
+| Sea (`0x30`) | `U-Scroll1`, `V-Scroll1`, `U-Scroll2`, `V-Scroll2`, `U-Tile`, `V-Tile` | Its looks above |
 | Water (`0x2e`) | `U-Tile`, `V-Tile` | Tiled |
 | Unlit Sign Scroll (`0x12`) | `X-Speed`, `Y-Speed` | Scrolling |
 | Unlit Sign Anim (`0x13`), Anim Alpha-Add (`0x21`) | `X-Cells`, `Y-Cells`, `FPS`, `Playlist` | Cells of the texture shown in playlist order (1-based cell numbers, e.g. `1 1 1 2 3 4 3 2 ...`; Anim Alpha-Add's decoded above) |

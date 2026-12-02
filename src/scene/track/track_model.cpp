@@ -166,7 +166,7 @@ void cellAnimation(const assets::TrackMaterial& m, Material& out, bool playlistS
 
 template <typename Material>
 bool animates(const Material& m) {
-    return m.uvTile[0] != 1.0f || m.uvTile[1] != 1.0f || m.uvScroll[0] != 0.0f || m.uvScroll[1] != 0.0f ||
+    return m.sea || m.uvTile[0] != 1.0f || m.uvTile[1] != 1.0f || m.uvScroll[0] != 0.0f || m.uvScroll[1] != 0.0f ||
            m.cells[0] > 0 || (m.crowd && m.crowd->animated);
 }
 
@@ -485,9 +485,10 @@ void TrackModel::draw(gfx::Device& device) const {
             const float sq = core::dot(v, v);
             if (sq < d.nearSq * detailScale_ || sq > d.farSq * detailScale_) continue;
         }
-        if (d.call.shading == gfx::Shading::Chrome && !d.call.environment && !frameEnvironment_) {
-            // Track Chrome reflects the frame's cube (the cars'), else, as the
-            // game with no live one, the static environment.
+        if ((d.call.shading == gfx::Shading::Chrome || d.call.shading == gfx::Shading::Sea) && !d.call.environment &&
+            !frameEnvironment_) {
+            // Track Chrome and the sea reflect the frame's cube (the cars'),
+            // else, as the game with no live one, the static environment.
             gfx::DrawCall chrome = d.call;
             chrome.environment = staticEnvironment_;
             device.draw(chrome);
@@ -600,7 +601,7 @@ void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadow
             call.detailTexture = m.detailTexture;
             call.water = m.water;
             if ((m.shading == gfx::Shading::Textured || m.shading == gfx::Shading::Tarmac ||
-                 m.shading == gfx::Shading::TarmacNight) &&
+                 m.shading == gfx::Shading::TarmacNight || m.shading == gfx::Shading::Sea) &&
                 m.shadowed && firstInstance + i < shadowMaps.size()) {
                 call.secondTexture = shadowMap(shadowMaps[firstInstance + i]);
             }
@@ -609,6 +610,14 @@ void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadow
             std::memcpy(call.lightParams, m.lightParams, sizeof call.lightParams);
             call.highlight = m.highlight;
             std::memcpy(call.fade, m.fade, sizeof call.fade);
+            if (m.sea) {
+                // The effect by the instance: with a shadow map sea2b by day
+                // (its alpha its blue), the shadowed night effect at night;
+                // without, SeaNoShadow (alpha 0).
+                call.sea.look = !call.secondTexture ? 1 : night_ ? 2 : 0;
+                call.alpha = call.sea.look == 0 ? gfx::WrittenAlpha::Shaded : gfx::WrittenAlpha::Zero;
+                std::copy(m.seaTile, m.seaTile + 2, call.sea.tile);
+            }
             call.sampler = m.sampler;
             call.blend = m.blend;
             call.shading = m.shading;
@@ -686,6 +695,20 @@ void TrackModel::update(double seconds) {
         gfx::DrawCall& call = d.call;
         if (m->crowd) {
             call.crowd.time = float(seconds);  // the cheering crowds' clock
+            continue;
+        }
+        if (m->sea) {
+            // Layer 1 at uv + frac(t x scroll 1), layer 2 at uv x tile +
+            // frac(t x scroll 2) (as an offset from layer 1's uv); frac
+            // truncates (x - trunc x). sea2b runs on t / 32 alone.
+            call.uvScale[0] = call.uvScale[1] = 1.0f;
+            call.sea.time = float(seconds / 32.0);
+            for (size_t axis = 0; axis < 2; ++axis) {
+                const float first = call.sea.look == 0 ? 0.0f : float(std::fmod(seconds * m->uvScroll[axis], 1.0));
+                const float second = float(std::fmod(seconds * m->seaScroll[axis], 1.0));
+                call.uvOffset[axis] = first;
+                call.sea.offset[axis] = second - first * call.sea.tile[axis];
+            }
             continue;
         }
         call.uvScale[0] = m->uvTile[0];
@@ -774,6 +797,9 @@ void TrackModel::loadAtmosphere(const assets::AtmosphereFile& atm) {
     // is unset (FLT_MAX in the game).
     const float fogFar = atm.number("FogFar");
     a.fogDensity = fogFar > 0.0f && fogFar < 1.0e30f ? 0.5f / fogFar : 0.0f;
+    // The sea's tint: ZenithColour / 511.
+    atm.colour("ZenithColour", a.zenith);
+    for (float& c : a.zenith) c *= kLightScale;
     // The sky behind the clouds: the clear colour where nothing else is
     // drawn (below the dome's rim), and the dome itself (buildSkyDome).
     if (atm.has("SkyColourFront")) {
@@ -1222,6 +1248,7 @@ void TrackModel::addDrawCalls(const assets::D8mMesh& mesh, const core::Mat4& tra
         std::memcpy(call.lightParams, m.lightParams, sizeof call.lightParams);
         call.highlight = m.highlight;
         std::memcpy(call.fade, m.fade, sizeof call.fade);
+        std::copy(m.seaTile, m.seaTile + 2, call.sea.tile);  // (no shadow map: SeaNoShadow)
         // Node meshes (the sky) always go into the environment map.
         drawCalls_.push_back({call, transform.transformPoint(middle), 0.0f, -1.0f, animates(m) ? &m : nullptr, true,
                               0.0f, -1.0f, m.wind && m.wind->moves() ? &m : nullptr, 0.0f, 0.0f,
@@ -1252,11 +1279,21 @@ const TrackModel::Material& TrackModel::material(uint32_t remapIndex) {
     using gfx::Shading;
     switch (m.program) {
         case program::Sea:
-            // Two scrolling layers in the game; the first one here.
+            // Material_SeaShadow / SeaNoShadow (Shading::Sea), the look by
+            // the instance (addLayer). U-/V-Scroll1 move the first layer,
+            // U-/V-Scroll2 the second, tiled by U-/V-Tile (0: 1); sea2b
+            // ignores them all and reads the noise.
+            out.shading = Shading::Sea;
+            out.sea = true;
             out.uvScroll[0] = floatProperty(m, 0);
             out.uvScroll[1] = floatProperty(m, 1);
-            out.uvTile[0] = floatProperty(m, 4, 1.0f);
-            out.uvTile[1] = floatProperty(m, 5, 1.0f);
+            out.seaScroll[0] = floatProperty(m, 2);
+            out.seaScroll[1] = floatProperty(m, 3);
+            for (size_t axis = 0; axis < 2; ++axis) {
+                const float tile = floatProperty(m, 4 + axis, 1.0f);
+                out.seaTile[axis] = tile == 0.0f ? 1.0f : tile;
+            }
+            out.detailTexture = effectsTexture("noise2_64_DXT3.dds");
             break;
         case program::BuildingOpaque:
             // Both effects read effects.dat's noise (Sinus, detailSinus):

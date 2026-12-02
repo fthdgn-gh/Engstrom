@@ -221,6 +221,9 @@ cbuffer FragmentUniforms : register(b0, space3)
     float4 lightModel;             // x: gfx::Lighting, y: DrawCall::highlight, z: fade start,
                                    // w: 1 / (fade end - start) (0: no fade)
     float4 lightParams;            // DrawCall::lightParams
+    float4 seaLayer;               // Shading::Sea: layer 2's tile (xy), its offset from layer 1's uv (zw)
+    float4 seaSky;                 // rgb: the zenith colour / 511, w: sea2b's clock (seconds / 32)
+    float4 seaSun;                 // rgb: SeaNoShadow's highlight colour
 };
 
 // DrawCall::scissorEllipse: false outside the 32-sided polygon inscribed
@@ -556,6 +559,51 @@ float4 shade(VertexOutput input)
                   albedoTexture.Sample(albedoSampler, input.uv + float2(o, o)).b +
                   albedoTexture.Sample(albedoSampler, input.uv + float2(o, -o)).b;
         return float4(input.colour.rgb, input.colour.a * b * 0.25);
+    }
+    else if (SHADING == 13.0 && options.w == 1.0)
+    {
+        // The sea (Material_SeaShadow, Material_SeaNoShadow; docs/formats/
+        // material-programs.md, "Track programs"). N unnormalised, as the
+        // effects' cNormal2World x normal.
+        float3 N = input.normal;
+        float3 V = normalize(cameraPosition.xyz - input.world);
+        if (lightModel.x == 0.0)
+        {
+            // sea2b: the noise, scrolled by the clock, ripples the normal; the
+            // frame's environment along the reflection mixed with the texture by
+            // (1 - n'.y) x facing^3, lit by the shadow map + the ambient / 255,
+            // x a noise term read at the cloud projection; alpha its blue.
+            float T = seaSky.w;
+            float f = saturate(dot(N, V));
+            float4 n1 = detailTexture.Sample(detailSampler, input.uv + float2(0.0, 1.01 * T));
+            float4 n2 = detailTexture.Sample(detailSampler, 3.5 * input.uv + T * float2(0.21, 1.581));
+            float2 w = 0.4 * (float2(saturate(n1.r), saturate(n1.g)) - 0.5) * (n2.rg - 0.5);
+            float3 rippled = normalize(N + 104.0 * float3(w.x, 0.0, w.y));
+            float2 cloudUv = float2(dot(input.world, cloudU.xyz) + cloudU.w, dot(input.world, cloudV.xyz) + cloudV.w);
+            float c = detailTexture.Sample(detailSampler, cloudUv + 0.1 * rippled.xz).g;
+            float3 shadow = secondTexture.Sample(secondSampler, input.uv2 + 0.1 * rippled.xz).rgb;
+            float3 R = 2.0 * N * dot(N, V) - V;
+            float3 environment = environmentTexture.Sample(environmentSampler, R - 0.05 * rippled).rgb;
+            float ny = saturate(rippled.y);
+            float k = (1.0 - ny) * f * f * f;
+            float3 sea = (0.6 * c * ny + 0.2) * (shadow + ambient.rgb * (511.0 / 255.0)) *
+                         (k * texel.rgb + (1.0 - k) * environment);
+            return float4(sea, sea.b);
+        }
+        // SeaNoShadow: the texture twice (the second layer tiled and scrolled
+        // on its own), combined overlay-style, tinted by the zenith colour; the
+        // shadowed night effect x the shadow map; then a highlight towards the
+        // sun: (2 N.H - 1) x both layers' alpha, H between the view and the sun.
+        float4 t1 = albedoTexture.Sample(albedoSampler, input.uv * seaLayer.xy + seaLayer.zw);
+        float3 a = clamp01(texel.rgb * t1.rgb);
+        float3 b = clamp01((1.0 - texel.rgb) * (1.0 - t1.rgb));
+        float3 m = clamp01(a * (1.0 - b) + (1.0 - a) * a);
+        m = m * m + (1.0 - m) * seaSky.rgb;
+        if (lightModel.x == 2.0) m *= secondTexture.Sample(secondSampler, input.uv2).rgb;
+        float3 H = normalize(V - atmosphereDir[0].xyz);
+        float r = dot(clamp(N, -1.0, 1.0), H);
+        float highlight = saturate((2.0 * r - 1.0) * texel.a * t1.a);
+        return float4(m + highlight * seaSun.rgb, 0.0);
     }
     else if (SHADING == 10.0)
     {

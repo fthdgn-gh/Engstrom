@@ -133,6 +133,9 @@ private:
         int cell = 0;                 // fixed cell, 0-based
         std::vector<int> playlist;    // cells in play order (0-based); empty: all in order
         bool wrapCells = false;       // a cell past the sheet wraps (else the last is kept)
+        bool sea = false;             // Shading::Sea: uvScroll is layer 1's, these layer 2's
+        float seaScroll[2] = {0, 0};
+        float seaTile[2] = {1, 1};
         float secondUvScale[2] = {1, 1};
         std::optional<TreeWind> wind;               // Tree-Standard, Tree-Sprite: its sway and light
         bool sprite = false;                        // Tree-Sprite: faces the camera

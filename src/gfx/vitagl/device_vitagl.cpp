@@ -739,7 +739,7 @@ private:
         // Roads, trees and night roads have their own formulas only with an
         // atmosphere; without, they shade as Textured (as model.hlsl).
         if (!hasAtmosphere_ && (call.shading == Shading::Tarmac || call.shading == Shading::Tree ||
-                                call.shading == Shading::TarmacNight))
+                                call.shading == Shading::TarmacNight || call.shading == Shading::Sea))
             v.kind = int(Shading::Textured);
         const Shading kind = Shading(v.kind);
         const bool testsAlpha = kind == Shading::Textured || kind == Shading::Prelit || kind == Shading::Unlit ||
@@ -749,6 +749,7 @@ private:
         v.building = kind == Shading::Textured && unblended && !call.overlay && call.alpha == WrittenAlpha::Building;
         v.ellipse = call.overlay && call.scissorEllipse && call.scissor[2] > 0.0f;
         if (kind == Shading::Textured && hasAtmosphere_ && !call.overlay) v.light = int(call.lighting);
+        if (kind == Shading::Sea) v.light = call.sea.look;  // (LIGHT picks the sea's look)
         return v;
     }
 
@@ -825,6 +826,15 @@ private:
         fu.lightModel[2] = call.fade[0];
         fu.lightModel[3] = call.fade[1] > call.fade[0] ? 1.0f / (call.fade[1] - call.fade[0]) : 0.0f;
         std::memcpy(fu.lightParams, call.lightParams, sizeof fu.lightParams);
+        if (call.shading == Shading::Sea) {
+            fu.seaLayer[0] = call.sea.tile[0];
+            fu.seaLayer[1] = call.sea.tile[1];
+            fu.seaLayer[2] = call.sea.offset[0];
+            fu.seaLayer[3] = call.sea.offset[1];
+            std::memcpy(fu.seaSky, atmosphere_.zenith, sizeof atmosphere_.zenith);
+            fu.seaSky[3] = call.sea.time;
+            for (int c = 0; c < 3; ++c) fu.seaSun[c] = std::clamp(2.0f * atmosphere_.unsortedColour[0][c], 0.0f, 1.0f);
+        }
         if (hasAtmosphere_) {
             const Atmosphere& a = atmosphere_;
             for (int i = 0; i < 2; ++i) {

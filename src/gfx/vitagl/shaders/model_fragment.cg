@@ -1,12 +1,13 @@
 // The model fragment shader on the PS Vita (vitaGL): model.hlsl's PSMain
 // (src/gfx/sdl_gpu/shaders) in Cg, one program per variant. The backend
 // puts the variant's defines first (src/gfx/vitagl/programs.cpp):
-//   KIND        gfx::Shading (0..12)
+//   KIND        gfx::Shading (0..13)
 //   ALPHA_TEST  1: discard below alpha 128/255 (BlendMode::AlphaTest)
 //   ATMOSPHERE  1: lit by the track's atmosphere (FrameParams::hasAtmosphere)
 //   BUILDING    1: Textured as BuildingOpaque by day (WrittenAlpha::Building)
 //   ELLIPSE     1: an overlay clipped to an ellipse (DrawCall::scissorEllipse)
-//   LIGHT       gfx::Lighting: Textured's lighting with an atmosphere (0..6)
+//   LIGHT       gfx::Lighting: Textured's lighting with an atmosphere (0..6);
+//               for the sea (KIND 13) its look, DrawCall::Sea::look (0..2)
 // so each runs only its own work: the Vita's GPU pays for every instruction
 // a pixel runs, branches on uniforms too (docs/port/vita.md, "Our shaders on
 // the GPU"). Colour in half precision, world positions (cm) in full. No
@@ -44,6 +45,9 @@ uniform float4 alphaRules;          // x: 0 = alpha written as 0 (WrittenAlpha::
 uniform float4 environmentInset;    // x: half a texel of a face, of the face's side
 uniform float4 lightModel;          // y: DrawCall::highlight, z: fade start, w: 1 / (end - start) (0: off)
 uniform float4 lightParams;         // DrawCall::lightParams
+uniform float4 seaLayer;            // Shading::Sea: layer 2's tile (xy), its offset from layer 1's uv (zw)
+uniform float4 seaSky;              // rgb: the zenith colour / 511, w: sea2b's clock
+uniform float4 seaSun;              // rgb: SeaNoShadow's highlight colour
 
 uniform sampler2D albedoTexture : TEXUNIT0;
 uniform sampler2D secondTexture : TEXUNIT1;      // shadow map, night-light map, water mask
@@ -273,6 +277,44 @@ float4 main(float3 normal : TEXCOORD0, half4 colourIn : TEXCOORD1, float2 uv : T
         half3 shaded = lit(texel.rgb, (half3)n, 1.0);
 #endif
         colour = half4(lerp(2.0 * environment * (half3)tint.rgb, shaded, texel.a), texel.a);
+    }
+#elif KIND == 13
+    // The sea (model.hlsl's): sea2b (LIGHT 0), SeaNoShadow (1), its shadowed
+    // night effect (2). Only with an atmosphere.
+    {
+        float3 N = normal;
+        float3 V = normalize(cameraPosition.xyz - world);
+#if LIGHT == 0
+        float T = seaSky.w;
+        half f = (half)saturate(dot(N, V));
+        half4 n1 = (half4)tex2D(detailTexture, uv + float2(0.0, 1.01 * T));
+        half4 n2 = (half4)tex2D(detailTexture, 3.5 * uv + T * float2(0.21, 1.581));
+        float2 w = 0.4 * (float2(saturate(n1.r), saturate(n1.g)) - 0.5) * ((float2)n2.rg - 0.5);
+        float3 rippled = normalize(N + 104.0 * float3(w.x, 0.0, w.y));
+        float2 cloudUv = float2(dot(world, cloudU.xyz) + cloudU.w, dot(world, cloudV.xyz) + cloudV.w);
+        half c = (half)tex2D(detailTexture, cloudUv + 0.1 * rippled.xz).g;
+        half3 shadow = (half3)tex2D(secondTexture, uv2 + 0.1 * rippled.xz).rgb;
+        float3 R = 2.0 * N * dot(N, V) - V;
+        half3 environment = environmentAt(R - 0.05 * rippled).rgb;
+        half ny = (half)saturate(rippled.y);
+        half k = (1.0 - ny) * f * f * f;
+        half3 sea = (0.6 * c * ny + 0.2) * (shadow + (half3)ambient.rgb * (half)(511.0 / 255.0)) *
+                    (k * texel.rgb + (1.0 - k) * environment);
+        colour = half4(sea, sea.b);
+#else
+        half4 t1 = (half4)tex2D(albedoTexture, uv * seaLayer.xy + seaLayer.zw);
+        half3 a = saturate3(texel.rgb * t1.rgb);
+        half3 b = saturate3((1.0 - texel.rgb) * (1.0 - t1.rgb));
+        half3 m = saturate3(a * (1.0 - b) + (1.0 - a) * a);
+        m = m * m + (1.0 - m) * (half3)seaSky.rgb;
+#if LIGHT == 2
+        m *= (half3)tex2D(secondTexture, uv2).rgb;
+#endif
+        float3 H = normalize(V - atmosphereDir[0].xyz);
+        float3 Nc = float3(clamp(N.x, -1.0, 1.0), clamp(N.y, -1.0, 1.0), clamp(N.z, -1.0, 1.0));
+        half highlight = saturate((half)(2.0 * dot(Nc, H) - 1.0) * texel.a * t1.a);
+        colour = half4(m + highlight * (half3)seaSun.rgb, 0.0);
+#endif
     }
 #elif KIND == 12
     // The projected car shadow (Material_BlurredShadow): the vertex colour;

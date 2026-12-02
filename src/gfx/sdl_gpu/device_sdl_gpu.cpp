@@ -97,13 +97,13 @@ constexpr bool powerOfTwo(uint32_t n) {
 // (ENGSTROM_SHADING, tools/compile_shaders.py): each carries only its own
 // kind's code, which small GPUs' shader compilers need (the PS Vita's fails
 // on all of them in one).
-constexpr int kShadingKinds = int(Shading::BlurredShadow) + 1;
+constexpr int kShadingKinds = int(Shading::Sea) + 1;
 const ShaderCode kModelFragments[kShadingKinds] = {
     ENGSTROM_SHADER(ModelFragment0),  ENGSTROM_SHADER(ModelFragment1),  ENGSTROM_SHADER(ModelFragment2),
     ENGSTROM_SHADER(ModelFragment3),  ENGSTROM_SHADER(ModelFragment4),  ENGSTROM_SHADER(ModelFragment5),
     ENGSTROM_SHADER(ModelFragment6),  ENGSTROM_SHADER(ModelFragment7),  ENGSTROM_SHADER(ModelFragment8),
     ENGSTROM_SHADER(ModelFragment9),  ENGSTROM_SHADER(ModelFragment10), ENGSTROM_SHADER(ModelFragment11),
-    ENGSTROM_SHADER(ModelFragment12),
+    ENGSTROM_SHADER(ModelFragment12), ENGSTROM_SHADER(ModelFragment13),
 };
 } // namespace
 
@@ -158,6 +158,9 @@ struct FragmentUniforms {
     float roadNight[4];     // x: Shading::TarmacNight's shine
     float lightModel[4];    // x: gfx::Lighting, y: DrawCall::highlight, z: fade start, w: 1 / (end - start) (0: off)
     float lightParams[4];   // DrawCall::lightParams
+    float seaLayer[4];      // Shading::Sea: layer 2's tile (xy) and offset from layer 1's uv (zw)
+    float seaSky[4];        // rgb: the zenith colour / 511, w: sea2b's clock
+    float seaSun[4];        // rgb: SeaNoShadow's highlight colour, saturate(2 x light 1's colour)
 };
 
 [[noreturn]] void fail(const std::string& what) {
@@ -701,6 +704,16 @@ public:
         fu.lightModel[2] = call.fade[0];
         fu.lightModel[3] = call.fade[1] > call.fade[0] ? 1.0f / (call.fade[1] - call.fade[0]) : 0.0f;
         SDL_memcpy(fu.lightParams, call.lightParams, sizeof fu.lightParams);
+        if (call.shading == Shading::Sea) {
+            fu.lightModel[0] = float(call.sea.look);
+            fu.seaLayer[0] = call.sea.tile[0];
+            fu.seaLayer[1] = call.sea.tile[1];
+            fu.seaLayer[2] = call.sea.offset[0];
+            fu.seaLayer[3] = call.sea.offset[1];
+            SDL_memcpy(fu.seaSky, atmosphere_.zenith, sizeof atmosphere_.zenith);
+            fu.seaSky[3] = call.sea.time;
+            for (int c = 0; c < 3; ++c) fu.seaSun[c] = std::clamp(2.0f * atmosphere_.unsortedColour[0][c], 0.0f, 1.0f);
+        }
         fu.options[1] = call.overlay ? 0.0f : debugView_;
         fu.options[2] = float(call.shading);
         fu.secondUvScale[0] = call.secondUvScale[0];

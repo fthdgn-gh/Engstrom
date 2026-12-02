@@ -21,7 +21,7 @@ Every program the 9 tracks use, by instances across all routes' layers
 | Program | Name | Instances | Status | What the game does that the port does not |
 |---|---|---|---|---|
 | `0x03` | Standard Opaque | 16 496 | done | (lit, shadow map) |
-| `0x21` | Anim Alpha-Add | 8 613 | done | added as it is (ONE, ONE), both sides, unfogged; the cell modulo the sheet; the playlist's `a-b` and `a*k` (no shipped list uses them). Whether its frame count is rounded or truncated, and the scene clock's unit, open |
+| `0x21` | Anim Alpha-Add | 8 613 | done | added as it is (ONE, ONE), both sides, unfogged; the cell modulo the sheet; the playlist's `a-b` and `a*k` (no shipped list uses them); the frame count truncated, the scene clock in seconds |
 | `0x05` | Standard Alpha Test | 7 855 | done | the lights clamped then the ambient, the shadow map (it has one where the instance does); at night a shadowed instance is the texture x the map (the night effect's name is probable). Where the game applies its Z-Bias open |
 | `0x23` | Crowd Sprite | 7 669 | done | each spectator's cell from its colour, camera-facing (`Shading::Crowd`) |
 | `0x2a` | Building Opaque | 6 196 | done | by day the static environment's reflection along a noise-rippled view, the noise's colour variation and the cloud shadows; at night the windows (uv / Light-Tile, 0 counting 1) and the noise's patches ([effects.md](../formats/effects.md#building-glass)). Its Side/Front Fresnel keys only reach the SM1.1 technique (the SM2 shader reads constants nothing sets: 0 at run time) |
@@ -37,7 +37,7 @@ Every program the 9 tracks use, by instances across all routes' layers
 | `0x1d` | Unlit ATest | 1 641 | done | |
 | `0x04` | Standard Alpha Blend | 869 | done | |
 | `0x20` | Standard Fade-Out | 632 | done | alpha blended, faded from Fade Start to Fade End of view depth; lit as Standard Alpha Test, no shadow map |
-| `0x30` | Sea | 149 | partial | first scrolling layer only. Decoded: an instance with a shadow map draws `sea2b` (a noise-rippled normal, the frame's environment, the shadow map; animated by its own clock), one without `SeaNoShadow` (two scrolled layers, the zenith colour, a highlight whose normalising texture is open) |
+| `0x30` | Sea | 149 | done | an instance with a shadow map draws `sea2b` by day (a noise-rippled normal, the frame's environment, the shadow map; the scene's seconds / 32), at night the shadowed night effect (the effect's name probable); one without draws `SeaNoShadow` (two scrolled layers, the zenith colour, a highlight towards the sun). Whether `sea2b` is fogged (left by the draw before) open |
 | `0x18` | Shiny Opaque | 132 | done | the static environment by a fresnel between Side and Front where the texture's alpha is below 1, over the clamped light; its Z-Bias is never read. Its cull mode (left by the draw before) open |
 | `0x1a` | Chrome | 122 | done | as the cars' chrome, reflecting the frame's cube (the static one when there is none); its Z-Bias is never read. Its cull mode open |
 | `0x0f` | Unlit ABlend | 98 | done | |

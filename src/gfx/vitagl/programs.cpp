@@ -75,6 +75,9 @@ const Field kFields[] = {
     ENGSTROM_FIELD(1, FragmentUniforms, environmentInset),
     ENGSTROM_FIELD(1, FragmentUniforms, lightModel),
     ENGSTROM_FIELD(1, FragmentUniforms, lightParams),
+    ENGSTROM_FIELD(1, FragmentUniforms, seaLayer),
+    ENGSTROM_FIELD(1, FragmentUniforms, seaSky),
+    ENGSTROM_FIELD(1, FragmentUniforms, seaSun),
     ENGSTROM_FIELD(2, PresentUniforms, ramp),
 };
 #undef ENGSTROM_FIELD
@@ -122,7 +125,7 @@ bool same(const float* a, const float* b, int n) {
 
 // What a cached program was built from, as a name: a change to the shaders
 // (a new build) makes new names, and the old files are not taken for them.
-constexpr const char* kCacheFormat = "engstrom vitagl program 2";
+constexpr const char* kCacheFormat = "engstrom vitagl program 3";
 
 uint64_t fnv1a(const std::string& text) {
     uint64_t h = 1469598103934665603ull;
