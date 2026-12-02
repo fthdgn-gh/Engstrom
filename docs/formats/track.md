@@ -385,10 +385,11 @@ lines run through them), East Angel Island two reverb boxes
   road under cover is dry.
 
 The send goes to each of the car's voices (engine, effect
-sounds, horn; clamped 0.15–1) with the flag, and
-on to the sound driver,
-presumably an EAX reverb mix; not decoded further. The port has the shelter
-(`game::TrackZones`) but no reverb.
+sounds, horn; clamped 0.15–1) with the flag, and on to the sound driver as
+an EAX 4 reverb send (half the send, as a room level in millibels, into
+one reverb effect slot): [audio-banks.md](audio-banks.md#reverb).
+The port has the shelter (`game::TrackZones`) but no reverb, as the
+game sounds on today's PCs.
 
 ## `.atm`: atmosphere
 

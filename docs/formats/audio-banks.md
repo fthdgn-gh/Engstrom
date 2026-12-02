@@ -404,3 +404,22 @@ The port rounds off the final mix's peaks above 0.8 instead of clipping
 (its own choice: the game left summing to DirectSound). With the DirectSound3D
 stage and the voice limit, the grid's level matches a capture of the
 original (above).
+
+## Reverb
+
+The game's only reverb is EAX 4, through the sound card: one reverb effect
+in the first effect slot, every 3D voice sending to it. It reloads the slot
+as the generic preset with full volume when the driver lets it, else sets
+the sewer-pipe environment (**Open:** which of the two Creative's drivers
+ended with). Each voice has a send, 0.15–1, set every frame by the race
+camera (track.md, "Tunnels and reverb zones"): the followed car's voices
+0.5 in a reverb zone, 0.75 with the camera in a tunnel, else the minimum;
+the voice's room level is 2000 · log10 of half the send in millibels (a
+per-voice value that steps 0.25 an update towards it).
+
+It needs native EAX 4: the game probes the hardware and the EAX library,
+and without it (no card offers it since Windows Vista; the game's own
+setup turns EAX off then) it creates plain DirectSound and **plays no
+reverb at all**; there is no software path. Engstrom therefore plays none.
+An optional reverb in the EAX spirit is possible later from these rules.
+

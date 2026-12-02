@@ -274,7 +274,8 @@ contact (decoded, being ported), the real AI, a HUD, sound, the front end.
   DirectSound3D settings) and a backend only plays the result
   (`audio::Output`, SDL3 audio on every target SDL runs on; a console's own
   where it does not). The same sounds on every platform, and nothing more
-  to port per target than an output. The game's EAX reverb would be our
-  own effect, later.
+  to port per target than an output. The game's EAX reverb is silent
+  on today's PCs (formats/audio-banks.md, "Reverb"); an optional reverb
+  would be our own effect, later.
 - Music and speech are WMA in ASF files (`.dsb`): how the port decodes them
   (FFmpeg, or a one-off conversion) is decided when they are ported.
