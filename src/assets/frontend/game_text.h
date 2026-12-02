@@ -11,7 +11,7 @@
 namespace assets {
 
 // The lines as UTF-8, quotes and trailing spaces removed (a line without
-// quotes as written).
+// quotes as written; one with an opening quote only, to its end).
 std::vector<std::string> parseGameText(const std::vector<uint8_t>& data);
 
 } // namespace assets
