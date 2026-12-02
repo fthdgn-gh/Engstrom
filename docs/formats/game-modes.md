@@ -330,9 +330,11 @@ is won by a score strictly above its `Challenge`.
 - **Specials**: nine sequences of the last four moves (Super Donut, Double
   360, Chain Drift, Max Speed 360...), worth 250–2500 and a combo bonus,
   halving each time.
-- **Car multiplier**: the car's value × 0.00005, 1 to 3. The value is the
-  car's own plus its customisation: body kit, vinyl, neon and performance
-  parts ([car-defs.md](car-defs.md#car-value)).
+- **Car multiplier**: the car's value × 0.00005, 1 to 3, then × (1 − its
+  body damage) when the car has a damage grid (a career car's, from its
+  save; [career.md](career.md)), at least 0.3. The value is the car's own
+  plus its customisation: body kit, vinyl, neon and performance parts
+  ([car-defs.md](car-defs.md#car-value)).
 - **HUD** `hud_cruise`: SCORE, MOVE POINTS (the pot), COMBO (blinking as it
   changes), the time left, the list of moves (names only: the window's points
   column `MENUPOINTS` is placed off the top of the screen, black on a clear
@@ -378,8 +380,10 @@ is won by a score strictly above its `Challenge`.
 The port: `game::ShowOff`, stepped by `RaceSession`, its zones from the
 track's markers (`game::loadShowOffAreas`, no graphics: the viewer, racecheck and
 replaycheck alike), the crowds in
-`game::RaceAudio`. Not ported: the music's dip during cheers and boos, the list's points column (shown on the
-line), the wear factor in the multiplier.
+`game::RaceAudio`; the move list by name only, as the game shows it; the
+multiplier's wear factor (a career car's saved body damage,
+`ShowOff::carMultiplier`). Not ported: the music's dip during cheers and
+boos (which stream it lowers is not proven).
 
 ## Career ("CMS")
 

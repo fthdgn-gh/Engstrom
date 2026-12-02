@@ -90,9 +90,12 @@ public:
     int zone() const { return zone_; }  // the one the car is in, -1 none
 
     // The car's multiplier from its value (game::carValue: its VALUE plus
-    // its customisation): value x 0.00005 within 1..3 (the wear factor is
-    // not ported).
-    static float carMultiplier(int value) { return std::clamp(float(value) * 0.00005f, 1.0f, 3.0f); }
+    // its customisation): value x 0.00005 within 1..3, times 1 - the body
+    // damage it starts with (a career car's, game::career::bodyDamage), at
+    // least 0.3.
+    static float carMultiplier(int value, float bodyDamage = 0.0f) {
+        return std::max(std::clamp(float(value) * 0.00005f, 1.0f, 3.0f) * (1.0f - bodyDamage), 0.3f);
+    }
     // `minutes` of play (3 in the arcade), the car's multiplier (1..3).
     void start(float minutes, float carMultiplier);
     void step(const Input& in, float seconds);

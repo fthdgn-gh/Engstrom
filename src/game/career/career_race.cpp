@@ -155,6 +155,7 @@ CareerRace careerRace(const Career& career, const Meeting& meeting, const Meetin
         car.driver = entry.player ? 0 : g.crew == 0 ? -1 : g.crew;
         car.car = entry.car;
         spec.cars.push_back(car);
+        if (entry.player) r.playerBodyDamage = bodyDamage(record);
         r.entries.push_back(entry);
         r.looks.push_back(look);
         r.gridIndex.push_back(int(i));

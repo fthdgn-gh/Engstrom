@@ -93,5 +93,12 @@ int main() {
                 ++crashes;
         check(crashes == 1, "a crash within the grace after another does not count");
     }
+
+    // The car multiplier: value x 0.00005 within 1..3, x (1 - body damage), at least 0.3.
+    check(game::ShowOff::carMultiplier(40000) == 2.0f, "value 40000: x2");
+    check(game::ShowOff::carMultiplier(10000) == 1.0f, "value 10000: at least x1");
+    check(game::ShowOff::carMultiplier(90000) == 3.0f, "value 90000: at most x3");
+    check(game::ShowOff::carMultiplier(40000, 0.25f) == 1.5f, "a quarter body damage: x2 becomes x1.5");
+    check(game::ShowOff::carMultiplier(10000, 0.9f) == 0.3f, "heavy damage: no lower than x0.3");
     return failures == 0 ? 0 : 1;
 }

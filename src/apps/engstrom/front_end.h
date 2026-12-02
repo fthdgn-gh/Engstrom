@@ -87,6 +87,10 @@ public:
         return careerRace_ && events_.race() ? &events_.race()->looks : nullptr;
     }
     bool careerRaceRunning() const { return raceWanted_ && careerRace_; }
+    // A career race's player car's body damage as it starts (0 for other races).
+    float raceBodyDamage() const {
+        return careerRace_ && !testDrive_ && events_.race() ? events_.race()->playerBodyDamage : 0.0f;
+    }
     // A watched career race: the entry the camera follows first.
     int raceSpectated() const { return careerRace_ ? events_.spectated() : 0; }
     // The window on top (testing: --keys until:).

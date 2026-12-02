@@ -145,7 +145,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
             if (c.race->type == "ShowOff") {
                 const int value = game::arcadePlayerValue(*c.race, entries, game::loadPartsData(c.gameDir), c.gameDir);
                 core::logInfo("show off: car value " + std::to_string(value));
-                driver_->setShowOff(3.0f, game::ShowOff::carMultiplier(value));
+                driver_->setShowOff(3.0f, game::ShowOff::carMultiplier(value, c.bodyDamage));
                 // Its bonus-move zones (the markers named Move... in the .dlh).
                 std::vector<game::RaceSession::ShowOffArea> areas;
                 if (const auto location = game::findRoute(c.gameDir, c.race->location)) {

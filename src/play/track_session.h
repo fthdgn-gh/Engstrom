@@ -121,6 +121,7 @@ public:
         // lines; null: none).
         std::shared_ptr<game::RespectFeed> respect;
         bool career = false;  // a career race: its results offer no RETRY
+        float bodyDamage = 0.0f;  // the player's car's saved body damage (career): lowers Show Off's multiplier
     };
     TrackSession(gfx::Device& device, platform::Window& window, const Config& config);
     ~TrackSession();

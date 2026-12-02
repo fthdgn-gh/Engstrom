@@ -472,6 +472,7 @@ int run(int argc, char** argv) {
                 c.spectated = frontEnd.raceSpectated();
                 c.respect = frontEnd.raceRespect();
                 c.career = frontEnd.careerRaceRunning();
+                c.bodyDamage = frontEnd.raceBodyDamage();
                 c.screen = settings;
                 c.widescreen = settings.widescreen;
                 // The options: the race takes them, and the pause's OPTIONS changes them.
