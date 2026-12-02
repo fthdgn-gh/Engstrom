@@ -145,8 +145,9 @@ Port: `play::MusicPlayer` (decodes a track on a worker thread; its own
 mixer and output), races through `TrackSession::Config::music`; the
 unticked tracks are `soundtracks-off` in `settings.toml`; the SOUNDTRACKS
 page is `play::SoundtrackScreen`; the workshop's song (the career's car
-select, [career.md](career.md)) is the front end's. Not ported yet: Show
-Off's crowd volume. The game's shuffle seed is open.
+select, [career.md](career.md)) is the front end's; Show Off dips it
+during the crowd's cheers and boos ([game-modes.md](game-modes.md#show-off)).
+The game's shuffle seed is open.
 
 ## Engine sound tables (`<car>.rev`, `<car>.vol`)
 
