@@ -593,9 +593,14 @@ void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadow
             call.water = m.water;
             if ((m.shading == gfx::Shading::Textured || m.shading == gfx::Shading::Tarmac ||
                  m.shading == gfx::Shading::TarmacNight) &&
-                firstInstance + i < shadowMaps.size()) {
+                m.shadowed && firstInstance + i < shadowMaps.size()) {
                 call.secondTexture = shadowMap(shadowMaps[firstInstance + i]);
             }
+            call.lighting = m.lighting;
+            if (m.shadowedAtNight && night_ && call.secondTexture) call.lighting = gfx::Lighting::ShadowOnly;
+            std::memcpy(call.lightParams, m.lightParams, sizeof call.lightParams);
+            call.highlight = m.highlight;
+            std::memcpy(call.fade, m.fade, sizeof call.fade);
             call.sampler = m.sampler;
             call.blend = m.blend;
             call.shading = m.shading;
@@ -1204,6 +1209,10 @@ void TrackModel::addDrawCalls(const assets::D8mMesh& mesh, const core::Mat4& tra
         std::memcpy(call.tint, m.tint, sizeof call.tint);
         call.depthBias = m.depthBias;
         call.fog = m.fog;
+        call.lighting = m.lighting;
+        std::memcpy(call.lightParams, m.lightParams, sizeof call.lightParams);
+        call.highlight = m.highlight;
+        std::memcpy(call.fade, m.fade, sizeof call.fade);
         // Node meshes (the sky) always go into the environment map.
         drawCalls_.push_back({call, transform.transformPoint(middle), 0.0f, -1.0f, animates(m) ? &m : nullptr, true,
                               0.0f, -1.0f, m.wind && m.wind->moves() ? &m : nullptr, 0.0f, 0.0f,
@@ -1291,14 +1300,32 @@ const TrackModel::Material& TrackModel::material(uint32_t remapIndex) {
             out.depthBias = floatProperty(m, 2);
             break;
         case program::StandardAlphaTest:
+            // Material_StdATestShadow / NoShadow: the vertex lights clamped,
+            // then the ambient; at night an instance with a shadow map takes
+            // the night effect (probably Material_StdATestShadowNight: its
+            // name is not read in the game's code), the texture x the map.
             out.blend = BlendMode::AlphaTest;
             out.doubleSided = !boolProperty(m, 0);  // "Single-sided"
             out.depthBias = floatProperty(m, 1);
+            out.lighting = gfx::Lighting::Clamped;
+            out.shadowedAtNight = true;
             break;
-        case program::SpecularOpaque:
+        case program::SpecularOpaque: {
+            // Material_SpecOpaque: the vertex light plus light 1's Blinn
+            // highlight (exponent Shininess) in Specular Colour x light 1's
+            // colour, clamped and doubled, plus the highlight x Specular
+            // Highlight / 255. No shadow map.
             out.doubleSided = boolProperty(m, 3);
             out.depthBias = floatProperty(m, 4);
+            out.lighting = gfx::Lighting::Specular;
+            out.shadowed = false;
+            float colour[4] = {0, 0, 0, 1};
+            colourProperty(m, 1, colour);
+            for (size_t c = 0; c < 3; ++c) out.lightParams[c] = colour[c] * atmosphere_.unsortedColour[0][c];
+            out.lightParams[3] = floatProperty(m, 0);
+            out.highlight = floatProperty(m, 2) / 255.0f;
             break;
+        }
         case program::ShinyOpaque:
             // Its Z-Bias is never read by the program.
             break;
@@ -1306,8 +1333,15 @@ const TrackModel::Material& TrackModel::material(uint32_t remapIndex) {
             colourProperty(m, 0, out.tint);  // its Z-Bias is never read
             break;
         case program::StandardFadeOut:
-            out.blend = BlendMode::AlphaTest;
+            // Material_StdFadeOut: alpha blended, its alpha the texture's x
+            // a fade from Fade Start to Fade End of view depth; lit as
+            // Standard Alpha Test. No shadow map.
+            out.blend = BlendMode::AlphaBlend;
             out.doubleSided = boolProperty(m, 0);
+            out.lighting = gfx::Lighting::Clamped;
+            out.shadowed = false;
+            out.fade[0] = floatProperty(m, 1);
+            out.fade[1] = floatProperty(m, 2);
             break;
         case program::Water:
             // Material_Water (docs/formats/effects.md, "`Water` (the wet races'
@@ -1395,8 +1429,19 @@ const TrackModel::Material& TrackModel::material(uint32_t remapIndex) {
             out.shading = Shading::Crowd;
             break;
         }
+        case program::AmbientLit: {
+            // Material_AmbientLit: 2 x texture x saturate(the ambient x
+            // Ambient 4x Mult / 64); alpha-tested, both sides, no lights.
+            out.blend = BlendMode::AlphaTest;
+            out.doubleSided = true;
+            out.lighting = gfx::Lighting::Ambient;
+            out.shadowed = false;
+            float mult[4] = {0, 0, 0, 0};
+            colourProperty(m, 0, mult);
+            for (size_t c = 0; c < 3; ++c) out.lightParams[c] = mult[c] * 255.0f / 64.0f;
+            break;
+        }
         case program::UnlitATest:
-        case program::AmbientLit:
         case program::ShinyUnlitATest:
             out.blend = BlendMode::AlphaTest;
             out.doubleSided = true;

@@ -156,6 +156,8 @@ struct FragmentUniforms {
     float waterFrame[4];    // the frame's road wetness, the ripple's time and phase
     float writtenAlpha[4];  // x: gfx::WrittenAlpha, y: 1 with the draw's own environment
     float roadNight[4];     // x: Shading::TarmacNight's shine
+    float lightModel[4];    // x: gfx::Lighting, y: DrawCall::highlight, z: fade start, w: 1 / (end - start) (0: off)
+    float lightParams[4];   // DrawCall::lightParams
 };
 
 [[noreturn]] void fail(const std::string& what) {
@@ -694,6 +696,11 @@ public:
         SDL_memcpy(fu.tint, call.tint, sizeof fu.tint);
         SDL_memcpy(fu.lightDirection, lightDirection_, sizeof lightDirection_);
         fu.options[0] = call.blend == BlendMode::AlphaTest ? 128.0f / 255.0f : 0.0f;
+        fu.lightModel[0] = float(call.lighting);
+        fu.lightModel[1] = call.highlight;
+        fu.lightModel[2] = call.fade[0];
+        fu.lightModel[3] = call.fade[1] > call.fade[0] ? 1.0f / (call.fade[1] - call.fade[0]) : 0.0f;
+        SDL_memcpy(fu.lightParams, call.lightParams, sizeof fu.lightParams);
         fu.options[1] = call.overlay ? 0.0f : debugView_;
         fu.options[2] = float(call.shading);
         fu.secondUvScale[0] = call.secondUvScale[0];

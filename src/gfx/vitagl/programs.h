@@ -27,10 +27,11 @@ struct ModelVariant {
     bool atmosphere = false;
     bool building = false;
     bool ellipse = false;
+    int light = 0;  // gfx::Lighting (Textured with an atmosphere)
 
     int key() const {
         return kind | (alphaTest ? 1 << 8 : 0) | (atmosphere ? 1 << 9 : 0) | (building ? 1 << 10 : 0) |
-               (ellipse ? 1 << 11 : 0);
+               (ellipse ? 1 << 11 : 0) | (light << 12);
     }
     std::string name() const;
 };

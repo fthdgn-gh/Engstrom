@@ -116,6 +116,13 @@ private:
         bool fog = true;      // false for "Disable Fog" materials and the sky
         float tint[4] = {1, 1, 1, 1};
         float depthBias = 0.0f;
+        // Textured: the program's lighting and its parameters (gfx::DrawCall's).
+        gfx::Lighting lighting = gfx::Lighting::Standard;
+        float lightParams[4] = {0, 0, 0, 0};
+        float highlight = 0.0f;
+        float fade[2] = {0, 0};
+        bool shadowed = true;              // takes the instance's shadow map (Textured)
+        bool shadowedAtNight = false;      // Standard Alpha Test: with a shadow map, lit by it alone at night
         gfx::TextureId secondTexture = 0;  // BuildingNight: the night-light map
         gfx::TextureId detailTexture = 0;  // Tarmac: the road noise
         // Texture animation, from the program's properties.

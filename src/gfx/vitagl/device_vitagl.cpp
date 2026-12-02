@@ -748,6 +748,7 @@ private:
         const bool unblended = blend == BlendMode::Opaque || blend == BlendMode::AlphaTest;
         v.building = kind == Shading::Textured && unblended && !call.overlay && call.alpha == WrittenAlpha::Building;
         v.ellipse = call.overlay && call.scissorEllipse && call.scissor[2] > 0.0f;
+        if (kind == Shading::Textured && hasAtmosphere_ && !call.overlay) v.light = int(call.lighting);
         return v;
     }
 
@@ -820,6 +821,10 @@ private:
         fu.water[2] = call.water.tile[0];
         fu.water[3] = call.water.tile[1];
         fu.roadNight[0] = call.roadShine;
+        fu.lightModel[1] = call.highlight;
+        fu.lightModel[2] = call.fade[0];
+        fu.lightModel[3] = call.fade[1] > call.fade[0] ? 1.0f / (call.fade[1] - call.fade[0]) : 0.0f;
+        std::memcpy(fu.lightParams, call.lightParams, sizeof fu.lightParams);
         if (hasAtmosphere_) {
             const Atmosphere& a = atmosphere_;
             for (int i = 0; i < 2; ++i) {

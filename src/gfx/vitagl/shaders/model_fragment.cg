@@ -6,6 +6,7 @@
 //   ATMOSPHERE  1: lit by the track's atmosphere (FrameParams::hasAtmosphere)
 //   BUILDING    1: Textured as BuildingOpaque by day (WrittenAlpha::Building)
 //   ELLIPSE     1: an overlay clipped to an ellipse (DrawCall::scissorEllipse)
+//   LIGHT       gfx::Lighting: Textured's lighting with an atmosphere (0..4)
 // so each runs only its own work: the Vita's GPU pays for every instruction
 // a pixel runs, branches on uniforms too (docs/port/vita.md, "Our shaders on
 // the GPU"). Colour in half precision, world positions (cm) in full. No
@@ -41,6 +42,8 @@ uniform float4 roadNight;           // x: TarmacNight's shine
 uniform float4 alphaRules;          // x: 0 = alpha written as 0 (WrittenAlpha::Zero), else 1;
                                     // y: 1 = the draw's own environment (BUILDING)
 uniform float4 environmentInset;    // x: half a texel of a face, of the face's side
+uniform float4 lightModel;          // y: DrawCall::highlight, z: fade start, w: 1 / (end - start) (0: off)
+uniform float4 lightParams;         // DrawCall::lightParams
 
 uniform sampler2D albedoTexture : TEXUNIT0;
 uniform sampler2D secondTexture : TEXUNIT1;      // shadow map, night-light map, water mask
@@ -277,7 +280,30 @@ float4 main(float3 normal : TEXCOORD0, half4 colourIn : TEXCOORD1, float2 uv : T
 #endif
     {
         half3 shadow = (half3)tex2D(secondTexture, uv2).rgb;
-        colour.rgb = lit(colour.rgb, (half3)normalize(normal), shadow);
+        half3 n = (half3)normalize(normal);
+#if LIGHT == 1
+        // Clamped (Standard Alpha Test, Standard Fade-Out), with Fade-Out's
+        // fade by the view's depth.
+        colour.rgb = 2.0 * colour.rgb * (saturate3(lights(n)) * shadow + (half3)ambient.rgb);
+        float fadeDepth = dot(world - cameraPosition.xyz, fogParams.xyz);
+        colour.a *= (half)(1.0 - saturate((fadeDepth - lightModel.z) * lightModel.w));
+#elif LIGHT == 2
+        colour.rgb *= shadow;  // ShadowOnly
+#elif LIGHT == 3
+        colour.rgb = 2.0 * colour.rgb * saturate3((half3)ambient.rgb * (half3)lightParams.rgb);  // Ambient
+#elif LIGHT == 4
+        // Specular: light 1's Blinn highlight inside the clamp and added after.
+        {
+            float3 toLight = -atmosphereDir[0].xyz;
+            float3 halfVector = normalize(normalize(cameraPosition.xyz - world) + toLight);
+            float nh = dot((float3)n, halfVector);
+            half s = dot((float3)n, toLight) > 0.0 && nh > 0.0 ? (half)pow(nh, lightParams.w) : 0.0;
+            colour.rgb = 2.0 * colour.rgb * saturate3((half3)ambient.rgb + lights(n) + s * (half3)lightParams.rgb) +
+                         saturate(s * (half)lightModel.y);
+        }
+#else
+        colour.rgb = lit(colour.rgb, n, shadow);
+#endif
 #if BUILDING
         // BuildingOpaque by day: up to half its static environment where the
         // texture's alpha is below 1; alpha the environment's x that share.

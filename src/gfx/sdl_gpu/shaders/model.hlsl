@@ -218,6 +218,9 @@ cbuffer FragmentUniforms : register(b0, space3)
     float4 waterFrame;             // x the road's wetness, y the ripple's time, z its phase
     float4 writtenAlpha;           // x: gfx::WrittenAlpha (0 shaded, 1 zero, 2 building), y: 1 with own environment
     float4 roadNight;              // x: Shading::TarmacNight's shine (NightRoadShininess)
+    float4 lightModel;             // x: gfx::Lighting, y: DrawCall::highlight, z: fade start,
+                                   // w: 1 / (fade end - start) (0: no fade)
+    float4 lightParams;            // DrawCall::lightParams
 };
 
 // DrawCall::scissorEllipse: false outside the 32-sided polygon inscribed
@@ -268,6 +271,52 @@ float3 light(float3 albedo, float3 normal, float3 shadow)
     }
     float diffuse = abs(dot(n, -lightDirection.xyz));
     return albedo * (0.35 + 0.65 * diffuse * shadow);
+}
+
+// The three lights by the normal, as the vertex shaders sum them.
+float3 lights(float3 n)
+{
+    float3 sum = 0.0;
+    [unroll] for (int i = 0; i < 3; ++i)
+        sum += max(dot(n, -atmosphereDir[i].xyz), 0.0) * atmosphereLight[i].rgb;
+    return sum;
+}
+
+// Textured's other lightings (gfx::Lighting), with an atmosphere; their
+// vertex colours reach the pixel stage clamped to 0..1, as Direct3D 9's do.
+float4 programLight(float4 colour, VertexOutput input, float3 shadow)
+{
+    float3 n = normalize(input.normal);
+    if (lightModel.x == 1.0)
+    {
+        // Clamped (Standard Alpha Test, Standard Fade-Out): the lights
+        // clamped, then the ambient; Fade-Out's alpha fades by the view's
+        // depth along the camera's forward axis.
+        colour.rgb = 2.0 * colour.rgb * (clamp01(lights(n)) * shadow + ambient.rgb);
+        float depth = dot(input.world - cameraPosition.xyz, fogParams.xyz);
+        colour.a *= 1.0 - saturate((depth - lightModel.z) * lightModel.w);
+    }
+    else if (lightModel.x == 2.0)
+    {
+        colour.rgb *= shadow;  // ShadowOnly: the texture x the shadow map
+    }
+    else if (lightModel.x == 3.0)
+    {
+        colour.rgb = 2.0 * colour.rgb * clamp01(ambient.rgb * lightParams.rgb);  // Ambient (AmbientLit)
+    }
+    else
+    {
+        // Specular (Specular Opaque): light 1's Blinn highlight (D3D's lit():
+        // none where the surface faces away from the light) in the specular
+        // colour inside the clamp, and x Specular Highlight added after it.
+        float3 toLight = -atmosphereDir[0].xyz;
+        float3 halfVector = normalize(normalize(cameraPosition.xyz - input.world) + toLight);
+        float nh = dot(n, halfVector);
+        float s = dot(n, toLight) > 0.0 && nh > 0.0 ? pow(nh, lightParams.w) : 0.0;
+        colour.rgb = 2.0 * colour.rgb * clamp01(ambient.rgb + lights(n) + s * lightParams.rgb) +
+                     saturate(s * lightModel.y);
+    }
+    return colour;
 }
 
 float4 shade(VertexOutput input)
@@ -469,7 +518,10 @@ float4 shade(VertexOutput input)
     }
     // The shadow map (white without one) darkens the diffuse light only.
     float3 shadow = secondTexture.Sample(secondSampler, input.uv2).rgb;
-    colour.rgb = light(colour.rgb, input.normal, shadow);
+    if (options.w == 1.0 && lightModel.x != 0.0)
+        colour = programLight(colour, input, shadow);
+    else
+        colour.rgb = light(colour.rgb, input.normal, shadow);
     if (writtenAlpha.x == 2.0)
     {
         // BuildingOpaque by day (Material_BuildingOpaque, SM2): where the

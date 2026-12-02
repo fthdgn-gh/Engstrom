@@ -127,6 +127,20 @@ enum class Shading {
     BlurredShadow,
 };
 
+// How Shading::Textured lights a surface with an atmosphere, by the track
+// program it draws (docs/formats/material-programs.md). "lights" is the sum
+// of the atmosphere's three lights by the normal, "shadow" the shadow map.
+enum class Lighting {
+    Standard,    // 2 x texture x (lights x shadow + ambient): Standard Opaque
+    Clamped,     // 2 x texture x (saturate(lights) x shadow + ambient): Standard Alpha Test, Standard Fade-Out
+    ShadowOnly,  // texture x shadow: Standard Alpha Test's shadowed night effect
+    Ambient,     // 2 x texture x saturate(ambient x DrawCall::lightParams.rgb): AmbientLit
+    // 2 x texture x saturate(ambient + lights + s x lightParams.rgb) + saturate(s x
+    // DrawCall::highlight), s light 1's Blinn highlight to the power
+    // lightParams[3]: Specular Opaque.
+    Specular,
+};
+
 // Opaque handles. 0 is "none".
 using TextureId = uint32_t;
 using MeshId = uint32_t;
@@ -203,6 +217,14 @@ struct DrawCall {
     // 32-sided polygon: the game's round 3D views (the race map), which it
     // clips by filling the rectangle's corners into the stencil.
     bool scissorEllipse = false;
+    // Shading::Textured with an atmosphere: the program's lighting, its
+    // parameters, and Standard Fade-Out's fade by the view's depth (cm along
+    // the camera's forward axis): opaque up to fade[0], gone at fade[1];
+    // equal values: no fade.
+    Lighting lighting = Lighting::Standard;
+    float lightParams[4] = {0, 0, 0, 0};
+    float highlight = 0.0f;
+    float fade[2] = {0, 0};
     // Shading::Paint parameters, as the Car Body program derives them
     // (docs/formats/material-programs.md). `tint` holds the base colour.
     struct Paint {

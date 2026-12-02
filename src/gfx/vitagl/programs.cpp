@@ -73,6 +73,8 @@ const Field kFields[] = {
     ENGSTROM_FIELD(1, FragmentUniforms, roadNight),
     ENGSTROM_FIELD(1, FragmentUniforms, alphaRules),
     ENGSTROM_FIELD(1, FragmentUniforms, environmentInset),
+    ENGSTROM_FIELD(1, FragmentUniforms, lightModel),
+    ENGSTROM_FIELD(1, FragmentUniforms, lightParams),
     ENGSTROM_FIELD(2, PresentUniforms, ramp),
 };
 #undef ENGSTROM_FIELD
@@ -120,7 +122,7 @@ bool same(const float* a, const float* b, int n) {
 
 // What a cached program was built from, as a name: a change to the shaders
 // (a new build) makes new names, and the old files are not taken for them.
-constexpr const char* kCacheFormat = "engstrom vitagl program 1";
+constexpr const char* kCacheFormat = "engstrom vitagl program 2";
 
 uint64_t fnv1a(const std::string& text) {
     uint64_t h = 1469598103934665603ull;
@@ -132,7 +134,7 @@ uint64_t fnv1a(const std::string& text) {
 std::string modelDefines(const ModelVariant& v) {
     return "#define KIND " + std::to_string(v.kind) + "\n#define ALPHA_TEST " + (v.alphaTest ? "1" : "0") +
            "\n#define ATMOSPHERE " + (v.atmosphere ? "1" : "0") + "\n#define BUILDING " + (v.building ? "1" : "0") +
-           "\n#define ELLIPSE " + (v.ellipse ? "1" : "0") + "\n";
+           "\n#define ELLIPSE " + (v.ellipse ? "1" : "0") + "\n#define LIGHT " + std::to_string(v.light) + "\n";
 }
 
 std::string modelSources(const ModelVariant& v) {
@@ -147,6 +149,7 @@ ModelVariant variantOfKey(int key) {
     v.atmosphere = (key >> 9) & 1;
     v.building = (key >> 10) & 1;
     v.ellipse = (key >> 11) & 1;
+    v.light = (key >> 12) & 7;
     return v;
 }
 
@@ -162,6 +165,7 @@ std::string ModelVariant::name() const {
     if (atmosphere) n += " atmosphere";
     if (building) n += " building";
     if (ellipse) n += " ellipse";
+    if (light) n += " light " + std::to_string(light);
     return n;
 }
 

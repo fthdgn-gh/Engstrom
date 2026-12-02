@@ -47,6 +47,8 @@ struct FragmentUniforms {
     float roadNight[4];
     float alphaRules[4];        // x: 0 = alpha written as 0, else 1; y: 1 = the draw's own environment
     float environmentInset[4];  // x: half a texel of a cube face, of its side
+    float lightModel[4];        // y: DrawCall::highlight, z: fade start, w: 1 / (end - start) (0: off)
+    float lightParams[4];       // DrawCall::lightParams
 };
 
 struct PresentUniforms {
