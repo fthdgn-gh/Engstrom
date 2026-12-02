@@ -236,7 +236,8 @@ multiplier (its value × 0.00005, kept within 1 to 3; [game-modes.md](game-modes
   list counts its first part); none fitted adds nothing.
 
 The sum, never below 199, rounded to a whole number. A worn car's
-multiplier is lowered by its wear (not ported; arcade cars are new).
+multiplier is lowered by its body damage (a career car's,
+`ShowOff::carMultiplier`; arcade cars are new).
 Arcade races dress their cars as above; a custom race offers a stock or a
 modified car, and in the career the player buys and fits the parts, the
 HUD colour and the window tint, so the same record gives their value.
