@@ -111,6 +111,13 @@ void FrontEndWindow::draw(gfx::Device& device, MoviePlayer& movies, float width,
         const float pitch = itemHeight * height + 3.0f;
         if (menu->vertical() && pitch > 0.0f) {
             menu->setVisibleRows(std::max(1, int(std::trunc(e.height * height / pitch - 1.0f))));
+            // A list (not OptionCentered) swooshes for row k only while
+            // top + k x pitch - 1 is above the screen's bottom, top = the
+            // box's top less the rows scrolled past (the game's test).
+            if (!e.find("OptionCentered")) {
+                const float top = e.y * height - float(menu->topRow()) * pitch;
+                menu->setSwooshLimit((height + 1.0f - top) / pitch);
+            }
         }
         scene::UiScreen::MenuView view;
         view.selected = menu->selected();

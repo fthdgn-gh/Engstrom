@@ -42,6 +42,10 @@ public:
     // drawing knows: max(1, trunc(box height / row pitch - 1))); 0: no
     // scrolling.
     void setVisibleRows(int rows) { visibleRows_ = rows; }
+    // A vertical list swooshes only for rows that come in on screen: row k
+    // (from 1) when k < `limit` (the window works it out from the menu's
+    // top, its row pitch and the screen's height). Unset: every row.
+    void setSwooshLimit(float limit) { swooshLimit_ = limit; }
     int topRow() const { return top_; }
     // The list is scrolling: its rows move with the eased position.
     bool scrolling() const { return scrolling_; }
@@ -84,6 +88,7 @@ private:
     bool highlightAnimated_ = true;
     float dip_ = 1;  // the caption's dim, 1 down to -1 at 3 a second
     int visibleRows_ = 0, top_ = 0;
+    float swooshLimit_ = 1e30f;
     bool scrolling_ = false;
     void scrollTo(int selected);
 };

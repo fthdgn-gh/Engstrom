@@ -110,7 +110,7 @@ Menu::Step Menu::step(UiCode code, float seconds) {
     // is in (the first when one whole row is).
     revealed_ = std::min(float(count), revealed_ + dt * kRowsPerSecond);
     while (swooshed_ <= count && revealed_ >= float(swooshed_)) {
-        if (hasCaption(items_[size_t(swooshed_ - 1)])) ++out.swooshes;
+        if (hasCaption(items_[size_t(swooshed_ - 1)]) && float(swooshed_) < swooshLimit_) ++out.swooshes;
         ++swooshed_;
     }
     // The selected caption's dim: down at 3 a second, back to 1 past -1.
