@@ -279,6 +279,7 @@ void RaceSession::step() {
         s.averageSlide = car.effects.averageSlide();
         s.raceLaps = laps_;
         s.extremeNitro = extremeNitro_;
+        s.carCount = int(cars_.size());
 
         if (!car.player) car.ai.watchBehind(s, kStep);
         physics::VehicleControls c;

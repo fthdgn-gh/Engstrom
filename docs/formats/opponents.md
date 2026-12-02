@@ -117,12 +117,18 @@ Impreza, WRX, Eclipse and 3000GT (`config/car-classes.toml`; a car not
 listed, a mod's, by which wheels drive). Not on a straight, and not the
 finished cars' 50 m/s.
 
+**After the finish** on a point-to-point route (a sprint's drag strip
+too): throttle 0, brake 0.4; the car counts the metres it drives on, and
+past 17 m × (the cars in the race − its finishing place + 1) it brakes 0.5
+and its velocity across and along the car falls 3 % a frame, so the
+finishers stop in a line, the winner farthest (`game::AiDriver`). On a
+circuit a finished car laps on at up to 50 m/s.
+
 The game's throttle ramp (a traction limiter against wheelspin) resets on
 a value that the code never fills, so it leaves the throttle alone; not
 ported (a live read could still find otherwise). Not ported yet: an
 oversteer correction (`2(R − F)²` of the rear's extra slide added to the
-steering by the yaw rate's sign; which way it turns is open), the
-finishers' staggered stop, and the grid's roll-out (by the code every car
+steering by the yaw rate's sign; which way it turns is open), and the grid's roll-out (by the code every car
 first rolls 15 m at throttle 0.4 before the hold: open until read live).
 
 ## The grid

@@ -54,6 +54,7 @@ public:
         int raceLaps = 1;               // the race's laps
         bool extremeNitro = false;      // an ExtremeNitro race: nitro whenever at full throttle
         bool player = false;            // the player's own car (the autopilot, or after its finish)
+        int carCount = 1;               // cars in the race (a finished car's stop)
     };
 
     // The controls for this step: the previous frame's decision, shaped as
@@ -118,6 +119,7 @@ private:
     DriverDecision next_;     // the decision for the next step
     float bend_ = 0;          // the bend measure ahead, from the last speed decision
     float headingError_ = 0;  // the last steering's angle off the line ahead, rad
+    float sinceFinish_ = 0;   // m driven past a point-to-point finish
     bool spun_ = false;
     float tailgated_ = 0;
     Dice dice_;

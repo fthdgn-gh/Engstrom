@@ -90,6 +90,9 @@ public:
 
     float forwardSpeed() const;        // m/s along the car's nose
     core::Vec3 localVelocity() const;  // m/s in the car's frame (x right, z ahead)
+    // Scales the velocity in the car's frame, axis by axis (a finished
+    // car's stop: x and z x 0.97 a frame).
+    void scaleLocalVelocity(core::Vec3 factors);
     // A force and torque from outside the physics (N, N m, in the car's
     // frame) for the next step only: the game's external force and torque,
     // added in every evaluation and cleared after the step.

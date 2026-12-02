@@ -83,7 +83,7 @@ the feature they belong to.
 
 | Feature | Decoded | Ported | Notes |
 |---|---|---|---|
-| Race session: grid, laps, positions, finish | partial | partial | Laps, finish, race distance and places as the game counts them ([formats/game-modes.md](formats/game-modes.md#race-progress)); grid order ported (the player starts on pole); race and lap times, best lap, the splits (`game::RaceHud`) and the lap records (read, and new ones saved) ported; the finishers' staggered stop and the grid's roll-out not yet ([formats/opponents.md](formats/opponents.md)) |
+| Race session: grid, laps, positions, finish | partial | partial | Laps, finish, race distance and places as the game counts them ([formats/game-modes.md](formats/game-modes.md#race-progress)); grid order ported (the player starts on pole); race and lap times, best lap, the splits (`game::RaceHud`) and the lap records (read, and new ones saved) ported; the finishers' staggered stop too; the grid's roll-out not yet ([formats/opponents.md](formats/opponents.md)) |
 | Start: countdown and start hold | done | done | The track intro with its caption, the pre-start sweep, then 4 s to the go with 3-2-1 and the airhorn as the game ([formats/game-modes.md](formats/game-modes.md#race-progress)) |
 | Race types: Circuit, P2P | partial | partial | Run in the port; how the game ends a race of laps on a point-to-point route (custom race) open ([formats/game-modes.md](formats/game-modes.md#custom-race)) |
 | Race types: Speed, PerfectLap, TimedLap | done | done | [formats/game-modes.md](formats/game-modes.md#challenges-timedlap-perfectlap-speed): the end rules, hud_solo's target, the finish texts |

@@ -16,6 +16,9 @@ constexpr float kAdvisoryHorizon = 6.0f;  // s, for the player's driving aid
 constexpr float kAdvisorySpeed = 105.045f;
 constexpr float kFinishedSpeed = 50.0f;  // m/s at most after the finish
 constexpr float kFinishedBrake = 0.4f;   // past a point-to-point finish
+constexpr float kStopSpacing = 17.0f;    // m: a finisher stops 17 m x (cars - its place + 1) on
+constexpr float kStopBrake = 0.5f;       // ... braking so, its speed x 0.97 a step
+constexpr float kStopDamping = 0.97f;
 constexpr float kRollingBack = -1.0f;    // m/s: rolling backwards, stop first
 constexpr float kReverseThrottle = 0.75f;
 constexpr float kNearestLineTime = 4.0f;  // s of racing it takes whichever line is nearer
@@ -50,6 +53,19 @@ physics::VehicleControls AiDriver::drive(physics::Vehicle& car, const Situation&
     next_.steering = steering(car, s, seconds);
     const float lastThrottle = next_.throttle;
     speed(car, s, seconds);
+    // Past a point-to-point finish the car brakes (speed()), then, once it is
+    // 17 m x (cars - its place + 1) on, brakes harder and its speed falls
+    // 3 % a step: the finishers stop in a line (docs/formats/opponents.md).
+    if (progress.finished() && drivenLine(s).pointToPoint()) {
+        sinceFinish_ += car.localVelocity().z * seconds;
+        if (sinceFinish_ > kStopSpacing * float(s.carCount - s.place + 1)) {
+            next_.throttle = 0.0f;
+            next_.brake = kStopBrake;
+            car.scaleLocalVelocity({kStopDamping, 1.0f, kStopDamping});
+        }
+    } else {
+        sinceFinish_ = 0.0f;
+    }
 
     NitroPolicy::Input n;
     n.extremeNitro = s.extremeNitro;
