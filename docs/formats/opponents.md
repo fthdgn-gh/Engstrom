@@ -379,9 +379,9 @@ the race holds its nitro button down.
   whenever the throttle is over 0.95.
 - Finished: off. Tank empty: off for 10 s.
 
-The port: `game::NitroPolicy`. The driver mode is always 2 (the switch to
-mode 1 is not decoded). In race 45 (one lap) each car burns its 6 s of
-nitro within the race, half of it in the first ten seconds.
+The port: `game::NitroPolicy`, with the driver's mode from
+`game::DriverMode` (a generic driver starts steady, mode 1, so it fires
+only once attacking).
 
 ## Not ported yet
 

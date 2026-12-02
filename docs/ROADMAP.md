@@ -73,7 +73,7 @@ the feature they belong to.
 | Surfaces (grip, soft ground) | done | done | |
 | Upgrades' effect on handling (turbo, tyres, ...) | done | partial | Every part and the turbo spool ([formats/car-dynamics.md](formats/car-dynamics.md#upgrades)); arcade cars get theirs by mod level; custom spoilers' and bumpers' downforce; damage blows the turbo and leaks the nitro ([formats/damage.md](formats/damage.md)) |
 | Off-road drag and jolts | done | done | Sand and grass slow the car and jolt it ([formats/car-dynamics.md](formats/car-dynamics.md#off-road-drag)); the torque's lever a GUESS |
-| Nitro | partial | partial | Burn, rev limit and the torque factor from the nitro part ported ([formats/car-dynamics.md](formats/car-dynamics.md#upgrades)); the AI's nitro and `ExtremeNitro` races ported ([formats/opponents.md](formats/opponents.md#nitro)); the AI's nitro does not yet follow its driver mode (taken as attacking) |
+| Nitro | partial | partial | Burn, rev limit and the torque factor from the nitro part ported ([formats/car-dynamics.md](formats/car-dynamics.md#upgrades)); the AI's nitro and `ExtremeNitro` races ported ([formats/opponents.md](formats/opponents.md#nitro)), by the driver's mode |
 | Slipstream | done | done | [formats/car-dynamics.md](formats/car-dynamics.md); the position the game measures from (centre of gravity assumed) not checked |
 | Input: keyboard, gamepads, wheels, the game's actions and bindings | done | done | [formats/controls.md](formats/controls.md) |
 | Steering: stick curve, slider default, speed-sensitive option | done | partial | Defaults from the game's WHEEL OPTIONS (sensitivity 5/10, speed dependent on); the WHEEL OPTIONS page's toggles in effect |

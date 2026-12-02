@@ -63,6 +63,7 @@ physics::VehicleControls AiDriver::drive(physics::Vehicle& car, const Situation&
     n.laps = progress.laps();
     n.attackLine = line() == Attack;
     n.first = first;
+    n.mode = mode();
     nitro_.update(car, n, dice_, seconds);
 
     // The player's own car drives at skill 1: no mode, rubber band or

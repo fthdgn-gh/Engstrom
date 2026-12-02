@@ -317,7 +317,7 @@ void NitroPolicy::update(physics::Vehicle& car, const Input& in, Dice& dice, flo
                           in.lastThrottle >= 0.9f &&
                           std::fabs(car.localAngularVelocity().y) < 0.1f &&  // hardly turning
                           in.averageSlide < 0.1f;                            // not sliding
-    const bool attacking = true;  // the driver mode (docs: always the attacking one here)
+    const bool attacking = in.mode == 2;
     const auto retry = [&](float usual) { return in.sprint ? 0.1f + 0.25f * dice.roll() : usual; };
 
     if (!in.named) {

@@ -165,6 +165,7 @@ public:
         int laps = 0;                      // laps counted so far
         bool attackLine = false;           // driving the ATTACK line
         const CarNearby* first = nullptr;  // the first car around
+        int mode = 2;                      // the driver mode (DriverMode): 2 attacking
     };
     void update(physics::Vehicle& car, const Input& in, Dice& dice, float seconds);
     bool firing() const { return firing_; }
