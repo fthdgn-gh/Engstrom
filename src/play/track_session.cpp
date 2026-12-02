@@ -395,7 +395,15 @@ void TrackSession::stepSpeech(float seconds) {
     // While a line waits or plays, the effects and the soundtrack at half.
     const float duck = speech_->duck();
     if (sound_) sound_->setVolume(config_.sfxVolume * duck);
-    if (config_.music) config_.music->setVolume((config_.options ? config_.options->music : 0.9f) * duck);
+    // Show Off, with SFX over half: the soundtrack x the crowd's level. The
+    // game sets it each frame and its speech update then fades back 0.12 of
+    // the way (at 60 frames a second) unless a line is playing.
+    float level = 1.0f;
+    if (const game::ShowOff* so = session.showOff(); so && config_.options && config_.options->sfx > 0.5f) {
+        const float l = so->musicLevel();
+        level = speech_->busy() ? l : l + 0.12f * (1.0f - l);
+    }
+    if (config_.music) config_.music->setVolume((config_.options ? config_.options->music : 0.9f) * duck * level);
 }
 
 std::vector<int> TrackSession::crewRows() const {

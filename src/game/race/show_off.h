@@ -77,6 +77,7 @@ public:
         // (a wipeout); back to idle when its time runs out.
         int crowd = 0;
         float crowdTime = 0;
+        float crowdAge = 0;  // seconds since the mood last changed
     };
     void setZones(std::vector<Zone> zones) { zones_ = std::move(zones); }
     // A marker's CRUISE_MOVE as a move group (the whole name,
@@ -88,6 +89,10 @@ public:
     static int zoneLabel(int move);
     const std::vector<Zone>& zones() const { return zones_; }
     int zone() const { return zone_; }  // the one the car is in, -1 none
+    // The soundtrack's level, 0..1 (docs/formats/game-modes.md, "Show Off"):
+    // eased 20 % a step towards 0.9 in the first 4 s of a cheer or boo of the
+    // crowd the car is with, else towards 1.
+    float musicLevel() const { return musicLevel_; }
 
     // The car's multiplier from its value (game::carValue: its VALUE plus
     // its customisation): value x 0.00005 within 1..3, times 1 - the body
@@ -183,6 +188,7 @@ private:
     std::vector<Popup> popups_;
     std::vector<Zone> zones_;
     int zone_ = -1, crowdZone_ = -1;
+    float musicLevel_ = 1.0f;  // musicLevel()
 };
 
 } // namespace game

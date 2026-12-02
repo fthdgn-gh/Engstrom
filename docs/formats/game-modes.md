@@ -356,6 +356,12 @@ is won by a score strictly above its `Challenge`.
   every 0.05 s; `click` when the combo goes up (a drop, by a crash, is silent: the
   combo only flashes, seen in the game); `warning` once a second over the
   last ten seconds. The crowd's shouts are under the zones above.
+- **The soundtrack's dip**: a level, 1 at the start, eased 20 % a frame
+  towards 0.9 in the first 4 s of a cheer or boo (moods 3–5) of the crowd
+  the car is with, else towards 1. With SFX over half, the soundtrack's
+  volume is set to MUSIC × the level every frame; the speech update after
+  it then moves it 0.12 of the way back to MUSIC (at 60 frames a second)
+  unless a line is playing. So a cheer dips the music to about 0.91.
 
 - **Bonus-move zones**: the marker nodes named `Move…` in the route's
   cruise file. `CRUISE_MOVE` (MaxSpeed, Doughnut, UTurn, m360, m180, JTurn,
@@ -382,8 +388,7 @@ track's markers (`game::loadShowOffAreas`, no graphics: the viewer, racecheck an
 replaycheck alike), the crowds in
 `game::RaceAudio`; the move list by name only, as the game shows it; the
 multiplier's wear factor (a career car's saved body damage,
-`ShowOff::carMultiplier`). Not ported: the music's dip during cheers and
-boos (which stream it lowers is not proven).
+`ShowOff::carMultiplier`); the soundtrack's dip (`ShowOff::musicLevel`).
 
 ## Career ("CMS")
 

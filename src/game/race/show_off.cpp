@@ -158,6 +158,7 @@ void ShowOff::onDisarm(bool gaveUp) {
 void ShowOff::crowd(int state, float seconds) {
     if (crowdZone_ < 0 || crowdZone_ >= int(zones_.size())) return;
     Zone& z = zones_[size_t(crowdZone_)];
+    if (z.crowd != state) z.crowdAge = 0.0f;
     z.crowd = state;
     z.crowdTime = seconds;
 }
@@ -168,6 +169,7 @@ void ShowOff::start(float minutes, float carMultiplier) {
         z.done = z.counted = false;
         z.crowd = 4;  // the start's cheer, 4 s
         z.crowdTime = 4.0f;
+        z.crowdAge = 0.0f;
     }
     *this = ShowOff();
     zones_ = std::move(zones);
@@ -286,7 +288,21 @@ void ShowOff::step(const Input& in, float seconds) {
     zone_ = in.zone;
     crowdZone_ = in.crowdZone;
     for (Zone& z : zones_) {
-        if (z.crowdTime > 0.0f && (z.crowdTime -= dt) <= 0.0f) z.crowd = 0;
+        z.crowdAge += dt;
+        if (z.crowdTime > 0.0f && (z.crowdTime -= dt) <= 0.0f && z.crowd != 0) {
+            z.crowd = 0;
+            z.crowdAge = 0.0f;
+        }
+    }
+    // The soundtrack's dip: 0.9 in the first 4 s of a cheer (3, 4) or boo
+    // (5) of the crowd the car is with, else 1; eased 20 % a step.
+    {
+        float target = 1.0f;
+        if (crowdZone_ >= 0 && crowdZone_ < int(zones_.size())) {
+            const Zone& z = zones_[size_t(crowdZone_)];
+            if (z.crowdAge < 4.0f && z.crowd >= 3 && z.crowd <= 5) target = 0.9f;
+        }
+        musicLevel_ = std::clamp(musicLevel_ + (target - musicLevel_) * 0.2f, 0.0f, 1.0f);
     }
     for (float& t : since_) t += dt;
 
