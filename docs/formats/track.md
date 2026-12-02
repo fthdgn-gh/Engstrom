@@ -11,7 +11,7 @@ table, the geometry layers (`.d8g`) and the baked shadow maps (`.shd`,
 `_shadowMaps.txb`) are decoded from the game's loader and confirmed on all
 files. So are the weather/time state and the condition masks, the node
 hierarchies (`.dlh`, 130 of 132 files) and the atmospheres (`.atm`).
-**Open:** the end of `.d8w`, the knock-over props' physics,
+**Open:** the end of `.d8w`,
 `.cld`, `.ocl`, `.spl`, `.pqh`/`.sqh`, the sky gradient, glow, and the
 drawing of unindexed (kind 3) objects. See [Open](#open).
 
@@ -289,8 +289,12 @@ the knock-over props. When the node is placed, the game loads
 `<PHYSICS>.txt` as a dynamic-object template for them and
 attaches both meshes; the template is cached by name and gets its meshes
 only on its first load, so props sharing a template (six `dynamic_BIN01`)
-may all take the first one's (not followed). The port reads the meshes;
-the props stay still. The sky files
+take the first one's mesh. They would be loose rigid bodies stepped
+with the cars (car-to-car impulses, sleeping after 3 s at rest, a
+`trashcan` sound for the bins and barrel), but **no route loads these
+two files** (no `.tdf` lists them; the game reads `.dlh` files only
+through the route lists), so no race in the shipped game has them. The
+port loads the same lists and so has none either. The sky files
 (`sky.dlh`, `sky_wet.dlh`) hold cloud layers, star fields and the moon as
 mesh nodes, each tagged with the `TIME_OF_DAY` it shows at.
 
@@ -558,7 +562,7 @@ cube size, the exact selection, and what tells levels 1 and 2 apart.
 
 ## Open
 
-- The end of `.d8w`; the knock-over props' physics (`PHYSICS` templates); the `.cld` 0x60-byte
+- The end of `.d8w`; the `.cld` 0x60-byte
   object (world clipping planes?) and the quadtree's file layout; `.ocl`; what `.spl` `POINT`'s last two values
   mean.
 - The sky gradient, sun and flares; how the ambient colour is scaled for the

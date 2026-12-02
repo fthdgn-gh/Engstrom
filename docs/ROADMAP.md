@@ -39,7 +39,7 @@ the feature they belong to.
 | Materials (`.pmd`) and material programs | done | partial | Car body and glass ported; the other 51 not yet ([formats/material-programs.md](formats/material-programs.md)) |
 | Effects (`.fxo` shaders) | partial | — | [formats/effects.md](formats/effects.md) |
 | Meshes (`.d8m`), model hierarchies (`.boh`) | done | done | [formats/d8m-mesh.md](formats/d8m-mesh.md), [formats/boh-model.md](formats/boh-model.md) |
-| Tracks: worlds, layers, routes, collision, shadow maps, atmosphere | partial | partial | [formats/track.md](formats/track.md); the moving objects on splines (`scene::SplineMover`) with their lights and sounds, the spinning and nodding nodes (rotors, oil pumps, clouds), tunnels, the knock-over props' collision meshes read; the props' physics open |
+| Tracks: worlds, layers, routes, collision, shadow maps, atmosphere | partial | partial | [formats/track.md](formats/track.md); the moving objects on splines (`scene::SplineMover`) with their lights and sounds, the spinning and nodding nodes (rotors, oil pumps, clouds), tunnels, the knock-over props' collision meshes read; the knock-over props never placed by any route (none in the game's races) |
 | Car definitions, parts, paints (`cardefs.txt`) | partial | partial | [formats/car-defs.md](formats/car-defs.md); upgrade catalogues open |
 | Car handling (`dynamic_*.txt`) | done | done | [formats/car-dynamics.md](formats/car-dynamics.md) |
 | UI windows (`.ui`), captions and fonts (`.d8f`) | done | partial | [formats/ui-windows.md](formats/ui-windows.md); drawn (boxes, text with Multiline, dials, meters, menus, movies, the race map), stretched or anchored, with their transitions; tickers, sliders, other 3D views not yet |
