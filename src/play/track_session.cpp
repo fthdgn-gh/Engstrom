@@ -461,6 +461,10 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
     // The grid: the heat's (a RESTART from the pause starts the series again).
     if (intro) sprintSeries_.heat = 0;
     driver_->setHeat(sprintSeries_.heat);
+    // A replay of the live race: what the race left is kept; a new live run
+    // (RETRY, RESTART) leaves its own.
+    if (play && !replayScreen_ && !config_.replay && !liveResult_) liveResult_ = currentResult();
+    if (!play) liveResult_.reset();
     driver_->restart(hold, play);
     const bool solo = config_.race && (config_.race->type == "Solo" || config_.race->type == "TestDrive");
     if (!play && !solo) {
@@ -925,21 +929,39 @@ void TrackSession::cameras(float seconds, bool openingEnded) {
     }
 }
 
-std::vector<TrackSession::CarFinish> TrackSession::carFinishes() const {
-    std::vector<CarFinish> out;
-    if (!driver_) return out;
+TrackSession::LiveResult TrackSession::currentResult() const {
+    LiveResult r;
+    if (!driver_) return r;
     const game::RaceSession& session = driver_->session();
     for (int i = 0; i < session.carCount(); ++i) {
         const auto& car = session.car(i);
         const game::CarDamage& d = car.damage;
-        out.push_back(
+        r.cars.push_back(
             {car.finished, car.finishTime, d.cellDents(), d.steeringDamaged(), d.turboBlown(), d.nitroLeaking()});
     }
-    return out;
+    r.contacts = session.crewContacts();
+    r.beforeFinish = session.standingsBeforeFinish();
+    r.beforeFinishTime = session.standingsBeforeFinishTime();
+    return r;
+}
+
+std::vector<TrackSession::CarFinish> TrackSession::carFinishes() const {
+    return liveResult_ ? liveResult_->cars : currentResult().cars;
 }
 
 std::array<int, 9> TrackSession::crewContacts() const {
-    return driver_ ? driver_->session().crewContacts() : std::array<int, 9>{};
+    return liveResult_ ? liveResult_->contacts : currentResult().contacts;
+}
+
+const std::vector<game::RaceSession::Standing>& TrackSession::standingsBeforeFinish() const {
+    static const std::vector<game::RaceSession::Standing> kNone;
+    if (liveResult_) return liveResult_->beforeFinish;
+    return driver_ ? driver_->session().standingsBeforeFinish() : kNone;
+}
+
+float TrackSession::standingsBeforeFinishTime() const {
+    if (liveResult_) return liveResult_->beforeFinishTime;
+    return driver_ ? driver_->session().standingsBeforeFinishTime() : 0.0f;
 }
 
 TrackSession::Outcome TrackSession::outcome() const {

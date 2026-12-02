@@ -35,11 +35,11 @@ bool RaceRespect::runs(const Meeting& meeting) {
     return !meeting.watching() && meeting.playerDrives();
 }
 
-int RaceRespect::gapBeforeFinish(const Career& career, const Meeting& meeting, const RaceSession& session) {
+int RaceRespect::gapBeforeFinish(const Career& career, const Meeting& meeting,
+                                 const std::vector<RaceSession::Standing>& cars, float raceTime) {
     const Event& e = meeting.event();
     if (!runs(meeting) || career.state().player.introPending || e.crewChallenge || e.pinkSlip) return 0;
-    const std::vector<RaceSession::Standing>& cars = session.standingsBeforeFinish();
-    if (cars.empty() || session.standingsBeforeFinishTime() < (sprintRace(meeting) ? kSprintStart : kStart)) return 0;
+    if (cars.empty() || raceTime < (sprintRace(meeting) ? kSprintStart : kStart)) return 0;
     const int last = int(e.race.crewCount) - 1;
     const int place = respect::crewPlace(cars, 0, meeting.driversPerCrew());
     return respect::gap(cars, place < 0 ? last : place, last);

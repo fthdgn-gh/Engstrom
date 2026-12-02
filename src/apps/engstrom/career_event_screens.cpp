@@ -436,7 +436,8 @@ int CareerEventScreens::spectated() const {
 
 void CareerEventScreens::raceEnded(const std::vector<game::career::DriverFinish>& finishes,
                                    const std::array<int, 9>& contacts, float showOffScore, bool challengePassed,
-                                   const game::RaceSession* session) {
+                                   const std::vector<game::RaceSession::Standing>& beforeFinish,
+                                   float beforeFinishTime) {
     if (!meeting_ || !race_) return;
     game::career::RaceOutcome outcome;
     // The race's cars are the grid's, in its order.
@@ -446,7 +447,7 @@ void CareerEventScreens::raceEnded(const std::vector<game::career::DriverFinish>
     for (size_t c = 0; c < contacts.size(); ++c) outcome.contactDamage[c] = float(contacts[c]);
     outcome.showOffScore = showOffScore;
     outcome.challengePassed = challengePassed;
-    if (session) outcome.gap = game::career::RaceRespect::gapBeforeFinish(*career_, *meeting_, *session);
+    outcome.gap = game::career::RaceRespect::gapBeforeFinish(*career_, *meeting_, beforeFinish, beforeFinishTime);
     // Open: the route's record time the drivers who did not finish are timed
     // from; the port uses none (180 s).
     result_ = std::make_unique<game::career::RaceResult>(*career_, *meeting_, outcome);

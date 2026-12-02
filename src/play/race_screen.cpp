@@ -27,7 +27,8 @@ RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene
       gameDir_(o.gameDir),
       options_(o) {
     series_ = series;
-    if (respect_) respect_->start();
+    // (A replay keeps the live race's respect for its results.)
+    if (respect_ && !(driver && driver->replaying())) respect_->start();
     if (race) raceType_ = race->type;
     std::string window = o.uiWindow;
     // The HUD window by race type (race-hud.md, "Who fills it"): sprints

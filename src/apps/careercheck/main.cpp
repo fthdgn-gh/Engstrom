@@ -312,7 +312,8 @@ RaceOutcome runRace(const std::string& installDir, const CareerRace& race, const
     }
     for (size_t k = 0; k < outcome.contactDamage.size(); ++k)
         outcome.contactDamage[k] = float(session.crewContacts()[k]);
-    outcome.gap = RaceRespect::gapBeforeFinish(career, meeting, session);
+    outcome.gap = RaceRespect::gapBeforeFinish(career, meeting, session.standingsBeforeFinish(),
+                                               session.standingsBeforeFinishTime());
     if (counting)
         std::printf("  respect estimate %d before the first finish (gap %d m), best car %d, collection %d\n",
                     lastEstimate, outcome.gap, respect.bestCar(), respect.collection());

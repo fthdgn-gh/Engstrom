@@ -75,11 +75,12 @@ public:
     // The race's respect as its HUD and finish screens show it (null: a
     // watched race).
     std::shared_ptr<game::RespectFeed> respect() const { return respect_; }
-    // After the race: the finishes and knocks it reports, and the race as
-    // it ended (its standings before the first finish: the respect's gap;
-    // null: none); the race judged.
+    // After the race: the finishes and knocks it reports, and its
+    // standings just before the first finish (the respect's gap) with the
+    // race time then; the race judged.
     void raceEnded(const std::vector<game::career::DriverFinish>& finishes, const std::array<int, 9>& contacts,
-                   float showOffScore, bool challengePassed, const game::RaceSession* session);
+                   float showOffScore, bool challengePassed,
+                   const std::vector<game::RaceSession::Standing>& beforeFinish, float beforeFinishTime);
     bool judged() const { return result_ != nullptr; }
 
     // --- The results (`CMSRaceResults`): the places, times, drivers and

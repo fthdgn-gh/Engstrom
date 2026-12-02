@@ -511,7 +511,7 @@ int run(int argc, char** argv) {
                         finishes.push_back({f.finished, f.time, -1, {f.dents, f.steering, f.turbo, f.leak}});
                     const play::TrackSession::Outcome o = race->outcome();
                     frontEnd.careerRaceEnded(finishes, race->crewContacts(), o.showOffScore, !o.challengeFailed,
-                                             race->driver() ? &race->driver()->session() : nullptr);
+                                             race->standingsBeforeFinish(), race->standingsBeforeFinishTime());
                 }
                 race.reset();
                 menuStats.reset();

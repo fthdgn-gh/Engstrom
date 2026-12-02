@@ -47,6 +47,7 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -171,8 +172,13 @@ public:
         std::array<float, game::DentGrid::kCells> dents{};
         bool steering = false, turbo = false, leak = false;
     };
+    // Both of the live race (a replay played since does not change them).
     std::vector<CarFinish> carFinishes() const;
     std::array<int, 9> crewContacts() const;
+    // The live race's standings just before the first car finished, and
+    // the race time then (a career race's respect gap).
+    const std::vector<game::RaceSession::Standing>& standingsBeforeFinish() const;
+    float standingsBeforeFinishTime() const;
     // (Testing) every car finishes now (game::RaceSession::finishNow).
     void finishNow() {
         if (driver_) driver_->finishNow();
@@ -196,6 +202,15 @@ private:
     void renderReflection();
     void renderCarEnvironment(unsigned faces);
     void makeEffects();
+    // What the live race left, kept as a replay of it starts.
+    struct LiveResult {
+        std::vector<CarFinish> cars;
+        std::array<int, 9> contacts{};
+        std::vector<game::RaceSession::Standing> beforeFinish;
+        float beforeFinishTime = 0;
+    };
+    std::optional<LiveResult> liveResult_;
+    LiveResult currentResult() const;
     // The race again from its start: live (RETRY: no intro; the pause's
     // RESTART: with the intro) or playing `play` back.
     void restart(const game::Replay* play, bool intro = false);

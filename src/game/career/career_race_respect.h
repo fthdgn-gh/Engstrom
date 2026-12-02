@@ -29,7 +29,8 @@ public:
     // race-respect gap on the standings just before the first car
     // finished, once the counter had started; 0 otherwise (a watched race,
     // the intro's, one with no finish).
-    static int gapBeforeFinish(const Career& career, const Meeting& meeting, const RaceSession& session);
+    static int gapBeforeFinish(const Career& career, const Meeting& meeting,
+                               const std::vector<RaceSession::Standing>& standings, float raceTime);
 
     void start() override;
     void update(const RaceSession& session, const std::vector<int>* seriesPoints, float seconds) override;
