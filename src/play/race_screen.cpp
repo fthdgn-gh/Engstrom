@@ -9,6 +9,7 @@
 #include "core/text.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <fstream>
 #include <iterator>
@@ -17,14 +18,16 @@
 namespace play {
 
 RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene::TrackModel* track, RaceDriver* driver,
-                       const game::RaceSpec* race, const SprintSeries* series)
-    : driver_(driver),
+                       const game::RaceSpec* race, const SprintSeries* series, game::RespectFeed* respect)
+    : respect_(respect),
+      driver_(driver),
       width_(float(o.windowWidth)),
       height_(float(o.windowHeight)),
       device_(&device),
       gameDir_(o.gameDir),
       options_(o) {
     series_ = series;
+    if (respect_) respect_->start();
     if (race) raceType_ = race->type;
     std::string window = o.uiWindow;
     // The HUD window by race type (race-hud.md, "Who fills it"): sprints
@@ -165,6 +168,17 @@ std::string line(const std::vector<std::string>& strings, size_t i) {
     return i < strings.size() ? strings[i] : std::string();
 }
 
+// The finish screens' respect (docs/formats/race-hud.md, "Respect at the
+// finish"): "+n" in green above 0, else "n" in red.
+void showRespect(scene::UiScreen& s, const std::string& id, int value) {
+    static constexpr float kGreen[4] = {0x32 / 255.0f, 1, 0x32 / 255.0f, 1};
+    static constexpr float kRed[4] = {1, 0x32 / 255.0f, 0x32 / 255.0f, 1};
+    s.setText(id, value > 0 ? "+" + std::to_string(value) : std::to_string(value));
+    s.setTextColour(id, value > 0 ? kGreen : kRed);
+}
+
+constexpr size_t kTextCarCollection = 297, kTextBestCar = 298;
+
 } // namespace
 
 void RaceScreen::finish(gfx::Device& device, float opened) {
@@ -183,7 +197,10 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
             if (options_.uiAnchored) results_->setLayout(scene::UiScreen::Layout::Anchored);
             if (options_.uiScaledText) results_->setTextSize(scene::UiScreen::TextSize::Scaled);
             resultsOpened_ = opened;
-            for (const char* id : {"RESPECT_ICON", "COUNTER", "LARGE", "NEXTHEAT"}) results_->setVisible(id, false);
+            for (const char* id : {"LARGE", "NEXTHEAT"}) results_->setVisible(id, false);
+            // A sprint's respect so far (its best car and collection come
+            // as the results close).
+            showFinishRespect(*results_, respect_ ? respect_->estimate() : 0);
         }
         fillSprintResults();
         return;
@@ -216,7 +233,32 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
             const size_t suffix = place == 1 ? 37 : place == 2 ? 38 : place == 3 ? 39 : 40;
             complete_->setText("POS", std::to_string(place) + line(strings_, suffix) + line(strings_, 41));
         }
-        for (const char* id : {"RESPECT_ICON", "COUNTER", "RESPMSG", "RESPCOUNTER"}) complete_->setVisible(id, false);
+        // A career race's respect: the race's, then the best car's and the
+        // car collection's each on its own line (when not 0), flying into it.
+        respectAtFinish_ = respect_ && respect_->shownAtFinish();
+        if (respectAtFinish_) {
+            respectTotal_ = float(respect_->estimate());
+            respectBestCar_ = float(respect_->bestCar());
+            respectCollection_ = float(respect_->collection());
+            bestCarLine_ = respectBestCar_ != 0.0f;
+            collectionLine_ = respectCollection_ != 0.0f;
+            bestCarHold_ = collectionHold_ = 1.0f;
+            respectDelay_ = bestCarLine_ || collectionLine_ ? 1.5f : 0.0f;
+            respectBlink_ = 0;
+            respectFinal_ = respect_->estimate() + respect_->bestCar() + respect_->collection();
+            respectClock_ = now;
+            if (collectionLine_ && sound_) sound_("CLICK");
+            for (const char* id : {"RESPMSG", "RESPCOUNTER"}) complete_->setText(id, "");
+        } else {
+            for (const char* id : {"RESPECT_ICON", "COUNTER", "RESPMSG", "RESPCOUNTER"})
+                complete_->setVisible(id, false);
+        }
+    }
+    // The window's 5 s start once the respect lines are in.
+    if (complete_ && respectAtFinish_) {
+        const float seconds = now - respectClock_;
+        respectClock_ = now;
+        if (respectLines(seconds)) finishedAt_ = now;
     }
     const float left = 5.0f - (now - finishedAt_);
     if (complete_ && left >= 0.0f) {
@@ -233,9 +275,8 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
             if (options_.uiScaledText) results_->setTextSize(scene::UiScreen::TextSize::Scaled);
             resultsOpened_ = opened;
             complete_.reset();
-            for (const char* id : {"RESPECT_ICON", "COUNTER", "MPLAY1", "MPLAY2", "MPLAY3"}) {
-                results_->setVisible(id, false);
-            }
+            for (const char* id : {"MPLAY1", "MPLAY2", "MPLAY3"}) results_->setVisible(id, false);
+            showFinishRespect(*results_, respectFinal_);
             results_->setText("SCORE", core::withThousands(int(so->score())));
             resultsJustOpened_ = Results::ShowOff;
             results_->setSelected("MENU", 2);  // CONTINUE, as the other results
@@ -285,12 +326,65 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
         resultsOpened_ = opened;
         complete_.reset();
         // The respect earned is the career's (not shown in a quick or arcade race).
-        for (const char* id : {"RESPECT_ICON", "COUNTER"}) results_->setVisible(id, false);
+        showFinishRespect(*results_, respectFinal_);
         // RETRY, REPLAY, CONTINUE with CONTINUE highlighted (a gameplay
         // video; the game's default selection is not decoded).
         results_->setSelected("MENU", 2);
     }
     fillResults();
+}
+
+void RaceScreen::showFinishRespect(scene::UiScreen& s, int value) {
+    const bool shown = respect_ && respect_->shownAtFinish();
+    for (const char* id : {"RESPECT_ICON", "COUNTER"}) s.setVisible(id, shown);
+    if (shown) showRespect(s, "COUNTER", value);
+}
+
+bool RaceScreen::respectLines(float seconds) {
+    // hud_race_complete: after 1.5 s "Best Car" then "Car Collection", each
+    // blinking for 1 s with its respect, which then flies into the total
+    // (3 a second, as it shrinks) with a swoosh; then the total is exact.
+    scene::UiScreen& s = *complete_;
+    constexpr float kBlinkCycle = 0.3f, kBlinkOn = 0.15f, kRate = 3.0f;
+    respectBlink_ += seconds;
+    if (respectBlink_ > kBlinkCycle) respectBlink_ = 0;
+    showRespect(s, "COUNTER", int(respectTotal_));
+    if (respectDelay_ > 0.0f) {
+        respectDelay_ -= seconds;
+        return true;
+    }
+    const auto fly = [&](float& value, float& hold, bool& on, size_t text) {
+        showRespect(s, "RESPCOUNTER", int(value));
+        s.setText("RESPMSG", line(strings_, text));
+        s.setVisible("RESPCOUNTER", true);
+        if (hold > 0.0f) {
+            hold -= seconds;
+            s.setVisible("RESPMSG", respectBlink_ <= kBlinkOn);
+            // (The game asks for the swoosh every update of the flight;
+            // once a line here: open whether its sound restarts.)
+            if (hold <= 0.0f && sound_) sound_("SWOOSH");
+            return;
+        }
+        s.setVisible("RESPMSG", true);
+        if (std::fabs(value) > 0.5f) {
+            respectTotal_ += seconds * value * kRate;
+            value -= value * seconds * kRate;
+        } else {
+            on = false;
+        }
+    };
+    if (bestCarLine_) {
+        fly(respectBestCar_, bestCarHold_, bestCarLine_, kTextBestCar);
+        return true;
+    }
+    if (collectionLine_) {
+        fly(respectCollection_, collectionHold_, collectionLine_, kTextCarCollection);
+        return true;
+    }
+    respectTotal_ = float(respectFinal_);
+    showRespect(s, "COUNTER", respectFinal_);
+    for (const char* id : {"RESPMSG", "RESPCOUNTER"}) s.setVisible(id, false);
+    return false;
 }
 
 std::vector<int> RaceScreen::heatPoints() const {
@@ -402,7 +496,13 @@ void RaceScreen::draw(gfx::Device& device, bool showHud, bool hideWindow, float 
         debugHud_->draw(device, driver_->session(), driver_->recording(), driver_->replaying());
     }
     if (raceHud_) {
-        raceHud_->update(driver_->session(), driver_->viewedIndex(), std::max(0.0f, driver_->time() - hudTime_));
+        const float seconds = std::max(0.0f, driver_->time() - hudTime_);
+        raceHud_->update(driver_->session(), driver_->viewedIndex(), seconds);
+        // A career race's respect, while the race's own HUD is up.
+        if (respect_ && !complete_ && !results_ && !driver_->replaying()) {
+            respect_->update(driver_->session(), series_ ? &series_->points : nullptr, seconds);
+            raceHud_->respect(*respect_, seconds);
+        }
         hudTime_ = driver_->time();
     }
     if (driver_ && device_) finish(device, opened);

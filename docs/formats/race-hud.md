@@ -226,6 +226,33 @@ numbers) to the rev needle and MSG1. The random customise on the car select
 screen does not change it; what a car never styled starts with is open.
 The viewer takes `--hud-colour n` (default 2, the files' own orange).
 
+## Respect
+
+In a career race the player drives, `RESPECT` shows the respect estimate
+(career.md, "Respect in the race") from 10 s into the race (a sprint's 5 s;
+not in the intro's race): "+n" above 0, else "n", no separators; green
+(0xff28ff28) from 0 up, red (0xffff2828) below. `hud_race`, `hud_sprint`
+and `hud_cruise` have it (with `RESPECT_ICON`, `ui_hud_r`); `hud_solo` and
+`hud_split` do not. When the value changes it jumps to it and blinks at
+5 Hz (0.1 s on, 0.1 s off) for 2 s, the icon with it, and `RESPECT_TEXT`
+("RESPECT", `hud_race` only) shows for those 2 s, fading out over the last.
+
+From 10 s on (sprints too; not in Show Off, and no longer once the
+player's crew has finished) the race feeds `MSG1`'s queue, each line 1 s,
+green (0xff32ff32) for good news and red (0xffff3232) for bad, with no
+sound:
+
+| When | Lines |
+|---|---|
+| the crew's live place changes (every update) | the queue is emptied (what is showing too), then "Gained a place!" (1777) or "Lost a place!" (1778) and "<crew> 2nd" (the crew's name, the place, 37–40) |
+| the gap (career.md) moves to another 100 m step (sprint: 20 m), at most once in 5 s | in the lead: "Improving lead!" (1779) or "Pack gaining!" (1780); at the back: "Catching up!" (1781) or "Dropping back!" (1782); from one end to the other both |
+| the side bet (a pink slip's too) changes hands | "Winning the bet!" (1783) / "Losing the bet!" (1784) |
+| a knock on a rival's car, at most once in 3 s | "Damage caused!" (1785) |
+
+The queue holds 10 lines; more are dropped. The game does not reset the
+cooldowns or the last shown value between races; Engstrom starts each race
+afresh. **Open:** how `MSG1` uses a line's time and fade.
+
 ## The finish
 
 When the player's car crosses the line for the last time (once, on
@@ -244,7 +271,8 @@ place as a digit + "st"/"nd"/"rd"/"th" (37–40) + " place" (41). A 5 s timer
 ("WINNER" stays); at 0 it asks for **`hud_race_results`**: the finishers
 in order, two columns of three rows, each the driver, the crew (english.txt
 108 + crew; 108 is "Player's crew"), the car's display name and race time,
-refilled as more cars finish; the respect icon and counter are the career's.
+refilled as more cars finish; the respect icon and counter are the career's
+(below).
 Its menu is horizontal, `OptionCentered`: RETRY, REPLAY, CONTINUE, a quarter
 of the width apart, the selected one (CONTINUE in a gameplay video) in the
 middle in its HighFont, so RETRY sits half off the left edge. The UI map's
@@ -253,6 +281,23 @@ LEFT / RIGHT move along it and SELECT picks; each item's action is its
 restarts the race (`restart_race`; a restart repairs the cars), `REPLAY`
 plays it back (the `start_replay` window), `QUIT` (CONTINUE) leaves for the
 front end. A career race has no RETRY, an online one no REPLAY either.
+
+**Respect at the finish.** In a career race the player drove (not the
+intro's), `hud_race_complete` shows the estimate in `COUNTER` ("+n" green
+0xff32ff32 above 0, else red 0xffff3232), and the best car's and the car
+collection's respect (career.md, "Respect") each on its own line, only when
+not 0: after 1.5 s `RESPMSG` "Best Car" (298) with its respect in
+`RESPCOUNTER`, blinking (0.15 s of each 0.3 s) for 1 s, then the number
+flies into `COUNTER` (3 a second of what is left, until within 0.5) with
+"swoosh"; then "Car Collection" (297) the same; then `COUNTER` shows the
+exact total and the lines go. A "CLICK" as the window opens when the
+collection's line will come. The 5 s timer starts after the lines.
+`hud_race_results` and `hud_cruise_results` show that total in their
+`COUNTER`; a sprint has no `hud_race_complete`: `hud_sprint_results` shows
+the estimate (its best car and collection are added as it closes, unseen).
+Elsewhere (arcade, custom, watched or the intro's race) the icon and
+counters are hidden. Engstrom plays the swoosh once a line (the game asks
+for it every update of the flight: **Open** whether it restarts).
 
 The port: `RaceSession` hands the player's car to its AI at the finish (the
 viewer's `--autopilot` from the start), `viewer::RaceScreen` opens both

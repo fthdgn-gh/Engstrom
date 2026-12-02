@@ -12,6 +12,7 @@
 #include "core/math.h"
 #include "game/camera/chase_camera.h"
 #include "game/camera/tv_camera.h"
+#include "game/hud/respect_feed.h"
 #include "game/options/options.h"
 #include "game/race/car_damage.h"
 #include "game/race/crew_speech.h"
@@ -115,6 +116,9 @@ public:
         // starts the next track as it loads and the next as one ends; the
         // pause holds it (docs/formats/audio-banks.md, "The soundtrack").
         MusicPlayer* music = nullptr;
+        // A career race's respect (its HUD readout, messages and finish
+        // lines; null: none).
+        std::shared_ptr<game::RespectFeed> respect;
     };
     TrackSession(gfx::Device& device, platform::Window& window, const Config& config);
     ~TrackSession();

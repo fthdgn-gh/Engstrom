@@ -462,6 +462,7 @@ int run(int argc, char** argv) {
                 c.entries = frontEnd.raceEntries();  // a career race's grid
                 c.looks = frontEnd.raceLooks();
                 c.spectated = frontEnd.raceSpectated();
+                c.respect = frontEnd.raceRespect();
                 c.screen = settings;
                 c.widescreen = settings.widescreen;
                 // The options: the race takes them, and the pause's OPTIONS changes them.
@@ -509,7 +510,8 @@ int run(int argc, char** argv) {
                     for (const play::TrackSession::CarFinish& f : race->carFinishes())
                         finishes.push_back({f.finished, f.time, -1, {f.dents, f.steering, f.turbo, f.leak}});
                     const play::TrackSession::Outcome o = race->outcome();
-                    frontEnd.careerRaceEnded(finishes, race->crewContacts(), o.showOffScore, !o.challengeFailed);
+                    frontEnd.careerRaceEnded(finishes, race->crewContacts(), o.showOffScore, !o.challengeFailed,
+                                             race->driver() ? &race->driver()->session() : nullptr);
                 }
                 race.reset();
                 menuStats.reset();

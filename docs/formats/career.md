@@ -671,8 +671,8 @@ factor** (0.6 above 700 respect, 0.8 above 400, else 1):
 | BestCar | Omega Tau | (the best car's (8 − class) × capped value − the last) × 0.002222 (× 0.000444 when lower) |
 | Crew | every crew, team races | the place table × level |
 | Damage | every rival | its contact count × −0.3 (set, not added) |
-| Circuit | every crew, circuits and point-to-points | the place table (× 0.5 when positive in a point-to-point) × level; except Urban Maulerz, nothing once the crew's respect is 350 or more, and × 0.8 when negative |
-| Sprint | every crew, sprints | the place table × level |
+| Circuit | every crew, circuits and point-to-points | (the place table + the gap bonus) (× 0.5 when positive in a point-to-point) × level; except Urban Maulerz, nothing once the crew's respect is 350 or more, and × 0.8 when negative |
+| Sprint | every crew, sprints | (the place table + the gap bonus) × level |
 | Bets | every crew | see above |
 | Cruise | every crew, Show Offs | score over the crew's target: min((score − target) × 0.001, 30 × host + 20) × 2 × level, and the target doubles (up to 250000); under it: −(target − score) × 0.001 |
 | Illegal | every crew, pink slips | see above |
@@ -702,6 +702,43 @@ the respect screen (`CMSRespectChanges`) closes.
 
 Respect also changes at once: leaving an event −35 (a host challenge:
 down to 980); in the leader's scene ("Side bets": its table of changes).
+
+### Respect in the race
+
+In a race the player drives (not one watched, nor the test drive), the HUD
+estimates the respect being made, worked out afresh every update from how
+the race stands (docs/formats/race-hud.md, "Respect"): from 10 s into the
+race (a sprint's: 5 s), not in the intro's race. It is the sum over the
+eight rivals of each term above, truncated per crew:
+
+- a pink slip: its Illegal term; else by the race: Show Off its Cruise term
+  on the live score (the target is not doubled), a sprint its Sprint term,
+  any other its Circuit term, at the player's crew's **live place**;
+- the Crew term only in a race the player drives without having entered it
+  (**Open:** which races those are; none in Engstrom yet);
+- the Damage term on the knocks so far;
+- a side bet (not a pink slip), with the seventh crew's factor and level
+  alone, as the bet stands: the player's crew ahead of the rival crew
+  counts as winning (50 / 25 / 10 by the stake, losing 10 / 5 / −20);
+- past ±10 the total is rounded towards 0 to a multiple of 5.
+
+The live place: a crew's place is its last car's, counted once every car
+has crossed the start (before that the player counts as last); a sprint's
+is by its points so far plus 6 / 4 / 2 for the first three now.
+
+**The gap bonus.** The **gap** (m) is how far the player's crew's slowest
+car is ahead of the best rival when the crew leads (negative), how far
+it is behind the last rival when last (up to 1000), else 0. Its bonus is
+−20 per whole 100 m of it in a circuit or point-to-point, −20 per whole 20
+m in a sprint: +20 per 100 m of lead, −20 per 100 m behind. It follows the
+race until the first car (any car) finishes and then holds, and the
+results' Circuit and Sprint terms take that held bonus too (Engstrom: 0 in
+a race where it never started, as the intro's; **Open** what the game
+holds there, the value of an earlier race).
+
+The best car and the car collection join the estimate at the finish
+(race-hud.md, "Respect at the finish"); a sprint's as its results close.
+The estimate changes nothing: the results judge the race.
 
 ## The phone
 

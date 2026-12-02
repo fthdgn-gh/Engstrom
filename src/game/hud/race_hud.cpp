@@ -103,19 +103,30 @@ std::string RaceHud::text(size_t line) const {
     return line < strings_.size() ? strings_[line] : std::string();
 }
 
-void RaceHud::message(const std::string& text, float seconds) {
+void RaceHud::message(const std::string& text, float seconds, const float* colour) {
     message_ = text;
     messageLeft_ = seconds;
     window_.setText("MSG1", text);
+    window_.setTextColour("MSG1", colour ? colour : messageColour_);
     window_.setVisible("MSG1", true);
 }
 
-void RaceHud::queue(const std::string& text, float seconds) {
+void RaceHud::queue(const std::string& text, float seconds, const float* colour) {
     if (messageLeft_ <= 0.0f) {
-        message(text, seconds);
-    } else {
-        queued_.push_back({text, seconds});
+        message(text, seconds, colour);
+        return;
     }
+    constexpr size_t kQueueSize = 10;  // the showing one included
+    if (queued_.size() + 1 >= kQueueSize) return;
+    Queued q{text, seconds, colour != nullptr, {}};
+    if (colour) std::copy(colour, colour + 4, q.colour.begin());
+    queued_.push_back(q);
+}
+
+void RaceHud::clearMessages() {
+    queued_.clear();
+    messageLeft_ = 0;
+    window_.setText("MSG1", "");
 }
 
 void RaceHud::showOff(const RaceSession& session, float seconds) {
@@ -228,6 +239,7 @@ void RaceHud::open(const RaceSession& session, int player) {
     }
     const float* brighter = packed(options_.panel) > packed(options_.text) ? panel : text;
     window_.setNeedleColour("REVS1", brighter);
+    std::copy(brighter, brighter + 4, messageColour_);
     window_.setTextColour("MSG1", brighter);
     // The digital readouts' font advances 12 units (at 640 wide) for every
     // character (read from the running game: 36 px at 1920).
@@ -539,12 +551,48 @@ void RaceHud::update(const RaceSession& session, int player, float seconds) {
         if (messageLeft_ <= 0.0f) window_.setText("MSG1", "");
     }
     if (messageLeft_ <= 0.0f && !queued_.empty()) {
-        message(queued_.front().first, queued_.front().second);
+        const Queued q = queued_.front();
         queued_.erase(queued_.begin());
+        message(q.text, q.seconds, q.coloured ? q.colour.data() : nullptr);
     }
 
     splitTexts(session, player, seconds);
     drivingAids(session, player, seconds);
+}
+
+void RaceHud::respect(RespectFeed& feed, float seconds) {
+    // docs/formats/race-hud.md, "Respect": the estimate, "+n" above 0,
+    // green from 0 up and red below; a change blinks it (5 Hz) for 2 s with
+    // RESPECT over it fading out in the last second.
+    static constexpr float kGreen[4] = {0x28 / 255.0f, 1, 0x28 / 255.0f, 1};
+    static constexpr float kRed[4] = {1, 0x28 / 255.0f, 0x28 / 255.0f, 1};
+    static constexpr float kMessageGreen[4] = {0x32 / 255.0f, 1, 0x32 / 255.0f, 1};
+    static constexpr float kMessageRed[4] = {1, 0x32 / 255.0f, 0x32 / 255.0f, 1};
+    constexpr float kFlash = 2.0f, kBlink = 0.2f, kRespectMessage = 1.0f;
+    if (feed.numberShown()) {
+        const int v = feed.estimate();
+        window_.setText("RESPECT", v > 0 ? "+" + std::to_string(v) : std::to_string(v));
+        window_.setTextColour("RESPECT", v >= 0 ? kGreen : kRed);
+        bool visible = true;
+        if (v != respectShown_) {
+            respectShown_ = v;
+            respectFlash_ = kFlash;
+        }
+        if (respectFlash_ > 0.0f) {
+            respectFlash_ -= seconds;
+            respectBlink_ += seconds;
+            if (respectBlink_ > kBlink) respectBlink_ -= kBlink;
+            visible = respectBlink_ <= kBlink / 2;
+        }
+        window_.setVisible("RESPECT", visible);
+        window_.setVisible("RESPECT_ICON", visible);
+        window_.setVisible("RESPECT_TEXT", respectFlash_ > 0.0f);
+        if (respectFlash_ > 0.0f) window_.setAlpha("RESPECT_TEXT", std::min(respectFlash_, 1.0f));
+    }
+    for (const RespectFeed::Message& m : feed.takeMessages()) {
+        if (m.clear) clearMessages();
+        queue(m.text, kRespectMessage, m.good ? kMessageGreen : kMessageRed);
+    }
 }
 
 void RaceHud::splitTexts(const RaceSession& session, int player, float seconds) {

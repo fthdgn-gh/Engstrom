@@ -9,6 +9,7 @@
 #include "frontend/ui_sounds.h"
 #include "game/career/career_meeting.h"
 #include "game/career/career_race.h"
+#include "game/career/career_race_respect.h"
 #include "game/career/career_results.h"
 #include "play/front_end_window.h"
 #include "play/route_preview.h"
@@ -71,9 +72,14 @@ public:
     // A watched race: the entry followed first (the first of a staked crew,
     // else the grid's first).
     int spectated() const;
-    // After the race: the finishes and knocks it reports; the race judged.
+    // The race's respect as its HUD and finish screens show it (null: a
+    // watched race).
+    std::shared_ptr<game::RespectFeed> respect() const { return respect_; }
+    // After the race: the finishes and knocks it reports, and the race as
+    // it ended (its standings before the first finish: the respect's gap;
+    // null: none); the race judged.
     void raceEnded(const std::vector<game::career::DriverFinish>& finishes, const std::array<int, 9>& contacts,
-                   float showOffScore, bool challengePassed);
+                   float showOffScore, bool challengePassed, const game::RaceSession* session);
     bool judged() const { return result_ != nullptr; }
 
     // --- The results (`CMSRaceResults`): the places, times, drivers and
@@ -106,6 +112,7 @@ private:
     std::unique_ptr<play::RoutePreview> map_;
     std::string shownCar_;
     std::unique_ptr<game::career::CareerRace> race_;
+    std::shared_ptr<game::career::RaceRespect> respect_;
     std::unique_ptr<game::career::RaceResult> result_;
     float winnings_ = 0, cashShown_ = 0, countStep_ = 0, countDelay_ = 0;
     int specCar_ = -1;

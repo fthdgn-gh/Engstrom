@@ -7,6 +7,7 @@
 // HudWindow, so it knows nothing of drawing. Element by element:
 // docs/formats/race-hud.md.
 
+#include "game/hud/respect_feed.h"
 #include "game/race/race_session.h"
 
 #include <array>
@@ -91,12 +92,18 @@ public:
     float lapRecord() const { return lapRecord_; }
     // Every frame, `seconds` since the last.
     void update(const RaceSession& session, int player, float seconds);
+    // A career race's respect, after update(): the RESPECT readout and the
+    // feed's messages (the feed updated first).
+    void respect(RespectFeed& feed, float seconds);
 
 private:
-    std::string text(size_t line) const;                          // a line of the string table, or ""
-    void message(const std::string& text, float seconds = 2.0f);  // MSG1
-    void queue(const std::string& text, float seconds);           // after the one showing
-    void showUnits(const RaceSession& session);                   // MPH1, a Speed challenge's target
+    std::string text(size_t line) const;  // a line of the string table, or ""
+    // MSG1 now, in `colour` (null: the HUD's own).
+    void message(const std::string& text, float seconds = 2.0f, const float* colour = nullptr);
+    // After the one showing; the queue holds 10, more are dropped.
+    void queue(const std::string& text, float seconds, const float* colour = nullptr);
+    void clearMessages();                        // the queue and what is showing
+    void showUnits(const RaceSession& session);  // MPH1, a Speed challenge's target
 
     HudWindow& window_;
     std::vector<std::string> strings_;
@@ -118,8 +125,18 @@ private:
     bool speedReachedSeen_ = false;  // the Speed challenge's target reached, as last seen
     bool steeringSeen_ = false, turboSeen_ = false, leakSeen_ = false;  // the damage messages shown
     int lastGear_ = -1;  // the player's gear last frame (a sprint's shift messages)
-    // Messages waiting for MSG1 (the game's queue): text, seconds.
-    std::vector<std::pair<std::string, float>> queued_;
+    // Messages waiting for MSG1 (the game's queue).
+    struct Queued {
+        std::string text;
+        float seconds = 0;
+        bool coloured = false;
+        std::array<float, 4> colour{};
+    };
+    std::vector<Queued> queued_;
+    float messageColour_[4] = {1, 1, 1, 1};  // MSG1's own
+    // RESPECT: the value last shown, its flash's time left and blink clock.
+    int respectShown_ = 0;
+    float respectFlash_ = 0, respectBlink_ = 0;
     bool showOffOpened_ = false;  // Show Off's start messages queued
     float blink_ = 0;             // the COMBO readout's blink clock
     float zoneBlink_ = 0.5f;      // the zone name's flash

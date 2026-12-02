@@ -363,8 +363,19 @@ void RaceSession::step() {
         }
     }
     places();
+    if (finishers_ == 0 && phase_ == Phase::Racing) {
+        beforeFinish_ = standings();
+        beforeFinishTime_ = raceTime();
+    }
     const int player = playerIndex();
     if (player >= 0 && cars_[size_t(player)].finished) phase_ = Phase::Finished;
+}
+
+std::vector<RaceSession::Standing> RaceSession::standings() const {
+    std::vector<Standing> out;
+    out.reserve(cars_.size());
+    for (const Car& car : cars_) out.push_back({car.crew, car.place, car.race.laps() > 0, car.race.raceDistance()});
+    return out;
 }
 
 void RaceSession::showOffStep(Car& car, const physics::VehicleControls& c) {

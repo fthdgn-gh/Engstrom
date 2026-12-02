@@ -26,6 +26,10 @@ struct RaceOutcome {
     float showOffScore = 0;
     float recordTime = 0;                       // the route's record (the drivers who did not finish are timed from it)
     std::array<float, kCrews> contactDamage{};  // knocks taken by each crew's cars
+    // The race-respect gap (m) as it stood just before the first car
+    // finished: a circuit's and a sprint's respect take its bonus
+    // (RaceRespect::gapBeforeFinish).
+    int gap = 0;
 };
 
 class RaceResult {

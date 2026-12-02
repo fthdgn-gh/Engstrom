@@ -29,6 +29,7 @@
 #include "game/career/career_hosting.h"
 #include "game/career/career_meeting.h"
 #include "game/career/career_race.h"
+#include "game/career/career_race_respect.h"
 #include "game/career/career_results.h"
 #include "game/career/career_save.h"
 #include "game/career/career_styling.h"
@@ -266,7 +267,8 @@ void buyBest(Career& career) {
 
 // Runs a career race without graphics, every car (the player's too)
 // driven by the AI, as racecheck does; its finishes as a RaceOutcome.
-RaceOutcome runRace(const std::string& installDir, const CareerRace& race) {
+RaceOutcome runRace(const std::string& installDir, const CareerRace& race, const Career& career,
+                    const Meeting& meeting) {
     const game::RaceTrack track = game::loadRaceTrack(installDir, race.spec.location);
     const physics::CollisionMesh ground(track.collision);
     game::RaceSession session(track.route, &ground, race.spec.laps);
@@ -286,8 +288,17 @@ RaceOutcome runRace(const std::string& installDir, const CareerRace& race) {
     }
     session.placeOnGrid();
     const float limit = session.raceDistance() / 100.0f / 8.0f + 60.0f;
+    // The respect the HUD would show, followed as the race goes.
+    RaceRespect respect(career, meeting, {}, "");
+    respect.start();
+    const bool counting = RaceRespect::runs(meeting);
+    int lastEstimate = 0;
     while (session.raceTime() < limit) {
         session.update(0.25f, {});
+        if (counting && session.finishers() == 0) {
+            respect.update(session, nullptr, 0.25f);
+            lastEstimate = respect.estimate();
+        }
         int finished = 0;
         for (int i = 0; i < session.carCount(); ++i) finished += session.car(i).finished;
         if (finished == session.carCount()) break;
@@ -301,6 +312,10 @@ RaceOutcome runRace(const std::string& installDir, const CareerRace& race) {
     }
     for (size_t k = 0; k < outcome.contactDamage.size(); ++k)
         outcome.contactDamage[k] = float(session.crewContacts()[k]);
+    outcome.gap = RaceRespect::gapBeforeFinish(career, meeting, session);
+    if (counting)
+        std::printf("  respect estimate %d before the first finish (gap %d m), best car %d, collection %d\n",
+                    lastEstimate, outcome.gap, respect.bestCar(), respect.collection());
     return outcome;
 }
 
@@ -375,7 +390,7 @@ int meetings(Career& career, const std::string& installDir, bool raceIt) {
             for (const auto& e : cr.entries)
                 std::printf(" %s%s (%.2f)", e.car.c_str(), e.player ? "*" : "", double(e.skill));
             std::printf("\n");
-            outcome = runRace(installDir, cr);
+            outcome = runRace(installDir, cr, career, m);
             outcome.recordTime = 60.0f;
             for (size_t i = 0; i < outcome.drivers.size(); ++i)
                 std::printf("  driver %zu: %s %.1f s\n", i, outcome.drivers[i].finished ? "finished" : "dnf",
@@ -523,7 +538,7 @@ int soak(Career& career, const std::string& installDir, int count, bool raceIt) 
         outcome.recordTime = 60.0f;
         if (raceIt && enter) {
             const CareerRace cr = careerRace(career, m, settings, assets::readNumberedList("record-routes.toml"));
-            outcome = runRace(installDir, cr);
+            outcome = runRace(installDir, cr, career, m);
             outcome.recordTime = 60.0f;
         } else {
             // A made-up finish: times drawn, now and then one not finishing;

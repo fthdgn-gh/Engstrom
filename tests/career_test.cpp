@@ -10,6 +10,7 @@
 #include "game/career/career_cars.h"
 #include "game/career/career_data.h"
 #include "game/career/career_hosting.h"
+#include "game/career/career_respect.h"
 #include "game/career/career_save.h"
 #include "game/career/career_styling.h"
 
@@ -108,6 +109,26 @@ bool eventsHold(const Career& career) {
 } // namespace
 
 int main() {
+    {
+        // The race-respect gap and its bonuses (docs/formats/career.md,
+        // "Respect in the race"): the player's crew (0) with two cars.
+        namespace rs = game::career::respect;
+        using Standing = game::RaceSession::Standing;
+        const std::vector<Standing> leading = {
+            {0, 1, true, 90000}, {0, 3, true, 60000}, {1, 2, true, 70000}, {1, 4, true, 20000}};
+        check(rs::crewPlace(leading, 0, 2) == 0 && rs::crewPlace(leading, 1, 2) == 1,
+              "a crew's place is its last car's");
+        std::vector<Standing> notStarted = leading;
+        notStarted[3].started = false;
+        check(rs::crewPlace(notStarted, 0, 2) == -1, "no place before every car crossed the start");
+        const std::vector<Standing> ahead = {{0, 1, true, 95000}, {1, 2, true, 70000}, {2, 3, true, 20000}};
+        check(rs::gap(ahead, 0, 2) == -250 && rs::circuitGapBonus(-250) == 40 && rs::sprintGapBonus(-250) == 240,
+              "a 250 m lead: +40 in a circuit, +240 in a sprint");
+        const std::vector<Standing> behind = {{0, 3, true, 10000}, {1, 1, true, 400000}, {2, 2, true, 50000}};
+        check(rs::gap(behind, 2, 2) == 400 && rs::circuitGapBonus(400) == -80, "400 m behind the last rival: -80");
+        const std::vector<Standing> far = {{0, 2, true, 0}, {1, 1, true, 500000}};
+        check(rs::gap(far, 1, 1) == 1000 && rs::gap(ahead, 1, 2) == 0, "the gap: at most 1000, 0 in the middle");
+    }
     {
         // A Poor car's damage: patterns 1 and 3 hit 8 a time (capped at
         // 20), pattern 2 24 (so every cell it touches is full).

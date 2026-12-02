@@ -301,6 +301,19 @@ public:
     // A career race: the knocks counted against each crew
     // (docs/formats/career.md, "Respect").
     const std::array<int, 9>& crewContacts() const { return contacts_; }
+    // Where each car stands (docs/formats/career.md, "Respect in the race"):
+    // its crew, place, whether it has crossed the start, its race distance.
+    struct Standing {
+        int crew = 0;
+        int place = 1;         // 1 = leading
+        bool started = false;  // over the start line once
+        float distance = 0;    // cm, laps x lap length + round the lap
+    };
+    std::vector<Standing> standings() const;
+    // The standings after the last step before any car finished (the
+    // career's gap bonus is judged on them), with the race time then.
+    const std::vector<Standing>& standingsBeforeFinish() const { return beforeFinish_; }
+    float standingsBeforeFinishTime() const { return beforeFinishTime_; }
     // Car indices by place, first to last.
     std::vector<int> order() const;
     int position(int car) const { return cars_[size_t(car)].place; }  // 1 = leading
@@ -370,6 +383,8 @@ private:
     float aiLevelThrottle_ = 0.25f;
     bool careerGrid_ = false;
     std::array<int, 9> contacts_{};
+    std::vector<Standing> beforeFinish_;
+    float beforeFinishTime_ = 0;
     bool autoGears_ = true, hardAi_ = false;
     std::vector<assets::GridPoint> grid_;
     const physics::CollisionMesh* ground_;

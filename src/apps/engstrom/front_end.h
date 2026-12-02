@@ -99,8 +99,12 @@ public:
     // A career race left: every car's finish and the knocks against each
     // crew (before raceEnded).
     void careerRaceEnded(const std::vector<game::career::DriverFinish>& finishes, const std::array<int, 9>& contacts,
-                         float showOffScore, bool challengePassed) {
-        events_.raceEnded(finishes, contacts, showOffScore, challengePassed);
+                         float showOffScore, bool challengePassed, const game::RaceSession* session) {
+        events_.raceEnded(finishes, contacts, showOffScore, challengePassed, session);
+    }
+    // A career race's respect (its HUD readout and finish lines; null: none).
+    std::shared_ptr<game::RespectFeed> raceRespect() const {
+        return careerRace_ && !testDrive_ ? events_.respect() : nullptr;
     }
     // Back from the race: the arcade judges it and the front end goes on
     // (the loading screen again, then the race list, or the arcade results

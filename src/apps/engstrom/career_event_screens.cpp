@@ -414,6 +414,10 @@ void CareerEventScreens::buildRace() {
         game::career::careerRace(*career_, *meeting_, settings, assets::readNumberedList("record-routes.toml")));
     core::logInfo("career race: " + race_->spec.type + " " + race_->spec.location + ", " +
                   std::to_string(race_->entries.size()) + " cars");
+    respect_.reset();
+    if (game::career::RaceRespect::runs(*meeting_))
+        respect_ =
+            std::make_shared<game::career::RaceRespect>(*career_, *meeting_, strings_, career_->playerCrew().name);
 }
 
 int CareerEventScreens::spectated() const {
@@ -431,7 +435,8 @@ int CareerEventScreens::spectated() const {
 }
 
 void CareerEventScreens::raceEnded(const std::vector<game::career::DriverFinish>& finishes,
-                                   const std::array<int, 9>& contacts, float showOffScore, bool challengePassed) {
+                                   const std::array<int, 9>& contacts, float showOffScore, bool challengePassed,
+                                   const game::RaceSession* session) {
     if (!meeting_ || !race_) return;
     game::career::RaceOutcome outcome;
     // The race's cars are the grid's, in its order.
@@ -441,11 +446,14 @@ void CareerEventScreens::raceEnded(const std::vector<game::career::DriverFinish>
     for (size_t c = 0; c < contacts.size(); ++c) outcome.contactDamage[c] = float(contacts[c]);
     outcome.showOffScore = showOffScore;
     outcome.challengePassed = challengePassed;
+    if (session) outcome.gap = game::career::RaceRespect::gapBeforeFinish(*career_, *meeting_, *session);
     // Open: the route's record time the drivers who did not finish are timed
     // from; the port uses none (180 s).
     result_ = std::make_unique<game::career::RaceResult>(*career_, *meeting_, outcome);
-    core::logInfo("career race: place " + std::to_string(result_->playerPlace() + 1));
+    core::logInfo("career race: place " + std::to_string(result_->playerPlace() + 1) + ", respect gap " +
+                  std::to_string(outcome.gap) + " m");
     race_.reset();
+    respect_.reset();
 }
 
 void CareerEventScreens::openResults(play::FrontEndWindow& w) {

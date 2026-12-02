@@ -18,6 +18,7 @@
 #include "scene/ui/race_map.h"
 #include "scene/ui/ui_screen.h"
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -36,9 +37,10 @@ struct SprintSeries {
 class RaceScreen {
 public:
     // `track`, `driver` and `race` may be null.
-    // `series`: a sprint's heats so far (null: not a sprint).
+    // `series`: a sprint's heats so far (null: not a sprint); `respect`: a
+    // career race's respect (null: none).
     RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene::TrackModel* track, RaceDriver* driver,
-               const game::RaceSpec* race, const SprintSeries* series = nullptr);
+               const game::RaceSpec* race, const SprintSeries* series = nullptr, game::RespectFeed* respect = nullptr);
 
     // The player's options changed (the pause's OPTIONS): UNITS, TRACK MAP
     // and DRIVER AID INFO take effect on the HUD.
@@ -53,6 +55,8 @@ public:
         resultsJustOpened_ = Results::None;
         return r;
     }
+    // The UI sounds the finish's respect lines play (null: none).
+    void setSound(std::function<void(const std::string&)> sound) { sound_ = std::move(sound); }
     // english.txt's lines (empty if missing).
     const std::vector<std::string>& strings() const { return strings_; }
     // The window, if there is one (the intro's caption is drawn with it).
@@ -86,7 +90,21 @@ private:
     void fillResults();
     void fillSprintResults();
     const SprintSeries* series_ = nullptr;
-    bool nextHeatShown_ = false;  // the first OK shows NEXT HEAT, the second starts it
+    // A career race's respect, and hud_race_complete's lines of it
+    // (docs/formats/race-hud.md, "Respect at the finish"): the total shown,
+    // the best car's and the collection's still to fly in, each one's
+    // hold, the delay before the first, the blink clock, the final total.
+    game::RespectFeed* respect_ = nullptr;
+    std::function<void(const std::string&)> sound_;
+    bool respectAtFinish_ = false;
+    float respectTotal_ = 0, respectBestCar_ = 0, respectCollection_ = 0;
+    float bestCarHold_ = 0, collectionHold_ = 0, respectDelay_ = 0, respectBlink_ = 0;
+    bool bestCarLine_ = false, collectionLine_ = false;
+    int respectFinal_ = 0;
+    float respectClock_ = 0;                                // the race time the lines last moved at
+    bool respectLines(float seconds);                       // true while the lines still fly in
+    void showFinishRespect(scene::UiScreen& s, int value);  // a results window's counter
+    bool nextHeatShown_ = false;                            // the first OK shows NEXT HEAT, the second starts it
 
     RaceDriver* driver_;
     float width_, height_;

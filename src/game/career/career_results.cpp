@@ -1,6 +1,7 @@
 #include "game/career/career_results.h"
 
 #include "game/career/career_cars.h"
+#include "game/career/career_respect.h"
 
 #include <algorithm>
 #include <cmath>
@@ -9,20 +10,6 @@
 namespace game::career {
 
 namespace {
-
-// docs/formats/career.md, "Respect": the place tables, by the crews in the
-// race (2..6) and the player's place.
-float placeValue(int table, int crews, int place) {
-    static const std::array<std::array<float, 6>, 5> kCrew = {
-        {{80, -20}, {80, 0, -20}, {80, 50, 0, -20}, {80, 50, 0, -10, -20}, {80, 50, 0, -8, -12, -20}}};
-    static const std::array<std::array<float, 6>, 5> kCircuit = {
-        {{80, -20}, {80, 0, -20}, {80, 50, 0, -20}, {80, 50, 0, -8, -20}, {80, 60, 0, -8, -15, -20}}};
-    static const std::array<std::array<float, 6>, 5> kSprint = {
-        {{80, -20}, {80, 0, -20}, {80, 50, 0, -20}, {80, 50, 0, -10, -20}, {80, 50, 0, -5, -10, -20}}};
-    if (crews < 2 || crews > 6 || place < 0 || place >= crews) return 0;
-    const auto& t = table == 0 ? kCrew : table == 1 ? kCircuit : kSprint;
-    return t[size_t(crews - 2)][size_t(place)];
-}
 
 using Cat = assets::RespectCategory;
 constexpr size_t cat(Cat c) {
@@ -119,53 +106,28 @@ void RaceResult::judge() {
     notPlaced_ = playerPlace() < 0;
     if (!meeting_.watching() && !notPlaced_) ++career_.stats().racesEntered;
 
-    const auto level = [&](int c) {
-        const int r = s.crews[size_t(c)].respect;
-        return r > 700 ? 0.6f : r > 400 ? 0.8f : 1.0f;
-    };
-    const auto factor = [&](int c, Cat k) { return d.crews[size_t(c)].file.respectFactor[cat(k)]; };
-
-    // A Show Off: the score against each crew's target.
+    // A Show Off: the score against each crew's target (beaten: the target doubles).
     if (e.type == int(EventType::ShowOff)) {
-        const int score = int(outcome_.showOffScore);
+        const float score = float(int(outcome_.showOffScore));
         for (int c = 0; c < kCrews; ++c) {
             CrewState& crew = s.crews[size_t(c)];
-            const float target = crew.showOffTarget;
-            if (float(score) >= target) {
-                float v =
-                    std::min((float(score) - target) * factor(c, Cat::Cruise) * 0.001f, 30.0f * float(e.host) + 20.0f);
-                crew.pending[cat(Cat::Cruise)] += 2.0f * v * level(c);
-                crew.showOffTarget = std::min(2.0f * target, 250000.0f);
-            } else {
-                crew.pending[cat(Cat::Cruise)] += (target - float(score)) * factor(c, Cat::Cruise) * -0.001f;
-            }
+            crew.pending[cat(Cat::Cruise)] += respect::showOff(career_, c, score, e.host);
+            if (score >= crew.showOffTarget) crew.showOffTarget = std::min(2.0f * crew.showOffTarget, 250000.0f);
         }
     }
     // The best car (Omega Tau) and the car collection (Public Chaos).
     if (!p.introPending) {
+        const respect::BestCar best = respect::bestCar(career_);
         CrewState& omega = s.crews[5];
-        float best = 0;
-        int bestValue = 0;
-        for (const CarRecord& car : s.garage) {
-            const float score = float(8 - d.classOf(car.bhp)) * float(cappedCarValue(car, d));
-            if (score > best) {
-                best = score;
-                bestValue = cappedCarValue(car, d);
-            }
-        }
-        float v = (best - omega.bestCarReference) * factor(5, Cat::BestCar);
-        v *= v > 0 ? 0.002222f : 0.000444f;
-        omega.pending[cat(Cat::BestCar)] += v;
-        p.bestCarCheck = bestValue;
-        omega.bestCarReference = best;
+        omega.pending[cat(Cat::BestCar)] += best.value;
+        p.bestCarCheck = best.carValue;
+        omega.bestCarReference = best.score;
 
+        const respect::Collection all = respect::collection(career_);
         CrewState& chaos = s.crews[6];
-        int total = 0;
-        for (const CarRecord& car : s.garage) total += cappedCarValue(car, d);
-        chaos.pending[cat(Cat::CarCollection)] +=
-            (float(total) - chaos.collectionReference) * factor(6, Cat::CarCollection) * 0.001f;
-        p.collectionCheck = total;
-        chaos.collectionReference = float(total);
+        chaos.pending[cat(Cat::CarCollection)] += all.value;
+        p.collectionCheck = all.total;
+        chaos.collectionReference = float(all.total);
     }
 
     // The places.
@@ -191,25 +153,17 @@ void RaceResult::judge() {
         for (int k = 0; k < kCrews; ++k) {
             CrewState& crew = s.crews[size_t(k)];
             if (e.pinkSlip) {
-                if (i == 0) crew.pending[cat(Cat::Illegal)] += 20.0f * float(e.host + 1) * factor(k, Cat::Illegal);
-                if (i == 1) crew.pending[cat(Cat::Illegal)] += -30.0f * factor(k, Cat::Illegal);
+                crew.pending[cat(Cat::Illegal)] += respect::illegal(career_, k, int(i), e.host);
                 continue;
             }
-            if (q.teamRace)
-                crew.pending[cat(Cat::Crew)] += placeValue(0, crews, int(i)) * level(k) * factor(k, Cat::Crew);
+            if (q.teamRace) crew.pending[cat(Cat::Crew)] += respect::crewRace(career_, k, int(i), crews);
             if (q.type == int(EventType::PointToPoint) || q.type == int(EventType::Circuit)) {
-                float v = placeValue(1, crews, int(i));
-                if (q.type == int(EventType::PointToPoint) && v > 0) v *= 0.5f;
-                v *= level(k);
-                if (k != 1) {
-                    if (crew.respect >= 350)
-                        v = 0;
-                    else if (v < 0)
-                        v *= 0.8f;
-                }
-                crew.pending[cat(Cat::Circuit)] += v * factor(k, Cat::Circuit);
+                crew.pending[cat(Cat::Circuit)] +=
+                    respect::circuit(career_, k, int(i), crews, q.type == int(EventType::PointToPoint),
+                                     respect::circuitGapBonus(outcome_.gap));
             } else if (q.type == int(EventType::Sprint)) {
-                crew.pending[cat(Cat::Sprint)] += placeValue(2, crews, int(i)) * level(k) * factor(k, Cat::Sprint);
+                crew.pending[cat(Cat::Sprint)] +=
+                    respect::sprint(career_, k, int(i), crews, respect::sprintGapBonus(outcome_.gap));
             }
         }
     }
@@ -230,7 +184,7 @@ void RaceResult::judge() {
     // Knocks cost respect with every rival.
     for (int c = 1; c < kCrews; ++c) {
         CrewState& crew = s.crews[size_t(c)];
-        crew.pending[cat(Cat::Damage)] = outcome_.contactDamage[size_t(c)] * factor(c, Cat::Damage) * -0.3f;
+        crew.pending[cat(Cat::Damage)] = respect::damage(career_, c, outcome_.contactDamage[size_t(c)]);
     }
     // A won parts prize: the part fitted to each of the crew's cars.
     const bool won = !places_.empty() && places_.front().crew == 0;
@@ -279,19 +233,12 @@ void RaceResult::sideBet() {
     }
     sideBetWon_ = won;
     bet.won = won;
-    const CareerData& d = career_.data();
-    const auto level = [&](int c) {
-        const int r = s.crews[size_t(c)].respect;
-        return r > 700 ? 0.6f : r > 400 ? 0.8f : 1.0f;
-    };
-    const auto factor = [&](int c, Cat k) { return d.crews[size_t(c)].file.respectFactor[cat(k)]; };
     CrewState& rival = s.crews[size_t(bet.rival)];
     rival.wonLastSideBet = won ? 0 : 1;
     rival.sideBetStake = std::max(rival.sideBetStake * (won ? 0.8f : 1.2f), 2500.0f);
     if (bet.pinkSlip) return;
-    const float b = meeting_.stakePercent();
-    const float v = won ? (b > 7.5f ? 50.0f : b > 3.0f ? 25.0f : 10.0f) : (b > 7.5f ? 10.0f : b > 3.0f ? 5.0f : -20.0f);
-    for (int k = 0; k < kCrews; ++k) s.crews[size_t(k)].pending[cat(Cat::Bets)] += v * level(k) * factor(k, Cat::Bets);
+    for (int k = 0; k < kCrews; ++k)
+        s.crews[size_t(k)].pending[cat(Cat::Bets)] += respect::sideBet(career_, k, won, meeting_.stakePercent());
 }
 
 void RaceResult::crewMates() {
