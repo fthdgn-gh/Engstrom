@@ -8,7 +8,9 @@
 #include "scene/gpu_upload.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <stdexcept>
 
 namespace scene {
@@ -91,13 +93,25 @@ void PropModel::addNode(const assets::BohNode& node, const core::Mat4& parent) {
                         if (program == "sprite (unlit)") call.shading = gfx::Shading::Unlit;
                     } else if (program == "coloured spec ablend") {
                         call.blend = gfx::BlendMode::AlphaBlend;
+                    } else if (program == "anim alpha-add") {
+                        // As on the tracks (docs/formats/material-programs.md,
+                        // "Track programs"): added ONE, ONE, both sides,
+                        // unfogged. The props' are single cells (the garage's
+                        // glow: 1 x 1, FPS 0); a sheet shows its first cell.
+                        call.blend = gfx::BlendMode::AddOne;
+                        call.shading = gfx::Shading::Unlit;
+                        call.doubleSided = true;
+                        const float cx = std::max(1.0f, std::strtof(pmd.get("X-Cells", "1").c_str(), nullptr));
+                        const float cy = std::max(1.0f, std::strtof(pmd.get("Y-Cells", "1").c_str(), nullptr));
+                        call.uvScale[0] = 1.0f / std::trunc(cx);
+                        call.uvScale[1] = 1.0f / std::trunc(cy);
                     } else if (program != "standard opaque" && program != "specular opaque" &&
                                program != "specmap opaque" && program != "building opaque") {
                         core::logWarning("model " + name_ + ": material " + g.material + " (" + pmd.program +
                                          ") drawn as Standard Opaque");
                     }
                     if (isTrue(pmd.get("Double Sided"))) call.doubleSided = true;
-                    call.fog = !isTrue(pmd.get("Disable Fog"));
+                    call.fog = !isTrue(pmd.get("Disable Fog")) && program != "anim alpha-add";
                 } else {
                     core::logWarning("model " + name_ + ": no material " + g.material);
                 }
@@ -136,8 +150,8 @@ void PropModel::draw(gfx::Device& device, const core::Mat4& placement, const flo
     // Opaque parts first, then the blended ones, in the model's order.
     for (int blended = 0; blended < 2; ++blended) {
         for (const Part& p : parts_) {
-            const bool isBlended =
-                additive || p.call.blend == gfx::BlendMode::AlphaBlend || p.call.blend == gfx::BlendMode::Additive;
+            const bool isBlended = additive || p.call.blend == gfx::BlendMode::AlphaBlend ||
+                                   p.call.blend == gfx::BlendMode::Additive || p.call.blend == gfx::BlendMode::AddOne;
             if (isBlended != (blended == 1) || nodes_[p.node].hidden) continue;
             gfx::DrawCall call = p.call;
             const float spin = nodes_[p.node].spin;
