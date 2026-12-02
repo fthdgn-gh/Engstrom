@@ -840,7 +840,7 @@ Pixel shader (`ps_1_1`), with `t0` the glass texture, `t1` the environment,
 
 ```
 t0.rgb  = lerp(c0.rgb, t0.rgb, t0.a)          ; material colour, texture details by alpha
-t0      = lerp(t0, t2, scratch * vertex alpha) ; scratches
+t0      = sat(lerp(t0, t2, sat(t2.a * vertex alpha)))  ; scratches, all four channels
 colour  = t0.rgb * diffuse * 2
 opacity = lerp(c1.w, c0.w, facing)            ; fresnel: edge-on .. face-on
 opacity = lerp(opacity, 1, environment.a)
@@ -859,8 +859,13 @@ constants are confirmed from the Car Glass class
 
 So most of a car window's look is the environment reflection; the glass
 underneath is dark and largely opaque (the 350Z's glass texture alpha
-averages 151/255 over the windows). The viewer implements all of the above
-except scratches, with the environment from `FrameParams::environmentMap`.
+averages 151/255 over the windows). The scratches: no constant drives
+them; the Scratch texture's own alpha × the vertex colour's alpha, which
+is 0 in every shipped car mesh and raised by the damage
+([damage.md](damage.md)), so a new car has none. Car paint's shader model 2
+path does the same with its `Scratch & Reflect` texture (over the Paint
+Work: rgb lerped, alpha + the share). The port implements all of the
+above, with the environment from `FrameParams::environmentMap`.
 
 Environment maps: tracks render theirs live (the second distance pass of
 [`.d8g` objects](track.md#d8g-geometry-layers)); the menu scenes use fixed

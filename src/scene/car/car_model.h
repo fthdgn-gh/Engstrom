@@ -130,6 +130,7 @@ private:
         float depthBias = 0.0f;
         gfx::DrawCall::Glass glass;
         gfx::DrawCall::Paint paint;
+        gfx::TextureId scratch = 0;  // paint and glass: the Scratch texture (DrawCall::detailTexture)
     };
 
     void addNode(const assets::BohNode& node, const core::Mat4& parent);

@@ -174,7 +174,9 @@ struct DrawCall {
     Sampler secondSampler{Filter::Linear, Filter::Linear, Filter::Linear, AddressMode::Clamp, AddressMode::Clamp};
     float secondUvScale[2] = {1, 1};
     // A third 2D texture, sampled in world space (x, z) and wrapped: the road
-    // noise of Shading::Tarmac. 0 = plain white.
+    // noise of Shading::Tarmac; for Paint and Glass the Scratch texture, at
+    // the mesh's UV, laid on by its alpha x the vertex colour's alpha (the
+    // damage). 0 = plain white.
     TextureId detailTexture = 0;
     bool fog = true;  // fogged when the frame has an atmosphere ("Disable Fog" materials, the sky: false)
     // Lit by the atmosphere's lights 1 and 2 in the file's own colours

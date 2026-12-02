@@ -71,8 +71,10 @@ vertices' weights; the sponsor decal (`*_spons`) and the vinyl (`DECAL`)
 fully. Per vertex, as a cell takes amount `a` (after its cap of 20; a
 full cell moves nothing) along the hit's normal `n` (the car's frame):
 
-- weighted: the vertex colour's alpha (the damage byte, for the body
-  shader's scratches) rises to `min(round(cell total × 15), 255)`; the
+- weighted: the vertex colour's alpha (the damage byte, for the paint's
+  and the glass's scratches; every group of the chassis, glass included)
+  takes the bits of `b = min(trunc(cell total × 15), 255)` when it is below
+  it (`alpha |= b`: an OR, not a max); the
   weight `w = blue / 255 × a`, and a vertex with no blue stays put;
   unweighted: `w = a`, the alpha left alone;
 - the effects' random generator (the 17-word one,
@@ -85,8 +87,8 @@ The neighbours' share (0.4) is applied before the cell's own, and dents
 them the same way. Port: `game::CarDamage` logs each cell's take
 (`game::Dent`), `scene::CarModel::dent` moves the vertices and uploads the
 meshes once a frame; RESTART and RETRY put the meshes back. Not ported:
-the caster groups of the projected shadow are not dented; the body shader
-does not show the damage byte yet.
+the caster groups of the projected shadow are not dented. The paint and
+the glass show the damage byte as scratches ([effects.md](effects.md#car-glass-material_carglass-read-from-its-shaders)).
 
 ## Between races
 

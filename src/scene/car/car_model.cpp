@@ -139,20 +139,22 @@ void CarModel::enableDents(const std::function<int(core::Vec3)>& cellOf) {
 
 void CarModel::dent(int cell, core::Vec3 direction, float amount, float total) {
     // docs/formats/damage.md, "Dents": each vertex's damage byte (alpha)
-    // rises to total x 15; a weighted vertex moves by its weight (blue) x
+    // takes the bits of total x 15 (truncated) when it is below it (the paint
+    // and the glass show their scratches by it); a weighted vertex moves by
+    // its weight (blue) x
     // the amount, the others by the amount; each axis by a random share of
     // the direction, the normal tipped by up to 0.025 in x and y. The
     // numbers come from the effects' generator seeded by where the vertex
     // is now, so the same vertex dents the same way.
     if (cell < 0 || cell >= 256 || amount <= 0.0f) return;
-    const uint8_t damage = uint8_t(std::min(255L, std::lround(total * 15.0f)));
+    const uint8_t damage = uint8_t(std::clamp(int(total * 15.0f), 0, 255));
     for (DentMesh& d : dentMeshes_) {
         if (d.byCell.empty()) continue;
         for (uint32_t i : d.byCell[size_t(cell)]) {
             gfx::Vertex& v = d.vertices[i];
             float w = amount;
             if (d.weighted) {
-                v.colour[3] = std::max(v.colour[3], damage);
+                if (v.colour[3] < damage) v.colour[3] |= damage;
                 if (v.colour[2] == 0) continue;
                 w = float(v.colour[2]) / 255.0f * amount;
             }
@@ -447,6 +449,17 @@ void CarModel::addMesh(const std::string& meshName, const core::Mat4& transform,
         std::vector<gfx::Vertex> vertices = convertVertices(g.elements, g.stride, g.vertexCount, g.vertices.data());
         std::vector<uint16_t> indices = assets::triangleList(mesh, g);
         if (indices.empty()) continue;
+        // Paint or glass without a colour element: its damage byte starts at
+        // 0 (no scratches), as the game's meshes carry it.
+        const gfx::Shading shading =
+            caster ? gfx::Shading::Unlit
+                   : material(partMesh_ && core::toLower(g.material) == car_ + "_primer" ? car_ + "_body" : g.material)
+                         .shading;
+        if ((shading == gfx::Shading::Paint || shading == gfx::Shading::Glass) &&
+            std::none_of(g.elements.begin(), g.elements.end(),
+                         [](const assets::VertexElement& e) { return e.usage == assets::VertexElement::ColorUsage; })) {
+            for (gfx::Vertex& v : vertices) v.colour[3] = 0;
+        }
         if (mirrorX) {
             for (gfx::Vertex& v : vertices) {
                 v.position[0] = -v.position[0];
@@ -491,6 +504,7 @@ void CarModel::addMesh(const std::string& meshName, const core::Mat4& transform,
         call.indexCount = uint32_t(indices.size());
         call.texture = m.texture;
         call.sampler = m.sampler;
+        call.detailTexture = m.scratch;
         call.blend = m.blend;
         call.shading = m.shading;
         call.doubleSided = m.doubleSided;
@@ -571,6 +585,8 @@ const CarModel::Material& CarModel::material(const std::string& name) {
         m.paint.frontFresnel = std::strtof(pmd.get("Front Fresnel", "0").c_str(), nullptr);
         m.paint.sideFresnel = std::strtof(pmd.get("Side Fresnel", "0").c_str(), nullptr);
         m.texture = texture(assets::textureBaseName(pmd.get("Paint Work")), m.sampler);
+        gfx::Sampler unused;
+        m.scratch = texture(assets::textureBaseName(pmd.get("Scratch & Reflect")), unused);
         m.shading = gfx::Shading::Paint;
         m.blend = gfx::BlendMode::Opaque;
         return materials_[key] = m;
@@ -596,6 +612,8 @@ const CarModel::Material& CarModel::material(const std::string& name) {
         m.glass.fadeStart = number("Start Fade", "0");
         m.glass.fadeEnd = number("End Fade", "0");
         m.texture = texture(assets::textureBaseName(pmd.get("Texture")), m.sampler);
+        gfx::Sampler unused;
+        m.scratch = texture(assets::textureBaseName(pmd.get("Scratch")), unused);
         return materials_[key] = m;
     }
     // A coloured custom rim and the vinyl's tint.

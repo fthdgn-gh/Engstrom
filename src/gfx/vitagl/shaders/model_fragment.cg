@@ -136,8 +136,12 @@ float4 main(float3 normal : TEXCOORD0, half4 colourIn : TEXCOORD1, float2 uv : T
     half4 colour = texel * (half4)tint;
 
 #if KIND == 1
-    // Car paint (Material_CarBody_Paint_NoReflect; docs/formats/material-programs.md).
+    // Car paint (Material_CarBody_Paint_NoReflect; docs/formats/material-programs.md),
+    // the Scratch texture over the Paint Work by its alpha x the vertex alpha.
     {
+        half4 scratch = (half4)tex2D(detailTexture, uv);
+        half scratched = saturate(scratch.a * colourIn.a);
+        texel = half4(lerp(texel.rgb, scratch.rgb, scratched), saturate(texel.a + scratched));
         float3 n = normalize(normal);
         float3 toCamera = normalize(cameraPosition.xyz - world);
         half facing = (half)saturate(dot(n, toCamera));
@@ -156,8 +160,12 @@ float4 main(float3 normal : TEXCOORD0, half4 colourIn : TEXCOORD1, float2 uv : T
         colour = half4(lerp(shaded, texel.rgb * lighting, texel.a), 1.0);
     }
 #elif KIND == 2
-    // Car glass (Material_CarGlass; docs/formats/effects.md).
+    // Car glass (Material_CarGlass; docs/formats/effects.md), scratched as the paint.
     {
+        half4 scratch = (half4)tex2D(detailTexture, uv);
+        half4 pane = half4(lerp((half3)tint.rgb, texel.rgb, texel.a), texel.a);
+        half s = saturate(scratch.a * colourIn.a);
+        texel = half4(saturate3(lerp(pane.rgb, scratch.rgb, s)), saturate(lerp(pane.a, scratch.a, s)));
         float3 toCameraFull = cameraPosition.xyz - world;
         float3 toCamera = normalize(toCameraFull);
         float3 n = normalize(normal);
@@ -165,7 +173,7 @@ float4 main(float3 normal : TEXCOORD0, half4 colourIn : TEXCOORD1, float2 uv : T
         half4 environment = environmentAt(reflect(-toCamera, n));
         half opacity = lerp((half)glassFresnel.y, (half)glassFresnel.x, facing);
         opacity = lerp(opacity, 1.0, environment.a);
-        half3 glass = lerp((half3)tint.rgb, texel.rgb, texel.a);
+        half3 glass = texel.rgb;
         glass = lerp(glass, environment.rgb, (1.0 - texel.a) * opacity);
         half fade = (half)saturate((length(toCameraFull) - glassFade.x) * glassFade.y);
         half fadeOpacity = fade + (1.0 - fade) * (half)glassFade.w;

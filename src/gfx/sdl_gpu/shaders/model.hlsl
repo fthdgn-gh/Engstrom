@@ -387,7 +387,11 @@ float4 shade(VertexOutput input)
         // raised where the environment's alpha is bright; metallic paint adds
         // a highlight; the Paint Work texture lays panel lines over it by its
         // alpha; the moving cloud shadows scale the light by cloud.g x 0.7 +
-        // 0.5. Not yet: flake noise, scratches.
+        // 0.5; the Scratch texture over the Paint Work by its alpha x the
+        // vertex alpha (the damage). Not yet: flake noise.
+        float4 scratch = detailTexture.Sample(detailSampler, input.uv);
+        float scratched = saturate(scratch.a * input.colour.a);
+        texel = float4(lerp(texel.rgb, scratch.rgb, scratched), saturate(texel.a + scratched));
         float3 n = normalize(input.normal);
         float3 toCamera = normalize(cameraPosition.xyz - input.world);
         float facing = saturate(dot(n, toCamera));
@@ -415,7 +419,11 @@ float4 shade(VertexOutput input)
         // directly the glass faces the camera, raised to 1 by the
         // environment's alpha; the environment is reflected where the glass
         // texture is clear; alpha adds the texture's alpha and a distance
-        // fade towards opaque. Not yet: scratches.
+        // fade towards opaque. The Scratch texture over it by its alpha x the
+        // vertex alpha (the damage), all four channels.
+        float4 scratch = detailTexture.Sample(detailSampler, input.uv);
+        float4 pane = float4(lerp(tint.rgb, texel.rgb, texel.a), texel.a);
+        texel = saturate(lerp(pane, scratch, saturate(scratch.a * input.colour.a)));
         float3 toCameraFull = cameraPosition.xyz - input.world;
         float3 toCamera = normalize(toCameraFull);
         float3 n = normalize(input.normal);
@@ -423,7 +431,7 @@ float4 shade(VertexOutput input)
         float4 environment = environmentTexture.Sample(environmentSampler, reflect(-toCamera, n));
         float opacity = lerp(glassFresnel.y, glassFresnel.x, facing);
         opacity = lerp(opacity, 1.0, environment.a);
-        float3 glass = lerp(tint.rgb, texel.rgb, texel.a);
+        float3 glass = texel.rgb;
         glass = lerp(glass, environment.rgb, (1.0 - texel.a) * opacity);
         float fade = saturate((length(toCameraFull) - glassFade.x) * glassFade.y);
         float fadeOpacity = fade + (1.0 - fade) * glassFade.w;
