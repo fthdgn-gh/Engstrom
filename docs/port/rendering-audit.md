@@ -21,10 +21,10 @@ Every program the 9 tracks use, by instances across all routes' layers
 | Program | Name | Instances | Status | What the game does that the port does not |
 |---|---|---|---|---|
 | `0x03` | Standard Opaque | 16 496 | done | (lit, shadow map) |
-| `0x21` | Anim Alpha-Add | 8 613 | partial | cell animation done; check blending and fog |
-| `0x05` | Standard Alpha Test | 7 855 | partial | lit; Single-sided and Z-Bias read; shadows not checked |
+| `0x21` | Anim Alpha-Add | 8 613 | done | added as it is (ONE, ONE), both sides, unfogged; the cell modulo the sheet; the playlist's `a-b` and `a*k` (no shipped list uses them). Whether its frame count is rounded or truncated, and the scene clock's unit, open |
+| `0x05` | Standard Alpha Test | 7 855 | done | the lights clamped then the ambient, the shadow map (it has one where the instance does); at night a shadowed instance is the texture x the map (the night effect's name is probable). Where the game applies its Z-Bias open |
 | `0x23` | Crowd Sprite | 7 669 | done | each spectator's cell from its colour, camera-facing (`Shading::Crowd`) |
-| `0x2a` | Building Opaque | 6 196 | partial | night windows done; by day the static environment's reflection done ([effects.md](../formats/effects.md#building-glass); its Side/Front Fresnel constants are never set on PC) |
+| `0x2a` | Building Opaque | 6 196 | done | by day the static environment's reflection along a noise-rippled view, the noise's colour variation and the cloud shadows; at night the windows (uv / Light-Tile, 0 counting 1) and the noise's patches ([effects.md](../formats/effects.md#building-glass)). Its Side/Front Fresnel keys only reach the SM1.1 technique (the SM2 shader reads constants nothing sets: 0 at run time) |
 | `0x13` | Unlit Sign Anim | 4 477 | done | |
 | `0x0e` | Unlit Opaque | 4 234 | done | |
 | `0x12` | Unlit Sign Scroll | 4 066 | done | |
@@ -32,18 +32,18 @@ Every program the 9 tracks use, by instances across all routes' layers
 | `0x0b` | Tarmac | 2 040 | done | `road3` ported (noise, highlight, ambient, moving cloud shadows), and the night's; the technique the game picks settled (below) |
 | `0x1f` | Tree-Sprite | 1 943 | done | camera-facing sprites (before: their leaves collapsed to points), sway and per-object lighting; cModelScale taken as the instance's vertical scale |
 | `0x1e` | Tree-Standard | 1 911 | done | wind sway and per-object lighting; only one material in the game sways (Angel SuperSpeedway) |
-| `0x26` | AmbientLit | 1 766 | partial | unlit; Ambient 4x Mult not used |
+| `0x26` | AmbientLit | 1 766 | done | 2 x texture x saturate(ambient x Ambient 4x Mult / 64), alpha-tested, both sides |
 | `0x2f` | Crowd Sprite Anim | 1 701 | done | cheering: per-spectator rate between Min and Max FPS, rows ping-pong |
 | `0x1d` | Unlit ATest | 1 641 | done | |
 | `0x04` | Standard Alpha Blend | 869 | done | |
-| `0x20` | Standard Fade-Out | 632 | partial | alpha test; Fade Start/End missing |
-| `0x30` | Sea | 149 | partial | first scrolling layer only |
-| `0x18` | Shiny Opaque | 132 | partial | Z-Bias only; fresnel reflection missing |
-| `0x1a` | Chrome | 122 | partial | colour and Z-Bias; reflection missing |
+| `0x20` | Standard Fade-Out | 632 | done | alpha blended, faded from Fade Start to Fade End of view depth; lit as Standard Alpha Test, no shadow map |
+| `0x30` | Sea | 149 | partial | first scrolling layer only. Decoded: an instance with a shadow map draws `sea2b` (a noise-rippled normal, the frame's environment, the shadow map; animated by its own clock), one without `SeaNoShadow` (two scrolled layers, the zenith colour, a highlight whose normalising texture is open) |
+| `0x18` | Shiny Opaque | 132 | done | the static environment by a fresnel between Side and Front where the texture's alpha is below 1, over the clamped light; its Z-Bias is never read. Its cull mode (left by the draw before) open |
+| `0x1a` | Chrome | 122 | done | as the cars' chrome, reflecting the frame's cube (the static one when there is none); its Z-Bias is never read. Its cull mode open |
 | `0x0f` | Unlit ABlend | 98 | done | |
-| `0x06` | Specular Opaque | 53 | partial | specular highlight missing |
+| `0x06` | Specular Opaque | 53 | done | light 1's highlight in Specular Colour inside the clamp, x Specular Highlight after it; no shadow map. Where the game applies its Z-Bias open |
 | `0x2e` | Water | 9 | done | the wet races' puddles: a mirrored render of the scene, rippled by noise, faded in by the road's wetness |
-| `0x27` | Shiny Unlit Opaque | 6 | partial | fresnel reflection missing |
+| `0x27` | Shiny Unlit Opaque | 6 | partial | the texture x the static environment done; the game writes no depth for it |
 
 Cars (Car Body, Car Glass) are covered in material-programs.md; the
 remaining programs are not used by tracks.
@@ -98,7 +98,7 @@ port draws `Material_TarmacNight`'s `road3` (effects.md, "Tarmac").
 | Fog | `.atm` FogFar: exponential, 0.5 / FogFar by view depth ([formats/track.md](../formats/track.md)) | done (the front/back colour's heading sign open) |
 | Exposure | the race frame times a gain that follows its brightness ([formats/effects.md](../formats/effects.md#exposure-and-glow)) | done, on by default (`engstrom --no-exposure` turns it off; whether the game runs it is open); the glow not ported |
 | Sun flare and its reflection | atmosphere `SunFlare`, `SunReflection`, `SunShape` … | flare and the reflection in the cars' env map done |
-| Sky clouds | `sky.dlh`, Cloud Sprite program | partial: drawn as plain meshes; check |
+| Sky clouds | `sky.dlh` cloud meshes: Unlit ABlend, Standard Alpha Blend, Anim Alpha-Add, Standard Alpha Test and Constant Colour (no track uses Cloud Sprite) | done (by those programs' rows) |
 | Screen effects | `MotionBlur`, `SceneRadialBlur` (nitro?), `SceneColorMatrix`, `Exposure` (atmosphere `ExposureBias`), `2DBlur`, light blur (`LightBlur`), `Antialias` effects in effects.dat | `MotionBlur` done (speed and nitro, effects.md, "Motion blur"); `SceneRadialBlur` unused; `Exposure` done (above); depth of field (`DOF_BUT`) and glow (`GLOW_BUT`, 2DBlur) open |
 
 `.dlh` node types, from the 107 files: 3 lights (the flares), 4 effect
@@ -111,5 +111,8 @@ guesses and need correcting.
 Done: Tarmac (its technique and cloud shadows), the SMOKE particle class
 (steam, wheel spray, tyre smoke) and the `effect_` nodes, leaves and litter,
 light flares, tree wind sway, crowd animation, the buildings' reflection.
-Left: chimney smoke (its placement), Standard Fade-Out's fade, the shiny
-programs' reflections, and the other partial and missing rows above.
+Since: Standard Fade-Out's fade, the shiny programs' reflections, and the
+other track programs decoded in the research notes (Anim Alpha-Add, Standard
+Alpha Test, Building Opaque, AmbientLit, Specular Opaque, Chrome).
+Left: chimney smoke (its placement), Sea's two looks, the heat haze, and
+the other partial and missing rows above.

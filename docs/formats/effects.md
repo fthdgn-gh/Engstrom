@@ -139,6 +139,8 @@ alpha. Every material writes it the game's way (the effects' states,
   reads `.x`, never set: 0 on nearly every object at run time) leave the
   fresnel out. At night, (1 − a) × the night-light's blue × 3.
 - Constant Colour its colour's alpha.
+- Chrome on tracks the texture's alpha (as the cars'); Shiny Opaque and
+  Shiny Unlit Opaque 0.
 
 Port: `gfx::WrittenAlpha` per draw (`TrackModel` by program),
 `BlendMode::Sky`, and the device's blend states (alpha blending writes RGB

@@ -20,7 +20,7 @@ TYPES = {0: "void", 1: "bool", 2: "int", 3: "float", 4: "string", 5: "texture", 
          8: "texture3d", 9: "texturecube", 10: "sampler", 11: "sampler1d", 12: "sampler2d", 13: "sampler3d",
          14: "samplercube", 15: "pixelshader", 16: "vertexshader", 17: "pixelfragment", 18: "vertexfragment",
          19: "unsupported"}
-SAMPLER_TYPES = {10, 11, 12, 13, 14}
+SAMPLER_TYPES = {TYPES[t] for t in (10, 11, 12, 13, 14)}  # the parser stores type names
 
 # D3DX effect state table (operation index -> name), as in Wine's state_table.
 RENDER_STATES = [

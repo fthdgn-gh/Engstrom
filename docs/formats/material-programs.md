@@ -141,13 +141,43 @@ path adds cloud shadows (`cloudcast.dds`), detail noise and fog.
 
 ### Building Opaque (`0x2a`) at night: the shader
 
-`Material_BuildingOpaqueNight`, shader model 1.1: vertex light = three
-lights + ambient (`c25`); UV0 for the texture, UV0 × `c38` (`Light-Tile-X`,
-`Light-Tile-Y`) for the `Night-Light` texture. Pixel: `lerp(nightLight,
-2 × texture × light, texture.a)`, so windows (texture alpha 0) show the
-unlit night-light map. Alpha out = `(1 − texture.a) × nightLight.b × 3`,
-presumably feeding a glow pass. Implemented in the viewer as
+`Material_BuildingOpaqueNight`: vertex light = three lights + ambient
+(`c25`), clamped to 0..1 as vertex colours are; UV0 for the texture, UV0 ×
+`c38` for the `Night-Light` texture, where `c38` holds 1 / `Light-Tile-X`,
+1 / `Light-Tile-Y` (the program stores the reciprocals, a 0 counting as
+1), so the map is tiled uv / Light-Tile. Pixel (`BuildingOpaqueNight2b`,
+what a shader model 3 card runs): `saturate(lerp(nightLight, 2 × texture ×
+light, texture.a)) × (noise.a + 0.6)`, the noise effects.dat's
+`noise2_64_DXT3` at uv × 0.2; so windows (texture alpha 0) show the unlit
+night-light map, in patches. Alpha out = `(1 − texture.a) × nightLight.b ×
+3`, presumably feeding a glow pass. Implemented as
 `Shading::BuildingNight`, without the glow.
+
+### Track programs: what their effects do
+
+Decoded from the programs' property handling and their effects' shader
+model 3 techniques (the research notes). "Lights" is the three lights by
+the normal, clamped to 0..1 wherever they arrive as a vertex colour;
+"ambient" the atmosphere's AmbientColour / 511; the alpha test is the
+device's ≥ 128 / 255 for every program. Ported in `TrackModel::material`
+as `gfx::Lighting` and blend modes.
+
+| Program | What it draws |
+|---|---|
+| Anim Alpha-Add (`0x21`) | The texture added as it is (ONE, ONE, colour and alpha), both sides, no depth writes, no fog. Frame = the scene time × FPS; with a playlist, its entry at frame mod its length; the cell = that mod X-Cells × Y-Cells. Playlist items are 1-based; `a-b` plays a..b up or down, `a*k` plays a k times, an item starting at 0 adds nothing (no shipped list uses `-` or `*`) |
+| Standard Alpha Test (`0x05`) | `2 × texture × (lights × shadow + ambient)` with the instance's shadow map, or without one `2 × texture × (lights + ambient)`; alpha-tested; culled only when Single-sided. At night a shadowed instance draws `texture × shadow` (the night effect's name is not read in the code: probable) |
+| Standard Fade-Out (`0x20`) | Alpha blended (RGB only, no depth writes, no alpha test): `2 × texture × (lights + ambient)`, alpha = texture alpha × `1 − (d − Fade Start) / (Fade End − Fade Start)` clamped, `d` the view depth (cm along the camera's forward axis). No shadow map |
+| AmbientLit (`0x26`) | `2 × texture × saturate(ambient × Ambient 4x Mult / 64)` per channel; alpha-tested, both sides; no lights |
+| Specular Opaque (`0x06`) | `2 × texture × saturate(ambient + lights + s × spec) + saturate(s × Specular Highlight / 255)`, `s` the Blinn highlight of light 1 (half vector between the view and the light) to the power Shininess, none where the surface faces away from the light; `spec` = Specular Colour × light 1's colour / 511. No shadow map |
+| Shiny Opaque (`0x18`) | The static environment cube along the reflected view: `f = saturate(facing × Front + (1 − facing) × Side)`, `k = saturate((f + saturate(4 × env.a × f)) × (1 − texture.a))`, colour = `saturate(k × env + (1 − k) × 2 × texture × saturate(ambient + lights))`. Its Z-Bias is never read; no shadow map |
+| Shiny Unlit Opaque (`0x27`) | `texture × env` (the static cube along the reflected view), no depth writes; the fresnel keys unused |
+| Chrome (`0x1a`) on tracks | The cars' chrome formula, reflecting the frame's environment cube (the cars' live one, else the static one); its Z-Bias is never read |
+| Building Opaque (`0x2a`) by day | `BuildingOpaque2b`: the lit texture (`2 × texture × saturate(ambient + lights)`) mixed with the static cube by `(1 − texture.a) / 2`, the reflection's direction moved by `(noise × 2 − 0.5) × 0.012` (noise at uv); then × `noise.g × 0.12 + 0.94` (noise at uv × 8) and × the cloud shadows `cloud.g × 0.7 + 0.5` (read at the cloud uv + red × 0.05); alpha = env.a × `(1 − texture.a) / 2` ([effects.md](effects.md#building-glass)) |
+| Sea (`0x30`) | Not ported yet. An instance with a shadow map draws `sea2b`, which ignores the scroll and tile keys: a normal rippled by two noise reads animated by the effect's own clock, the frame's cube mixed with the (unscrolled) texture by `(1 − n.y) × facing³`, × (shadow + ambient / 255), × a noise term. One without draws `SeaNoShadow`: the texture twice (uv0 + scroll 1, uv0 × tile + scroll 2), combined overlay-style, tinted by the atmosphere's ZenithColour, plus a highlight read through a normalising texture the game makes at start-up (open) |
+
+Cloud Sprite (`0x25`) is used by no track or model: the skies' clouds are
+Unlit ABlend, Standard Alpha Blend, Anim Alpha-Add, Standard Alpha Test and
+Constant Colour meshes.
 
 ### Animated track programs (viewer's reading)
 
@@ -155,10 +185,10 @@ Implemented from the properties alone; the programs' own handling isn't decoded 
 
 | Program | Properties used | Viewer |
 |---|---|---|
-| Sea (`0x30`) | `U-Scroll1`, `V-Scroll1`, `U-Tile`, `V-Tile` | First layer: tiled, scrolling (the second layer is not drawn) |
+| Sea (`0x30`) | `U-Scroll1`, `V-Scroll1`, `U-Tile`, `V-Tile` | First layer: tiled, scrolling (its two looks above not ported yet) |
 | Water (`0x2e`) | `U-Tile`, `V-Tile` | Tiled |
 | Unlit Sign Scroll (`0x12`) | `X-Speed`, `Y-Speed` | Scrolling |
-| Unlit Sign Anim (`0x13`), Anim Alpha-Add (`0x21`) | `X-Cells`, `Y-Cells`, `FPS`, `Playlist` | Cells of the texture shown in playlist order (1-based cell numbers, e.g. `1 1 1 2 3 4 3 2 ...`) |
+| Unlit Sign Anim (`0x13`), Anim Alpha-Add (`0x21`) | `X-Cells`, `Y-Cells`, `FPS`, `Playlist` | Cells of the texture shown in playlist order (1-based cell numbers, e.g. `1 1 1 2 3 4 3 2 ...`; Anim Alpha-Add's decoded above) |
 | Crowd Sprite (`0x23`), Crowd Sprite Anim (`0x2f`) | `X-Cells`, `Y-Cells`, `Part`, `Min-FPS`, `Max-FPS`, `Ambient-Multiplier` | Each spectator's own cell and frame rate from its vertex colour (below) |
 
 Not implemented: Tree-Sprite's sprites and wind, the Sea's second layer,
