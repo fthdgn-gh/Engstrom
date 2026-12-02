@@ -30,6 +30,7 @@
 #if ENGSTROM_DEV_TOOLS
 #include "key_script.h"
 #endif
+#include "play/error_screen.h"
 #include "play/game_folder.h"
 #include "play/race_setup.h"
 #include "play/track_session.h"
@@ -173,7 +174,14 @@ int run(int argc, char** argv) {
     play::ScreenSettings settings;
     settings.uiAnchored = args.uiAnchored;
     settings.uiScaledText = args.uiScaledText;
-    settings.gameDir = play::resolveGameFolder(args.game, programFolder);
+#if ENGSTROM_DEV_TOOLS
+    // (Testing) ENGSTROM_NO_GAME_SEARCH: as if no place held the game (the
+    // error screen's list of places).
+    const bool searchNothing = std::getenv("ENGSTROM_NO_GAME_SEARCH") != nullptr;
+#else
+    const bool searchNothing = false;
+#endif
+    settings.gameDir = play::resolveGameFolder(args.game, programFolder, searchNothing);
     core::Layers layers;
     layers.portDir = programFolder;
     core::setLayers(std::move(layers));
@@ -583,7 +591,19 @@ int main(int argc, char** argv) {
     try {
         return run(argc, argv);
     } catch (const std::exception& e) {
-        core::logError(e.what());
+        // Whatever stopped it is told on screen, in a window of its own
+        // (play::showProblem), and in the log.
+        Args args;
+        parseArgs(argc, argv, args);
+        play::ErrorScreenOptions screen;
+        if (args.windowGiven) screen.width = args.width, screen.height = args.height;
+#if ENGSTROM_DEV_TOOLS
+        if (!args.shots.empty()) {
+            std::filesystem::create_directories(args.shots);
+            screen.shot = args.shots + "/problem.png";
+        }
+#endif
+        play::showProblem(play::problemFrom(e), screen);
         return 1;
     }
 }

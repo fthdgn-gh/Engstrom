@@ -6,6 +6,7 @@ add_library(engstrom_play STATIC
     car_visuals.cpp
     controls_preset.cpp
     controls_screen.cpp
+    error_screen.cpp
     exposure.cpp
     frame_stats.cpp
     front_end_audio.cpp

@@ -331,6 +331,33 @@ another `video::Decoder` backend or `video/none` (no movies). The movies'
 sound plays through the front end's mixer (docs/formats/movies.md). The front-end music is the `music1` loop
 (9.7 s), already playable by the audio code.
 
+## When Engstrom cannot start
+
+Anything that stops Engstrom (`engstrom` catches it in `main`) is shown on
+a screen of its own before it quits, never as a silent exit or an OS
+dialog: `play::showProblem` opens a window and draws in Engstrom's own
+pixel font (`play::PixelFont`, all of printable ASCII, case kept), so it
+needs none of the game's files nor the port's `config/` and `data/`. It
+shows:
+
+- what is wrong, as a `play::Problem` (thrown as `play::ProblemError`
+  where it is found), or an exception's own text ("Engstrom stopped");
+- where Engstrom looked, each place with how it came to it and what it
+  found there: not set, no such folder, no `scripts.dat` in it, or the
+  files missing from an install found (`play::resolveGameFolder` checks
+  the archives and folders Engstrom reads: `scripts.dat`, `ui.dat`,
+  `textures.dat`, `mesh.dat`, `models.dat`, `effects.dat`, `carmesh.dat`,
+  `cartextures.dat`, `audio/`, `cars/`, `movies/`, `tracks/`);
+- what to do, by platform: on the desktop, put Engstrom in the Juiced
+  folder or start it once with `--game DIR`; on a console, copy the
+  install into its folder (`platform::gameFolderHints`);
+- where the log is (the same text is written there first).
+
+Any key or button quits (keys held as it opens count once let go). The
+text shrinks to fit small screens (the Vita's). Testing: `--shots DIR`
+saves `problem.png` and quits; `ENGSTROM_NO_GAME_SEARCH` (dev builds) makes
+the search find nothing.
+
 ## Saves and progress
 
 Nothing is written. The profiles in the save folder are listed and a
