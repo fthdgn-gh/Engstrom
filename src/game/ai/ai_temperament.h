@@ -46,6 +46,9 @@ public:
     void start(bool named, Dice& dice);
     void update(const Input& in, float seconds);
     int mode() const { return mode_; }
+    // A generic driver worn out: attacking with the meter above 1.9 for over
+    // 5 s; its next mistake is a spin, at once (Mistakes::Input::forced).
+    bool exhausted(bool named) const;
     float meter() const { return meter_; }
     // A mistake began: a crew's driver over 1.9 eases off (mode 0, the meter
     // 0.5 down, no decision for 5 s; after a spin it decides again at once);
@@ -130,6 +133,7 @@ public:
         int playerPlace = 0;
         bool hard = false;    // the HARD difficulty
         float every = 40.5f;  // DriverMode's interval
+        bool forced = false;  // DriverMode::exhausted: a spin as soon as it steers at speed
     };
     // Overrides the decision while a mistake lasts. Returns which mistake
     // began this step, if one did.

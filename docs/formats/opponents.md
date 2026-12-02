@@ -243,8 +243,10 @@ handbrake 0.7, throttle 0.7, brake 0.5) or, one time in eleven, a **spin**
 (1.2 s: full lock into the turn, handbrake 1, brake 0; over when slower
 than 5 m/s), then 5 s without. A named driver (the arcade's are) makes them
 ten times more rarely while the player is ahead, and five times more
-rarely on hard (both together: fifty). Not ported: forced spins of
-exhausted generic drivers.
+rarely on hard (both together: fifty). A generic driver worn out
+(attacking with its meter above 1.9 for more than 5 s) is forced: its
+interval is 0 and the mistake is always a spin, so it spins at the first
+steer at speed.
 
 ### Panic
 
@@ -339,9 +341,8 @@ With the horn timer below zero and either meter above zero, the
 car sounds its horn and the timer is set to −5; otherwise the timer counts
 down and, below −5, is set to a random 0–9 s (`rand() % 10`). So it honks
 while held up, and once it lets go it waits 0–9 s before it may again.
-The game skips teammates (cars of the same crew) in two of the three ways
-the blocked meter fills (not when backing off); the port knows a
-neighbour's crew (`CarNearby::teammate`) but still counts every car. The
+Teammates (cars of the same crew) do not fill it in two of the three ways
+(the car close ahead, the car alongside); touching does, whoever it is. The
 port draws the horn's random numbers apart from the driver's, so honking
 never changes a race (`game::Traffic::horn`).
 

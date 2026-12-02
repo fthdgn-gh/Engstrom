@@ -942,6 +942,14 @@ void Vehicle::step(float seconds, const VehicleControls& controls, const Collisi
     state_ = advance(s0, sum, dt / 6.0f);
     fix(state_);
     projectOutOfContacts();
+    // The creep killer: below 0.3 m/s the body loses 2 m/s^2 of its speed
+    // (its spin kept); slower than one step of that, it turns round with
+    // what is left over, as the game codes it. docs/formats/car-dynamics.md,
+    // "Contacts".
+    {
+        const float s = length(state_.momentum * invMass_);
+        if (s < 0.3f) state_.momentum = state_.momentum * ((s - 2.0f * dt) / (s + 1.1920929e-7f));
+    }
     for (size_t i = 0; i < wheels_.size(); ++i) wheels_[i].info.spin = state_.wheel[i];
     updateWheelCentres();
     externalForce_ = externalTorque_ = {0, 0, 0};

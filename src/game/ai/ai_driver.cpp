@@ -119,6 +119,7 @@ physics::VehicleControls AiDriver::drive(physics::Vehicle& car, const Situation&
     m.playerPlace = s.playerPlace;
     m.hard = s.hard;
     m.every = mode_.mistakeInterval();
+    m.forced = mode_.exhausted(named);
     const Mistakes::Began began = mistakes_.update(next_, m, dice_, seconds);
     if (began != Mistakes::Began::None) mode_.afterMistake(named, began == Mistakes::Began::Spin);
     spun_ = mistakes_.spunOut() || std::fabs(headingError_) > 2.1991f;

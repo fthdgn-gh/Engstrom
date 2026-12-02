@@ -190,6 +190,10 @@ void DriverMode::order(int step, int cap) {
     mode_ = mode;
 }
 
+bool DriverMode::exhausted(bool named) const {
+    return !named && mode_ == 2 && meter_ > kHot && above_ > 5.0f;
+}
+
 float DriverMode::mistakeInterval() const {
     if (meter_ > kHot && mode_ != 0) return 0.5f;
     return mode_ == 1 ? (2.0f - meter_) * 100.0f + 12.0f : mode_ == 2 ? (2.0f - meter_) * 20.0f + 0.5f : 200.0f;
@@ -252,11 +256,14 @@ Mistakes::Began Mistakes::update(DriverDecision& d, const Input& in, Dice& dice,
     if (left_ == 0.0f) {
         // Ready for one: a chance each frame while steering at speed.
         float every = in.every;
-        if (!in.named) every *= kGenericRarer;  // (an exhausted one's forced spins: not ported)
+        if (in.forced)
+            every = 0.0f;  // worn out: a spin at the first chance
+        else if (!in.named)
+            every *= kGenericRarer;
         if (in.named && in.playerPlace > 0 && in.playerPlace < in.place) every *= kNamedRarer;
         if (in.named && in.hard) every *= kHardRarer;
         if (std::fabs(d.steering) > kMistakeSteering && in.speed > kMistakeSpeed && dice.roll() * every < seconds) {
-            spin_ = dice.roll() < kSpinChance;
+            spin_ = dice.roll() < kSpinChance || in.forced;
             left_ = (spin_ ? kSpinTime : kWobbleTime) + kCalm;
             side_ = d.steering > 0.0f ? 1.0f : -1.0f;
             return spin_ ? Began::Spin : Began::Wobble;

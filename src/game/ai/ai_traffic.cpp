@@ -104,7 +104,7 @@ void Traffic::yield(Pedals& pedals, const std::vector<CarNearby>* cars, const Ro
                 if (n.local.z < kClose) {
                     pedals.throttle = 0.0f;
                     pedals.brake = 1.0f;
-                    blocked_ += kBlockedRate * seconds;  // every car counts as a rival (no crews yet)
+                    if (!n.teammate) blocked_ += kBlockedRate * seconds;  // a rival holding it up
                     if (road.speed < kStoppedSpeed && road.raceTime > 1.25f && swerve_ == 0.0f) {
                         // Stopped behind it: swerve out, away from the side it is off its line.
                         swerve_ = kSwerveTime;
@@ -118,9 +118,9 @@ void Traffic::yield(Pedals& pedals, const std::vector<CarNearby>* cars, const Ro
                 pedals.throttle = 0.0f;
                 if (road.touchingCars && !road.sprint) {
                     pedals.brake = 1.0f;
-                    blocked_ += kBlockedRate * seconds;
+                    blocked_ += kBlockedRate * seconds;  // touching: any car
                 }
-                blocked_ += kBlockedRate * seconds;
+                if (!n.teammate) blocked_ += kBlockedRate * seconds;
             }
         }
     }
