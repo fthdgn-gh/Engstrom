@@ -652,6 +652,17 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
             showMessage("career_buy_done");
         return;
     }
+    // "Car purchased": the SELECT that closes it is the showroom's too
+    // (the game's box does not hold the press), which leaves to the hub,
+    // saved.
+    if (name == "career_buy_done") {
+        const std::string top = navigator_.top();
+        dealer_.closeBuy();
+        if (auto route = flow_.route(top, "leave")) follow(*route);
+        if (career_.career()) career_.career()->moneyChangedSinceMark();
+        if (!career_.save()) showMessage("save_failed");
+        return;
+    }
     // The workshop's "Repair this car for": charged and repaired.
     if (name == "career_workshop_repair") {
         if (answer == play::MsgBox::Answer::Yes && !navigator_.top().empty()) dealer_.repair(window(navigator_.top()));
