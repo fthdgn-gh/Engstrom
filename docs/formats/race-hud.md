@@ -431,8 +431,10 @@ takes the changes at once (`TrackSession::Config::options`); they last
 through RESTART and RETRY and are written to the port's settings file as
 a page is left. TRACK MAP turned on again mid-race shows what turning it
 off hid (what the game does there: open). The lap-record check runs on
-RESTART's and ABANDON's YES (`TrackSession::submitBestLap`). Not ported:
-the cheat, the loading screen's default art on the way back.
+RESTART's and ABANDON's YES (`TrackSession::submitBestLap`). Every way
+out of a race comes back through the loading screen with its own art
+(`FrontEnd::raceEnded`). Not ported: the cheat (the cheats screen is
+partly decoded).
 
 Open (checks in the game): the rows and texts as above; the music and the
 engines while paused, and whether the music resumes where it stopped; a
