@@ -149,6 +149,12 @@ void CarDamage::update(float& steering, float& nitroLeft, float& turbo, bool has
         turbo_ = true;
         turbo = 1.0f;  // no boost
     }
+    // The neon: damaged, then gone (one step apart at least).
+    if (!neonDamaged_) {
+        if (f > 0.5f) neonDamaged_ = true;
+    } else if (f > 0.99f) {
+        neonGone_ = true;
+    }
     if (hasNitro) {
         if (!leak_) {
             if (f > 0.99f && nitroLeft != 0.0f) leak_ = true;

@@ -37,6 +37,7 @@ bool needsRepair(const CarRecord& car);
 struct RaceDamage {
     std::array<float, 256> cells{};
     bool steering = false, turbo = false, leak = false;
+    bool neonDamaged = false, neonGone = false;  // the neon flickered / was destroyed
 };
 // Kept with the car after a career race: each cell's damage up to its cap of
 // 20 (as the save keeps it, x 12.75 truncated), the failures latched.

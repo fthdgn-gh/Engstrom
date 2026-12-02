@@ -199,6 +199,13 @@ void CarVisuals::drawGroundDecals(gfx::Device& device) {
             for (int k = 0; k < 3; ++k) {
                 rgba[k] = std::trunc(std::trunc(neonColours_[i][size_t(k)] * day) * (1.0f - tilt));
             }
+            // Damage (docs/formats/damage.md): a damaged neon is off one game
+            // frame in four at random, a destroyed one off. The draw here
+            // hashes the race step and the car (the game's rand() % 4).
+            const game::CarDamage& damage = driver_->session().car(int(i)).damage;
+            const uint32_t step = uint32_t(driver_->session().steps());
+            const uint32_t hash = (step * 2654435761u) ^ (uint32_t(i) * 40503u);
+            if (damage.neonGone() || (damage.neonDamaged() && (hash >> 16) % 4 == 0)) rgba[0] = rgba[1] = rgba[2] = 0;
             decal->setNeonColour(rgba);
         }
         decal->draw(device);

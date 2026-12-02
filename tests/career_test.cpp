@@ -110,6 +110,22 @@ bool eventsHold(const Career& career) {
 
 int main() {
     {
+        // A neon destroyed in a race: its slot empty until a full repair puts
+        // it back; another race first clears the damage flag, so it stays lost.
+        game::career::CarRecord car;
+        car.visual[9] = 0;
+        game::career::RaceDamage hit;
+        hit.neonDamaged = hit.neonGone = true;
+        game::career::addRaceDamage(car, hit);
+        check(car.visual[9] == -1 && car.neonDamaged == 1, "a destroyed neon leaves its slot empty");
+        game::career::CarRecord repaired = car;
+        game::career::repairCar(repaired);
+        check(repaired.visual[9] == 0 && repaired.neonDamaged == 0, "a full repair puts the neon back");
+        game::career::addRaceDamage(car, game::career::RaceDamage{});
+        game::career::repairCar(car);
+        check(car.visual[9] == -1, "raced again first: the neon is lost");
+    }
+    {
         // The race-respect gap and its bonuses (docs/formats/career.md,
         // "Respect in the race"): the player's crew (0) with two cars.
         namespace rs = game::career::respect;

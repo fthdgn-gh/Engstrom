@@ -517,7 +517,10 @@ int run(int argc, char** argv) {
                 if (frontEnd.careerRaceRunning()) {
                     std::vector<game::career::DriverFinish> finishes;
                     for (const play::TrackSession::CarFinish& f : race->carFinishes())
-                        finishes.push_back({f.finished, f.time, -1, {f.dents, f.steering, f.turbo, f.leak}});
+                        finishes.push_back({f.finished,
+                                            f.time,
+                                            -1,
+                                            {f.dents, f.steering, f.turbo, f.leak, f.neonDamaged, f.neonGone}});
                     const play::TrackSession::Outcome o = race->outcome();
                     frontEnd.careerRaceEnded(finishes, race->crewContacts(), o.showOffScore, !o.challengeFailed,
                                              race->standingsBeforeFinish(), race->standingsBeforeFinishTime());

@@ -84,7 +84,8 @@ float bodyDamage(const CarRecord& car) {
 }
 
 void repairCar(CarRecord& car) {
-    // Open: the game also puts back a damaged neon's slot.
+    // A damaged neon is put back (destroyed or not).
+    if (car.neonDamaged) car.visual[9] = 0;
     car.damage.fill(0);
     car.brakeWear = car.tyreWear = 0;
     car.nitroTank = 15.0f;
@@ -106,6 +107,11 @@ void addRaceDamage(CarRecord& car, const RaceDamage& damage) {
     if (damage.steering) car.steeringDamaged = 1;
     if (damage.turbo) car.turboBlown = 1;
     if (damage.leak) car.nitroLeak = 1;
+    // The neon: the flag is the race's own (each race starts it clear); a
+    // destroyed one leaves its slot empty until a full repair.
+    const bool neon = car.visual[9] >= 0;
+    car.neonDamaged = neon && damage.neonDamaged ? 1 : 0;
+    if (neon && damage.neonGone) car.visual[9] = -1;
 }
 
 RaceDamage poorCarDamage(int pattern, core::CrtRandom& random) {

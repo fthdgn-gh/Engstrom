@@ -949,8 +949,8 @@ TrackSession::LiveResult TrackSession::currentResult() const {
     for (int i = 0; i < session.carCount(); ++i) {
         const auto& car = session.car(i);
         const game::CarDamage& d = car.damage;
-        r.cars.push_back(
-            {car.finished, car.finishTime, d.cellDents(), d.steeringDamaged(), d.turboBlown(), d.nitroLeaking()});
+        r.cars.push_back({car.finished, car.finishTime, d.cellDents(), d.steeringDamaged(), d.turboBlown(),
+                          d.nitroLeaking(), d.neonDamaged(), d.neonGone()});
     }
     r.contacts = session.crewContacts();
     r.beforeFinish = session.standingsBeforeFinish();

@@ -304,7 +304,10 @@ RaceOutcome runRace(const std::string& installDir, const CareerRace& race, const
         const auto& c = session.car(i);
         const game::CarDamage& d = c.damage;
         outcome.drivers.push_back(
-            {c.finished, c.finishTime, -1, {d.cellDents(), d.steeringDamaged(), d.turboBlown(), d.nitroLeaking()}});
+            {c.finished,
+             c.finishTime,
+             -1,
+             {d.cellDents(), d.steeringDamaged(), d.turboBlown(), d.nitroLeaking(), d.neonDamaged(), d.neonGone()}});
     }
     for (size_t k = 0; k < outcome.contactDamage.size(); ++k)
         outcome.contactDamage[k] = float(session.crewContacts()[k]);

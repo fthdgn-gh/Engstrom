@@ -134,6 +134,10 @@ public:
     bool pullsRight() const { return pullRight_; }
     bool turboBlown() const { return turbo_; }
     bool nitroLeaking() const { return leak_; }
+    // The neon (when the car has one): damaged past 0.5 front damage (it
+    // flickers), gone past 0.99 after that.
+    bool neonDamaged() const { return neonDamaged_; }
+    bool neonGone() const { return neonGone_; }
     // The reversing light breaks past this rear damage: 0.1 for some car
     // types, else 0.5 (set when the car is made).
     void setReversingThreshold(float r) { reversingAt_ = r; }
@@ -158,6 +162,7 @@ private:
     bool hasFront_ = false, hasRear_ = false, hasBonnet_ = false;
     bool headlights_ = false, brakeLights_ = false, reversing_ = false;
     bool steering_ = false, pullRight_ = false, turbo_ = false, leak_ = false;
+    bool neonDamaged_ = false, neonGone_ = false;
     float reversingAt_ = 0.5f;
     Rand15 random_;
     std::vector<Dent> dents_;

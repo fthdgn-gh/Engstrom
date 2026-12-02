@@ -171,7 +171,7 @@ public:
         // What the race left on the car: each damage cell's dent and the
         // failures latched.
         std::array<float, game::DentGrid::kCells> dents{};
-        bool steering = false, turbo = false, leak = false;
+        bool steering = false, turbo = false, leak = false, neonDamaged = false, neonGone = false;
     };
     // Both of the live race (a replay played since does not change them).
     std::vector<CarFinish> carFinishes() const;
