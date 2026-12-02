@@ -694,12 +694,25 @@ void RaceSession::trackLeader() {
             leadTiming_ = false;
         }
     }
-    if (leadPause_ != 0.0f || cars_.empty()) return;
+    if (cars_.empty()) return;
+    // Down the order, the pause checked at each car: a new car in first
+    // place is timed; an AI car that wiped out is announced (and pauses
+    // the rest).
     const std::vector<int> byPlace = order();
-    if (byPlace[0] != leading_) {
-        leading_ = byPlace[0];
-        leadHold_ = 2.0f;
-        leadTiming_ = true;
+    for (size_t i = 0; i < byPlace.size(); ++i) {
+        if (leadPause_ != 0.0f) continue;
+        const int e = byPlace[i];
+        if (i == 0 && e != leading_) {
+            leading_ = e;
+            leadHold_ = 2.0f;
+            leadTiming_ = true;
+        }
+        const Car& c = cars_[size_t(e)];
+        if (!c.player && c.ai.spun() && e != wipedOut_) {
+            wipedOut_ = e;
+            ++wipeOuts_;
+            leadPause_ = 2.0f;
+        }
     }
 }
 

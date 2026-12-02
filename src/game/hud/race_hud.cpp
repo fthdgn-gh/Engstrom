@@ -17,10 +17,11 @@ constexpr size_t kTextNewBestLap = 30, kTextFastestLap = 31, kTextNewLapRecord =
                  kTextSt = 37, kTextNitroLow = 87, kTextNitroEmpty = 88, kTextSteeringDamaged = 761,
                  kTextTurboDamaged = 762, kTextNitroLeak = 763, kTextMph = 1494, kTextKph = 1495, kTextFinalLap = 1771,
                  kTextSlowDown = 1844, kTextBrakeNow = 1845, kTextCarAhead = 35, kTextCarBehind = 36, kTextSplit = 1773,
-                 kTextFirstPlace = 1776, kTextHasFinished = 1774, kTextCrewNames = 108, kTextTarget = 43,
-                 kTextSpeedAchieved = 45, kTextAchieveTargetSpeed = 46, kTextDriveFaster = 47, kTextOptimumChange = 78,
-                 kTextEarlyChange = 79, kTextLateChange = 80, kTextHeat = 554, kTextBoring = 371,
-                 kTextCarMultiplier = 776, kTextTargetScore = 777, kTextMaxCombo = 1915;
+                 kTextFirstPlace = 1776, kTextHasFinished = 1774, kTextCrewNames = 117, kTextNewLeader = 1633,
+                 kTextHasWipedOut = 1775, kTextTarget = 43, kTextSpeedAchieved = 45, kTextAchieveTargetSpeed = 46,
+                 kTextDriveFaster = 47, kTextOptimumChange = 78, kTextEarlyChange = 79, kTextLateChange = 80,
+                 kTextHeat = 554, kTextBoring = 371, kTextCarMultiplier = 776, kTextTargetScore = 777,
+                 kTextMaxCombo = 1915;
 constexpr float kSplitTime = 2.0f, kGapTime = 3.0f;  // seconds shown
 // The curve arrow, made when the HUD opens, and its colours by bend
 // size; the text's thresholds (m/s over the advisory speed).
@@ -363,26 +364,36 @@ void RaceHud::update(const RaceSession& session, int player, float seconds) {
     }
     lapsSeen_ = race.laps();
     // The race feed (after 5 s of racing), the first of: a car
-    // has finished, "<driver> <crew> HAS FINISHED" (the crews' names are
-    // english.txt 108 + crew; the player's own names live in the save, not
-    // read: no line for it); a new leader, "1ST PLACE" when it is this car.
-    // Not ported: the other leaders' line (its first words not read yet) and
-    // "HAS WIPED OUT" (what sets it is not decoded).
+    // has finished, "<driver> <CREW> HAS FINISHED"; a new leader, "1ST
+    // PLACE" when it is this car, else "NEW LEADER: <driver> - <CREW>"; an
+    // AI car wiped out, "<CREW> <driver>: HAS WIPED OUT" (the crews' names
+    // english.txt 117 + crew, upper case). Not ported: the player's own and
+    // crew 0's names (where the game takes them is open), so those cars
+    // have no line.
     const bool finisher = session.finishers() != finishersSeen_;
     const bool newLeader = session.leadChanges() != leadChangesSeen_;
+    const bool wipeOut = session.wipeOuts() != wipeOutsSeen_;
     finishersSeen_ = session.finishers();
     leadChangesSeen_ = session.leadChanges();
-    if (session.raceTime() >= 5.0f) {
+    wipeOutsSeen_ = session.wipeOuts();
+    const auto named = [&](int who) {
+        return who >= 0 && who != player && session.car(who).crew > 0 && !session.car(who).driverName.empty();
+    };
+    const auto crewName = [&](int who) { return text(kTextCrewNames + size_t(session.car(who).crew)); };
+    if (options_.feed && session.raceTime() >= 5.0f) {
         if (finisher) {
             const int who = session.lastFinisher();
-            if (who >= 0 && who != player) {
-                const RaceSession::Car& c = session.car(who);
-                if (c.crew > 0 && !c.driverName.empty()) {
-                    message(c.driverName + " " + text(kTextCrewNames + size_t(c.crew)) + " " + text(kTextHasFinished));
-                }
+            if (named(who)) message(session.car(who).driverName + " " + crewName(who) + " " + text(kTextHasFinished));
+        } else if (newLeader) {
+            const int who = session.leader();
+            if (who == player) {
+                message(text(kTextFirstPlace));
+            } else if (named(who)) {
+                message(text(kTextNewLeader) + ": " + session.car(who).driverName + " - " + crewName(who));
             }
-        } else if (newLeader && session.leader() == player) {
-            message(text(kTextFirstPlace));
+        } else if (wipeOut) {
+            const int who = session.wipedOut();
+            if (named(who)) message(crewName(who) + " " + session.car(who).driverName + ": " + text(kTextHasWipedOut));
         }
     }
     if (session.raceTime() > 0.0f) recordFade_ -= seconds;

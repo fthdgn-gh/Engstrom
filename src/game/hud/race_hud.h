@@ -70,6 +70,7 @@ public:
         // the speed challenge only the arrow.
         bool aids = true;
         bool splits = true;  // SPLIT1 (not in sprints)
+        bool feed = true;    // the race feed (finishers, leaders, wipe-outs): circuit and point-to-point races
         // A sprint's heat (0-based) of how many: "HEAT n / N" at its start,
         // and the gear changes judged (EARLY / OPTIMUM / LATE CHANGE).
         bool sprint = false;
@@ -117,6 +118,7 @@ private:
     float recordFade_ = 1e7f;   // seconds left of the record panels
     int lapsSeen_ = 0;          // to spot a completed lap
     int leadChangesSeen_ = 0;   // to spot a new race leader
+    int wipeOutsSeen_ = 0;      // ... and an AI car wiping out
     int finishersSeen_ = 0;     // ... and a car finishing
     bool limiterHigh_ = false;  // the rev needle's flicker at the limiter
     float limiterClock_ = 0;    // s into the limiter needle's current position

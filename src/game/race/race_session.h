@@ -186,6 +186,12 @@ public:
         cars_[size_t(index)].ai.cornering = cornering;
     }
     int leader() const { return leader_; }          // the car last announced, -1 if none
+    // AI cars wiping out as the HUD hears of them (the same tracker: a car
+    // that spun out, or faces more than 126 degrees off its line, while no
+    // announcement is pausing it; never the same car twice in a row): the
+    // count, and the last one.
+    int wipeOuts() const { return wipeOuts_; }
+    int wipedOut() const { return wipedOut_; }
     float raceDistance() const { return finish_; }  // cm, from the start line to the finish
     const RouteLine& line() const { return line_; }
     const ProgressLine& progressLine() const { return progressLines_[0]; }  // FAST: what distances count on
@@ -397,6 +403,7 @@ private:
     // still to hold it, whether it is being timed, the pause between
     // announcements.
     int leading_ = -1, leader_ = -1, leadChanges_ = 0;
+    int wipedOut_ = -1, wipeOuts_ = 0;
     float leadHold_ = 0, leadPause_ = 0;
     bool leadTiming_ = false;
     void trackLeader();

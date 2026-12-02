@@ -118,6 +118,7 @@ void RaceScreen::openRaceHud(const ScreenSettings& o, const scene::TrackModel& t
                                 race->type != "TestDrive");
     hud.aidArrow = aidArrow(o.driverAids);
     hud.splits = !race || race->type != "Sprint";
+    hud.feed = !race || race->type == "Circuit" || race->type == "P2P";
     hud.aidText = aidText(o.driverAids);
     if (series_) {
         hud.sprint = true;

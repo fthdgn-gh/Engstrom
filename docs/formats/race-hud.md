@@ -108,25 +108,31 @@ best, or its first lap, run-up included), then the race's fastest
 faster, or the first anyone completes). A gameplay video shows "FASTEST LAP"
 on completing lap 1 in the lead.
 
-**The race feed** (offline, from 5 s of racing, in some game
-modes, which ones is open): one 2 s message, the first of
-- a car has just finished: "<driver> <crew> HAS FINISHED" (1774);
-- a new leader: "1ST PLACE" (1776) when it is this car, else a string not
-  read yet + ": <driver> - <crew>";
-- a car has wiped out (a progress flag, meaning not decoded):
-  "<crew> <driver>: HAS WIPED OUT" (1775).
-The race tracks the leader each frame: the car in first
-place is timed and announced once it has held it 2 s (frame time); announcements and wipe-outs then pause new timing for 2 s, counted
-down 0.02 a call, not by time.
+**The race feed** (circuit and point-to-point races only, one local
+player, from 5 s of racing): one 2 s message, with CLICK, the first of
+- a car has just finished, any car: "<driver> <CREW> HAS FINISHED" (1774;
+  two finishing between updates: only the last);
+- a new leader: "1ST PLACE" (1776) when it is this car, else "NEW LEADER:
+  <driver> - <CREW>" (1633);
+- an AI car has wiped out: "<CREW> <driver>: HAS WIPED OUT" (1775).
+The crew is english.txt 117 + crew, upper case ("URBAN MAULERZ"); the
+driver the crew member's short name. The race tracks the leader each frame,
+down the order with a pause checked at each car: the car in first place is
+timed and announced once it has held it 2 s (frame time); an AI car whose
+wipe-out flag is up and that was not the last one announced is announced
+at once; announcements then pause the tracker for 2 s, counted down 0.02 a
+call, not by time. The flag is the AI's own, set in its mistakes' update
+for one frame: a spin mistake still under way with the car below 5 m/s
+(which ends the spin), or the car facing more than 126° off its line. The
+player's car never has it.
 
 The port shows "NEW LAP RECORD", "FINAL LAP", "FASTEST LAP", "NEW BEST LAP",
-"LAP COMPLETE", the nitro warnings, "1ST PLACE"
-(`RaceSession::leadChanges`, the pause counted per 60 Hz step) and the AI's
-"<driver> <crew> HAS FINISHED" (crew names: english.txt 108 + crew, 109
-"Urban Maulerz" .. 116 "Legion"; drivers: their crew's leader in
-cmscrews.txt). Not ported: the player's own line (its names are in the save),
-the other leaders' line (its first words, not read yet) and
-"HAS WIPED OUT".
+"LAP COMPLETE", the nitro warnings and the feed
+(`RaceSession::leadChanges` and `wipeOuts`, the pause counted per 60 Hz
+step, the flag `AiDriver::spun`). Not ported: the lines for the player's
+car and crew 0's cars (where the game takes their names is open: the
+save's crew 0 and the typed crew name, GUESS), and an arcade driver's own
+member name (the port names its crew's leader).
 
 ## Driving aids
 
