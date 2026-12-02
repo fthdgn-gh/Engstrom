@@ -57,6 +57,9 @@ public:
     // A race finished (its outcome by the arcade's rules): the progress, and
     // whether there is news for `arcade_results`.
     game::ArcadeProgress::News finishRace(const std::vector<game::ArcadeProgress::Result>& results);
+    // The "win all races" cheat (WIN.): from now on, for this run of the
+    // game, every arcade race left (finished or abandoned) is won.
+    void setWinAll() { winAll_ = true; }
     // The results window (`arcade_results`): the news's title and comment.
     void openResults(play::FrontEndWindow& w);
     const game::ArcadeProgress::News& news() const { return news_; }
@@ -93,6 +96,7 @@ private:
     std::unique_ptr<play::TurntableView> turntable_;  // the race list's car, made as the list first opens
     std::unique_ptr<play::RoutePreview> map_;         // the race list's map, likewise
     int turntableRace_ = -1;                          // the race whose car and route were last shown
+    bool winAll_ = false;
 };
 
 } // namespace engstrom

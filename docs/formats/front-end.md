@@ -339,13 +339,32 @@ other movie lists (`videos`, `vid_extras`) or the replay loader.
 - **CHEATS** (`CMSCheats`): four letters, A–Z and `.` with UP / DOWN,
   LEFT / RIGHT between them (round), the focused one between its arrows;
   ACCEPT checks them: a code plays WARNING and says its line, then the
-  extras; anything else "Invalid Cheat Code." (1507). Of the game's eight
-  codes only PINT can be typed (the others start with "1"): every arcade
-  race, car and route unlocked and both special series open, "Arcade /
-  Custom mode Unlocked" (395).
+  extras; anything else "Invalid Cheat Code." (1507). The game's table
+  has eight codes, but it ships with seven disabled: their first letter
+  replaced by "1", which the letters cannot show (tools such as
+  JuicedEditor put the letters back). Only PINT can be typed as shipped.
+  By their original codes:
 
-The port: `engstrom::ExtrasScreens`, the codes in `config/cheats.toml`; the
-high scores from its own copy of the records file, else the game's; PINT's
+  | Code | Shipped | What it does | Line |
+  |---|---|---|---|
+  | PINT | PINT | every arcade race, car and route unlocked, both special series open | 395 "Arcade / Custom mode Unlocked" |
+  | DOSH | 1OSH | the career's money 10,000,000 | 396 "You have more cash" |
+  | RESP | 1ESP | each rival crew: two races placed counted, respect 2000, the HOST right, its leader a phone contact "<short name> (<crew>)"; then every rival's respect applied (its rights granted) and the award and respect queues emptied | 397 "Everyone now respects you" |
+  | CARS | 1ARS | each of the 53 cars: a race placed counted, its unlock steps given (100), every performance, styling and paint level to 10, then every performance level to 3 (Prototype); then one new car of each model 1..52, owned or not, a palette colour each, until the garage holds 55 | 398 "You now have all the cars" |
+  | CREW | 1REW | every crew mate not yet in the crew joins | 399 "You now have a full crew" |
+  | CHAR | 1HAR | character test mode: a developer clip browser in the grid walk | 400 "Character test mode active" |
+  | WIN. | 1IN. | every arcade race judged is won, and ABANDON wins it, until the game is closed | 401 "Win all races active" |
+  | ALL. | 1LL. | PINT, DOSH, RESP, CARS and CREW, then the rivals' skill offset at its highest (0) | 402 "All cheats applied" |
+
+  A "race placed" adds 1 to the player's judged races and every crew's
+  pink-slip counter.
+
+The port: `engstrom::ExtrasScreens`, the codes in `config/cheats.toml` by
+their original names (CHAR left out: the port has no clip browser); the
+career ones (`game::career::cheatMoney` and the rest) change the profile's
+saved career, none when it has none; WIN. holds for the arcade (where the
+game's third reader, in the career's results, is not decoded); the high
+scores from its own copy of the records file, else the game's; PINT's
 unlock is saved with the arcade progress ([saves.md](saves.md));
 `UiScreen::setMenuFit` cuts the PLAYER column's names.
 

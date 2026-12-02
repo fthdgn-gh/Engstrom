@@ -10,6 +10,7 @@
 #include "core/log.h"
 #include "core/sections.h"
 #include "core/text.h"
+#include "game/career/career_cheats.h"
 #include "platform/platform.h"
 #include "video/decoder.h"
 
@@ -1037,9 +1038,19 @@ void FrontEnd::followCustom(const std::string& name, CustomScreens::Choice c) {
 }
 
 void FrontEnd::applyCheat(const std::string& effect) {
+    // The game's cheat table (config/cheats.toml): the career ones on the
+    // profile's career (game::career::cheatMoney...), win-all for the arcade
+    // for this run, unlock-arcade below; "all" the arcade's and the career's.
+    namespace gc = game::career;
+    if (effect == "money") career_.cheat([](gc::Career& c, const std::string&) { gc::cheatMoney(c); });
+    if (effect == "respect") career_.cheat([](gc::Career& c, const std::string&) { gc::cheatRespect(c); });
+    if (effect == "all-cars") career_.cheat([](gc::Career& c, const std::string&) { gc::cheatAllCars(c); });
+    if (effect == "full-crew") career_.cheat([](gc::Career& c, const std::string& n) { gc::cheatFullCrew(c, n); });
+    if (effect == "win-all") arcade_.setWinAll();
+    if (effect == "all") career_.cheat([](gc::Career& c, const std::string& n) { gc::cheatAll(c, n); });
+    if (effect != "unlock-arcade" && effect != "all") return;
     // unlock-arcade: every race, car and route of the arcade unlocked, both
     // special series open (the game's unlock-all); saved with the progress.
-    if (effect != "unlock-arcade") return;
     arcade_.progress()->unlockAll();
     assets::ArcadeSave save = arcadeSave_ ? *arcadeSave_ : assets::ArcadeSave{};
     save.carLocked.assign(53, false);

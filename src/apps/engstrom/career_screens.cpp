@@ -104,6 +104,26 @@ bool CareerScreens::save() {
     return profile_.write(game::career::writeCareerSave(career_->state()));
 }
 
+bool CareerScreens::cheat(const std::function<void(game::career::Career&, const std::string& playerName)>& apply) {
+    if (!career_) {
+        if (!profile_.read || !loadData()) return false;
+        const auto section = profile_.read();
+        if (!section) return false;
+        try {
+            auto career = std::make_unique<game::career::Career>(data_, random_);
+            if (profile_.crew) career->setPlayerCrew(profile_.crew());
+            career->load(game::career::readCareerSave(*section));
+            career_ = std::move(career);
+            calendar_ = std::make_unique<CareerCalendar>(*career_, strings_);
+        } catch (const std::exception& e) {
+            core::logWarning(std::string("cheats: the career could not be read: ") + e.what());
+            return false;
+        }
+    }
+    apply(*career_, profile_.name ? profile_.name() : std::string());
+    return save();
+}
+
 void CareerScreens::showHeader(play::FrontEndWindow& w) {
     // Cash and the date (docs/formats/career.md, "The hub").
     const game::career::CareerState& s = career_->state();

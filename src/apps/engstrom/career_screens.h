@@ -53,6 +53,10 @@ public:
     void newGame();
     // The career into the profile; false when it could not be written.
     bool save();
+    // A cheat (game::career::cheatMoney...) on the profile's career: the one
+    // open, else the one saved (none: nothing to change), then saved.
+    // `playerName` is the profile's.
+    bool cheat(const std::function<void(game::career::Career&, const std::string& playerName)>& apply);
 
     // The hub opened: its header, WORKSHOP only with cars; the day's rules
     // that run as it opens (the bail-out, the free repair). The line of the

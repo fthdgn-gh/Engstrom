@@ -1,12 +1,58 @@
 # The CHEATS page's codes (docs/formats/front-end.md, "Extras"): four
 # characters (A-Z or .), what they do, and the game's text line said when
-# they are entered. The game's table (in its executable) has eight, but on
-# PC only PINT can be typed: the others start with "1", which the page's
-# letters cannot show. So PINT alone is listed; a mod may add more.
-# Effects: unlock-arcade (every arcade race, car and route unlocked, the
-# developer and Extreme Nitrous series open).
+# they are entered. The game's table (in its executable) has eight, but it
+# ships with seven of them disabled: their first letter replaced by "1",
+# which the page's letters cannot show (1OSH for DOSH, 1ESP for RESP...).
+# They are listed here by their original codes, as tools such as
+# JuicedEditor restore them. A mod may add more.
+#
+# Effects:
+#   unlock-arcade  every arcade race, car and route unlocked, the developer
+#                  and Extreme Nitrous series open
+#   money          the career's money 10,000,000
+#   respect        every rival crew at 2000 respect with the HOST right
+#   all-cars       every car's upgrades and styling unlocked, a new car of
+#                  each model (until the garage holds 55)
+#   full-crew      every crew mate joins
+#   win-all        every arcade race left (finished or abandoned) is won,
+#                  until the game is closed
+#   all            unlock-arcade, money, respect, all-cars, full-crew, and
+#                  the rivals' skill at its highest
+# The career ones change the profile's saved career (none yet: nothing).
+# Not listed: CHAR (line 400, "Character test mode"), the game's
+# developer clip browser in the grid walk, which Engstrom does not have.
 
 [[cheat]]
 code    = "PINT"
 effect  = "unlock-arcade"
 message = 395
+
+[[cheat]]
+code    = "DOSH"
+effect  = "money"
+message = 396
+
+[[cheat]]
+code    = "RESP"
+effect  = "respect"
+message = 397
+
+[[cheat]]
+code    = "CARS"
+effect  = "all-cars"
+message = 398
+
+[[cheat]]
+code    = "CREW"
+effect  = "full-crew"
+message = 399
+
+[[cheat]]
+code    = "WIN."
+effect  = "win-all"
+message = 401
+
+[[cheat]]
+code    = "ALL."
+effect  = "all"
+message = 402

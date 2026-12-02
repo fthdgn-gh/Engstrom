@@ -8,6 +8,7 @@
 #include "core/crt_random.h"
 #include "game/career/career_bets.h"
 #include "game/career/career_cars.h"
+#include "game/career/career_cheats.h"
 #include "game/career/career_data.h"
 #include "game/career/career_hosting.h"
 #include "game/career/career_respect.h"
@@ -411,6 +412,30 @@ int main() {
         const std::vector<uint8_t> bytes = writeCareerSave(s);
         check(bytes.size() == kCareerSaveSize && writeCareerSave(readCareerSave(bytes)) == bytes,
               "the career saved and read back");
+    }
+    {
+        // The cheats (docs/formats/front-end.md, "Extras"): ALL. on a new career.
+        const auto data = madeUpData();
+        core::CrtRandom random(7);
+        Career career(data, random);
+        career.startNew("Tester");
+        const int judged = career.state().player.racesJudged;
+        game::career::cheatAll(career, "Tester");
+        const CareerState& s = career.state();
+        check(s.player.money == 10000000, "DOSH: 10,000,000");
+        bool respected = true;
+        for (int c = 1; c < kCrews; ++c) {
+            const CrewState& crew = s.crews[size_t(c)];
+            respected = respected && crew.respect == 2000 && crew.rights[0] && crew.rights[1] && crew.rights[2] &&
+                        crew.rights[3];
+        }
+        check(respected, "RESP: every rival at 2000 with every right");
+        check(s.player.racesJudged == judged + 16 + kCarTable, "RESP and CARS count races placed (16 + 53)");
+        check(s.garage.size() == 2 + 52, "CARS: a car of each model 1..52 added");
+        check(s.player.partUnlocks[5][3] == 3 && s.player.visualUnlocks[5][3] == 10 && s.player.paintUnlock[5] == 10,
+              "CARS: parts at Prototype, styling and paint at 10");
+        check(s.player.mateCount == kMates, "CREW: every mate joined");
+        check(s.player.rivalSkill == 0.0f, "ALL.: the rivals' skill offset at 0");
     }
     std::printf("%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;

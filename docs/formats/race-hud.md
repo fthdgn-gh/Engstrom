@@ -439,8 +439,8 @@ a page is left. TRACK MAP turned on again mid-race shows what turning it
 off hid (what the game does there: open). The lap-record check runs on
 RESTART's and ABANDON's YES (`TrackSession::submitBestLap`). Every way
 out of a race comes back through the loading screen with its own art
-(`FrontEnd::raceEnded`). Not ported: the cheat (the cheats screen is
-partly decoded).
+(`FrontEnd::raceEnded`); with the "Win all races" cheat (WIN.,
+[front-end.md](front-end.md)) an abandoned arcade race counts as won.
 
 Open (checks in the game): the rows and texts as above; the music and the
 engines while paused, and whether the music resumes where it stopped; a

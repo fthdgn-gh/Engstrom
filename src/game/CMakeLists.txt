@@ -20,6 +20,7 @@ add_library(engstrom_game STATIC
     camera/tv_camera.cpp
     career/career.cpp
     career/career_cars.cpp
+    career/career_cheats.cpp
     career/career_tuning.cpp
     career/career_dyno.cpp
     career/career_styling.cpp

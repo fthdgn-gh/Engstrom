@@ -318,8 +318,12 @@ game::ArcadeProgress::News ArcadeScreens::finishRace(const std::vector<game::Arc
     // of all of them.
     news_ = {};
     const assets::ArcadeRace* r = chosenRace();
-    for (const game::ArcadeProgress::Result& result : results) {
-        if (!r || !game::ArcadeProgress::passed(*r, result)) continue;
+    // With the win-all cheat, the race is won whatever came of it (the
+    // game's pass rule, and ABANDON calling it with a win).
+    std::vector<game::ArcadeProgress::Result> judged = results;
+    if (winAll_ && judged.empty()) judged.push_back({});
+    for (const game::ArcadeProgress::Result& result : judged) {
+        if (!r || !(winAll_ || game::ArcadeProgress::passed(*r, result))) continue;
         const game::ArcadeProgress::News n = progress_->won(series_, race_);
         news_.seriesComplete = news_.seriesComplete || n.seriesComplete;
         news_.finalRaceUnlocked = news_.finalRaceUnlocked || n.finalRaceUnlocked;
