@@ -57,6 +57,9 @@ assets::CarLook recordLook(const CarRecord& car, const CareerData& data) {
     rgb(car.decalColour, look.decalColour);
     look.tint = float(car.tintPercent) / 100.0f;
     look.rideHeight = car.rideHeight;
+    look.dials = true;
+    rgb(car.dialPanel, look.dialPanel);
+    rgb(car.dialText, look.dialText);
     rgb(car.base, look.paint.base);
     rgb(car.metallic, look.paint.metallic);
     rgb(car.pearl, look.paint.pearlescent);

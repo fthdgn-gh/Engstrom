@@ -131,6 +131,9 @@ void RaceScreen::openRaceHud(const ScreenSettings& o, const scene::TrackModel& t
             const assets::DialColour& c = carDefs.dialColours[size_t(o.hudColour)];
             std::copy(c.panel, c.panel + 3, hud.panel);
             std::copy(c.text, c.text + 3, hud.text);
+        } else if (o.hudOwnColours) {
+            std::copy(o.hudPanel, o.hudPanel + 3, hud.panel);
+            std::copy(o.hudText, o.hudText + 3, hud.text);
         }
     }
     if (!o.records.empty()) {

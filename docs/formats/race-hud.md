@@ -224,7 +224,9 @@ REVSBG, MAPGLOW and the DIGITAL_BG_* panels, the text colour to SPEED, GEAR,
 TIME, BEST, LR_TIME and WR_TIME, and the larger of the two (as 0xAARRGGBB
 numbers) to the rev needle and MSG1. The random customise on the car select
 screen does not change it; what a car never styled starts with is open.
-The viewer takes `--hud-colour n` (default 2, the files' own orange).
+The viewer takes `--hud-colour n` (default 2, the files' own orange). In
+a career race the player's car brings its record's dial colours (the
+styling shop's DIALS), as the game's HUD reads them from the car.
 
 ## Respect
 

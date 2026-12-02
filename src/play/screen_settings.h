@@ -17,8 +17,11 @@ struct ScreenSettings {
     bool uiScaledText = false;  // text stretched with the layout, not at its own size
     bool kph = false;           // the HUD's speed in km/h (default mph, as the game)
     int hudColour = -1;         // a [DialColour] of cardefs.txt; -1 the car record's own
-    std::string records;        // lap records in the game's format (SAVE/HS/USERDATA); empty: none
-    bool debugHud = false;      // the viewer's own HUD instead of the game's
+    // The car record's own (a career car's chosen dials), when it has them.
+    bool hudOwnColours = false;
+    float hudPanel[3] = {0, 0, 0}, hudText[3] = {1, 1, 1};
+    std::string records;    // lap records in the game's format (SAVE/HS/USERDATA); empty: none
+    bool debugHud = false;  // the viewer's own HUD instead of the game's
     // The game's widescreen option (its lenses: the race cameras', the menus'
     // 3D views'). On, as the user's game has it, until the options are read.
     bool widescreen = true;

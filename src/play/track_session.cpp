@@ -117,9 +117,14 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
             }
             laps = c.race->laps;
             game::markBodyKit(entries, looks);  // the custom spoilers' and bumpers' downforce
-            // The player's car again, in the race's livery.
+            // The player's car again, in the race's livery; its HUD colours.
             for (size_t i = 0; i < entries.size() && i < looks.size(); ++i) {
                 if (!entries[i].player) continue;
+                if (looks[i].dials) {
+                    config_.screen.hudOwnColours = true;
+                    std::copy(looks[i].dialPanel, looks[i].dialPanel + 3, config_.screen.hudPanel);
+                    std::copy(looks[i].dialText, looks[i].dialText + 3, config_.screen.hudText);
+                }
                 car_ = std::make_unique<scene::CarModel>(device_, c.gameDir, c.car, nullptr, &looks[i]);
                 car_->setLights(false, false, track_->night() || c.wet);
             }
@@ -176,7 +181,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
 
     // A sprint's heats are kept from heat to heat (RaceScreen's results).
     const bool sprint = c.race && c.race->type == "Sprint";
-    screen_ = std::make_unique<RaceScreen>(device_, c.screen, track_.get(), driver_.get(), c.race,
+    screen_ = std::make_unique<RaceScreen>(device_, config_.screen, track_.get(), driver_.get(), c.race,
                                            sprint ? &sprintSeries_ : nullptr, config_.respect.get());
     screen_->setSound(config_.uiSound);
     screen_->setCareer(config_.career);

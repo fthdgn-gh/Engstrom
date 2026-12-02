@@ -33,6 +33,10 @@ struct CarLook {
     bool neon = false;                          // slot 9 fitted
     float neonColour[3] = {1, 0, 0};
     float tint = 0;  // the glass's base opacity toward black
+    // The race HUD's colours (its panels and text; a career car's record):
+    // used when set (race-hud.md, "HUD colours").
+    bool dials = false;
+    float dialPanel[3] = {0, 0, 0}, dialText[3] = {1, 1, 1};
     // The sponsor stickers (docs/formats/car-defs.md, "Sponsor stickers"):
     // the maker of each performance part fitted (categories 0..8, "" none)
     // on its sticker, in this colour; all "" with the stickers off.
