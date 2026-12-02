@@ -156,6 +156,7 @@ CareerRace careerRace(const Career& career, const Meeting& meeting, const Meetin
         r.looks.push_back(look);
         r.gridIndex.push_back(int(i));
     }
+    markBodyKit(r.entries, r.looks);  // the custom spoilers' and bumpers' downforce
     return r;
 }
 
@@ -187,6 +188,7 @@ CareerRace testDriveRace(const Career& career, int garageIndex) {
     r.entries.push_back(entry);
     r.looks.push_back(recordLook(record, data));
     r.gridIndex.push_back(0);
+    markBodyKit(r.entries, r.looks);  // the custom spoilers' and bumpers' downforce
     return r;
 }
 

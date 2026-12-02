@@ -30,10 +30,12 @@ physics::CollisionMesh flatGround() {
 }
 
 // The dynamometer's car: traction control on (every frame, in the game) and
-// no air drag (its DragCoefficient reads 0 on the rollers, 1.55 in a race).
+// no air drag nor airfoils (its DragCoefficient reads 0 on the rollers, 1.55
+// in a race, and its airfoil list is empty).
 assets::CarDynamics onRollers(assets::CarDynamics d) {
     d.asr = true;
     d.dragCoefficient = 0.0f;
+    d.airfoils.clear();
     return d;
 }
 

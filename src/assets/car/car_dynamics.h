@@ -45,6 +45,14 @@ struct DynamicsCollider {
     std::string surfaceType;  // when given
 };
 
+// A wing: a force growing with the speed squared, at a point of the car,
+// and extra drag (docs/formats/car-dynamics.md, "Airfoils").
+struct DynamicsAirfoil {
+    std::array<float, 3> position{};  // m, the car's model space
+    std::array<float, 3> force{};     // N per (m/s)^2, the car's frame
+    float drag = 0;                   // added to DragCoefficient
+};
+
 struct CarDynamics {
     std::string name;
     bool isCar = false;    // [BeginCar] (else a dynamic or collision object)
@@ -67,6 +75,7 @@ struct CarDynamics {
     std::vector<DynamicsContact> contacts;
     std::vector<DynamicsWheel> wheels;
     std::vector<DynamicsCollider> colliders;
+    std::vector<DynamicsAirfoil> airfoils;  // [BeginAirfoil] blocks, and the custom spoiler's and front bumper's
 };
 
 // Parses a dynamics file. Values persist from block to block as in the game's

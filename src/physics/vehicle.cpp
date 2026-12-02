@@ -68,6 +68,10 @@ Vehicle::Vehicle(const assets::CarDynamics& car, const VehicleUpgrades& upgrades
     auto inv = [&](float f) { return f * mass_ > 0 ? 1.0f / (f * mass_) : 0.0f; };
     invInertia_ = {inv(car.inertia[0]), inv(car.inertia[1]), inv(car.inertia[2])};
     centreOfGravity_ = {car.centreOfGravity[0], car.centreOfGravity[1], car.centreOfGravity[2]};
+    for (const assets::DynamicsAirfoil& a : car.airfoils) {
+        const Vec3 at{a.position[0], a.position[1], a.position[2]};
+        airfoils_.push_back({at - centreOfGravity_, {a.force[0], a.force[1], a.force[2]}, a.drag});
+    }
     abs_ = car.abs;
     asr_ = car.asr;
     asrFactor_ = car.asrFactor;
@@ -772,9 +776,16 @@ Vehicle::Derivative Vehicle::evaluate(const State& s, float dt) {
         apply(f.normal + f.friction, r * c.arm, 1.0f);
     }
 
-    // Air drag: -v/|v| x |v|^2 x DragCoefficient x the slipstream factor, at
-    // the centre of gravity.
-    force = force - v * (core::dot(v, v) * drag_ * slipstream_ / (length(v) + kEpsilon));
+    // Airfoils: their force x |v|^2 at their point, both turning with the
+    // car; their drag adds to the car's. Air drag: -v/|v| x |v|^2 x the drag
+    // x the slipstream factor, at the centre of gravity.
+    const float speed2 = core::dot(v, v);
+    float drag = drag_;
+    for (const Airfoil& a : airfoils_) {
+        apply(r * (a.force * speed2), r * a.arm, 1.0f);
+        drag += a.drag;
+    }
+    force = force - v * (speed2 * drag * slipstream_ / (length(v) + kEpsilon));
 
     // The wheels: the tyre's torque plus what resists the spin.
     for (size_t i = 0; i < wheels_.size(); ++i) {

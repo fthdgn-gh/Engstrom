@@ -265,7 +265,14 @@ private:
 
     // Parameters.
     float mass_ = 0, invMass_ = 0, localGravity_ = 1, timeFactor_ = 1;
-    float drag_ = 0;              // DragCoefficient: N per (m/s)^2
+    float drag_ = 0;  // DragCoefficient: N per (m/s)^2
+    // Airfoils: their point from the centre of gravity and force per (m/s)^2
+    // (both in the car's frame), and their drag.
+    struct Airfoil {
+        core::Vec3 arm, force;
+        float drag = 0;
+    };
+    std::vector<Airfoil> airfoils_;
     float slipstream_ = 1.0f;     // drag factor, see setSlipstream()
     core::Vec3 invInertia_;       // body frame, diagonal
     core::Vec3 centreOfGravity_;  // model space (m)

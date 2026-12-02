@@ -30,6 +30,10 @@ LookTables loadLookTables(const std::string& installDir);
 void fitStickers(assets::CarLook& look, const std::array<int, assets::kPartCategories>& slots,
                  const assets::PartCatalogue& catalogue);
 
+// Each entry's custom spoiler and front bumper from its look (slots 3 and 0
+// past the STANDARD part): their downforce (FittedParts, game::applyParts).
+void markBodyKit(std::vector<RaceEntry>& entries, const std::vector<assets::CarLook>& looks);
+
 // One look per entry, in the entries' order (game::arcadeEntries).
 std::vector<assets::CarLook> arcadeLooks(const RaceSpec& race, const std::vector<RaceEntry>& entries,
                                          const assets::CarDefs& defs, const assets::PartCatalogue& catalogue,

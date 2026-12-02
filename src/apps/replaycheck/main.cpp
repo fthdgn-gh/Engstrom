@@ -23,6 +23,7 @@
 #include "core/game_files.h"
 #include "core/log.h"
 #include "core/text.h"
+#include "game/race/car_looks.h"
 #include "game/race/car_value.h"
 #include "game/race/race_car.h"
 #include "game/race/race_session.h"
@@ -115,7 +116,11 @@ std::unique_ptr<Race> setUp(const std::string& installDir, const assets::ArcadeR
     }
     session.setAiLevel(race->aiLevel);
     const game::PartsData parts = game::loadPartsData(installDir);
-    for (const game::RaceEntry& e : game::arcadeEntries(spec, game::loadCrews(installDir), &parts.catalogue)) {
+    // The cars as the game makes them: parts, and the looks' body kits (downforce).
+    std::vector<game::RaceEntry> entries = game::arcadeEntries(spec, game::loadCrews(installDir), &parts.catalogue);
+    game::markBodyKit(
+        entries, game::arcadeLooks(spec, entries, parts.carDefs, parts.catalogue, game::loadLookTables(installDir)));
+    for (const game::RaceEntry& e : entries) {
         game::addRaceEntry(session, e, game::loadRaceCar(installDir, e.car, e.parts, &parts), e.player,
                            e.car + (e.player ? "*" : ""));
     }

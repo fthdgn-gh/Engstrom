@@ -289,7 +289,7 @@ the horn (the garage's horn part, `carhorn<n>`).
 | Tyres | every tyre contact's `LateralMu` × D (the combined-slip constant follows; `LongitudinalMu` unchanged) |
 | Gear slider | the forward ratios × (1 + 2·(slider − 0.5)·0.1); not reverse, not the final drive |
 | Gearbox, wheels, ICE | nothing in the physics |
-| Custom spoiler / front bumper | a downforce airfoil (0.25·\|v\|² at −1.5 m / 0.15·\|v\|² at +1.5 m); **not ported** |
+| Custom spoiler / front bumper | a downforce airfoil (0.25·\|v\|² at −1.5 m / 0.15·\|v\|² at +1.5 m): below |
 
 No part changes the rev limit or the mass. Damage can blow a turbo (factor
 back to 1.0) or make the nitro tank leak ([damage.md](damage.md)).
@@ -324,9 +324,25 @@ parts) × the speed in rad/s × 2.8 is the power; the highest, × 0.00048103448
 with Competition parts: 376 (peak at 6750 rpm); race 2's Celica SS-I: 291.
 `game::carBhp`.
 
-The reader also accepts `[BeginAirfoil]` blocks
-(`Position`, `Force`, `DragCoefficient`: a force growing with |v|² and extra
-drag), but no file uses them.
+### Airfoils
+
+An airfoil is a force growing with the speed squared at a point of the
+car, with extra drag: in the body step its `Force` × |v|² is applied at its
+`Position` less the centre of gravity, both in the car's own frame (the
+step sums its forces in the car's frame: gravity is turned into it, an
+airfoil's force is not), and its `DragCoefficient` adds to the car's.
+
+- A **custom spoiler** (the look's spoiler slot past the STANDARD part)
+  adds one at (0, 0, −1.5) m with Force (0, −0.25, 0), no drag; a **custom
+  front bumper** (front bumper slot) one at (0, 0, +1.5) m with Force
+  (0, −0.15, 0). So 400 N at 40 m/s from a spoiler, mostly on the rear axle.
+  Arcade cars with a mod level get random custom kits, so they have them
+  too; career cars by their record. On the dynamometer the list is empty.
+- The reader also takes `[BeginAirfoil]` blocks (`Position`, `Force`,
+  `DragCoefficient`); no shipped file has one.
+
+`physics::Vehicle` (the airfoils), `game::applyParts` and
+`game::markBodyKit` (which cars have a custom kit).
 
 ### Off-road drag
 

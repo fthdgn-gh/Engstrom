@@ -116,6 +116,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
                                           game::loadLookTables(c.gameDir));
             }
             laps = c.race->laps;
+            game::markBodyKit(entries, looks);  // the custom spoilers' and bumpers' downforce
             // The player's car again, in the race's livery.
             for (size_t i = 0; i < entries.size() && i < looks.size(); ++i) {
                 if (!entries[i].player) continue;

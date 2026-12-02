@@ -142,4 +142,12 @@ std::vector<CarLook> arcadeLooks(const RaceSpec& race, const std::vector<RaceEnt
     return looks;
 }
 
+void markBodyKit(std::vector<RaceEntry>& entries, const std::vector<assets::CarLook>& looks) {
+    constexpr size_t kFrontBumper = 0, kSpoiler = 3;
+    for (size_t i = 0; i < entries.size() && i < looks.size(); ++i) {
+        entries[i].parts.customSpoiler = looks[i].slots[kSpoiler] > 0;
+        entries[i].parts.customFrontBumper = looks[i].slots[kFrontBumper] > 0;
+    }
+}
+
 } // namespace game

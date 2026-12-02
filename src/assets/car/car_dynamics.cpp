@@ -25,6 +25,7 @@ CarDynamics parseCarDynamics(const std::string& text, const std::string& name) {
     DynamicsContact contact;  // staging: persists across contact blocks (the game's reader does the same)
     DynamicsWheel wheel;      // staging: persists across wheels
     DynamicsCollider collider;
+    DynamicsAirfoil airfoil;
     Block block = Block::None;
 
     auto fail = [&](const Line& l, const std::string& what) {
@@ -83,8 +84,21 @@ CarDynamics parseCarDynamics(const std::string& text, const std::string& name) {
             car.frontWeightDistribution = number(l, 0);
         } else if (k == "LocalGravity") {
             car.localGravity = number(l, 0);
-        } else if (k == "DragCoefficient" && block != Block::Airfoil) {
+        } else if (k == "DragCoefficient" && block == Block::Airfoil) {
+            airfoil.drag = number(l, 0);
+        } else if (k == "DragCoefficient") {
             car.dragCoefficient = number(l, 0);
+        } else if (k == "[BeginAirfoil]") {
+            block = Block::Airfoil;
+            airfoil = DynamicsAirfoil{};
+        } else if (k == "[EndAirfoil]") {
+            if (block != Block::Airfoil) fail(l, "end of an airfoil that was not begun");
+            car.airfoils.push_back(airfoil);
+            block = Block::None;
+        } else if (k == "Position" && block == Block::Airfoil) {
+            airfoil.position = vec3(l);
+        } else if (k == "Force" && block == Block::Airfoil) {
+            airfoil.force = vec3(l);
         } else if (k == "Sleep") {
             car.sleep = {number(l, 0), number(l, 1)};
         } else if (k == "TorqueCurveX") {

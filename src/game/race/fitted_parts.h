@@ -23,6 +23,9 @@ struct FittedParts {
     float chip = 1.0f;                              // engine torque factor, 0.95..1.05
     float nitroTank = 0.0f;
     int horn = 1;  // carhorn<n>
+    // A custom spoiler and front bumper (a look's slots 3 and 0 past the
+    // STANDARD part): downforce (applyParts; game::markBodyKit sets them).
+    bool customSpoiler = false, customFrontBumper = false;
 
     FittedParts() { slot.fill(-1); }
     int operator[](assets::PartCategory c) const { return slot[size_t(c)]; }
@@ -45,8 +48,8 @@ FittedParts arcadeParts(const assets::PartCatalogue& catalogue, int modLevel, st
 // Applies `parts` to a car's dynamics and engine upgrades:
 // brakes, suspension springs, engine torque (exhaust, induction, chip),
 // tyre grip, gear ratios, turbo and nitro. `stockTurbo`: the car's
-// cardefs STOCKTURBO (a turbo of 1.01 without a turbo part). Custom
-// spoilers' and bumpers' downforce is not ported.
+// cardefs STOCKTURBO (a turbo of 1.01 without a turbo part). A custom
+// spoiler or front bumper adds its downforce airfoil.
 void applyParts(const FittedParts& parts, const assets::PartCatalogue& catalogue, bool stockTurbo,
                 assets::CarDynamics& dynamics, physics::VehicleUpgrades& upgrades);
 

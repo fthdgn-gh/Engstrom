@@ -53,6 +53,10 @@ void applyParts(const FittedParts& parts, const assets::PartCatalogue& catalogue
     // The gear slider: the forward ratios (not reverse, not the final drive).
     const float ratio = 1.0f + 2.0f * (parts.gearSlider - 0.5f) * kGearSliderRange;
     for (float& r : dynamics.forwardGearRatios) r *= ratio;
+    // A custom spoiler: downforce 1.5 m behind the model's origin; a custom
+    // front bumper: less of it 1.5 m ahead (N per (m/s)^2; no extra drag).
+    if (parts.customSpoiler) dynamics.airfoils.push_back({{0, 0, -1.5f}, {0, -0.25f, 0}, 0});
+    if (parts.customFrontBumper) dynamics.airfoils.push_back({{0, 0, 1.5f}, {0, -0.15f, 0}, 0});
 }
 
 } // namespace game

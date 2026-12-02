@@ -231,6 +231,34 @@ LiftOff liftOff(const physics::CollisionMesh& plain, float kmh, float stick) {
     return r;
 }
 
+// Driven straight at a steady `target` m/s on `plain`: the tyres' total load
+// and the rear axle's (N, the last second's mean).
+struct Loads {
+    float total = 0, rear = 0, speed = 0;
+};
+Loads steadyLoads(const assets::CarDynamics& dynamics, const physics::CollisionMesh& plain, float target) {
+    physics::Vehicle car(dynamics);
+    car.place({0, 2, -2400000}, 0.0f);
+    const float dt = 1.0f / 60.0f;
+    Loads l;
+    int n = 0;
+    for (float t = 0; t < 30.0f; t += dt) {
+        physics::VehicleControls c;
+        c.throttle = std::clamp(0.4f + (target - car.forwardSpeed()) * 0.5f, 0.0f, 1.0f);
+        car.step(dt, c, &plain);
+        if (t >= 29.0f) {
+            float all = 0;
+            for (int w = 0; w < 4; ++w) all += car.wheelInfo(w).load;
+            l.total += all;
+            l.rear += car.wheelInfo(2).load + car.wheelInfo(3).load;
+            l.speed += car.forwardSpeed();
+            ++n;
+        }
+    }
+    l.total /= float(n), l.rear /= float(n), l.speed /= float(n);
+    return l;
+}
+
 core::Vec3 origin(const physics::Vehicle& car) {
     const core::Mat4 m = car.placement();
     return {m.m[3], m.m[7], m.m[11]};
@@ -266,6 +294,21 @@ int main() {
     check(speed > 20.0f, "accelerates past 72 km/h in 5 s");
     check(car.gear() > 2, "the automatic gearbox shifts up");
     check(std::fabs(origin(car).x - rest.x) < 100.0f, "drives straight");
+
+    // A custom spoiler's airfoil (0.25 N per (m/s)^2 down, 1.5 m behind):
+    // at a steady 40 m/s the tyres carry its 400 N more, most of it behind.
+    {
+        const physics::CollisionMesh plain = makeGround(0.0f, 2500000.0f);
+        assets::CarDynamics winged = makeCar();
+        winged.airfoils.push_back({{0, 0, -1.5f}, {0, -0.25f, 0}, 0});
+        const Loads plainCar = steadyLoads(makeCar(), plain, 40.0f), wingCar = steadyLoads(winged, plain, 40.0f);
+        const float expected = 0.25f * wingCar.speed * wingCar.speed;
+        std::printf("  spoiler at %.1f m/s: +%.0f N on the tyres (expected %.0f), rear +%.0f N\n", wingCar.speed,
+                    wingCar.total - plainCar.total, expected, wingCar.rear - plainCar.rear);
+        check(std::fabs((wingCar.total - plainCar.total) - expected) < 0.1f * expected,
+              "a spoiler's downforce reaches the tyres");
+        check(wingCar.rear - plainCar.rear > 0.5f * expected, "mostly on the rear axle");
+    }
 
     // Flat out for a minute on a 50 km plain: air drag (DragCoefficient
     // 1.55, the game's default) holds it to a top speed.

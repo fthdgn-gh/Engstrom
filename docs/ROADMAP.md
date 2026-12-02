@@ -71,7 +71,7 @@ the feature they belong to.
 | Vehicle model: suspension, tyres, engine, clutch, gearbox, aids | done | done | [formats/car-dynamics.md](formats/car-dynamics.md) |
 | Collisions with the track and other cars | done | partial | The "clipping" seen in `race45.jrp` was the viewer's camera passing through walls (fixed with the game's chase camera); hulls stay within about 25 cm of walls |
 | Surfaces (grip, soft ground) | done | done | |
-| Upgrades' effect on handling (turbo, tyres, ...) | done | partial | Every part and the turbo spool ([formats/car-dynamics.md](formats/car-dynamics.md#upgrades)); arcade cars get theirs by mod level; custom spoilers' and bumpers' downforce not ported; damage blows the turbo and leaks the nitro ([formats/damage.md](formats/damage.md)) |
+| Upgrades' effect on handling (turbo, tyres, ...) | done | partial | Every part and the turbo spool ([formats/car-dynamics.md](formats/car-dynamics.md#upgrades)); arcade cars get theirs by mod level; custom spoilers' and bumpers' downforce; damage blows the turbo and leaks the nitro ([formats/damage.md](formats/damage.md)) |
 | Off-road drag and jolts | done | done | Sand and grass slow the car and jolt it ([formats/car-dynamics.md](formats/car-dynamics.md#off-road-drag)); the torque's lever a GUESS |
 | Nitro | partial | partial | Burn, rev limit and the torque factor from the nitro part ported ([formats/car-dynamics.md](formats/car-dynamics.md#upgrades)); the AI's nitro and `ExtremeNitro` races ported ([formats/opponents.md](formats/opponents.md#nitro)) |
 | Slipstream | done | done | [formats/car-dynamics.md](formats/car-dynamics.md); the position the game measures from (centre of gravity assumed) not checked |
