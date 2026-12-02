@@ -61,7 +61,9 @@ void CareerTuningShop::open(play::FrontEndWindow& w, game::career::Career& caree
     }
     s.setMenuItems("MENU", captions);
     s.setMenuItems("BACKMENU", barText);
-    s.setMenuItemTextures("BACKMENU", barTextures);
+    // The bar is each item's selected texture only (the game's
+    // AddTexturedItem "" ui_pan5_green): the highlight behind the cursor.
+    s.setMenuItemTextures("BACKMENU", std::vector<std::string>(barTextures.size()), barTextures);
     const game::career::CareerCar& info = d.cars[size_t(game::career::recordCar(r, d))];
     s.setText("CARNAME", info.def ? info.def->displayName : info.id);
     for (const char* id : kValues) s.setVisible(id, false);

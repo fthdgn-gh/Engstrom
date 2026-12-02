@@ -879,11 +879,13 @@ CareerStylingShop::Choice CareerStylingShop::stepSponsor(play::FrontEndWindow& w
     if (item->action == "remove") {
         r.stickers = 0;
         career_->garageChanged();
+        relook();  // the car in the garage without them
         return Choice::Back;
     }
     // SHOW turns them on; both go to the colour chart for their colour.
     if (item->action == "show") r.stickers = 1;
     career_->garageChanged();
+    relook();
     go_ = "colour";
     return Choice::Go;
 }
