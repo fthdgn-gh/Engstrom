@@ -308,8 +308,11 @@ draw is retried up to 101 times for the level, so in effect any part of that
 level is equally likely. Randomised cars get a full tank (15) and the horns
 in turn (1..6). The game draws with `rand()`; the port picks once among the
 level's parts (any part when there are none), from a generator seeded with
-the race number, so a race can be run again (`game::arcadeEntries`). Quick race, crews' `Prototype`/`AutoMod` cars and
-`-automod N` use the same randomiser (decoding notes; not ported).
+the race number, so a race can be run again (`game::arcadeEntries`). The quick race uses the same randomiser
+for its opponents when the player's car has parts (the best parts if it
+has a Prototype one, else one random level each; `game::buildCustomRace`,
+game-modes.md, "Custom race"); so do the collection files' `Prototype` /
+`AutoMod` lines and the `-automod N` switch, which Engstrom does not use.
 The arcade race list builds its preview of the player's car with the level
 **one below** (`modLevel` 1..3 gives Street, Sports, Competition parts; 4 the
 best), which the bhp it shows confirms; the race itself passes `modLevel`
