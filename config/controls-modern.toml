@@ -6,7 +6,8 @@
 #
 # Keyboard: WASD to drive, SPACE handbrake, SHIFT nitro, E / Q gears.
 # Pad: left stick steers, RT / LT throttle and brake, A handbrake, X nitro,
-# B reverse, RB / LB gears, Y change view, R3 look back, L3 horn, VIEW reset.
+# B reverse, RB / LB gears, Y change view, right stick glance, R3 look back,
+# L3 horn, VIEW reset.
 
 [DRIVER1]
 STEERING = [
@@ -60,6 +61,13 @@ REAR_VIEW = [
     { control = "KEY_V" },
     { control = "GAMEPAD_RIGHT_THUMB" },
     { control = "BUTTON_6" },
+]
+# The glance (and the chase camera's pan): the game's pad binding has no
+# dead zone, so a right stick resting a little off centre would turn the
+# in-car view sideways; the 0.3 of the game's other Xbox controls file.
+DRIVER_CAMERA_PAN = [
+    { control = "KEY_NUMPAD1", control2 = "KEY_NUMPAD3", analogue = true },
+    { control = "GAMEPAD_RIGHT_THUMB_X", analogue = true, deadzone = 0.3 },
 ]
 DRIVER_HORN = [
     { control = "KEY_H" },
