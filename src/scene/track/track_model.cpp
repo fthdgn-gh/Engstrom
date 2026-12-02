@@ -1259,6 +1259,10 @@ const TrackModel::Material& TrackModel::material(uint32_t remapIndex) {
             out.uvTile[1] = floatProperty(m, 5, 1.0f);
             break;
         case program::BuildingOpaque:
+            // Both effects read effects.dat's noise (Sinus, detailSinus):
+            // by day it ripples the reflection and varies the colour, at
+            // night it dims and brightens the building in patches.
+            out.detailTexture = effectsTexture("noise2_64_DXT3.dds");
             // At night the windows light up: the Night-Light texture shows
             // where the building texture's alpha is 0, tiled by Light-Tile-X/Y.
             if (night_ && m.textures.size() > 1) {

@@ -338,6 +338,39 @@ float4 programLight(float4 colour, VertexOutput input, float3 shadow)
     return colour;
 }
 
+// BuildingOpaque by day (Material_BuildingOpaque, BuildingOpaque2b): where
+// the texture's alpha is below 1 (windows) up to half its static
+// environment, reflected along a view rippled by the noise (x 0.012); alpha
+// = the environment's alpha x that share (its fresnel constants are never
+// set on PC: 0). Then the colour x the noise's green at uv x 8 (0.94..1.06)
+// and x the cloud shadows (cloud.g x 0.7 + 0.5, read 0.05 x red further
+// along). Without an environment of its own the colour stays and the alpha
+// counts 1. No shadow map.
+float4 buildingByDay(float4 colour, float alpha, VertexOutput input)
+{
+    float3 n = normalize(input.normal);
+    float3 lit = options.w == 1.0 ? 2.0 * colour.rgb * clamp01(ambient.rgb + lights(n)) : light(colour.rgb, n, 1.0);
+    float share = (1.0 - alpha) * 0.5;
+    float4 environment = 1.0;
+    if (writtenAlpha.y == 1.0)
+    {
+        float3 toCamera = normalize(cameraPosition.xyz - input.world);
+        float3 ripple = detailTexture.Sample(detailSampler, input.uv).rgb * 2.0 - 0.5;
+        environment = environmentTexture.Sample(environmentSampler, reflect(-toCamera, n) + ripple * 0.012);
+        lit = clamp01(lerp(lit, environment.rgb, share));
+    }
+    if (options.w == 1.0)
+    {
+        lit *= detailTexture.Sample(detailSampler, input.uv * 8.0).g * 0.12 + 0.94;
+        if (cloudOn.x == 1.0)
+        {
+            float2 cloudUv = float2(dot(input.world, cloudU.xyz) + cloudU.w, dot(input.world, cloudV.xyz) + cloudV.w);
+            lit *= cloudTexture.Sample(cloudSampler, cloudUv + lit.r * 0.05).g * 0.7 + 0.5;
+        }
+    }
+    return float4(lit, saturate(environment.a * share));
+}
+
 float4 shade(VertexOutput input)
 {
     float4 texel = albedoTexture.Sample(albedoSampler, input.uv);
@@ -395,13 +428,17 @@ float4 shade(VertexOutput input)
     }
     else if (SHADING == 5.0)
     {
-        // Night buildings, after Material_BuildingOpaqueNight.fxo: the lit
-        // building where the texture's alpha is 1, its night-light map
-        // (lit windows, tiled by Light-Tile-X/Y) where the alpha is 0.
-        float3 lit = light(texel.rgb * tint.rgb, input.normal, 1.0);
+        // Night buildings, after Material_BuildingOpaqueNight.fxo
+        // (BuildingOpaqueNight2b): the lit building where the texture's alpha
+        // is 1, its night-light map (lit windows, uv / Light-Tile) where the
+        // alpha is 0, saturated, x the noise's alpha at uv x 0.2 + 0.6.
+        float3 n = normalize(input.normal);
+        float3 lit = options.w == 1.0 ? 2.0 * texel.rgb * tint.rgb * clamp01(ambient.rgb + lights(n))
+                                      : light(texel.rgb * tint.rgb, n, 1.0);
         float3 windows = secondTexture.Sample(secondSampler, input.uv * secondUvScale.xy).rgb;
-        // Alpha: the lit windows' blue x 3 (Material_BuildingOpaqueNight).
-        return float4(lerp(windows, lit, texel.a), saturate((1.0 - texel.a) * windows.b * 3.0));
+        float patches = detailTexture.Sample(detailSampler, input.uv * 0.2).a + 0.6;
+        // Alpha: the lit windows' blue x 3.
+        return float4(clamp01(lerp(windows, lit, texel.a)) * patches, saturate((1.0 - texel.a) * windows.b * 3.0));
     }
     else if (SHADING == 6.0 && options.w == 1.0)
     {
@@ -537,29 +574,13 @@ float4 shade(VertexOutput input)
     {
         discard;
     }
+    if (writtenAlpha.x == 2.0) return buildingByDay(colour, texel.a, input);
     // The shadow map (white without one) darkens the diffuse light only.
     float3 shadow = secondTexture.Sample(secondSampler, input.uv2).rgb;
     if (options.w == 1.0 && lightModel.x != 0.0)
         colour = programLight(colour, input, shadow);
     else
         colour.rgb = light(colour.rgb, input.normal, shadow);
-    if (writtenAlpha.x == 2.0)
-    {
-        // BuildingOpaque by day (Material_BuildingOpaque, SM2): where the
-        // texture's alpha is below 1 (windows) up to half its static
-        // environment, reflected; alpha = the environment's alpha x that
-        // share. (Its fresnel constants are never set on PC: 0.) Without an
-        // environment of its own the colour stays and the alpha counts 1.
-        float share = (1.0 - texel.a) * 0.5;
-        float4 environment = 1.0;
-        if (writtenAlpha.y == 1.0)
-        {
-            float3 toCamera = normalize(cameraPosition.xyz - input.world);
-            environment = environmentTexture.Sample(environmentSampler, reflect(-toCamera, normalize(input.normal)));
-            colour.rgb = lerp(colour.rgb, environment.rgb, share);
-        }
-        colour.a = environment.a * share;
-    }
     return colour;
 }
 

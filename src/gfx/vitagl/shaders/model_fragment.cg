@@ -176,12 +176,19 @@ float4 main(float3 normal : TEXCOORD0, half4 colourIn : TEXCOORD1, float2 uv : T
     if (colour.a < 0.502) discard;
 #endif
 #elif KIND == 5
-    // Night buildings (Material_BuildingOpaqueNight): lit where the alpha is
-    // 1, the lit windows (tiled) where it is 0; alpha their blue x 3.
+    // Night buildings (Material_BuildingOpaqueNight2b): lit where the alpha
+    // is 1, the lit windows (uv / Light-Tile) where it is 0, saturated, x the
+    // noise's alpha at uv x 0.2 + 0.6; alpha the windows' blue x 3.
     {
-        half3 shaded = lit(texel.rgb * (half3)tint.rgb, (half3)normalize(normal), 1.0);
+        half3 n = (half3)normalize(normal);
+#if ATMOSPHERE
+        half3 shaded = 2.0 * texel.rgb * (half3)tint.rgb * saturate3((half3)ambient.rgb + lights(n));
+#else
+        half3 shaded = lit(texel.rgb * (half3)tint.rgb, n, 1.0);
+#endif
         half3 windows = (half3)tex2D(secondTexture, uv * secondUvScale.xy).rgb;
-        colour = half4(lerp(windows, shaded, texel.a), saturate((1.0 - texel.a) * windows.b * 3.0));
+        half patches = (half)tex2D(detailTexture, uv * 0.2).a + 0.6;
+        colour = half4(saturate3(lerp(windows, shaded, texel.a)) * patches, saturate((1.0 - texel.a) * windows.b * 3.0));
     }
 #elif KIND == 6
     // Roads (Material_Tarmac road3; docs/formats/effects.md, "Tarmac"). Only
@@ -283,8 +290,34 @@ float4 main(float3 normal : TEXCOORD0, half4 colourIn : TEXCOORD1, float2 uv : T
     if (colour.a < 0.502) discard;
 #endif
     {
-        half3 shadow = (half3)tex2D(secondTexture, uv2).rgb;
         half3 n = (half3)normalize(normal);
+#if BUILDING
+        // BuildingOpaque by day (BuildingOpaque2b): up to half its static
+        // environment, along a view rippled by the noise, where the texture's
+        // alpha is below 1; alpha the environment's x that share; then x the
+        // noise's green at uv x 8 and x the cloud shadows. No shadow map.
+#if ATMOSPHERE
+        colour.rgb = 2.0 * colour.rgb * saturate3((half3)ambient.rgb + lights(n));
+#else
+        colour.rgb = lit(colour.rgb, n, 1.0);
+#endif
+        half share = (1.0 - texel.a) * 0.5;
+        half4 environment = 1.0;
+        if (alphaRules.y == 1.0) {
+            float3 toCamera = normalize(cameraPosition.xyz - world);
+            float3 ripple = (float3)tex2D(detailTexture, uv).rgb * 2.0 - 0.5;
+            environment = environmentAt(reflect(-toCamera, (float3)n) + ripple * 0.012);
+            colour.rgb = saturate3(lerp(colour.rgb, environment.rgb, share));
+        }
+#if ATMOSPHERE
+        colour.rgb *= (half)tex2D(detailTexture, uv * 8.0).g * 0.12 + 0.94;
+        float2 cloudUv = float2(dot(world, cloudU.xyz) + cloudU.w, dot(world, cloudV.xyz) + cloudV.w);
+        half cloud = (half)tex2D(cloudTexture, cloudUv + colour.r * 0.05).g * 0.7 + 0.5;
+        colour.rgb *= lerp(1.0, cloud, (half)cloudOn.x);
+#endif
+        colour.a = saturate(environment.a * share);
+#else
+        half3 shadow = (half3)tex2D(secondTexture, uv2).rgb;
 #if LIGHT == 1
         // Clamped (Standard Alpha Test, Standard Fade-Out), with Fade-Out's
         // fade by the view's depth.
@@ -323,17 +356,6 @@ float4 main(float3 normal : TEXCOORD0, half4 colourIn : TEXCOORD1, float2 uv : T
 #else
         colour.rgb = lit(colour.rgb, n, shadow);
 #endif
-#if BUILDING
-        // BuildingOpaque by day: up to half its static environment where the
-        // texture's alpha is below 1; alpha the environment's x that share.
-        half share = (1.0 - texel.a) * 0.5;
-        half4 environment = 1.0;
-        if (alphaRules.y == 1.0) {
-            float3 toCamera = normalize(cameraPosition.xyz - world);
-            environment = environmentAt(reflect(-toCamera, normalize(normal)));
-            colour.rgb = lerp(colour.rgb, environment.rgb, share);
-        }
-        colour.a = environment.a * share;
 #endif
     }
 #endif
