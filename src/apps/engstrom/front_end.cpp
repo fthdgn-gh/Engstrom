@@ -181,7 +181,13 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "careercalendar") calendarOpened_ = true;
         if (kind == "careercalendar" && career_.career()) career_.career()->pinkSlipLost = false;
         if (kind == "careermeeting") events_.openMeeting(w);
-        if (kind == "careercars") events_.openCars(w);
+        if (kind == "careercars") {
+            events_.openCars(w);
+            if (events_.askTutorial()) {
+                tutorialReturn_ = name;
+                showMessage("showoff_tutorial");
+            }
+        }
         if (kind == "careerdrivers") events_.openDrivers(w);
         if (kind == "careerslip") gridWalk_.openSlip(w);
         if (kind == "careerresults") events_.openResults(w);
@@ -567,7 +573,7 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
     messageName_.clear();
     const char* word = answer == play::MsgBox::Answer::Yes ? "yes" : answer == play::MsgBox::Answer::No ? "no" : "ok";
     // VIEW SHOWOFF TUTORIAL?: the videos, or on (the arcade's race loads;
-    // the custom race's setup stays).
+    // the custom race's setup and the career's car choice stay).
     if (name == "showoff_tutorial") {
         if (answer == play::MsgBox::Answer::Yes) {
             navigator_.request(frontend::Navigator::Move::SwitchTo, "vid_tutorial");

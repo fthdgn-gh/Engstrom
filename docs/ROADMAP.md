@@ -46,7 +46,7 @@ the feature they belong to.
 | Text in 8 languages (1.1 adds Czech, Polish, Russian) | done | done | [formats/startup.md](formats/startup.md) "Languages"; `config/languages.toml`; English where an install lacks a file or line; the GAME page's LANGUAGE row |
 | Cameras (`.cam`) | done | done | Track intros: all 107 read; [formats/cameras.md](formats/cameras.md) |
 | Audio banks | done | done | [formats/audio-banks.md](formats/audio-banks.md); sampled banks read and playable (`soundcheck`); streamed (WMA) decoded with FFmpeg as they play (`audio::Stream`) |
-| Movies (Bink 1) | done | partial | [formats/movies.md](formats/movies.md); played through a small static FFmpeg (Bink, and WebM / Ogg for mods), with their sound, the tutorial movies' five language tracks too (`assets::Language::movieTrack`); the career race setup's "VIEW SHOWOFF TUTORIAL?" not yet |
+| Movies (Bink 1) | done | partial | [formats/movies.md](formats/movies.md); played through a small static FFmpeg (Bink, and WebM / Ogg for mods), with their sound, the tutorial movies' five language tracks too (`assets::Language::movieTrack`); the career's "VIEW SHOWOFF TUTORIAL?" too |
 | Attract-mode replays, small loose files | — | — | [formats/README.md](formats/README.md) |
 
 ## Rendering

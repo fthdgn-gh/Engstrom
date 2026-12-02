@@ -71,4 +71,6 @@ It is reached by "VIEW SHOWOFF TUTORIAL?" (yes / no):
 - **Custom race**: the setup asks it as it opens, once each time SHOWOFF
   is chosen; after the videos the setup opens again from its first page.
 - **Extras**: VIDEOS opens it directly.
-- The career's race setup also asks it (not ported).
+- **Career**: a Show Off event's car choice asks it as it opens, once per
+  meeting (the meeting's screen resets it); after the videos the car choice
+  opens again.

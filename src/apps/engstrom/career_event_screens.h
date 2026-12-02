@@ -55,6 +55,10 @@ public:
     // --- The cars
     enum class Choice { None, Back, Repair, NoCash, Go, NoGo, Spec };
     void openCars(play::FrontEndWindow& w);
+    // The car choice of a Show Off event asks "VIEW SHOWOFF TUTORIAL?" once
+    // per meeting (docs/formats/movies.md, "The Show Off tutorials"): true
+    // the first time it opens for one.
+    bool askTutorial();
     Choice stepCars(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
     // Choice::Spec: the garage car CAR SPEC shows.
     int specCar() const { return specCar_; }
@@ -105,6 +109,7 @@ private:
     game::career::Career* career_ = nullptr;
     std::unique_ptr<game::career::Meeting> meeting_;
     std::vector<int> chosen_;   // garage indices, in the order chosen
+    bool tutorialAsked_ = false;  // this meeting's
     std::vector<int> drivers_;  // crew-mate slots chosen, in order
     std::unique_ptr<frontend::ButtonFocus> driverFocus_;
     void showDrivers(play::FrontEndWindow& w);

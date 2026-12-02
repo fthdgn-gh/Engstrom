@@ -63,7 +63,14 @@ bool CareerEventScreens::beginIntro(game::career::Career& career) {
 
 // --- The meeting -------------------------------------------------------------------
 
+bool CareerEventScreens::askTutorial() {
+    if (!meeting_ || tutorialAsked_ || meeting_->event().type != int(EventType::ShowOff)) return false;
+    tutorialAsked_ = true;
+    return true;
+}
+
 void CareerEventScreens::openMeeting(play::FrontEndWindow& w) {
+    tutorialAsked_ = false;  // asked again in this meeting's car choice
     if (!meeting_) return;
     const game::career::Event& e = meeting_->event();
     fillCareerFlyer(w, *career_, strings_, e);
