@@ -91,6 +91,7 @@ void ChaseCamera::update(const core::Mat4& car, float speed, float seconds, cons
         shake.q = 1.2f;
         shake_.update(shake, dt);
         updateInCar(car, in, dt);
+        crashJolt(in.crash, 1.6f, dt);
         return;
     }
 
@@ -167,6 +168,23 @@ void ChaseCamera::update(const core::Mat4& car, float speed, float seconds, cons
 
     updateLens(in, speed, dt);
     shake_.update({in.slip, in.nitro, speed}, dt);
+    crashJolt(in.crash, 1.0f, dt);
+}
+
+void ChaseCamera::crashJolt(float crash, float scale, float dt) {
+    // docs/formats/cameras.md, "Zoom, shake and blur": while the crash value
+    // lasts, every game frame a new tilt of 0.01 x it x the scale (at most
+    // 0.01 x the scale), reached in 0.04 x it x the scale (at most 0.1 x
+    // the scale). At once on the first frame of a crash.
+    constexpr float kFrame = 1.0f / 60.0f;
+    if (crash == 0.0f) {
+        joltClock_ = kFrame;
+        return;
+    }
+    joltClock_ += dt;
+    if (joltClock_ < kFrame) return;
+    joltClock_ = std::fmod(joltClock_, kFrame);
+    shake_.jolt(std::min(0.01f * crash * scale, 0.01f * scale), std::min(0.04f * crash * scale, 0.1f * scale));
 }
 
 void ChaseCamera::updateLens(const Inputs& in, float speed, float dt) {

@@ -31,21 +31,32 @@ void CameraShake::update(const Car& car, float seconds) {
     ease(profile, seconds);
 }
 
+void CameraShake::retarget(const Profile& profile) {
+    // The next tilt: a random direction off straight ahead.
+    length_ = profile.lengthMin + (profile.lengthMax - profile.lengthMin) * roll();
+    const float tilt = (profile.amplitudeMin + (profile.amplitudeMax - profile.amplitudeMin) * roll()) * kPi * 0.5f;
+    const float around = (roll() - 0.5f) * 2.0f * kPi;
+    const float x = std::sin(around) * std::sin(tilt), y = -std::cos(around) * std::sin(tilt), z = std::cos(tilt);
+    fromPitch_ = toPitch_;
+    fromYaw_ = toYaw_;
+    toPitch_ = std::atan2(y, std::sqrt(x * x + z * z));
+    toYaw_ = std::atan2(x, z) * kYawShare;
+    length_ *= std::max(std::fabs(toPitch_ - fromPitch_), std::fabs(toYaw_ - fromYaw_));
+}
+
+void CameraShake::jolt(float amplitude, float length) {
+    // docs/formats/cameras.md, "Zoom, shake and blur": the timer starts
+    // again towards a new tilt, picked as the shake picks its own.
+    timer_ = 0.0f;
+    retarget({amplitude, amplitude * 1.25f, length, length * 1.25f});
+}
+
 void CameraShake::ease(const Profile& profile, float seconds) {
     if (seconds <= 0.0f) return;
     timer_ += seconds;
     if (timer_ >= length_) {
-        // The next tilt: a random direction off straight ahead.
         timer_ = 0.0f;
-        length_ = profile.lengthMin + (profile.lengthMax - profile.lengthMin) * roll();
-        const float tilt = (profile.amplitudeMin + (profile.amplitudeMax - profile.amplitudeMin) * roll()) * kPi * 0.5f;
-        const float around = (roll() - 0.5f) * 2.0f * kPi;
-        const float x = std::sin(around) * std::sin(tilt), y = -std::cos(around) * std::sin(tilt), z = std::cos(tilt);
-        fromPitch_ = toPitch_;
-        fromYaw_ = toYaw_;
-        toPitch_ = std::atan2(y, std::sqrt(x * x + z * z));
-        toYaw_ = std::atan2(x, z) * kYawShare;
-        length_ *= std::max(std::fabs(toPitch_ - fromPitch_), std::fabs(toYaw_ - fromYaw_));
+        retarget(profile);
     }
     const float t = length_ > 0.0f ? (std::sin(timer_ / length_ * kPi - kPi * 0.5f) + 1.0f) * 0.5f : 1.0f;
     pitch_ = fromPitch_ + (toPitch_ - fromPitch_) * t;

@@ -22,6 +22,9 @@ public:
         float p = -1.0f, q = 2.0f;
     };
     void update(const Car& car, float seconds);
+    // A crash's jolt: at once a new tilt of `amplitude` to 1.25 x it, reached
+    // in `length` to 1.25 x it (scaled by the angle), the eased tilt so far kept.
+    void jolt(float amplitude, float length);
 
     // This frame's tilt, added to the camera's heading and pitch (radians).
     float pitch() const { return pitch_; }
@@ -35,7 +38,8 @@ private:
         float lengthMin = 0, lengthMax = 0;
     };
     void ease(const Profile& profile, float seconds);
-    float roll();  // 0..1
+    void retarget(const Profile& profile);  // the next tilt, from the last target
+    float roll();                           // 0..1
 
     float timer_ = 0, length_ = 0;
     float fromPitch_ = 0, fromYaw_ = 0, toPitch_ = 0, toYaw_ = 0;

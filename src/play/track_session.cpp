@@ -906,6 +906,7 @@ void TrackSession::cameras(float seconds, bool openingEnded) {
         lastFollowed_ = target;
     }
     in.rollRate = car.localAngularVelocity().z;
+    in.crash = driver_->session().car(target).crash;  // the crash jolt
     const core::Vec3 v = car.velocity();
     chase_.update(driver_->placement(target), std::sqrt(core::dot(v, v)), seconds, in, collision_.get());
     if (tv_.active()) {  // (a watched race: the followed car)

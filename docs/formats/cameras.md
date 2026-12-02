@@ -67,7 +67,7 @@ no glance or lean, nothing hidden.
 
 The port: `game::ChaseCamera` view `InCar` (mode 6). The acceleration is
 taken from the forward speed's change over the frame (the game's own
-value's frame is open); not ported: the crash jolt, modes 3 and 4.
+value's frame is open); not ported: modes 3 and 4.
 
 ## Chase camera
 
@@ -109,7 +109,13 @@ random numbers).
   a random tilt (yaw a tenth of pitch) reached along a cosine ease, its length
   scaled by the angle travelled, added to the heading and pitch. With nitro at
   210 km/h a new jolt of 1–2° nearly every frame; without, a slow drift.
-  A crash adds a separate jolt (not ported).
+  A crash adds a separate jolt: while the car's crash value lasts (50
+  after a crash that dents it, running down; 0 once the body touches
+  nothing), every game frame a new tilt of between A and 1.25·A of a
+  quarter turn, reached in L to 1.25·L (scaled as above), where A =
+  min(0.01 × crash, 0.01) × k and L = min(0.04 × crash, 0.1) × k; k is 1
+  for the chase camera and 1.6 for the in-car view. Engstrom jolts once a
+  1/60 s, as the game's frames.
 - **Blur amounts**: the speed's share of 80 m/s (1 with nitro),
   eased 3% a frame (the port: at 60 a second) for the screen's edges; half of
   it at the centre while nitro fires. Drawn by the renderer when the MOBLUR

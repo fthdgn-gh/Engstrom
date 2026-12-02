@@ -38,6 +38,9 @@ public:
         // For the in-car view's lean: the car's acceleration along its nose
         // (m/s^2) and its roll rate (rad/s, its local angular velocity's z).
         float acceleration = 0.0f, rollRate = 0.0f;
+        // The car's crash value (50 after a crash that dented it, running
+        // down; 0 with no body contact): the camera jolts while it lasts.
+        float crash = 0.0f;
     };
 
     // `car`: the car's placement (model frame to track, cm); `speed` m/s.
@@ -69,6 +72,9 @@ public:
 
 private:
     void updateLens(const Inputs& in, float speed, float dt);  // the zoom and the blur
+    // A crash's jolt, `scale` 1 (chase) or 1.6 (in-car), once a game frame (1/60 s).
+    void crashJolt(float crash, float scale, float dt);
+    float joltClock_ = 0;  // s since the last jolt
 
     bool widescreen_ = false;
     bool nitro_ = false;
