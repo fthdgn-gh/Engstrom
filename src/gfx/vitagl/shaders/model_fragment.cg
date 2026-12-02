@@ -2,7 +2,7 @@
 // (src/gfx/sdl_gpu/shaders) in Cg, one program per variant. The backend
 // puts the variant's defines first (src/gfx/vitagl/programs.cpp):
 //   KIND        gfx::Shading (0..12)
-//   ALPHA_TEST  1: discard below half alpha (BlendMode::AlphaTest)
+//   ALPHA_TEST  1: discard below alpha 128/255 (BlendMode::AlphaTest)
 //   ATMOSPHERE  1: lit by the track's atmosphere (FrameParams::hasAtmosphere)
 //   BUILDING    1: Textured as BuildingOpaque by day (WrittenAlpha::Building)
 //   ELLIPSE     1: an overlay clipped to an ellipse (DrawCall::scissorEllipse)
@@ -170,7 +170,7 @@ float4 main(float3 normal : TEXCOORD0, half4 colourIn : TEXCOORD1, float2 uv : T
     colour *= colourIn;
 #endif
 #if ALPHA_TEST
-    if (colour.a < 0.5) discard;
+    if (colour.a < 0.502) discard;
 #endif
 #elif KIND == 5
     // Night buildings (Material_BuildingOpaqueNight): lit where the alpha is
@@ -204,7 +204,7 @@ float4 main(float3 normal : TEXCOORD0, half4 colourIn : TEXCOORD1, float2 uv : T
     // factor + ambient x ambient factor). Only with an atmosphere.
     {
 #if ALPHA_TEST
-        if (texel.a < 0.5) discard;
+        if (texel.a < 0.502) discard;
 #endif
         half3 n = (half3)normalize(normal);
         half3 vertexColour = saturate3(lights(n) * (half3)treeDiffuse.rgb + (half3)ambient.rgb * (half3)treeAmbient.rgb);
@@ -247,7 +247,7 @@ float4 main(float3 normal : TEXCOORD0, half4 colourIn : TEXCOORD1, float2 uv : T
 #elif KIND == 10
     // Crowds: 2 x texture x saturate(ambient x the Ambient-Multiplier).
 #if ALPHA_TEST
-    if (texel.a < 0.5) discard;
+    if (texel.a < 0.502) discard;
 #endif
     colour = half4(2.0 * texel.rgb * saturate3((half3)ambient.rgb * (half)tint.r), texel.a);
 #elif KIND == 11
@@ -273,7 +273,7 @@ float4 main(float3 normal : TEXCOORD0, half4 colourIn : TEXCOORD1, float2 uv : T
     // Textured (and the kinds above without an atmosphere): lit, the
     // shadow map darkening the diffuse light only.
 #if ALPHA_TEST
-    if (colour.a < 0.5) discard;
+    if (colour.a < 0.502) discard;
 #endif
     {
         half3 shadow = (half3)tex2D(secondTexture, uv2).rgb;

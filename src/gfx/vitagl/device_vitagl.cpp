@@ -611,11 +611,18 @@ private:
     void setBlend(BlendMode blend, bool overlay) {
         // Alpha blending writes RGB only (the game's blended programs mask
         // the alpha), except over the front end; additive adds alpha x alpha
-        // (Direct3D 9 blends alpha with the colour's factors).
-        const int mode = blend == BlendMode::AlphaBlend ? 1 : blend == BlendMode::Additive ? 2 : 0;
+        // (Direct3D 9 blends alpha with the colour's factors); AddOne adds
+        // colour and alpha as they are.
+        const int mode = blend == BlendMode::AlphaBlend ? 1
+                         : blend == BlendMode::Additive ? 2
+                         : blend == BlendMode::AddOne   ? 3
+                                                        : 0;
         if (mode != state_.blend) {
             if (mode == 0) {
                 glDisable(GL_BLEND);
+            } else if (mode == 3) {
+                glEnable(GL_BLEND);
+                glBlendFunc(GL_ONE, GL_ONE);
             } else {
                 glEnable(GL_BLEND);
                 glBlendFuncSeparate(GL_SRC_ALPHA, mode == 2 ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA, GL_SRC_ALPHA, GL_ONE);

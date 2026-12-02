@@ -125,6 +125,7 @@ private:
         float cellsPerSecond = 0.0f;  // 0: a fixed cell
         int cell = 0;                 // fixed cell, 0-based
         std::vector<int> playlist;    // cells in play order (0-based); empty: all in order
+        bool wrapCells = false;       // a cell past the sheet wraps (else the last is kept)
         float secondUvScale[2] = {1, 1};
         std::optional<TreeWind> wind;               // Tree-Standard, Tree-Sprite: its sway and light
         bool sprite = false;                        // Tree-Sprite: faces the camera

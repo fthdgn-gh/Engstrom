@@ -102,18 +102,64 @@ gfx::TextureId uploadPooled(gfx::Device& device, const assets::TrackTexture& t, 
     }
 }
 
+// Anim Alpha-Add's playlist (docs/formats/material-programs.md, "Anim
+// Alpha-Add"): 1-based cells; `a-b` plays a..b (up or down), `a*k` plays a
+// k times; any other character ends an item, and an item starting at 0 adds
+// nothing. (A range with no end, `a-`, is taken as `a`: no shipped list
+// has one.)
+void parsePlaylist(const std::string& text, std::vector<int>& out) {
+    long first = 0, second = 0;
+    char op = 0;
+    bool any = false;
+    auto finish = [&] {
+        if (any && first > 0) {
+            if (op == '-' && second > 0) {
+                for (long c = first;; c += second >= first ? 1 : -1) {
+                    out.push_back(int(c - 1));
+                    if (c == second) break;
+                }
+            } else if (op == '*') {
+                for (long k = 0; k < second; ++k) out.push_back(int(first - 1));
+            } else {
+                out.push_back(int(first - 1));
+            }
+        }
+        first = second = 0;
+        op = 0;
+        any = false;
+    };
+    for (const char ch : text) {
+        if (ch >= '0' && ch <= '9') {
+            long& n = op ? second : first;
+            n = std::min(n * 10 + (ch - '0'), 1000000L);
+            any = true;
+        } else if ((ch == '-' || ch == '*') && any && !op) {
+            op = ch;
+        } else {
+            finish();
+        }
+    }
+    finish();
+}
+
 // Unlit Sign Anim and Anim Alpha-Add: X-Cells, Y-Cells, FPS, Playlist (the
-// cells to show, 1-based, separated by spaces).
+// cells to show, 1-based, separated by spaces; Anim Alpha-Add's with its own
+// syntax).
 template <typename Material>
-void cellAnimation(const assets::TrackMaterial& m, Material& out) {
+void cellAnimation(const assets::TrackMaterial& m, Material& out, bool playlistSyntax = false) {
     out.cells[0] = int(floatProperty(m, 0, 1.0f));
     out.cells[1] = int(floatProperty(m, 1, 1.0f));
     out.cellsPerSecond = floatProperty(m, 2, 0.0f);
     if (m.properties.size() > 3) {
         const std::vector<uint8_t>& text = m.properties[3];
-        std::istringstream in(std::string(text.begin(), std::find(text.begin(), text.end(), uint8_t(0))));
-        for (int cell; in >> cell;) {
-            if (cell > 0) out.playlist.push_back(cell - 1);
+        const std::string list(text.begin(), std::find(text.begin(), text.end(), uint8_t(0)));
+        if (playlistSyntax) {
+            parsePlaylist(list, out.playlist);
+        } else {
+            std::istringstream in(list);
+            for (int cell; in >> cell;) {
+                if (cell > 0) out.playlist.push_back(cell - 1);
+            }
         }
     }
 }
@@ -139,7 +185,7 @@ float largestScale(const core::Mat4& m) {
 }
 
 bool isLate(gfx::BlendMode m) {
-    return m == gfx::BlendMode::AlphaBlend || m == gfx::BlendMode::Additive;
+    return m == gfx::BlendMode::AlphaBlend || m == gfx::BlendMode::Additive || m == gfx::BlendMode::AddOne;
 }
 
 } // namespace
@@ -640,7 +686,9 @@ void TrackModel::update(double seconds) {
                 const long step = long(seconds * m->cellsPerSecond);
                 cell = m->playlist.empty() ? int(step % count) : m->playlist[size_t(step % long(m->playlist.size()))];
             }
-            cell = std::clamp(cell, 0, count - 1);
+            // Anim Alpha-Add takes the cell modulo the sheet; the others
+            // stay on its last.
+            cell = m->wrapCells ? cell % count : std::clamp(cell, 0, count - 1);
             call.uvScale[0] = 1.0f / float(m->cells[0]);
             call.uvScale[1] = 1.0f / float(m->cells[1]);
             call.uvOffset[0] = float(cell % m->cells[0]) * call.uvScale[0];
@@ -1199,8 +1247,12 @@ const TrackModel::Material& TrackModel::material(uint32_t remapIndex) {
                 out.shading = Shading::BuildingNight;
                 gfx::Sampler unused;
                 out.secondTexture = texture(m.textures[1], unused);
-                out.secondUvScale[0] = floatProperty(m, 2, 1.0f);
-                out.secondUvScale[1] = floatProperty(m, 3, 1.0f);
+                // The map is tiled uv / Light-Tile (the program stores the
+                // reciprocal); a Light-Tile of 0 counts as 1.
+                for (size_t axis = 0; axis < 2; ++axis) {
+                    const float tile = floatProperty(m, 2 + axis, 1.0f);
+                    out.secondUvScale[axis] = tile == 0.0f ? 1.0f : 1.0f / tile;
+                }
             }
             break;
         case program::ConstantColour:
@@ -1248,11 +1300,10 @@ const TrackModel::Material& TrackModel::material(uint32_t remapIndex) {
             out.depthBias = floatProperty(m, 4);
             break;
         case program::ShinyOpaque:
-            out.depthBias = floatProperty(m, 2);
+            // Its Z-Bias is never read by the program.
             break;
         case program::Chrome:
-            colourProperty(m, 0, out.tint);
-            out.depthBias = floatProperty(m, 1);
+            colourProperty(m, 0, out.tint);  // its Z-Bias is never read
             break;
         case program::StandardFadeOut:
             out.blend = BlendMode::AlphaTest;
@@ -1285,9 +1336,16 @@ const TrackModel::Material& TrackModel::material(uint32_t remapIndex) {
             out.fog = !boolProperty(m, 0);  // "Disable Fog"
             break;
         case program::AnimAlphaAdd:
-            out.blend = BlendMode::Additive;
+            // Material_AnimAlphaAdd: the texture added as it is (ONE, ONE),
+            // both sides, unfogged; the frame is the playlist's entry (or the
+            // count) at time x FPS, its cell modulo X-Cells x Y-Cells.
+            out.blend = BlendMode::AddOne;
             out.shading = Shading::Unlit;
-            cellAnimation(m, out);
+            out.doubleSided = true;
+            out.fog = false;
+            cellAnimation(m, out, true);
+            out.wrapCells = true;
+            if (out.cellsPerSecond == 0.0f && !out.playlist.empty()) out.cell = out.playlist[0];
             break;
         case program::TreeStandard:
         case program::TreeSprite: {

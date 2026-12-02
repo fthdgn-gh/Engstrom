@@ -60,10 +60,11 @@ struct TextureLevel {
 // 7), additive ones add their alpha x itself to it (SRCALPHA, ONE).
 enum class BlendMode {
     Opaque,
-    AlphaTest,   // discard below 50% alpha, depth write on
+    AlphaTest,   // discard below alpha 128/255 (the game's ALPHAREF), depth write on
     AlphaBlend,  // depth write off; draw after opaque geometry; RGB only
-    Additive,    // depth write off
+    Additive,    // colour x alpha added (SRCALPHA, ONE); depth write off
     Sky,         // opaque, depth write off (the sky dome, Material_Sky)
+    AddOne,      // colour and alpha added as they are (ONE, ONE); depth write off
 };
 
 // What an unblended draw writes to the target's alpha, which the puddles'

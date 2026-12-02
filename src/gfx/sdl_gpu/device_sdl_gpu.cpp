@@ -693,7 +693,7 @@ public:
         FragmentUniforms fu{};
         SDL_memcpy(fu.tint, call.tint, sizeof fu.tint);
         SDL_memcpy(fu.lightDirection, lightDirection_, sizeof lightDirection_);
-        fu.options[0] = call.blend == BlendMode::AlphaTest ? 0.5f : 0.0f;
+        fu.options[0] = call.blend == BlendMode::AlphaTest ? 128.0f / 255.0f : 0.0f;
         fu.options[1] = call.overlay ? 0.0f : debugView_;
         fu.options[2] = float(call.shading);
         fu.secondUvScale[0] = call.secondUvScale[0];
@@ -967,7 +967,13 @@ private:
         const bool lines = variant == 2;
         SDL_GPUColorTargetDescription target{};
         target.format = colourFormat_;
-        if (blend == BlendMode::AlphaBlend || blend == BlendMode::Additive) {
+        if (blend == BlendMode::AddOne) {
+            SDL_GPUColorTargetBlendState& b = target.blend_state;
+            b.enable_blend = true;
+            b.src_color_blendfactor = b.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+            b.src_alpha_blendfactor = b.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+            b.color_blend_op = b.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+        } else if (blend == BlendMode::AlphaBlend || blend == BlendMode::Additive) {
             SDL_GPUColorTargetBlendState& b = target.blend_state;
             b.enable_blend = true;
             b.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
