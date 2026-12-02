@@ -21,7 +21,8 @@ struct ErrorScreenOptions {
 // no window could be opened (the log has it then).
 bool showProblem(const Problem& problem, const ErrorScreenOptions& options = {});
 
-// A problem from an exception's text (anything that stopped Engstrom).
+// A problem from an exception's text (anything else that stopped Engstrom;
+// a ProblemError carries its own: ProblemError::problem()).
 Problem problemFrom(const std::exception& e);
 
 } // namespace play

@@ -228,7 +228,7 @@ The viewer takes `--hud-colour n` (default 2, the files' own orange).
 
 ## Respect
 
-In a career race the player drives, `RESPECT` shows the respect estimate
+In a career race the player entered or drives, `RESPECT` shows the respect estimate
 (career.md, "Respect in the race") from 10 s into the race (a sprint's 5 s;
 not in the intro's race): "+n" above 0, else "n", no separators; green
 (0xff28ff28) from 0 up, red (0xffff2828) below. `hud_race`, `hud_sprint`
@@ -282,8 +282,8 @@ restarts the race (`restart_race`; a restart repairs the cars), `REPLAY`
 plays it back (the `start_replay` window), `QUIT` (CONTINUE) leaves for the
 front end. A career race has no RETRY, an online one no REPLAY either.
 
-**Respect at the finish.** In a career race the player drove (not the
-intro's), `hud_race_complete` shows the estimate in `COUNTER` ("+n" green
+**Respect at the finish.** In a career race the player entered or drove
+(not the intro's), `hud_race_complete` shows the estimate in `COUNTER` ("+n" green
 0xff32ff32 above 0, else red 0xffff3232), and the best car's and the car
 collection's respect (career.md, "Respect") each on its own line, only when
 not 0: after 1.5 s `RESPMSG` "Best Car" (298) with its respect in

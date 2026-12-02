@@ -23,7 +23,8 @@ public:
     // player's crew as the race names it.
     RaceRespect(const Career& career, const Meeting& meeting, std::vector<std::string> strings, std::string crewName);
 
-    // A race the counter runs in: one the player drove, not watched.
+    // A race the counter runs in: one the player entered or drives (not one
+    // only watched).
     static bool runs(const Meeting& meeting);
     // The gap the results take its bonus from (RaceOutcome::gap): the
     // race-respect gap on the standings just before the first car

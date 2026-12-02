@@ -345,9 +345,10 @@ shows:
 - where Engstrom looked, each place with how it came to it and what it
   found there: not set, no such folder, no `scripts.dat` in it, or the
   files missing from an install found (`play::resolveGameFolder` checks
-  the archives and folders Engstrom reads: `scripts.dat`, `ui.dat`,
+  what Engstrom cannot do without: `scripts.dat`, `ui.dat`,
   `textures.dat`, `mesh.dat`, `models.dat`, `effects.dat`, `carmesh.dat`,
-  `cartextures.dat`, `audio/`, `cars/`, `movies/`, `tracks/`);
+  `cartextures.dat`, `cars/`, `tracks/`; a missing `audio/` or `movies/`
+  is only logged, and Engstrom goes on without sound or movies);
 - what to do, by platform: on the desktop, put Engstrom in the Juiced
   folder or start it once with `--game DIR`; on a console, copy the
   install into its folder (`platform::gameFolderHints`);

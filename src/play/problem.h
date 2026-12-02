@@ -28,7 +28,8 @@ struct Problem {
 
 class ProblemError : public std::runtime_error {
 public:
-    explicit ProblemError(Problem problem) : std::runtime_error(problem.title), problem_(std::move(problem)) {}
+    // what() is the whole problem as text (callers that only print it).
+    explicit ProblemError(Problem problem) : std::runtime_error(problem.text()), problem_(std::move(problem)) {}
     const Problem& problem() const { return problem_; }
 
 private:

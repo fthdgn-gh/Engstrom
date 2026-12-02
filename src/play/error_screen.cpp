@@ -26,7 +26,6 @@ std::string Problem::text() const {
 }
 
 Problem problemFrom(const std::exception& e) {
-    if (const auto* p = dynamic_cast<const ProblemError*>(&e)) return p->problem();
     Problem p;
     p.title = "Engstrom stopped";
     p.what = {"Something went wrong and Engstrom cannot go on:", e.what()};

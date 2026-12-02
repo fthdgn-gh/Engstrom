@@ -17,10 +17,12 @@ namespace play {
 
 namespace {
 
-// What Engstrom reads from the install: its archives and folders.
+// What Engstrom reads from the install: the archives and folders it cannot
+// do without, and those it can (no movies, no sound: logged only).
 const char* const kArchives[] = {"scripts.dat", "ui.dat",      "textures.dat", "mesh.dat",
                                  "models.dat",  "effects.dat", "carmesh.dat",  "cartextures.dat"};
-const char* const kFolders[] = {"audio", "cars", "movies", "tracks"};
+const char* const kFolders[] = {"cars", "tracks"};
+const char* const kOptionalFolders[] = {"audio", "movies"};
 
 std::string normal(const std::string& folder) {
     return core::absolutePath(fs::path(folder)).string();
@@ -61,6 +63,10 @@ void checkComplete(const std::string& folder, const char* where) {
     }
     for (const char* name : kFolders) {
         if (!fs::is_directory(fs::path(folder) / name, ec)) missing.push_back(std::string(name) + " (folder)");
+    }
+    for (const char* name : kOptionalFolders) {
+        if (!fs::is_directory(fs::path(folder) / name, ec))
+            core::logWarning("game folder " + folder + " has no " + name + " folder: Engstrom goes on without it");
     }
     if (missing.empty()) return;
     Problem p;

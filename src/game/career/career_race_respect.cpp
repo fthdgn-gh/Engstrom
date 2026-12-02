@@ -32,7 +32,8 @@ RaceRespect::RaceRespect(const Career& career, const Meeting& meeting, std::vect
 }
 
 bool RaceRespect::runs(const Meeting& meeting) {
-    return !meeting.watching() && meeting.playerDrives();
+    // Entered (the player's crew races, the player driving or not) or driven.
+    return meeting.entered() || meeting.playerDrives();
 }
 
 int RaceRespect::gapBeforeFinish(const Career& career, const Meeting& meeting,

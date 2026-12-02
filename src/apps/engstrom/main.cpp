@@ -587,23 +587,33 @@ int run(int argc, char** argv) {
 
 } // namespace
 
+namespace {
+
+// Whatever stopped Engstrom, told on screen in a window of its own
+// (play::showProblem) and in the log.
+int showStopped(int argc, char** argv, const play::Problem& problem) {
+    Args args;
+    parseArgs(argc, argv, args);
+    play::ErrorScreenOptions screen;
+    if (args.windowGiven) screen.width = args.width, screen.height = args.height;
+#if ENGSTROM_DEV_TOOLS
+    if (!args.shots.empty()) {
+        std::filesystem::create_directories(args.shots);
+        screen.shot = args.shots + "/problem.png";
+    }
+#endif
+    play::showProblem(problem, screen);
+    return 1;
+}
+
+} // namespace
+
 int main(int argc, char** argv) {
     try {
         return run(argc, argv);
+    } catch (const play::ProblemError& e) {
+        return showStopped(argc, argv, e.problem());
     } catch (const std::exception& e) {
-        // Whatever stopped it is told on screen, in a window of its own
-        // (play::showProblem), and in the log.
-        Args args;
-        parseArgs(argc, argv, args);
-        play::ErrorScreenOptions screen;
-        if (args.windowGiven) screen.width = args.width, screen.height = args.height;
-#if ENGSTROM_DEV_TOOLS
-        if (!args.shots.empty()) {
-            std::filesystem::create_directories(args.shots);
-            screen.shot = args.shots + "/problem.png";
-        }
-#endif
-        play::showProblem(play::problemFrom(e), screen);
-        return 1;
+        return showStopped(argc, argv, play::problemFrom(e));
     }
 }

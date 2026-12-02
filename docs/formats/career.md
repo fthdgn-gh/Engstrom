@@ -705,7 +705,8 @@ down to 980); in the leader's scene ("Side bets": its table of changes).
 
 ### Respect in the race
 
-In a race the player drives (not one watched, nor the test drive), the HUD
+In a race the player entered or drives (not one only watched, nor the test
+drive), the HUD
 estimates the respect being made, worked out afresh every update from how
 the race stands (docs/formats/race-hud.md, "Respect"): from 10 s into the
 race (a sprint's: 5 s), not in the intro's race. It is the sum over the

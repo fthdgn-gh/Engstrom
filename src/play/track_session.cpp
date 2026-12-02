@@ -463,7 +463,11 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
     driver_->setHeat(sprintSeries_.heat);
     // A replay of the live race: what the race left is kept; a new live run
     // (RETRY, RESTART) leaves its own.
-    if (play && !replayScreen_ && !config_.replay && !liveResult_) liveResult_ = currentResult();
+    if (play && !replayScreen_ && !config_.replay && !liveResult_) {
+        liveResult_ = currentResult();
+        core::logInfo("replay: the live race's result kept (" + std::to_string(liveResult_->cars.size()) +
+                      " cars, standings at " + std::to_string(liveResult_->beforeFinishTime) + " s)");
+    }
     if (!play) liveResult_.reset();
     driver_->restart(hold, play);
     const bool solo = config_.race && (config_.race->type == "Solo" || config_.race->type == "TestDrive");
