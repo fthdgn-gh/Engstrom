@@ -62,7 +62,7 @@ the feature they belong to.
 | Time of day, weather, fog | done | done | |
 | Effects: smoke, sparks, skid marks, nitro and exhaust flames, rain | partial | partial | Rain streaks and splashes, drain steam, leaves, skid marks, tyre smoke and spray, sparks, flakes, wheel sand, nitro sparks and flame meshes, the drops on the screen done (none in tunnels, `game::TrackZones`), the Xbox game's ground rush behind `--xbox-effects`; the rest listed in [port/rendering-audit.md](port/rendering-audit.md) |
 | Race HUD (gauges, positions, map) | partial | partial | [formats/race-hud.md](formats/race-hud.md): place, laps, times, speed, gear, gauges, countdown, wrong way, lap messages, map, HUD colours; "behind you" triangles, lap records, driving aids, splits and the gaps to the cars ahead and behind |
-| Cameras: chase, bumper, bonnet, replay | partial | partial | The chase camera with its wall test, the track intro and pre-start sweep, the field of view ([formats/cameras.md](formats/cameras.md)); the TV shots after the finish and in replays; the in-car camera (`ChaseCamera::View::InCar`) and the crash jolt; the in-car modes 3 and 4, the intro's and the TV shots' cut transition and the TV shots' sound dips open |
+| Cameras: chase, bumper, bonnet, replay | partial | partial | The chase camera with its wall test, the track intro and pre-start sweep, the field of view ([formats/cameras.md](formats/cameras.md)); the TV shots after the finish and in replays; the in-car camera (`ChaseCamera::View::InCar`) and the crash jolt; the intro's and the TV shots' cut transition ([formats/cameras.md](formats/cameras.md#cut-transition)); the in-car modes 3 and 4 and the TV shots' sound dips open |
 
 ## Driving and physics
 
