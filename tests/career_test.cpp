@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <fstream>
+#include <memory>
 #include <sstream>
 #include <string>
 
@@ -259,6 +260,30 @@ int main() {
         check(bytesAre(p.visualUnlocks[4], {0, 0, 0, 4, 0, -1, -1, -1, -1, 0}), "after a race: visual unlocks");
         check(p.unlockPlace[4] == 14, "after a race: place 14");
         check(!giveUnlocks(p, 4, 100, data) && p.unlockPlace[4] == 38, "the table runs out");
+    }
+    {
+        // A car won on a pink slip: its fitted parts and looks unlocked.
+        CareerData data;
+        auto parts = std::make_shared<game::PartsData>();
+        using PC = assets::PartCategory;
+        for (int level : {0, 1, 2}) parts->catalogue.parts[size_t(PC::Exhaust)].push_back({level});
+        parts->catalogue.parts[size_t(PC::Brake)].push_back({1});
+        data.parts = parts;
+        PlayerState p;
+        for (auto& car : p.partUnlocks) car.fill(-1);
+        for (auto& car : p.visualUnlocks) car.fill(-1);
+        p.partUnlocks[0][size_t(PC::Turbo)] = 2;
+        CarRecord won;  // (an unknown car: the table's first)
+        won.parts[size_t(PC::Exhaust)] = 2;
+        won.parts[size_t(PC::Brake)] = 7;  // past the list: its first part
+        won.visual[0] = 1;
+        won.visual[3] = 2;
+        unlockFitted(p, won, data);
+        check(p.partUnlocks[0][size_t(PC::Exhaust)] == 2 && p.partUnlocks[0][size_t(PC::Brake)] == 1 &&
+                  p.partUnlocks[0][size_t(PC::Turbo)] == 2 && p.partUnlocks[0][size_t(PC::Nitro)] == -1,
+              "pink slip: each fitted part's level unlocked, others kept");
+        check(p.visualUnlocks[0][0] == 1 && p.visualUnlocks[0][3] == 100 && p.visualUnlocks[0][1] == -1,
+              "pink slip: fitted looks unlocked (slot 3: all)");
     }
     {
         // A save written and read back.

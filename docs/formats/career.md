@@ -572,8 +572,11 @@ results' next screen). As it closes, a pink slip changes hands: lost, the
 garage's last car (the staked one, put back last before the race) is gone
 and the crew's pink slips to offer drop to 0; won with fewer than 55 cars,
 a copy of the rival leader's car (its parts, look and livery) joins the
-garage and the crew has one more pink slip to offer (**Open:** which unlock
-marks its parts raise); won with 55 cars, nothing.
+garage, the crew has one more pink slip to offer, and the car's unlocks
+rise to what it has fitted: each performance category to its part's level
+(so the levels below open too; categories with nothing fitted keep theirs),
+each visual slot to its fitted index (slot 3 to every index); won with 55
+cars, nothing.
 
 ### Watching
 

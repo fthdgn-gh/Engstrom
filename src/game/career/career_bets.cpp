@@ -503,6 +503,7 @@ void BetAftermath::close() {
                 CarRecord car = career_.crewCarDressed(g.crew, g.car);
                 car.damage.fill(0);
                 s.garage.push_back(car);
+                unlockFitted(s.player, car, career_.data());
                 ++rival.pinkSlips;
                 break;
             }

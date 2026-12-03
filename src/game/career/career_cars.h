@@ -90,4 +90,10 @@ std::vector<GarageRow> garageRows(const std::vector<CarRecord>& garage, const Ca
 // unlock table. False when the table ran out first.
 bool giveUnlocks(PlayerState& player, int car, int count, const CareerData& data);
 
+// A car won on a pink slip ("Pink slips"): its car table entry's unlocks
+// raised to what it has fitted. Each performance category to its part's
+// level (the category's first part when the slot is past the list), each
+// visual slot to the fitted index (slot 3: 100, every one).
+void unlockFitted(PlayerState& player, const CarRecord& car, const CareerData& data);
+
 } // namespace game::career

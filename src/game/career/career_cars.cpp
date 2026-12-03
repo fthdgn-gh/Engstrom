@@ -284,6 +284,21 @@ int prototypeParts(const std::array<int8_t, kSlots>& parts, const CareerData& da
     return n;
 }
 
+void unlockFitted(PlayerState& player, const CarRecord& car, const CareerData& data) {
+    const int index = recordCar(car, data);
+    if (index < 0 || size_t(index) >= player.partUnlocks.size()) return;
+    auto& parts = player.partUnlocks[size_t(index)];
+    auto& visual = player.visualUnlocks[size_t(index)];
+    for (size_t k = 0; k < car.parts.size(); ++k) {
+        if (car.parts[k] < 0 || !data.parts) continue;
+        if (const assets::PerformancePart* p = data.parts->catalogue.find(assets::PartCategory(k), car.parts[k]))
+            parts[k] = std::max(parts[k], int8_t(p->level));
+    }
+    for (size_t k = 0; k < car.visual.size(); ++k) {
+        if (car.visual[k] >= 0 && car.visual[k] > visual[k]) visual[k] = k == 3 ? int8_t(100) : car.visual[k];
+    }
+}
+
 bool giveUnlocks(PlayerState& player, int car, int count, const CareerData& data) {
     // docs/formats/career.md, "Unlocks".
     if (car < 0 || car >= kCarTable) return false;
