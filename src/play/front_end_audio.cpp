@@ -61,25 +61,28 @@ void FrontEndAudio::loadSpeech(const std::string& installDir, const std::string&
     }
 }
 
-void FrontEndAudio::playSpeech(int entry) {
+bool FrontEndAudio::playSpeech(int entry) {
     stopSpeech();
-    if (entry < 0 || entry >= int(speech_.size()) || speechDsb_.empty()) return;
+    if (entry < 0 || entry >= int(speech_.size()) || speechDsb_.empty()) return false;
     const SpeechLine& l = speech_[size_t(entry)];
     core::logInfo("speech: " + l.name);
     speechSound_ = mixer_.createStream(streamFile(speechDsb_, l.start, l.duration), false);
     audio::VoiceParams params;
     params.volume = speechVolume_;
     speechVoice_ = mixer_.play(speechSound_, params);
+    return speechVoice_ != 0;
 }
 
-void FrontEndAudio::playSpeech(const std::string& name) {
+bool FrontEndAudio::playSpeech(const std::string& name) {
     const std::string key = core::toLower(name);
     for (size_t i = 0; i < speech_.size(); ++i) {
-        if (speech_[i].name == key) {
-            playSpeech(int(i));
-            return;
-        }
+        if (speech_[i].name == key) return playSpeech(int(i));
     }
+    return false;
+}
+
+bool FrontEndAudio::speechPlaying() const {
+    return speechVoice_ && mixer_.playing(speechVoice_);
 }
 
 void FrontEndAudio::stopSpeech() {

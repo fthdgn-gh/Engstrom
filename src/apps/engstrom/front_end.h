@@ -14,6 +14,7 @@
 #include "career_dealer.h"
 #include "career_dyno_screen.h"
 #include "career_event_screens.h"
+#include "career_flyby.h"
 #include "career_garage_preview.h"
 #include "career_gridwalk.h"
 #include "career_host_screens.h"
@@ -245,6 +246,7 @@ private:
     CareerHostScreens host_;
     CareerPhoneScreens phone_;
     CareerInfoScreens info_;
+    CareerFlyby flyby_;  // the career's opening
     CareerTuningShop shop_;
     CareerPartsShop parts_;
     CareerStylingShop styling_;

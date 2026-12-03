@@ -85,6 +85,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       host_(device, settings.gameDir, strings_, settings.widescreen),
       phone_(strings_),
       info_(device, settings.gameDir, strings_, settings.widescreen),
+      flyby_(device, settings.gameDir, settings.widescreen),
       shop_(strings_),
       parts_(strings_),
       styling_(strings_),
@@ -167,6 +168,17 @@ void FrontEnd::opened(const std::string& name) {
             }
         }
         if (kind == "tutorial") openTutorial(w);
+        // The career's opening: the map about the window's `pivot`, the menu
+        // music down to a fifth under the narration.
+        if (kind == "careerflyby") {
+            const std::vector<std::string> p = e->list("pivot");
+            core::Vec3 pivot;
+            if (p.size() == 3)
+                pivot = {std::strtof(p[0].c_str(), nullptr), std::strtof(p[1].c_str(), nullptr),
+                         std::strtof(p[2].c_str(), nullptr)};
+            flyby_.open(w, pivot);
+            audio_.setMusicShare(e->number("music", 1.0f));
+        }
         // The hub: its header; a notice the day's rules bring (the bail-out,
         // the free repair) over it.
         if (kind == "careerhub") careerFromRace_ = false;
@@ -559,6 +571,7 @@ void FrontEnd::applyDisplay(const game::Options& o) {
     settings_.widescreen = o.widescreen;
     arcade_.setWidescreen(o.widescreen);
     custom_.setWidescreen(o.widescreen);
+    flyby_.setWidescreen(o.widescreen);
     if (applyDisplay_) applyDisplay_(o);
 }
 
@@ -1310,6 +1323,17 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
     if (kind == "careerphone" || kind == "careerphonecontacts" || kind == "careerphonemenu" ||
         (kind == "choosephone" && careerPhoneOpen())) {
         stepPhone(name, kind, code, seconds);
+        return;
+    }
+    if (kind == "careerflyby") {
+        const CareerFlyby::Step step = flyby_.step(window(name), code, seconds, audio_.speechPlaying());
+        if (step == CareerFlyby::Step::Narrate) audio_.playSpeech(e->get("narration"));
+        if (step == CareerFlyby::Step::Done || step == CareerFlyby::Step::Skipped) {
+            if (step == CareerFlyby::Step::Skipped) sounds_.play("CLICK");
+            audio_.stopSpeech();
+            audio_.setMusicShare(1.0f);
+            if (auto route = flow_.route(name, "done")) follow(*route);
+        }
         return;
     }
     if (kind == "pass") {
@@ -2189,6 +2213,7 @@ void FrontEnd::draw(gfx::Device& device, float width, float height, float second
     if (std::find(navigator_.stack().begin(), navigator_.stack().end(), "carsel") != navigator_.stack().end())
         carMenu_.animate(frameSeconds);
     preview_.step(frameSeconds);
+    if (topKind == "careerflyby") flyby_.animate(frameSeconds);
     if (topKind == "careercitymap") {
         info_.animateMap(frameSeconds);
         const std::string line = info_.takeNarration();

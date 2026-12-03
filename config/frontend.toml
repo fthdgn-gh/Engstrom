@@ -154,7 +154,7 @@ menu   = "MENU"
 follow = "BACKMENU"
 on.CMSHub  = "goto cmsnewcont"  # the code reads the career first: one of the three below
 on.career_continue = "goto cmsnewcont"
-on.career_new      = "goto character"
+on.career_new      = "goto demoflyby"
 on.career_failed   = "message career_failed"
 on.instant = "goto arcade_championship"
 on.custom  = "goto instant_manu"
@@ -188,8 +188,25 @@ on.yes  = "goto start"
 # --- Career ---------------------------------------------------------------------
 # docs/formats/career.md, "The screens". CAREER (the main menu's CMSHub) reads
 # the profile's career: one past its intro offers CONTINUE GAME / NEW GAME;
-# otherwise a new career begins and the hub opens (the game first plays its
-# DemoFlyby and a scene with a character: Open, not ported).
+# otherwise a new career begins with its opening, then T.K.'s challenge.
+
+# The opening (docs/formats/career.md, "The opening"): the city map turning
+# above the Engstrom District while the narrator speaks (the UI speech bank's
+# `narration`), the menu music at `music` of its level; SELECT skips it. The
+# district's point is in the game's executable (its district table), not in a
+# data file, so it is kept here (cm).
+[window.demoflyby]
+kind      = "CareerFlyby"
+pivot     = [192384, 0, -293442]
+narration = "narrDemo"
+music     = 0.2
+on.done   = "goto careerload"
+
+# PLEASE WAIT for three frames, then T.K.
+[window.careerload]
+kind = "Timed"
+time = 0.05
+next = "character"
 [message.career_failed]
 choices   = "ok"
 port_line = "career_failed"
@@ -206,7 +223,7 @@ on.back     = "goto menu"
 [message.career_new_game]
 choices = "yesno"
 lines   = [42, 86]
-on.yes  = "goto character"
+on.yes  = "goto careerload"
 
 # The hub. BACK: "Save and exit career mode?" (1544; the port's autosave is
 # always on), YES: SAVING..., then the main menu.

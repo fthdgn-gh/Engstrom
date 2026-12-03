@@ -19,6 +19,7 @@ add_executable(engstrom
     career_tuning_shop.cpp
     career_dyno_screen.cpp
     career_event_screens.cpp
+    career_flyby.cpp
     career_flyer.cpp
     career_gridwalk.cpp
     career_scheme_screen.cpp

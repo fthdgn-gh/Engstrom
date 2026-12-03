@@ -31,7 +31,7 @@ float wrap(float a) {
 } // namespace
 
 RoutePreview::RoutePreview(gfx::Device& device, const std::string& installDir, bool widescreen)
-    : device_(device), widescreen_(widescreen), files_(installDir) {
+    : device_(device), widescreen_(widescreen), files_(installDir), turnRate_(kTurnRate), zoom_(kZoom) {
     for (const char* archive : {"ui.dat", "textures.dat", "mesh.dat", "models.dat"}) files_.mount(archive);
     try {
         city_ = std::make_unique<scene::PropModel>(device_, files_, "angel_city");
@@ -76,8 +76,19 @@ void RoutePreview::select(const std::string& location) {
     selected_ = core::toLower(location);
     drop_ = kDropFrom;
     pitch_ = kPitch;
+    turnRate_ = kTurnRate;
+    zoom_ = kZoom;
     const auto it = routes_.find(selected_);
     if (it != routes_.end()) pivot_ = it->second.centre;
+}
+
+void RoutePreview::orbitPoint(core::Vec3 pivot, float turnRate, float zoom) {
+    selected_.clear();
+    pivot_ = pivot;
+    pitch_ = kPitch;
+    turnRate_ = turnRate;
+    zoom_ = zoom;
+    snap_ = true;
 }
 
 core::Vec3 RoutePreview::orbitCamera() const {
@@ -92,7 +103,7 @@ void RoutePreview::step(float seconds) {
     // The route drops onto the city.
     drop_ = std::clamp(drop_ - kDropRate * seconds, kDropTo, kDropFrom);
     // With no input the orbit turns by itself.
-    yaw_ = wrap(yaw_ + kTurnRate * seconds);
+    yaw_ = wrap(yaw_ + turnRate_ * seconds);
     pitch_ = std::clamp(pitch_, kPitchMin, kPitchMax);
     // The view eases to the orbit's camera and to looking at the pivot from
     // there, a tenth of the way each game frame (1/60 s; at once the first
@@ -118,7 +129,7 @@ void RoutePreview::draw(gfx::Device& device, const scene::UiScreen::ViewRect& r)
     // (the view would shake).
     view.view = core::Mat4::lookAt(eye_, eye_ + forward * kDistance, {0, 1, 0});
     view.cameraPosition = eye_;
-    const scene::ViewLens lens = scene::viewLens(kZoom, widescreen_);
+    const scene::ViewLens lens = scene::viewLens(zoom_, widescreen_);
     view.fovX = lens.horizontal;
     view.fovY = lens.vertical;
     view.zNear = kNear;

@@ -35,6 +35,11 @@ public:
     // The selected race's route: shown alone, dropping in; the camera turns
     // about its centre.
     void select(const std::string& location);
+    // A point of the city instead of a route (the career opening's map:
+    // docs/formats/career.md, "The opening"): no route drawn, the camera
+    // turning about `pivot` at `turnRate` radians a second, with `zoom`. The
+    // orbit's yaw goes on from where it was.
+    void orbitPoint(core::Vec3 pivot, float turnRate, float zoom);
 
     // Moves it on by `seconds` (each frame drawn; the game's per-frame
     // easing is kept as it runs at 60 frames a second).
@@ -57,6 +62,7 @@ private:
     std::string selected_;
     gfx::Atmosphere light_;
     float drop_ = 0;                 // the route's height above the city, cm
+    float turnRate_, zoom_;          // the orbit's turn (rad a second) and the view's zoom
     float yaw_ = 0, pitch_ = -0.8f;  // the orbit's angles
     core::Vec3 pivot_;               // what the orbit turns about
     core::Vec3 eye_;                 // the view's camera, easing to the orbit's

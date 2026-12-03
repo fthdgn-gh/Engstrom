@@ -41,11 +41,13 @@ public:
     // The front end's speech (the UI speech bank of the language, `letter`:
     // docs/formats/audio-banks.md, "Speech"): the crew leaders' lines, the
     // city map's narration. A line by its entry number or its name, at the
-    // SPEECH volume; a new line stops the last.
+    // SPEECH volume; a new line stops the last. false: nothing plays (no
+    // such line, no bank, no sound device).
     void loadSpeech(const std::string& installDir, const std::string& letter);
-    void playSpeech(int entry);
-    void playSpeech(const std::string& name);
+    bool playSpeech(int entry);
+    bool playSpeech(const std::string& name);
     void stopSpeech();
+    bool speechPlaying() const;  // the last line still playing
     // One sound by name that can be stopped (the horns' preview): a new
     // one stops the last; "" only stops.
     void playStoppable(const std::string& name);

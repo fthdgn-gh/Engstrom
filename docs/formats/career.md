@@ -1531,11 +1531,32 @@ name in the crew's driver slots); no wage, no share; mates never leave.
 **CAREER** (the main menu's `CMSHub` action): when the profile's career
 has finished its intro, `cmsnewcont` offers CONTINUE GAME (the hub) and NEW
 GAME ("CURRENT GAME WILL BE LOST" / "ARE YOU SURE?", game text 42 and 86;
-YES starts a new career). Otherwise a new career starts: the game first
-plays `DemoFlyby` and then a scene with a character (**Open:** neither is
-decoded; the port goes straight to the hub). A career whose intro is not
-over is begun again in the same way (the game keys this on the save's first
-value).
+YES starts a new career, then `careerload` and T.K.'s scene, without the
+opening below). Otherwise a new career starts with **the opening**, then
+`careerload` ("PLEASE WAIT" for three frames) and T.K.'s challenge
+(`character`, "Side bets"). A career whose intro is not over (saved after the
+intro race, before the first visit to the dealership or the workshop) is
+begun again in the same way (the game keys this on the save's first value).
+
+**The opening** (`DemoFlyby`) is not a movie and not a camera path: it is the
+race list's city map (`Angel_City`, lit by `atmospheres\map.atm`, no route
+on it) seen from 240000 cm out at pitch -0.4 about the Engstrom District's
+point (192384, 0, -293442), zoom 1.0, turning by itself at 0.1 radians a
+second; no input moves it. Its yaw starts at 0 and goes on from where it was
+when the opening is seen again (the game keeps the window). Over the map a
+black box covers the screen; then the screen's frames, logo and " ANGEL
+CITY" (fading in over 2 s after 1 s). The menu music plays at a fifth of its
+level. In order:
+
+1. the black box clears over 1 s;
+2. the narrator's line (the UI speech bank's `narrDemo`, 29.0 s in English);
+3. when it ends, the box darkens again over 1 s, and the opening is over
+   (about 31 s in all).
+
+SELECT ends it at once (CLICK, no fade); BACK does nothing. When the line
+cannot play (speech off, not in the bank) the box darkens again at once: the
+opening lasts about 2 s. As it ends the narration stops and the music comes
+back to its level.
 
 **The hub** (`cmsmainmenu`): GO RACE (the calendar), ADVICE, WORKSHOP (only
 with cars in the garage), RESPECT, STATS, CREW, MOBILE PHONE, DEALERSHIP.
