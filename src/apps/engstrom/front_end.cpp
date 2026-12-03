@@ -1816,6 +1816,7 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 if (career_.career()) {
                     testDrive_ = std::make_unique<game::career::CareerRace>(
                         game::career::testDriveRace(*career_.career(), carMenu_.car()));
+                    testDriveCar_ = carMenu_.car();
                     if (auto route = flow_.route(name, "testdrive")) follow(*route);
                 }
                 break;
@@ -2178,6 +2179,13 @@ void FrontEnd::startCareerRace(const std::string& from) {
     // The race from the grid; the loading screen runs it.
     events_.buildRace();
     if (auto route = flow_.route(from, "go")) follow(*route);
+}
+
+void FrontEnd::testDriveEnded(float tyreWear, float brakeWear, float nitroTank) {
+    game::career::Career* c = career_.career();
+    if (!c || testDriveCar_ < 0 || size_t(testDriveCar_) >= c->state().garage.size()) return;
+    game::career::keepRaceWear(c->state().garage[size_t(testDriveCar_)], tyreWear, brakeWear, nitroTank);
+    c->garageChanged();
 }
 
 void FrontEnd::raceEnded(const std::vector<game::ArcadeProgress::Result>& results) {

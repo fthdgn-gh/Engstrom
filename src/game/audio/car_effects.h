@@ -32,6 +32,10 @@ public:
 
     explicit CarEffects(uint32_t seed = 1) : random_(seed ? seed : 1) {}
 
+    // What a wheel's (crash + slide + spin) is scaled by for its tyre smoke
+    // and its tyre wear: 0.4, 1.0 in Show Off.
+    static float wheelFactor(bool showOff) { return showOff ? 1.0f : 0.4f; }
+
     // One step: `seconds` long, `player` the player's car (the crunch is
     // its alone).
     void update(const physics::Vehicle& car, float seconds, bool player);

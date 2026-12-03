@@ -59,6 +59,9 @@ int RaceSession::addCar(const std::string& name, const assets::CarDynamics& dyna
     car.topTorqueRpm = dynamics.torqueCurveRpm.empty() ? 0.0f : dynamics.torqueCurveRpm.back();
     car.parts = parts;
     car.effects = CarEffects(uint32_t(cars_.size() + 1) * 40503u);
+    // Unworn, writing from these dynamics (game::addRaceEntry gives the bases
+    // from before the parts).
+    car.wear = CarWear(CarWear::bases(dynamics, dynamics), 0.0f, 0.0f);
     car.offroad = OffroadDrag(uint32_t(cars_.size() + 1) * 69069u);
     car.ai = AiDriver(dynamics.steeringFactor, uint32_t(cars_.size() + 1) * 2654435761u);
     car.ai.baseSkill = skill;
@@ -327,6 +330,10 @@ void RaceSession::step() {
         car.vehicle->step(kStep, c, ground_, vehicles);
         car.effects.update(*car.vehicle, kStep, car.player);
         knock(car, human);
+        // The brakes do not wear on the grid: the port holds every car there
+        // on its brake, where the game's AI holds its handbrake.
+        car.wear.step(*car.vehicle, car.effects, car.crash, kStep, showOffMinutes_ > 0.0f,
+                      !testDrive_ && phase_ != Phase::Countdown);
         if (car.player) padStep(car, human);
         car.progress.update(line_, positionOf(*car.vehicle));
 

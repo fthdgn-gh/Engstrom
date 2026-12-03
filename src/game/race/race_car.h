@@ -9,6 +9,7 @@
 #include "assets/car/performance_parts.h"
 #include "assets/frontend/crews.h"
 #include "game/race/car_damage.h"
+#include "game/race/car_wear.h"
 #include "game/race/fitted_parts.h"
 #include "game/race/race_spec.h"
 #include "physics/vehicle.h"
@@ -25,6 +26,7 @@ struct RaceCar {
     // An opponent driving it takes bends at this share of its speed for them
     // (config/car-classes.toml; docs/formats/opponents.md, "Car classes").
     float cornering = 1.0f;
+    CarWear::Bases wearBases;  // what its tyre and brake wear write from
 };
 
 // What fitting parts needs: the parts and the car definitions (STOCKTURBO).

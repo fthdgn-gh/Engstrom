@@ -328,6 +328,56 @@ parts) × the speed in rad/s × 2.8 is the power; the highest, × 0.00048103448
 with Competition parts: 376 (peak at 6750 rpm); race 2's Celica SS-I: 291.
 `game::carBhp`.
 
+### Wear
+
+Every car in a race wears its tyres and its brakes, 0..1 each (the car
+record's tyre and brake wear; a career car keeps them between races,
+[career.md](career.md#after-the-race)). Per game frame of `dt` seconds:
+
+- **Brakes**: while the brake control is not 0 (any amount): wear + 0.01 ×
+  dt, and every wheel's `BrakeMu` = the brake base / (1 + wear). Not on a
+  career test drive. Fully worn brakes brake half as hard.
+- **Tyres**: for each wheel on the ground whose (crash + slide + spin) ×
+  0.4 (1.0 in Show Off) is above 0.05 (the tyre smoke's amount: the wheel
+  effects' smoothed slide and spin, 0..1 each, and the car's crash value,
+  50 after a damaging hit while it grinds on; [damage.md](damage.md)): wear +
+  0.0004 × dt, and every tyre's `LateralMu` = (1 − 0.1 × wear) × the tyre
+  base, its combined-slip k worked out again. At most 0.0016 a second (four
+  wheels); fully worn tyres grip 10 % less sideways. `LongitudinalMu` is
+  untouched.
+
+The bases are taken as the car is built: the **tyre base** is the last
+tyre contact's `LateralMu` *before* the parts, the **brake base** the last
+wheel's `BrakeMu` *after* them (the brake part's factor kept). The game
+writes the grip and the brakes only from the first frame that wears them,
+not from the stored wear when the car is built. So from the first slide
+every tyre has the same grip, the last contact's, and the tyre part's grip
+bonus is gone for the rest of the race; from the first touch of the brake
+every wheel brakes as the last wheel (front brakes usually drop to the
+rear's value). Both follow from the game's code; the brake base is also seen
+in the game's own saves (a CR-X: 2000, its rear wheels' `BrakeMu`, the
+fronts being 5000; an Eclipse with a brake part of 1.15: 2300). That the
+contacts and wheels are taken in their file order (so "last" is the rear)
+is shown for the wheels by those saves; for the tyre contacts it is assumed
+alike (**Open**; no shipped car with front and rear `LateralMu` apart, such
+as the 350Z's 2.5 / 2.7, has been checked).
+
+Which wear a race starts from: in a career race the player's crew's cars
+race on their own records (their wear goes on, and what the race leaves is
+kept); the rival crews' cars and every car in other races start unworn. A
+restart, and the start of a replay, leave the crew's cars' tyres and brakes
+unworn (the game repairs them; a restart also puts the nitro tank back to
+its value at the start). Nothing stops the wear at the finish: cars still
+braking or sliding after it wear on until the race is left.
+
+The port runs it on its 1/60 s steps after each car's physics
+(`game::CarWear`). It does not wear the brakes during the countdown: the
+port holds every car on its brake there, where the game's opponents hold
+their handbrake (the player's car on the grid: **Open**). **Open:** whether
+the game stops it for a car whose wheel effects are turned off, and during
+a replay's fast-forward; whether watching a replay wears the crew's cars
+again (the port keeps them unworn after one).
+
 ### Airfoils
 
 An airfoil is a force growing with the speed squared at a point of the

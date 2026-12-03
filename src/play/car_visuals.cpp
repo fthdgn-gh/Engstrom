@@ -312,7 +312,7 @@ void CarVisuals::driveWheelSmoke(float wetness) {
     // (the effects are attached to it). Dry: the slide and spin x 0.4 (1.0
     // in Cruise). Wet: the speed and the road's wetness, as spray.
     // Cruise is the game's own name for Show Off (its routes and zones).
-    const float scale = driver_->session().showOff() ? 1.0f : 0.4f;
+    const float scale = game::CarEffects::wheelFactor(driver_->session().showOff());
     for (size_t i = 0; i < wheelSmoke_.size(); ++i) {
         const game::RaceSession::Car& car = driver_->session().car(int(i));
         const core::Vec3 velocity = car.vehicle->velocity() * 100.0f;  // cm/s

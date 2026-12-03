@@ -147,6 +147,13 @@ CareerRace careerRace(const Career& career, const Meeting& meeting, const Meetin
         }
         for (int c = 0; c < kSlots; ++c) entry.parts.slot[size_t(c)] = record.parts[size_t(c)];
         entry.parts.nitroTank = record.nitroTank;
+        // The player's crew's cars race on their own records: their wear
+        // goes on; the rivals' are copies, as new (docs/formats/car-dynamics.md,
+        // "Wear").
+        if (g.crew == 0) {
+            entry.parts.tyreWear = record.tyreWear;
+            entry.parts.brakeWear = record.brakeWear;
+        }
         entry.parts.gearSlider = record.gearSlider;
         entry.parts.chip = record.chip;
         entry.parts.horn = int(record.horn);
@@ -183,6 +190,8 @@ CareerRace testDriveRace(const Career& career, int garageIndex) {
     entry.skill = 1.0f;
     for (int c = 0; c < kSlots; ++c) entry.parts.slot[size_t(c)] = record.parts[size_t(c)];
     entry.parts.nitroTank = record.nitroTank;
+    entry.parts.tyreWear = record.tyreWear;
+    entry.parts.brakeWear = record.brakeWear;
     entry.parts.gearSlider = record.gearSlider;
     entry.parts.chip = record.chip;
     entry.parts.horn = int(record.horn);

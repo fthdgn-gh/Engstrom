@@ -13,6 +13,7 @@
 #include "game/camera/track_intro.h"
 #include "game/hud/race_hud.h"
 #include "game/race/car_value.h"
+#include "game/race/car_wear.h"
 #include "game/race/crew_speech.h"
 #include "game/race/fitted_parts.h"
 #include "game/race/force_feedback.h"
@@ -308,7 +309,33 @@ void testForceFeedback() {
     check(first == 0.0f && std::fabs(later - 0.4f) < 1e-5f, "a pad: the damaged steering's pulse, 0.04 (v - 10)");
 }
 
+void testCarWear() {
+    // docs/formats/car-dynamics.md, "Wear": the bases, the rates and the
+    // clamp.
+    assets::CarDynamics stock = makeCar(), fitted = makeCar();
+    stock.contacts[3].lateralMu = 2.7f;  // the last tyre contact's, before the parts
+    for (assets::DynamicsContact& c : fitted.contacts) c.lateralMu *= 1.2f;
+    for (assets::DynamicsWheel& w : fitted.wheels) w.brakeMu *= 1.15f;
+    const game::CarWear::Bases b = game::CarWear::bases(stock, fitted);
+    check(std::fabs(b.tyreGrip - 2.7f) < 1e-6f, "the tyre base: the last tyre contact before the parts");
+    check(std::fabs(b.brakes - 4600.0f) < 0.01f, "the brake base: the last wheel after the parts");
+
+    physics::Vehicle car(fitted);
+    game::CarEffects effects;
+    game::CarWear wear(b, 0.5f, 0.995f);
+    wear.step(car, effects, 0.0f, 1.0f, false, true);
+    check(wear.tyres() == 0.5f && wear.brakes() == 0.995f, "no pedal, no wheel down: no wear");
+    physics::VehicleControls brake;
+    brake.brake = 1.0f;
+    car.step(1.0f / 60.0f, brake, nullptr);
+    wear.step(car, effects, 0.0f, 1.0f, false, false);
+    check(wear.brakes() == 0.995f, "a test drive's brakes do not wear");
+    wear.step(car, effects, 0.0f, 1.0f, false, true);
+    check(wear.brakes() == 1.0f, "brake wear: 0.01 a second, at most 1");
+}
+
 int main() {
+    testCarWear();
     testForceFeedback();
     testCrewSpeech();
     testCrewOrders();
@@ -435,6 +462,14 @@ int main() {
     check(race.car(0).finished && race.car(1).finished, "both AI drivers finish a lap");
     check(race.car(0).finishTime < 60.0f, "a lap of 550 m in under a minute");
     check(race.order().size() == 2 && race.position(race.order()[0]) == 1, "positions");
+    {
+        // docs/formats/car-dynamics.md, "Wear": a lap's driving wears both a
+        // little, the brakes faster than the tyres.
+        const game::CarWear& w = race.car(0).wear;
+        std::printf("  car 0 wear: tyres %.5f, brakes %.4f\n", double(w.tyres()), double(w.brakes()));
+        check(w.brakes() > 0.0f && w.brakes() < 0.5f, "a lap wears the brakes a little");
+        check(w.tyres() >= 0.0f && w.tyres() < w.brakes(), "the tyres wear slower");
+    }
     {
         const game::RaceSession::Car &a = race.car(0), &b = race.car(1);
         const bool firstIsA = a.finishTime < b.finishTime;

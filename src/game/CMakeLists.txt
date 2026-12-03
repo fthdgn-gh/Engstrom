@@ -39,6 +39,7 @@ add_library(engstrom_game STATIC
     hud/race_hud.cpp
     options/options.cpp
     race/car_damage.cpp
+    race/car_wear.cpp
     race/car_looks.cpp
     race/car_value.cpp
     race/damage_shape.cpp

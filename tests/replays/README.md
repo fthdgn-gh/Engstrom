@@ -3,9 +3,10 @@
 Arcade races recorded as replays (`game::Replay`, `.jrp`), each with a
 baseline of what the race looked like (`.baseline.txt`). Replaying one runs
 the same race again: the physics and the AI are deterministic. So a change
-to the physics, AI, collision, damage or race code shows up as a difference
-to the baseline, and a rendering change can be compared on the very same
-run.
+to the physics, AI, collision, damage, wear or race code shows up as a
+difference to the baseline (which keeps each car's finish, laps, contacts,
+tyre and brake wear and its position every few seconds), and a rendering
+change can be compared on the very same run.
 
 The six here are on **autopilot**: the AI drives the player's car too
 (replay version 3, its autopilot flag), from the go until every car has

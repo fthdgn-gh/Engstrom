@@ -78,11 +78,15 @@ public:
             if (scene::CarModel* m = models_[i] ? models_[i].get() : playerModel_) m->repairDents();
         }
         session_ = game::RaceSession(route_, ground_, laps_, countdown_ ? game::RaceSession::kCountdown : 0.0f);
+        // Tyres and brakes as new (docs/formats/car-dynamics.md, "Wear");
+        // the nitro tank back to the race's start.
+        for (Car& c : cars_) c.entry.parts.tyreWear = c.entry.parts.brakeWear = 0;
         addCars();
         session_.setSprint(sprint_);
         session_.placeOnGrid(replay ? replay->heat : heat_);
         session_.setWet(wet_);
         session_.setExtremeNitro(extremeNitro_);
+        session_.setTestDrive(testDrive_);
         session_.setChallenge(challenge_, challengeTarget_);
         if (showOffMinutes_ > 0.0f) {
             session_.setShowOff(showOffMinutes_, showOffMultiplier_);
@@ -208,6 +212,10 @@ public:
     void setExtremeNitro(bool on) {
         extremeNitro_ = on;
         session_.setExtremeNitro(on);
+    }
+    void setTestDrive(bool on) {
+        testDrive_ = on;
+        session_.setTestDrive(on);
     }
     void setChallenge(game::RaceSession::Challenge type, float target) {
         challenge_ = type;
@@ -441,7 +449,7 @@ private:
     float steeringFactor_ = 1.0f;
     float suspensionPart_ = 0, nitroPart_ = 0;  // the player's parts' DATAVALs (0: none)
     float stickSensitivity_ = game::PlayerInput::kDefaultStickSensitivity;
-    bool autopilot_ = false, sprint_ = false, wet_ = false, extremeNitro_ = false;
+    bool autopilot_ = false, sprint_ = false, wet_ = false, extremeNitro_ = false, testDrive_ = false;
     float aiLevel_ = 0.0f;
     float aiLevelThrottle_ = 0.25f;
     bool careerGrid_ = false;

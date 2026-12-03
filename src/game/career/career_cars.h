@@ -42,6 +42,10 @@ struct RaceDamage {
 // Kept with the car after a career race: each cell's damage up to its cap of
 // 20 (as the save keeps it, x 12.75 truncated), the failures latched.
 void addRaceDamage(CarRecord& car, const RaceDamage& damage);
+// Kept with the car after a career race or a test drive: its tyre and brake
+// wear, and (with a nitro fitted) what is left in its tank, 0..15. Nothing
+// when `nitroTank` is below 0 (not known).
+void keepRaceWear(CarRecord& car, float tyreWear, float brakeWear, float nitroTank);
 // The damage a Poor car from the dealer arrives with, its pattern 1..3
 // (docs/formats/career.md, "The car dealer"): 25 hits drawn from `random`
 // (front, one side, rear), each adding to the cell its point bins to.

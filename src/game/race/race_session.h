@@ -11,6 +11,7 @@
 #include "game/ai/ai_driver.h"
 #include "game/audio/car_effects.h"
 #include "game/race/car_damage.h"
+#include "game/race/car_wear.h"
 #include "game/race/fitted_parts.h"
 #include "game/race/force_feedback.h"
 #include "game/race/race_progress.h"
@@ -77,6 +78,7 @@ public:
         FittedParts parts;       // its performance parts (for its sounds)
         CarEffects effects;      // skids, scrapes, crashes (game::CarEffects)
         CarDamage damage;        // dents and what fails (game::CarDamage)
+        CarWear wear;            // its tyres' and brakes' (game::CarWear)
         float topTorqueRpm = 0;  // the torque curve's last point (Show Off's High Speed)
         OffroadDrag offroad;     // sand and grass (game::OffroadDrag)
         // The car whose slipstream this one is in (-1: none) and how far from
@@ -206,6 +208,7 @@ public:
     bool sprint() const { return sprint_; }
     void setWet(bool wet) { wet_ = wet; }                  // the race's weather: wet sand drags less
     void setExtremeNitro(bool on) { extremeNitro_ = on; }  // the arcade race's ExtremeNitro
+    void setTestDrive(bool on) { testDrive_ = on; }        // a career test drive: the brakes do not wear
     // The race's AILevel (the arcade file's, in hundredths of skill).
     // `throttle`: a negative level's share on the throttle (0.25; the
     // career's intro 0.1: docs/formats/career.md, "The race's settings").
@@ -374,6 +377,7 @@ private:
     bool sprint_ = false;
     bool wet_ = false;
     bool extremeNitro_ = false;
+    bool testDrive_ = false;
     Challenge challenge_ = Challenge::None;
     float showOffMinutes_ = 0, showOffMultiplier_ = 1;
     ShowOff showOff_;

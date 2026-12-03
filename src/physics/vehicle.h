@@ -121,6 +121,10 @@ public:
     // (game::RaceSession works it out each step, as the game does).
     void setSlipstream(float factor) { slipstream_ = factor; }
     float slipstream() const { return slipstream_; }
+    // Tyre and brake wear's writes (game::CarWear): every tyre's lateral
+    // grip (its combined-slip constant follows), every wheel's BrakeMu.
+    void setTyreLateralMu(float mu);
+    void setBrakeMu(float mu);
     float nitroLeft() const { return nitroLeft_; }
     void setNitroLeft(float amount) { nitroLeft_ = amount; }  // ExtremeNitro races keep it full
     core::Vec3 localAngularVelocity() const;                  // rad/s in the car's frame (y: yaw)

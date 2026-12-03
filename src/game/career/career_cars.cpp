@@ -97,6 +97,13 @@ bool needsRepair(const CarRecord& car) {
            (car.parts[size_t(assets::PartCategory::Nitro)] != -1 && car.nitroTank != 15.0f);
 }
 
+void keepRaceWear(CarRecord& car, float tyreWear, float brakeWear, float nitroTank) {
+    if (nitroTank < 0.0f) return;
+    car.tyreWear = std::clamp(tyreWear, 0.0f, 1.0f);
+    car.brakeWear = std::clamp(brakeWear, 0.0f, 1.0f);
+    if (car.parts[size_t(assets::PartCategory::Nitro)] != -1) car.nitroTank = std::clamp(nitroTank, 0.0f, 15.0f);
+}
+
 void addRaceDamage(CarRecord& car, const RaceDamage& damage) {
     car.hasDamageGrid = true;
     for (size_t c = 0; c < car.damage.size(); ++c) {

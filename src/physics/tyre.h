@@ -18,6 +18,8 @@ struct TyreModel {
     float stiffnessRatio = 0;                               // k = (Cy * mux) / (Cx * muy)
 
     static TyreModel from(const assets::DynamicsContact& contact);
+    // A new lateral grip, the combined-slip constant with it.
+    void setLateralMu(float mu);
 };
 
 struct TyreForce {

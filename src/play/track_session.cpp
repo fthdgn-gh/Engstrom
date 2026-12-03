@@ -141,6 +141,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
             driver_->setSprint(c.race->type == "Sprint");
             driver_->setWet(c.wet);
             driver_->setExtremeNitro(c.race->extremeNitro);
+            driver_->setTestDrive(c.race->type == "TestDrive");
             driver_->setChallenge(game::RaceSession::challengeOf(c.race->type), c.race->challenge);
             if (c.race->type == "ShowOff") {
                 const int value = game::arcadePlayerValue(*c.race, entries, game::loadPartsData(c.gameDir), c.gameDir);
@@ -482,6 +483,11 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
         liveResult_ = currentResult();
         core::logInfo("replay: the live race's result kept (" + std::to_string(liveResult_->cars.size()) +
                       " cars, standings at " + std::to_string(liveResult_->beforeFinishTime) + " s)");
+    }
+    // A replay's start leaves every car's tyres and brakes unworn, as the
+    // game's does (docs/formats/car-dynamics.md, "Wear").
+    if (play && liveResult_) {
+        for (CarFinish& c : liveResult_->cars) c.tyreWear = c.brakeWear = 0;
     }
     if (!play) liveResult_.reset();
     driver_->restart(hold, play);
@@ -958,7 +964,8 @@ TrackSession::LiveResult TrackSession::currentResult() const {
         const auto& car = session.car(i);
         const game::CarDamage& d = car.damage;
         r.cars.push_back({car.finished, car.finishTime, d.cellDents(), d.steeringDamaged(), d.turboBlown(),
-                          d.nitroLeaking(), d.neonDamaged(), d.neonGone()});
+                          d.nitroLeaking(), d.neonDamaged(), d.neonGone(), car.wear.tyres(), car.wear.brakes(),
+                          car.vehicle->nitroLeft()});
     }
     r.contacts = session.crewContacts();
     r.beforeFinish = session.standingsBeforeFinish();

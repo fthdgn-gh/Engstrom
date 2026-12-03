@@ -115,8 +115,8 @@ the career adds it to the record after the race (`addRaceDamage`).
 16 + roll; assumed from the game's grid walk, not yet seen in a save), the
 replay (not needed while damaged cars can't race; which
 random generator draws its directions), whether the rivals' cars keep their
-damage, the tyre and brake wear (what wears them is not decoded), the
-nitro used, and the neon's slot that the repair puts back.
+damage, and the neon's slot that the repair puts back. The tyre and brake
+wear and the nitro used are kept too ([car-dynamics.md](car-dynamics.md#wear)).
 
 ## Not ported
 

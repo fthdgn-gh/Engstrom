@@ -22,6 +22,9 @@ struct FittedParts {
     float gearSlider = 0.5f;                        // 0..1: forward ratios x 0.9..1.1
     float chip = 1.0f;                              // engine torque factor, 0.95..1.05
     float nitroTank = 0.0f;
+    // The car's tyre and brake wear as it comes to the race (game::CarWear;
+    // a career car's own, else 0).
+    float tyreWear = 0.0f, brakeWear = 0.0f;
     int horn = 1;  // carhorn<n>
     // A custom spoiler and front bumper (a look's slots 3 and 0 past the
     // STANDARD part): downforce (applyParts; game::markBodyKit sets them).

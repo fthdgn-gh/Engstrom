@@ -521,10 +521,16 @@ int run(int argc, char** argv) {
                         finishes.push_back({f.finished,
                                             f.time,
                                             -1,
-                                            {f.dents, f.steering, f.turbo, f.leak, f.neonDamaged, f.neonGone}});
+                                            {f.dents, f.steering, f.turbo, f.leak, f.neonDamaged, f.neonGone},
+                                            f.tyreWear,
+                                            f.brakeWear,
+                                            f.nitroTank});
                     const play::TrackSession::Outcome o = race->outcome();
                     frontEnd.careerRaceEnded(finishes, race->crewContacts(), o.showOffScore, !o.challengeFailed,
                                              race->standingsBeforeFinish(), race->standingsBeforeFinishTime());
+                } else if (frontEnd.testDriveRunning() && !race->carFinishes().empty()) {
+                    const play::TrackSession::CarFinish f = race->carFinishes().front();
+                    frontEnd.testDriveEnded(f.tyreWear, f.brakeWear, f.nitroTank);
                 }
                 race.reset();
                 menuStats.reset();

@@ -88,6 +88,10 @@ public:
         return careerRace_ && events_.race() ? &events_.race()->looks : nullptr;
     }
     bool careerRaceRunning() const { return raceWanted_ && careerRace_; }
+    bool testDriveRunning() const { return raceWanted_ && testDrive_ != nullptr; }
+    // A test drive left: the car keeps its wear and what is left in its
+    // nitro tank (docs/formats/career.md, "Test drive").
+    void testDriveEnded(float tyreWear, float brakeWear, float nitroTank);
     // A career race's player car's body damage as it starts (0 for other races).
     float raceBodyDamage() const {
         return careerRace_ && !testDrive_ && events_.race() ? events_.race()->playerBodyDamage : 0.0f;
@@ -257,6 +261,7 @@ private:
     bool careerFromRace_ = false;  // back in the career from a race, until the hub opens
     // A car's TEST DRIVE: its race while it is wanted or run.
     std::unique_ptr<game::career::CareerRace> testDrive_;
+    int testDriveCar_ = -1;  // its garage index
     // The car a car's menu opens on, and whether it came from the stats'
     // car collection (its leave goes back there).
     int carselCar_ = -1;

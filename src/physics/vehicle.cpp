@@ -182,6 +182,14 @@ void Vehicle::place(Vec3 originCm, float heading) {
     updateWheelCentres();
 }
 
+void Vehicle::setTyreLateralMu(float mu) {
+    for (Tyre& t : tyres_) t.model.setLateralMu(mu);
+}
+
+void Vehicle::setBrakeMu(float mu) {
+    for (Wheel& w : wheels_) w.params.brakeMu = mu;
+}
+
 void Vehicle::holdInPlace() {
     state_.position.x = heldAt_.x;
     state_.position.z = heldAt_.z;

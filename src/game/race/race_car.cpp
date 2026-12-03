@@ -80,10 +80,12 @@ RaceCar loadRaceCar(const std::string& installDir, const std::string& car, const
     }
     r.damage = loadDamageShape(files, car);
     r.cornering = carCornering(car, r.dynamics);
+    const assets::CarDynamics stock = r.dynamics;
     if (data) {
         const assets::CarDef* def = data->carDefs.find(car);
         applyParts(parts, data->catalogue, def && def->stockTurbo, r.dynamics, r.upgrades);
     }
+    r.wearBases = CarWear::bases(stock, r.dynamics);
     return r;
 }
 
@@ -127,6 +129,7 @@ int addRaceEntry(RaceSession& session, const RaceEntry& entry, RaceCar car, bool
     const int index = session.addCar(label.empty() ? entry.car : label, car.dynamics, player, std::move(car.shapes),
                                      entry.skill, entry.driver != 0, car.upgrades, entry.parts);
     session.setDamageShape(index, car.damage);
+    session.car(index).wear = CarWear(car.wearBases, entry.parts.tyreWear, entry.parts.brakeWear);
     session.setDriver(index, entry.driver, entry.driverName, entry.member, entry.mate);
     session.car(index).rivalVoice = entry.rivalVoice;
     session.setDriverTraits(index, entry.aggression, car.cornering, entry.skillBonus);

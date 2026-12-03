@@ -19,6 +19,9 @@ struct DriverFinish {
     float time = 0;      // s
     float bestLap = -1;  // s, -1 none
     RaceDamage damage;   // what the race left on the car
+    // Its tyres' and brakes' wear and its nitro tank as the race left them
+    // (a tank below 0: none of them known, the car keeps its own).
+    float tyreWear = 0, brakeWear = 0, nitroTank = -1;
 };
 struct RaceOutcome {
     std::vector<DriverFinish> drivers;  // in the order they crossed the line does not matter: by time

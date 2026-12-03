@@ -611,7 +611,10 @@ challenge of its type with its target.
 ## After the race
 
 **The cars.** The player's crew's cars keep the damage the race left on
-them, and the failures it latched ([damage.md](damage.md#between-races)).
+them, and the failures it latched ([damage.md](damage.md#between-races)),
+their tyre and brake wear ([car-dynamics.md](car-dynamics.md#wear)) and what
+is left in their nitro tanks: the race runs on their own records, so all of
+it as it stands when the race is left.
 
 **The order.** Finishers are taken in the order they cross the line; a
 crew is placed when its last driver finishes (its only one in a
@@ -1458,7 +1461,10 @@ no respect, no day passes). Then the garage on the same car, BACK reading
 CAREER MENU, its leave going to the hub and saving (the money is left
 unmarked). **To come:** the game's cut scene before it (CMSCutScene "SUPER
 SPEEDWAY GARAGE", three camera shots over cars rolling out; **Open:** which
-cars it shows). **Open:** damage, tyre wear and nitro on the drive.
+cars it shows). The car keeps the drive's tyre wear and the nitro it used;
+its brakes do not wear on it ([car-dynamics.md](car-dynamics.md#wear)).
+**Open:** damage on the drive; that the drive runs on the garage's own
+record (probable).
 
 ## Car spec
 

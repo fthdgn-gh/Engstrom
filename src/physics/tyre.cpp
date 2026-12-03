@@ -17,16 +17,20 @@ TyreModel TyreModel::from(const assets::DynamicsContact& c) {
     TyreModel t;
     t.lateralStiffness = c.lateralStiffness;
     t.longitudinalStiffness = c.longitudinalStiffness;
-    t.lateralMu = c.lateralMu;
     t.longitudinalMu = c.longitudinalMu;
     t.b = c.magicB;
     t.c = c.magicC;
     t.d = c.magicD;
     t.e = c.magicE;
     t.eOverB = t.b != 0.0f ? t.e / t.b : 0.0f;
-    const float denominator = t.longitudinalStiffness * t.lateralMu;
-    t.stiffnessRatio = denominator != 0.0f ? (t.lateralStiffness * t.longitudinalMu) / denominator : 0.0f;
+    t.setLateralMu(c.lateralMu);
     return t;
+}
+
+void TyreModel::setLateralMu(float mu) {
+    lateralMu = mu;
+    const float denominator = longitudinalStiffness * lateralMu;
+    stiffnessRatio = denominator != 0.0f ? (lateralStiffness * longitudinalMu) / denominator : 0.0f;
 }
 
 float longitudinalSlip(float wheelAngularSpeed, float radius, float groundSpeed, float slipAngle) {

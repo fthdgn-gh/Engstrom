@@ -60,6 +60,7 @@ struct CarResult {
     int trackContactSteps = 0, carContactSteps = 0;
     float topSpeed = 0;       // km/h
     std::vector<float> laps;  // race time at the end of each lap completed (s)
+    float tyreWear = -1, brakeWear = -1;  // at the end (game::CarWear); -1: not in the baseline
 };
 
 struct Checkpoint {
@@ -193,6 +194,8 @@ Run run(const std::string& installDir, const assets::ArcadeRaces& races, const g
     for (int i = 0; i < session.carCount(); ++i) {
         r.cars[size_t(i)].finished = session.car(i).finished;
         r.cars[size_t(i)].finishTime = session.car(i).finishTime;
+        r.cars[size_t(i)].tyreWear = session.car(i).wear.tyres();
+        r.cars[size_t(i)].brakeWear = session.car(i).wear.brakes();
     }
     r.order = session.order();
     if (const game::ShowOff* so = session.showOff()) {
@@ -223,6 +226,11 @@ std::string format(const Run& r) {
             out << buf;
         }
         out << '\n';
+    }
+    out << "# wear: per car, its tyres' and brakes' at the end (0..1)\n";
+    for (size_t i = 0; i < r.cars.size(); ++i) {
+        std::snprintf(buf, sizeof buf, "wear %zu %.6f %.6f\n", i, r.cars[i].tyreWear, r.cars[i].brakeWear);
+        out << buf;
     }
     out << "order";
     for (int i : r.order) out << ' ' << i;
@@ -264,6 +272,10 @@ bool parse(const std::string& text, Run& r) {
             if (i < r.cars.size()) {
                 for (float t; l >> t;) r.cars[i].laps.push_back(t);
             }
+        } else if (key == "wear") {
+            size_t i;
+            l >> i;
+            if (i < r.cars.size()) l >> r.cars[i].tyreWear >> r.cars[i].brakeWear;
         } else if (key == "order") {
             for (int i; l >> i;) r.order.push_back(i);
         } else if (key == "showoff") {
@@ -316,6 +328,12 @@ bool compare(const Run& base, const Run& now) {
             std::printf("  car %zu (%s): finished %s, was %s\n", i, b.name.c_str(),
                         b.finished ? (std::to_string(b.finishTime) + " s").c_str() : "no",
                         a.finished ? (std::to_string(a.finishTime) + " s").c_str() : "no");
+            same = false;
+        }
+        if (a.tyreWear >= 0.0f &&
+            (std::fabs(a.tyreWear - b.tyreWear) > 1e-5f || std::fabs(a.brakeWear - b.brakeWear) > 1e-5f)) {
+            std::printf("  car %zu (%s): wear tyres %.5f brakes %.5f, were %.5f %.5f\n", i, b.name.c_str(), b.tyreWear,
+                        b.brakeWear, a.tyreWear, a.brakeWear);
             same = false;
         }
         if (a.trackContactSteps != b.trackContactSteps || a.carContactSteps != b.carContactSteps) {
