@@ -35,6 +35,7 @@ add_library(engstrom_play STATIC
     city_map_view.cpp
     soundtrack_screen.cpp
     streamed_sound.cpp
+    target_limits.cpp
     text_font.cpp
     track_effects.cpp
     track_session.cpp

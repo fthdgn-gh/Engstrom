@@ -31,6 +31,7 @@ void FrameStats::frame(uint64_t physicsSteps, const gfx::Device::Cost& device) {
         frames_ = 0;
         worst_ = 0.0;
         std::fill(std::begin(parts_), std::end(parts_), 0.0);
+        std::fill(std::begin(partDraws_), std::end(partDraws_), 0);
         device_ = {};
         firstSteps_ = physicsSteps;
         return;
@@ -54,6 +55,15 @@ void FrameStats::frame(uint64_t physicsSteps, const gfx::Device::Cost& device) {
                   device_.drawMs / frames_, device_.submitMs / frames_, worst_,
                   double(physicsSteps - firstSteps_) / frames_);
     std::string text = line;
+    if (watched_) {
+        // Where the draws go (a draw costs the Vita ~15 us of the CPU).
+        const auto draws = [&](Part p) { return double(partDraws_[int(p)]) / frames_; };
+        std::snprintf(line, sizeof line,
+                      "; draws a frame: reflection %.0f, passes %.0f, track %.0f, cars %.0f, effects %.0f, hud %.0f",
+                      draws(Part::Reflection), draws(Part::Passes), draws(Part::Track), draws(Part::Cars),
+                      draws(Part::Effects), draws(Part::Hud));
+        text += line;
+    }
     if (const std::string memory = platform::memoryNote(); !memory.empty()) text += "; " + memory;
     // The busiest timed sections (core/sections.h), a frame's share.
     const std::vector<core::SectionTime> sections = core::takeSections();
@@ -68,6 +78,7 @@ void FrameStats::frame(uint64_t physicsSteps, const gfx::Device::Cost& device) {
     frames_ = 0;
     worst_ = 0.0;
     std::fill(std::begin(parts_), std::end(parts_), 0.0);
+    std::fill(std::begin(partDraws_), std::end(partDraws_), 0);
     device_ = {};
     firstSteps_ = physicsSteps;
 }

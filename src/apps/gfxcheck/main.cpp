@@ -1,10 +1,10 @@
 // gfxcheck: the graphics backend on its own, without the game's files. Draws
 // cubes in several of the game's shading kinds, a render texture shown on a
 // quad, a render cube reflected by car paint and chrome, compressed (BC1,
-// BC2, BC3) and plain textures, an overlay and a light flare that reads the
-// depth buffer. Logs how long each new kind of draw took the first time (on
-// the Vita: its shaders compiled on the console), the frame times and the
-// memory left. For a new target's first run (docs/port/vita.md).
+// BC2, BC3) and plain textures, an overlay, a light flare that reads the
+// depth buffer, and floors showing each mipmap level in its own colour. Logs how long each new kind of draw took the
+// first time (on the Vita: its shaders compiled on the console), the frame times and the memory left. For a new
+// target's first run (docs/port/vita.md).
 //
 //   gfxcheck [--frames n]   (default 600, about ten seconds; Esc quits sooner)
 //
@@ -106,6 +106,41 @@ gfx::TextureId blockTexture(gfx::Device& device, gfx::TextureFormat format, uint
     return device.createTexture(format, levels);
 }
 
+// The mipmap check: a `width` x `height` texture whose levels are each one
+// colour (red, green, blue, yellow, magenta, cyan, white, then grey), down
+// to 1 x 1. On a floor running away from the camera they show as bands, red
+// nearest; all red: no mipmaps; black or garbled bands: a wrong layout.
+gfx::TextureId levelsTexture(gfx::Device& device, gfx::TextureFormat format, uint32_t width, uint32_t height) {
+    static const uint8_t colours[8][3] = {{255, 0, 0},   {0, 255, 0},   {0, 0, 255},     {255, 255, 0},
+                                          {255, 0, 255}, {0, 255, 255}, {255, 255, 255}, {128, 128, 128}};
+    std::vector<std::vector<uint8_t>> data;
+    std::vector<std::pair<uint32_t, uint32_t>> sizes;
+    for (uint32_t w = width, h = height, i = 0;; w = std::max(1u, w / 2), h = std::max(1u, h / 2), ++i) {
+        const uint8_t* c = colours[std::min(i, 7u)];
+        std::vector<uint8_t> level;
+        if (format == gfx::TextureFormat::RGBA8) {
+            for (uint32_t p = 0; p < w * h; ++p) level.insert(level.end(), {c[0], c[1], c[2], 255});
+        } else {
+            // Solid blocks: both colours the same, every index 0.
+            const uint16_t rgb565 = uint16_t((c[0] >> 3) << 11 | (c[1] >> 2) << 5 | c[2] >> 3);
+            const uint8_t block[8] = {
+                uint8_t(rgb565), uint8_t(rgb565 >> 8), uint8_t(rgb565), uint8_t(rgb565 >> 8), 0, 0, 0, 0};
+            for (uint32_t b = 0; b < std::max(1u, w / 4) * std::max(1u, h / 4); ++b) {
+                if (format == gfx::TextureFormat::BC2) level.insert(level.end(), 8, 0xFF);
+                if (format == gfx::TextureFormat::BC3) level.insert(level.end(), {255, 255, 0, 0, 0, 0, 0, 0});
+                level.insert(level.end(), block, block + 8);
+            }
+        }
+        data.push_back(std::move(level));
+        sizes.push_back({w, h});
+        if (w == 1 && h == 1) break;
+    }
+    std::vector<gfx::TextureLevel> levels;
+    for (size_t i = 0; i < data.size(); ++i)
+        levels.push_back({sizes[i].first, sizes[i].second, data[i].data(), data[i].size()});
+    return device.createTexture(format, levels);
+}
+
 // A cube map of six flat colours, `size` square.
 gfx::TextureId colourCube(gfx::Device& device, uint32_t size) {
     const uint8_t colours[6][4] = {{220, 60, 60, 255}, {60, 220, 60, 255},  {60, 60, 220, 255},
@@ -165,9 +200,20 @@ gfx::MeshId quadMesh(gfx::Device& device) {
     return device.createMesh(vertices, {0, 2, 1, 1, 2, 3});
 }
 
+// A floor strip for the mipmap check: x -1..1, y 0, z 0..1 (away from the
+// camera), its UVs tiled 4 across and 64 along.
+gfx::MeshId floorMesh(gfx::Device& device) {
+    std::vector<gfx::Vertex> vertices = {vertex(-1, 0, 0, 0, 1, 0, 0, 0), vertex(1, 0, 0, 0, 1, 0, 4, 0),
+                                         vertex(-1, 0, 1, 0, 1, 0, 0, 64), vertex(1, 0, 1, 0, 1, 0, 4, 64)};
+    return device.createMesh(vertices, {0, 2, 1, 1, 2, 3});
+}
+
 struct Scene {
     uint32_t cubeIndices = 0;
-    gfx::MeshId cube = 0, quad = 0;
+    gfx::MeshId cube = 0, quad = 0, floor = 0;
+    // The mipmap check's textures (levelsTexture): RGBA8 64 x 64, BC1 64 x
+    // 64, BC1 64 x 16, BC3 16 x 64.
+    gfx::TextureId levels[4] = {};
     gfx::TextureId checker = 0, bc1 = 0, bc2 = 0, bc3 = 0, environment = 0;
     gfx::TextureId mirror = 0;  // white, alpha 0: Chrome shows only its environment
     gfx::TextureId renderTexture = 0, renderCube = 0;
@@ -213,6 +259,19 @@ void drawCubes(gfx::Device& device, FirstDraws& first, const Scene& scene, float
     building.environment = scene.environment;
     building.alpha = gfx::WrittenAlpha::Building;
     first.draw(device, building, "Textured, own cube map");
+    // The mipmap check: four floor strips below the cubes, running away.
+    for (int i = 0; i < 4; ++i) {
+        gfx::DrawCall floor;
+        floor.mesh = scene.floor;
+        floor.indexCount = 6;
+        floor.texture = scene.levels[i];
+        floor.shading = gfx::Shading::Unlit;
+        floor.doubleSided = true;
+        floor.sampler.addressU = floor.sampler.addressV = gfx::AddressMode::Wrap;
+        const float scale[16] = {50, 0, 0, 0, 0, 1, 0, 0, 0, 0, 6000, 0, 0, 0, 0, 1};
+        floor.model = core::Mat4::translation({-195.0f + 130.0f * float(i), -190, -200}) * core::Mat4::fromArray(scale);
+        first.draw(device, floor, "Mipmap floor");
+    }
 }
 
 void run(int frames) {
@@ -240,6 +299,11 @@ void run(int frames) {
     scene.bc2 = blockTexture(*device, gfx::TextureFormat::BC2, 128, 0x07E0, 0xFFE0);  // green, yellow
     scene.bc3 = blockTexture(*device, gfx::TextureFormat::BC3, 128, 0xFFFF, 0x8410);  // white, grey
     scene.environment = colourCube(*device, 64);
+    scene.levels[0] = levelsTexture(*device, gfx::TextureFormat::RGBA8, 64, 64);
+    scene.levels[1] = levelsTexture(*device, gfx::TextureFormat::BC1, 64, 64);
+    scene.levels[2] = levelsTexture(*device, gfx::TextureFormat::BC1, 64, 16);
+    scene.levels[3] = levelsTexture(*device, gfx::TextureFormat::BC3, 16, 64);
+    scene.floor = floorMesh(*device);
     const uint8_t clear[4] = {255, 255, 255, 0};
     scene.mirror = device->createTexture(gfx::TextureFormat::RGBA8, {{1, 1, clear, 4}});
     scene.renderTexture = device->createRenderTexture(512, 256);
@@ -385,7 +449,7 @@ void run(int frames) {
     core::logInfo("done");
 }
 
-}  // namespace
+} // namespace
 
 int main(int argc, char** argv) {
     int frames = 600;

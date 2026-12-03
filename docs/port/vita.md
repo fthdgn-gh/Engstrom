@@ -245,12 +245,21 @@ SDL3 is VitaSDK's own, for the window, input and sound; vitaGL draws.
   draw into a cube's face. The fragment shader finds the face.
 - **Off-screen frames are drawn upside down**, so render textures keep
   Direct3D's row order (vitaGL's framebuffers put GL's bottom row first).
-- **No mipmaps yet (OPEN)**: handed over a level at a time, vitaGL grows a
-  texture's chain so that its larger levels came out black (near surfaces
-  black, far ones right), with or without waiting for its GPU transfers;
-  `glGenerateMipmap` scrambled the compressed textures. Levels below a 4 x 4
-  block crashed the upload. Textures get their full-size level only for now;
-  the fix left is writing the chain into the GXM texture ourselves.
+- **Mipmaps**: a texture whose sides are powers of two gets its whole
+  chain, written by the backend into one block of GPU memory
+  (`vglForceAllocAligned`) and handed to vitaGL as it is
+  (`vglSetupTexture`). Compressed levels are swizzled by vitaGL's own
+  `SwizzleTexData64Bpp` / `128Bpp` (in `libvitaGL.a`, not its header) and
+  follow each other at vitaGL's offsets (a level under 4 pixels takes one
+  block); RGBA8 chains are linear, rows padded to 8 pixels, and end where a
+  side reaches 1, as vitaGL lays out the chains it makes. Other sizes, and
+  textures when the memory runs out, keep their first level. vitaGL's own
+  uploads failed: handed over a level at a time it grew the chain so that
+  the larger levels came out black (near surfaces black, far ones right),
+  `glGenerateMipmap` scrambled compressed textures, and levels below a 4 x 4
+  block crashed the upload (2026-11-29). gfxcheck's floors show each level
+  in its own colour (red nearest, then green, blue, yellow...). **Open:**
+  proven on the console.
 - `vglInitExtended` leaves 32 MiB of main memory to others; the C heap is
   96 MiB (the pools hold the textures: ~140 MiB main, ~50 MiB CDRAM free in
   a race).
@@ -294,6 +303,25 @@ What the measurements settled:
 - Sound is streamed (`audio::Stream`, `audio::Feeder`): a soundtrack track
   decoded whole was ~40 MB, more than a race leaves of the heap, and a
   movie's sound decoded whole stalled its start (the intro: 7.7 s).
+
+### Speed (2026-12-04)
+
+A race frame on the Vita's 1 December log: 60-70 ms (14-17 fps), of which
+the car's reflection cube 17-21 ms, the track 19-29, the effects 8-11, the
+HUD 4.6, the cars 4.2; recording 2,150-2,950 draws, ~15 us each. The CPU
+is the limit, so the draws are the target: 30 fps is 33 ms, about half.
+The frame line now counts the draws per part (`draws a frame:`); the same
+race on Windows with the Vita's settings (an arcade race, 6 cars) draws
+the reflection 320-490, the track 360-660, the cars 313 (~50 a car), the
+HUD ~90, the effects ~25.
+
+- `config/limits/<target>.toml` (`play::TargetLimits`, read every run,
+  not only on the first like `config/defaults`): what a small target draws
+  less of whatever the options say. The Vita's reflection cube draws one
+  face a frame, in turn (LOW's three: 324-494 draws a frame there, one:
+  108-157).
+- Next, by size: the track's draws (objects sharing a material merged), the
+  cars' (~50 draws a car), the HUD's.
 
 Still open: a crash after the first career race (2026-11-30, reported from
 the console, not looked into yet); the car screen's first draw compiles six programs (~2.4 s:

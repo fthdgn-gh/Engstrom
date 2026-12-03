@@ -551,7 +551,9 @@ and the lights' layers carry a pair and do. The viewer does the same at
 128×128 per face (the menu cube maps' size). How often follows the
 game's REFLECTION option: at
 3 all six faces every frame, at 1 or 2 the even faces one frame and the odd
-ones the next, at 0 none (the viewer's `--reflection`, default 2). Each
+ones the next, at 0 none (the viewer's `--reflection`, default 2); a small
+target may draw fewer a frame, in turn (`config/limits/<target>.toml`,
+[vita.md](../port/vita.md) "Speed"). Each
 face draws only the objects whose bounding sphere may show in its 90°
 view, and the main view and the puddles' mirror skip those outside the
 camera's view likewise (`scene::Frustum`; the game tests spheres against

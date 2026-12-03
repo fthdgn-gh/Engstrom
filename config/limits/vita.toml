@@ -1,0 +1,9 @@
+# What the PS Vita draws less of, every run (play::TargetLimits;
+# docs/port/vita.md, "Speed"). Effects only: the cars, the rules and the
+# physics stay the game's (a small target cuts resolution and effects).
+
+[reflection]
+# The car's reflection cube: at most this many of its six faces drawn a
+# frame, in turn (the REFLECTION option's LOW draws three). Each face costs
+# the Vita's CPU ~140 draws.
+faces-per-frame = 1

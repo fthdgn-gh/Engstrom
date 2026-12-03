@@ -18,6 +18,7 @@
 #include "input/controls.h"
 #include "platform/platform.h"
 #include "play/panic_marks.h"
+#include "play/target_limits.h"
 #include "scene/environment.h"
 
 #include <algorithm>
@@ -47,6 +48,7 @@ void logMemory(const char* step) {
 
 TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const Config& config)
     : device_(device), window_(window), config_(config) {
+    frameStats_.watch(device_);
     takeOptions();
     const Config& c = config_;
     logMemory("start");
@@ -273,11 +275,19 @@ TrackSession::~TrackSession() {
 void TrackSession::renderReflection() {
     // The reflection follows the car, as the game's REFLECTION option
     // sets: at 3 every face each frame, at 1 or 2 the even faces one frame
-    // and the odd ones the next, at 0 not at all.
-    if (config_.reflection == 3) {
+    // and the odd ones the next, at 0 not at all. A small target draws
+    // fewer a frame (TargetLimits), in turn.
+    if (config_.reflection == 0) return;
+    const int faces = std::min(config_.reflection == 3 ? 6 : 3, targetLimits().reflectionFaces);
+    if (faces == 6) {
         renderCarEnvironment(scene::kAllFaces);
-    } else if (config_.reflection > 0) {
+    } else if (faces == 3) {
         renderCarEnvironment(frameNumber_ % 2 == 0 ? 0x15u : 0x2au);
+    } else {
+        unsigned mask = 0;
+        for (int i = 0; i < faces; ++i) mask |= 1u << ((nextFace_ + i) % 6);
+        nextFace_ = (nextFace_ + faces) % 6;
+        renderCarEnvironment(mask);
     }
 }
 

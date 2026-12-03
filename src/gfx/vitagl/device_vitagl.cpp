@@ -26,6 +26,16 @@
 #include <psp2/kernel/processmgr.h>
 #include <vitaGL.h>
 
+// vitaGL's swizzles (in libvitaGL, not its header): `width`, `height` and
+// `stride` in elements (a compressed texture's blocks), `tileSize` the
+// side of the square tiles a rectangle is laid out in.
+extern "C" {
+void SwizzleTexData64Bpp(uint8_t* dst, uint8_t* src, uint32_t x, uint32_t y, uint32_t width, uint32_t height,
+                         uint32_t stride, uint32_t tileSize);
+void SwizzleTexData128Bpp(uint8_t* dst, uint8_t* src, uint32_t x, uint32_t y, uint32_t width, uint32_t height,
+                          uint32_t stride, uint32_t tileSize);
+}
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -56,15 +66,80 @@ constexpr int kMemoryLeft = 32 * 1024 * 1024;
 // backend's (its depth runs 0..1 there too before the shader remaps it).
 constexpr float kDepthBiasScale = 1e-4f;
 
-// No mipmaps yet (OPEN, docs/port/vita.md): textures get their full-size
-// level only. Handed over a level at a time, vitaGL grows a texture's chain
-// so that its larger levels came out black (near surfaces black, far ones
-// right), whether or not its GPU transfers were waited for; glGenerateMipmap
-// scrambled the compressed ones (2026-11-29). The way left: writing the
-// chain into the GXM texture's memory ourselves (vglGetTexDataPointer).
+// Mipmaps: a texture whose sides are powers of two gets its whole chain,
+// written by us into one block of the GPU's memory and handed to vitaGL as
+// it is (vglSetupTexture; docs/port/vita.md, "Mipmaps"). vitaGL's own
+// uploads, a level at a time, grew the chain so that its larger levels came
+// out black, and glGenerateMipmap scrambled compressed textures
+// (2026-11-29).
 
 constexpr bool powerOfTwo(uint32_t n) {
     return n != 0 && (n & (n - 1)) == 0;
+}
+
+// A texture's chain as GXM reads it, in one block of GPU memory: the levels
+// one after the other, each from the given levels while they halve as they
+// should. Compressed: each level's 4 x 4 blocks swizzled (a level under
+// 4 pixels takes one block), by vitaGL's own swizzle, at vitaGL's own
+// offsets. RGBA8: linear, rows padded to 8 pixels, as vitaGL lays out the
+// chains it makes, ending where a side reaches 1. Hands it to the bound
+// texture; false (nothing changed) when it cannot (one level, or no memory).
+bool uploadChain(TextureFormat format, const std::vector<TextureLevel>& levels) {
+    const uint32_t width = levels[0].width, height = levels[0].height;
+    if (levels.size() < 2 || !powerOfTwo(width) || !powerOfTwo(height)) return false;
+    const bool compressed = format != TextureFormat::RGBA8;
+    const size_t blockBytes = format == TextureFormat::BC1 ? 8 : 16;
+    const auto levelBytes = [&](uint32_t w, uint32_t h) {
+        return compressed ? size_t((w + 3) / 4) * ((h + 3) / 4) * blockBytes : size_t(std::max(w, 8u)) * h * 4;
+    };
+    // The levels to use, and the block's size.
+    size_t count = 0, bytes = 0;
+    for (uint32_t w = width, h = height; count < levels.size() && count < 16; ++count) {
+        const TextureLevel& level = levels[count];
+        if (level.width != w || level.height != h || !level.data ||
+            level.size < (compressed ? levelBytes(w, h) : size_t(w) * h * 4))
+            break;
+        bytes += levelBytes(w, h);
+        if (!compressed && (w == 1 || h == 1)) {
+            ++count;
+            break;
+        }
+        if (w == 1 && h == 1) {
+            ++count;
+            break;
+        }
+        w = std::max(1u, w / 2);
+        h = std::max(1u, h / 2);
+    }
+    if (count < 2) return false;
+    auto* memory = static_cast<uint8_t*>(vglForceAllocAligned(16, uint32_t(bytes), GL_TRUE));
+    if (!memory) return false;
+    uint8_t* out = memory;
+    for (size_t i = 0; i < count; ++i) {
+        const TextureLevel& level = levels[i];
+        const uint32_t w = level.width, h = level.height;
+        auto* in = static_cast<uint8_t*>(const_cast<void*>(level.data));
+        if (compressed) {
+            // In blocks: the level's sides, and the swizzle's square tiles
+            // (the shorter side), as vitaGL swizzles a compressed texture.
+            const uint32_t bw = (w + 3) / 4, bh = (h + 3) / 4, tile = (std::min(w, h) + 3) / 4;
+            if (blockBytes == 8)
+                SwizzleTexData64Bpp(out, in, 0, 0, bw, bh, bw, tile);
+            else
+                SwizzleTexData128Bpp(out, in, 0, 0, bw, bh, bw, tile);
+        } else {
+            const size_t stride = size_t(std::max(w, 8u)) * 4;
+            for (uint32_t y = 0; y < h; ++y) std::memcpy(out + y * stride, in + size_t(y) * w * 4, size_t(w) * 4);
+        }
+        out += levelBytes(w, h);
+    }
+    const SceGxmTextureFormat gxm = format == TextureFormat::BC1   ? SCE_GXM_TEXTURE_FORMAT_UBC1_ABGR
+                                    : format == TextureFormat::BC2 ? SCE_GXM_TEXTURE_FORMAT_UBC2_ABGR
+                                    : format == TextureFormat::BC3 ? SCE_GXM_TEXTURE_FORMAT_UBC3_ABGR
+                                                                   : SCE_GXM_TEXTURE_FORMAT_U8U8U8U8_ABGR;
+    vglSetupTexture(GL_TEXTURE_2D, memory, gxm, compressed ? SCE_GXM_TEXTURE_SWIZZLED : SCE_GXM_TEXTURE_LINEAR,
+                    GLsizei(width), GLsizei(height), GLsizei(count));
+    return true;
 }
 
 // Adds the time it lives to a Device::Cost field (the kernel's microsecond
@@ -188,15 +263,15 @@ public:
         t.height = levels[0].height;
         glGenTextures(1, &t.gl);
         bindForUpload(t.gl);  // the unit's binding changed under the draws' bookkeeping
-        if (format == TextureFormat::RGBA8) {
-            // The full-size level only (no mipmaps yet, above).
+        if (uploadChain(format, levels)) {
+            t.mipmapped = true;
+        } else if (format == TextureFormat::RGBA8) {
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, GLsizei(t.width), GLsizei(t.height), 0, GL_RGBA,
                          GL_UNSIGNED_BYTE, levels[0].data);
         } else if (powerOfTwo(t.width) && powerOfTwo(t.height)) {
             const GLenum gl = format == TextureFormat::BC1   ? GL_COMPRESSED_RGBA_S3TC_DXT1_EXT
                               : format == TextureFormat::BC2 ? GL_COMPRESSED_RGBA_S3TC_DXT3_EXT
                                                              : GL_COMPRESSED_RGBA_S3TC_DXT5_EXT;
-            // The full-size level only (no mipmaps yet, above).
             glCompressedTexImage2D(GL_TEXTURE_2D, 0, gl, GLsizei(t.width), GLsizei(t.height), 0,
                                    GLsizei(levels[0].size), levels[0].data);
         } else {
@@ -497,6 +572,7 @@ public:
         cost_ = {};
         return cost;
     }
+    uint32_t drawsSoFar() const override { return cost_.draws; }
 
 private:
     // Where a frame goes: a framebuffer (0: the screen) and the frame's

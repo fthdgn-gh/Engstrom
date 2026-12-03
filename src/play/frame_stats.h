@@ -28,8 +28,12 @@ public:
     // Times a part of the frame for as long as it lives.
     class Timer {
     public:
-        Timer(FrameStats& stats, Part part) : stats_(stats), part_(part), start_(Clock::now()) {}
-        ~Timer() { stats_.add(part_, std::chrono::duration<double, std::milli>(Clock::now() - start_).count()); }
+        Timer(FrameStats& stats, Part part)
+            : stats_(stats), part_(part), start_(Clock::now()), draws_(stats.drawsSoFar()) {}
+        ~Timer() {
+            stats_.add(part_, std::chrono::duration<double, std::milli>(Clock::now() - start_).count(),
+                       stats_.drawsSoFar() - draws_);
+        }
         Timer(const Timer&) = delete;
         Timer& operator=(const Timer&) = delete;
 
@@ -37,14 +41,21 @@ public:
         FrameStats& stats_;
         Part part_;
         std::chrono::steady_clock::time_point start_;
+        uint32_t draws_;
     };
+
+    // The device whose draws the parts count (none: no draw counts).
+    void watch(const gfx::Device& device) { watched_ = &device; }
 
     // Once a frame, at its start, with the physics steps run so far and the
     // device's share of the last frame (gfx::Device::takeCost).
     void frame(uint64_t physicsSteps, const gfx::Device::Cost& device);
     // Starts counting afresh (after a load, which would count as one long frame).
     void reset();
-    void add(Part part, double milliseconds) { parts_[int(part)] += milliseconds; }
+    void add(Part part, double milliseconds, uint32_t draws = 0) {
+        parts_[int(part)] += milliseconds;
+        partDraws_[int(part)] += draws;
+    }
 
 private:
     using Clock = std::chrono::steady_clock;
@@ -53,6 +64,9 @@ private:
     int frames_ = 0;
     double worst_ = 0.0;
     double parts_[int(Part::Count)] = {};
+    uint64_t partDraws_[int(Part::Count)] = {};
+    const gfx::Device* watched_ = nullptr;
+    uint32_t drawsSoFar() const { return watched_ ? watched_->drawsSoFar() : 0; }
     gfx::Device::Cost device_;  // summed over the period
     uint64_t firstSteps_ = 0;
 };

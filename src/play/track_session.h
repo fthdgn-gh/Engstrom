@@ -300,6 +300,7 @@ private:
     float nameTagTimer_ = 0;
     int frameNumber_ = 0;
     FrameStats frameStats_;  // the frame rate in the log
+    int nextFace_ = 0;       // the reflection cube's next face, drawn in turn (TargetLimits)
     std::vector<Outcome> finishes_;
     bool playerFinished_ = false;  // the live run's player, as last seen
     // The force feedback's slots (the game's: two conditions, the push,

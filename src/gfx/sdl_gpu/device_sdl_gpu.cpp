@@ -552,6 +552,7 @@ public:
         cost_ = {};
         return cost;
     }
+    uint32_t drawsSoFar() const override { return cost_.draws; }
 
     void draw(const DrawCall& call) override {
         const CostTimer timer(cost_.drawMs);

@@ -467,6 +467,8 @@ public:
         uint32_t draws = 0;
     };
     virtual Cost takeCost() = 0;
+    // The draws since the last takeCost (FrameStats' draws per part).
+    virtual uint32_t drawsSoFar() const = 0;
 };
 
 // Creates the device for the backend this build was configured with.
