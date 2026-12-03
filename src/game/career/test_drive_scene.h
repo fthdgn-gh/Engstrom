@@ -7,7 +7,7 @@
 // - The shots: 5 s from (-3800, 150, 3000) cm moving +x at 450 cm/s, looking
 //   at the origin; 5 s from (600, 70, 250) moving -x at 25 cm/s, looking at
 //   (0, 50, 100); 8 s from (250, 75, 700) moving +z at 150 cm/s, looking at
-//   the origin. A shot ends once its timer is down to 0. Over its last
+//   the origin. A shot ends once its timer drops below 0. Over its last
 //   second the screen darkens (the black fade at 1 - the time left); the
 //   fade otherwise clears by the time passed, so each shot comes in from
 //   black over a second. The third starts black. After it, the drive.
@@ -19,7 +19,7 @@
 // - The physics: each frame, for each car in turn its pedals are set and
 //   then every car is stepped by 0.0125 s (the game's frame time, kept
 //   within 0.016..0.02 s, x 0.75), so with n cars each moves n steps a
-//   frame.
+//   frame. A car moves on to its next state once its timer drops below 0.
 // - SELECT in the first two shots ends the shot and moves every car on to
 //   its next pedal state; in the third, the drive starts at once.
 
@@ -35,8 +35,9 @@ namespace game::career {
 
 class TestDriveScene {
 public:
-    // The cars, in the order they stand (up to the first four have places
-    // of their own).
+    // The cars, in the order they stand: at most four (the game has room
+    // for four, and its list is not capped: docs/formats/career.md, "Test
+    // drive").
     explicit TestDriveScene(const std::vector<const RaceCar*>& cars);
     ~TestDriveScene();
     TestDriveScene(const TestDriveScene&) = delete;

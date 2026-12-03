@@ -20,6 +20,7 @@ void CareerTestDriveScene::open(play::FrontEndWindow& w, game::career::Career& c
         if (i >= 0 && size_t(i) < garage.size()) shown.push_back(i);
     }
     if (shown.empty() && car >= 0 && size_t(car) < garage.size()) shown.push_back(car);
+    if (shown.size() > 4) shown.resize(4);
     std::vector<game::RaceCar> cars;
     std::vector<play::TestDriveView::Car> looks;
     std::string firstBank;

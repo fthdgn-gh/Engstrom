@@ -1471,7 +1471,7 @@ record (probable).
 Before the drive, `cmscutscene`: "SUPER SPEEDWAY GARAGE", the
 `outsidegarage` model (at (0, 52, 0) cm) under the `showroom` atmosphere,
 CONTINUE and BACK. It is black as it opens. Three camera shots, each
-running down its own timer and ending once it is down to 0:
+running down its own timer and ending once it drops below 0:
 
 | Shot | Camera from (cm), moving | Looking at | Length |
 |---|---|---|---|
@@ -1479,19 +1479,22 @@ running down its own timer and ending once it is down to 0:
 | 2 | (600, 70, 250), x − 25 a second | (0, 50, 100) | 5 s |
 | 3 | (250, 75, 700), z + 150 a second | (0, 0, 0) | 8 s |
 
-Over a shot's last second the screen darkens (the black at 1 − the time
-left); otherwise the black clears by the time passed, so each shot comes in
+Over a shot's last second (its timer below 1) the screen darkens (the
+black at 1 − the time left); otherwise the black clears by the time passed, so each shot comes in
 from black over a second. The third starts black. After it (18 s in all)
 the drive starts by itself. CONTINUE in the first two shots ends the shot
 (and moves every car on to its next pedal state); in the third it starts
 the drive at once. BACK goes back to the garage.
 
-**The cars**: the garage cars that could enter the last event travelled to
-(most powerful first; kept only for the session), built as for a race, in
-places (0, 1, 400), (824, 1, 400), (824, 1, −200), (0, 1, −200) cm (any
-more on the first), all 300 cm further back (−z) when fewer than 3, facing
-+z. Each has a timer, its place + 7 s, then a pedal script, the next state
-when the timer is down to 0:
+**The cars**: as the game's code reads, the garage cars that could enter
+the last event travelled to (most powerful first; kept only for the
+session; **Open**, as a call in the drive's setup is not read), built as
+for a race, in places (0, 1, 400), (824, 1, 400), (824, 1, −200), (0, 1,
+−200) cm, all 300 cm further back (−z) when fewer than 3, facing +z. The
+scene has room for four, and the game does not cap the list (with five or
+more it writes past its room: **Open** what happens; the port shows the
+first four). Each car has a timer, its place + 7 s, then a pedal script,
+the next state when the timer drops below 0:
 
 | State | Pedals | Length |
 |---|---|---|
@@ -1499,7 +1502,7 @@ when the timer is down to 0:
 | 1 | brake and full throttle, in neutral | 1 s |
 | 2 | brake | 1 s |
 | 3 | none, in neutral; its speed ahead set to a ramp from 0 growing 1 m/s a second | 0.4 s |
-| 4 | throttle the timer squared (1 above 1 s), in neutral, the speed as the ramp | 0.2 s |
+| 4 | throttle the timer squared (1 from 1 s up), in neutral, the speed as the ramp | 0.2 s |
 | 5 | automatic gearbox, throttle 0.25, straight | 1 s |
 | 6 | throttle 0.16 | 0.5 s |
 | 7 on | full throttle, straight | 10 s, then on |

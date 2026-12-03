@@ -12,7 +12,7 @@ constexpr float kFrame = 1.0f / 60.0f;
 constexpr float kPhysicsStep = std::clamp(kFrame, 0.016f, 0.02f) * 0.75f;
 constexpr int kNeutral = 1;  // the gear index: R 0, N 1, first 2
 
-// The cars' places (cm), by their order; the rest stand on the first's.
+// The cars' places (cm), by their order.
 const std::array<core::Vec3, 4> kPlaces{{{0, 1, 400}, {824, 1, 400}, {824, 1, -200}, {0, 1, -200}}};
 
 // The pedal states' lengths, as each is entered (state 1 on); from state 8
@@ -28,7 +28,7 @@ TestDriveScene::TestDriveScene(const std::vector<const RaceCar*>& cars) : ground
     for (size_t i = 0; i < cars.size(); ++i) {
         Car c;
         c.vehicle = std::make_unique<physics::Vehicle>(cars[i]->dynamics, cars[i]->upgrades, cars[i]->shapes);
-        core::Vec3 at = kPlaces[i < kPlaces.size() ? i : 0];
+        core::Vec3 at = kPlaces[i % kPlaces.size()];
         if (cars.size() < 3) at.z -= 300.0f;
         c.vehicle->place(at, 0.0f);
         c.vehicle->automatic = false;
@@ -104,7 +104,7 @@ void TestDriveScene::drive(Car& car, float dt) {
             break;
         case 4:
             c.handbrake = c.brake = 0.0f;
-            c.throttle = car.timer > 1.0f ? 1.0f : car.timer * car.timer;
+            c.throttle = car.timer >= 1.0f ? 1.0f : car.timer * car.timer;
             v.automatic = false;
             v.setGear(kNeutral);
             v.setLocalVelocity({0.0f, 0.0f, car.ramp});
@@ -129,7 +129,7 @@ void TestDriveScene::drive(Car& car, float dt) {
             break;
     }
     car.timer -= dt;
-    if (car.timer <= 0.0f) {
+    if (car.timer < 0.0f) {
         ++car.state;
         if (const float length = stateLength(car.state); length > 0.0f) car.timer = length;
     }
@@ -156,11 +156,11 @@ void TestDriveScene::camera(float dt) {
         default:
             break;
     }
-    if (shot_ >= 1 && shot_ <= 3 && shotTimer_ <= 1.0f) fade_ = 1.0f - shotTimer_;
+    if (shot_ >= 1 && shot_ <= 3 && shotTimer_ < 1.0f) fade_ = 1.0f - shotTimer_;
     if (shot_ >= 4) return;
     // Its time up: the next.
     shotTimer_ -= dt;
-    if (shotTimer_ > 0.0f) return;
+    if (shotTimer_ >= 0.0f) return;
     ++shot_;
     switch (shot_) {
         case 1:
