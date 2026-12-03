@@ -158,20 +158,29 @@ int checkEvent(const Event& e, size_t slot, const CareerData& d, bool intro) {
         }
     }
     if (!intro) {
-        std::array<int, 3> prizes{};
-        const auto& m = host.file.prizes;
-        if (q.crewCount == 2 || q.crewCount == 3) prizes = {m[0], 0, 0};
-        if (q.crewCount == 4) prizes = {m[0], m[2], 0};
-        if (q.crewCount == 5 || q.crewCount == 6) prizes = {m[0], m[1], m[2]};
-        if (e.pinkSlip || e.crewChallenge) prizes = {0, 0, 0};
-        int sum = 0;
+        // The prizes are worked out for the crews racing when the event is
+        // made; the player's crew, joining, either took a rival's place or
+        // was added (one crew more), and the prizes stay.
+        const auto prizesFor = [&](int crews) {
+            std::array<int, 3> prizes{};
+            const auto& m = host.file.prizes;
+            if (crews == 2 || crews == 3) prizes = {m[0], 0, 0};
+            if (crews == 4) prizes = {m[0], m[2], 0};
+            if (crews == 5 || crews == 6) prizes = {m[0], m[1], m[2]};
+            if (e.pinkSlip || e.crewChallenge) prizes = {0, 0, 0};
+            for (int& p : prizes) {
+                p = int(float(p) * d.classPrizeFactors[size_t(e.carClass)]);
+                p *= (e.partsPrizeOn ? 2 : 1) * (e.prototype ? 3 : 1);
+            }
+            return prizes;
+        };
+        const std::array<int, 3> made = prizesFor(q.crewCount);
+        const bool joined = q.crews[0] && q.prizes != made && q.prizes == prizesFor(q.crewCount - 1);
+        const std::array<int, 3> prizes = joined ? prizesFor(q.crewCount - 1) : made;
         for (int k = 0; k < 3; ++k) {
-            int p = int(float(prizes[size_t(k)]) * d.classPrizeFactors[size_t(e.carClass)]);
-            p *= (e.partsPrizeOn ? 2 : 1) * (e.prototype ? 3 : 1);
-            if (q.prizes[size_t(k)] != p) bad("prize");
-            sum += p;
+            if (q.prizes[size_t(k)] != prizes[size_t(k)]) bad("prize");
         }
-        if (e.purse != sum) bad("purse");
+        if (e.purse != prizes[0] + prizes[1] + prizes[2]) bad("purse");
     }
     if (e.timeOfDay < 1 || e.timeOfDay > 4 || e.weather < 1 || e.weather > 2) bad("time of day or weather");
     return problems;
