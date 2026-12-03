@@ -45,7 +45,7 @@ uint8_t toByte(float v) {
 
 LeavesEffect::LeavesEffect(const assets::EffectDef& def, EffectContext& context)
     : ParticleEffect(def),
-      radius_((1.0f + 0.4f * kEffectDetail) * def.randomDrift),
+      radius_((1.0f + 0.4f * context.detail) * def.randomDrift),
       ground_(context.ground),
       lightMap_(context.lightMap),
       pieces_(size_t(std::max(0, std::min(def.points, 3000)))),

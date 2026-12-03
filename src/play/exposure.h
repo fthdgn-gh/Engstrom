@@ -13,11 +13,17 @@
 
 #include "gfx/device.h"
 
+#include <vector>
+
 namespace play {
 
 class Exposure {
 public:
-    explicit Exposure(gfx::Device& device);
+    // `late`: the measurement read is the one drawn that many measurements
+    // before (0: this one). Reading back what the GPU is still drawing
+    // waits for all its work (the Vita: play::TargetLimits); an older one
+    // is done.
+    explicit Exposure(gfx::Device& device, int late = 0);
     ~Exposure();
     Exposure(const Exposure&) = delete;
     Exposure& operator=(const Exposure&) = delete;
@@ -34,7 +40,9 @@ public:
 
 private:
     gfx::Device& device_;
-    gfx::TextureId target_ = 0;  // 128 x 64
+    std::vector<gfx::TextureId> targets_;  // 128 x 64 each, drawn in turn
+    size_t next_ = 0;                      // the one drawn next
+    size_t drawn_ = 0;                     // how many have been drawn (up to all)
     gfx::MeshId quad_ = 0;
     float gain_ = 1.0f, velocity_ = 0.0f;
     float pending_ = 0.0f;  // seconds not yet stepped

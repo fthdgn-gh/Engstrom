@@ -59,6 +59,8 @@ struct EffectContext {
     bool night = false;
     // The Xbox game's effects the PC game has but never draws (GROUNDRUSH).
     bool xboxEffects = false;
+    // The detail factor the definitions were loaded with (kEffectDetail).
+    float detail = 8.0f;
 };
 
 // An effect instance: its definition,
@@ -92,9 +94,10 @@ protected:
 };
 
 // The game's detail factor (g_cmdLineNumericOption): set from
-// the device's capabilities, 8 on capable hardware. The definitions are
-// scaled by it as they load (assets::EffectDefs); it also sizes the LEAVES
-// patches.
+// the device's capabilities, 8 on capable hardware, 0.5 on weak, or from
+// its command line. The definitions are scaled by it as they load
+// (assets::EffectDefs); it also sizes the LEAVES patches. A small target
+// takes a lower one (play::TargetLimits).
 constexpr float kEffectDetail = 8.0f;
 
 // The air at `p` (cm/s; the effects' wind): gusts of
@@ -107,7 +110,8 @@ core::Vec3 windAt(const core::Vec3& p, const core::Vec3& emitterVelocity, const 
 // effectsdefs_<set>.txt (the weather preset's: dry or wet in the game), then
 // every mod's effects/*.txt in load order, each replacing definitions of the
 // same name (docs/port/modding.md).
-assets::EffectDefs loadEffectDefs(const std::string& installDir, const std::string& set);
+// `detail`: the detail factor they are scaled by (kEffectDetail).
+assets::EffectDefs loadEffectDefs(const std::string& installDir, const std::string& set, float detail);
 
 // The effect for `def` by its BASE_TYPE; nullptr (and a log line) for
 // classes not ported yet.

@@ -6,6 +6,7 @@
 #include "core/log.h"
 #include "core/sections.h"
 #include "core/text.h"
+#include "play/target_limits.h"
 #include "scene/effects/ground_rush_effect.h"
 #include "scene/effects/leaves_effect.h"
 
@@ -36,12 +37,14 @@ TrackEffects::TrackEffects(gfx::Device& device, const std::string& installDir, c
 
 void TrackEffects::createEffects(const std::string& track, const game::WeatherPreset& weather, int seed,
                                  bool xboxEffects) {
-    defs_ = scene::loadEffectDefs(installDir_, weather.effects);
+    const float detail = targetLimits().effectDetail;
+    defs_ = scene::loadEffectDefs(installDir_, weather.effects, detail);
     const physics::CollisionMesh* ground = ground_;
     // Down as far as the game's ground query reaches (2e6 cm).
     scene::EffectContext context{device_, *materials_, [ground](float x, float z, float fromY, float& y) {
                                      return ground && ground->groundHeight(x, z, fromY, y, 2e6f);
                                  }};
+    context.detail = detail;
     context.groundSurface = [ground](float x, float z, float fromY, float& y, int& surface) {
         if (!ground) return false;
         const float origin[3] = {x, fromY, z}, down[3] = {0, -1, 0};

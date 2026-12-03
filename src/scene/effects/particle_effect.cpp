@@ -14,8 +14,8 @@
 
 namespace scene {
 
-assets::EffectDefs loadEffectDefs(const std::string& installDir, const std::string& set) {
-    assets::EffectDefs defs(kEffectDetail);
+assets::EffectDefs loadEffectDefs(const std::string& installDir, const std::string& set, float detail) {
+    assets::EffectDefs defs(detail);
     core::GameFiles files(installDir);
     files.mount("scripts.dat");
     for (const std::string& name : {std::string("effectsdefs_com.txt"), "effectsdefs_" + set + ".txt"}) {

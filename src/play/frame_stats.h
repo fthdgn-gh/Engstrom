@@ -20,10 +20,12 @@ public:
     // as a job meanwhile); the rest are parts of Draw: the passes before the
     // view (the puddles' mirror, the cars' shadows), the track, the cars,
     // the effects, the wait for the sound's update beyond the drawing (a job
-    // too), the HUD (with the frame handed over: the device's submitting).
+    // too), the HUD (with the frame handed over: the device's submitting),
+    // and Frames: the scene's frame begun and, when it went to a texture,
+    // handed on (the exposure's reading; where the GPU is waited for).
     // The jobs' own times are timed sections ("race: steps (job)", "race:
     // sound (job)").
-    enum class Part { Update, Physics, Reflection, Draw, Passes, Track, Cars, Effects, Sound, Hud, Count };
+    enum class Part { Update, Physics, Reflection, Draw, Passes, Track, Cars, Effects, Sound, Hud, Frames, Count };
 
     // Times a part of the frame for as long as it lives.
     class Timer {

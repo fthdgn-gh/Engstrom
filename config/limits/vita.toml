@@ -7,3 +7,19 @@
 # frame, in turn (the REFLECTION option's LOW draws three). Each face costs
 # the Vita's CPU ~140 draws.
 faces-per-frame = 1
+
+[effects]
+# The particle effects' detail factor, as the game's own: 8 on capable
+# hardware (Engstrom's default), 0.5 on weak, or set on its command line.
+# At 1 the sparks and the wet races' wheel spray get 1/8 of their particles
+# (at 8: 4 x a definition's NUM_POINTS, at 1: half), the smoke ~56%; a wet
+# race's spray cost the Vita ~37 ms a frame at 8 (docs/formats/effects.md,
+# "Detail scaling").
+detail = 1
+
+[exposure]
+# The exposure reads its measurement back this many measurements after
+# drawing it: reading what the GPU is still drawing makes vitaGL wait for
+# all its work (sceGxmFinish) every game frame. The gain then follows the
+# picture 2 frames later.
+frames-late = 2

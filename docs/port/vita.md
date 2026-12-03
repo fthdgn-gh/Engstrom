@@ -320,6 +320,13 @@ HUD ~90, the effects ~25.
   less of whatever the options say. The Vita's reflection cube draws one
   face a frame, in turn (LOW's three: 324-494 draws a frame there, one:
   108-157).
+- A wet race (West Anderson, 4 cars, 2026-12-04): 8-9 fps, the cube down
+  to ~5 ms, but the cars' particles ~37 ms a frame: the wheels' spray, at
+  the game's detail factor 8 (4 x its points). The Vita takes the game's
+  own lower factor, 1 (`[effects] detail`; the factor is the game's
+  command-line option too): on Windows the cars' particles went from 2.0 ms
+  to 0.1 ms. That race's draw time also had ~35 ms that no part claims
+  (the GPU's wait, or the frame's start: **open**).
 - Next, by size: the track's draws (objects sharing a material merged), the
   cars' (~50 draws a car), the HUD's.
 

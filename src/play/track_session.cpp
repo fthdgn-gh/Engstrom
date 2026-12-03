@@ -86,7 +86,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         // camera cuts' transition take it).
         motionBlur_ =
             std::make_unique<MotionBlur>(device_, uint32_t(c.screen.windowWidth), uint32_t(c.screen.windowHeight));
-        if (exposureOn()) exposure_ = std::make_unique<Exposure>(device_);
+        if (exposureOn()) exposure_ = std::make_unique<Exposure>(device_, targetLimits().exposureLate);
         core::GameFiles files(c.gameDir);
         files.mount("scripts.dat");
         // The player's preset (the CONTROLS page) in the game; the viewer
@@ -674,7 +674,7 @@ void TrackSession::applyOptions() {
     }
     if (driving_) {
         if (exposureOn() && !exposure_) {
-            exposure_ = std::make_unique<Exposure>(device_);
+            exposure_ = std::make_unique<Exposure>(device_, targetLimits().exposureLate);
         } else if (!exposureOn()) {
             exposure_.reset();
         }
@@ -1134,7 +1134,9 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
                                exposure_ != nullptr || cut >= 0.0f);
         frame.target.main = true;
     }
+    std::optional<FrameStats::Timer> frames(std::in_place, frameStats_, FrameStats::Part::Frames);
     if (!device_.beginFrame(frame)) return;
+    frames.reset();
     {
         const FrameStats::Timer t(frameStats_, FrameStats::Part::Track);
         track_->draw(device_);
@@ -1164,6 +1166,7 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     bool drawing = true;
     if (frame.target.texture) {
         motionBlur_->blend();
+        frames.emplace(frameStats_, FrameStats::Part::Frames);
         device_.endFrame();
         // The exposure measures the image before it is shown (the game's
         // shows the gain of the measurement before).
@@ -1173,6 +1176,7 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
         toWindow.target = {};
         drawing = device_.beginFrame(toWindow);
         if (drawing) motionBlur_->present(gain, cut);
+        frames.reset();
     }
     // The road shot with a car right over the camera: black (cameras.md, "TV shots").
     if (drawing && tvShot && tv_.black()) drawBlack();

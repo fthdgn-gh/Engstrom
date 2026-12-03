@@ -32,8 +32,9 @@ gfx::Vertex corner(float x, float y, float u, float v) {
 
 } // namespace
 
-Exposure::Exposure(gfx::Device& device) : device_(device) {
-    target_ = device_.createRenderTexture(kWidth, kHeight);
+Exposure::Exposure(gfx::Device& device, int late) : device_(device) {
+    targets_.resize(size_t(std::max(0, late)) + 1);
+    for (gfx::TextureId& t : targets_) t = device_.createRenderTexture(kWidth, kHeight);
     const std::vector<gfx::Vertex> quad = {corner(0, 0, kFrom, kFrom), corner(1, 0, kTo, kFrom),
                                            corner(0, 1, kFrom, kTo), corner(1, 1, kTo, kTo)};
     quad_ = device_.createMesh(quad, {0, 1, 2, 2, 1, 3});
@@ -41,7 +42,9 @@ Exposure::Exposure(gfx::Device& device) : device_(device) {
 
 Exposure::~Exposure() {
     if (quad_) device_.destroyMesh(quad_);
-    if (target_) device_.destroyTexture(target_);
+    for (gfx::TextureId t : targets_) {
+        if (t) device_.destroyTexture(t);
+    }
 }
 
 void Exposure::step(float l98, float mean, float& gain, float& velocity) {
@@ -60,10 +63,11 @@ void Exposure::step(float l98, float mean, float& gain, float& velocity) {
 
 void Exposure::measure(gfx::TextureId scene, float seconds) {
     pending_ += seconds;
-    if (!scene || !target_ || pending_ < kGameFrame) return;
+    const gfx::TextureId target = targets_[next_];
+    if (!scene || !target || pending_ < kGameFrame) return;
     // The middle of the image at 128 x 64.
     gfx::FrameParams frame;
-    frame.target.texture = target_;
+    frame.target.texture = target;
     frame.clearColour[0] = frame.clearColour[1] = frame.clearColour[2] = 0.0f;
     if (!device_.beginFrame(frame)) return;
     gfx::DrawCall call;
@@ -78,7 +82,11 @@ void Exposure::measure(gfx::TextureId scene, float seconds) {
     call.doubleSided = true;
     device_.draw(call);
     device_.endFrame();
-    const gfx::Image image = device_.readTexture(target_);
+    // The oldest measurement (this one when not late), once there is one.
+    next_ = (next_ + 1) % targets_.size();
+    drawn_ = std::min(drawn_ + 1, targets_.size());
+    if (drawn_ < targets_.size()) return;
+    const gfx::Image image = device_.readTexture(targets_[next_]);
     if (image.rgba.empty()) return;
     // Its luminance histogram: the 98th percentile and the mean.
     std::array<double, 256> histogram{};

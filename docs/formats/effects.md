@@ -255,7 +255,8 @@ definition inherits is scaled twice: `skid_Tarmac` (`SAME_AS skid_Base`
 alone) has 120 points and growth 37.5 at d = 8, `skid_base` 60 and 75.
 
 Port: `assets::EffectDefs` reads them (with the detail factor:
-`scene::kEffectDetail` = 8); `scene::loadEffectDefs` layers the
+`scene::kEffectDetail` = 8, or a small target's lower one from
+`config/limits/<target>.toml`, the Vita's 1: [vita.md](../port/vita.md) "Speed"); `scene::loadEffectDefs` layers the
 game's files and every mod's `effects/*.txt` (later wins);
 `scene::createEffect` makes the class for a definition. Mods may add keys
 of their own (kept in `EffectDef::values`).
