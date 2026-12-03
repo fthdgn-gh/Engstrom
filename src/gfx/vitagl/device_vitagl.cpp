@@ -641,7 +641,14 @@ private:
     }
 
     void release(Texture& t) {
-        if (t.framebuffer) glDeleteFramebuffers(1, &t.framebuffer);
+        // A render target first waits for the GPU: vitaGL keeps a texture's
+        // memory for the frames in flight only when a draw sampled it, and
+        // one only drawn into and read back (the exposure's, read frames
+        // late) is freed at once, under passes still writing it.
+        if (t.framebuffer) {
+            glFinish();
+            glDeleteFramebuffers(1, &t.framebuffer);
+        }
         if (t.turns[0]) {
             glDeleteTextures(3, t.turns);
         } else if (t.gl) {
