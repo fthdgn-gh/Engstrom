@@ -572,11 +572,15 @@ int main() {
     }
 
     // A player's drive, recorded live and replayed in a new session: every
-    // car, the AI's too, ends exactly where it did.
-    const auto drive = [&](game::Replay* record, const game::Replay* play) {
+    // car, the AI's too, ends exactly where it did. The cars start from worn
+    // tyres and brakes (a career crew's), which a replay must start from too.
+    const auto drive = [&](game::Replay* record, const game::Replay* play, float startWear = 0.5f) {
         auto session = std::make_unique<game::RaceSession>(route, &ground, 1);
         session->addCar("ai", makeCar(), false);
         session->addCar("me", makeCar(), true);
+        for (int i = 0; i < 2; ++i) {
+            session->car(i).wear = game::CarWear(game::CarWear::bases(makeCar(), makeCar()), startWear, startWear);
+        }
         if (record) session->record(record);
         if (play) session->play(play);
         for (int frame = 0; frame < 900; ++frame) {  // 15 s of uneven frames
@@ -618,6 +622,16 @@ int main() {
                 again->car(1).vehicle->placement().m[3] / 100.0f, again->car(1).vehicle->placement().m[11] / 100.0f);
     check(identical, "the replay reproduces the live run exactly, AI included");
     check(again->replayEnded() && !live->replayEnded(), "the replay knows its input ran out");
+    {
+        // Played from unworn cars instead, it drives another race.
+        const auto unworn = drive(nullptr, &*loaded, 0.0f);
+        bool same = true;
+        for (int i = 0; i < 2; ++i) {
+            const core::Mat4 a = live->car(i).vehicle->placement(), b = unworn->car(i).vehicle->placement();
+            for (int k = 0; k < 16; ++k) same = same && a.m[k] == b.m[k];
+        }
+        check(!same, "a replay from other wear than the run's drives another race");
+    }
 
     // The arcade races parser.
     const std::string text =
