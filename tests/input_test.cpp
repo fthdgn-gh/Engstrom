@@ -168,6 +168,39 @@ int main() {
     check(actions.active("REAR_VIEW"), "right stick down: rear view");
 
     {
+        // Menus on a Nintendo-layout pad: A (East) confirms, B (South) goes
+        // back; driving stays by place; other pads unchanged.
+        using platform::GamepadButton;
+        const auto both = input::parseControls(
+            "[BeginActionMap]\nName UI\n"
+            "[BeginAction]\nName SELECT\nType DIGITAL\nControl GAMEPAD_A\n[EndAction]\n"
+            "[BeginAction]\nName BACK\nType DIGITAL\nControl GAMEPAD_B\n[EndAction]\n"
+            "[EndActionMap]\n"
+            "[BeginActionMap]\nName DRIVER1\n"
+            "[BeginAction]\nName NITRO\nType DIGITAL\nControl GAMEPAD_A\n[EndAction]\n"
+            "[EndActionMap]\n");
+        input::Actions ui(both, "UI"), drive(both, "DRIVER1");
+        platform::Devices pads;
+        platform::Gamepad nintendo;
+        nintendo.family = platform::GamepadFamily::LettersMirrored;
+        nintendo.buttons[size_t(GamepadButton::East)] = true;
+        pads.gamepads.push_back(nintendo);
+        ui.update(pads, 0.016);
+        drive.update(pads, 0.016);
+        check(ui.active("SELECT") && !ui.active("BACK"), "Nintendo pad, A (East): menus confirm");
+        check(!drive.active("NITRO"), "Nintendo pad, A (East): driving's South binding not pressed");
+        pads.gamepads[0].buttons = {};
+        pads.gamepads[0].buttons[size_t(GamepadButton::South)] = true;
+        ui.update(pads, 0.016);
+        drive.update(pads, 0.016);
+        check(ui.active("BACK") && !ui.active("SELECT"), "Nintendo pad, B (South): menus go back");
+        check(drive.active("NITRO"), "Nintendo pad, B (South): driving's South binding");
+        pads.gamepads[0].family = platform::GamepadFamily::Letters;
+        ui.update(pads, 0.016);
+        check(ui.active("SELECT") && !ui.active("BACK"), "Xbox pad, A (South): menus confirm");
+    }
+
+    {
         // A pad's stick with no dead zone of its own gets the pads' rest
         // dead zone; one with its own keeps it (controls.md, "Dead zones").
         const auto sticks = input::parseControls(

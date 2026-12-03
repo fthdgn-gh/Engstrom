@@ -159,7 +159,14 @@ std::string PromptPictures::picture(const std::string& texture, const input::Pro
     }
     const auto& names = device.pad ? places_ : keys_;
     const auto it = names.find(core::toLower(texture));
-    return it == names.end() ? std::string() : glyph(sheet, it->second);
+    if (it == names.end()) return {};
+    // A menu action (the UI map's) on a Nintendo-layout pad: the button
+    // input::menuButton reads, South and East traded.
+    std::string where = it->second;
+    if (device.pad && device.family == platform::GamepadFamily::LettersMirrored) {
+        where = where == "south" ? "east" : where == "east" ? "south" : where;
+    }
+    return glyph(sheet, where);
 }
 
 } // namespace play

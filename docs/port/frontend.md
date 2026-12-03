@@ -296,7 +296,10 @@ used last:
   The layout is the pad's face buttons: `letters` (A bottom, B right, X
   left, Y top), `letters-mirrored` (the same letters, B bottom and A
   right), `shapes` (cross, circle, square, triangle); any other pad takes
-  `letters`. The pictures are Engstrom's own, drawn by
+  `letters`. On a `letters-mirrored` (Nintendo) pad the menus confirm with
+  A and go back with B, as that pad's own software does: the UI map's
+  bottom and right buttons trade places (`input::menuButton`), and its
+  prompts show the button read; driving stays by place. The pictures are Engstrom's own, drawn by
   `tools/make_prompts.py`, with the buttons' common markings, in the
   game's prompt colours: white like its key pictures (ESC, the Enter
   arrow), a button drawn as its outline and its marking, the bar showing

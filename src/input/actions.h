@@ -31,6 +31,12 @@ struct Seat {
     }
 };
 
+// The pad button a menu binding reads. Menus on a Nintendo-layout pad
+// confirm with A, the right button, and go back with B, the bottom one, as
+// that pad's own software does: in the UI map, South and East trade places
+// there. Driving stays by place (its bindings are where the thumb is).
+platform::GamepadButton menuButton(platform::GamepadButton button, platform::GamepadFamily family);
+
 class Actions {
 public:
     // Binds `mapName` (e.g. "DRIVER1", "UI") from parsed controls files; maps
@@ -63,6 +69,7 @@ private:
     };
 
     Seat seat_;
+    bool menus_ = false;  // the UI map: pad buttons through menuButton
     std::vector<Bound> bindings_;
     std::map<std::string, State> states_;
 };

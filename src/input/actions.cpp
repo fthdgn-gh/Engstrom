@@ -14,7 +14,8 @@ namespace {
 
 // A control's raw reading for a seat: keys and buttons 0 or 1; stick and
 // wheel axes -1..1; triggers 0..1. Devices not in the seat read 0.
-float read(const Control& c, const platform::Devices& d, const Seat& seat) {
+// `menus`: the UI map's (menuButton).
+float read(const Control& c, const platform::Devices& d, const Seat& seat, bool menus) {
     const platform::Gamepad* pad =
         seat.gamepad >= 0 && size_t(seat.gamepad) < d.gamepads.size() ? &d.gamepads[size_t(seat.gamepad)] : nullptr;
     switch (c.kind) {
@@ -22,8 +23,11 @@ float read(const Control& c, const platform::Devices& d, const Seat& seat) {
             return seat.keyboard && d.keys[size_t(c.index)] ? 1.0f : 0.0f;
         case Control::Kind::GamepadAxis:
             return pad ? pad->axes[size_t(c.index)] : 0.0f;
-        case Control::Kind::GamepadButton:
-            return pad && pad->buttons[size_t(c.index)] ? 1.0f : 0.0f;
+        case Control::Kind::GamepadButton: {
+            if (!pad) return 0.0f;
+            const auto button = platform::GamepadButton(c.index);
+            return pad->buttons[size_t(menus ? menuButton(button, pad->family) : button)] ? 1.0f : 0.0f;
+        }
         case Control::Kind::JoystickAxis:
             if (!seat.joysticks) return 0.0f;
             for (const platform::Joystick& j : d.joysticks) {
@@ -62,8 +66,9 @@ float restDeadzone(const Control& c) {
 // The binding's value before smoothing: a pair gives control2 - control;
 // a signed binding only its half of the axis, made positive; then the
 // deadzone is cut out and the rest rescaled to keep the full range.
-float evaluate(const Binding& b, const platform::Devices& d, const Seat& seat) {
-    float v = b.control2.valid() ? read(b.control2, d, seat) - read(b.control, d, seat) : read(b.control, d, seat);
+float evaluate(const Binding& b, const platform::Devices& d, const Seat& seat, bool menus) {
+    float v = b.control2.valid() ? read(b.control2, d, seat, menus) - read(b.control, d, seat, menus)
+                                 : read(b.control, d, seat, menus);
     if (b.sign > 0) v = std::max(0.0f, v);
     if (b.sign < 0) v = std::max(0.0f, -v);
     const float deadzone = b.deadzone > 0.0f ? b.deadzone : restDeadzone(b.control);
@@ -86,7 +91,14 @@ float ramp(float current, float target, const Binding& b, double seconds) {
 
 } // namespace
 
-Actions::Actions(const std::vector<ActionMap>& maps, const std::string& mapName, Seat seat) : seat_(seat) {
+platform::GamepadButton menuButton(platform::GamepadButton button, platform::GamepadFamily family) {
+    using B = platform::GamepadButton;
+    if (family != platform::GamepadFamily::LettersMirrored) return button;
+    return button == B::South ? B::East : button == B::East ? B::South : button;
+}
+
+Actions::Actions(const std::vector<ActionMap>& maps, const std::string& mapName, Seat seat)
+    : seat_(seat), menus_(mapName == "UI") {
     for (const ActionMap& m : maps) {
         if (m.name != mapName) continue;
         for (const Binding& b : m.bindings) {
@@ -105,7 +117,7 @@ void Actions::update(const platform::Devices& devices, double seconds) {
     }
     for (Bound& bound : bindings_) {
         const Binding& b = bound.binding;
-        bound.ramp = ramp(bound.ramp, evaluate(b, devices, seat_), b, seconds);
+        bound.ramp = ramp(bound.ramp, evaluate(b, devices, seat_, menus_), b, seconds);
         State& s = states_[b.action];
         if (std::fabs(bound.ramp) > std::fabs(s.value)) s.value = bound.ramp;
         if (std::fabs(bound.ramp) >= 0.5f) s.held = true;
