@@ -157,7 +157,7 @@ void FrontEnd::opened(const std::string& name) {
             arcadeTutorialAsked_ = false;  // the question comes again on this visit
         }
         if (kind == "arcaderaces") arcade_.openRaces(w);
-        if (kind == "arcadeloading") arcade_.openLoading(w, afterRace_);
+        if (kind == "arcadeloading") arcade_.openLoading(w, afterRace_, loadingTips_);
         // Custom race's screens.
         if (kind == "customgroups") custom_.openGroups(w);
         if (kind == "customcar") custom_.openCar(w);
@@ -368,7 +368,8 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "hiscores") extras_.openHiScores(w);
         if (kind == "credits") extras_.openCredits(w);
         if (kind == "cheats") extras_.openCheats(w);
-        if (kind == "customloading") custom_.openLoading(w);
+        if (kind == "customloading") custom_.openLoading(w, loadingTips_);
+        if (kind == "careerloading") openCareerLoading(w);
         if (kind == "arcaderesults") arcade_.openResults(w);
         // OPTIONS: its menu, and each page. The backdrop opens its window on
         // top (`open`).
@@ -2194,6 +2195,21 @@ void FrontEnd::careerNext(const std::string& from) {
     }
     if (c && route != "continue") c->markMoney();
     if (auto r = flow_.route(from, route)) follow(*r);
+}
+
+void FrontEnd::openCareerLoading(play::FrontEndWindow& w) {
+    // The career's loading screen (the game's `loader`): the tip by the race
+    // (game::LoadingTips), a team race's reminder among them.
+    const game::career::CareerRace* race = testDrive_ ? testDrive_.get() : events_.race();
+    game::LoadingTips::Race r;
+    r.career = true;
+    if (race) {
+        r.type = race->spec.type;
+        r.teamRace = race->teamRace;
+    }
+    const size_t tip = loadingTips_.pick(r);
+    if (tip < strings_.size()) w.screen().setText("TIP_MSG", strings_[tip]);
+    w.screen().setMultiline("TIP_MSG", true);
 }
 
 void FrontEnd::startCareerRace(const std::string& from) {

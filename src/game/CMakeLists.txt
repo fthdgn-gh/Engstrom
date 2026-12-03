@@ -45,6 +45,7 @@ add_library(engstrom_game STATIC
     race/car_value.cpp
     race/damage_shape.cpp
     race/fitted_parts.cpp
+    race/loading_tips.cpp
     race/force_feedback.cpp
     race/player_input.cpp
     race/race_car.cpp

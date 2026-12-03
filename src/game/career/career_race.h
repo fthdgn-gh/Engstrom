@@ -22,6 +22,7 @@ struct CareerRace {
     std::vector<assets::CarLook> looks;  // the same order
     std::vector<int> gridIndex;          // entry i is Meeting::grid()[gridIndex[i]]
     float playerBodyDamage = 0.0f;       // the player's car's body damage (bodyDamage) as it starts
+    bool teamRace = false;               // more than one driver per crew
 };
 
 // `routes`: config/record-routes.toml by slot (the route ids' table).

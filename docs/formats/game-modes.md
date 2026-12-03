@@ -486,7 +486,7 @@ race the game comes back to the car groups.
   routes, and a race completed the car driven in it. (Open: a car race 5's
   unlocking also unlocks.)
 - **Loading**: `custom_loader` with the spinner (`custom_loader_anim`) and
-  a tip as arcade's (a sprint's, a show off's, else the general ones).
+  a tip as arcade's (front-end.md, "Loading tips").
 
 The port: `game::buildCustomRace` makes the race as an arcade race
 (number 0, the parts levels and colours on its car lines) and the race

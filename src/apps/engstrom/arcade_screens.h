@@ -9,6 +9,7 @@
 #include "assets/frontend/arcade_races.h"
 #include "frontend/ui_input.h"
 #include "game/arcade/arcade_progress.h"
+#include "game/race/loading_tips.h"
 #include "game/race/race_car.h"
 #include "play/front_end_window.h"
 #include "play/route_preview.h"
@@ -53,7 +54,7 @@ public:
     // The loading screen (`arcade_loading`): the series' art and a tip by
     // the race's type. On the way back from a race (`afterRace`) the art is
     // the window's own (UI_ARCADE_LOADING); the tip is chosen again.
-    void openLoading(play::FrontEndWindow& w, bool afterRace = false);
+    void openLoading(play::FrontEndWindow& w, bool afterRace, game::LoadingTips& tips);
     // A race finished (its outcome by the arcade's rules): the progress, and
     // whether there is news for `arcade_results`.
     game::ArcadeProgress::News finishRace(const std::vector<game::ArcadeProgress::Result>& results);
@@ -86,7 +87,6 @@ private:
     std::vector<int> listed_;          // the series list's entries: series indices
     int series_ = 0, race_ = 0;
     game::ArcadeProgress::News news_;
-    int generalTip_ = -1;  // the next general tip (the first chosen at random)
     std::string installDir_;
     std::unique_ptr<game::PartsData> parts_;  // read when first needed
     std::map<int, int> bhp_;                  // by race number

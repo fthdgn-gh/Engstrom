@@ -437,6 +437,29 @@ SOUNDTRACKS is its own page (`play::SoundtrackScreen`: ticks and the
 audition; leaving makes a new playlist). Not yet: voice devices (None),
 the pages' help ticker.
 
+## Loading tips
+
+A race loads behind a loading window and its spinner, by the game mode:
+arcade `arcade_loading` + `arcade_loader_anim`, custom race `custom_loader`
++ `custom_loader_anim`, career (and the career's test drive) `loader` +
+`loader_anim`. The three windows share one handler, which puts a tip in
+`TIP_MSG` (the files hold a "!Blah" placeholder there), by the race's type:
+
+| Type | english.txt line |
+|---|---|
+| Sprint | 73 (manual gears only) |
+| Perfect lap | 74 |
+| Speed | 75 |
+| Timed lap | 76 |
+| Show Off | one of 77, 1878, 1879 (`rand() % 3`) |
+| others (circuit, point-to-point) | career, team race: 1822 (how a team wins) when `rand() & 1`; else career: its own tips 1862–1877 when `rand() & 1`; else the general tips 1849–1861 |
+
+Two counters, shared by every loading screen, move on each one, before the
+type is looked at: the career's (the first `rand() & 15`, then +1 round 16),
+then the general one (the first `rand() % 13`, then +1 round 13). A team
+race is one with more than one driver per crew; the game's test also leaves
+out race mode 9. The port: `game::LoadingTips`.
+
 ## Open
 
 - The startup screen's real duration, and whether the disclaimer's 5 s

@@ -19,6 +19,7 @@
 #include "game/race/crew_speech.h"
 #include "game/race/fitted_parts.h"
 #include "game/race/force_feedback.h"
+#include "game/race/loading_tips.h"
 #include "game/race/player_input.h"
 #include "game/race/race_session.h"
 #include "game/race/replay.h"
@@ -401,7 +402,42 @@ void testTvCut() {
     check(tv.cutTransition() < 0.0f, "TV: the transition is over in 0.5 s");
 }
 
+void testTvHold() {
+    // The replay's NEXT CAR: a frame from the eye where it was, then the cut
+    // transition, then a new shot.
+    game::TvCamera tv;
+    game::TvCamera::Inputs in;
+    const float dt = 1.0f / 60.0f;
+    tv.hold({100, 200, 300}, 1.0f);
+    tv.update(in, dt);
+    check(tv.mode() == 8 && tv.position().x == 100 && tv.cutTransition() < 0.0f, "TV: NEXT CAR holds the eye a frame");
+    tv.update(in, dt);
+    check(tv.mode() == 8 && tv.cutTransition() == 0.0f, "TV: then the cut transition starts");
+    tv.update(in, dt);
+    check(tv.mode() != 8 && tv.mode() != 0, "TV: and a new shot comes");
+}
+
+void testLoadingTips() {
+    // A scripted rand(): the counters' first draws, then the type's.
+    std::vector<int> draws;
+    size_t next = 0;
+    game::LoadingTips tips([&] { return next < draws.size() ? draws[next++] : 0; });
+    draws = {18, 15};  // career 18 & 15 = 2, general 15 % 13 = 2
+    check(tips.pick({"Circuit", false, false}) == 1849 + 2, "tips: a circuit takes the general tip");
+    draws.push_back(1);  // (career: 3, general: 3) the career's half
+    check(tips.pick({"P2P", true, false}) == 1862 + 3, "tips: a career race its own, in turn");
+    draws.push_back(1);  // the team race's half
+    check(tips.pick({"Circuit", true, true}) == 1822, "tips: a team race the team reminder");
+    draws.insert(draws.end(), {0, 0});  // neither half: the general tip (5)
+    check(tips.pick({"Circuit", true, true}) == 1849 + 5, "tips: else the general tip");
+    check(tips.pick({"sprint", true, true}) == 73, "tips: a sprint's manual gears, any case");
+    draws.push_back(2);
+    check(tips.pick({"ShowOff", false, false}) == 1879, "tips: Show Off one of three");
+}
+
 int main() {
+    testLoadingTips();
+    testTvHold();
     testTvCut();
     testTestDriveScene();
     testCarWear();

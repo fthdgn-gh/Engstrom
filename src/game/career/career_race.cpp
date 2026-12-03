@@ -89,6 +89,7 @@ CareerRace careerRace(const Career& career, const Meeting& meeting, const Meetin
     RaceSpec& spec = r.spec;
     spec.career = true;
     spec.type = typeName(e, data);
+    r.teamRace = meeting.driversPerCrew() > 1;
     spec.location =
         settings.routeId > 0 && size_t(settings.routeId) < routes.size() ? routes[size_t(settings.routeId)] : "";
     spec.laps = spec.type == "ShowOff" ? 9999 : settings.laps;

@@ -590,18 +590,12 @@ void CustomScreens::stepViews(play::FrontEndWindow& w, float seconds) {
 
 // --- Loading --------------------------------------------------------------------------
 
-void CustomScreens::openLoading(play::FrontEndWindow& w) {
-    // The tip by the race's type (as the arcade's loading screen).
-    constexpr size_t kSprintTip = 73, kGeneralTips = 1849, kShowOffTips[3] = {77, 1878, 1879};
-    size_t tip;
-    if (choices_.type == CustomType::Sprint) {
-        tip = kSprintTip;
-    } else if (choices_.type == CustomType::ShowOff) {
-        tip = kShowOffTips[std::rand() % 3];
-    } else {
-        generalTip_ = generalTip_ < 0 ? std::rand() % 13 : (generalTip_ + 1) % 13;
-        tip = kGeneralTips + size_t(generalTip_);
-    }
+void CustomScreens::openLoading(play::FrontEndWindow& w, game::LoadingTips& tips) {
+    // The tip by the race's type (game::LoadingTips).
+    const char* type = choices_.type == CustomType::Sprint    ? "Sprint"
+                       : choices_.type == CustomType::ShowOff ? "ShowOff"
+                                                              : "Circuit";
+    const size_t tip = tips.pick({type, false, false});
     w.screen().setText("TIP_MSG", line(tip));
     w.screen().setMultiline("TIP_MSG", true);
 }

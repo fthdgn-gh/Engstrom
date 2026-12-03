@@ -398,12 +398,12 @@ lines       = [462]
 career_text = "repair"
 then_lines  = [1884]
 
-# The race loads behind the custom race's loading screen (Open: the game's
-# career loading window), then back to the hub (the results screens to come).
+# The race loads behind the career's loading screen (the game's `loader`,
+# its tip by the race), then on to the results.
 [window.career_loader]
-ui      = "custom_loader"
+ui      = "loader"
 kind    = "CareerLoading"
-overlay = "custom_loader_anim"
+overlay = "loader_anim"
 on.done = "goto cmsraceresults"
 on.left = "goto cmscalendar"
 on.garage = "goto carsel"

@@ -14,6 +14,7 @@
 #include "frontend/ui_sounds.h"
 #include "game/arcade/arcade_progress.h"
 #include "game/custom/custom_race.h"
+#include "game/race/loading_tips.h"
 #include "game/race/race_car.h"
 #include "play/front_end_window.h"
 #include "play/route_preview.h"
@@ -71,7 +72,7 @@ public:
     Choice stepSetup(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
     // The car screen's turntable and the setup's map, each frame drawn.
     void stepViews(play::FrontEndWindow& w, float seconds);
-    void openLoading(play::FrontEndWindow& w);
+    void openLoading(play::FrontEndWindow& w, game::LoadingTips& tips);
 
     // The race the setup built (after Go).
     const game::RaceSpec* race() const { return race_ ? race_.get() : nullptr; }
@@ -128,7 +129,6 @@ private:
     std::minstd_rand random_;
     core::GameFiles uiFiles_;  // ui.dat (the logos)
     std::unique_ptr<game::RaceSpec> race_;
-    int generalTip_ = -1;
     bool tutorialAsked_ = false;
     size_t carSlot_ = 0;  // the car shown, in its group (kept when the group changes; 0 past its end)
     uint32_t seed_ = 1;   // the player's car's draws (its dress and parts), new with each mod

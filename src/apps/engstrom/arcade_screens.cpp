@@ -285,30 +285,13 @@ int ArcadeScreens::previewBhp(const assets::ArcadeRace& race) {
     return bhp_[race.number] = game::arcadePreviewBhp(game::raceSpec(race), *parts_, installDir_);
 }
 
-void ArcadeScreens::openLoading(play::FrontEndWindow& w, bool afterRace) {
-    // docs/formats/game-modes.md, "Series and progress": the tip by type;
-    // circuit and point-to-point races take the 13 general tips in turn.
+void ArcadeScreens::openLoading(play::FrontEndWindow& w, bool afterRace, game::LoadingTips& tips) {
+    // The tip by type (game::LoadingTips); the series' art.
     char art[32];
     std::snprintf(art, sizeof art, "UI_ARCADE_IMAGE%d", series_ + 1);
     w.screen().setTexture("IMAGEBOX1", afterRace ? "" : art);
     const assets::ArcadeRace* r = chosenRace();
-    const std::string type = r ? core::toLower(r->type) : "";
-    constexpr size_t kGeneralTips = 1849, kShowOffTips[3] = {77, 1878, 1879};
-    size_t tip;
-    if (type == "sprint") {
-        tip = 73;
-    } else if (type == "perfectlap") {
-        tip = 74;
-    } else if (type == "speed") {
-        tip = 75;
-    } else if (type == "timedlap") {
-        tip = 76;
-    } else if (type == "showoff") {
-        tip = kShowOffTips[std::rand() % 3];
-    } else {
-        generalTip_ = generalTip_ < 0 ? std::rand() % 13 : (generalTip_ + 1) % 13;
-        tip = kGeneralTips + size_t(generalTip_);
-    }
+    const size_t tip = tips.pick({r ? game::raceSpec(*r).type : std::string(), false, false});
     w.screen().setText("TIP_MSG", line(tip));
     w.screen().setMultiline("TIP_MSG", true);
 }

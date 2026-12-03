@@ -175,11 +175,14 @@ std::string line(const std::vector<std::string>& strings, size_t i) {
 
 // The finish screens' respect (docs/formats/race-hud.md, "Respect at the
 // finish"): "+n" in green above 0, else "n" in red.
-void showRespect(scene::UiScreen& s, const std::string& id, int value) {
+void showRespect(scene::UiScreen& s, const std::string& id, float value) {
+    // The sign and colour by the value itself, the number truncated: a
+    // flight's last fraction reads a green "+0".
     static constexpr float kGreen[4] = {0x32 / 255.0f, 1, 0x32 / 255.0f, 1};
     static constexpr float kRed[4] = {1, 0x32 / 255.0f, 0x32 / 255.0f, 1};
-    s.setText(id, value > 0 ? "+" + std::to_string(value) : std::to_string(value));
-    s.setTextColour(id, value > 0 ? kGreen : kRed);
+    const std::string number = std::to_string(int(value));
+    s.setText(id, value > 0.0f ? "+" + number : number);
+    s.setTextColour(id, value > 0.0f ? kGreen : kRed);
 }
 
 constexpr size_t kTextCarCollection = 297, kTextBestCar = 298;
@@ -344,7 +347,7 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
 void RaceScreen::showFinishRespect(scene::UiScreen& s, int value) {
     const bool shown = respect_ && respect_->shownAtFinish();
     for (const char* id : {"RESPECT_ICON", "COUNTER"}) s.setVisible(id, shown);
-    if (shown) showRespect(s, "COUNTER", value);
+    if (shown) showRespect(s, "COUNTER", float(value));
 }
 
 bool RaceScreen::respectLines(float seconds) {
@@ -355,13 +358,13 @@ bool RaceScreen::respectLines(float seconds) {
     constexpr float kBlinkCycle = 0.3f, kBlinkOn = 0.15f, kRate = 3.0f;
     respectBlink_ += seconds;
     if (respectBlink_ > kBlinkCycle) respectBlink_ = 0;
-    showRespect(s, "COUNTER", int(respectTotal_));
+    showRespect(s, "COUNTER", respectTotal_);
     if (respectDelay_ > 0.0f) {
         respectDelay_ -= seconds;
         return true;
     }
     const auto fly = [&](float& value, float& hold, bool& on, size_t text) {
-        showRespect(s, "RESPCOUNTER", int(value));
+        showRespect(s, "RESPCOUNTER", value);
         s.setText("RESPMSG", line(strings_, text));
         s.setVisible("RESPCOUNTER", true);
         if (hold > 0.0f) {
@@ -389,7 +392,7 @@ bool RaceScreen::respectLines(float seconds) {
         return true;
     }
     respectTotal_ = float(respectFinal_);
-    showRespect(s, "COUNTER", respectFinal_);
+    showRespect(s, "COUNTER", float(respectFinal_));
     for (const char* id : {"RESPMSG", "RESPCOUNTER"}) s.setVisible(id, false);
     return false;
 }

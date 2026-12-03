@@ -46,6 +46,7 @@
 #include "play/soundtrack_screen.h"
 #include "profile_screens.h"
 
+#include <cstdlib>
 #include <functional>
 #include <map>
 #include <memory>
@@ -239,6 +240,7 @@ private:
     play::MoviePlayer movies_;
     ArcadeScreens arcade_;
     CustomScreens custom_;
+    game::LoadingTips loadingTips_{[] { return std::rand(); }};  // every loading screen's tip
     ExtrasScreens extras_;
     CareerScreens career_;
     CareerEventScreens events_;
@@ -279,6 +281,7 @@ private:
     // update, else the career saved and the hub.
     void careerNext(const std::string& from);
     void startCareerRace(const std::string& from);
+    void openCareerLoading(play::FrontEndWindow& w);
     bool careerRace_ = false;         // the race wanted (or run) is a career event's
     bool careerSavePending_ = false;  // the SAVING... window writes the career too
     bool careerLeaving_ = false;      // the career is left once it has been saved
