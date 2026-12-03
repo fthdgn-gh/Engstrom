@@ -62,7 +62,22 @@ bool writeFile(const fs::path& path, const std::vector<uint8_t>& data) {
     }
     std::error_code ec;
     fs::rename(temporary, path, ec);
-    return !ec;
+    if (!ec) return true;
+    // Some file systems (a console's SD card) will not rename onto a file
+    // that exists: the old one aside first, back again if the new one
+    // cannot take its place.
+    const fs::path old = path.string() + ".old";
+    std::error_code ignored;
+    fs::remove(old, ignored);
+    fs::rename(path, old, ec);
+    if (ec) return false;
+    fs::rename(temporary, path, ec);
+    if (ec) {
+        fs::rename(old, path, ignored);
+        return false;
+    }
+    fs::remove(old, ignored);
+    return true;
 }
 
 } // namespace

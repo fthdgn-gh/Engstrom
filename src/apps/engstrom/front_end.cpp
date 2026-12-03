@@ -1643,6 +1643,7 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 using E = game::career::BetTalk::End;
                 const E end = betScene_.end();
                 betScene_.close();
+                window(name).setMovie("MOVIE", "", false);  // (not played again while the window goes)
                 movies_.stop();
                 audio_.setMusicShare(1.0f);
                 audio_.setMovieVolume(options_.sfx);

@@ -315,6 +315,9 @@ bool CareerBetScene::stepAftermath(play::FrontEndWindow& w, play::MoviePlayer& m
     sounds.play("CLICK");
     after_->close();
     after_.reset();
+    // (not played again by the window while it goes: the clip and its talk
+    // would carry on under the next screen)
+    w.setMovie("MOVIE", "", false);
     movies.stop();
     return true;
 }
