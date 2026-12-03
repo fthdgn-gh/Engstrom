@@ -205,7 +205,8 @@ void summary(const CareerState& s) {
                 s.clock.today.day, s.clock.today.month, s.clock.dayCount, open, s.player.money, s.garage.size(),
                 s.player.racesJudged, s.player.introPending ? "on" : "off");
     for (const CarRecord& c : s.garage)
-        std::printf("  car %s  %.1f bhp  tint %d\n", c.id().c_str(), double(c.bhp), c.tintPercent);
+        std::printf("  car %s  %.1f bhp  tint %d  wear tyres %.4f brakes %.4f  nitro %.2f\n", c.id().c_str(),
+                    double(c.bhp), c.tintPercent, double(c.tyreWear), double(c.brakeWear), double(c.nitroTank));
     std::printf("respect:");
     for (int i = 1; i < kCrews; ++i) std::printf(" %d", s.crews[size_t(i)].respect);
     std::printf("\ndealer: %zu cars, top tier %d:", s.dealer.stock.size(), s.dealer.topTier);
@@ -307,7 +308,10 @@ RaceOutcome runRace(const std::string& installDir, const CareerRace& race, const
             {c.finished,
              c.finishTime,
              -1,
-             {d.cellDents(), d.steeringDamaged(), d.turboBlown(), d.nitroLeaking(), d.neonDamaged(), d.neonGone()}});
+             {d.cellDents(), d.steeringDamaged(), d.turboBlown(), d.nitroLeaking(), d.neonDamaged(), d.neonGone()},
+             c.wear.tyres(),
+             c.wear.brakes(),
+             c.vehicle->nitroLeft()});
     }
     for (size_t k = 0; k < outcome.contactDamage.size(); ++k)
         outcome.contactDamage[k] = float(session.crewContacts()[k]);
@@ -561,6 +565,15 @@ int soak(Career& career, const std::string& installDir, int count, bool raceIt) 
             else
                 result.payOut();
             result.close();
+        }
+        // A real race: the crew's cars keep its wear.
+        if (raceIt && enter) {
+            for (const Meeting::GridEntry& g : m.grid()) {
+                if (g.crew != 0 || g.car < 0 || size_t(g.car) >= career.state().garage.size()) continue;
+                const CarRecord& c = career.state().garage[size_t(g.car)];
+                std::printf("  raced %s: wear tyres %.4f brakes %.4f, nitro %.2f\n", c.id().c_str(), double(c.tyreWear),
+                            double(c.brakeWear), double(c.nitroTank));
+            }
         }
         career.commitRespect();
         career.awards().clear();
