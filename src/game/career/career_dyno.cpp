@@ -1,7 +1,5 @@
 #include "game/career/career_dyno.h"
 
-#include "assets/track/track_collision.h"
-
 #include <algorithm>
 #include <cmath>
 
@@ -14,20 +12,6 @@ constexpr float kRpmStep = 74.62f;              // the graph: one sample per thi
 constexpr float kRadToRpm = 9.5493f;            // the game's constant
 constexpr float kPowerFactor = 0.00048103448f;  // torque x rad/s to bhp
 constexpr int kThirdGear = 4;                   // the gear index: R 0, N 1, first 2
-
-// A flat floor under the rollers.
-physics::CollisionMesh flatGround() {
-    assets::TrackCollision c;
-    c.surfaces.resize(1);
-    const float h = 20000.0f;
-    c.vertices = {{-h, 0, -h}, {h, 0, -h}, {h, 0, h}, {-h, 0, h}};
-    assets::CollisionTriangle a, b;
-    a.vertices = {0, 2, 1};
-    b.vertices = {0, 3, 2};
-    a.normal = b.normal = {0, 1, 0};
-    c.triangles = {a, b};
-    return physics::CollisionMesh(c, 20000.0f);
-}
 
 // The dynamometer's car: traction control on (every frame, in the game) and
 // no air drag nor airfoils (its DragCoefficient reads 0 on the rollers, 1.55
@@ -47,7 +31,7 @@ int Dynamometer::whole(float v) {
 }
 
 Dynamometer::Dynamometer(const RaceCar& car, bool mph, core::CrtRandom& random)
-    : ground_(std::make_unique<physics::CollisionMesh>(flatGround())),
+    : ground_(std::make_unique<physics::CollisionMesh>(physics::flatGround())),
       vehicle_(std::make_unique<physics::Vehicle>(onRollers(car.dynamics), car.upgrades, car.shapes)),
       mph_(mph),
       random_(random) {

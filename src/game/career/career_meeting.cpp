@@ -51,6 +51,7 @@ void Meeting::findEligible() {
     }
     std::stable_sort(eligible_.begin(), eligible_.end(),
                      [&](int a, int b) { return s.garage[size_t(a)].bhp > s.garage[size_t(b)].bhp; });
+    career_.lastEligible = eligible_;
 }
 
 bool Meeting::canEnter() const {

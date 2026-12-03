@@ -8,6 +8,7 @@
 #include "core/crt_random.h"
 #include "game/career/career_data.h"
 #include "game/career/career_state.h"
+#include "game/race/fitted_parts.h"
 
 #include <array>
 #include <vector>
@@ -51,6 +52,11 @@ void keepRaceWear(CarRecord& car, float tyreWear, float brakeWear, float nitroTa
 // (front, one side, rear), each adding to the cell its point bins to.
 RaceDamage poorCarDamage(int pattern, core::CrtRandom& random);
 
+// What the record has fitted, for building the car: its parts, nitro tank,
+// gear slider, chip and horn; its wear and tyre and brake wear too when
+// `wear` (the player's crew's cars race on their own records; a rival's
+// copy starts unworn: docs/formats/car-dynamics.md, "Wear").
+FittedParts recordParts(const CarRecord& car, bool wear);
 // A stock record of car table entry `car`: the record's defaults.
 CarRecord newCarRecord(const CareerData& data, int car);
 // The record's car table index (0 when its name is not a car's).

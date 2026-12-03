@@ -81,6 +81,8 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       dealer_(device, settings.gameDir, strings_, settings.widescreen),
       carMenu_(device, settings.gameDir, strings_, settings.widescreen),
       dyno_(device, settings.gameDir, strings_, settings.widescreen),
+      testDriveScene_(device, settings.gameDir, settings.widescreen),
+      fade_(device),
       carSpec_(strings_),
       host_(device, settings.gameDir, strings_, settings.widescreen),
       phone_(strings_),
@@ -288,6 +290,10 @@ void FrontEnd::opened(const std::string& name) {
             audio_.setMusicShare(0.0f);
             soundtrackTarget_ = 0.25f;
         }
+        // The test drive's cut scene (Open: the game lowers the menu music,
+        // which is not playing in the workshop; the soundtrack goes on).
+        if (kind == "careertestdrivescene" && career_.career())
+            testDriveScene_.open(w, *career_.career(), testDriveCar_, options_.sfx);
         if (driveKind(kind)) {
             parts_.setPreview(&preview_);
             parts_.openDrive(kind, w, window("carsel"));
@@ -418,6 +424,7 @@ void FrontEnd::closed(const std::string& name) {
         const std::string kind = core::toLower(e->get("kind"));
         if (kind == "careercarmenu") restoreMenuMusic();
         if (kind == "careerdyno") soundtrackTarget_ = 1.0f;
+        if (kind == "careertestdrivescene") testDriveScene_.close();
     }
     if (const frontend::Flow::Entry* e = flow_.window(name); e && core::toLower(e->get("kind")) == "optionssongs") {
         if (songs_) songs_->close();
@@ -1812,7 +1819,7 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 if (auto route = flow_.route(name, "dyno")) follow(*route);
                 break;
             case C::TestDrive:
-                // Alone on the Speedway (the game's cut scene first: to come).
+                // Alone on the Speedway, after the garage's cut scene.
                 if (career_.career()) {
                     testDrive_ = std::make_unique<game::career::CareerRace>(
                         game::career::testDriveRace(*career_.career(), carMenu_.car()));
@@ -1858,6 +1865,19 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 showMessage("career_host_create");
                 break;
             case C::None:
+                break;
+        }
+    } else if (kind == "careertestdrivescene") {
+        using R = CareerTestDriveScene::Result;
+        switch (testDriveScene_.step(code, sounds_, seconds)) {
+            case R::Drive:
+                if (auto route = flow_.route(name, "go")) follow(*route);
+                break;
+            case R::Back:
+                testDrive_.reset();
+                if (auto route = flow_.route(name, "back")) follow(*route);
+                break;
+            case R::None:
                 break;
         }
     } else if (kind == "careerdyno") {
@@ -2250,6 +2270,8 @@ void FrontEnd::draw(gfx::Device& device, float width, float height, float second
         window(navigator_.overlay()).draw(device, movies_, width, height, seconds, frameSeconds);
     }
     if (messageBox_) messageBox_->draw(device, movies_, width, height, seconds, frameSeconds);
+    // The black fade over every window (the test drive's cut scene's shots).
+    if (topKind == "careertestdrivescene") fade_.draw(testDriveScene_.fade());
 }
 
 } // namespace engstrom

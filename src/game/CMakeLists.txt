@@ -23,6 +23,7 @@ add_library(engstrom_game STATIC
     career/career_cheats.cpp
     career/career_tuning.cpp
     career/career_dyno.cpp
+    career/test_drive_scene.cpp
     career/career_styling.cpp
     career/career_data.cpp
     career/career_hosting.cpp

@@ -93,6 +93,9 @@ public:
     // Scales the velocity in the car's frame, axis by axis (a finished
     // car's stop: x and z x 0.97 a frame).
     void scaleLocalVelocity(core::Vec3 factors);
+    // Sets the velocity in the car's frame (m/s; the test drive's cut scene
+    // rolls its cars out so); its turning is kept.
+    void setLocalVelocity(core::Vec3 velocity);
     // A force and torque from outside the physics (N, N m, in the car's
     // frame) for the next step only: the game's external force and torque,
     // added in every evaluation and cleared after the step.

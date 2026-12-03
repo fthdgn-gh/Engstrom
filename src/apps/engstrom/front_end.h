@@ -25,6 +25,7 @@
 #include "career_scheme_screen.h"
 #include "career_screens.h"
 #include "career_styling_shop.h"
+#include "career_test_drive_scene.h"
 #include "career_tuning_shop.h"
 #include "custom_screens.h"
 #include "extras_screens.h"
@@ -40,6 +41,7 @@
 #include "play/msg_box.h"
 #include "play/music_player.h"
 #include "play/options_screens.h"
+#include "play/screen_fade.h"
 #include "play/screen_settings.h"
 #include "play/soundtrack_screen.h"
 #include "profile_screens.h"
@@ -246,6 +248,8 @@ private:
     CareerDealer dealer_;
     CareerCarMenu carMenu_;
     CareerDynoScreen dyno_;
+    CareerTestDriveScene testDriveScene_;
+    play::ScreenFade fade_;  // the black over every window
     CareerCarSpec carSpec_;
     CareerHostScreens host_;
     CareerPhoneScreens phone_;

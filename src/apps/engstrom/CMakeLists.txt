@@ -18,6 +18,8 @@ add_executable(engstrom
     career_phone_screens.cpp
     career_tuning_shop.cpp
     career_dyno_screen.cpp
+    career_test_drive_scene.cpp
+    front_end_engine.cpp
     career_event_screens.cpp
     career_flyby.cpp
     career_flyer.cpp

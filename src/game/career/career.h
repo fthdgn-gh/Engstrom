@@ -130,6 +130,10 @@ public:
     // A pink slip lost since the calendar last opened: the next race's end
     // goes to the hub, not the garage (the session's, as the game's).
     bool pinkSlipLost = false;
+    // The garage cars that could enter the last event travelled to, most
+    // powerful first: the test drive's cut scene shows them (the session's,
+    // as the game's; docs/formats/career.md, "Test drive").
+    std::vector<int> lastEligible;
     enum class Deal { Done, NoMoney, GarageFull };
     // The purchase screen opened on stock car `stock`: a Poor car's damage
     // is drawn now (again at every opening), before it is bought.

@@ -166,6 +166,20 @@ CarRecord newCarRecord(const CareerData& data, int car) {
     return r;
 }
 
+FittedParts recordParts(const CarRecord& car, bool wear) {
+    FittedParts parts;
+    for (int c = 0; c < kSlots; ++c) parts.slot[size_t(c)] = car.parts[size_t(c)];
+    parts.nitroTank = car.nitroTank;
+    if (wear) {
+        parts.tyreWear = car.tyreWear;
+        parts.brakeWear = car.brakeWear;
+    }
+    parts.gearSlider = car.gearSlider;
+    parts.chip = car.chip;
+    parts.horn = int(car.horn);
+    return parts;
+}
+
 int recordCar(const CarRecord& car, const CareerData& data) {
     return data.carIndex(car.id());
 }

@@ -11,6 +11,7 @@
 #include "game/audio/engine_sound.h"
 #include "game/camera/chase_camera.h"
 #include "game/camera/track_intro.h"
+#include "game/career/test_drive_scene.h"
 #include "game/hud/race_hud.h"
 #include "game/race/car_value.h"
 #include "game/race/car_wear.h"
@@ -334,7 +335,52 @@ void testCarWear() {
     check(wear.brakes() == 1.0f, "brake wear: 0.01 a second, at most 1");
 }
 
+void testTestDriveScene() {
+    // docs/formats/career.md, "Test drive": the shots, the fade, the cars'
+    // pedal script and SELECT.
+    game::RaceCar car;
+    car.dynamics = makeCar();
+    {
+        game::career::TestDriveScene scene({&car, &car});
+        check(scene.fade() == 1.0f && scene.shot() == 0, "the scene opens black");
+        scene.step(1.0f / 60.0f);
+        check(scene.shot() == 1 && std::fabs(scene.eye().x + 3800.0f) < 0.01f, "the first shot at once");
+        scene.step(1.0f);
+        check(scene.fade() < 0.05f, "the first shot comes in from black over a second");
+        check(std::fabs(scene.eye().x - (-3800.0f + 450.0f)) < 1.0f, "it moves 450 cm a second");
+        const core::Vec3 start = scene.vehicle(0).centre();
+        scene.step(3.5f);  // 4.5 s
+        check(scene.fade() > 0.4f && scene.shot() == 1, "its last second darkens");
+        check(std::fabs(scene.vehicle(0).centre().z - start.z) < 2.0f, "the cars wait on their brakes");
+        scene.step(0.55f);  // 5.05 s
+        check(scene.shot() == 2 && std::fabs(scene.eye().x - 600.0f) < 2.0f, "the second shot after 5 s");
+        scene.step(5.0f);  // 10.05 s
+        check(scene.shot() == 3, "the third after 10 s");
+        scene.step(7.9f);  // 17.95 s
+        check(!scene.done() && scene.engineLevel() == 0.3f, "the first car has driven off");
+        check(scene.vehicle(0).centre().z - start.z > 100.0f, "it drove out ahead (+z)");
+        check(scene.vehicle(1).centre().z < scene.vehicle(0).centre().z,
+              "the second car, a second later, is behind it");
+        scene.step(0.1f);  // 18.05 s
+        check(scene.done(), "the drive after 18 s");
+    }
+    {
+        game::career::TestDriveScene scene({&car});
+        scene.step(1.0f);
+        scene.select();
+        scene.step(1.0f / 60.0f);
+        check(scene.shot() == 2, "SELECT ends the first shot");
+        scene.select();
+        scene.step(1.0f / 60.0f);
+        check(scene.shot() == 3, "and the second");
+        check(!scene.done(), "the third runs on");
+        scene.select();
+        check(scene.done(), "SELECT in the third starts the drive");
+    }
+}
+
 int main() {
+    testTestDriveScene();
     testCarWear();
     testForceFeedback();
     testCrewSpeech();

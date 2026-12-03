@@ -38,7 +38,9 @@ add_library(engstrom_play STATIC
     text_font.cpp
     track_effects.cpp
     track_session.cpp
+    screen_fade.cpp
     showroom_view.cpp
+    test_drive_view.cpp
     turntable_view.cpp
     ui_keys.cpp
 )

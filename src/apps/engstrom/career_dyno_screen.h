@@ -5,11 +5,9 @@
 // live readouts, then its results, the torque and power curves, and the
 // last run's figures.
 
-#include "audio/mixer.h"
-#include "audio/output.h"
+#include "front_end_engine.h"
 #include "frontend/ui_input.h"
 #include "frontend/ui_sounds.h"
-#include "game/audio/engine_voices.h"
 #include "game/career/career.h"
 #include "game/career/career_dyno.h"
 #include "play/front_end_window.h"
@@ -39,11 +37,6 @@ private:
     void say(play::FrontEndWindow& w, int line);
     void results(play::FrontEndWindow& w);
     void drawCurves(play::FrontEndWindow& w);
-    // The car's engine heard (its bank, its voices on a mixer of the
-    // screen's own), and silenced.
-    void startEngine(const std::string& bank);
-    void stopEngine();
-    void soundEngine(float seconds);
 
     gfx::Device& device_;
     std::string gameDir_;
@@ -56,10 +49,7 @@ private:
     std::unique_ptr<play::ShowroomView> view_;
     game::career::Dynamometer::State shown_ = game::career::Dynamometer::State::Ready;
     int curveFrames_ = 0;  // the curves draw in a sample a frame
-    std::unique_ptr<audio::Mixer> mixer_;
-    std::unique_ptr<audio::Output> output_;
-    std::unique_ptr<game::EngineBank> bank_;
-    std::unique_ptr<game::EngineVoices> engine_;
+    FrontEndEngine engine_;  // the car's engine
     float sfx_ = 1;
 };
 

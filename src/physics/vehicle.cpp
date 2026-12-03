@@ -249,6 +249,11 @@ void Vehicle::scaleLocalVelocity(Vec3 factors) {
     state_.momentum = r * Vec3{local.x * factors.x, local.y * factors.y, local.z * factors.z};
 }
 
+void Vehicle::setLocalVelocity(Vec3 velocity) {
+    const Quat& q = state_.orientation;
+    state_.momentum = rotation(q.w, q.x, q.y, q.z) * (velocity * mass_);
+}
+
 float Vehicle::forwardSpeed() const {
     const Quat& q = state_.orientation;
     return core::dot(rotation(q.w, q.x, q.y, q.z).transposed(velocity()), {0, 0, 1});

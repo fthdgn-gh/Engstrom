@@ -714,7 +714,7 @@ on.stats = "goto cmsstatscarcollection"
 on.shop  = "open modshop"
 on.customise = "open custmenu"
 on.scheme = "open schememenu"
-on.testdrive = "goto career_loader"
+on.testdrive = "goto cmscutscene"
 on.dyno = "goto car_rolling"
 on.spec = "open car_stats2"
 
@@ -1062,6 +1062,13 @@ career_text = "scheme"
 
 # DYNAMOMETER (docs/formats/career.md, "Dynamometer"): a screen of its own;
 # back to a fresh car's menu.
+# The test drive's cut scene (docs/formats/career.md, "Test drive"): then
+# the drive; BACK to the garage.
+[window.cmscutscene]
+kind    = "CareerTestDriveScene"
+on.go   = "goto career_loader"
+on.back = "goto carsel"
+
 [window.car_rolling]
 kind    = "CareerDyno"
 on.back = "goto carsel"

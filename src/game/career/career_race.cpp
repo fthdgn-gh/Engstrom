@@ -145,18 +145,9 @@ CareerRace careerRace(const Career& career, const Meeting& meeting, const Meetin
                                : bet.stake > 1.25f * own ? 0.2f
                                                          : 0.125f;
         }
-        for (int c = 0; c < kSlots; ++c) entry.parts.slot[size_t(c)] = record.parts[size_t(c)];
-        entry.parts.nitroTank = record.nitroTank;
         // The player's crew's cars race on their own records: their wear
-        // goes on; the rivals' are copies, as new (docs/formats/car-dynamics.md,
-        // "Wear").
-        if (g.crew == 0) {
-            entry.parts.tyreWear = record.tyreWear;
-            entry.parts.brakeWear = record.brakeWear;
-        }
-        entry.parts.gearSlider = record.gearSlider;
-        entry.parts.chip = record.chip;
-        entry.parts.horn = int(record.horn);
+        // goes on; the rivals' are copies, as new.
+        entry.parts = recordParts(record, g.crew == 0);
         const assets::CarLook look = recordLook(record, data);
         RaceSpecCar car;
         car.driver = entry.player ? 0 : g.crew == 0 ? -1 : g.crew;
@@ -188,13 +179,7 @@ CareerRace testDriveRace(const Career& career, int garageIndex) {
     entry.car = data.cars[size_t(recordCar(record, data))].id;
     entry.player = true;
     entry.skill = 1.0f;
-    for (int c = 0; c < kSlots; ++c) entry.parts.slot[size_t(c)] = record.parts[size_t(c)];
-    entry.parts.nitroTank = record.nitroTank;
-    entry.parts.tyreWear = record.tyreWear;
-    entry.parts.brakeWear = record.brakeWear;
-    entry.parts.gearSlider = record.gearSlider;
-    entry.parts.chip = record.chip;
-    entry.parts.horn = int(record.horn);
+    entry.parts = recordParts(record, true);
     RaceSpecCar car;
     car.car = entry.car;
     spec.cars.push_back(car);

@@ -71,4 +71,8 @@ private:
     std::vector<std::vector<uint32_t>> wallCells_;  // wall indices per cell
 };
 
+// A flat floor at y = 0 reaching `halfSize` cm each way from the origin (the
+// front end's car scenes: the dynamometer, the test drive's cut scene).
+CollisionMesh flatGround(float halfSize = 20000.0f);
+
 } // namespace physics

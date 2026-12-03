@@ -1461,12 +1461,63 @@ pause menu has no RESTART and its ABANDON RACE asks only "QUIT RACE? / ARE
 YOU SURE?", the one way out. Nothing is paid, won or recorded (no results,
 no respect, no day passes). Then the garage on the same car, BACK reading
 CAREER MENU, its leave going to the hub and saving (the money is left
-unmarked). **To come:** the game's cut scene before it (CMSCutScene "SUPER
-SPEEDWAY GARAGE", three camera shots over cars rolling out; **Open:** which
-cars it shows). The car keeps the drive's tyre wear and the nitro it used;
+unmarked). The car keeps the drive's tyre wear and the nitro it used;
 its brakes do not wear on it ([car-dynamics.md](car-dynamics.md#wear)).
 **Open:** damage on the drive; that the drive runs on the garage's own
 record (probable).
+
+### The cut scene
+
+Before the drive, `cmscutscene`: "SUPER SPEEDWAY GARAGE", the
+`outsidegarage` model (at (0, 52, 0) cm) under the `showroom` atmosphere,
+CONTINUE and BACK. It is black as it opens. Three camera shots, each
+running down its own timer and ending once it is down to 0:
+
+| Shot | Camera from (cm), moving | Looking at | Length |
+|---|---|---|---|
+| 1 | (−3800, 150, 3000), x + 450 a second | (0, 0, 0) | 5 s |
+| 2 | (600, 70, 250), x − 25 a second | (0, 50, 100) | 5 s |
+| 3 | (250, 75, 700), z + 150 a second | (0, 0, 0) | 8 s |
+
+Over a shot's last second the screen darkens (the black at 1 − the time
+left); otherwise the black clears by the time passed, so each shot comes in
+from black over a second. The third starts black. After it (18 s in all)
+the drive starts by itself. CONTINUE in the first two shots ends the shot
+(and moves every car on to its next pedal state); in the third it starts
+the drive at once. BACK goes back to the garage.
+
+**The cars**: the garage cars that could enter the last event travelled to
+(most powerful first; kept only for the session), built as for a race, in
+places (0, 1, 400), (824, 1, 400), (824, 1, −200), (0, 1, −200) cm (any
+more on the first), all 300 cm further back (−z) when fewer than 3, facing
++z. Each has a timer, its place + 7 s, then a pedal script, the next state
+when the timer is down to 0:
+
+| State | Pedals | Length |
+|---|---|---|
+| 0 | brake | until its timer |
+| 1 | brake and full throttle, in neutral | 1 s |
+| 2 | brake | 1 s |
+| 3 | none, in neutral; its speed ahead set to a ramp from 0 growing 1 m/s a second | 0.4 s |
+| 4 | throttle the timer squared (1 above 1 s), in neutral, the speed as the ramp | 0.2 s |
+| 5 | automatic gearbox, throttle 0.25, straight | 1 s |
+| 6 | throttle 0.16 | 0.5 s |
+| 7 on | full throttle, straight | 10 s, then on |
+
+Each frame, for each car in turn its pedals are set, then every car's
+physics is stepped by the frame time kept within 0.016..0.02 s, × 0.75. So
+with n cars each car moves n steps a frame: at 60 frames a second, 0.0125 ×
+n seconds of motion. The brakes do not wear (as on the drive). The first
+car's engine is heard, at full level until it drives off (state 7), then
+0.3. The port runs the frames on its 1/60 s steps and does not change the
+music (the game lowers the menu music to a quarter, which does not play in
+the workshop).
+
+**Open:** which cars it shows when no event has been travelled to since the
+career was loaded (the game's list is then empty, and its code reads a car
+that is not there; the port shows the car to be driven); the other cars'
+engines (the port: the first's alone, not placed in 3D); whether the cars
+wear their tyres; the sky (the port draws none).
 
 ## Car spec
 

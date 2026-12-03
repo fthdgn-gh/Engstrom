@@ -213,4 +213,17 @@ bool CollisionMesh::groundHeight(float x, float z, float fromY, float& y, float 
     return true;
 }
 
+CollisionMesh flatGround(float halfSize) {
+    assets::TrackCollision c;
+    c.surfaces.resize(1);
+    const float h = halfSize;
+    c.vertices = {{-h, 0, -h}, {h, 0, -h}, {h, 0, h}, {-h, 0, h}};
+    assets::CollisionTriangle a, b;
+    a.vertices = {0, 2, 1};
+    b.vertices = {0, 3, 2};
+    a.normal = b.normal = {0, 1, 0};
+    c.triangles = {a, b};
+    return CollisionMesh(c, halfSize);
+}
+
 } // namespace physics
