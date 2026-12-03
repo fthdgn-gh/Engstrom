@@ -77,6 +77,7 @@ struct Options {
     std::string language;       // --language ID: the game's text in that language (default English)
     float trackDetail = 0.75f;  // --track-detail D: the TRACK DETAIL option, 0..1
     bool noShadows = false;     // --no-shadows: the SHADOWS option off (no projected shadows)
+    bool noMerge = false;       // --no-merge: track objects drawn each on its own (scene::TrackBatches)
     int hudColour = -1;         // --hud-colour n: a [DialColour] of cardefs.txt; -1 the car record's own
     std::string records;        // --records FILE: lap records in the game's format (SAVE/HS/USERDATA)
     bool debugHud = false;      // --debug-hud: the viewer's own HUD instead of the game's

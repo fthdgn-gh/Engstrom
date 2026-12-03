@@ -19,6 +19,7 @@
 #include <iterator>
 #include <sstream>
 #include <stdexcept>
+#include <tuple>
 
 namespace scene {
 
@@ -84,6 +85,11 @@ void colourProperty(const assets::TrackMaterial& m, size_t slot, float out[4]) {
 
 // Objects larger than this (cm) are scenery: left out of the framing bounds.
 constexpr float kMaxFramedRadius = 10000.0f;
+
+// Merging (TrackBatches): objects of at most this many vertices; larger
+// ones are few draws already.
+constexpr size_t kMergeVertices = 2048;
+bool g_merging = true;
 
 // A pooled texture: the directory holds the .ddt header, the pool the level
 // data. Returns 0 if it is out of range or unreadable.
@@ -369,6 +375,7 @@ TrackModel::TrackModel(gfx::Device& device, const std::string& installDir, const
     for (Spinner& sp : spinners_) {
         for (SpinDraw& d : sp.draws) d.index = moved[d.index];
     }
+    mergeDraws();
 
     if (auto spl = files_.read(base + ".spl")) {
         route_ = assets::parseRouteSpline(std::string(spl->begin(), spl->end()));
@@ -475,26 +482,37 @@ void TrackModel::draw(gfx::Device& device) const {
     // depth writes (Material_Sky). Its size in the game (the shader's scale)
     // is not decoded; any size inside the far plane looks the same.
     drawSkyDome(device, camera_);
-    for (const TrackDraw& d : drawCalls_) {
-        if (!d.mainView || !frustum_.mayShow(d.centre, d.viewRadius)) continue;
+    const auto shown = [&](const TrackDraw& d) {
+        if (!d.mainView || !frustum_.mayShow(d.centre, d.viewRadius)) return false;
         if (culling_ && d.farSq >= 0.0f) {
             // To the bounding sphere's centre, as the game measures (times
             // the camera's LOD factor, taken as 1), the pair scaled by
             // TRACK DETAIL.
             const core::Vec3 v = d.centre - camera_;
             const float sq = core::dot(v, v);
-            if (sq < d.nearSq * detailScale_ || sq > d.farSq * detailScale_) continue;
+            if (sq < d.nearSq * detailScale_ || sq > d.farSq * detailScale_) return false;
         }
-        if ((d.call.shading == gfx::Shading::Chrome || d.call.shading == gfx::Shading::Sea) && !d.call.environment &&
+        return true;
+    };
+    const auto draw = [&](const gfx::DrawCall& call) {
+        if ((call.shading == gfx::Shading::Chrome || call.shading == gfx::Shading::Sea) && !call.environment &&
             !frameEnvironment_) {
             // Track Chrome and the sea reflect the frame's cube (the cars'),
             // else, as the game with no live one, the static environment.
-            gfx::DrawCall chrome = d.call;
+            gfx::DrawCall chrome = call;
             chrome.environment = staticEnvironment_;
             device.draw(chrome);
-            continue;
+            return;
         }
-        device.draw(d.call);
+        device.draw(call);
+    };
+    batches_.beginPass();
+    for (size_t i = 0; i < drawCalls_.size(); ++i) {
+        if (const int b = batches_.batchOf(i); b >= 0) {
+            batches_.draw(b, [&](size_t k) { return shown(drawCalls_[k]); }, draw);
+        } else if (shown(drawCalls_[i])) {
+            draw(drawCalls_[i].call);
+        }
     }
 }
 
@@ -511,20 +529,24 @@ void TrackModel::drawEnvironment(gfx::Device& device, const core::Vec3& centre, 
         glass.environment = testEnvironment_;
         device.draw(glass);
     };
-    for (const TrackDraw& d : drawCalls_) {
-        if (d.environmentFarSq < 0.0f) {
-            drawn(d.call);
-            continue;
-        }
+    const auto shown = [&](const TrackDraw& d) {
+        if (d.environmentFarSq < 0.0f) return true;
         // No second pair (far 0): not in the environment at all. (Measured to
         // the sphere's surface, a car inside a long object's sphere, as the
         // overhead wires', is at 0, which a far of 0 would let through.)
-        if (d.environmentFarSq == 0.0f) continue;
+        if (d.environmentFarSq == 0.0f) return false;
         const core::Vec3 v = d.centre - centre;
         const float distance = std::max(0.0f, std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z) - d.radius);
-        if (distance * distance <= d.environmentFarSq * detailScale_ && face.resolves(distance, d.viewRadius) &&
-            face.mayShow(v, d.viewRadius))
-            drawn(d.call);
+        return distance * distance <= d.environmentFarSq * detailScale_ && face.resolves(distance, d.viewRadius) &&
+               face.mayShow(v, d.viewRadius);
+    };
+    batches_.beginPass();
+    for (size_t i = 0; i < drawCalls_.size(); ++i) {
+        if (const int b = batches_.batchOf(i); b >= 0) {
+            batches_.draw(b, [&](size_t k) { return shown(drawCalls_[k]); }, drawn);
+        } else if (shown(drawCalls_[i])) {
+            drawn(drawCalls_[i].call);
+        }
     }
     // The sun's reflection (docs/formats/effects.md, "The sun").
     if (sun_) sun_->drawReflection(device, centre);
@@ -582,15 +604,18 @@ void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadow
                 indices.insert(indices.end(), {uint16_t(v), uint16_t(v + 1)});
         }
         if (indices.empty()) continue;
-        const gfx::MeshId mesh =
-            device_.createMesh(convertVertices(o.elements, o.stride, o.vertexCount, o.vertices.data()), indices);
+        std::vector<gfx::Vertex> vertices = convertVertices(o.elements, o.stride, o.vertexCount, o.vertices.data());
+        const gfx::MeshId mesh = device_.createMesh(vertices, indices);
         meshes_.push_back(mesh);
+        const uint32_t indexCount = uint32_t(indices.size());
+        if (g_merging && vertices.size() <= kMergeVertices)
+            mergeSources_[mesh] = {std::move(vertices), std::move(indices)};
 
         for (size_t i = 0; i < o.instances.size(); ++i) {
             const auto& placement = o.instances[i];
             gfx::DrawCall call;
             call.mesh = mesh;
-            call.indexCount = uint32_t(indices.size());
+            call.indexCount = indexCount;
             call.lines = !o.indexed;
             call.texture = m.texture;
             if (m.secondTexture) {
@@ -641,7 +666,7 @@ void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadow
             drawCalls_.push_back({call, c, radius, o.ranges[3], animates(m) ? &m : nullptr, mainView, o.ranges[0],
                                   o.ranges[1], m.wind && m.wind->moves() ? &m : nullptr,
                                   layer.reflected ? o.ranges[4] : 0.0f, layer.reflected ? o.ranges[5] : 0.0f,
-                                  radius * largestScale(call.model) + kCullMargin});
+                                  radius * largestScale(call.model) + kCullMargin, &m});
 
             if (!mainView || radius > kMaxFramedRadius) continue;
             boundsMin_ = {std::min(boundsMin_.x, c.x - radius), std::min(boundsMin_.y, c.y - radius),
@@ -651,6 +676,67 @@ void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadow
         }
     }
     if (skipped) core::logInfo(layer.name + ": " + std::to_string(skipped) + " objects with unused materials");
+}
+
+void TrackModel::setMerging(bool on) {
+    g_merging = on;
+}
+
+void TrackModel::mergeDraws() {
+    // The groups: a layer object's material and what its instance sets of
+    // its own (its shadow map, the lighting and sea look that follow from
+    // it). Not merged: blended draws (their order counts), animated ones,
+    // trees, sprites and crowds (the vertex shader uses their own origin),
+    // decals (depth bias: their order against the surface counts).
+    struct Key {
+        const Material* material;
+        gfx::TextureId secondTexture;
+        int lighting, seaLook, alpha;
+        bool lines;
+        bool operator<(const Key& o) const {
+            return std::tie(material, secondTexture, lighting, seaLook, alpha, lines) <
+                   std::tie(o.material, o.secondTexture, o.lighting, o.seaLook, o.alpha, o.lines);
+        }
+    };
+    std::map<Key, size_t> groups;
+    std::vector<gfx::DrawCall> calls;
+    std::vector<TrackBatches::Member> members;
+    for (size_t i = 0; i < drawCalls_.size(); ++i) {
+        const TrackDraw& d = drawCalls_[i];
+        const gfx::DrawCall& c = d.call;
+        if (!d.material || isLate(c.blend) || d.animation || d.tree || c.tree.sprite ||
+            c.shading == gfx::Shading::Tree || c.shading == gfx::Shading::Crowd || c.depthBias != 0.0f)
+            continue;
+        const auto source = mergeSources_.find(c.mesh);
+        if (source == mergeSources_.end()) continue;
+        const Key key{d.material, c.secondTexture, int(c.lighting), c.sea.look, int(c.alpha), c.lines};
+        const auto [group, added] = groups.try_emplace(key, calls.size());
+        if (added) calls.push_back(c);
+        members.push_back({i, group->second, d.centre, c.model, &source->second});
+    }
+    batches_.build(std::move(members), calls, drawCalls_.size());
+    // The meshes only merged draws used are not needed any more.
+    std::unordered_map<gfx::MeshId, size_t> unmerged;
+    for (size_t i = 0; i < drawCalls_.size(); ++i) {
+        if (batches_.batchOf(i) < 0) ++unmerged[drawCalls_[i].call.mesh];
+    }
+    size_t freed = 0;
+    for (gfx::MeshId& mesh : meshes_) {
+        if (!mergeSources_.count(mesh) || unmerged.count(mesh)) continue;
+        device_.destroyMesh(mesh);
+        mesh = 0;
+        ++freed;
+    }
+    meshes_.erase(std::remove(meshes_.begin(), meshes_.end(), gfx::MeshId(0)), meshes_.end());
+    mergeSources_.clear();
+    for (size_t i = 0; i < drawCalls_.size(); ++i) {
+        if (batches_.batchOf(i) >= 0) drawCalls_[i].call.mesh = 0;  // drawn through its batch only
+    }
+    if (batches_.count()) {
+        core::logInfo("track: " + std::to_string(batches_.merged()) + " draws merged into " +
+                      std::to_string(batches_.count()) + " (" + std::to_string(batches_.vertices()) + " vertices; " +
+                      std::to_string(freed) + " meshes freed)");
+    }
 }
 
 void TrackModel::setUpTree(gfx::DrawCall& call, const Material& m) {
@@ -939,8 +1025,8 @@ void TrackModel::drawMirrored(gfx::Device& device, float h, bool drawTrack) cons
         return sq > d.mirrorNearSq * detailScale_ && sq <= d.mirrorFarSq * detailScale_ &&
                frustum_.mayShow(mirrored, d.viewRadius);
     };
-    const auto draw = [&](const TrackDraw& d) {
-        gfx::DrawCall call = d.call;
+    const auto draw = [&](const gfx::DrawCall& c) {
+        gfx::DrawCall call = c;
         call.model = mirror * call.model;
         device.draw(call);
     };
@@ -955,11 +1041,18 @@ void TrackModel::drawMirrored(gfx::Device& device, float h, bool drawTrack) cons
     sky.m[5] = -scale;
     drawSkyDome(device, sky);
     if (!drawTrack) return;
-    for (const TrackDraw& d : drawCalls_) {
-        if (!isLate(d.call.blend) && shown(d)) draw(d);
+    batches_.beginPass();
+    for (size_t i = 0; i < drawCalls_.size(); ++i) {
+        const TrackDraw& d = drawCalls_[i];
+        if (isLate(d.call.blend)) continue;
+        if (const int b = batches_.batchOf(i); b >= 0) {
+            batches_.draw(b, [&](size_t k) { return shown(drawCalls_[k]); }, draw);
+        } else if (shown(d)) {
+            draw(d.call);
+        }
     }
     for (auto it = drawCalls_.rbegin(); it != drawCalls_.rend(); ++it) {
-        if (isLate(it->call.blend) && shown(*it)) draw(*it);
+        if (isLate(it->call.blend) && shown(*it)) draw(it->call);
     }
 }
 

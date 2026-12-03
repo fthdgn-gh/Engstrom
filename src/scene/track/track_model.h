@@ -19,6 +19,7 @@
 #include "scene/model.h"
 #include "scene/track/spline_movers.h"
 #include "scene/track/sun.h"
+#include "scene/track/track_batches.h"
 #include "scene/track/tree_wind.h"
 
 #include <cstdint>
@@ -27,6 +28,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace scene {
@@ -74,6 +76,9 @@ public:
     // The TRACK DETAIL option's scale on the distance pairs (squared
     // distances): 0.66 + 1.5 x the slider (docs/formats/track.md, "`.d8g`").
     void setDetailScale(float scale) { detailScale_ = scale; }
+    // Whether tracks made from now on merge their objects that share all
+    // their drawing state (TrackBatches; on by default): off to compare.
+    static void setMerging(bool on);
     // Scrolling water and signs, animated signs (docs/formats/track.md).
     void update(double seconds) override;
 
@@ -325,7 +330,13 @@ private:
         const Material* tree = nullptr;       // set if it sways (Tree-Standard with a wind)
         float mirrorNearSq = 0.0f, mirrorFarSq = 0.0f;  // the third pair: the puddles' mirror; far 0: not in it
         float viewRadius = 0.0f;                        // `radius` scaled as the instance is: what the view culls by
+        const Material* material = nullptr;             // a layer object's (what merging groups by), else none
     };
+    // Layer objects' meshes small enough to merge, as made (until the
+    // batches are built), and the batches.
+    std::unordered_map<gfx::MeshId, TrackBatches::Source> mergeSources_;
+    TrackBatches batches_{device_};
+    void mergeDraws();
     std::vector<TrackDraw> drawCalls_;
     assets::RouteSpline route_;
     std::string routeBase_;  // archive name of the route's files without extension

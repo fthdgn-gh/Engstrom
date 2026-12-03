@@ -562,6 +562,25 @@ the camera's frustum too);
 it while the renderer's detail is below 0.8. **Open:** the game's
 cube size, the exact selection, and what tells levels 1 and 2 apart.
 
+## Merged draws
+
+The port's own (not the game's): a route's static objects that share all
+their drawing state (a layer object's material and its instance's shadow
+map) are merged when the route loads (`scene::TrackBatches`): their vertices
+placed in the world (the position by the instance's matrix, the normal by
+its 3 × 3 part, as the vertex shaders do), into meshes of at most 65,536
+vertices, ordered by 32 m squares along a Z-order curve. Every object keeps
+its own tests (the distance pairs, the view, the cube faces, the mirror);
+each pass draws a group's shown objects as runs of neighbours, one draw a
+run, where it would have drawn the group's first. Left on their own:
+blended objects (their order counts), animated materials, trees, tree
+sprites and crowds (their vertex shaders use the object's origin), decals
+(depth bias), objects of more than 2,048 vertices, the moving and spinning
+nodes. West Anderson (R1): 2,900 of 3,961 draws in 200 batches (230,519
+vertices); a picture with and without (`viewer --no-merge`) differs by at
+most 7 of 255 (the rounding of the placed vertices). Most of what is left
+alone has a shadow map of its own: an atlas of them would merge those too.
+
 ## Open
 
 - The end of `.d8w`; the `.cld` 0x60-byte

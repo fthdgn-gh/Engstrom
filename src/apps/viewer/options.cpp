@@ -134,6 +134,11 @@ const std::vector<OptionSpec>& specs() {
              o.noShadows = true;
              return std::string();
          }},
+        {"--no-merge", nullptr, 2, kAll, "draw each track object on its own (not merged with its like: to compare)",
+         [](Options& o, const std::string&) {
+             o.noMerge = true;
+             return std::string();
+         }},
         {"--no-motion-blur", nullptr, 2, kAll, "the game's MOBLUR option off: no trails at speed or with nitro",
          [](Options& o, const std::string&) {
              o.motionBlur = false;

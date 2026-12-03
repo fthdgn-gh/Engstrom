@@ -19,6 +19,7 @@ add_library(engstrom_scene STATIC
     gpu_upload.cpp
     track/spline_movers.cpp
     track/sun.cpp
+    track/track_batches.cpp
     track/track_model.cpp
     track/tree_wind.cpp
     prop_model.cpp

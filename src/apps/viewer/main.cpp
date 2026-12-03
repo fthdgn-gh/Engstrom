@@ -43,6 +43,7 @@
 #include "play/track_session.h"
 #include "scene/car/car_model.h"
 #include "scene/environment.h"
+#include "scene/track/track_model.h"
 #include "startup.h"
 
 #include <algorithm>
@@ -135,6 +136,7 @@ int run(Options& opt, const char* argv0) {
         c.widescreen = opt.widescreen;
         c.sound = !opt.mute;
         c.xboxEffects = opt.xboxEffects;
+        if (opt.noMerge) scene::TrackModel::setMerging(false);
         c.record = !opt.recordInput.empty();
         c.reflection = opt.reflection;
         c.stickSensitivity = opt.stickSensitivity;
