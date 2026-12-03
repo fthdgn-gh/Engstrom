@@ -466,6 +466,16 @@ void TrackSession::stepCrewPanel(float seconds) {
     }
 }
 
+void TrackSession::waitForReplay(const char* window) {
+    // A black PLEASE WAIT over everything; the race's sounds stop with it.
+    replayWait_ = std::make_unique<scene::UiScreen>(device_, config_.screen.gameDir, window);
+    if (config_.screen.uiAnchored) replayWait_->setLayout(scene::UiScreen::Layout::Anchored);
+    if (config_.screen.uiScaledText) replayWait_->setTextSize(scene::UiScreen::TextSize::Scaled);
+    replayWaitTime_ = 0.0f;
+    if (sound_) sound_->setMuted(true);
+    core::logInfo(std::string("replay: ") + window);
+}
+
 void TrackSession::restart(const game::Replay* play, bool intro) {
     frameStats_.reset();
     // The results menu's RETRY and REPLAY (docs/formats/race-hud.md, "The
@@ -537,6 +547,7 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
                                                            driver_->session().carCount());
         }
         replayScreen_->play();
+        replayScreen_->opened();
     } else {
         replayScreen_.reset();
         if (sound_) sound_->setMuted(false);
@@ -704,6 +715,15 @@ TrackSession::Event TrackSession::update(float seconds) {
         updateFeedback(seconds, false);  // the pause: the wheel at rest
         return event;
     }
+    // The replay's PLEASE WAIT: the race held for 5 of the game's frames
+    // (1/60 s each), then the replay from its start.
+    if (replayWait_) {
+        replayWaitTime_ += seconds;
+        if (replayWaitTime_ < 5.0f / 60.0f - 1e-4f) return Event::None;
+        replayWait_.reset();
+        restart(&lastRace_);
+        return Event::None;
+    }
     const bool live = !replayScreen_ && !config_.replay;
     if (live) {
         stepSpeech(seconds);
@@ -769,8 +789,8 @@ TrackSession::Event TrackSession::update(float seconds) {
                 replayScreen_.reset();
                 return Event::Leave;
             case ReplayScreen::Command::Restart:
-                restart(&lastRace_);
-                break;
+                waitForReplay("restart_replay");
+                return Event::None;
             case ReplayScreen::Command::ChangeView:
                 // TV shots -> near chase -> far chase -> TV shots.
                 if (tv_.active()) {
@@ -784,11 +804,13 @@ TrackSession::Event TrackSession::update(float seconds) {
                 break;
             case ReplayScreen::Command::NextCar: {
                 // The next car in the race's order, round to the first;
-                // the director starts again on it.
+                // the director starts again on it: a frame from where the
+                // view was, looking at it, then the cut to a new shot.
                 const int carCount = driver_->session().carCount();
                 const int current = followed_ >= 0 ? followed_ : driver_->viewedIndex();
                 followed_ = (current + 1) % carCount;
-                tv_.cut();
+                const bool shot = tv_.active() && tv_.mode() != 0;
+                tv_.hold(shot ? tv_.position() : chase_.position(), shot ? tv_.lensScale() : chase_.lensScale());
                 break;
             }
             case ReplayScreen::Command::None:
@@ -796,8 +818,12 @@ TrackSession::Event TrackSession::update(float seconds) {
         }
         seconds = replayScreen_->raceSeconds(seconds);
         if (sound_) sound_->setMuted(!replayScreen_->soundOn());
-        // At the recording's end it starts again (it loops).
-        if (driver_->time() >= lastRace_.seconds()) restart(&lastRace_);
+        // At the recording's end the screen goes black and it starts again
+        // (it loops).
+        if (driver_->time() >= lastRace_.seconds()) {
+            waitForReplay("restart_replay");
+            return Event::None;
+        }
     }
     // The race's steps run as a job while the car's reflection is drawn: it
     // reads the car models and the track, which the steps leave alone (the
@@ -860,7 +886,8 @@ TrackSession::Event TrackSession::update(float seconds) {
     }
     if (choice == RaceScreen::Choice::Replay) {
         lastRace_ = !recording_.steps.empty() ? recording_ : config_.replay ? *config_.replay : recording_;
-        restart(&lastRace_);
+        waitForReplay("start_replay");
+        return Event::None;
     }
     driver_->setPlayerHorn(actions_->value("DRIVER_HORN") > 0.5f);
     updateFeedback(seconds, live && !playerFinished_);
@@ -1152,7 +1179,7 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     if (!pause_ || pause_->hudShown()) {
         if (replayScreen_) {
             const float total = std::max(lastRace_.seconds(), game::RaceSession::kStep);
-            replayScreen_->draw(device_, width, height, elapsed, driver_->time() / total);
+            replayScreen_->draw(device_, width, height, elapsed, seconds, driver_->time() / total);
         } else {
             // The marks over opponents under pressure, under the HUD (not
             // in replays, the intro or with the HUD hidden).
@@ -1174,6 +1201,7 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
         if (inIntro && screen_->window()) opening_->drawCaption(device_, *screen_->window(), width, height);
     }
     if (pause_) pause_->draw(device_, width, height, elapsed, seconds);
+    if (replayWait_) replayWait_->draw(device_, width, height, replayWaitTime_);
     device_.endFrame();
 }
 

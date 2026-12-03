@@ -27,8 +27,14 @@ ReplayScreen::ReplayScreen(gfx::Device& device, const ScreenSettings& o, std::ve
     // When it opens: not the attract demo's, no Cruise moves; NEXT CAR
     // only with another car to follow.
     for (const char* id : {"ATTRACT", "ATTRACT_LOGO", "CRUISEMOVE"}) window_->setVisible(id, false);
-    window_->setVisible("BACKGROUND", false);  // the loop's fade to black (not ported)
-    window_->setSelected("RP_MENU", 4);        // PLAY (GUESS: the default item is not decoded)
+    // (The loop's black is the PLEASE WAIT screen, the session's.)
+    window_->setVisible("BACKGROUND", false);
+    window_->setSelected("RP_MENU", 4);  // PLAY (GUESS: the default item is not decoded)
+    transitions_ = std::make_unique<frontend::WindowTransitions>(window_->window());
+}
+
+void ReplayScreen::opened() {
+    transitions_->restart();
 }
 
 void ReplayScreen::holdKeys(const input::Actions& ui) {
@@ -65,6 +71,8 @@ ReplayScreen::Command ReplayScreen::update(const input::Actions& ui) {
     const bool left = pressed("LEFT", leftHeld_), right = pressed("RIGHT", rightHeld_);
     const bool select = pressed("SELECT", selectHeld_), next = pressed("SELECT2", nextHeld_);
     const bool back = pressed("BACK", backHeld_);
+    // Input while the transitions run completes them (docs/formats/front-end.md, "Input").
+    if ((left || right || select || next || back) && transitions_->running()) transitions_->finish();
 
     // HIDE holds the panel away until the next SELECT or BACK.
     if (hidden_) {
@@ -117,7 +125,8 @@ ReplayScreen::Command ReplayScreen::update(const input::Actions& ui) {
     return Command::None;
 }
 
-void ReplayScreen::draw(gfx::Device& device, float width, float height, float opened, float progress) {
+void ReplayScreen::draw(gfx::Device& device, float width, float height, float opened, float frameSeconds,
+                        float progress) {
     const auto line = [&](size_t i) { return i < strings_.size() ? strings_[i] : std::string(); };
     // Update: the state, the progress, the highlighted icon's
     // name; the footer's hints only while playing.
@@ -129,7 +138,16 @@ void ReplayScreen::draw(gfx::Device& device, float width, float height, float op
         for (const char* id : {"RP_NEXT_BUT", "RP_NEXT_TEXT"}) window_->setVisible(id, !paused_ && carCount_ >= 2);
         for (const char* id : {"RP_SEL_BUT", "RP_SEL_TEXT"}) window_->setVisible(id, !paused_);
     }
+    // Each element's transition as it looks now (the icons fade in, the
+    // footer slides in from the right).
+    std::vector<scene::UiScreen::ElementLook> looks(window_->window().elements.size());
+    for (size_t i = 0; i < looks.size(); ++i) {
+        const frontend::Transition::Look l = transitions_->look(i);
+        looks[i] = {l.dx, l.dy, l.alpha, l.size, l.flash, l.hidden};
+    }
+    window_->setLooks(std::move(looks));
     window_->draw(device, width, height, opened);
+    transitions_->advance(frameSeconds);
 }
 
 } // namespace play

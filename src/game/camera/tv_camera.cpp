@@ -61,7 +61,8 @@ void TvCamera::update(const Inputs& in, float seconds) {
     ++counter_;
     random_.seed = counter_ + uint32_t(std::lround(shotTime_ * 10000.0f));
     random_.next();
-    shotTime_ += dt;
+    shotTime_ += holdTick_ ? 0.0f : dt;
+    holdTick_ = false;
     black_ = false;
     updateLook(in, dt);
     // The cut transition runs over 0.5 s. A shot that runs out starts it
@@ -89,6 +90,9 @@ void TvCamera::update(const Inputs& in, float seconds) {
             break;
         case 5:
             bumper(in);
+            break;
+        case 8:
+            snapLook(lookPoint(in));
             break;
         default:
             break;

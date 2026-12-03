@@ -7,6 +7,7 @@
 // SLOW-MO, PLAY, PAUSE, FAST FORWARD, EXIT; SELECT2 follows the next car,
 // BACK exits. The UI action map drives it.
 
+#include "frontend/window_transitions.h"
 #include "input/actions.h"
 #include "play/screen_settings.h"
 #include "scene/ui/ui_screen.h"
@@ -34,16 +35,21 @@ public:
     bool soundOn() const { return !paused_ && !fastForward_ && speed_ == 1.0f; }
     // Back to playing at normal speed (a restart).
     void play();
+    // The window (re)opened, after the PLEASE WAIT: its elements' transitions
+    // play again.
+    void opened();
     // The keys down now count only once let go (after a box over it).
     void holdKeys(const input::Actions& ui);
 
-    // `progress`: the playback time over the recording's length, 0..1.
-    void draw(gfx::Device& device, float width, float height, float opened, float progress);
+    // `progress`: the playback time over the recording's length, 0..1;
+    // `frameSeconds`: the frame's time, for the transitions.
+    void draw(gfx::Device& device, float width, float height, float opened, float frameSeconds, float progress);
 
 private:
     void showPanel(bool on);
 
     std::unique_ptr<scene::UiScreen> window_;
+    std::unique_ptr<frontend::WindowTransitions> transitions_;
     std::vector<std::string> strings_;
     int carCount_ = 1;
     float speed_ = 1.0f;

@@ -287,8 +287,9 @@ before it (a one-frame ghost of the same shot). Port: `play::MotionBlur::present
 `game::TrackIntro::cutTransition` and `game::TvCamera::cutTransition`.
 Mode 11 cutting its own shot short keeps the transition; the game's other
 way of cutting a shot short also skips it (that path is not in the port).
-The replay's own cuts (its first frame, NEXT CAR) cut at once in the port;
-whether the game blends them is open. The port runs the transition (and the
+The replay's first frame cuts at once ("pick without transition"); its
+NEXT CAR holds the old eye a frame on the new car (mode 8, length 0), then
+the shot runs out and the transition plays as above. The port runs the transition (and the
 director's frame between a shot running out and the next) per drawn frame,
 as the game at 60 fps; above that the old shot's frame is shorter.
 

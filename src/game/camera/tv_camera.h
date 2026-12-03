@@ -52,14 +52,27 @@ public:
     }
     bool active() const { return active_; }
     // A new shot at the next update, without the near chase first (the
-    // replay's first frame and NEXT CAR, /).
+    // replay's first frame).
     void cut() {
         active_ = true;
         shotTime_ = 0;
         shotLength_ = 0;
         picking_ = true;  // at once, without the cut transition
     }
-    // The shot shown: 0 the chase camera (the caller's), else 5, 11, 12, 13.
+    // The replay's NEXT CAR (mode 8): the eye stays where the view was
+    // (`eye`, its `lens`) and looks at the new car for a frame; then the cut
+    // transition to a new shot.
+    void hold(core::Vec3 eye, float lens) {
+        active_ = true;
+        mode_ = 8;
+        eye_ = eye;
+        lens_ = lens;
+        shotTime_ = 0;
+        shotLength_ = 0;
+        picking_ = false;
+        holdTick_ = true;
+    }
+    // The shot shown: 0 the chase camera (the caller's), else 5, 8, 11, 12, 13.
     int mode() const { return mode_; }
 
     void update(const Inputs& in, float seconds);
@@ -112,6 +125,7 @@ private:
     float shotTime_ = 0, shotLength_ = 5.0f;
     float progress_ = 1.0f;  // the cut transition's (1: none)
     bool picking_ = false;   // the shot ran out last tick: pick the next now
+    bool holdTick_ = false;  // the hold's first tick runs no time (the director's tick(0))
     bool firstShot_ = true;  // the first after the finish (mode 13 faces the car)
     Random random_;
 

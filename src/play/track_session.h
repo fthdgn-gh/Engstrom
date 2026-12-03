@@ -254,6 +254,12 @@ private:
     SprintSeries sprintSeries_;
     std::unique_ptr<RaceScreen> screen_;
     std::unique_ptr<ReplayScreen> replayScreen_;
+    // The replay's PLEASE WAIT (start_replay as REPLAY opens it,
+    // restart_replay on RESTART and at its end): the race held for the
+    // screen's 5 frames, then the replay from its start.
+    std::unique_ptr<scene::UiScreen> replayWait_;
+    float replayWaitTime_ = 0.0f;
+    void waitForReplay(const char* window);
     std::unique_ptr<game::Weather> weather_;
     game::TrackZones zones_;
     std::unique_ptr<TrackEffects> effects_;

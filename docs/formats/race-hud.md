@@ -348,9 +348,12 @@ replays the input it recorded, which gives the same race.
 
 The port: `play::ReplayScreen`, `RaceDriver::restart` with the race just
 driven; in the game "Quit Replay?" and PLEASE WAIT as below ("The pause";
-in the viewer EXIT quits). Not ported: the fade to black at the
-loop, NEXT CAR's one-frame hold
-(camera mode 8) and blend, the icons coming in one by one. The state text
+in the viewer EXIT quits). REPLAY opens behind the black PLEASE WAIT of
+`start_replay`, RESTART and the end behind `restart_replay` (5 frames
+each); the window's transitions play on each opening (the footer slides
+in, the icons fade in after 0.5 s), finished by a key. NEXT CAR holds the
+eye a frame looking at the new car (camera mode 8), then the cut
+transition to a new TV shot (`game::TvCamera::hold`). The state text
 (`RP_INFO`) has a transparent colour in the file (`Font goodtime11 0 236
 236 1`): drawn as the file says, invisible (Open: whether the game sets
 its colour).
