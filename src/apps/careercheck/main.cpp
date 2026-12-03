@@ -207,15 +207,24 @@ int checkEvents(const CareerState& s, const CareerData& d) {
     return problems;
 }
 
-void summary(const CareerState& s) {
+void summary(const CareerState& s, const CareerData& data) {
     int open = 0;
     for (const Event& e : s.events) open += e.open() ? 1 : 0;
     std::printf("today day %d month %d (day %d), %d events open; money %d; %zu cars; races judged %d; intro %s\n",
                 s.clock.today.day, s.clock.today.month, s.clock.dayCount, open, s.player.money, s.garage.size(),
                 s.player.racesJudged, s.player.introPending ? "on" : "off");
-    for (const CarRecord& c : s.garage)
+    for (const CarRecord& c : s.garage) {
         std::printf("  car %s  %.1f bhp  tint %d  wear tyres %.4f brakes %.4f  nitro %.2f\n", c.id().c_str(),
                     double(c.bhp), c.tintPercent, double(c.tyreWear), double(c.brakeWear), double(c.nitroTank));
+        // Its car table entry's unlocks ("Unlocks"): parts by category, looks
+        // by slot, paint, the place in the unlock table.
+        const size_t t = size_t(recordCar(c, data));
+        std::printf("    unlocks: parts");
+        for (const int8_t u : s.player.partUnlocks[t]) std::printf(" %d", u);
+        std::printf("  visual");
+        for (const int8_t u : s.player.visualUnlocks[t]) std::printf(" %d", u);
+        std::printf("  paint %d  place %d\n", s.player.paintUnlock[t], s.player.unlockPlace[t]);
+    }
     std::printf("respect:");
     for (int i = 1; i < kCrews; ++i) std::printf(" %d", s.crews[size_t(i)].respect);
     std::printf("\ndealer: %zu cars, top tier %d:", s.dealer.stock.size(), s.dealer.topTier);
@@ -431,6 +440,15 @@ int meetings(Career& career, const std::string& installDir, bool raceIt) {
                                                                : "revokes",
                         n.category, double(n.change));
         for (const Award& a : career.awards()) std::printf("  award %d (%d, %d)\n", int(a.kind), a.value, a.detail);
+        for (const Meeting::GridEntry& g : m.grid()) {
+            if (g.crew != 0) continue;
+            const size_t t = size_t(g.carTable);
+            std::printf("  raced car %zu unlocks: parts", t);
+            for (const int8_t u : s.player.partUnlocks[t]) std::printf(" %d", u);
+            std::printf("  visual");
+            for (const int8_t u : s.player.visualUnlocks[t]) std::printf(" %d", u);
+            std::printf("  place %d\n", s.player.unlockPlace[t]);
+        }
         career.commitRespect();
         if (!m.event().closed) {
             std::printf("  the event is not closed\n");
@@ -659,7 +677,7 @@ int main(int argc, char** argv) {
             core::CrtRandom random(seed);
             Career career(data, random);
             career.startNew("Player");
-            summary(career.state());
+            summary(career.state(), *data);
             if (events) printEvents(career.state());
             int problems = checkEvents(career.state(), *data);
             CareerState& st = career.state();
@@ -762,7 +780,7 @@ int main(int argc, char** argv) {
         const bool same = again == it->second;
         std::printf("CMSGlobal.sav: %zu bytes, written back %zu bytes: %s\n", it->second.size(), again.size(),
                     same ? "same" : "DIFFERENT");
-        summary(s);
+        summary(s, *data);
         if (events) printEvents(s);
         const int problems = checkEvents(s, *data) + checkCars(s, *data);
         std::printf("%d problems\n", problems);
