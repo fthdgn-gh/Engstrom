@@ -306,8 +306,9 @@ another car); below 50 nothing happens.
 - Crash: `chassis_flakes`, amount 0.0004·I: `colsmall` below I 1250,
   `colmedium` below 2500, `colbig` above, each at random of its two; full
   volume above amount 0.1, silent below; one at a time per car, at the hit;
-  Dmin 16 m, rolloff 0.1 × 5, group 3. (The game also gates it by the crash
-  sparks' burst: not ported.)
+  Dmin 16 m, rolloff 0.1 × 5, group 3. None while the car's crash sparks
+  (`explode_sparks`) burst: the burst holds off the crash, so there is one
+  crash sound per burst (effects.md, "Sparks").
 - Scrape: `chassis_sparks`' `scrape_metal` loop, level = the most of
   0.04·S (S the speed, against the other car's) since it decays 5 a second;
   STL 0.3 (silent below 7.5 m/s, full from 25 m/s); pitch 200·S + 30000;

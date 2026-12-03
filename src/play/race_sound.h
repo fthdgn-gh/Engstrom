@@ -28,7 +28,10 @@ public:
               const std::string& recordTo);
 
     // The listener is the camera (the game's: one per view).
-    void update(const core::Vec3& eye, const core::Mat4& view, const game::Weather* weather, bool sheltered);
+    // `crashBursts`: each car's crash sparks in a burst (CarVisuals), which
+    // holds off its crash sound; empty: none drawn, no hold.
+    void update(const core::Vec3& eye, const core::Mat4& view, const game::Weather* weather, bool sheltered,
+                const std::vector<bool>& crashBursts = {});
     // The track's puddle map (game::RaceAudio::setPuddles).
     void setPuddles(const assets::ByteMap* puddles) {
         if (raceAudio_) raceAudio_->setPuddles(puddles);

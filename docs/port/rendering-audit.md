@@ -113,6 +113,7 @@ Done: Tarmac (its technique and cloud shadows), the SMOKE particle class
 light flares, tree wind sway, crowd animation, the buildings' reflection.
 Since: Standard Fade-Out's fade, the shiny programs' reflections, and the
 other track programs decoded in the research notes (Anim Alpha-Add, Standard
-Alpha Test, Building Opaque, AmbientLit, Specular Opaque, Chrome).
-Left: chimney smoke (its placement), Sea's two looks, the heat haze, and
-the other partial and missing rows above.
+Alpha Test, Building Opaque, AmbientLit, Specular Opaque, Chrome) and
+Sea's two looks.
+Left: chimney smoke (its placement), the heat haze, and the other partial
+and missing rows above.

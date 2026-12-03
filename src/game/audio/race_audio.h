@@ -60,6 +60,10 @@ public:
     // How far the camera is from the topmost surface under it (cm): the
     // rain loop fades out over 10 m of it.
     void setCameraHeight(float cm) { cameraHeight_ = cm; }
+    // Each car's crash sparks in a burst: a crash then makes no sound, as
+    // its sparks make none (docs/formats/audio-banks.md, "Knocks"); a car
+    // past the list's end is not held off.
+    void setCrashBursts(const std::vector<bool>& bursts) { crashBursts_ = bursts; }
     // The track's puddle map (TrackModel::puddles; null: none): more
     // wet-road sound over puddles.
     void setPuddles(const assets::ByteMap* puddles) { puddles_ = puddles; }
@@ -140,7 +144,7 @@ private:
     void place(core::Vec3 emitter);
     // A car's skid, scrape, crash and crunch sounds, from its effects; the
     // emitter placed at the car.
-    void effectSounds(Car& c, const RaceSession::Car& car);
+    void effectSounds(Car& c, const RaceSession::Car& car, bool crashHeld);
 
     audio::Mixer& mixer_;
     std::string installDir_;
@@ -162,6 +166,7 @@ private:
     float rain_ = 0, wetness_ = 0;  // the weather (setWeather)
     bool sheltered_ = false;        // setSheltered
     float cameraHeight_ = 0;        // setCameraHeight
+    std::vector<bool> crashBursts_;  // setCrashBursts
     const assets::ByteMap* puddles_ = nullptr;
     float rainLevel_ = 0;  // the rain loop's eased volume
     audio::VoiceId rainVoice_ = 0;

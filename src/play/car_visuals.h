@@ -58,6 +58,9 @@ public:
     void renderShadows(const core::Vec3& eye, bool widescreen);
     // The SHADOWS option: YES adds the projected shadows to the decals.
     void setShadows(bool on) { shadows_ = on; }
+    // Each car: its crash sparks (`explode_sparks`) in a burst, which holds
+    // off the next crash, its sound too (docs/formats/effects.md, "Sparks").
+    std::vector<bool> crashBursts() const;
     // A car whose decals, shadows, beam and nitro effects are not drawn (the
     // in-car view's own; -1: none).
     void setHidden(int car) { hidden_ = car; }

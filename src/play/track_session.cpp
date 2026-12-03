@@ -1082,10 +1082,13 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     // Waited for below (or as this returns).
     core::Jobs::Ticket soundJob;
     if (sound_) {
-        soundJob = core::jobs().start([this, eye, view, sheltered] {
+        // The crash sparks' bursts as they stand before the drawing moves
+        // them (it starts this frame's), as the cars' effects read them.
+        std::vector<bool> bursts = effects_ ? effects_->crashBursts() : std::vector<bool>{};
+        soundJob = core::jobs().start([this, eye, view, sheltered, bursts = std::move(bursts)] {
             static core::Section& section = core::section("race: sound (job)");
             const core::SectionTimer timer(section);
-            sound_->update(eye, view, weather_.get(), sheltered);
+            sound_->update(eye, view, weather_.get(), sheltered, bursts);
         });
     }
     // The motion blur (the chase camera's amounts): the scene then goes

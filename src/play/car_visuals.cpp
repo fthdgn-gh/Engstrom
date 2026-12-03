@@ -260,6 +260,12 @@ void CarVisuals::laySkidMarks() {
     }
 }
 
+std::vector<bool> CarVisuals::crashBursts() const {
+    std::vector<bool> out;
+    for (const CarSparks& s : sparks_) out.push_back(s.crashSparks && s.crashSparks->bursting());
+    return out;
+}
+
 core::Vec3 CarVisuals::drawnShift(int i) const {
     const core::Mat4 drawn = driver_->placement(i);
     const core::Mat4 physics = driver_->session().car(i).vehicle->placement();

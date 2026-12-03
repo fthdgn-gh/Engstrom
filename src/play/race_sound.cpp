@@ -51,8 +51,10 @@ RaceSound::RaceSound(const std::string& installDir, RaceDriver& driver, const ga
     }
 }
 
-void RaceSound::update(const core::Vec3& eye, const core::Mat4& view, const game::Weather* weather, bool sheltered) {
+void RaceSound::update(const core::Vec3& eye, const core::Mat4& view, const game::Weather* weather, bool sheltered,
+                       const std::vector<bool>& crashBursts) {
     if (!raceAudio_) return;
+    raceAudio_->setCrashBursts(crashBursts);
     game::RaceAudio::Listener listener;
     listener.position = eye;
     listener.right = {view.m[0], view.m[1], view.m[2]};

@@ -253,7 +253,7 @@ void RaceAudio::mixVoices() {
     pending_.clear();
 }
 
-void RaceAudio::effectSounds(Car& c, const RaceSession::Car& car) {
+void RaceAudio::effectSounds(Car& c, const RaceSession::Car& car, bool crashHeld) {
     const CarEffects& fx = car.effects;
     const Fade skidFade{kSkidDmin, kSkidRolloff, kEffectsGroup, 1.0f};  // SOUND_DOPPLER 1
     // The skid: one loop per car, its sample by the ground (the wet skid in
@@ -290,9 +290,10 @@ void RaceAudio::effectSounds(Car& c, const RaceSession::Car& car) {
     }
     // A crash: one at a time per car, at the hit, sized by the impulse
     // (the sample by the amount, then one of its two at random).
+    // None while the car's crash sparks burst (they hold off the crash).
     if (fx.crashes() != c.crashesHeard) {
         c.crashesHeard = fx.crashes();
-        if (!c.crash || !mixer_.playing(c.crash)) {
+        if (!crashHeld && (!c.crash || !mixer_.playing(c.crash))) {
             const Named n = named(kCrashSamples[fx.crashSize()][effectRandom_() % 2]);
             if (n.id) {
                 const float distance = distance_, pan = pan_;
@@ -439,7 +440,7 @@ void RaceAudio::update(const RaceSession& session, const Listener& listener, flo
             submit(params(c.horn, 1.0f, 48000, named(c.hornName).sampleRate, {kHornDmin, kHornRolloff, group, 2.0f},
                           true));
 
-        effectSounds(c, session.car(i));
+        effectSounds(c, session.car(i), size_t(i) < crashBursts_.size() && crashBursts_[size_t(i)]);
 
         // The wet road (wet_Tarmac's `wetroad`): a loop per wheel
         // on wet tarmac, by speed and the road's wetness, not slip: amount
