@@ -78,9 +78,12 @@ public:
             if (scene::CarModel* m = models_[i] ? models_[i].get() : playerModel_) m->repairDents();
         }
         session_ = game::RaceSession(route_, ground_, laps_, countdown_ ? game::RaceSession::kCountdown : 0.0f);
-        // Tyres and brakes as new (docs/formats/car-dynamics.md, "Wear");
-        // the nitro tank back to the race's start.
-        for (Car& c : cars_) c.entry.parts.tyreWear = c.entry.parts.brakeWear = 0;
+        // A new live run: tyres and brakes as new (docs/formats/car-dynamics.md,
+        // "Wear"), the nitro tank back to the race's start. A replay plays the
+        // run it recorded, so from that run's wear.
+        if (!replay) {
+            for (Car& c : cars_) c.entry.parts.tyreWear = c.entry.parts.brakeWear = 0;
+        }
         addCars();
         session_.setSprint(sprint_);
         session_.placeOnGrid(replay ? replay->heat : heat_);

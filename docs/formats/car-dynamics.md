@@ -367,7 +367,11 @@ race on their own records (their wear goes on, and what the race leaves is
 kept); the rival crews' cars and every car in other races start unworn. A
 restart, and the start of a replay, leave the crew's cars' tyres and brakes
 unworn (the game repairs them; a restart also puts the nitro tank back to
-its value at the start). Nothing stops the wear at the finish: cars still
+its value at the start). The next heat of a sprint starts as a restart does,
+so each heat from unworn tyres and brakes. The port's replay runs the race
+again from its recorded controls, so it starts from the wear the race
+started from (else it would not drive the same race); only what is kept on
+the record is unworn. Nothing stops the wear at the finish: cars still
 braking or sliding after it wear on until the race is left.
 
 The port runs it on its 1/60 s steps after each car's physics
