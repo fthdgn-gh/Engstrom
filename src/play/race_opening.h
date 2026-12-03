@@ -37,6 +37,8 @@ public:
     // The opening's camera, if it is on: its view, position and the lens
     // scale for game::CameraLens.
     bool camera(core::Mat4& view, core::Vec3& eye, float& lensScale) const;
+    // The intro's cut transition (game::TrackIntro::cutTransition); -1: none.
+    float cutTransition() const { return stage_ == Stage::Intro && intro_ ? intro_->cutTransition() : -1.0f; }
 
     // The intro's caption, drawn by the HUD: white, fading in over
     // 2-3 s and out over 9-10 s, 60 px from the left and 90 px from the

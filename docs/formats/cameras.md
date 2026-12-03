@@ -197,8 +197,7 @@ game's slerp of the two keys (the shorter way, a lerp for
 tiny angles, not normalised); FOV: straight between them. The camera's
 frame is the quaternion's matrix, column 2 the view
 direction. The cut to the next shot keeps the frame for one update and
-starts a one-second transition (an effect over the captured last frame;
-**not ported**: the port cuts). After the last shot the
+starts a one-second cut transition (below). After the last shot the
 start timer gets 6 s and the camera mode 10. A missing file does the same
 at once. Intros last 14.5–24.3 s.
 
@@ -238,10 +237,12 @@ once. Recordings keep that hold (`game::Replay::startHold`).
 
 The camera director (started at the
 player's finish) holds the near chase view 5 s, then every
-3 + 5·rand01 s cuts (with the 0.5 s cut transition) to a random shot of the
+3 + 5·rand01 s cuts to a random shot of the
 same car from a table: mode 11 (10 of 18), 12 (4), 5 (2),
 13 (2, at most 3 s); a shot repeats only if it is 11. The random is reseeded
-every frame (`srand(frames + shot time × 10000)`). CHANGE_CAMERA goes back to
+every frame (`srand(frames + shot time × 10000)`). A shot that runs out
+starts the 0.5 s cut transition (below) on its last frame, and the next
+shot is picked on the frame after. CHANGE_CAMERA goes back to
 the near chase and stops the director.
 
 - **11, trackside**: a fixed camera
@@ -266,13 +267,33 @@ car it is in the slipstream of, and the one in its own), a change eased in
 over 2 s as `(1 − cos πt)/2`; in mode 13 the view goes black while a car is
 within 0.3 of the near radius of the camera (the HUD draws an opaque quad;
 the port blacks the whole view, the quad's rect being open).
-The port: `game::TvCamera`. Not ported: the cut transition (hard cuts),
-the sound dips;
+The port: `game::TvCamera`. Not ported: the sound dips;
 the car's size for the "too close" tests is a GUESS (250 cm).
+
+## Cut transition
+
+At the intro's cuts (over 1 s) and the TV shots' (over 0.5 s) the game
+keeps every frame's image from the cut on, and draws the previous frame's
+image over the frame shown, its progress p running from 0 on the cut's
+frame (nothing drawn then) to 1. The previous image is blended in (as
+alpha over) by an alpha from an 8-triangle fan over the screen: 1 − p at
+the centre and the four corners, p × 0.7071 + p × 0.2929 / 255 at the edge
+midpoints (as compiled, the second term not scaled to 255), straight
+between, each truncated to a byte. The image is the frame's scene as
+rendered, before the exposure's gain. So the first frame after a cut is
+mostly the old shot in the middle and corners and the new one at the edge
+midpoints, and the rest of the time each frame takes part of the frame
+before it (a one-frame ghost of the same shot). A 30 fps video of the
+game's intro shows the first frame after a cut as about an even mix of the
+two shots. Port: `play::MotionBlur::present` (its kept images), fed by
+`game::TrackIntro::cutTransition` and `game::TvCamera::cutTransition`.
+Mode 11 cutting its own shot short keeps the transition; the game's other
+way of cutting a shot short also skips it (that path is not in the port).
+The replay's own cuts (its first frame, NEXT CAR) cut at once in the port;
+whether the game blends them is open.
 
 ## Open
 
-- The cut transition's look (the frame it blends over is captured as the view begins).
 - Which point of the car the look target uses.
 - Modes 3 and 4 (in-car views), 8, 14 and 15 (replay and finish cameras);
   5, 6 and 11–13 are ported (`game::ChaseCamera`, `game::TvCamera`).

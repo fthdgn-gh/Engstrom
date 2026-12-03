@@ -54,6 +54,7 @@ MotionBlur::MotionBlur(gfx::Device& device, uint32_t width, uint32_t height)
 
 MotionBlur::~MotionBlur() {
     if (fan_) device_.destroyMesh(fan_);
+    if (cutFan_) device_.destroyMesh(cutFan_);
     if (quad_) device_.destroyMesh(quad_);
     for (gfx::TextureId t : targets_) {
         if (t) device_.destroyTexture(t);
@@ -68,9 +69,10 @@ gfx::TextureId MotionBlur::begin(float edge, float centre, float seconds, bool a
     // the frame's share of a game frame).
     gameFrames_ = std::clamp(seconds * 60.0f, 0.0f, 4.0f);
     blurring_ = edge != 0.0f || centre != 0.0f;
-    // Picking up again later starts afresh, not from a stale image.
-    if (!blurring_) havePrevious_ = false;
     active_ = (blurring_ || always) && targets_[0] && targets_[1];
+    // A frame not kept: picking up again later starts afresh, not from a
+    // stale image.
+    if (!active_) havePrevious_ = false;
     return active_ ? targets_[current_] : 0;
 }
 
@@ -99,11 +101,28 @@ void MotionBlur::blend() {
     device_.draw(overlay(fan_, uint32_t(indices.size()), targets_[1 - current_], gfx::BlendMode::AlphaBlend));
 }
 
-void MotionBlur::present(float gain) {
+void MotionBlur::present(float gain, float cut) {
     if (!active_) return;
     gfx::DrawCall call = overlay(quad_, 6, targets_[current_], gfx::BlendMode::Opaque);
     for (int i = 0; i < 3; ++i) call.tint[i] = gain;
     device_.draw(call);
+    if (cut > 0.0f && havePrevious_) {
+        // The cut transition: the previous image (as rendered, not times
+        // the exposure) over it, by an alpha that runs from the centre and
+        // corners, 1 - the progress, to the edge midpoints, about 0.71 x it
+        // (the game's sum, its 0.2929 not scaled to 255).
+        const uint8_t outer = alphaByte((1.0f - cut) * 255.0f);
+        const uint8_t mid = alphaByte(cut * 0.7071f * 255.0f + cut * 0.2929f);
+        const auto at = [](float x, float y, uint8_t a) { return screenVertex(x, y, a, x, y); };
+        const std::vector<gfx::Vertex> fan = {at(0.5f, 0.5f, outer), at(0, 0, outer),  at(0.5f, 0, mid),
+                                              at(1, 0, outer),       at(1, 0.5f, mid), at(1, 1, outer),
+                                              at(0.5f, 1, mid),      at(0, 1, outer),  at(0, 0.5f, mid)};
+        std::vector<uint16_t> indices;
+        for (uint16_t i = 1; i <= 8; ++i) indices.insert(indices.end(), {0, i, uint16_t(i % 8 + 1)});
+        if (cutFan_) device_.destroyMesh(cutFan_);
+        cutFan_ = device_.createMesh(fan, indices);
+        device_.draw(overlay(cutFan_, uint32_t(indices.size()), targets_[1 - current_], gfx::BlendMode::AlphaBlend));
+    }
     // The targets swap at the end of the frame: this image is the next frame's previous.
     current_ = 1 - current_;
     havePrevious_ = true;

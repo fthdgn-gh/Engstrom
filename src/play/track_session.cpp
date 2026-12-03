@@ -80,11 +80,11 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         chasing_ = true;
         chase_.setWidescreen(c.widescreen);
         driving_ = true;
-        if (c.motionBlur) {
-            motionBlur_ =
-                std::make_unique<MotionBlur>(device_, uint32_t(c.screen.windowWidth), uint32_t(c.screen.windowHeight));
-            if (exposureOn()) exposure_ = std::make_unique<Exposure>(device_);
-        }
+        // The frame's capture (the motion blur, the exposure and the
+        // camera cuts' transition take it).
+        motionBlur_ =
+            std::make_unique<MotionBlur>(device_, uint32_t(c.screen.windowWidth), uint32_t(c.screen.windowHeight));
+        if (exposureOn()) exposure_ = std::make_unique<Exposure>(device_);
         core::GameFiles files(c.gameDir);
         files.mount("scripts.dat");
         // The player's preset (the CONTROLS page) in the game; the viewer
@@ -652,15 +652,9 @@ void TrackSession::applyOptions() {
         if (!driver_->replaying()) driver_->setHardAi(c.hardAi);  // (a replay plays its own back)
     }
     if (driving_) {
-        if (c.motionBlur && !motionBlur_) {
-            motionBlur_ =
-                std::make_unique<MotionBlur>(device_, uint32_t(c.screen.windowWidth), uint32_t(c.screen.windowHeight));
-        } else if (!c.motionBlur) {
-            motionBlur_.reset();
-        }
-        if (motionBlur_ && exposureOn() && !exposure_) {
+        if (exposureOn() && !exposure_) {
             exposure_ = std::make_unique<Exposure>(device_);
-        } else if (!motionBlur_ || !exposureOn()) {
+        } else if (!exposureOn()) {
             exposure_.reset();
         }
     }
@@ -1093,11 +1087,14 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     }
     // The motion blur (the chase camera's amounts): the scene then goes
     // to a texture, the window gets it blurred, the HUD over it.
+    // A camera cut's transition (the intro's, the TV shots'): the frame is
+    // kept from the cut on, the previous one drawn over it.
+    const float cut = opening_ && opening_->inIntro() ? opening_->cutTransition() : tv_.cutTransition();
     if (motionBlur_) {
-        const bool blurring = chasing_ && !openingCamera;
+        const bool blurring = config_.motionBlur && chasing_ && !openingCamera;
         frame.target.texture =
             motionBlur_->begin(blurring ? chase_.blurEdge() : 0.0f, blurring ? chase_.blurCentre() : 0.0f, sceneSeconds,
-                               exposure_ != nullptr);
+                               exposure_ != nullptr || cut >= 0.0f);
         frame.target.main = true;
     }
     if (!device_.beginFrame(frame)) return;
@@ -1138,7 +1135,7 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
         gfx::FrameParams toWindow = frame;
         toWindow.target = {};
         drawing = device_.beginFrame(toWindow);
-        if (drawing) motionBlur_->present(gain);
+        if (drawing) motionBlur_->present(gain, cut);
     }
     // The road shot with a car right over the camera: black (cameras.md, "TV shots").
     if (drawing && tvShot && tv_.black()) drawBlack();

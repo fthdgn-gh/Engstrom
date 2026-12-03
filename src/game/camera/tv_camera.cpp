@@ -50,6 +50,8 @@ void TvCamera::start() {
     shotTime_ = 0;
     shotLength_ = 5.0f;
     firstShot_ = true;
+    progress_ = 1.0f;
+    picking_ = false;
 }
 
 void TvCamera::update(const Inputs& in, float seconds) {
@@ -62,9 +64,18 @@ void TvCamera::update(const Inputs& in, float seconds) {
     shotTime_ += dt;
     black_ = false;
     updateLook(in, dt);
-    // (The game starts a 0.5 s cut transition here and picks the next shot
-    // a frame later; the port cuts at once.)
-    if (shotTime_ > shotLength_) pick(in);
+    // The cut transition runs over 0.5 s. A shot that runs out starts it
+    // on its last frame; the next shot is picked on the tick after.
+    if (progress_ < 1.0f) progress_ = std::min(progress_ + 2.0f * dt, 1.0f);
+    if (shotTime_ > shotLength_) {
+        if (!picking_) {
+            picking_ = true;
+            progress_ = 0.0f;
+        } else {
+            picking_ = false;
+            pick(in);
+        }
+    }
 
     switch (mode_) {
         case 11:

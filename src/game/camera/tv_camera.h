@@ -47,6 +47,8 @@ public:
     void stop() {
         active_ = false;
         mode_ = 0;
+        progress_ = 1.0f;
+        picking_ = false;
     }
     bool active() const { return active_; }
     // A new shot at the next update, without the near chase first (the
@@ -55,6 +57,7 @@ public:
         active_ = true;
         shotTime_ = 0;
         shotLength_ = 0;
+        picking_ = true;  // at once, without the cut transition
     }
     // The shot shown: 0 the chase camera (the caller's), else 5, 11, 12, 13.
     int mode() const { return mode_; }
@@ -67,6 +70,9 @@ public:
     // The road shot (13) with a car right over the camera: the view is
     // black (the HUD's black quad).
     bool black() const { return black_; }
+    // The cut transition (docs/formats/cameras.md, "Cut transition"): its
+    // progress 0..1 over 0.5 s from the frame the shot ran out; -1: none.
+    float cutTransition() const { return progress_ < 1.0f ? progress_ : -1.0f; }
 
 private:
     struct Random {  // the MSVC runtime's rand(), with srand
@@ -104,6 +110,8 @@ private:
     int mode_ = 0;
     uint32_t counter_ = 0;  // frames: reseeds the random each tick
     float shotTime_ = 0, shotLength_ = 5.0f;
+    float progress_ = 1.0f;  // the cut transition's (1: none)
+    bool picking_ = false;   // the shot ran out last tick: pick the next now
     bool firstShot_ = true;  // the first after the finish (mode 13 faces the car)
     Random random_;
 

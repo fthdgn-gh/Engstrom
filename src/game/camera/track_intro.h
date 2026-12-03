@@ -34,9 +34,10 @@ public:
     core::Vec3 position() const { return position_; }
     core::Mat4 viewMatrix() const;
     float fovScale() const { return fov_; }  // game::CameraLens scale
-    // The cut to the next shot: 1 at the cut, falling to 0 over a second
-    // (the game's transition effect at each cut; 0: none).
-    float transition() const { return transition_; }
+    // The cut transition at each cut to the next shot (docs/formats/
+    // cameras.md, "Cut transition"): its progress, 0 on the cut's frame to 1
+    // a second later; -1: none.
+    float cutTransition() const { return transition_; }
 
 private:
     void show(const assets::IntroKey& key);
@@ -46,7 +47,7 @@ private:
     float u_ = 0;           // key parameter: key index + fraction
     float clock_ = 0;       // seconds into the shot's delay
     float cutTimer_ = 0;    // the transition's seconds left
-    float transition_ = 0;  // its value
+    float transition_ = -1;  // its progress (-1: none)
     bool done_ = false;
     core::Vec3 position_;
     float rotation_[4] = {1, 0, 0, 0};  // w, x, y, z

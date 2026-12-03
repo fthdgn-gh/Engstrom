@@ -68,7 +68,7 @@ bool TrackIntro::update(float seconds) {
     // The transition after a cut runs on its own clock.
     if (cutTimer_ > 0.0f) {
         cutTimer_ -= seconds;
-        transition_ = cutTimer_ > 0.0f ? cutTimer_ / kCutSeconds : 0.0f;
+        transition_ = cutTimer_ > 0.0f ? 1.0f - cutTimer_ / kCutSeconds : -1.0f;
     }
     const assets::IntroShot& shot = camera_.shots[shot_];
     // Hold on the first key for the shot's delay.
@@ -88,11 +88,11 @@ bool TrackIntro::update(float seconds) {
         clock_ = 0;
         if (++shot_ >= camera_.shots.size()) {
             done_ = true;
-            transition_ = 0;
+            transition_ = -1.0f;
             return false;
         }
         cutTimer_ = kCutSeconds;
-        transition_ = 1.0f;
+        transition_ = 0.0f;
         return true;
     }
     const float t = u_ - float(i);

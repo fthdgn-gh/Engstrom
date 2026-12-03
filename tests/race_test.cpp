@@ -11,6 +11,7 @@
 #include "game/audio/engine_sound.h"
 #include "game/camera/chase_camera.h"
 #include "game/camera/track_intro.h"
+#include "game/camera/tv_camera.h"
 #include "game/career/test_drive_scene.h"
 #include "game/hud/race_hud.h"
 #include "game/race/car_value.h"
@@ -379,7 +380,29 @@ void testTestDriveScene() {
     }
 }
 
+// The TV director's cut: the shot runs out, the 0.5 s transition starts on
+// that frame, the next shot comes a frame later.
+void testTvCut() {
+    game::TvCamera tv;
+    tv.start();
+    game::TvCamera::Inputs in;
+    const float dt = 1.0f / 60.0f;
+    int frames = 0;
+    float before = -1;
+    while (tv.mode() == 0 && frames < 600) {
+        before = tv.cutTransition();
+        tv.update(in, dt);
+        ++frames;
+    }
+    std::printf("  TV: first shot (mode %d) after %d frames\n", tv.mode(), frames);
+    check(tv.mode() != 0 && before == 0.0f, "TV: the near chase's last frame starts the cut, the shot comes after");
+    check(std::fabs(tv.cutTransition() - 2.0f * dt) < 1e-5f, "TV: the new shot's first frame blends 2 dt");
+    for (int i = 0; i < 31; ++i) tv.update(in, dt);
+    check(tv.cutTransition() < 0.0f, "TV: the transition is over in 0.5 s");
+}
+
 int main() {
+    testTvCut();
     testTestDriveScene();
     testCarWear();
     testForceFeedback();
@@ -850,7 +873,7 @@ int main() {
                 // make the curve's middle the keys' middle.
                 midway = std::fabs(intro.position().x - 500.0f) < 30.0f && std::fabs(intro.fovScale() - 0.75f) < 0.02f;
             }
-            if (intro.transition() > 0.9f) cut = true;
+            if (intro.cutTransition() == 0.0f) cut = true;  // the cut's frame
         }
         std::printf("  intro ran %.2f s\n", elapsed);
         check(midway, "intro: half way between the keys after the delay and half the move");
