@@ -283,16 +283,21 @@ between, each truncated to a byte. The image is the frame's scene as
 rendered, before the exposure's gain. So the first frame after a cut is
 mostly the old shot in the middle and corners and the new one at the edge
 midpoints, and the rest of the time each frame takes part of the frame
-before it (a one-frame ghost of the same shot). A 30 fps video of the
-game's intro shows the first frame after a cut as about an even mix of the
-two shots. Port: `play::MotionBlur::present` (its kept images), fed by
+before it (a one-frame ghost of the same shot). Port: `play::MotionBlur::present` (its kept images), fed by
 `game::TrackIntro::cutTransition` and `game::TvCamera::cutTransition`.
 Mode 11 cutting its own shot short keeps the transition; the game's other
 way of cutting a shot short also skips it (that path is not in the port).
 The replay's own cuts (its first frame, NEXT CAR) cut at once in the port;
-whether the game blends them is open.
+whether the game blends them is open. The port runs the transition (and the
+director's frame between a shot running out and the next) per drawn frame,
+as the game at 60 fps; above that the old shot's frame is shorter.
 
 ## Open
+
+- The cut transition against the game frame by frame: a 30 fps video of
+  the game's intro shows the first frame after a cut as about an even mix
+  of the two shots, the code's fan the old shot at the centre and corners
+  (a 60 fps capture would settle it).
 
 - Which point of the car the look target uses.
 - Modes 3 and 4 (in-car views), 8, 14 and 15 (replay and finish cameras);

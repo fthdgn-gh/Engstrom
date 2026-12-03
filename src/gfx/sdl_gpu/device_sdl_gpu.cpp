@@ -716,7 +716,7 @@ public:
             fu.seaSky[3] = call.sea.time;
             for (int c = 0; c < 3; ++c) fu.seaSun[c] = std::clamp(2.0f * atmosphere_.unsortedColour[0][c], 0.0f, 1.0f);
         }
-        fu.options[1] = call.overlay ? 0.0f : debugView_;
+        fu.options[1] = call.overlay ? (call.vertexAlpha ? -1.0f : 0.0f) : debugView_;
         fu.options[2] = float(call.shading);
         fu.secondUvScale[0] = call.secondUvScale[0];
         fu.secondUvScale[1] = call.secondUvScale[1];

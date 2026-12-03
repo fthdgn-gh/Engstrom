@@ -771,15 +771,18 @@ come from the camera ([cameras.md](cameras.md), "Zoom, shake and blur"): the
 edges blur with speed, the centre only with nitro. `SceneRadialBlur` is not
 used by the PC game.
 
-The intro's cut transition runs on the same targets: a
-gameplay video shows one cross-faded frame at each cut, not a 1 s dissolve.
+The camera cuts' transition runs on the same targets and material
+([cameras.md](cameras.md), "Cut transition").
 
-The port: `viewer::MotionBlur` (on by default; `--no-motion-blur`), the scene
+The port: `play::MotionBlur` (on by default; `--no-motion-blur`), the scene
 in a render texture marked as the window's frame (`FrameParams::Target::main`,
 so the flares' occlusion test keeps the window's depth), the blend inside that
 frame, then the image shown full screen with the HUD over it. The game's
 order of the screen drops against the blur is not known; the port blurs them
-with the scene. Not ported: the intro's cut transition.
+with the scene. The blend takes the fan's alpha alone (`DrawCall::vertexAlpha`),
+not the kept image's, which holds what the materials wrote to alpha.
+Open: the code's streaking at speed against a video judged sharp at
+210 km/h without nitro (the research's camera note).
 
 ### Exposure and glow
 

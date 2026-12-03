@@ -225,6 +225,11 @@ struct DrawCall {
     // interpolated across it (the front end's VertexColour; Shading::Prelit
     // multiplies the texture by it).
     bool cornerColoured = false;
+    // Shading::Prelit: the alpha is the vertex colour's alone, not times the
+    // texture's (D3D's ALPHAOP SELECTARG2 DIFFUSE): drawing a frame kept in a
+    // render texture, whose alpha is what the materials wrote, by an alpha
+    // of the draw's own (the motion blur, the cut transition).
+    bool vertexAlpha = false;
     float cornerColours[4][4] = {};
     // Overlays only: draws only inside this rectangle (x, y, width, height
     // as fractions of the frame, y down). A width of 0: the whole frame.

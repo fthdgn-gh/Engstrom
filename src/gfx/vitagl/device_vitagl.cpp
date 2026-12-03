@@ -847,6 +847,7 @@ private:
         const bool unblended = blend == BlendMode::Opaque || blend == BlendMode::AlphaTest || blend == BlendMode::Sky;
         fu.alphaRules[0] = unblended && !call.overlay && call.alpha == WrittenAlpha::Zero ? 0.0f : 1.0f;
         fu.alphaRules[1] = call.environment ? 1.0f : 0.0f;
+        fu.alphaRules[2] = call.vertexAlpha ? 1.0f : 0.0f;
         fu.environmentInset[0] = environmentFace_ ? 0.5f / float(environmentFace_) : 0.0f;
     }
 

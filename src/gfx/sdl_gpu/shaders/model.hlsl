@@ -194,7 +194,8 @@ cbuffer FragmentUniforms : register(b0, space3)
 {
     float4 tint;
     float4 lightDirection;  // xyz: direction the light travels
-    float4 options;         // x: alpha-test threshold (0 = off), y: gfx::DebugView, z: gfx::Shading,
+    float4 options;         // x: alpha-test threshold (0 = off), y: gfx::DebugView (overlays: -1 =
+                            // DrawCall::vertexAlpha), z: gfx::Shading,
                             // w: 1 = light with the atmosphere below
     float4 cameraPosition;  // xyz: world space
     float4 glassFresnel;    // x: front fresnel (face-on), y: side fresnel (edge-on); glass and paint
@@ -631,6 +632,7 @@ float4 shade(VertexOutput input)
     {
         // Prelit (lighting in the vertex colour) and Unlit: no light applied.
         if (SHADING == 3.0) colour *= input.colour;
+        if (SHADING == 3.0 && options.y < 0.0) colour.a = input.colour.a;  // DrawCall::vertexAlpha
         if (options.x > 0.0 && colour.a < options.x) discard;
         return colour;
     }

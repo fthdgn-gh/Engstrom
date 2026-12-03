@@ -39,6 +39,7 @@ gfx::DrawCall overlay(gfx::MeshId mesh, uint32_t indices, gfx::TextureId texture
     call.overlay = true;
     call.fog = false;
     call.doubleSided = true;
+    call.vertexAlpha = true;  // the fan's alpha, not the kept frame's (the game's SELECTARG2 DIFFUSE)
     return call;
 }
 

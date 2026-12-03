@@ -42,6 +42,7 @@ uniform float4 waterFrame;          // x the road's wetness, y the ripple's time
 uniform float4 roadNight;           // x: TarmacNight's shine
 uniform float4 alphaRules;          // x: 0 = alpha written as 0 (WrittenAlpha::Zero), else 1;
                                     // y: 1 = the draw's own environment (BUILDING)
+                                    // z: 1 = the vertex colour's alpha alone (DrawCall::vertexAlpha)
 uniform float4 environmentInset;    // x: half a texel of a face, of the face's side
 uniform float4 lightModel;          // y: DrawCall::highlight, z: fade start, w: 1 / (end - start) (0: off)
 uniform float4 lightParams;         // DrawCall::lightParams
@@ -183,6 +184,7 @@ float4 main(float3 normal : TEXCOORD0, half4 colourIn : TEXCOORD1, float2 uv : T
     // Prelit (lighting in the vertex colour) and Unlit.
 #if KIND == 3
     colour *= colourIn;
+    if (alphaRules.z == 1.0) colour.a = colourIn.a;
 #endif
 #if ALPHA_TEST
     if (colour.a < 0.502) discard;
