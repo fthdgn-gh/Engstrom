@@ -131,7 +131,12 @@ In this order:
    car's parts are randomised as a fully random car (every performance
    category uniformly, a random body kit; the game's part randomiser,
    [car-dynamics.md](car-dynamics.md#upgrades)), and each car's power is
-   computed.
+   computed. The first car, the Eclipse, is the one the player races in
+   the intro (no choice is offered). Its paint is T.K.'s crew's (Urban
+   Maulerz): the file's colours are that crew's `CarColours` and the
+   default shines equal theirs, so it is their paint by data, not by their
+   crew look; its vinyl is the randomiser's (one of the car's first 22),
+   not theirs.
 4. The crews are read from `cmscrews.txt`, the mates from
    `cmscrewmates.txt`, the challenges from `cmscrewchallenges.txt`.
 5. The player: money 40000, last hosted meet type 7, rivals' skill offset
@@ -945,7 +950,9 @@ car's. A pink slip won keeps the look. The game's pool keeps the last
 crew's look between uses, which also changes those cars' values (the
 vinyl, neon and rim count in a car's value); the port dresses a copy at
 each use instead. **Open:** what reads the pool between uses (the value's
-change), whether the leader scenes can apply crew 0's look to the garage.
+change), whether the leader scenes can apply crew 0's look to the garage
+outside the intro (in the intro they pass the host crew, so nothing dresses
+the player's car; the race itself never dresses crew 0's).
 
 ## The rival car pool
 
