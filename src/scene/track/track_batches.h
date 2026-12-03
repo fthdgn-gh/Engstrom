@@ -27,13 +27,16 @@ public:
         std::vector<uint16_t> indices;
     };
     // An object to merge: its draw (the track's index), its group (the
-    // same state), where it is and how it is placed.
+    // same state), where it is and how it is placed, and where its second
+    // UVs go (its shadow map's place in a ShadowAtlas page).
     struct Member {
         size_t draw = 0;
         size_t group = 0;
         core::Vec3 centre;
         core::Mat4 model;
         const Source* source = nullptr;
+        float uv2Scale[2] = {1.0f, 1.0f};
+        float uv2Offset[2] = {0.0f, 0.0f};
     };
 
     explicit TrackBatches(gfx::Device& device) : device_(device) {}

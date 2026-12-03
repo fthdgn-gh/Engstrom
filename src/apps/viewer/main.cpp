@@ -23,7 +23,7 @@
 // the go (race_opening.h). Cameras see as the game's with its widescreen
 // option (game::CameraLens).
 //
-// Capturing: --screenshot renders a few frames, saves the last and quits;
+// Capturing: --screenshot renders a few frames (1/60 s apart), saves the last and quits;
 // --record saves frames as a numbered PNG sequence with frames.csv (when,
 // where the car was, and the camera, for each image), F12 a single shot.
 // --record-input saves a race's input as a replay (game::Replay); `replay`
@@ -215,9 +215,15 @@ int run(Options& opt, const char* argv0) {
         if (driver && replay && driver->replayEnded(2.0f)) break;
         if (driver && replay && opt.to > 0 && driver->time() >= opt.to) break;
         const auto now = std::chrono::steady_clock::now();
-        const float seconds = std::min(0.1f, std::chrono::duration<float>(now - previous).count());
+        float seconds = std::min(0.1f, std::chrono::duration<float>(now - previous).count());
         previous = now;
-        const float elapsed = std::chrono::duration<float>(now - start).count();
+        float elapsed = std::chrono::duration<float>(now - start).count();
+        if (framesLeft >= 0) {
+            // A screenshot's frames on a clock of their own (1/60 s each), so
+            // that two runs draw the same picture however long each frame took.
+            seconds = 1.0f / 60.0f;
+            elapsed = float(5 - framesLeft) / 60.0f;
+        }
 
         if (driving) {
             // The game's keys drive; the viewer's own keys are off.

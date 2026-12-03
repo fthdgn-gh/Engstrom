@@ -565,21 +565,37 @@ cube size, the exact selection, and what tells levels 1 and 2 apart.
 ## Merged draws
 
 The port's own (not the game's): a route's static objects that share all
-their drawing state (a layer object's material and its instance's shadow
-map) are merged when the route loads (`scene::TrackBatches`): their vertices
-placed in the world (the position by the instance's matrix, the normal by
-its 3 × 3 part, as the vertex shaders do), into meshes of at most 65,536
-vertices, ordered by 32 m squares along a Z-order curve. Every object keeps
-its own tests (the distance pairs, the view, the cube faces, the mirror);
-each pass draws a group's shown objects as runs of neighbours, one draw a
-run, where it would have drawn the group's first. Left on their own:
-blended objects (their order counts), animated materials, trees, tree
-sprites and crowds (their vertex shaders use the object's origin), decals
-(depth bias), objects of more than 2,048 vertices, the moving and spinning
-nodes. West Anderson (R1): 2,900 of 3,961 draws in 200 batches (230,519
-vertices); a picture with and without (`viewer --no-merge`) differs by at
-most 7 of 255 (the rounding of the placed vertices). Most of what is left
-alone has a shadow map of its own: an atlas of them would merge those too.
+their drawing state (a layer object's material, its instance's lighting and
+shadow map's page) are merged when the route loads (`scene::TrackBatches`):
+their vertices placed in the world (the position by the instance's matrix,
+the normal by its 3 × 3 part, as the vertex shaders do), into meshes of at
+most 65,536 vertices, ordered by 32 m squares along a Z-order curve. Every
+object keeps its own tests (the distance pairs, the view, the cube faces,
+the mirror); each pass draws a group's shown objects as runs of neighbours,
+one draw a run, where it would have drawn the group's first. Left on their
+own: objects whose order counts (blended ones, and the Sky blend's: opaque
+but writing no depth), animated materials, trees, tree sprites and crowds
+(their vertex shaders use the object's origin), decals (depth bias),
+objects of more than 2,048 vertices, the moving and spinning nodes.
+
+The shadow maps of objects that would share a group but for them go into
+2048-texel-wide pages (`scene::ShadowAtlas`), one per format (DXT1, DXT5),
+and the objects' second UVs are placed on the page. Measured on West
+Anderson, Campbell Hills and Engstrom District (all routes' maps, every
+time of day): the maps are single-level, clamped, 8 to 256 texels a side,
+and every object's second UVs lie within 0..1, so clamping only matters to
+bilinear filtering at a map's edge. Each map keeps its blocks as they are,
+inside a gutter of one block whose texels repeat its edge texels (the edge
+block's colours and alphas, the edge texel's index): exact, nothing
+re-encoded. Not the sea's maps (its lookup is moved by its ripples, past a
+gutter), nor A8R8G8B8 ones. The maps only merged objects use are freed.
+
+West Anderson (R1): 3,458 of 3,961 draws in 227 batches (244,631 vertices),
+its 554 maps in one 2048 × 2048 DXT5 page. The viewer's screenshots run on
+a 1/60 s clock of their own, so two runs compare; with and without
+(`viewer --no-merge`, `--reflection 3`), a picture differs by a few levels
+at most in all but about a hundred scattered pixels (the rounding of the
+placed vertices and UVs).
 
 ## Open
 

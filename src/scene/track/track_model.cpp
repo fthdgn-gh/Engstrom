@@ -17,6 +17,7 @@
 #include <cstring>
 #include <filesystem>
 #include <iterator>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <tuple>
@@ -93,19 +94,25 @@ bool g_merging = true;
 
 // A pooled texture: the directory holds the .ddt header, the pool the level
 // data. Returns 0 if it is out of range or unreadable.
-gfx::TextureId uploadPooled(gfx::Device& device, const assets::TrackTexture& t, const std::vector<uint8_t>& pool,
-                            const std::string& label, gfx::Sampler* sampler) {
-    if (size_t(t.offset) + t.size > pool.size()) return 0;
+std::optional<assets::DdtTexture> parsePooled(const assets::TrackTexture& t, const std::vector<uint8_t>& pool,
+                                              const std::string& label) {
+    if (size_t(t.offset) + t.size > pool.size()) return std::nullopt;
     std::vector<uint8_t> ddt(t.header.begin(), t.header.end());
     ddt.insert(ddt.end(), pool.begin() + t.offset, pool.begin() + t.offset + t.size);
     try {
-        const assets::DdtTexture parsed = assets::parseDdt(ddt, label);
-        if (sampler) *sampler = samplerFor(parsed);
-        return uploadTexture(device, parsed);
+        return assets::parseDdt(ddt, label);
     } catch (const std::exception& e) {
         core::logWarning(e.what());
-        return 0;
+        return std::nullopt;
     }
+}
+
+gfx::TextureId uploadPooled(gfx::Device& device, const assets::TrackTexture& t, const std::vector<uint8_t>& pool,
+                            const std::string& label, gfx::Sampler* sampler) {
+    const std::optional<assets::DdtTexture> parsed = parsePooled(t, pool, label);
+    if (!parsed) return 0;
+    if (sampler) *sampler = samplerFor(*parsed);
+    return uploadTexture(device, *parsed);
 }
 
 // Anim Alpha-Add's playlist (docs/formats/material-programs.md, "Anim
@@ -613,6 +620,7 @@ void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadow
 
         for (size_t i = 0; i < o.instances.size(); ++i) {
             const auto& placement = o.instances[i];
+            int32_t shadow = -1;
             gfx::DrawCall call;
             call.mesh = mesh;
             call.indexCount = indexCount;
@@ -628,7 +636,9 @@ void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadow
             if ((m.shading == gfx::Shading::Textured || m.shading == gfx::Shading::Tarmac ||
                  m.shading == gfx::Shading::TarmacNight || m.shading == gfx::Shading::Sea) &&
                 m.shadowed && firstInstance + i < shadowMaps.size()) {
-                call.secondTexture = shadowMap(shadowMaps[firstInstance + i]);
+                shadow = shadowMaps[firstInstance + i];
+                call.secondTexture = shadowMap(shadow);
+                if (!call.secondTexture) shadow = -1;
             }
             call.lighting = m.lighting;
             if (m.shadowedAtNight && night_ && call.secondTexture) call.lighting = gfx::Lighting::ShadowOnly;
@@ -666,7 +676,7 @@ void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadow
             drawCalls_.push_back({call, c, radius, o.ranges[3], animates(m) ? &m : nullptr, mainView, o.ranges[0],
                                   o.ranges[1], m.wind && m.wind->moves() ? &m : nullptr,
                                   layer.reflected ? o.ranges[4] : 0.0f, layer.reflected ? o.ranges[5] : 0.0f,
-                                  radius * largestScale(call.model) + kCullMargin, &m});
+                                  radius * largestScale(call.model) + kCullMargin, &m, shadow});
 
             if (!mainView || radius > kMaxFramedRadius) continue;
             boundsMin_ = {std::min(boundsMin_.x, c.x - radius), std::min(boundsMin_.y, c.y - radius),
@@ -685,9 +695,11 @@ void TrackModel::setMerging(bool on) {
 void TrackModel::mergeDraws() {
     // The groups: a layer object's material and what its instance sets of
     // its own (its shadow map, the lighting and sea look that follow from
-    // it). Not merged: blended draws (their order counts), animated ones,
-    // trees, sprites and crowds (the vertex shader uses their own origin),
-    // decals (depth bias: their order against the surface counts).
+    // it). Not merged: draws whose order counts (blended ones, and the
+    // sky's: opaque but writing no depth, as the backdrops and the sky
+    // shells they stand in front of), animated ones, trees, sprites and
+    // crowds (the vertex shader uses their own origin), decals (depth bias:
+    // their order against the surface counts).
     struct Key {
         const Material* material;
         gfx::TextureId secondTexture;
@@ -698,29 +710,72 @@ void TrackModel::mergeDraws() {
                    std::tie(o.material, o.secondTexture, o.lighting, o.seaLook, o.alpha, o.lines);
         }
     };
-    std::map<Key, size_t> groups;
-    std::vector<gfx::DrawCall> calls;
-    std::vector<TrackBatches::Member> members;
+    const auto keyOf = [](const TrackDraw& d, gfx::TextureId second) {
+        const gfx::DrawCall& c = d.call;
+        return Key{d.material, second, int(c.lighting), c.sea.look, int(c.alpha), c.lines};
+    };
+    std::vector<size_t> eligible;
     for (size_t i = 0; i < drawCalls_.size(); ++i) {
         const TrackDraw& d = drawCalls_[i];
         const gfx::DrawCall& c = d.call;
-        if (!d.material || isLate(c.blend) || d.animation || d.tree || c.tree.sprite ||
-            c.shading == gfx::Shading::Tree || c.shading == gfx::Shading::Crowd || c.depthBias != 0.0f)
+        if (!d.material || isLate(c.blend) || c.blend == gfx::BlendMode::Sky || d.animation || d.tree ||
+            c.tree.sprite || c.shading == gfx::Shading::Tree || c.shading == gfx::Shading::Crowd ||
+            c.depthBias != 0.0f || !mergeSources_.count(c.mesh))
             continue;
-        const auto source = mergeSources_.find(c.mesh);
-        if (source == mergeSources_.end()) continue;
-        const Key key{d.material, c.secondTexture, int(c.lighting), c.sea.look, int(c.alpha), c.lines};
-        const auto [group, added] = groups.try_emplace(key, calls.size());
-        if (added) calls.push_back(c);
-        members.push_back({i, group->second, d.centre, c.model, &source->second});
+        eligible.push_back(i);
+    }
+    // Shadow maps into the atlas: those of objects that would share a group
+    // but for their maps. (Not the sea's: its lookup is offset by its ripples,
+    // past a map's gutter.)
+    const auto atlased = [&](const TrackDraw& d) { return d.shadow >= 0 && d.call.shading != gfx::Shading::Sea; };
+    {
+        std::map<Key, size_t> sizes;
+        for (size_t i : eligible) {
+            if (atlased(drawCalls_[i])) ++sizes[keyOf(drawCalls_[i], 0)];
+        }
+        std::map<int32_t, assets::DdtTexture> maps;
+        for (size_t i : eligible) {
+            const TrackDraw& d = drawCalls_[i];
+            if (!atlased(d) || sizes[keyOf(d, 0)] < 2 || maps.count(d.shadow) ||
+                size_t(d.shadow) >= shadowDirectory_.size())
+                continue;
+            if (auto t = parsePooled(shadowDirectory_[size_t(d.shadow)], shadowPool_, "shadow map"))
+                maps.emplace(d.shadow, std::move(*t));
+        }
+        atlas_.build(maps);
+    }
+    std::map<Key, size_t> groups;
+    std::vector<gfx::DrawCall> calls;
+    std::vector<TrackBatches::Member> members;
+    for (size_t i : eligible) {
+        const TrackDraw& d = drawCalls_[i];
+        const ShadowAtlas::Place* place = atlased(d) ? atlas_.find(d.shadow) : nullptr;
+        const gfx::TextureId second = place ? atlas_.page(place->page) : d.call.secondTexture;
+        const auto [group, added] = groups.try_emplace(keyOf(d, second), calls.size());
+        if (added) {
+            calls.push_back(d.call);
+            calls.back().secondTexture = second;
+        }
+        TrackBatches::Member m{i, group->second, d.centre, d.call.model, &mergeSources_.at(d.call.mesh)};
+        if (place) {
+            std::copy(place->scale, place->scale + 2, m.uv2Scale);
+            std::copy(place->offset, place->offset + 2, m.uv2Offset);
+        }
+        members.push_back(m);
     }
     batches_.build(std::move(members), calls, drawCalls_.size());
-    // The meshes only merged draws used are not needed any more.
+    // The meshes and shadow maps only merged draws used are not needed any
+    // more.
+    const auto inAtlas = [&](size_t i) {
+        return batches_.batchOf(i) >= 0 && atlased(drawCalls_[i]) && atlas_.find(drawCalls_[i].shadow);
+    };
     std::unordered_map<gfx::MeshId, size_t> unmerged;
+    std::unordered_map<gfx::TextureId, size_t> keptMaps;  // drawn from on their own (or a sea batch's)
     for (size_t i = 0; i < drawCalls_.size(); ++i) {
+        if (!inAtlas(i)) ++keptMaps[drawCalls_[i].call.secondTexture];
         if (batches_.batchOf(i) < 0) ++unmerged[drawCalls_[i].call.mesh];
     }
-    size_t freed = 0;
+    size_t freed = 0, freedMaps = 0;
     for (gfx::MeshId& mesh : meshes_) {
         if (!mergeSources_.count(mesh) || unmerged.count(mesh)) continue;
         device_.destroyMesh(mesh);
@@ -729,13 +784,25 @@ void TrackModel::mergeDraws() {
     }
     meshes_.erase(std::remove(meshes_.begin(), meshes_.end(), gfx::MeshId(0)), meshes_.end());
     mergeSources_.clear();
+    for (auto it = shadowMaps_.begin(); it != shadowMaps_.end();) {
+        if (it->second && atlas_.find(it->first) && !keptMaps.count(it->second)) {
+            device_.destroyTexture(it->second);
+            it = shadowMaps_.erase(it);
+            ++freedMaps;
+        } else {
+            ++it;
+        }
+    }
     for (size_t i = 0; i < drawCalls_.size(); ++i) {
+        if (inAtlas(i)) drawCalls_[i].call.secondTexture = 0;
         if (batches_.batchOf(i) >= 0) drawCalls_[i].call.mesh = 0;  // drawn through its batch only
     }
     if (batches_.count()) {
         core::logInfo("track: " + std::to_string(batches_.merged()) + " draws merged into " +
                       std::to_string(batches_.count()) + " (" + std::to_string(batches_.vertices()) + " vertices; " +
-                      std::to_string(freed) + " meshes freed)");
+                      std::to_string(freed) + " meshes freed); " + std::to_string(atlas_.maps()) + " shadow maps in " +
+                      std::to_string(atlas_.pages()) + " pages (" + std::to_string(atlas_.bytes() / 1024) + " KiB; " +
+                      std::to_string(freedMaps) + " maps freed)");
     }
 }
 

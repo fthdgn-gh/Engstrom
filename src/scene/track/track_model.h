@@ -17,6 +17,7 @@
 #include "scene/environment.h"
 #include "scene/frustum.h"
 #include "scene/model.h"
+#include "scene/track/shadow_atlas.h"
 #include "scene/track/spline_movers.h"
 #include "scene/track/sun.h"
 #include "scene/track/track_batches.h"
@@ -331,11 +332,13 @@ private:
         float mirrorNearSq = 0.0f, mirrorFarSq = 0.0f;  // the third pair: the puddles' mirror; far 0: not in it
         float viewRadius = 0.0f;                        // `radius` scaled as the instance is: what the view culls by
         const Material* material = nullptr;             // a layer object's (what merging groups by), else none
+        int32_t shadow = -1;                            // its shadow map's index (call.secondTexture), else -1
     };
     // Layer objects' meshes small enough to merge, as made (until the
     // batches are built), and the batches.
     std::unordered_map<gfx::MeshId, TrackBatches::Source> mergeSources_;
     TrackBatches batches_{device_};
+    ShadowAtlas atlas_{device_};  // the merged objects' shadow maps
     void mergeDraws();
     std::vector<TrackDraw> drawCalls_;
     assets::RouteSpline route_;

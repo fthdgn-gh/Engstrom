@@ -327,9 +327,12 @@ HUD ~90, the effects ~25.
   command-line option too): on Windows the cars' particles went from 2.0 ms
   to 0.1 ms. That race's draw time also had ~35 ms that no part claims
   (the GPU's wait, or the frame's start: **open**).
-- The track's objects sharing their state are merged on every target
-  ([track.md](../formats/track.md) "Merged draws"): on Windows, the arcade
-  race's track draws 270-420 a frame instead of 360-660.
+- The track's objects sharing their state are merged on every target, their
+  shadow maps packed into pages ([track.md](../formats/track.md) "Merged
+  draws"): on Windows, the arcade race's track draws 170-290 a frame instead
+  of 360-660. On the Vita, merging alone (before the pages) took the wet
+  race to 20-23 fps (track 7.5-14 ms) and the first career race (dry, 2
+  cars) to 29-31 fps.
 - Next, by size: the track's draws (objects sharing a material merged), the
   cars' (~50 draws a car), the HUD's.
 

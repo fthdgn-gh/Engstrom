@@ -73,6 +73,7 @@ void TrackBatches::build(std::vector<Member> members, const std::vector<gfx::Dra
                 v.position[r] = a[r * 4] * p[0] + a[r * 4 + 1] * p[1] + a[r * 4 + 2] * p[2] + a[r * 4 + 3];
                 v.normal[r] = a[r * 4] * n[0] + a[r * 4 + 1] * n[1] + a[r * 4 + 2] * n[2];
             }
+            for (int k = 0; k < 2; ++k) v.uv2[k] = v.uv2[k] * m.uv2Scale[k] + m.uv2Offset[k];
             vertices.push_back(v);
         }
         const uint32_t first = uint32_t(indices.size());
