@@ -460,6 +460,13 @@ void CareerEventScreens::raceEnded(const std::vector<game::career::DriverFinish>
     result_ = std::make_unique<game::career::RaceResult>(*career_, *meeting_, outcome);
     core::logInfo("career race: place " + std::to_string(result_->playerPlace() + 1) + ", respect gap " +
                   std::to_string(outcome.gap) + " m");
+    for (size_t i = 0; i < outcome.drivers.size(); ++i) {
+        if (meeting_->grid()[i].crew != 0) continue;
+        const game::career::DriverFinish& f = outcome.drivers[i];
+        core::logInfo("  crew car " + std::to_string(meeting_->grid()[i].car) + " left with wear: tyres " +
+                      std::to_string(f.tyreWear) + ", brakes " + std::to_string(f.brakeWear) + ", nitro " +
+                      std::to_string(f.nitroTank));
+    }
     race_.reset();
     respect_.reset();
 }

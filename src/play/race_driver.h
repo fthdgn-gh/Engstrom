@@ -398,7 +398,8 @@ private:
             reportedFinish_ = true;
             core::logInfo("finished: position " + std::to_string(session_.position(player)) + " of " +
                           std::to_string(session_.carCount()) + ", " + std::to_string(session_.car(player).finishTime) +
-                          " s");
+                          " s; wear: tyres " + std::to_string(session_.car(player).wear.tyres()) + ", brakes " +
+                          std::to_string(session_.car(player).wear.brakes()));
             for (int i : session_.order()) {
                 const auto& c = session_.car(i);
                 core::logInfo("  " + std::to_string(session_.position(i)) + ". " + c.name + (c.player ? " (you)" : "") +
