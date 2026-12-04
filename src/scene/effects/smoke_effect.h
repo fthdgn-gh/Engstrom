@@ -11,10 +11,10 @@
 // Used by skid smoke, drain steam, chimney smoke and the wet-road spray.
 // Docs: docs/formats/effects.md, "Smoke".
 
+#include "core/crt_random.h"
 #include "scene/effects/particle_effect.h"
 #include "scene/effects/quad_batch.h"
 
-#include <random>
 #include <vector>
 
 namespace scene {
@@ -41,7 +41,8 @@ private:
     float accumulator_ = 0;  // emission
     gfx::DrawCall material_;
     QuadBatch batch_;
-    std::minstd_rand random_{3};
+    core::CrtRandom random_{3};
+    Wind wind_;  // this frame's, for every particle
 };
 
 } // namespace scene

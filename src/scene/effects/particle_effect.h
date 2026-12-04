@@ -106,6 +106,22 @@ constexpr float kEffectDetail = 8.0f;
 // faster than 100 m/s count as still). The base wind is 0 (nothing sets it).
 core::Vec3 windAt(const core::Vec3& p, const core::Vec3& emitterVelocity, const EffectFrame& frame);
 
+// The same for many points of one emitter: each car's push worked out once a
+// frame (set), not once a point. Keeps its storage from frame to frame.
+class Wind {
+public:
+    void set(const core::Vec3& emitterVelocity, const EffectFrame& frame);
+    core::Vec3 at(const core::Vec3& p) const;
+
+private:
+    struct Push {
+        core::Vec3 position;
+        float strength;  // |v_car - v_emitter| x the gain
+    };
+    std::vector<Push> pushes_;
+    float time_ = 0;
+};
+
 // The effect definitions of a race: scripts.dat's effectsdefs_com.txt, then
 // effectsdefs_<set>.txt (the weather preset's: dry or wet in the game), then
 // every mod's effects/*.txt in load order, each replacing definitions of the

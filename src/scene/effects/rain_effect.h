@@ -3,13 +3,13 @@
 // The rain classes: BASE_TYPE RAIN and SPLASH (effectsdefs_wet.txt's rain1
 // and rainsplash1). Docs: docs/formats/effects.md, "Rain".
 
+#include "core/crt_random.h"
 #include "core/math.h"
 #include "gfx/device.h"
 #include "scene/effects/particle_effect.h"
 #include "scene/effects/quad_batch.h"
 
 #include <cstdint>
-#include <random>
 #include <vector>
 
 namespace scene {
@@ -32,7 +32,7 @@ private:
     QuadBatch batch_;  // this frame's drops
     core::Vec3 previousEye_;
     bool hasPrevious_ = false;
-    std::minstd_rand random_{1};
+    core::CrtRandom random_{1};
 };
 
 // SPLASH (docs/formats/effects.md, "Rain (wet races)").
@@ -65,7 +65,7 @@ private:
     std::vector<Splash> splashes_;
     core::Vec3 previousEye_;
     bool hasPrevious_ = false;
-    std::minstd_rand random_{2};
+    core::CrtRandom random_{2};
 };
 
 } // namespace scene

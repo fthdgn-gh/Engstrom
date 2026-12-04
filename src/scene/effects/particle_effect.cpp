@@ -31,27 +31,45 @@ assets::EffectDefs loadEffectDefs(const std::string& installDir, const std::stri
     return defs;
 }
 
-core::Vec3 windAt(const core::Vec3& p, const core::Vec3& emitterVelocity, const EffectFrame& frame) {
-    constexpr float kNear = 200.0f;        // cm
-    constexpr float kRange = 100.0f;
-    constexpr float kPushGain = 50.0f;
-    constexpr float kPushCap = 15.0f;
-    constexpr float kMaxSpeed = 10000.0f;  // cm/s
-    constexpr float kGust = 50.0f;         // cm/s
-    core::Vec3 w{};
+namespace {
+
+constexpr float kNear = 200.0f;  // cm
+constexpr float kRange = 100.0f;
+constexpr float kPushGain = 50.0f;
+constexpr float kPushCap = 15.0f;
+constexpr float kMaxSpeed = 10000.0f;  // cm/s
+constexpr float kGust = 50.0f;         // cm/s
+
+} // namespace
+
+void Wind::set(const core::Vec3& emitterVelocity, const EffectFrame& frame) {
+    pushes_.clear();
     for (const Mover& m : frame.movers) {
-        const core::Vec3 d = p - m.position;
+        const float speed = std::sqrt(core::dot(m.velocity, m.velocity));
+        const core::Vec3 relative = (speed > kMaxSpeed ? core::Vec3{} : m.velocity) - emitterVelocity;
+        pushes_.push_back({m.position, std::sqrt(core::dot(relative, relative)) * kPushGain});
+    }
+    time_ = frame.time;
+}
+
+core::Vec3 Wind::at(const core::Vec3& p) const {
+    core::Vec3 w{};
+    for (const Push& push : pushes_) {
+        const core::Vec3 d = p - push.position;
         float q = 3.0f * core::dot(d, d);
         if (q >= kRange * kNear * kNear) continue;
         q = std::max(q - kNear * kNear, 1.0f);
-        const float speed = std::sqrt(core::dot(m.velocity, m.velocity));
-        const core::Vec3 relative = (speed > kMaxSpeed ? core::Vec3{} : m.velocity) - emitterVelocity;
-        const float k = std::min(std::sqrt(core::dot(relative, relative)) / q * kPushGain, kPushCap);
-        w = w + d * k;
+        w = w + d * std::min(push.strength / q, kPushCap);
     }
-    w.x += kGust * std::cos(p.x * 0.002f + frame.time * 1.0f);
-    w.z += kGust * std::sin(p.z * 0.003f + frame.time * 1.5f);
+    w.x += kGust * std::cos(p.x * 0.002f + time_ * 1.0f);
+    w.z += kGust * std::sin(p.z * 0.003f + time_ * 1.5f);
     return w;
+}
+
+core::Vec3 windAt(const core::Vec3& p, const core::Vec3& emitterVelocity, const EffectFrame& frame) {
+    Wind wind;
+    wind.set(emitterVelocity, frame);
+    return wind.at(p);
 }
 
 std::unique_ptr<ParticleEffect> createEffect(const assets::EffectDef& def, EffectContext& context) {

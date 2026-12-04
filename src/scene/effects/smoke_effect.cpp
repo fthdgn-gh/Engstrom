@@ -22,12 +22,12 @@ constexpr float kRollRate = 0.3f;     // the sprites' roll, rad/s
 constexpr float kUv[4][8] = {
     {0, 0, 1, 0, 0, 1, 1, 1}, {1, 0, 1, 1, 0, 0, 0, 1}, {1, 1, 0, 1, 1, 0, 0, 0}, {0, 1, 0, 0, 1, 1, 1, 0}};
 
-float unit(std::minstd_rand& random) {
-    return float(random() % 32768) / 32768.0f;  // [0, 1), as the game's effects' generator
+float unit(core::CrtRandom& random) {
+    return float(random.next()) * (1.0f / 32768.0f);  // [0, 1)
 }
 
 uint8_t toByte(float v) {
-    return uint8_t(std::clamp(std::lround(v), 0L, 255L));
+    return uint8_t(std::clamp(v, 0.0f, 255.0f) + 0.5f);  // rounded (lround's, without the call)
 }
 
 } // namespace
@@ -80,6 +80,7 @@ void SmokeEffect::draw(gfx::Device& device, const EffectFrame& frame) {
     const core::Vec3 right = frame.right * std::cos(roll) + frame.up * std::sin(roll);
     const core::Vec3 up = frame.up * std::cos(roll) - frame.right * std::sin(roll);
 
+    wind_.set(velocity_, frame);
     for (size_t i = 0; i < particles_.size(); ++i) {
         Particle& p = particles_[i];
         if (p.age < 0.0f) continue;
@@ -92,9 +93,9 @@ void SmokeEffect::draw(gfx::Device& device, const EffectFrame& frame) {
         const float follow = (1.0f - std::min(p.age / lifetime_ * def_.followFade, 1.0f)) * def_.followFrac;
         const float drift = def_.randomDrift * (def_.minAmount + (1.0f - def_.minAmount) * p.amount);
         const float r1 = unit(random_), r2 = unit(random_), r3 = unit(random_);
-        core::Vec3 u = (windAt(p.position, velocity_, frame) * def_.windResistance + core::Vec3{0, -def_.gravity, 0}) *
-                           (1.0f - follow) +
-                       velocity_ * follow + core::Vec3{r3 - 0.5f, r2, r1 - 0.5f} * drift;
+        core::Vec3 u =
+            (wind_.at(p.position) * def_.windResistance + core::Vec3{0, -def_.gravity, 0}) * (1.0f - follow) +
+            velocity_ * follow + core::Vec3{r3 - 0.5f, r2, r1 - 0.5f} * drift;
         u.y += def_.initialTemp / (1.0f + def_.coolingRate * p.age);
         p.position = p.position + u * dt;
 

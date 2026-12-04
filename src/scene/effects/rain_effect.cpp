@@ -13,12 +13,12 @@ constexpr uint8_t kSplashAlpha = 0x80;  // the splashes'
 
 // A colour channel rounded to a byte (the game does not clamp; here clamped).
 uint8_t toByte(float v) {
-    return uint8_t(std::clamp(std::lround(v), 0L, 255L));
+    return uint8_t(std::clamp(v, 0.0f, 255.0f) + 0.5f);
 }
 
 // rand() / 32767 in the game: 0..1.
-float unit(std::minstd_rand& random) {
-    return float(random() % 32768) / 32767.0f;
+float unit(core::CrtRandom& random) {
+    return random.unit();
 }
 
 } // namespace
@@ -72,7 +72,7 @@ RainSplashes::RainSplashes(const assets::EffectDef& def, EffectContext& context)
       batch_(context.device),
       splashes_(size_t(std::max(0, def.points))) {
     // Each starts at a random frame.
-    for (Splash& s : splashes_) s.frame = float(random_() % 32768 % uint32_t(frames_));
+    for (Splash& s : splashes_) s.frame = float(random_.below(frames_));
 }
 
 void RainSplashes::place(Splash& s, const core::Vec3& eye, const core::Vec3& moved) {
@@ -114,7 +114,7 @@ void RainSplashes::draw(gfx::Device& device, const EffectFrame& frame) {
 
     for (int i = 0; i < count; ++i) {
         Splash& s = splashes_[size_t(i)];
-        int cell = int(std::lround(s.frame));
+        int cell = int(s.frame + 0.5f);  // (s.frame >= 0)
         if (cell >= frames_) {
             s.frame = 0;
             cell = 0;
