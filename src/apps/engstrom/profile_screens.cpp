@@ -47,7 +47,7 @@ char caseOf(char c, bool upper) {
     return char(upper ? std::toupper(u) : std::tolower(u));
 }
 
-}  // namespace
+} // namespace
 
 ProfileScreens::ProfileScreens(const std::vector<std::string>& strings, std::string gameDir)
     : strings_(strings), gameDir_(std::move(gameDir)) {}
@@ -296,4 +296,4 @@ ProfileScreens::Choice ProfileScreens::stepPhone(play::FrontEndWindow& w, fronte
     return Choice::Done;
 }
 
-}  // namespace engstrom
+} // namespace engstrom

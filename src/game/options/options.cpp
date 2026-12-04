@@ -63,7 +63,7 @@ std::string quoted(const std::string& s) {
     return out + "\"";
 }
 
-}  // namespace
+} // namespace
 
 Options parseOptions(const std::string& text, const std::string& source, const Options& base) {
     const toml::table file = core::parseConfig(text, source);
@@ -194,4 +194,4 @@ bool applyGameSettings(const std::vector<uint8_t>& d, Options& o) {
     return true;
 }
 
-}  // namespace game
+} // namespace game

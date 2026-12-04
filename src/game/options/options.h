@@ -73,4 +73,4 @@ bool applyGameGraphics(const std::string& regCf1, Options& options);
 // when the data is too short to be one.
 bool applyGameSettings(const std::vector<uint8_t>& settingsDat, Options& options);
 
-}  // namespace game
+} // namespace game

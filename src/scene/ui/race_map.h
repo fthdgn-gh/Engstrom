@@ -70,4 +70,4 @@ private:
     std::map<std::string, gfx::TextureId> textures_;
 };
 
-}  // namespace scene
+} // namespace scene

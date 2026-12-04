@@ -32,7 +32,7 @@ std::string gameRegCf1() {
     return data ? std::string(data->begin(), data->end()) : std::string();
 }
 
-}  // namespace
+} // namespace
 
 int gameLanguageSetting() {
     return play::readGameRegistry().language;
@@ -98,4 +98,4 @@ bool saveOptions(const std::string& settingsFolder, const game::Options& options
     return true;
 }
 
-}  // namespace engstrom
+} // namespace engstrom

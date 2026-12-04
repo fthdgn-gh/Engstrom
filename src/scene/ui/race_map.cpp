@@ -30,7 +30,7 @@ constexpr float kMapFov = 0.35f * 3.14159f;
 // size of those in photos of the game, so it is not applied.
 constexpr float kMarkerLift = 10.0f;
 
-}  // namespace
+} // namespace
 
 RaceMap::RaceMap(gfx::Device& device, const std::string& installDir, const std::string& world)
     : device_(device), files_(installDir) {
@@ -196,4 +196,4 @@ void RaceMap::setLights(const gfx::Atmosphere& atmosphere) {
     }
 }
 
-}  // namespace scene
+} // namespace scene
