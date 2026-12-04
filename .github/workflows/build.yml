@@ -30,6 +30,7 @@ permissions:
   contents: read
   id-token: write      # the attestation's signing identity (Sigstore, through GitHub's OIDC)
   attestations: write  # storing it with the repository
+  actions: write       # pruning the older ccache copies (tools/ci_cache_prune.sh)
 
 jobs:
   # The desktops, one job per operating system (.github/workflows/desktop.yml).
@@ -69,7 +70,7 @@ jobs:
             git ca-certificates curl wget xz-utils zstd unzip rsync util-linux bsdextrautils cmake ninja-build make pkg-config \
             python3 python3-mako nasm meson bison flex glslang-tools \
             clang lld llvm llvm-dev libclang-dev libclang-cpp21-dev libclang-rt-21-dev libclc-21 libclc-21-dev \
-            libllvmspirvlib-21-dev llvm-spirv-21 spirv-tools spirv-tools-dev
+            libllvmspirvlib-21-dev llvm-spirv-21 spirv-tools spirv-tools-dev ccache
 
       - uses: actions/checkout@v7
 
@@ -99,8 +100,32 @@ jobs:
           path: build/deps/ffmpeg-ps5
           key: ffmpeg-ps5-${{ hashFiles('tools/build_ffmpeg.sh') }}
 
+      # The compiled objects (ccache), as the desktops': a copy per run,
+      # restored from the newest, the older ones deleted after the build.
+      - name: ccache
+        run: |
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_MAXSIZE=500M" >> "$GITHUB_ENV"
+          echo "CMAKE_C_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+          echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+
+      - name: ccache cache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-ps5-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-ps5-
+
       - name: Build
         run: bash tools/ps5/build.sh
+
+      - name: Older ccache copies
+        if: github.event_name != 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          ccache --show-stats || true
+          bash tools/ci_cache_prune.sh "ccache-ps5-"
 
       # The title's folder (PPSA98371/, to copy to /data/homebrew/).
       - name: Upload
@@ -131,7 +156,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Packages
-        run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xz-utils patch
+        run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xz-utils patch ccache curl
 
       - name: Git in the container
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -152,9 +177,33 @@ jobs:
         if: steps.ffmpeg.outputs.cache-hit != 'true'
         run: bash tools/vita/build_ffmpeg.sh
 
+      # The compiled objects (ccache), as the desktops': a copy per run,
+      # restored from the newest, the older ones deleted after the build.
+      - name: ccache
+        run: |
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_MAXSIZE=500M" >> "$GITHUB_ENV"
+          echo "CMAKE_C_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+          echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+
+      - name: ccache cache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-vita-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-vita-
+
       # The game's VPK, as the desktops' release builds: no developer tools.
       - name: Build
         run: ENGSTROM_DEV_TOOLS=OFF ENGSTROM_VITA_BUILD="$GITHUB_WORKSPACE/build/vita-release" bash tools/vita/build.sh engstrom.vpk-vpk
+
+      - name: Older ccache copies
+        if: github.event_name != 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          ccache --show-stats || true
+          bash tools/ci_cache_prune.sh "ccache-vita-"
 
       - name: Package
         run: |
@@ -196,7 +245,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Packages
-        run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential cmake ninja-build git curl zstd xz-utils patch
+        run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential cmake ninja-build git curl zstd xz-utils patch ccache
 
       - name: Git in the container
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -220,9 +269,33 @@ jobs:
         if: steps.ffmpeg.outputs.cache-hit != 'true'
         run: bash tools/switch2/build_ffmpeg.sh
 
+      # The compiled objects (ccache), as the desktops': a copy per run,
+      # restored from the newest, the older ones deleted after the build.
+      - name: ccache
+        run: |
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_MAXSIZE=500M" >> "$GITHUB_ENV"
+          echo "CMAKE_C_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+          echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+
+      - name: ccache cache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-switch2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-switch2-
+
       # The game's NRO, as the desktops' release builds: no developer tools.
       - name: Build
         run: ENGSTROM_DEV_TOOLS=OFF ENGSTROM_SWITCH2_BUILD="$GITHUB_WORKSPACE/build/switch2-release" bash tools/switch2/build.sh
+
+      - name: Older ccache copies
+        if: github.event_name != 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          ccache --show-stats || true
+          bash tools/ci_cache_prune.sh "ccache-switch2-"
 
       # Laid out as on the SD card: extracted at its root, the NRO lands in
       # switch/engstrom/, where hbmenu lists it and Engstrom keeps its files.
