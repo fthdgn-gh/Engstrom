@@ -360,6 +360,12 @@ constant buffer at its HLSL register number, the slots SDL's Metal backend
 binds. On a Mac, `python3 -I tools/check_msl.py` compiles the embedded
 Metal shaders with Apple's compiler (CI does).
 
+The desktops' SDL is 3.4 (`cmake/Dependencies.cmake`). On Windows Engstrom
+asks it for Vulkan, the backend the renderer is checked on: SDL 3.4 would
+take Direct3D 12 first, where a race crashed inside SDL's descriptor
+writes (2026-12-04, not looked into). Without Vulkan SDL's own order
+applies; `SDL_GPU_DRIVER=direct3d12` (or `vulkan`, `metal`) chooses one.
+
 ## Builds on GitHub
 
 `.github/workflows/build.yml` builds every target on each push to `main`,

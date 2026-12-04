@@ -70,7 +70,7 @@ gfx::Device      textures, buffers, programs, draw calls
 platform::       window, input, time, file paths
 audio::Output    plays the mixer's frames
 ──────────────── backends (one per target) ─
-gfx/sdl_gpu      SDL3 GPU API: Vulkan (Linux), Metal (macOS), D3D12 (Windows, for development)
+gfx/sdl_gpu      SDL3 GPU API: Vulkan (Linux), Metal (macOS), D3D12 (Windows when Vulkan is missing; SDL_GPU_DRIVER)
 gfx/gles2        later: OpenGL ES 2 / vitaGL (Vita), or SDL GPU on vkvita
 platform/sdl3    SDL3 window, events, gamepads (desktop, iOS, Android)
 platform/vita    later: Vita SDK (or SDL on Vita)

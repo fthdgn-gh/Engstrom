@@ -174,8 +174,7 @@ struct FragmentUniforms {
 class SdlGpuDevice final : public Device {
 public:
     explicit SdlGpuDevice(platform::Window& window) : window_(static_cast<SDL_Window*>(window.nativeHandle())) {
-        device_ = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_MSL,
-                                      debugMode(), nullptr);
+        device_ = createDevice();
         if (!device_) fail("SDL_CreateGPUDevice");
         if (!SDL_ClaimWindowForGPUDevice(device_, window_)) fail("SDL_ClaimWindowForGPUDevice");
 #ifdef __vita__
@@ -895,6 +894,25 @@ private:
 #else
         return true;
 #endif
+    }
+
+    // Vulkan where the system has it: the backend the renderer is made and
+    // checked on. SDL 3.4 tries Direct3D 12 first on Windows, where a race
+    // crashed inside SDL (D3D12_INTERNAL_WriteGPUDescriptors, 2026-12-04).
+    // Otherwise SDL's own order; SDL_GPU_DRIVER (its hint) still chooses.
+    static SDL_GPUDevice* createDevice() {
+        SDL_PropertiesID props = SDL_CreateProperties();
+        SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true);
+        SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_DXIL_BOOLEAN, true);
+        SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_MSL_BOOLEAN, true);
+        SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, debugMode());
+        if (!SDL_GetHint(SDL_HINT_GPU_DRIVER)) {
+            SDL_SetStringProperty(props, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING, "vulkan");
+            if (!SDL_GPUSupportsProperties(props)) SDL_ClearProperty(props, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING);
+        }
+        SDL_GPUDevice* device = SDL_CreateGPUDeviceWithProperties(props);
+        SDL_DestroyProperties(props);
+        return device;
     }
 
     SDL_GPUShader* createShader(SDL_GPUShaderStage stage, const ShaderCode& code, Uint32 samplers,
