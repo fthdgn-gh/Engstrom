@@ -201,7 +201,11 @@ CareerPhoneScreens::ContactChoice CareerPhoneScreens::stepContacts(play::FrontEn
     const frontend::Menu* menu = w.menus().find("MENU");
     const frontend::MenuItem* item = menu ? menu->selectedItem() : nullptr;
     const auto contacts = phone_->contacts();
-    const int n = item ? int(item->value) : -1;
+    // Following a challenge or pink slip advice: the advised crew is called
+    // at once.
+    const int advised = phone_->state() == 1 ? phone_->advisedContact() : -1;
+    if (advised >= 0) code = C::Select;
+    const int n = advised >= 0 ? advised : item ? int(item->value) : -1;
     // The portrait follows the cursor: the leader of crew `value` (as the
     // game codes it, for a crew mate's contact too).
     if (n >= 0 && n < int(contacts.size()) && contacts[size_t(n)].value >= 0 &&

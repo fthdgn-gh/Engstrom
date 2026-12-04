@@ -80,6 +80,27 @@ bool CareerCalendar::open(play::FrontEndWindow& w, bool backToToday) {
     return completed;
 }
 
+void CareerCalendar::focusEvent(play::FrontEndWindow& w, int slot) {
+    if (!focus_ || slot < 0 || slot >= game::career::kEvents) return;
+    const game::career::CareerState& st = career_.state();
+    const game::career::Event& e = st.events[size_t(slot)];
+    if (!e.used) return;
+    // The event's day, counted from the career's first (events lie ahead).
+    for (int day = st.clock.dayCount; day < st.clock.dayCount + 400; ++day) {
+        if (game::career::addDays({0, 0}, day) != e.date) continue;
+        // Today's five weeks stay in view when the event is among them.
+        if (day < start_ || day >= start_ + 35) start_ = day / 7 * 7;
+        focus_->focus(cellId((day - start_) % 7, (day - start_) / 7));
+        lastFocus_ = focus_->focused();
+        draw(w);
+        if (const assets::UiElement* cell = w.screen().window().find(lastFocus_)) {
+            boxX_ = targetX_ = cell->x;
+            boxY_ = targetY_ = cell->y;
+        }
+        return;
+    }
+}
+
 void CareerCalendar::focusNextEvent(play::FrontEndWindow& w, EventKind kind) {
     if (!focus_) return;
     const game::career::CareerState& st = career_.state();

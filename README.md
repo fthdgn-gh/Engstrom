@@ -34,7 +34,7 @@ understood and ported, is in [docs/ROADMAP.md](docs/ROADMAP.md).
 - [x] Sound and video: engines, car and world sounds, the soundtrack, the movies
 - [x] Front end: boot, profiles, main menu, options, 8 languages
 - [x] Arcade mode: the series and 75 races, unlocks and progress saved to the player's profile; custom race
-- [ ] Career: playable from a new career's intro through events, the grid walk, bets, pink slips, results, respect and the dealership, saved in the game's format; the workshop, phone, hosting and crew to come ([docs/formats/career.md](docs/formats/career.md))
+- [ ] Career: playable from a new career's intro through events, the grid walk, bets, pink slips, results, respect, the dealership, the workshop, the phone, hosting, advice and the crew, saved in the game's format; still being checked against the original ([docs/formats/career.md](docs/formats/career.md))
 - [ ] Garage: tuning, upgrades and customisation
 - [ ] The other material programs; track dynamic objects
 - [x] Windows, Linux and macOS on x64 and ARM64, built by CI

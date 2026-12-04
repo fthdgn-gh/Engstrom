@@ -210,6 +210,14 @@ void readCareerConfig(CareerData& data, const std::string& text, const std::stri
             data.hostPrizeTiers.push_back(t);
         }
     }
+    if (const toml::table* open = config["advice-open"].as_table()) {
+        CareerData::AdviceOpen& a = data.adviceOpen;
+        a.challengeImproved = (*open)["challenge-improved"].value_or(a.challengeImproved);
+        a.prototypeMods = (*open)["prototype-mods"].value_or(a.prototypeMods);
+        a.noRaceRight = (*open)["no-race-right"].value_or(a.noRaceRight);
+        a.noPinkRight = (*open)["no-pink-right"].value_or(a.noPinkRight);
+        a.lordzThirdAny = (*open)["lordz-third-any"].value_or(a.lordzThirdAny);
+    }
     if (const toml::table* tiers = config["dealer-tiers"].as_table()) {
         for (const auto& [key, value] : *tiers)
             data.dealerTiers[core::toLower(std::string(key.str()))] = value.value_or(0);

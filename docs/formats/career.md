@@ -826,8 +826,81 @@ shows: the UI speech bank's (`audio/speech/ui<letter>`) entry (crew − 1) ×
 order T.K., Biggi, Sue Yen, Maria, Jack, Melody, Poppa, Carlos). Crew mates
 and the dealer are silent. Closing the phone stops it.
 
-**Not yet:** advice's dialling. **Open:** what gives ANSWER
-its focus (the port takes it as focused).
+**Open:** what gives ANSWER its focus (the port takes it as focused).
+Under an advice the phone dials by itself (see "Advice").
+
+## Advice
+
+The hub's ADVICE opens `cmsadvice`: one advice, its text (game text 1679 +
+the advice), title (1694 + the advice) and tip (1709 + the advice; HOST's
+three are one further on, past the unused UPGRADE YOUR CAR texts), the logo
+and leader of its crew (the crew challenge's crew; none for EARN MORE CASH,
+PROTOTYPE MODS and BUY A CAR), FOLLOW ADVICE and IGNORE ADVICE. The focus
+starts on IGNORE; only SELECT answers.
+
+**The advices**, in the game's numbering (`game::career::AdviceKind`), each
+with its priority now (0: not offered) and the event it points to:
+
+| # | Advice | Event, and when it is offered | Priority |
+|---|---|---|---|
+| 0 | IMPRESS URBAN MAULERZ | any Circuit, else any Point to Point | by rights (crew 1): 4 / 4 / 3 / 1 |
+| 1 | IMPRESS AWB | while AWB's respect < 350 any Circuit; else (or none) any Sprint | by rights (2): 4 / 3 / 2 / 1 |
+| 2 | IMPRESS VIXENS | any Show Off | by rights (3): 4 / 3 / 2 / 0 |
+| 3 | IMPRESS WILD CATS | any Circuit, with more than one crew mate | by rights (4): 4 / 3 / 2 / 0 |
+| 4 | IMPRESS OMEGA TAU | any event, when the best car reference is at least 5000 above the saved one | by rights (5): *no race* / *no pink* / 2 / 0 |
+| 5 | IMPRESS PUBLIC CHAOS | any event, when the collection reference is at least 5000 above the saved one | by rights (6): *no race* / *no pink* / 2 / 0 |
+| 6 | IMPRESS LORDZ | any Circuit, else Sprint (both counting events the player can only watch), else Point to Point (watching only if *lordz-third-any*); money at least 15000 | by rights (7): 4 / 3 / 2 / 1 |
+| 7 | IMPRESS LEGION | none; three cars or more and a crew whose PINK SLIP right the player has with fewer than 3 pink slips taken (that crew is called) | by rights (8): 4 / 3 / 2 / 1 |
+| 8 | EARN MORE CASH | Urban Maulerz's Point to Point, else its Circuit; money under 10000 | 6 |
+| 9 | CREW CHALLENGE | none; see below | 5, or *challenge-improved* |
+| 10 | PROTOTYPE MODS | the first event with a parts prize the player can race where a garage car of the event's class lacks a prototype (level 3) part in the prize's category | *prototype-mods* |
+| 11 | BUY A CAR | none; an empty garage | 6 |
+| 12 | HOST YOUR OWN EVENTS | none; never hosted, money over 50000 (5) or 100000 (6) | 5 / 6 |
+
+"Any" event: the first open one in slot order whose race is of that type,
+that the player may enter (the entry check allows it and its reason is not
+0, 1 or 7, unless watching counts). **By rights**: without the crew's RACE
+right the first value, without PINK SLIP the second, without HOST the
+third, with all three the last.
+
+**CREW CHALLENGE**: the first crew challenge (crews 1..8, challenges in
+order) not yet won, of a crew among the phone's contacts, whose car the
+player owns; its power (whole bhp) must be above the power saved for that
+challenge, or none saved. Priority 5 when none was saved, else
+*challenge-improved*. The power is saved (the save's advice block, 27
+16-bit words, crew × 3 + challenge) when the phone offers TAKE A CHALLENGE
+for it, or when the advice opens by itself.
+
+**Choosing** (each press of ADVICE): 100 passes over the advices in the
+order 8, 12, 9, 0, 1, 2, 10, 3, 4, 5, 6, 7, 11. Each advice takes one
+draw of the career's random numbers (always: 1300 draws a choice); it is
+taken when the draw mod 10 is 5, its priority is not 0 and above the best
+so far, and it is not the advice last followed.
+
+**By itself**: each update of the hub and the calendar (no message up),
+when a crew challenge is found as above and the player has more than 3
+races judged, the advice opens on its own: the choice runs, then CREW
+CHALLENGE replaces it and that challenge's power is saved, so it opens once
+for each stronger car. In practice this follows buying, or winning by pink
+slip, a challenge's car.
+
+**FOLLOW ADVICE**: CREW CHALLENGE and IMPRESS LEGION open the phone, which
+calls the crew's leader at once; for a challenge his call offers TAKE A
+CHALLENGE (the advised challenge alone, then END CALL) and END CALL, for
+Legion RACE FOR PINKS and END CALL. BUY A CAR opens the dealership; HOST
+YOUR OWN EVENTS the calendar and then the host setup for the next free day
+(opening the setup saves "hosted", the block's last 4 bytes); the rest the
+calendar, focused on the advised event. **IGNORE ADVICE** drops it.
+
+**Remembered**: a meeting opened at the advised event makes that advice the
+one last followed (any other meeting: none); closing the phone does it for
+CREW CHALLENGE and IMPRESS LEGION. The rest lasts only while the game runs.
+
+**Open** (in `config/career.toml`, `[advice-open]`, the port's guesses): the
+values behind the game's protection — *challenge-improved* (5),
+*prototype-mods* (4), *no-race* and *no-pink* for OMEGA TAU and PUBLIC
+CHAOS (4, 3), *lordz-third-any* (0). Also open: whether the calendar keeps
+today's weeks in view for the advised event (the port does when it fits).
 
 ## Hosting
 

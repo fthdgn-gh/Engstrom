@@ -125,3 +125,21 @@ ac_nsx = 10
 RX8 = 8
 beetle = 0
 focus_2 = 1
+
+# The advice's priorities that the game computes in hidden code (copy
+# protection), so not read from it: values to refine by watching the game
+# (docs/formats/career.md, "Advice"). Each is an advice's priority (higher
+# wins) or, for lordz-third-any, a switch.
+[advice-open]
+# A crew challenge's car beaten by a stronger one the player now owns: the
+# advice then opens by itself (the player's memory: it does, so above 0).
+challenge-improved = 5
+# PROTOTYPE MODS (an event with a parts prize the player's car can use).
+prototype-mods = 4
+# IMPRESS OMEGA TAU / PUBLIC CHAOS without the crew's RACE right (patch 1.0
+# has 4 here), and with it but without PINK SLIP (the other crews' pattern).
+no-race-right = 4
+no-pink-right = 3
+# THE LORDZ: whether the third event search (point to point) takes events the
+# player can only watch.
+lordz-third-any = 0

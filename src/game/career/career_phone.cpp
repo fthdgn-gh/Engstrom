@@ -152,6 +152,17 @@ std::vector<CareerPhone::Contact> CareerPhone::contacts() const {
     return out;
 }
 
+std::vector<int> phoneContactValues(const CareerState& state) {
+    const Phone& p = state.phone;
+    std::vector<int> out;
+    for (int n = 0; n < p.contactCount && size_t(n + 1) * kContactSize <= p.contactsRaw.size(); ++n) {
+        int value = 0;
+        std::memcpy(&value, p.contactsRaw.data() + size_t(n) * kContactSize + 0x44, 4);
+        out.push_back(value);
+    }
+    return out;
+}
+
 bool addPhoneContact(CareerState& state, int type, const std::string& name, int value) {
     Phone& p = state.phone;
     for (int n = 0; n < p.contactCount && size_t(n + 1) * kContactSize <= p.contactsRaw.size(); ++n) {
@@ -167,6 +178,19 @@ bool addPhoneContact(CareerState& state, int type, const std::string& name, int 
     std::memcpy(at + 0x44, &value, 4);
     ++p.contactCount;
     return true;
+}
+
+int CareerPhone::advisedContact() const {
+    const AdviceSession& a = career_.advice;
+    const int crew = a.current == AdviceKind::CrewChallenge ? a.challengeCrew
+                     : a.current == AdviceKind::Legion      ? a.pinkCrew
+                                                            : -1;
+    if (crew < 0) return -1;
+    const std::vector<Contact> list = contacts();
+    for (size_t n = 0; n < list.size(); ++n) {
+        if (list[n].type == 0 && list[n].value == crew) return int(n);
+    }
+    return -1;
 }
 
 void CareerPhone::addContact(int type, const std::string& name, int value) {
@@ -197,7 +221,15 @@ void CareerPhone::dial(int n) {
         call_.kind = PhoneCall::LeaderCall;
         call_.speech = 0;
         call_.speaker = c.value;
-        if (s.garage.empty()) {
+        // Under a CREW CHALLENGE advice only the challenge (its car's power
+        // recorded now), under IMPRESS LEGION only the pink slip.
+        const AdviceKind advised = career_.advice.current;
+        if (advised == AdviceKind::CrewChallenge) {
+            call_.answers = {line(kTakeChallenge), line(kEndCall)};
+            advice::challengeOffered(career_);
+        } else if (advised == AdviceKind::Legion) {
+            call_.answers = {line(kRaceForPinks), line(kEndCall)};
+        } else if (s.garage.empty()) {
             call_.answers = {line(kTakeChallenge), line(kEndCall)};
         } else {
             call_.answers = {line(kTakeChallenge), line(kRaceForPinks), line(kEndCall)};
@@ -274,14 +306,28 @@ bool CareerPhone::choose(int answer) {
             }
             return true;
         case PhoneCall::LeaderCall: {
-            // Without cars there is no RACE FOR PINKS: the second answer ends it.
-            const int a = s.garage.empty() && answer == 1 ? 2 : answer;
+            // The answers mapped to the full list's: under IMPRESS LEGION both
+            // (RACE FOR PINKS, END CALL) take the pink slip, as the game's
+            // code does; under CREW CHALLENGE the second ends the call;
+            // without cars there is no RACE FOR PINKS.
+            const AdviceKind advised = career_.advice.current;
+            int a = answer;
+            if (advised == AdviceKind::Legion && answer == 0) a = 1;
+            if (advised == AdviceKind::CrewChallenge && answer == 1) a = 2;
+            if (s.garage.empty() && a == 1 && advised != AdviceKind::Legion) a = 2;
             if (a == 0) {
                 call_.kind = PhoneCall::ChallengeList;
                 call_.speech = 0x15;
                 call_.text.clear();
                 call_.answers.clear();
                 const CrewData& cd = career_.data().crews[size_t(v)];
+                if (advised == AdviceKind::CrewChallenge) {
+                    // Only the advised challenge.
+                    const int i = std::clamp(career_.advice.challengeIndex, 0, assets::kCrewChallenges - 1);
+                    const int type = std::clamp(int(cd.challenges[size_t(i)].type), 0, 3);
+                    call_.answers = {line(kChallengeNames + type), line(kEndCall)};
+                    return true;
+                }
                 for (int i = 0; i < assets::kCrewChallenges; ++i) {
                     const int type = std::clamp(int(cd.challenges[size_t(i)].type), 0, 3);
                     call_.answers.push_back((s.crews[size_t(v)].challengeWon[size_t(i)] ? "*" : "") +
@@ -303,6 +349,11 @@ bool CareerPhone::choose(int answer) {
             break;
         }
         case PhoneCall::ChallengeList: {
+            if (career_.advice.current == AdviceKind::CrewChallenge) {
+                // The advised challenge's list: its one name, then END CALL.
+                if (answer != 0) break;
+                answer = std::clamp(career_.advice.challengeIndex, 0, assets::kCrewChallenges - 1);
+            }
             if (answer >= assets::kCrewChallenges) break;
             // The challenge's car must be in the garage.
             const int car = career_.data().crews[size_t(v)].challengeCar[size_t(answer)];

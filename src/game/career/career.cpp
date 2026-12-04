@@ -34,6 +34,7 @@ Career::Career(std::shared_ptr<const CareerData> data, core::CrtRandom& random)
 void Career::startNew(const std::string& playerName) {
     // docs/formats/career.md, "A new career", in its order.
     state_ = CareerState{};
+    advice = AdviceSession{};
     messages_.clear();
     firstMessageWait_ = float(random_.next()) * 10.0f / 32767.0f + 5.0f;
     buildPool();
@@ -56,6 +57,7 @@ void Career::startNew(const std::string& playerName) {
 
 void Career::load(CareerState state) {
     state_ = std::move(state);
+    advice = AdviceSession{};
     messages_.clear();
     buildPool();
     garageChanged();

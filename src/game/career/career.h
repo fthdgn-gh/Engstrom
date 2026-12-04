@@ -9,6 +9,7 @@
 // order the document lists them.
 
 #include "core/crt_random.h"
+#include "game/career/career_advice.h"
 #include "game/career/career_cars.h"
 #include "game/career/career_data.h"
 #include "game/career/career_state.h"
@@ -134,6 +135,9 @@ public:
     // powerful first: the test drive's cut scene shows them (the session's,
     // as the game's; docs/formats/career.md, "Test drive").
     std::vector<int> lastEligible;
+    // The advice offered and where following it leads (the session's, as the
+    // game's; docs/formats/career.md, "Advice").
+    AdviceSession advice;
     enum class Deal { Done, NoMoney, GarageFull };
     // The purchase screen opened on stock car `stock`: a Poor car's damage
     // is drawn now (again at every opening), before it is bought.

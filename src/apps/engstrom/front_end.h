@@ -7,6 +7,7 @@
 
 #include "arcade_screens.h"
 #include "assets/frontend/languages.h"
+#include "career_advice_screen.h"
 #include "career_after_race.h"
 #include "career_bet_scene.h"
 #include "career_car_menu.h"
@@ -245,6 +246,7 @@ private:
     CareerScreens career_;
     CareerEventScreens events_;
     CareerGridWalk gridWalk_;
+    CareerAdviceScreen adviceScreen_;
     CareerBetScene betScene_;
     CareerAfterRace careerAfter_;
     CareerDealer dealer_;
@@ -275,6 +277,9 @@ private:
     // While the player's phone is open the choose window is its purchase.
     bool careerPhoneOpen() { return phone_.phone() && phone_.phone()->state() == 1; }
     void stepPhone(const std::string& name, const std::string& kind, frontend::UiCode code, float seconds);
+    // The hub's and the calendar's advice rules each update: where FOLLOW
+    // ADVICE leads, and the advice that opens by itself. True when it moved on.
+    bool stepAdvice(const std::string& name, const std::string& kind);
     void stepInfo(const std::string& name, const std::string& kind, frontend::UiCode code, float seconds);
     int repairBill_ = 0;  // the intro's, for its box
     // After the results (and the leader's scene): the summary, the respect

@@ -36,6 +36,7 @@ std::string CareerEventScreens::line(int n) const {
 void CareerEventScreens::begin(game::career::Career& career, int event) {
     career_ = &career;
     meeting_ = std::make_unique<game::career::Meeting>(career, event);
+    eventSlot_ = event;
     chosen_.clear();
     race_.reset();
 }
@@ -72,6 +73,9 @@ bool CareerEventScreens::askTutorial() {
 void CareerEventScreens::openMeeting(play::FrontEndWindow& w) {
     tutorialAsked_ = false;  // asked again in this meeting's car choice
     if (!meeting_) return;
+    // Each opening: the advice followed to this event is remembered (only
+    // the first time the advice still names it).
+    game::career::advice::meetingOpened(*career_, eventSlot_);
     const game::career::Event& e = meeting_->event();
     fillCareerFlyer(w, *career_, strings_, e);
     w.screen().setText("CASH", careerMoney(career_->state().player.money));

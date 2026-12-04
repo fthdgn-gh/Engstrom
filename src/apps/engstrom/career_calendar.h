@@ -50,6 +50,9 @@ public:
     // pink slip's, or a team race.
     enum class EventKind { Plain, PinkSlip, Team };
     void focusNextEvent(play::FrontEndWindow& w, EventKind kind = EventKind::Plain);
+    // The view moved to event `slot`'s week and its day focused (an advice
+    // followed; docs/formats/career.md, "Advice").
+    void focusEvent(play::FrontEndWindow& w, int slot);
 
 private:
     void draw(play::FrontEndWindow& w);

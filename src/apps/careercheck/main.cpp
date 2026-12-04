@@ -651,6 +651,34 @@ int soak(Career& career, const std::string& installDir, int count, bool raceIt) 
     return problems;
 }
 
+// The advice on a saved career: ten choices in a row (each 1300 draws) and
+// whether one opens by itself (docs/formats/career.md, "Advice").
+int adviceCheck(std::shared_ptr<const CareerData> data, const CareerState& state) {
+    namespace advice = game::career::advice;
+    core::CrtRandom random(1);
+    Career career(std::move(data), random);
+    career.load(state);
+    int problems = 0;
+    for (int i = 0; i < 10; ++i) {
+        const game::career::AdviceKind k = advice::choose(career);
+        const int slot = career.advice.event;
+        std::printf("advice %d: %d (title line %d), event %d", i, int(k), advice::titleLine(k), slot);
+        if (slot >= 0) {
+            const Event& e = career.state().events[size_t(slot)];
+            std::printf(" (host %d, race type %d, %d/%d)", e.host, e.race.type, e.date.day, e.date.month + 1);
+            if (!e.open()) {
+                std::printf(" NOT OPEN");
+                ++problems;
+            }
+        }
+        std::printf("\n");
+    }
+    const bool opens = advice::opensByItself(career);
+    std::printf("opens by itself: %s (challenge crew %d #%d, %d bhp)\n", opens ? "yes" : "no",
+                career.advice.challengeCrew, career.advice.challengeIndex, career.advice.challengeBhp);
+    return problems;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -661,11 +689,12 @@ int main(int argc, char** argv) {
                      "       careercheck <juiced-folder> --new [seed] [days] [--events]\n");
         return 2;
     }
-    bool events = false, afterIntro = false, meet = false, raceIt = false, hostIt = false;
+    bool events = false, afterIntro = false, meet = false, raceIt = false, hostIt = false, adviceIt = false;
     int soakCount = 0;
     for (int i = 3; i < argc; ++i) {
         if (std::string(argv[i]) == "--soak" && i + 1 < argc) soakCount = std::atoi(argv[i + 1]);
         events |= std::string(argv[i]) == "--events";
+        adviceIt |= std::string(argv[i]) == "--advice";
         meet |= std::string(argv[i]) == "--meet";
         raceIt |= std::string(argv[i]) == "--race";
         hostIt |= std::string(argv[i]) == "--host";
@@ -784,7 +813,7 @@ int main(int argc, char** argv) {
                     same ? "same" : "DIFFERENT");
         summary(s, *data);
         if (events) printEvents(s);
-        const int problems = checkEvents(s, *data) + checkCars(s, *data);
+        const int problems = checkEvents(s, *data) + checkCars(s, *data) + (adviceIt ? adviceCheck(data, s) : 0);
         std::printf("%d problems\n", problems);
         return same && problems == 0 ? 0 : 1;
     } catch (const std::exception& e) {

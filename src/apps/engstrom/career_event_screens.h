@@ -110,8 +110,9 @@ private:
     const std::vector<std::string>& strings_;
     bool widescreen_;
     game::career::Career* career_ = nullptr;
+    int eventSlot_ = -1;
     std::unique_ptr<game::career::Meeting> meeting_;
-    std::vector<int> chosen_;   // garage indices, in the order chosen
+    std::vector<int> chosen_;     // garage indices, in the order chosen
     bool tutorialAsked_ = false;  // this meeting's
     bool winAll_ = false;
     std::vector<int> drivers_;  // crew-mate slots chosen, in order

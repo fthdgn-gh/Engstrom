@@ -76,6 +76,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       career_(settings.gameDir, strings_),
       events_(device, settings.gameDir, strings_, settings.widescreen),
       gridWalk_(device, settings.gameDir, strings_, settings.widescreen),
+      adviceScreen_(strings_),
       betScene_(device, settings.gameDir, strings_, settings.widescreen),
       careerAfter_(strings_),
       dealer_(device, settings.gameDir, strings_, settings.widescreen),
@@ -194,6 +195,12 @@ void FrontEnd::opened(const std::string& name) {
             saveArcadeProgress();
         }
         if (kind == "careercalendar") calendarOpened_ = true;
+        // An advice just chosen: the calendar shows its event.
+        if (kind == "careercalendar" && career_.career() && career_.calendar() && career_.career()->advice.shown) {
+            career_.career()->advice.shown = false;
+            career_.calendar()->focusEvent(w, career_.career()->advice.event);
+        }
+        if (kind == "careeradvice" && career_.career()) adviceScreen_.open(w, *career_.career());
         if (kind == "careercalendar" && career_.career()) career_.career()->pinkSlipLost = false;
         if (kind == "careermeeting") events_.openMeeting(w);
         if (kind == "careercars") {
@@ -241,6 +248,7 @@ void FrontEnd::opened(const std::string& name) {
             navigator_.request(frontend::Navigator::Move::Overlay, "car_statslogos");
         if (kind == "careercarspeclogos") carSpec_.openLogos(w);
         if (kind == "careerhostsetup") {
+            if (career_.career()) game::career::advice::hostSetupOpened(*career_.career());
             host_.setMiles(!options_.kph);
             host_.openSetup(w);
         }
@@ -1264,6 +1272,7 @@ void FrontEnd::stepPhone(const std::string& name, const std::string& kind, front
     if (kind == "careerphone") {
         switch (phone_.stepPhone(window(name), code, sounds_, seconds)) {
             case CareerPhoneScreens::Choice::Close:
+                if (career_.career()) game::career::advice::phoneClosed(*career_.career());
                 navigator_.request(N::Close);
                 break;
             case CareerPhoneScreens::Choice::Answers:
@@ -1303,6 +1312,47 @@ void FrontEnd::stepPhone(const std::string& name, const std::string& kind, front
     }
 }
 
+bool FrontEnd::stepAdvice(const std::string& name, const std::string& kind) {
+    // docs/formats/career.md, "Advice".
+    using N = frontend::Navigator::Move;
+    game::career::Career* career = career_.career();
+    if (!career || navigator_.message() || navigator_.pending()) return false;
+    game::career::AdviceSession& a = career->advice;
+    if (a.toPhone) {
+        // The phone, which calls the advised crew by itself.
+        a.toPhone = false;
+        phone_.use(career);
+        phone_.openByPlayer();
+        navigator_.request(N::Open, "cmsmobilephone");
+        return true;
+    }
+    if (kind == "careerhub") {
+        if (a.toDealer) {
+            a.toDealer = false;
+            career->markMoney();
+            if (auto route = flow_.route(name, "Dealership")) follow(*route);
+            return true;
+        }
+        if (a.toCalendar || a.toHost) {
+            a.toCalendar = false;  // the host's flag is the calendar's to take
+            if (auto route = flow_.route(name, "GoRace")) follow(*route);
+            return true;
+        }
+    } else if (a.toHost) {
+        // HOST YOUR OWN EVENTS: the setup, for the first free day.
+        a.toHost = false;
+        a.shown = false;
+        host_.begin(*career, career->nextFreeDay());
+        if (auto route = flow_.route(name, "host")) follow(*route);
+        return true;
+    }
+    if (game::career::advice::opensByItself(*career)) {
+        navigator_.request(N::Open, "cmsadvice");
+        return true;
+    }
+    return false;
+}
+
 void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool anyPressed, bool anyHeld,
                           float seconds) {
     const frontend::Flow::Entry* e = flow_.window(name);
@@ -1328,6 +1378,7 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         stepInfo(name, kind, code, seconds);
         return;
     }
+    if ((kind == "careerhub" || kind == "careercalendar") && stepAdvice(name, kind)) return;
     if (kind == "careerphone" || kind == "careerphonecontacts" || kind == "careerphonemenu" ||
         (kind == "choosephone" && careerPhoneOpen())) {
         stepPhone(name, kind, code, seconds);
@@ -2082,6 +2133,8 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
     } else if (kind == "careerrespectmsg") {
         if (careerAfter_.stepPopup(window(name), code, sounds_))
             navigator_.request(frontend::Navigator::Move::Close, "");
+    } else if (kind == "careeradvice") {
+        if (adviceScreen_.step(window(name), code, sounds_)) navigator_.request(frontend::Navigator::Move::Close, {});
     } else if (kind == "careerkey") {
         // The calendar key closes on SELECT only.
         if (code != frontend::UiCode::Select) return;
@@ -2101,6 +2154,9 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         // saves only when it changed.
         if (kind == "careerhub" && (action == "Dealership" || action == "Workshop") && career_.career())
             career_.career()->markMoney();
+        // ADVICE: one is chosen each time.
+        if (kind == "careerhub" && action == "Advice" && career_.career())
+            game::career::advice::choose(*career_.career());
         // MOBILE PHONE: the player opens it.
         if (kind == "careerhub" && action == "Phone") {
             phone_.use(career_.career());

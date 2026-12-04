@@ -233,7 +233,7 @@ kind          = "CareerHub"
 menu          = "MENU"
 follow        = "BACKMENU"
 on.GoRace     = "goto cmscalendar"
-on.Advice     = "message not_yet"
+on.Advice     = "open cmsadvice"
 on.Workshop   = "goto cmscarcollection2"
 on.Respect    = "goto cmsrespectoverview"
 on.Stats      = "goto cmsstatsmenu"
@@ -242,6 +242,11 @@ on.Phone      = "open cmsmobilephone"
 on.Dealership = "goto cmscardealership"
 on.back       = "message career_leave"
 on.left       = "goto menu"
+
+# The advice (docs/formats/career.md, "Advice"), over the hub or the
+# calendar: FOLLOW ADVICE or IGNORE ADVICE; only SELECT answers.
+[window.cmsadvice]
+kind = "CareerAdvice"
 
 # The event calendar (docs/formats/career.md, "The calendar"): KEY (the
 # second select) opens the key on top; SKIP DAY (the third) passes a day.

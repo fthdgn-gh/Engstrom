@@ -86,6 +86,15 @@ struct CareerData {
     // A track's district number (0 none).
     int districtOf(const std::string& track) const;
     std::map<std::string, int> dealerTiers;  // by lower-case car id
+    // The advice's values the game computes in hidden code (config/career.toml
+    // [advice-open]; docs/formats/career.md, "Advice").
+    struct AdviceOpen {
+        int challengeImproved = 5;  // a crew challenge's car beaten by a stronger one
+        int prototypeMods = 4;      // PROTOTYPE MODS
+        int noRaceRight = 4;        // OMEGA TAU / PUBLIC CHAOS without the crew's RACE right
+        int noPinkRight = 3;        // ... with it, without PINK SLIP
+        int lordzThirdAny = 0;      // THE LORDZ's third search takes any event status (non-zero)
+    } adviceOpen;
 
     // A car's power as the record keeps it (bhp; game::carPower) with the
     // performance parts `parts` (indices per category, -1 stock) and the

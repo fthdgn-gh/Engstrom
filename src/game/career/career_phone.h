@@ -38,6 +38,8 @@ struct PhoneCall {
 // Adds a contact (type, "name", value) unless one of that name is there
 // (any case) or the list is full; true when added.
 bool addPhoneContact(CareerState& state, int type, const std::string& name, int value);
+// The contacts' values (a crew leader's crew, a mate's index), in order.
+std::vector<int> phoneContactValues(const CareerState& state);
 
 class CareerPhone {
 public:
@@ -62,6 +64,9 @@ public:
         int value = 0;
     };
     std::vector<Contact> contacts() const;
+    // Under a CREW CHALLENGE or IMPRESS LEGION advice, the contact of the
+    // advised crew's leader, which the contacts call by themselves (-1 none).
+    int advisedContact() const;
     // Dialling contact `n`: it rings out 4..7 s (a joined crew mate never
     // answers).
     void dial(int n);
