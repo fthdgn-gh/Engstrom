@@ -6,8 +6,8 @@
 #
 # Keyboard: WASD to drive, SPACE handbrake, SHIFT nitro, E / Q gears.
 # Pad: left stick steers, RT / LT throttle and brake, A handbrake, X nitro,
-# B reverse, RB / LB gears, Y change view, right stick glance, R3 look back,
-# L3 horn, VIEW reset.
+# B reverse, RB / LB gears, Y change view, right stick glance (left / right)
+# and the third crew order row (up / down), R3 look back, L3 horn, VIEW reset.
 
 [DRIVER1]
 STEERING = [
@@ -94,4 +94,15 @@ DRIVER_TACTICS_RIGHT = [
 DRIVER_TACTICS_LEFT = [
     { control = "KEY_4" },
     { control = "GAMEPAD_DPAD_LEFT", one_shot = true },
+]
+# The third crew order row: the game's files put it on X / Z and the pad's
+# B / X, the reverse and nitro here (each press gave an order and showed the
+# name tags): the keys 5 / 6 and the right stick's up / down instead.
+DRIVER_TACTICS3_UP = [
+    { control = "KEY_5" },
+    { control = "GAMEPAD_RIGHT_THUMB_Y", sign = "positive", one_shot = true },
+]
+DRIVER_TACTICS3_DOWN = [
+    { control = "KEY_6" },
+    { control = "GAMEPAD_RIGHT_THUMB_Y", sign = "negative", one_shot = true },
 ]

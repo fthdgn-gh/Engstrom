@@ -14,3 +14,7 @@ depth-of-field = true
 [display]
 fullscreen = true
 widescreen = true
+
+# The DualSense layout (config/controls-playstation.toml).
+[controls]
+preset = "playstation"

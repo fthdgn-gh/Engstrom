@@ -28,6 +28,7 @@
 "controls.preset.custom"  = "CUSTOM"
 "controls.preset.vita"    = "PS VITA"
 "controls.preset.vita-face" = "PS VITA BUTTONS"
+"controls.preset.playstation" = "PLAYSTATION"
 
 [french]
 "not_yet"             = "Pas encore dans Engstrom"
@@ -51,6 +52,7 @@
 "controls.preset.custom"  = "PERSONNALISÉ"
 "controls.preset.vita"    = "PS VITA"
 "controls.preset.vita-face" = "PS VITA BOUTONS"
+"controls.preset.playstation" = "PLAYSTATION"
 
 [german]
 "not_yet"             = "Noch nicht in Engstrom"
@@ -74,6 +76,7 @@
 "controls.preset.custom"  = "EIGENE"
 "controls.preset.vita"    = "PS VITA"
 "controls.preset.vita-face" = "PS VITA TASTEN"
+"controls.preset.playstation" = "PLAYSTATION"
 
 [italian]
 "not_yet"             = "Non ancora in Engstrom"
@@ -97,6 +100,7 @@
 "controls.preset.custom"  = "PERSONALIZZATO"
 "controls.preset.vita"    = "PS VITA"
 "controls.preset.vita-face" = "PS VITA TASTI"
+"controls.preset.playstation" = "PLAYSTATION"
 
 [spanish]
 "not_yet"             = "Aún no está en Engstrom"
@@ -120,6 +124,7 @@
 "controls.preset.custom"  = "PERSONALIZADO"
 "controls.preset.vita"    = "PS VITA"
 "controls.preset.vita-face" = "PS VITA BOTONES"
+"controls.preset.playstation" = "PLAYSTATION"
 
 [czech]
 "not_yet"             = "V Engstromu zatím není"
@@ -143,6 +148,7 @@
 "controls.preset.custom"  = "VLASTNÍ"
 "controls.preset.vita"    = "PS VITA"
 "controls.preset.vita-face" = "PS VITA TLAČÍTKA"
+"controls.preset.playstation" = "PLAYSTATION"
 
 [polish]
 "not_yet"             = "Jeszcze nie w Engstromie"
@@ -166,6 +172,7 @@
 "controls.preset.custom"  = "WŁASNE"
 "controls.preset.vita"    = "PS VITA"
 "controls.preset.vita-face" = "PS VITA PRZYCISKI"
+"controls.preset.playstation" = "PLAYSTATION"
 
 [russian]
 "not_yet"             = "Пока нет в Engstrom"
@@ -189,3 +196,4 @@
 "controls.preset.custom"  = "СВОЯ"
 "controls.preset.vita"    = "PS VITA"
 "controls.preset.vita-face" = "PS VITA КНОПКИ"
+"controls.preset.playstation" = "PLAYSTATION"

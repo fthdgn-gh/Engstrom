@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <map>
+#include <tuple>
 #include <sstream>
 #include <string>
 
@@ -119,16 +120,41 @@ int main() {
         check(maps.size() == 1 && maps[0].name == "DRIVER1" && unknown.empty() && !clash && keys.size() > 20,
               "config/controls-modern.toml: DRIVER1, every control known, no key twice");
         const toml::table controls = core::parseConfig(readConfig("controls.toml"), "controls.toml");
-        check(controls["presets"].as_array() && controls["presets"].as_array()->size() == 5 &&
+        check(controls["presets"].as_array() && controls["presets"].as_array()->size() == 6 &&
                   controls["rows"].as_array() && controls["rows"].as_array()->size() == 13,
-              "config/controls.toml: five presets (two of them the Vita's), thirteen rows");
-        // The Vita's presets: pad only, every control known.
-        for (const char* file : {"controls-vita.toml", "controls-vita-face.toml"}) {
+              "config/controls.toml: six presets (two the Vita's, one the PS5's), thirteen rows");
+        // The consoles' presets: pad only, every control known.
+        for (const char* file : {"controls-vita.toml", "controls-vita-face.toml", "controls-playstation.toml"}) {
             std::vector<std::string> vitaUnknown;
             const auto vitaMaps = input::parseControlsToml(readConfig(file), file, &vitaUnknown);
             check(vitaMaps.size() == 1 && vitaMaps[0].name == "DRIVER1" && vitaUnknown.empty() &&
                       vitaMaps[0].bindings.size() >= 16,
                   (std::string("config/") + file + ": DRIVER1, every control known").c_str());
+        }
+        // The PS5's: no button or stick direction drives two actions (the
+        // game's pad file had the third crew order row on the handbrake and
+        // reverse buttons).
+        {
+            const auto ps = input::parseControlsToml(readConfig("controls-playstation.toml"),
+                                                     "controls-playstation.toml", nullptr);
+            std::map<std::tuple<int, int, int>, std::string> used;
+            bool clash = false;
+            for (const input::Binding& b : ps.at(0).bindings) {
+                const auto key = std::make_tuple(int(b.control.kind), b.control.index, b.sign);
+                auto [it, added] = used.emplace(key, b.action);
+                clash = clash || (!added && it->second != b.action);
+                // A whole axis clashes with either of its halves.
+                for (int half : {-1, 1}) {
+                    if (b.sign != 0) break;
+                    auto h = used.find(std::make_tuple(int(b.control.kind), b.control.index, half));
+                    clash = clash || (h != used.end() && h->second != b.action);
+                }
+                if (b.sign != 0) {
+                    auto whole = used.find(std::make_tuple(int(b.control.kind), b.control.index, 0));
+                    clash = clash || (whole != used.end() && whole->second != b.action);
+                }
+            }
+            check(!clash, "config/controls-playstation.toml: no control drives two actions");
         }
     }
 
