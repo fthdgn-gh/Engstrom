@@ -421,8 +421,11 @@ To release:
 2. Tag that commit `v<version>` and push the tag. The Build run on the tag
    checks the tag against the version, builds every target and makes a draft
    release: each artifact as uploaded and attested, the PS5's named after its
-   title ID (`PPSA98371.zip`, as the catalog takes it), and `SHA256SUMS`.
+   title ID (`PPSA98371.zip`, as the catalog takes it), the Vita's VPK on its
+   own as well (`engstrom-<version>-vita.vpk`, for VitaDB), and `SHA256SUMS`.
 3. Write the notes on the draft (they are the store's release notes too) and
    publish it.
-4. ProsperoStore: the catalog's daily job proposes the new release for the
-   listing (`apps/PPSA98371.json` in darkxex/ps5-homebrew-catalog).
+4. The stores ([stores.md](stores.md)): ProsperoStore's daily job proposes
+   the new release for the listing (`apps/PPSA98371.json` in
+   darkxex/ps5-homebrew-catalog) and Brewstore's catalog follows it by
+   itself; VitaDB gets a `[NEW/UPDATE]` issue.

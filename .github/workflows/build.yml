@@ -406,9 +406,12 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "release/$file"
           done
           cd release
-          sha256sum *.zip > SHA256SUMS
-          cat SHA256SUMS
           [ "$(ls *.zip | wc -l)" -eq 9 ] || { echo "expected 9 files" >&2; exit 1; }
+          # The Vita's VPK on its own too, from its attested zip: the
+          # homebrew stores' downloaders (VitaDB) install a VPK, not a zip.
+          unzip -p "engstrom-$VERSION-vita.zip" engstrom-vita.vpk > "engstrom-$VERSION-vita.vpk"
+          sha256sum *.zip *.vpk > SHA256SUMS
+          cat SHA256SUMS
 
       - name: Draft release
         env:
@@ -425,4 +428,4 @@ jobs:
           Every file is an artifact of [this tag's Build run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID), byte for byte, each with a build attestation: \`gh attestation verify <file> -R $GITHUB_REPOSITORY\`. Checksums in \`SHA256SUMS\`.
           EOF
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Engstrom $VERSION" \
-            --notes-file notes.md release/*.zip release/SHA256SUMS
+            --notes-file notes.md release/*.zip release/*.vpk release/SHA256SUMS
