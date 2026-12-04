@@ -29,6 +29,12 @@ void Jobs::Ticket::wait() {
     state_.reset();
 }
 
+bool Jobs::Ticket::done() const {
+    if (!state_) return true;
+    const std::lock_guard<std::mutex> lock(state_->mutex);
+    return state_->done;
+}
+
 namespace {
 
 // A fixed amount of arithmetic, for timing threads against each other.

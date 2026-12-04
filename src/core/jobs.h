@@ -37,6 +37,8 @@ public:
         Ticket& operator=(Ticket&& other) noexcept;
         ~Ticket() { wait(); }
         void wait();
+        // Whether its job has run, without waiting (no job: true).
+        bool done() const;
 
     private:
         friend class Jobs;

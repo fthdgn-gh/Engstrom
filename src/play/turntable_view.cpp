@@ -68,6 +68,16 @@ TurntableView::~TurntableView() {
 
 void TurntableView::show(const std::string& car, const assets::CarLook& look) {
     wanted_ = Wanted{car, look};
+    read();
+}
+
+void TurntableView::read() {
+    if (!wanted_ || (reading_ && (reading_->car == wanted_->car || !reading_->ticket.done()))) return;
+    reading_ = std::make_unique<Reading>();
+    reading_->car = wanted_->car;
+    Reading* r = reading_.get();
+    const std::string dir = installDir_;
+    r->ticket = core::jobs().start([r, dir] { r->contents = scene::CarModel::readAhead(dir, r->car, true); });
 }
 
 void TurntableView::restart() {
@@ -79,7 +89,8 @@ void TurntableView::step(float seconds) {
     // A car waiting: out to black, then in with it; otherwise in.
     if (wanted_) {
         visibility_ = std::max(0.0f, visibility_ - kFadeRate * seconds);
-        if (visibility_ <= 0.0f) install();
+        read();  // (the one before it done)
+        if (visibility_ <= 0.0f && reading_->car == wanted_->car && reading_->ticket.done()) install();
     } else {
         visibility_ = std::min(1.0f, visibility_ + kFadeRate * seconds);
     }
@@ -90,9 +101,12 @@ void TurntableView::step(float seconds) {
 void TurntableView::install() {
     const Wanted w = std::move(*wanted_);
     wanted_.reset();
+    std::shared_ptr<const core::ArchiveContents> contents = std::move(reading_->contents);
+    reading_.reset();
     car_.reset();
     try {
-        car_ = std::make_unique<scene::CarModel>(device_, installDir_, w.car, nullptr, &w.look, true);
+        car_ =
+            std::make_unique<scene::CarModel>(device_, installDir_, w.car, nullptr, &w.look, true, std::move(contents));
     } catch (const std::exception& e) {
         core::logWarning(std::string("turntable: ") + e.what());
         return;

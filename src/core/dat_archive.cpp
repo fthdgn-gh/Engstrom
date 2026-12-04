@@ -101,6 +101,14 @@ std::optional<std::vector<uint8_t>> DatArchive::read(const std::string& name) {
     return readEntry(it->second);
 }
 
+ArchiveContents DatArchive::readAll() {
+    static Section& reading = section("files: archive reads");
+    const SectionTimer timer(reading);
+    ArchiveContents contents;
+    for (const auto& [hash, entry] : entries_) contents[hash] = readEntry(entry);
+    return contents;
+}
+
 std::vector<uint8_t> DatArchive::readEntry(const Entry& entry) {
     if (entry.size < 0 || entry.chunkCount < 0) {
         throw ParseError(path_ + ": corrupt entry");

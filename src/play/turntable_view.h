@@ -10,6 +10,7 @@
 
 #include "assets/car/car_look.h"
 #include "core/game_files.h"
+#include "core/jobs.h"
 #include "core/math.h"
 #include "gfx/device.h"
 #include "scene/car/car_model.h"
@@ -63,6 +64,7 @@ public:
     void draw(gfx::Device& device, const scene::UiScreen::ViewRect& rect) const;
 
 private:
+    void read();
     void install();
 
     gfx::Device& device_;
@@ -82,6 +84,15 @@ private:
         assets::CarLook look;
     };
     std::optional<Wanted> wanted_;  // a car waiting to come in
+    // A car's own archive read on a job (scene::CarModel::readAhead) while
+    // the view fades out: the read is most of a load on a console's card.
+    // One at a time; a car chosen meanwhile is read after it.
+    struct Reading {
+        std::string car;
+        std::shared_ptr<const core::ArchiveContents> contents;  // the job's
+        core::Jobs::Ticket ticket;                              // (destroyed first: waits for the job)
+    };
+    std::unique_ptr<Reading> reading_;
     float visibility_ = 0.6f;       // as the window opens
     float yaw_ = 0;
     std::minstd_rand random_;

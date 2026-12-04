@@ -58,8 +58,13 @@ std::shared_ptr<DatArchive> archiveAt(const std::string& path) {
 } // namespace
 
 void GameFiles::mount(const std::string& archive) {
+    mount(archive, nullptr);
+}
+
+void GameFiles::mount(const std::string& archive, std::shared_ptr<const ArchiveContents> contents) {
     const auto path = findLoose(archive);
     archives_.push_back(archiveAt(path ? *path : installDir_ + archive));
+    contents_.push_back(std::move(contents));
     std::string folder = archive;
     if (folder.size() > 4 && toLower(folder.substr(folder.size() - 4)) == ".dat") folder.resize(folder.size() - 4);
     archiveFolders_.push_back(folder);
@@ -116,12 +121,24 @@ std::optional<std::vector<uint8_t>> GameFiles::read(const std::string& name) {
     if (!layers().mods.empty()) {
         if (auto data = modFile(name, true)) return data;
     }
-    for (auto it = archives_.rbegin(); it != archives_.rend(); ++it) {
-        if (auto data = (*it)->read(name)) {
+    for (size_t i = archives_.size(); i-- > 0;) {
+        if (contents_[i]) {
+            const auto found = contents_[i]->find(datNameHash(name));
+            if (found != contents_[i]->end()) return found->second;
+        } else if (auto data = archives_[i]->read(name)) {
             return data;
         }
     }
     return std::nullopt;
+}
+
+std::shared_ptr<const ArchiveContents> GameFiles::readAhead(const std::string& archive) const {
+    try {
+        const auto path = findLoose(archive);
+        return std::make_shared<const ArchiveContents>(archiveAt(path ? *path : installDir_ + archive)->readAll());
+    } catch (const std::exception&) {
+        return nullptr;  // (mount reports it)
+    }
 }
 
 std::optional<std::string> GameFiles::findLoose(const std::string& relativePath) const {

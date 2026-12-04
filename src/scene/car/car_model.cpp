@@ -20,6 +20,11 @@ namespace scene {
 
 namespace {
 
+// The car's own archive: cars/<car>.dat, or the menus' copy.
+std::string ownArchive(const std::string& car, bool menuCopy) {
+    return "cars/" + car + (menuCopy ? "_ui" : "") + ".dat";
+}
+
 // Guesses how a material blends from its program name and flags. The game
 // presumably maps its 36 programs to shaders in code we have not read yet;
 // this is close enough to judge the models (docs/formats/materials.md).
@@ -49,8 +54,14 @@ std::vector<assets::Paint> loadPaints(const std::string& installDir) {
     return {};
 }
 
+std::shared_ptr<const core::ArchiveContents> CarModel::readAhead(const std::string& installDir, const std::string& car,
+                                                                 bool menuCopy) {
+    return core::GameFiles(installDir).readAhead(ownArchive(core::toLower(car), menuCopy));
+}
+
 CarModel::CarModel(gfx::Device& device, const std::string& installDir, const std::string& car,
-                   const assets::Paint* paint, const assets::CarLook* look, bool menuCopy)
+                   const assets::Paint* paint, const assets::CarLook* look, bool menuCopy,
+                   std::shared_ptr<const core::ArchiveContents> own)
     : device_(device), files_(installDir), car_(core::toLower(car)), paint_(paint) {
     static core::Section& building = core::section("load: a car model");
     const core::SectionTimer timer(building);
@@ -58,7 +69,7 @@ CarModel::CarModel(gfx::Device& device, const std::string& installDir, const std
     for (const char* archive : {"scripts.dat", "textures.dat", "cartextures.dat", "mesh.dat", "carmesh.dat"}) {
         files_.mount(archive);
     }
-    files_.mount("cars/" + car_ + (menuCopy ? "_ui" : "") + ".dat");
+    files_.mount(ownArchive(car_, menuCopy), std::move(own));
     if (look) look_ = *look;
 
     if (auto defs = files_.read("cardefs.txt")) {

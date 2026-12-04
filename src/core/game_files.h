@@ -28,6 +28,14 @@ public:
     // ("textures.dat", "cars/350z.dat"). Later mounts are searched first.
     // Throws if the archive cannot be opened.
     void mount(const std::string& archive);
+    // The same, its entries served from `contents` (readAhead's, for it).
+    void mount(const std::string& archive, std::shared_ptr<const ArchiveContents> contents);
+
+    // Every entry of `archive` (a path as mount takes it), uncompressed: a
+    // load that reads most of an archive (a car's) reads it this way on
+    // another thread first, then mounts it with the contents. Any thread;
+    // nothing if the archive cannot be opened or read.
+    std::shared_ptr<const ArchiveContents> readAhead(const std::string& archive) const;
 
     // True if any mounted archive has `name`.
     bool contains(const std::string& name) const;
@@ -82,6 +90,7 @@ private:
     // read once a run, not each time a screen opens one (slow from a
     // console's card). Reads are safe from any thread (DatArchive).
     std::vector<std::shared_ptr<DatArchive>> archives_;
+    std::vector<std::shared_ptr<const ArchiveContents>> contents_;  // each archive's read ahead, or none
     std::vector<std::string> archiveFolders_;  // each archive's path without ".dat", as mods mirror it
 };
 

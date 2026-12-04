@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -28,10 +29,18 @@ public:
     // colour stored in the car's materials. `look` dresses it as a car record
     // does (its parts, rims, paint...; docs/formats/car-defs.md "Visual
     // parts"); it replaces `paint`. `menuCopy`: from the menus' copy of the
-    // car, cars/<car>_ui.dat (the race list's turntable). Throws on a
+    // car, cars/<car>_ui.dat (the race list's turntable). `own`: that
+    // archive read ahead (readAhead), else it is read now. Throws on a
     // missing car or model.
     CarModel(gfx::Device& device, const std::string& installDir, const std::string& car,
-             const assets::Paint* paint = nullptr, const assets::CarLook* look = nullptr, bool menuCopy = false);
+             const assets::Paint* paint = nullptr, const assets::CarLook* look = nullptr, bool menuCopy = false,
+             std::shared_ptr<const core::ArchiveContents> own = nullptr);
+
+    // The car's own archive, read on any thread before the model is made:
+    // most of a load's time on a console's card (a menu car, ~5 MB
+    // inflated).
+    static std::shared_ptr<const core::ArchiveContents> readAhead(const std::string& installDir, const std::string& car,
+                                                                  bool menuCopy);
     ~CarModel() override;
 
     CarModel(const CarModel&) = delete;

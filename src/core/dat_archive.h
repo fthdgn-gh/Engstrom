@@ -15,6 +15,10 @@ namespace core {
 // backslash separators, e.g. "mesh\\mats\\black2.pmd".
 uint32_t datNameHash(const std::string& path);
 
+// An archive's every entry, uncompressed, by its name's hash
+// (DatArchive::readAll).
+using ArchiveContents = std::unordered_map<uint32_t, std::vector<uint8_t>>;
+
 class DatArchive {
 public:
     // Opens the archive and reads its entry table. Throws ParseError or
@@ -30,6 +34,10 @@ public:
     // name. `name` uses the game's form ("textures\\black2.ddt"); case and
     // forward slashes do not matter.
     std::optional<std::vector<uint8_t>> read(const std::string& name);
+
+    // Every entry, uncompressed: for a load that reads most of an archive,
+    // done on another thread beforehand (GameFiles::readAhead).
+    ArchiveContents readAll();
 
 private:
     struct Entry {
