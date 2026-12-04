@@ -373,6 +373,8 @@ public:
     // Meshes ------------------------------------------------------------------
 
     MeshId createMesh(const std::vector<Vertex>& vertices, const std::vector<uint16_t>& indices) override {
+        static core::Section& making = core::section("gfx: meshes made");
+        const core::SectionTimer timer(making);
         Mesh m;
         glGenBuffers(1, &m.vertices);
         glBindBuffer(GL_ARRAY_BUFFER, m.vertices);
@@ -386,6 +388,8 @@ public:
     }
 
     void destroyMesh(MeshId mesh) override {
+        static core::Section& freeing = core::section("gfx: meshes freed");
+        const core::SectionTimer timer(freeing);
         Mesh* m = meshes_.find(mesh);
         if (!m) return;
         release(*m);

@@ -3,7 +3,8 @@
 // How fast the menus' frames come (play::FrameStats is the race's): every
 // 10 seconds the log gets the frame rate and where a frame's time went:
 // input, the front end's 1/60 s steps (and how many a frame took), its
-// drawing, and the device's share of that drawing (gfx::Device::takeCost).
+// drawing, the device's share of that drawing (gfx::Device::takeCost) and
+// the worst frame; a frame over 250 ms is logged as it happens (a stall).
 // For judging a target's menus from its log alone.
 
 #include "gfx/device.h"
@@ -31,8 +32,10 @@ private:
     bool started_ = false;
     Clock::time_point lapStart_;
     Clock::time_point periodStart_;
+    Clock::time_point frameStart_;  // the last frame's end
     uint32_t frames_ = 0;
     uint64_t steps_ = 0;
+    double worst_ = 0.0;  // ms
     double parts_[int(Part::Count)] = {};
     gfx::Device::Cost device_;
 };

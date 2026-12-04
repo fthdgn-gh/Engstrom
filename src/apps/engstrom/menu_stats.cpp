@@ -11,6 +11,7 @@ namespace engstrom {
 namespace {
 
 constexpr double kPeriod = 10.0;  // seconds between log lines
+constexpr double kSlow = 250.0;   // ms: a frame this long is logged as it happens (a stall)
 
 } // namespace
 
@@ -25,11 +26,21 @@ void MenuStats::frame(int steps, const gfx::Device::Cost& device) {
     if (!started_) {
         started_ = true;
         periodStart_ = now;
+        frameStart_ = now;
         frames_ = 0;
         steps_ = 0;
+        worst_ = 0.0;
         std::fill(std::begin(parts_), std::end(parts_), 0.0);
         device_ = {};
         return;
+    }
+    const double ms = std::chrono::duration<double, std::milli>(now - frameStart_).count();
+    frameStart_ = now;
+    worst_ = std::max(worst_, ms);
+    if (ms >= kSlow) {
+        char slow[64];
+        std::snprintf(slow, sizeof slow, "menu: a frame took %.0f ms", ms);
+        core::logInfo(slow);
     }
     ++frames_;
     steps_ += uint64_t(steps);
@@ -39,13 +50,13 @@ void MenuStats::frame(int steps, const gfx::Device::Cost& device) {
     const double seconds = std::chrono::duration<double>(now - periodStart_).count();
     if (seconds < kPeriod) return;
     const auto part = [&](Part p) { return parts_[int(p)] / frames_; };
-    char line[320];
+    char line[360];
     std::snprintf(line, sizeof line,
                   "menu frames: %.1f fps, average %.1f ms (input %.1f, steps %.1f: %.1f a frame, draw %.1f; device: "
-                  "%.0f draws, recording %.1f, submitting %.1f)",
+                  "%.0f draws, recording %.1f, submitting %.1f), worst %.1f ms",
                   frames_ / seconds, seconds * 1000.0 / frames_, part(Part::Input), part(Part::Steps),
-                  double(steps_) / frames_, part(Part::Draw), double(device_.draws) / frames_,
-                  device_.drawMs / frames_, device_.submitMs / frames_);
+                  double(steps_) / frames_, part(Part::Draw), double(device_.draws) / frames_, device_.drawMs / frames_,
+                  device_.submitMs / frames_, worst_);
     std::string text = line;
     // The busiest timed sections (core/sections.h), a frame's share.
     const std::vector<core::SectionTime> sections = core::takeSections();
@@ -59,6 +70,7 @@ void MenuStats::frame(int steps, const gfx::Device::Cost& device) {
     periodStart_ = now;
     frames_ = 0;
     steps_ = 0;
+    worst_ = 0.0;
     std::fill(std::begin(parts_), std::end(parts_), 0.0);
     device_ = {};
 }
