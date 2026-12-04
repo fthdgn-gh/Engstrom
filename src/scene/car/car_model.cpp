@@ -635,6 +635,11 @@ const CarModel::Material& CarModel::material(const std::string& name) {
         m.shading = gfx::Shading::Chrome;
         m.blend = gfx::BlendMode::Opaque;
     }
+    if (program == "unlit opaque" || program == "unlit ablend") {
+        // Unlit programs (the lit lamps: <car>_BRKLIGHT, _REVLIGHT,
+        // _LIGHTSON): texture x colour, no lighting, so they glow at night.
+        m.shading = gfx::Shading::Unlit;
+    }
     if (program.rfind("vert-col", 0) == 0) {
         // Vert-Col programs (the nitro flame): texture x vertex colour,
         // doubled, unlit (as scene::EffectMaterials).
