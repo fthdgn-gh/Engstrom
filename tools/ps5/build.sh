@@ -14,6 +14,8 @@
 #   5. Engstrom with the payload SDK's toolchain into build/ps5-release, linked into the title
 #
 # The dependencies are built once and reused; delete $ENGSTROM_PS5_DEPS to start over.
+# ENGSTROM_PS5_BUILD: another build folder; ENGSTROM_PS5_CMAKE_ARGS: more CMake options
+# (a diagnostic build: ENGSTROM_PS5_BUILD=build/ps5-logs ENGSTROM_PS5_CMAKE_ARGS=-DENGSTROM_LOGS=ON).
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
@@ -146,7 +148,7 @@ export SDL_LICENSE=$sdl/LICENSE.txt
 mkdir -p "$build"
 cmake -S "$here" -B "$build" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$sdk/toolchain/prospero.cmake" \
     -DCMAKE_BUILD_TYPE=Release -DENGSTROM_PS5_SDL_DIR="$sdl" -DPS5_VULKAN_DIR="$vulkan" \
-    -DPS5_DEVILUTIONX_DIR="$dx" -DPS5_PAYLOAD_SDK="$sdk" > "$build/configure.log" 2>&1 ||
+    -DPS5_DEVILUTIONX_DIR="$dx" -DPS5_PAYLOAD_SDK="$sdk" ${ENGSTROM_PS5_CMAKE_ARGS:-} > "$build/configure.log" 2>&1 ||
     { tail -40 "$build/configure.log" || true; die "cmake configure (log: $build/configure.log)"; }
 grep -i "ffmpeg\|movies" "$build/configure.log" | head -2 || true
 config=$(find "$build/sdl" -name SDL_build_config.h -path '*build_config*' | head -1)

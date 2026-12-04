@@ -64,8 +64,21 @@ keeps the dependencies (about 1 GiB) until the pins change; its artifact is
 - **The screen**: the game renders at the console's output (3840 x 2160 on
   a 4K screen); text is scaled past the game's largest font files
   (frontend.md, "Wide screens").
+- **The splash**: while a title starts the shell shows its `sce_sys/pic1.dds`
+  over the title's frames until the title dismisses it
+  (`sceSystemServiceHideSplashScreen`, called once the window is made). A
+  title without one shows none; a missed call leaves the splash up over a
+  game that runs, sound and all.
+- **Controls**: the PLAYSTATION preset (`config/controls-playstation.toml`)
+  on a first run: R2 / L2 throttle and brake, the face buttons as the PS
+  Vita's.
 - **The log**: `/data/engstrom/engstrom.log`, started afresh each run and
-  never past 1 MiB, with SDL's own messages and FFmpeg's failures in it.
+  never past 1 MiB. A release build logs errors only; for a full log, a
+  build with `ENGSTROM_PS5_BUILD=build/ps5-logs
+  ENGSTROM_PS5_CMAKE_ARGS=-DENGSTROM_LOGS=ON tools/ps5/build.sh` (and a
+  `/data/engstrom/dev.toml` with `[log] diagnostics = true` for every
+  note). The console's kernel log (klogsrv, port 3232) shows the title's
+  launch, its end and the shell's view of it.
 - **Memory**: the title asks for 1 GiB of flexible memory
   (`kernel.flexibleMemorySize` in `cmake/ps5/sce_sys/param.json`); the
   console refused a title asking for 2 GiB. Loading keeps the GPU uploads in

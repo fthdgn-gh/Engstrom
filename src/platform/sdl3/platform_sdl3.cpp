@@ -29,6 +29,12 @@ extern "C" void userAppInit(void) {
 }
 #endif
 
+#ifdef __PROSPERO__
+// The PS5's system calls Engstrom makes itself (the homebrew SDK has no headers for them).
+extern "C" int sceKernelAvailableFlexibleMemorySize(size_t* size);
+extern "C" int sceSystemServiceHideSplashScreen(void);
+#endif
+
 #ifdef __vita__
 #include <malloc.h>
 #include <psp2/kernel/sysmem.h>
@@ -262,6 +268,12 @@ public:
         if (!window_) {
             throw std::runtime_error(std::string("SDL_CreateWindow failed: ") + SDL_GetError());
         }
+#ifdef __PROSPERO__
+        // The shell shows the title's splash (sce_sys/pic1.dds) over its
+        // frames until the title dismisses it.
+        const int splash = sceSystemServiceHideSplashScreen();
+        if (splash != 0) core::logWarning("the PS5's splash not dismissed: " + std::to_string(splash));
+#endif
         startTicks_ = SDL_GetTicksNS();
     }
 
@@ -533,9 +545,6 @@ std::string executableFolder() {
     return path ? std::string(path) : std::string();
 }
 
-#ifdef __PROSPERO__
-extern "C" int sceKernelAvailableFlexibleMemorySize(size_t* size);
-#endif
 
 std::string memoryNote() {
 #ifdef __PROSPERO__
