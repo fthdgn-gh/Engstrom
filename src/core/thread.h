@@ -7,8 +7,9 @@
 //
 // A thread may say which core it belongs on. Only the Vita takes it (three
 // cores, and its threads left alone crowd the main thread's): the main
-// thread on the first, the jobs on the second, the rest (the sound's mixing
-// and decoding, a movie's) on the third. Elsewhere the system places them.
+// thread on the first, the jobs and a movie's decoding on the second, the
+// sound's mixing and decoding on the third. Elsewhere the system places
+// them.
 
 #include <cstddef>
 #include <functional>

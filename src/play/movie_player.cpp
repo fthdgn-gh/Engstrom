@@ -6,7 +6,9 @@
 #include "core/text.h"
 #include "play/streamed_sound.h"
 
+#include <chrono>
 #include <cmath>
+#include <cstdio>
 
 namespace play {
 
@@ -25,9 +27,17 @@ bool MoviePlayer::play(const std::string& name, bool looped) {
     }
     if (!playing() && core::toLower(name) == failed_) return false;
     stop();
+    using Clock = std::chrono::steady_clock;
+    const auto msSince = [](Clock::time_point t) {
+        return std::chrono::duration<double, std::milli>(Clock::now() - t).count();
+    };
+    const Clock::time_point start = Clock::now();
+    double findMs = 0.0;
     core::GameFiles files(installDir_);
     for (const char* ext : {".webm", ".ogv", ".mkv", ".mp4", ".m4v", ".mov", ".bik"}) {
+        Clock::time_point t = Clock::now();
         const auto path = files.findLayered("movies/" + name + ext);
+        findMs += msSince(t);
         if (!path) continue;
         decoder_ = video::open(*path);
         if (!decoder_) continue;
@@ -46,13 +56,29 @@ bool MoviePlayer::play(const std::string& name, bool looped) {
     name_ = name;
     looped_ = looped;
     time_ = 0.0;
+    const double openMs = msSince(start) - findMs;
+    Clock::time_point t = Clock::now();
     if (soundOut_) soundOut_(streamFile(path_, 0.0, 1e12, track_));
+    const double soundMs = msSince(t);
     // The first picture now, then the thread decodes the rest.
+    t = Clock::now();
     if (decoder_->frameAt(0.0, frame_)) upload();
+    if (core::diagnosticsOn()) {
+        char line[200];
+        std::snprintf(
+            line, sizeof line,
+            "movie %s: started in %.0f ms (finding %.0f, opening %.0f, its sound %.0f, the first picture %.0f)",
+            name.c_str(), msSince(start), findMs, openMs, soundMs, msSince(t));
+        core::logDiagnostic(line);
+    }
     quit_ = false;
     wanted_ = -1.0;
     fresh_ = false;
-    thread_ = core::Thread([this] { decode(); }, core::CoreUse::Background);
+    // On the jobs' core, not the sound's: a large picture (the THQ logo's
+    // 1024x768) takes most of a 25 fps frame to decode on the Vita, and the
+    // movie's sound decodes on the sound's core meanwhile. The front end
+    // leaves the jobs' core mostly idle.
+    thread_ = core::Thread([this] { decode(); }, core::CoreUse::Jobs);
     return true;
 }
 
