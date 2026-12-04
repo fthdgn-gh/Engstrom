@@ -196,21 +196,28 @@ assets::CarLook CustomScreens::carLook() {
     return looks.empty() ? assets::CarLook{} : looks[0];
 }
 
-std::string CustomScreens::flagFor(const std::string& country) const {
-    std::string flag;
-    if (auto data = core::GameFiles::readConfig("car-flags.toml")) {
-        try {
-            const toml::table config = core::parseConfig({data->begin(), data->end()}, "car-flags.toml");
-            const std::string key = core::toLower(country);
-            if (const toml::node* n = config.get(key)) flag = core::configText(*n);
-            if (flag.empty()) {
-                if (const toml::node* n = config.get("other")) flag = core::configText(*n);
+std::string CustomScreens::flagFor(const std::string& country) {
+    // (The screen asks every step: the file is read once.)
+    if (!flags_) {
+        flags_.emplace();
+        if (auto data = core::GameFiles::readConfig("car-flags.toml")) {
+            try {
+                const toml::table config = core::parseConfig({data->begin(), data->end()}, "car-flags.toml");
+                for (const auto& [key, node] : config) (*flags_)[std::string(key.str())] = core::configText(node);
+            } catch (const std::exception& e) {
+                core::logWarning(e.what());
             }
-        } catch (const std::exception& e) {
-            core::logWarning(e.what());
         }
     }
-    return flag;
+    auto found = flags_->find(core::toLower(country));
+    if (found == flags_->end() || found->second.empty()) found = flags_->find("other");
+    return found != flags_->end() ? found->second : std::string();
+}
+
+bool CustomScreens::hasLogo(const std::string& maker) {
+    if (maker.empty()) return false;
+    if (auto known = logos_.find(maker); known != logos_.end()) return known->second;
+    return logos_[maker] = uiFiles_.read("textures\\ui_" + maker + ".ddt").has_value();
 }
 
 int CustomScreens::driveClass(const std::string& car) {
@@ -268,7 +275,7 @@ void CustomScreens::showCar(play::FrontEndWindow& w) {
     // (config/car-flags.toml), from its MANUFACTURER line; a maker the
     // install has no logo for hides both (the port's choice).
     const std::string maker = def ? core::toLower(def->manufacturer) : std::string();
-    const bool known = !maker.empty() && uiFiles_.read("textures\\ui_" + maker + ".ddt").has_value();
+    const bool known = hasLogo(maker);
     s.setVisible("CARLOGO", known);
     s.setVisible("CARORIGIN", known);
     if (known) {

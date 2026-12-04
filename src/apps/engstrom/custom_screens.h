@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <random>
 #include <string>
 #include <vector>
@@ -86,7 +87,8 @@ private:
     std::unique_ptr<game::ArcadeUnlocks> makeUnlocks() const;
     int carBhp(const std::string& car, int modLevel, int partsLevel);
     int driveClass(const std::string& car);                 // 0 FWD, 1 RWD, 2 4WD
-    std::string flagFor(const std::string& country) const;  // config/car-flags.toml
+    std::string flagFor(const std::string& country);        // config/car-flags.toml (read once)
+    bool hasLogo(const std::string& maker);                 // ui.dat has ui_<maker> (looked up once)
     void showPage(play::FrontEndWindow& w);                 // the setup page's items
     void pageChanged(play::FrontEndWindow& w);              // the highlighted item taken as the choice
     const std::vector<std::string>& districtRoutes(int district);
@@ -108,6 +110,8 @@ private:
     std::unique_ptr<game::PartsData> parts_;          // read when first needed
     std::map<std::string, int> bhp_;                  // by car and parts
     std::map<std::string, int> classes_;              // by car (driveClass)
+    std::map<std::string, bool> logos_;               // by maker (hasLogo)
+    std::optional<std::map<std::string, std::string>> flags_;  // by country (flagFor)
     // The colour shown, by car (kept for the session): a palette entry once
     // UP / DOWN chose one, else the car's own (collection_).
     std::map<std::string, int> paint_;
