@@ -122,11 +122,12 @@ int main() {
         check(maps.size() == 1 && maps[0].name == "DRIVER1" && unknown.empty() && !clash && keys.size() > 20,
               "config/controls-modern.toml: DRIVER1, every control known, no key twice");
         const toml::table controls = core::parseConfig(readConfig("controls.toml"), "controls.toml");
-        check(controls["presets"].as_array() && controls["presets"].as_array()->size() == 6 &&
+        check(controls["presets"].as_array() && controls["presets"].as_array()->size() == 7 &&
                   controls["rows"].as_array() && controls["rows"].as_array()->size() == 13,
-              "config/controls.toml: six presets (two the Vita's, one the PS5's), thirteen rows");
+              "config/controls.toml: seven presets (two the Vita's, one the PS5's, one the Switch 2's), thirteen rows");
         // The consoles' presets: pad only, every control known.
-        for (const char* file : {"controls-vita.toml", "controls-vita-face.toml", "controls-playstation.toml"}) {
+        for (const char* file : {"controls-vita.toml", "controls-vita-face.toml", "controls-playstation.toml",
+                                 "controls-switch.toml"}) {
             std::vector<std::string> vitaUnknown;
             const auto vitaMaps = input::parseControlsToml(readConfig(file), file, &vitaUnknown);
             check(vitaMaps.size() == 1 && vitaMaps[0].name == "DRIVER1" && vitaUnknown.empty() &&
@@ -139,7 +140,7 @@ int main() {
         // its glance on the right stick and the third crew order row on B and
         // X, which drove a second action under the presets' own.
         for (const char* file : {"controls-modern.toml", "controls-vita.toml", "controls-vita-face.toml",
-                                 "controls-playstation.toml"}) {
+                                 "controls-playstation.toml", "controls-switch.toml"}) {
             const auto maps = input::parseControlsToml(readConfig(file), file, nullptr);
             std::map<std::tuple<int, int, int>, std::string> used;  // (kind, index, sign) -> action
             bool clash = false;

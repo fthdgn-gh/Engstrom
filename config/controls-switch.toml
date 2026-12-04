@@ -1,0 +1,78 @@
+# The NINTENDO SWITCH controls preset, the Switch 2's default
+# (config/defaults/switch2.toml; offered on the Switch 2 only). The Switch's
+# racing games ported from other consoles keep their buttons' places, the
+# labels aside: ZR gas and ZL brake (Burnout Paradise Remastered, GRID
+# Autosport), boost on the bottom face button, B (Burnout Paradise). So this
+# is the PLAYSTATION preset (controls-playstation.toml) place for place.
+# ZR and ZL are digital on the Joy-Con 2 and the Pro Controller: full gas or
+# none, as in those games. Each list replaces all of the game's bindings of
+# that action. The syntax: docs/formats/controls.md, "Your own bindings".
+# Pad names are places: A the bottom button (Switch B), B the right (Switch
+# A), X the left (Switch Y), Y the top (Switch X), WHITE L, BLACK R, BACK -.
+#
+# ZR gas, ZL brake, Y reverse, B nitro, A handbrake, X change view,
+# R / L gear up / down, right stick click look back, left stick click horn,
+# right stick left / right glance, up / down the third crew order row,
+# +Control Pad the other crew orders, - reset, + pause.
+
+[DRIVER1]
+STEERING = [
+    { control = "GAMEPAD_LEFT_THUMB_X", analogue = true },
+]
+THROTTLE = [
+    { control = "GAMEPAD_RIGHT_TRIGGER", analogue = true },
+]
+BRAKE = [
+    { control = "GAMEPAD_LEFT_TRIGGER", analogue = true },
+]
+REVERSE = [
+    { control = "GAMEPAD_X", analogue = true },
+]
+NITRO = [
+    { control = "GAMEPAD_A" },
+]
+HANDBRAKE = [
+    { control = "GAMEPAD_B", analogue = true },
+]
+CHANGE_CAMERA = [
+    { control = "GAMEPAD_Y", one_shot = true },
+]
+GEAR_UP = [
+    { control = "GAMEPAD_BLACK", one_shot = true },
+]
+GEAR_DOWN = [
+    { control = "GAMEPAD_WHITE", one_shot = true },
+]
+REAR_VIEW = [
+    { control = "GAMEPAD_RIGHT_THUMB" },
+]
+DRIVER_HORN = [
+    { control = "GAMEPAD_LEFT_THUMB" },
+]
+# The glance, with the dead zone of MODERN (controls-modern.toml).
+DRIVER_CAMERA_PAN = [
+    { control = "GAMEPAD_RIGHT_THUMB_X", analogue = true, deadzone = 0.3 },
+]
+RESET = [
+    { control = "GAMEPAD_BACK", one_shot = true },
+]
+DRIVER_TACTICS_UP = [
+    { control = "GAMEPAD_DPAD_UP", one_shot = true },
+]
+DRIVER_TACTICS_DOWN = [
+    { control = "GAMEPAD_DPAD_DOWN", one_shot = true },
+]
+DRIVER_TACTICS_RIGHT = [
+    { control = "GAMEPAD_DPAD_RIGHT", one_shot = true },
+]
+DRIVER_TACTICS_LEFT = [
+    { control = "GAMEPAD_DPAD_LEFT", one_shot = true },
+]
+# The third crew order row: the game's pad file puts it on A and Y here
+# (its B and X), so the handbrake and reverse gave crew orders.
+DRIVER_TACTICS3_UP = [
+    { control = "GAMEPAD_RIGHT_THUMB_Y", sign = "positive", one_shot = true },
+]
+DRIVER_TACTICS3_DOWN = [
+    { control = "GAMEPAD_RIGHT_THUMB_Y", sign = "negative", one_shot = true },
+]

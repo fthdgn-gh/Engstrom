@@ -1,6 +1,10 @@
 # Switch 2 first-run options (over Engstrom's defaults; docs/port/switch2.md).
 # The GPU is a desktop-class one: graphics stay at Engstrom's defaults.
 
+# The Switch layout (config/controls-switch.toml).
+[controls]
+preset = "switch"
+
 [display]
 fullscreen = true
 widescreen = true

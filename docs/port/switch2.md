@@ -59,6 +59,14 @@ same name (building.md, "Releases").
   graphics keep Engstrom's defaults, the GPU being a desktop-class one.
 - The main menu has no QUIT: the HOME button leaves a program, as on the
   other consoles (`config/frontend.toml`).
+- **Controls**: the NINTENDO SWITCH preset (`config/controls-switch.toml`)
+  on a first run: ZR gas, ZL brake, B nitro, A handbrake, Y reverse, X
+  change view, R / L gears. The Switch's ports of other consoles' racing
+  games keep the buttons' places (ZR / ZL pedals in Burnout Paradise
+  Remastered and GRID Autosport, B boost in Burnout Paradise), so it is the
+  PS5's PLAYSTATION preset place for place. Mario Kart's A to accelerate
+  was not followed: Juiced's pedals and nitro want the triggers and the
+  thumb free, as in those games.
 - The program gets about 6.8 GiB and six CPU cores.
 
 ## Licences

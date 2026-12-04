@@ -32,6 +32,7 @@ presets = [
     { name = "vita", label = "PS VITA", file = "controls-vita.toml", targets = ["vita"] },
     { name = "vita-face", label = "PS VITA BUTTONS", file = "controls-vita-face.toml", targets = ["vita"] },
     { name = "playstation", label = "PLAYSTATION", file = "controls-playstation.toml", targets = ["ps5"] },
+    { name = "switch", label = "NINTENDO SWITCH", file = "controls-switch.toml", targets = ["switch2"] },
     { name = "custom", label = "CUSTOM" },
 ]
 
