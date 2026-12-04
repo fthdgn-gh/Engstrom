@@ -1072,6 +1072,21 @@ void UiScreen::drawText(gfx::Device& device, float width, float height, const st
     if (f) glyphs(device, *f, nativeDrawScale(width_, height_), x, baseline, codePoints(s), rgba, 0.0f);
 }
 
+float UiScreen::textScale(float width, float height) {
+    const float k = nativeTextFactor(std::max(height, 1.0f));
+    return nativeTextScale(std::max(width, 1.0f) * k, std::max(height, 1.0f) * k);
+}
+
+float UiScreen::textStep(float width, float height, const std::string& fontName, float pixels) {
+    width = std::max(width, 1.0f);
+    height = std::max(height, 1.0f);
+    const Font* drawn = font(fontName, nativeFontWidth(width, height));
+    const Font* base = font(fontName, 800);
+    if (!drawn || !base || base->data.lineHeight() <= 0) return pixels * textScale(width, height);
+    const float size = float(drawn->data.lineHeight()) * nativeDrawScale(width, height) / float(base->data.lineHeight());
+    return pixels * std::max(size, 1.0f);
+}
+
 float UiScreen::textWidth(float width, float height, const std::string& fontName, const std::string& s) {
     width = std::max(width, 1.0f);
     height = std::max(height, 1.0f);

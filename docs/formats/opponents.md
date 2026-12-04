@@ -308,6 +308,9 @@ while the race runs (not in the pause); a race starts with the tags up
 units of the +15/−30 (the port takes pixels, y down); whether a held key
 re-arms the timer (the port: yes, while held); an arcade driver's short
 name (the port uses the crew file's driver name). `play::drawNameTags`.
+The port keeps the steps in proportion to the text drawn (the game's where
+its 800 font files are; `scene::UiScreen::textStep`), as the fixed steps
+overlapped with the larger files.
 
 **The difficulty** (A.I. DIFFICULTY, GAME page: NORMAL or HARD) is read
 live each frame, so a change in the pause's OPTIONS takes at once. Hard

@@ -75,9 +75,12 @@ void drawNameTags(gfx::Device& device, scene::UiScreen& screen, const game::Race
                                  tag.white ? 1.0f : 0.0f, 1.0f - z / kTagFade};
         // Each line centred across the point; each line's place from the
         // last one's, truncated (the game's text call truncates in place).
+        // The game's steps, in proportion to the text (UiScreen::textStep:
+        // they overlapped with the game's larger font files).
         float y = std::trunc(sy);
+        const float unit = screen.textStep(v.width, v.height, kFont, 1.0f);
         const auto line = [&](const std::string& text, float dy) {
-            y = std::trunc(y + dy);
+            y = std::trunc(y + dy * unit);
             if (text.empty()) return;
             const float w = screen.textWidth(v.width, v.height, kFont, text);
             screen.drawText(device, v.width, v.height, kFont, std::trunc(sx - w * 0.5f), y, text, colour);

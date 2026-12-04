@@ -229,6 +229,16 @@ public:
                   const std::string& text, const float rgba[4]);
     // drawText's width of `text`, pixels.
     float textWidth(float width, float height, const std::string& fontName, const std::string& text);
+    // How far drawText's text is drawn past the game's largest font files on
+    // a screen of `width` x `height` (1 on every screen the game knew, 1.8 at
+    // 3840 x 2160): the pixel steps the game's code puts between such lines
+    // and from the screen's edges scale by it, so the lines keep apart.
+    static float textScale(float width, float height);
+    // A step of `pixels` the game's code puts between drawText lines in
+    // `fontName`, for that screen: the game's own where its 800 font files
+    // are drawn, and in proportion to the text where larger files (or
+    // textScale) draw it bigger, as the game's fixed steps overlapped there.
+    float textStep(float width, float height, const std::string& fontName, float pixels);
 
 private:
     struct State {

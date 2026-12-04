@@ -215,6 +215,12 @@ track (by its district, in English in every
 language); the port keeps the pairs in `config/districts.toml`. The HUD is
 hidden during the intro and shown from mode 10 on.
 
+The port's: the game's fixed 20 px overlap the two lines where its larger
+font files draw the text (1600 x 1200; the port's 4K scaling), so the step
+is kept in proportion to the text drawn, the game's 20 px where the 800
+files are (`scene::UiScreen::textStep`); x and the 90 scale as the text past
+the game's largest files (`textScale`, 1 on every screen the game knew).
+
 ## Pre-start sweep (mode 10)
 
 On entry: the grid's mean M, half width a and half length b across the
