@@ -333,8 +333,22 @@ HUD ~90, the effects ~25.
   of 360-660. On the Vita, merging alone (before the pages) took the wet
   race to 20-23 fps (track 7.5-14 ms) and the first career race (dry, 2
   cars) to 29-31 fps.
+- Geometry rebuilt every frame (particles, flares, screen drops, ground
+  decals, projected shadows, skid marks) refills one stream mesh each
+  (`gfx::Device::createStreamMesh`): vitaGL drew each from a new buffer,
+  ~50 allocations and frees a frame at ~68 us each. A stream mesh stays in
+  main memory and draws from client arrays, which vitaGL copies into its
+  circular per-frame pool. The wet race's effects: ~11.5 to ~9.5 ms.
 - Next, by size: the track's draws (objects sharing a material merged), the
   cars' (~50 draws a car), the HUD's.
+
+Seen on the console only (2026-12-04, open):
+- West Anderson's distant hills drawn black with whole pieces missing
+  (straight-edged gaps showing the sky). Windows draws them whole at the same
+  spots, also with depth clipping on and with only the smallest mip levels;
+  the Vita without its mip chains still shows it.
+- The cars' lit lamp meshes (`<car>_BRKLIGHT` etc., Unlit ABlend) do not show:
+  the flares light, the lamps stay dark. Windows shows them.
 
 Still open: a crash after the first career race (2026-11-30, reported from
 the console, not looked into yet); the car screen's first draw compiles six programs (~2.4 s:
