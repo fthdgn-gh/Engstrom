@@ -81,6 +81,7 @@ bool CareerCalendar::open(play::FrontEndWindow& w, bool backToToday) {
 }
 
 void CareerCalendar::focusEvent(play::FrontEndWindow& w, int slot) {
+    // (HOST's advice has no event: the calendar stays on today.)
     if (!focus_ || slot < 0 || slot >= game::career::kEvents) return;
     const game::career::CareerState& st = career_.state();
     const game::career::Event& e = st.events[size_t(slot)];

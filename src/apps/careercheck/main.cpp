@@ -659,6 +659,12 @@ int adviceCheck(std::shared_ptr<const CareerData> data, const CareerState& state
     Career career(std::move(data), random);
     career.load(state);
     int problems = 0;
+    std::printf("advice priorities:");
+    for (int k = 0; k < 13; ++k) {
+        int event = -1;
+        std::printf(" %d:%d", k, advice::priority(career, game::career::AdviceKind(k), event));
+    }
+    std::printf("\n");
     for (int i = 0; i < 10; ++i) {
         const game::career::AdviceKind k = advice::choose(career);
         const int slot = career.advice.event;

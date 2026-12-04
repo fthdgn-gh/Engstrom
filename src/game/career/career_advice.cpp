@@ -140,8 +140,7 @@ int prototypeMods(const Career& career, int& event) {
     return 0;
 }
 
-// An advice's priority now (0: not a candidate) and its event (-1 none).
-int priority(Career& career, Kind kind, int& event) {
+int kindPriority(Career& career, Kind kind, int& event) {
     CareerState& s = career.state();
     const CareerData& d = career.data();
     const PlayerState& p = s.player;
@@ -212,6 +211,10 @@ bool eventless(Kind kind) {
 
 } // namespace
 
+int priority(Career& career, AdviceKind kind, int& event) {
+    return kindPriority(career, kind, event);
+}
+
 AdviceKind choose(Career& career) {
     AdviceSession& a = career.advice;
     Kind chosen = Kind::None;
@@ -222,10 +225,10 @@ AdviceKind choose(Career& career) {
             // Each advice is tried on one draw in ten, the one followed last
             // never; a later one replaces an earlier only when higher.
             int found = -1;
-            const int p = priority(career, kind, found);
+            const int p = kindPriority(career, kind, found);
             const bool lucky = career.random().next() % 10 == 5;
             if (!lucky || p == 0 || kind == a.lastFollowed || p <= best) continue;
-            best = priority(career, kind, found);
+            best = kindPriority(career, kind, found);
             chosen = kind;
             event = eventless(kind) ? -1 : found;
         }
@@ -252,7 +255,8 @@ bool opensByItself(Career& career) {
 
 void answer(Career& career, bool follow) {
     AdviceSession& a = career.advice;
-    if (!follow) {
+    // (No advice chosen: FOLLOW does nothing either.)
+    if (!follow || a.current == Kind::None) {
         a.current = Kind::None;
         a.event = -1;
         return;

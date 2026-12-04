@@ -899,8 +899,14 @@ CREW CHALLENGE and IMPRESS LEGION. The rest lasts only while the game runs.
 **Open** (in `config/career.toml`, `[advice-open]`, the port's guesses): the
 values behind the game's protection — *challenge-improved* (5),
 *prototype-mods* (4), *no-race* and *no-pink* for OMEGA TAU and PUBLIC
-CHAOS (4, 3), *lordz-third-any* (0). Also open: whether the calendar keeps
-today's weeks in view for the advised event (the port does when it fits).
+CHAOS (4, 3), *lordz-third-any* (0). The OMEGA TAU and PUBLIC CHAOS gates
+compare the best car and collection references with two saved player
+values whose meaning is not settled. Also open: whether the calendar keeps
+today's weeks in view for the advised event (the port does when it fits;
+for HOST it stays on today, as the game's); what the screen shows, and
+FOLLOW does, when no advice was chosen (the port: empty texts, nothing);
+whether the advised event is marked beyond the focus's blinking box (the
+port: the box only).
 
 ## Hosting
 

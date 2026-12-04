@@ -52,6 +52,9 @@ namespace advice {
 // Chooses the advice to offer (the hub's ADVICE, and the advice that opens
 // by itself): 1300 of the career's draws, always.
 AdviceKind choose(Career& career);
+// An advice's priority now (0: not offered) and its event (-1 none); a
+// CREW CHALLENGE or IMPRESS LEGION records the crew it found.
+int priority(Career& career, AdviceKind kind, int& event);
 // The hub's and the calendar's check, each update: true when the advice is
 // to open by itself (CREW CHALLENGE), having chosen it.
 bool opensByItself(Career& career);
