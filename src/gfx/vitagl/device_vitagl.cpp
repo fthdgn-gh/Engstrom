@@ -202,8 +202,14 @@ struct Texture {
 struct Mesh {
     GLuint vertices = 0;
     GLuint indices = 0;
+    // A stream mesh (createStreamMesh): its geometry stays in main memory and
+    // is drawn from client arrays, which vitaGL copies into its circular
+    // per-frame pool at each draw: refilling it allocates no GPU memory.
+    bool stream = false;
+    std::vector<Vertex> streamVertices;
+    std::vector<uint16_t> streamIndices;
 
-    GLuint name() const { return vertices; }
+    GLuint name() const { return stream ? 1u : vertices; }
 };
 
 bool sameSampler(const Sampler& a, const Sampler& b) {
@@ -387,6 +393,21 @@ public:
         return meshes_.add(m);
     }
 
+    MeshId createStreamMesh() override {
+        Mesh m;
+        m.stream = true;
+        return meshes_.add(m);
+    }
+
+    void updateStreamMesh(MeshId id, const std::vector<Vertex>& vertices,
+                          const std::vector<uint16_t>& indices) override {
+        Mesh* m = meshes_.find(id);
+        if (!m || !m->stream) return;
+        m->streamVertices = vertices;
+        m->streamIndices = indices;
+        if (boundMesh_ == id) boundMesh_ = 0;
+    }
+
     void destroyMesh(MeshId mesh) override {
         static core::Section& freeing = core::section("gfx: meshes freed");
         const core::SectionTimer timer(freeing);
@@ -460,6 +481,7 @@ public:
         ++cost_.draws;
         const Mesh* mesh = meshes_.find(call.mesh);
         if (!mesh || call.indexCount == 0) return;
+        if (mesh->stream && size_t(call.firstIndex) + call.indexCount > mesh->streamIndices.size()) return;
 
         // The flares take the game's path for GPUs without occlusion queries:
         // at full strength, depth-tested (docs/formats/effects.md, "Light
@@ -507,7 +529,7 @@ public:
             bindTextures(call, *program);
             fillUniforms(call, blend, variant);
             program->set(vertexUniforms_, fragmentUniforms_, viewCount_);
-            drawElements(call);
+            drawElements(call, *mesh);
             return;
         }
         // The same, measured part by part (draw_profile.h).
@@ -523,7 +545,7 @@ public:
             glScissor(0, 0, 1, 1);
             std::fill(std::begin(state_.scissor), std::end(state_.scissor), -1);
         }
-        if (profile_->probe() != DrawProfile::Probe::NoDraws) drawElements(call);
+        if (profile_->probe() != DrawProfile::Probe::NoDraws) drawElements(call, *mesh);
         profile_->mark(Part::Draw);
     }
 
@@ -601,9 +623,11 @@ private:
         int scissor[4] = {-1, -1, -1, -1};
     };
 
-    void drawElements(const DrawCall& call) {
-        glDrawElements(call.lines ? GL_LINES : GL_TRIANGLES, GLsizei(call.indexCount), GL_UNSIGNED_SHORT,
-                       reinterpret_cast<const void*>(uintptr_t(call.firstIndex) * 2));
+    void drawElements(const DrawCall& call, const Mesh& mesh) {
+        // A stream mesh's indices from main memory (vitaGL copies them).
+        const void* indices = mesh.stream ? static_cast<const void*>(mesh.streamIndices.data() + call.firstIndex)
+                                          : reinterpret_cast<const void*>(uintptr_t(call.firstIndex) * 2);
+        glDrawElements(call.lines ? GL_LINES : GL_TRIANGLES, GLsizei(call.indexCount), GL_UNSIGNED_SHORT, indices);
     }
 
     // A texture bound to unit 0 to fill it (the draws' bookkeeping told).
@@ -752,19 +776,21 @@ private:
     void bindMesh(MeshId id, const Mesh& m) {
         if (id == boundMesh_) return;
         if (profile_) profile_->count(DrawProfile::Counter::Meshes);
+        // A buffer's attributes are offsets into it; a stream mesh's are
+        // pointers into its vertices, set again at every draw (they move
+        // when it is refilled).
+        const uint8_t* base = m.stream ? reinterpret_cast<const uint8_t*>(m.streamVertices.data()) : nullptr;
+        const auto at = [base](size_t offset) -> const void* {
+            return base ? static_cast<const void*>(base + offset) : reinterpret_cast<const void*>(offset);
+        };
         glBindBuffer(GL_ARRAY_BUFFER, m.vertices);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.indices);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
-                              reinterpret_cast<const void*>(offsetof(Vertex, position)));
-        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
-                              reinterpret_cast<const void*>(offsetof(Vertex, normal)));
-        glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Vertex),
-                              reinterpret_cast<const void*>(offsetof(Vertex, colour)));
-        glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex),
-                              reinterpret_cast<const void*>(offsetof(Vertex, uv)));
-        glVertexAttribPointer(4, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex),
-                              reinterpret_cast<const void*>(offsetof(Vertex, uv2)));
-        boundMesh_ = id;
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), at(offsetof(Vertex, position)));
+        glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), at(offsetof(Vertex, normal)));
+        glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Vertex), at(offsetof(Vertex, colour)));
+        glVertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), at(offsetof(Vertex, uv)));
+        glVertexAttribPointer(4, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), at(offsetof(Vertex, uv2)));
+        boundMesh_ = m.stream ? 0 : id;
     }
 
     // A texture on a unit, with the sampler state the draw wants.

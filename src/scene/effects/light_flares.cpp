@@ -191,15 +191,14 @@ void LightFlares::drawBatches(const std::vector<std::vector<gfx::Vertex>>& verti
     for (size_t i = 0; i < batches_.size(); ++i) {
         Batch& b = batches_[i];
         gfx::MeshId& mesh = b.meshes[int(pass)];
-        if (mesh) device_.destroyMesh(mesh);
-        mesh = 0;
         const std::vector<gfx::Vertex>& v = vertices[i];
         if (v.empty() || !b.texture) continue;
         std::vector<uint16_t> indices;
         for (size_t q = 0; q < v.size(); q += 4) {
             for (size_t k : {0, 1, 2, 2, 1, 3}) indices.push_back(uint16_t(q + k));
         }
-        mesh = device_.createMesh(v, indices);
+        if (!mesh) mesh = device_.createStreamMesh();
+        device_.updateStreamMesh(mesh, v, indices);
         // Program 0x11 Light Flare: texture x vertex colour, SRCALPHA/ONE,
         // no fog, no depth write, no culling; with occlusion queries no
         // depth test, the flares

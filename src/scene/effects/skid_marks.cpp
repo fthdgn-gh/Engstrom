@@ -247,8 +247,6 @@ SkidMarkRenderer::~SkidMarkRenderer() {
 }
 
 void SkidMarkRenderer::draw(const std::vector<SkidRibbon>& ribbons) {
-    for (gfx::MeshId mesh : meshes_) device_.destroyMesh(mesh);
-    meshes_.clear();
     // Batched by material: two vertices a point, v 0 on the + edge.
     std::map<std::string, std::pair<std::vector<gfx::Vertex>, std::vector<uint16_t>>> batches;
     for (const SkidRibbon& ribbon : ribbons) {
@@ -272,12 +270,15 @@ void SkidMarkRenderer::draw(const std::vector<SkidRibbon>& ribbons) {
             }
         }
     }
+    // One stream mesh a batch, refilled each frame (more made as needed).
+    size_t used = 0;
     for (auto& [material, batch] : batches) {
         if (batch.second.empty()) continue;
+        if (used == meshes_.size()) meshes_.push_back(device_.createStreamMesh());
         gfx::DrawCall call = materials_.get(material);
-        call.mesh = device_.createMesh(batch.first, batch.second);
+        call.mesh = meshes_[used++];
+        device_.updateStreamMesh(call.mesh, batch.first, batch.second);
         call.indexCount = uint32_t(batch.second.size());
-        meshes_.push_back(call.mesh);
         device_.draw(call);
     }
 }

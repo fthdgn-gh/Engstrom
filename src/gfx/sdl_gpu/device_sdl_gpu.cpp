@@ -355,6 +355,27 @@ public:
         return id;
     }
 
+    MeshId createStreamMesh() override {
+        const MeshId id = nextId_++;
+        meshes_[id] = {};
+        return id;
+    }
+
+    void updateStreamMesh(MeshId id, const std::vector<Vertex>& vertices,
+                          const std::vector<uint16_t>& indices) override {
+        // New pooled buffers each time (the old go back to the pool once
+        // the frames that drew them are done).
+        auto it = meshes_.find(id);
+        if (it == meshes_.end()) return;
+        releaseMesh(it->second);
+        it->second = {};
+        if (vertices.empty() || indices.empty()) return;
+        it->second.vertices =
+            buffers_->create(SDL_GPU_BUFFERUSAGE_VERTEX, vertices.data(), vertices.size() * sizeof(Vertex));
+        it->second.indices =
+            buffers_->create(SDL_GPU_BUFFERUSAGE_INDEX, indices.data(), indices.size() * sizeof(uint16_t));
+    }
+
     void destroyMesh(MeshId mesh) override {
         auto it = meshes_.find(mesh);
         if (it == meshes_.end()) return;
@@ -558,7 +579,7 @@ public:
         const CostTimer timer(cost_.drawMs);
         ++cost_.draws;
         auto mesh = meshes_.find(call.mesh);
-        if (!pass_ || mesh == meshes_.end() || call.indexCount == 0) return;
+        if (!pass_ || mesh == meshes_.end() || !mesh->second.vertices || call.indexCount == 0) return;
 
         // The occlusion test reads the main frame's depth, so it draws in a
         // pass without it; anything else wants it back.

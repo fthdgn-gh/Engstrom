@@ -30,15 +30,15 @@ QuadBatch::~QuadBatch() {
 }
 
 void QuadBatch::begin() {
-    if (mesh_) device_.destroyMesh(mesh_);
-    mesh_ = 0;
     vertices_.clear();
     indices_.clear();
+    filled_ = false;
 }
 
 void QuadBatch::add(const core::Vec3& bottomLeft, const core::Vec3& topLeft, const core::Vec3& bottomRight,
                     const core::Vec3& topRight, const uint8_t colour[4], float u0, float v0, float u1, float v1) {
     if (size() >= kMaxQuads) return;
+    filled_ = false;
     const size_t first = vertices_.size();
     vertices_.push_back(vertex(bottomLeft, colour, u0, v1));
     vertices_.push_back(vertex(topLeft, colour, u0, v0));
@@ -49,6 +49,7 @@ void QuadBatch::add(const core::Vec3& bottomLeft, const core::Vec3& topLeft, con
 
 void QuadBatch::setLastUvs(float u0, float v0, float u1, float v1, float u2, float v2, float u3, float v3) {
     if (vertices_.size() < 4) return;
+    filled_ = false;
     gfx::Vertex* q = &vertices_[vertices_.size() - 4];
     const float uv[4][2] = {{u0, v0}, {u1, v1}, {u2, v2}, {u3, v3}};
     for (int i = 0; i < 4; ++i) {
@@ -67,7 +68,9 @@ void QuadBatch::addFacing(const core::Vec3& centre, float halfSize, float angle,
 
 void QuadBatch::draw(gfx::Device& device, gfx::DrawCall call) {
     if (indices_.empty()) return;
-    if (!mesh_) mesh_ = device.createMesh(vertices_, indices_);
+    if (!mesh_) mesh_ = device_.createStreamMesh();
+    if (!filled_) device_.updateStreamMesh(mesh_, vertices_, indices_);
+    filled_ = true;
     call.mesh = mesh_;
     call.firstIndex = 0;
     call.indexCount = uint32_t(indices_.size());

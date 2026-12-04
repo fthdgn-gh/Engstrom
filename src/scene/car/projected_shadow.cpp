@@ -77,9 +77,7 @@ bool ProjectedShadow::inRange(const CarModel& car, const core::Vec3& eye) {
 
 void ProjectedShadow::update(const CarModel& car, const core::Vec3& light, float strength, bool widescreen,
                              const GroundDecal::GroundQuery& ground) {
-    if (mesh_) device_.destroyMesh(mesh_);
-    mesh_ = 0;
-    indexCount_ = 0;
+    indexCount_ = 0;  // (its stream mesh is refilled below)
     if (!target_ || strength <= 0.0f) return;
 
     core::Vec3 c;
@@ -156,7 +154,8 @@ void ProjectedShadow::update(const CarModel& car, const core::Vec3& light, float
         }
     }
     if (indices.empty()) return;
-    mesh_ = device_.createMesh(vertices, indices);
+    if (!mesh_) mesh_ = device_.createStreamMesh();
+    device_.updateStreamMesh(mesh_, vertices, indices);
     indexCount_ = uint32_t(indices.size());
 }
 

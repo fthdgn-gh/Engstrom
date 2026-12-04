@@ -4,8 +4,8 @@
 // effects (rain, splashes, smoke, leaves...) each fill a dynamic vertex
 // buffer with four vertices a particle (D3D's 0x18-byte position, colour, uv)
 // and draw it with their material. One QuadBatch per effect: begin(), add
-// quads, draw(). Last frame's mesh is freed on the next begin(); the device
-// releases it once the GPU is done with it.
+// quads, draw(). Its one stream mesh is refilled at the first draw after a
+// begin() (gfx::Device::updateStreamMesh); drawing again reuses it.
 
 #include "core/math.h"
 #include "gfx/device.h"
@@ -48,6 +48,7 @@ public:
 private:
     gfx::Device& device_;
     gfx::MeshId mesh_ = 0;
+    bool filled_ = false;  // the mesh holds what was added since begin()
     std::vector<gfx::Vertex> vertices_;
     std::vector<uint16_t> indices_;
 };

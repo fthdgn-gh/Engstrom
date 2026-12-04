@@ -163,10 +163,9 @@ void ScreenDrops::draw(gfx::Device& device, const EffectFrame& frame) {
         for (uint16_t n : {q, uint16_t(q + 1), uint16_t(q + 2), uint16_t(q + 2), uint16_t(q + 1), uint16_t(q + 3)})
             indices.push_back(n);
     }
-    if (mesh_) device_.destroyMesh(mesh_);
-    mesh_ = 0;
     if (indices.empty()) return;
-    mesh_ = device_.createMesh(v, indices);
+    if (!mesh_) mesh_ = device_.createStreamMesh();
+    device_.updateStreamMesh(mesh_, v, indices);
 
     // Texture x vertex colour, source alpha / inverse, no depth, no culling.
     gfx::DrawCall call;

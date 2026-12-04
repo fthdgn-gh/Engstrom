@@ -113,7 +113,7 @@ public:
 private:
     gfx::Device& device_;
     EffectMaterials& materials_;
-    std::vector<gfx::MeshId> meshes_;  // the last frame's
+    std::vector<gfx::MeshId> meshes_;  // stream meshes, one a batch (reused frame to frame)
 };
 
 } // namespace scene

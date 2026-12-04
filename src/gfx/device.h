@@ -426,6 +426,14 @@ public:
 
     // 16-bit indices, triangle lists, as in the game's meshes.
     virtual MeshId createMesh(const std::vector<Vertex>& vertices, const std::vector<uint16_t>& indices) = 0;
+    // A mesh refilled as often as every frame (particles, decals, skid
+    // marks): made once, empty, then given new geometry by updateStreamMesh,
+    // which replaces the old (draws already made keep what they drew).
+    // Cheaper than destroying and making a mesh each frame where the backend
+    // can (the Vita: no GPU memory allocated or freed). destroyMesh frees it.
+    virtual MeshId createStreamMesh() = 0;
+    virtual void updateStreamMesh(MeshId mesh, const std::vector<Vertex>& vertices,
+                                  const std::vector<uint16_t>& indices) = 0;
     virtual void destroyMesh(MeshId mesh) = 0;
 
     // Returns false when there is nothing to draw into this frame (e.g. the

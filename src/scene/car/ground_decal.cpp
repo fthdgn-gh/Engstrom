@@ -68,9 +68,7 @@ void GroundDecal::setNeonColour(const float rgba[4]) {
 }
 
 void GroundDecal::update(const core::Mat4& placement, const GroundQuery& ground) {
-    if (mesh_) device_.destroyMesh(mesh_);
-    mesh_ = 0;
-    indexCount_ = 0;
+    indexCount_ = 0;  // (its stream mesh is refilled below)
 
     // The car's axes (the placement's columns) and position.
     const float* m = placement.m;
@@ -139,12 +137,13 @@ void GroundDecal::update(const core::Mat4& placement, const GroundQuery& ground)
         }
     }
     if (indices.empty()) return;
-    mesh_ = device_.createMesh(vertices, indices);
+    if (!mesh_) mesh_ = device_.createStreamMesh();
+    device_.updateStreamMesh(mesh_, vertices, indices);
     indexCount_ = uint32_t(indices.size());
 }
 
 void GroundDecal::draw(gfx::Device& device) const {
-    if (!mesh_) return;
+    if (!mesh_ || !indexCount_) return;
     // Shadow first, then the neon, as the game draws them.
     gfx::DrawCall call = shadow_;
     call.mesh = mesh_;
