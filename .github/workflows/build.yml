@@ -310,6 +310,68 @@ jobs:
           subject-name: engstrom-${{ steps.version.outputs.name }}-vita.zip
           subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
 
+  switch2:
+    name: switch2
+    runs-on: ubuntu-24.04
+    # devkitPro's devkitA64 image (with switch-dev, which libounce builds on);
+    # libounce and OunceVK from ouncebrew, pinned with their SHA-256 in
+    # tools/switch2/pins.sh (docs/port/switch2.md, "How it is built"). Dated
+    # tag: a newer snapshot is taken by changing it here.
+    container: devkitpro/devkita64:20260219
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Packages
+        run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential cmake ninja-build git curl zstd xz-utils patch
+
+      - name: Git in the container
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Version
+        id: version
+        shell: bash
+        run: bash tools/ci_version.sh
+
+      - name: SDK and SDL3
+        run: bash tools/switch2/build_deps.sh
+
+      - name: FFmpeg cache
+        id: ffmpeg
+        uses: actions/cache@v6
+        with:
+          path: build/deps/ffmpeg-switch2
+          key: ffmpeg-switch2-${{ hashFiles('tools/build_ffmpeg.sh', 'tools/switch2/build_ffmpeg.sh', 'tools/switch2/pins.sh') }}
+
+      - name: FFmpeg
+        if: steps.ffmpeg.outputs.cache-hit != 'true'
+        run: bash tools/switch2/build_ffmpeg.sh
+
+      # The game's NRO, as the desktops' release builds: no developer tools.
+      - name: Build
+        run: ENGSTROM_DEV_TOOLS=OFF ENGSTROM_SWITCH2_BUILD="$GITHUB_WORKSPACE/build/switch2-release" bash tools/switch2/build.sh
+
+      # Laid out as on the SD card: extracted at its root, the NRO lands in
+      # switch/engstrom/, where hbmenu lists it and Engstrom keeps its files.
+      - name: Package
+        run: |
+          mkdir -p dist/switch/engstrom
+          cp build/switch2-release/src/apps/engstrom/engstrom.nro dist/switch/engstrom/engstrom.nro
+          cp LICENSE README.md dist/switch/engstrom/
+
+      - name: Upload
+        id: upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: engstrom-${{ steps.version.outputs.name }}-switch2
+          path: dist
+
+      - name: Attest
+        if: github.event_name != 'pull_request' && !github.event.repository.private
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: engstrom-${{ steps.version.outputs.name }}-switch2.zip
+          subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
+
   # A release tag (v<version>, checked against CMakeLists.txt by every job):
   # the run's artifacts, byte for byte as uploaded and attested, in a draft
   # release to write the notes on and publish. The PS5's is named after its
@@ -318,7 +380,7 @@ jobs:
   release:
     name: release
     if: github.ref_type == 'tag'
-    needs: [build, ps5, vita]
+    needs: [build, ps5, vita, switch2]
     runs-on: ubuntu-24.04
     permissions:
       contents: write  # the release
@@ -346,7 +408,7 @@ jobs:
           cd release
           sha256sum *.zip > SHA256SUMS
           cat SHA256SUMS
-          [ "$(ls *.zip | wc -l)" -eq 8 ] || { echo "expected 8 files" >&2; exit 1; }
+          [ "$(ls *.zip | wc -l)" -eq 9 ] || { echo "expected 9 files" >&2; exit 1; }
 
       - name: Draft release
         env:

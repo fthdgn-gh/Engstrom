@@ -1,0 +1,106 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 14ac3b9..2eac13d 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -3453,6 +3453,9 @@ elseif(NGAGE)
+   )
+ elseif(NINTENDO_SWITCH)
+   sdl_link_dependency(nx LIBS nx)
++  # libnx's (and libounce's) sysctl is the network service's: SDL must not
++  # call it (the service is not up; the call hangs or crashes the program).
++  set(HAVE_SYSCTLBYNAME 0)
+ 
+   if(SDL_VIDEO)
+     set(SDL_VIDEO_DRIVER_SWITCH 1)
+@@ -3467,7 +3470,7 @@ elseif(NINTENDO_SWITCH)
+     if(SDL_VULKAN)
+       set(SDL_VIDEO_VULKAN 1)
+       set(HAVE_VULKAN TRUE)
+-      sdl_link_dependency(vulkan LIBS vulkan_nouveau)
++      sdl_link_dependency(vulkan LIBS vulkan)
+       if(SDL_RENDER_VULKAN)
+         set(SDL_VIDEO_RENDER_VULKAN 1)
+         set(HAVE_RENDER_VULKAN TRUE)
+@@ -3645,7 +3648,7 @@ if(SDL_GPU)
+     set(SDL_GPU_VULKAN 1)
+     set(HAVE_SDL_GPU TRUE)
+   endif()
+-  if(NINTENDO_SWITCH)
++  if(NINTENDO_SWITCH AND NOT NINTENDO_SWITCH2)
+     # SDL_GPU on deko3d, the Switch's native graphics API (sdl3-nx)
+     sdl_glob_sources("${SDL3_SOURCE_DIR}/src/gpu/deko3d/*.c")
+     sdl_link_dependency(deko3d LIBS deko3d)
+diff --git a/src/cpuinfo/SDL_cpuinfo.c b/src/cpuinfo/SDL_cpuinfo.c
+index 137dabe..4a017a1 100644
+--- a/src/cpuinfo/SDL_cpuinfo.c
++++ b/src/cpuinfo/SDL_cpuinfo.c
+@@ -23,6 +23,10 @@
+ 
+ #include "SDL_cpuinfo_c.h"
+ 
++#ifdef SDL_PLATFORM_SWITCH
++#include <switch.h>
++#endif
++
+ #if defined(SDL_PLATFORM_WINDOWS)
+ #include "../core/windows/SDL_windows.h"
+ #endif
+@@ -651,6 +655,15 @@ int SDL_GetNumLogicalCPUCores(void)
+             SDL_NumLogicalCPUCores = info.dwNumberOfProcessors;
+         }
+ #endif
++#ifdef SDL_PLATFORM_SWITCH
++        if (SDL_NumLogicalCPUCores <= 0) {
++            // the cores this process may run on
++            u64 mask = 0;
++            if (R_SUCCEEDED(svcGetInfo(&mask, InfoType_CoreMask, CUR_PROCESS_HANDLE, 0))) {
++                SDL_NumLogicalCPUCores = __builtin_popcountll(mask);
++            }
++        }
++#endif
+ #ifdef SDL_PLATFORM_3DS
+         if (SDL_NumLogicalCPUCores <= 0) {
+             bool isNew3DS = false;
+@@ -1173,6 +1186,15 @@ int SDL_GetSystemRAM(void)
+             }
+         }
+ #endif
++#ifdef SDL_PLATFORM_SWITCH
++        if (SDL_SystemRAM <= 0) {
++            // the memory this process may use
++            u64 total = 0;
++            if (R_SUCCEEDED(svcGetInfo(&total, InfoType_TotalMemorySize, CUR_PROCESS_HANDLE, 0))) {
++                SDL_SystemRAM = (int)(total / (1024 * 1024));
++            }
++        }
++#endif
+ #ifdef SDL_PLATFORM_3DS
+         if (SDL_SystemRAM <= 0) {
+             // The New3DS has 255MiB, the Old3DS 127MiB
+diff --git a/src/joystick/switch/SDL_sysjoystick.c b/src/joystick/switch/SDL_sysjoystick.c
+index 6ccba79..c96abec 100644
+--- a/src/joystick/switch/SDL_sysjoystick.c
++++ b/src/joystick/switch/SDL_sysjoystick.c
+@@ -23,6 +23,7 @@
+ #if SDL_JOYSTICK_SWITCH
+ 
+ #include "../SDL_sysjoystick.h"
++#include "../usb_ids.h"
+ 
+ #include <switch.h>
+ 
+@@ -290,9 +291,12 @@ static void SWITCH_JoystickSetDevicePlayerIndex(int device_index, int player_ind
+ 
+ static SDL_GUID SWITCH_JoystickGetDeviceGUID(int device_index)
+ {
+-    /* the GUID is just the name for now */
++    /* Nintendo's vendor and the Pro Controller's product, so that SDL knows
++       the pad's type (Nintendo's button layout); no bus, so that no mapping
++       of a USB or Bluetooth Pro Controller takes the driver's own. */
+     const char *name = SWITCH_JoystickGetDeviceName(device_index);
+-    return SDL_CreateJoystickGUIDForName(name);
++    return SDL_CreateJoystickGUID(SDL_HARDWARE_BUS_UNKNOWN, USB_VENDOR_NINTENDO, USB_PRODUCT_NINTENDO_SWITCH_PRO, 0,
++                                  NULL, name, 0, 0);
+ }
+ 
+ /* Function to open a joystick for use.

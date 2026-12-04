@@ -18,6 +18,17 @@
 #include <stdexcept>
 #include <vector>
 
+#ifdef __SWITCH__
+#include <switch.h>
+
+// The Switch 2 (homebrew; docs/port/switch2.md), before main (libounce's
+// hook, as libnx's): the NRO's romfs, which holds config/ and data/ (SDL's
+// base path there is romfs:/).
+extern "C" void userAppInit(void) {
+    romfsInit();
+}
+#endif
+
 #ifdef __vita__
 #include <malloc.h>
 #include <psp2/kernel/sysmem.h>
@@ -496,6 +507,11 @@ std::string defaultSettingsFolder() {
     // so reinstalling or updating Engstrom keeps them.
     SDL_CreateDirectory("/data/engstrom");
     return "/data/engstrom/";
+#elif defined(__SWITCH__)
+    // The Switch 2 (homebrew): a folder of its own on the SD card, beside
+    // the NRO's usual place.
+    SDL_CreateDirectory("sdmc:/switch/engstrom");
+    return "sdmc:/switch/engstrom/";
 #elif defined(__vita__)
     // The Vita (homebrew): ux0:data, where homebrew keeps its files.
     SDL_CreateDirectory("ux0:data/Engstrom");
@@ -560,6 +576,9 @@ std::vector<std::string> gameFolderHints() {
     // and Engstrom's share no names), then the first USB drives' engstrom
     // folders. (The title's own folder is tried before these.)
     return {"/data/engstrom", "/mnt/usb0/engstrom", "/mnt/usb1/engstrom"};
+#elif defined(__SWITCH__)
+    // The Switch 2: the user's folder itself, then a top-level one.
+    return {"sdmc:/switch/engstrom", "sdmc:/engstrom"};
 #elif defined(__vita__)
     // The Vita: the user's folder itself, then the other memory devices'.
     return {"ux0:data/Engstrom", "uma0:data/Engstrom", "imc0:data/Engstrom"};

@@ -24,7 +24,7 @@ The order we stick to. Each one ends with something you can run.
 | 7 | **Career** | The crews, the calendar, races, bets, respect, crew members, money, and saves compatible with the game's | partial (playable from a new career's intro through events, the grid walk, bets, pink slips, results, respect, the dealership, the workshop (repair, sell, car spec, customise, tuning, paint, scheme, dyno, test drive), hosting, the phone, the crew and the stats, saved in the game's format; advice to come) |
 | 8 | **Audio and video** | Engine and world sounds, music, speech, movies | partial (engines and car sounds, world sounds, the soundtrack, the movies with their sound, speech; no reverb, as the game sounds without EAX hardware: [formats/audio-banks.md](formats/audio-banks.md#reverb)) |
 | 9 | **More players** | The hidden split screen; LAN in place of GameSpy | — |
-| 10 | **Platforms** | Linux, macOS, x86_64 and ARM, beside Windows; then PS Vita, iOS and Android, PS4 and PS5 (PSP a stretch goal) | partial (Windows, Linux and macOS on x64 and ARM64; PS Vita runs races; PS5 as a homebrew build) |
+| 10 | **Platforms** | Linux, macOS, x86_64 and ARM, beside Windows; then PS Vita, iOS and Android, PS4 and PS5 (PSP a stretch goal) | partial (Windows, Linux and macOS on x64 and ARM64; PS Vita runs races; PS5 and Switch 2 as homebrew builds) |
 | 11 | **Mods** | Cars, routes, parts, music and game modes added from a `mods/` folder without copying the game's files; Lua for mode rules; Time Trial as the first mode ([port/modding.md](port/modding.md)) | partial (mods/ folder and file layers) |
 
 Bugs and fidelity gaps found along the way go into the tables below, under
@@ -141,4 +141,5 @@ the feature they belong to.
 | PS Vita | — | partial | The game runs on the console through vitaGL, with sound, music and movies: a 6-car race at 15-23 fps, CPU-bound. Mipmaps, faster draws and the reflection cube's cost open ([port/vita.md](port/vita.md)) |
 | iOS, Android | — | — | SDL3 and SDL GPU; an on-screen controller for the action layer; game files under the platforms' storage rules |
 | PS4, PS5 | — | partial | PS5: a homebrew build through SDL_gpu on RADV (its CI job, `cmake/ps5`, [port/ps5.md](port/ps5.md), with its open points there); PS4 not started |
+| Switch 2 | — | partial | A homebrew NRO through SDL_gpu on OunceVK (Mesa's NVK), libounce and sdl3-nx (its CI job, `cmake/switch2`, [port/switch2.md](port/switch2.md)); a full race's speed on the console open |
 | PSP | — | — | Stretch goal, if the Vita runs well: converted, reduced assets |

@@ -38,6 +38,7 @@ understood and ported, is in [docs/ROADMAP.md](docs/ROADMAP.md).
 - [ ] Garage: tuning, upgrades and customisation
 - [ ] The other material programs; track dynamic objects
 - [x] Windows, Linux and macOS on x64 and ARM64, built by CI
+- [x] Switch 2 (homebrew NRO), built by CI ([docs/port/switch2.md](docs/port/switch2.md))
 - [ ] PS Vita: races run on the console, still being made faster; it crashes after the first career race (2026-11-30, not looked into yet) ([docs/port/vita.md](docs/port/vita.md))
 
 ## Playing
@@ -118,6 +119,18 @@ it is built".
 
 Settings, saves and the log: `ux0:data/Engstrom/`.
 
+**Switch 2** (homebrew: a console running kaiHEN, programs started from
+hbmenu; [docs/port/switch2.md](docs/port/switch2.md))
+
+1. Unpack `engstrom-<version>-switch2` at the root of the SD card: it
+   holds `switch/engstrom/engstrom.nro`. An update replaces the NRO.
+2. Copy the contents of your Juiced folder (`scripts.dat` and the rest)
+   into the same folder, `sdmc:/switch/engstrom/` (or `sdmc:/engstrom/`).
+3. Start Engstrom from hbmenu.
+
+Settings, saves and the log: `sdmc:/switch/engstrom/` too. To bring your
+PC profiles over, copy the PC game's `SAVE` folder there as `game-saves/`.
+
 To keep everything in one place (a USB stick, say), make a folder named
 `user` next to the program (on macOS in `Engstrom.app/Contents/Resources`),
 or pass `--settings DIR`. More in
@@ -168,6 +181,8 @@ toml++ (MIT) and, for movies, FFmpeg (LGPL 2.1 or later; built from its sources 
 `tools/build_ffmpeg.sh` with none of its GPL parts, and linked statically:
 its source is at https://ffmpeg.org, version and download pinned in that
 script).
+On the Switch 2 also libounce (ISC and MIT), OunceVK (Mesa's NVK: MIT) and
+sdl3-nx (zlib licence), linked statically (docs/port/switch2.md).
 
 Its own font is Noto Sans (SIL Open Font License 1.1: `data/fonts/NotoSans-OFL.txt`,
 shipped beside it in `data/fonts/` and compiled in), drawn with stb_truetype

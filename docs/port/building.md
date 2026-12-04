@@ -247,6 +247,10 @@ them; the search after the remembered folder and the title's own:
 in `ux0:data/Engstrom/` beside Engstrom's own, else the same folder on
 `uma0:` or `imc0:`.
 
+**Switch 2** (homebrew; [switch2.md](switch2.md)): the game's files in
+`sdmc:/switch/engstrom/` beside the NRO and Engstrom's own, else in
+`sdmc:/engstrom/`.
+
 The examples use `build/linux-x64`; on Windows the folder is
 `build/windows-x64` (and the programs end in `.exe`).
 
@@ -366,8 +370,9 @@ Apple silicon). Each runs the developer build, its tests where the runner
 can run them (not Windows ARM64 or macOS Intel), checks the Metal shaders
 on macOS, then the release build, uploaded as the artifact
 `engstrom-<version>-<target>` (the game, `config/`, `data/`, the licence).
-The PS5 title and the Vita's VPK are jobs of their own, `-ps5` and `-vita`
-([ps5.md](ps5.md), [vita.md](vita.md)). `<version>` is the project's
+The PS5 title, the Vita's VPK and the Switch 2's NRO are jobs of their
+own, `-ps5`, `-vita` and `-switch2` ([ps5.md](ps5.md), [vita.md](vita.md),
+[switch2.md](switch2.md)). `<version>` is the project's
 version, followed by the commit unless the run is a release tag
 (`0.0.2-1a2b3c4`; `tools/ci_version.sh`). A newer push to the same branch
 cancels the run before it.

@@ -13,7 +13,7 @@
 #   [message.<name>]   its settings
 #   on.<action> = "<move> [<target>]"   what an action does in that window or
 #                      message box
-#   target.<name>.<key> = ...   a setting for one target (vita, ps5,
+#   target.<name>.<key> = ...   a setting for one target (vita, ps5, switch2,
 #                      windows-x64...) or a family of them (windows, linux,
 #                      macos), in place of <key> (erase, lines)
 #
@@ -167,6 +167,7 @@ on.back    = "message lose_progress"
 # A console's own button leaves a program: no QUIT row there.
 target.vita.erase = ["quit"]
 target.ps5.erase  = ["quit"]
+target.switch2.erase = ["quit"]
 
 # "Quit to Windows" (english.txt 1608) and "ARE YOU SURE?" (86); elsewhere
 # than Windows only the question (the game has no other quit line).

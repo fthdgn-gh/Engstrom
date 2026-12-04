@@ -1,0 +1,72 @@
+# The Switch 2 (homebrew)
+
+Engstrom runs on a Switch 2 as a homebrew program: an NRO started from
+hbmenu on a console running kaiHEN. Nintendo's own SDK is for licensed
+studios under an NDA, which a GPL project cannot use; this build uses
+ouncebrew's open SDK instead, and nothing in this repository is an exploit
+or needs one beyond the console being opened already.
+
+## How it is built
+
+On Linux or WSL with devkitPro's devkitA64 and switch-dev (`DEVKITPRO`, by
+default `/opt/devkitpro`), from the exact revisions in
+`tools/switch2/pins.sh`:
+
+1. `tools/switch2/build_deps.sh`:
+   - ouncebrew's SDK packages, checked against their SHA-256 and installed
+     into devkitPro with `dkp-pacman`: **libounce**, the system library (the
+     Switch 2's libnx, with its CMake toolchain `libounce/cmake/Switch2.cmake`),
+     and **OunceVK**, Mesa's NVK with a Switch 2 backend (Vulkan 1.4), linked
+     into the program;
+   - **SDL3**: nx-mod/sdl3-nx, with `tools/switch2/patches/sdl3-nx-switch2.patch`
+     (OunceVK's Vulkan in place of the Switch's deko3d; SDL's CPU and memory
+     queries through the kernel, not `sysctl`, which belongs to the network
+     service and hangs a program that has not started it; the pads named as
+     a Pro Controller, so prompts and buttons follow Nintendo's layout),
+     into `$ENGSTROM_SWITCH2_DEPS/prefix` (default `~/engstrom-switch2-deps`).
+2. `tools/switch2/build_ffmpeg.sh`: FFmpeg (movies, music) for the
+   Switch 2's CPU, into `build/deps/ffmpeg-switch2`.
+3. `tools/switch2/build.sh`: Engstrom with libounce's toolchain
+   (`cmake/switch2/switch2.cmake`), packed as
+   `build/switch2/src/apps/engstrom/engstrom.nro`: the program (static: it
+   loads no shared libraries), its name, author and version (the NACP), its
+   icon (`cmake/switch2/icon.jpg`, made by `tools/make_branding.py`) and
+   `config/` and `data/` in its romfs.
+
+The graphics are SDL_gpu's Vulkan backend on OunceVK, with the same SPIR-V
+shaders as Linux and Windows. On GitHub the `switch2` job of
+`.github/workflows/build.yml` builds it in devkitPro's devkitA64 image; its
+artifact is `engstrom-<version>-switch2`, attached to a release under the
+same name (building.md, "Releases").
+
+## Installing and the folders
+
+- **Engstrom**: the release zip is laid out as the SD card: unpacked at the
+  card's root, `engstrom.nro` lands in `switch/engstrom/`, where hbmenu
+  lists it. An update replaces the NRO.
+- **The game's files** (the user's Juiced install) and **Engstrom's own**
+  (settings, controls, profile copies, `engstrom.log`): both in
+  `sdmc:/switch/engstrom/`, beside the NRO; their names never clash. The
+  game folder is searched for as on a desktop, then in
+  `sdmc:/switch/engstrom` and `sdmc:/engstrom` (building.md, "Where
+  Engstrom keeps its files").
+- **The PC game's saves**, to bring its profiles over: its `SAVE` folder
+  copied as `sdmc:/switch/engstrom/game-saves/` (read, never written).
+
+## The console's specifics
+
+- First run: full screen, widescreen (`config/defaults/switch2.toml`); the
+  graphics keep Engstrom's defaults, the GPU being a desktop-class one.
+- The main menu has no QUIT: the HOME button leaves a program, as on the
+  other consoles (`config/frontend.toml`).
+- The program gets about 6.8 GiB and six CPU cores.
+
+## Licences
+
+libounce (ISC and MIT), OunceVK (Mesa: MIT) and sdl3-nx (zlib) allow
+linking into a GPL program. kaiHEN's own library (GPL-2.0-only, which
+GPL-3.0 code cannot be combined with) is not linked.
+
+## Open
+
+- **Open:** speed and memory in a full race, measured on the console.

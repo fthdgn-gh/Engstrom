@@ -45,7 +45,8 @@ target_compile_options(engstrom PRIVATE ${ENGSTROM_WARNINGS})
 target_compile_definitions(engstrom PRIVATE ENGSTROM_VERSION="${PROJECT_VERSION}")
 
 # On the PS5 the link makes the title (cmake/ps5/ps5.cmake); on the PS Vita
-# a VPK carrying config/ and data/ (cmake/vita/vita.cmake).
+# a VPK carrying config/ and data/ (cmake/vita/vita.cmake); on the Switch 2
+# an NRO with them in its romfs (cmake/switch2/switch2.cmake).
 if(PS5)
     engstrom_ps5_title(engstrom)
 elseif(VITA)
@@ -57,6 +58,9 @@ elseif(VITA)
                             "${_sce_sys}/livearea/contents/bg.png" sce_sys/livearea/contents/bg.png
                             "${_sce_sys}/livearea/contents/startup.png" sce_sys/livearea/contents/startup.png
                             "${_sce_sys}/livearea/contents/template.xml" sce_sys/livearea/contents/template.xml)
+elseif(NINTENDO_SWITCH2)
+    engstrom_switch2_nro(engstrom "Engstrom" "Fatih Doğan" FOLDERS config data
+                         FILES "${PROJECT_SOURCE_DIR}/docs/branding/icon.png" data/icon.png)
 endif()
 
 # Its icon (docs/branding/, made by tools/make_branding.py): a resource in

@@ -81,6 +81,11 @@ if(VITA)
     set(ENGSTROM_TARGET vita)
     include(cmake/vita/vita.cmake)
 endif()
+# The Switch 2 (homebrew, libounce's toolchain): its own target and setup.
+if(NINTENDO_SWITCH2)
+    set(ENGSTROM_TARGET switch2)
+    include(cmake/switch2/switch2.cmake)
+endif()
 message(STATUS "Target: ${ENGSTROM_TARGET}")
 
 set(ENGSTROM_PLATFORM "sdl3" CACHE STRING "Platform backend (sdl3)")
