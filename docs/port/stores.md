@@ -16,10 +16,10 @@ Sent with 0.1.0 (2026-12-04):
 - **ProsperoStore**: darkxex/ps5-homebrew-catalog#1636, merged by the
   catalog's bot within minutes (a release from the reservation's owner).
   `python3 -m catalog check` and `verify PPSA98371` passed first.
-- **Brewstore**: HerXayah/brewstore-repo#26, awaiting review. Its
+- **Brewstore**: HerXayah/brewstore-repo#26, merged the same day. Its
   `build_catalog.py --only engstrom` resolved v0.1.0 and its sha256.
 - **VitaDB**: Rinnegatamante/VitaDB-contributions#409 (`[NEW] Engstrom`),
-  no screenshots yet (the template's are optional; console shots can be
+  awaiting review; no screenshots yet (the template's are optional; console shots can be
   added to the issue).
 
 ## Switch 2: Brewstore
