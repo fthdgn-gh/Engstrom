@@ -1,7 +1,6 @@
 // The model vertex shader on the PS Vita (vitaGL): model.hlsl's VSMain
 // (src/gfx/sdl_gpu/shaders) in Cg, less the flares' occlusion test (the
-// Vita takes the game's own path without it: the flares depth-tested, at
-// their test point's depth). Inputs are gfx::Vertex as
+// Vita takes the game's own path without it). Inputs are gfx::Vertex as
 // attributes 0..4; outputs as model.hlsl's VertexOutput, less `visible`.
 //
 // Two differences for GL (docs/port/vita.md, "The vitaGL backend"): the
@@ -11,7 +10,7 @@
 
 uniform float4x4 modelViewProjection;  // row-major, column vectors (core::Mat4)
 uniform float4x4 model;
-uniform float4 vertexOptions;  // x: depth bias (scaled), y: 1 tree sway, 2 tree sprite, 3 crowd, 4 flare; w: 1 cornerColours
+uniform float4 vertexOptions;  // x: depth bias (scaled), y: 1 tree sway, 2 tree sprite, 3 crowd; w: 1 cornerColours
 uniform float4 uvTransform;    // xy scale, zw offset
 uniform float4 sway[4];        // trees: sway vectors (xyz); crowds: the cell's parameters
 uniform float4 swayWeights;
@@ -69,14 +68,6 @@ void main(float3 position : ATTR0, float3 normal : ATTR1, float4 colour : ATTR2,
             cell = float2(floor(channel * x), k < y ? k : 2.0 * y - 1.0 - k);
         }
         texcoord = (uv + cell) / float2(x, y);
-    }
-    if (vertexOptions.y == 4.0 && uv2.x > 0.0) {
-        // A light flare (no occlusion queries): depth-tested at its test
-        // point, which rides in the normal (world), moved LIGHTFLARE_OFFSET
-        // along the beam out of the lamp's own geometry: a lamp set inside
-        // its glass (the Punto's brake lights) is not cut by it.
-        float4 t = mul(viewProjection, float4(normal, 1.0));
-        if (t.w > 0.0) clip.z = t.z / t.w * clip.w;
     }
     outClip = clip;
     clip.z -= vertexOptions.x * clip.w;  // the depth bias, after the divide

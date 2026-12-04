@@ -485,7 +485,7 @@ public:
 
         // The flares take the game's path for GPUs without occlusion queries:
         // at full strength, depth-tested (docs/formats/effects.md, "Light
-        // flares"), at their test point's depth. Other additive draws without a depth test go over all.
+        // flares"). Other additive draws without a depth test go over all.
         const bool queryless = call.occlusion;
         const bool overDepth = !call.depthTest && call.blend == BlendMode::Additive && !call.overlay && !queryless;
         const BlendMode blend =
@@ -896,8 +896,6 @@ private:
             std::memcpy(vu.spriteX, spriteX_, sizeof spriteX_);
             vu.spriteX[3] = std::sqrt(m[1] * m[1] + m[5] * m[5] + m[9] * m[9]);
         }
-        // The flares: depth-tested at their test point (model_vertex.cg).
-        if (call.occlusion) vu.vertexOptions[1] = 4.0f;
         if (call.overlay && call.cornerColoured) {
             vu.vertexOptions[3] = 1.0f;
             std::memcpy(vu.cornerColours, call.cornerColours, sizeof vu.cornerColours);
