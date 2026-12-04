@@ -11,6 +11,17 @@ each says the player needs their own copy of Juiced.
 | PS Vita | VitaDB | an issue in Rinnegatamante/VitaDB-contributions, template "New content or new version" | a new issue per release, `[NEW/UPDATE]` |
 | PS5 | ProsperoStore | a pull request to darkxex/ps5-homebrew-catalog filling `apps/PPSA98371.json` (reserved) | its bot opens a pull request per release; `contentVersion` must rise |
 
+Sent with 0.1.0 (2026-12-04):
+
+- **ProsperoStore**: darkxex/ps5-homebrew-catalog#1636, merged by the
+  catalog's bot within minutes (a release from the reservation's owner).
+  `python3 -m catalog check` and `verify PPSA98371` passed first.
+- **Brewstore**: HerXayah/brewstore-repo#26, awaiting review. Its
+  `build_catalog.py --only engstrom` resolved v0.1.0 and its sha256.
+- **VitaDB**: Rinnegatamante/VitaDB-contributions#409 (`[NEW] Engstrom`),
+  no screenshots yet (the template's are optional; console shots can be
+  added to the issue).
+
 ## Switch 2: Brewstore
 
 `packages/engstrom/manifest.json` (checked with the repository's
@@ -56,8 +67,10 @@ An issue with the template's fields (the release links are the tag's):
 - **Short Description:** An open-source engine for the street racer Juiced (2005).
 - **Description:** Engstrom is an open-source reimplementation of the
   engine of Juiced (THQ, 2005), the street racing game of crews, bets and
-  pink slips. It plays the game's races with its own files: the handling
-  model, opponents, sound, music and movies; the career is in progress. It contains no game data: the PC game's files are needed.
+  pink slips (sent: the issue's own, longer text; this is the short form).
+  It plays the game's races with its own files: the handling model,
+  opponents, sound, music and movies, the arcade races and the career. It
+  contains no game data: the PC game's files are needed.
 - **Download Link:** `https://github.com/fthdgn-gh/Engstrom/releases/download/v<version>/engstrom-<version>-vita.vpk`
 - **Release Link:** `https://github.com/fthdgn-gh/Engstrom/releases/tag/v<version>`
 - **Sourcecode Link:** https://github.com/fthdgn-gh/Engstrom
