@@ -57,6 +57,38 @@ float carCornering(const std::string& car, const assets::CarDynamics& dynamics) 
     return rear && front ? 1.1f : rear ? 0.95f : 1.0f;
 }
 
+namespace {
+
+assets::CarDynamics readDynamics(core::GameFiles& files, const std::string& car) {
+    const std::string name = "dynamic_" + car + ".txt";
+    auto text = files.read(name);
+    if (!text) throw std::runtime_error("no " + name + " in scripts.dat");
+    return assets::parseCarDynamics(std::string(text->begin(), text->end()), name);
+}
+
+// The class, the parts and the wear's bases, on the stock dynamics read.
+void fitParts(RaceCar& r, const std::string& car, const FittedParts& parts, const PartsData* data) {
+    r.cornering = carCornering(car, r.dynamics);
+    const assets::CarDynamics stock = r.dynamics;
+    if (data) {
+        const assets::CarDef* def = data->carDefs.find(car);
+        applyParts(parts, data->catalogue, def && def->stockTurbo, r.dynamics, r.upgrades);
+    }
+    r.wearBases = CarWear::bases(stock, r.dynamics);
+}
+
+} // namespace
+
+RaceCar loadCarDynamics(const std::string& installDir, const std::string& car, const FittedParts& parts,
+                        const PartsData* data) {
+    core::GameFiles files(installDir);
+    files.mount("scripts.dat");
+    RaceCar r;
+    r.dynamics = readDynamics(files, car);
+    fitParts(r, car, parts, data);
+    return r;
+}
+
 RaceCar loadRaceCar(const std::string& installDir, const std::string& car, const FittedParts& parts,
                     const PartsData* data) {
     core::GameFiles files(installDir);
@@ -66,10 +98,7 @@ RaceCar loadRaceCar(const std::string& installDir, const std::string& car, const
     files.mount("cars/" + car + ".dat");
 
     RaceCar r;
-    const std::string name = "dynamic_" + car + ".txt";
-    auto text = files.read(name);
-    if (!text) throw std::runtime_error("no " + name + " in scripts.dat");
-    r.dynamics = assets::parseCarDynamics(std::string(text->begin(), text->end()), name);
+    r.dynamics = readDynamics(files, car);
 
     for (const auto& c : r.dynamics.colliders) {
         assets::CollisionShape* shape = c.kind == assets::DynamicsCollider::Kind::Mesh           ? &r.shapes.hull
@@ -79,13 +108,7 @@ RaceCar loadRaceCar(const std::string& installDir, const std::string& car, const
         if (auto mesh = files.read(core::toLower(c.file))) *shape = assets::parseCollisionShape(*mesh, c.file);
     }
     r.damage = loadDamageShape(files, car);
-    r.cornering = carCornering(car, r.dynamics);
-    const assets::CarDynamics stock = r.dynamics;
-    if (data) {
-        const assets::CarDef* def = data->carDefs.find(car);
-        applyParts(parts, data->catalogue, def && def->stockTurbo, r.dynamics, r.upgrades);
-    }
-    r.wearBases = CarWear::bases(stock, r.dynamics);
+    fitParts(r, car, parts, data);
     return r;
 }
 

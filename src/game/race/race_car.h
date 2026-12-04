@@ -44,6 +44,11 @@ PartsData loadPartsData(const std::string& installDir);
 // `parts` are applied (game::applyParts); without, the car is stock.
 RaceCar loadRaceCar(const std::string& installDir, const std::string& car, const FittedParts& parts = {},
                     const PartsData* data = nullptr);
+// The same without the collision and damage shapes (their meshes, the
+// model, cardefs.txt): what a menu shows of a car (its drive, its bhp)
+// needs only its dynamics.
+RaceCar loadCarDynamics(const std::string& installDir, const std::string& car, const FittedParts& parts = {},
+                        const PartsData* data = nullptr);
 
 // The cars of an arcade race: every Car line in file order, as the game
 // makes them (the player's line first in all 75 races). Where each starts

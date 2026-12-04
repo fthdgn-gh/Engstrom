@@ -227,7 +227,7 @@ int CustomScreens::driveClass(const std::string& car) {
     int c = 0;
     try {
         if (!parts_) parts_ = std::make_unique<game::PartsData>(game::loadPartsData(installDir_));
-        const game::RaceCar r = game::loadRaceCar(installDir_, car, {}, parts_.get());
+        const game::RaceCar r = game::loadCarDynamics(installDir_, car, {}, parts_.get());
         c = r.cornering > 1.05f ? 2 : r.cornering < 0.975f ? 1 : 0;
     } catch (const std::exception&) {
     }
@@ -249,7 +249,7 @@ int CustomScreens::carBhp(const std::string& car, int modLevel, int partsLevel) 
     }
     int bhp = 0;
     try {
-        const game::RaceCar c = game::loadRaceCar(installDir_, car, parts, parts_.get());
+        const game::RaceCar c = game::loadCarDynamics(installDir_, car, parts, parts_.get());
         bhp = game::carBhp(c.dynamics, c.upgrades.turbo);
     } catch (const std::exception&) {
     }
