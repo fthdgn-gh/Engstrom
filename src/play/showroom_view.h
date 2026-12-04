@@ -74,6 +74,9 @@ private:
     float lookYaw_ = 0, lookPitch_ = 0;
     float pending_ = 0;  // time not yet stepped
     std::string installDir_, carName_;
+    // The car's own archive, read once: each look change rebuilds the model
+    // from it, not from the card.
+    std::shared_ptr<const core::ArchiveContents> own_;
     // The dynamometer's: its rollers (front, rear), their turn, the wheels'.
     std::array<std::unique_ptr<scene::PropModel>, 2> rollers_;
     std::array<core::Vec3, 2> rollerAt_{};

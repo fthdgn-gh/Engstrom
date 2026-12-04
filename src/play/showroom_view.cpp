@@ -7,6 +7,7 @@
 #include "scene/view_atmosphere.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 
 namespace play {
@@ -91,8 +92,9 @@ ShowroomView::ShowroomView(gfx::Device& device, const std::string& installDir, b
     }
     installDir_ = installDir;
     carName_ = car;
+    own_ = scene::CarModel::readAhead(installDir, car, true);
     try {
-        car_ = std::make_unique<scene::CarModel>(device_, installDir, car, nullptr, &look, true);
+        car_ = std::make_unique<scene::CarModel>(device_, installDir, car, nullptr, &look, true, own_);
         neonOn_ = look.neon;
         std::copy(look.neonColour, look.neonColour + 3, neonColour_);
         car_->setLights(false, false, false);
@@ -156,8 +158,11 @@ core::Mat4 ShowroomView::fitted(const scene::PropModel& mesh) const {
 }
 
 void ShowroomView::setLook(const assets::CarLook& look) {
+    const auto started = std::chrono::steady_clock::now();
     try {
-        auto car = std::make_unique<scene::CarModel>(device_, installDir_, carName_, nullptr, &look, true);
+        // The model it replaces hands over what stays the same.
+        auto car =
+            std::make_unique<scene::CarModel>(device_, installDir_, carName_, nullptr, &look, true, own_, car_.get());
         neonOn_ = look.neon;
         std::copy(look.neonColour, look.neonColour + 3, neonColour_);
         car->setLights(false, false, false);
@@ -165,6 +170,8 @@ void ShowroomView::setLook(const assets::CarLook& look) {
         car->setWheelPose(1, 0.0f, 0.0f, 0.0f);
         car->setPlacement(core::Mat4::rotationY(-spin_));
         car_ = std::move(car);
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+        core::logDiagnostic("showroom: the car rebuilt for its look in " + std::to_string(ms) + " ms");
     } catch (const std::exception& e) {
         core::logWarning(std::string("showroom: ") + e.what());
     }

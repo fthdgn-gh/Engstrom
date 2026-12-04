@@ -61,8 +61,12 @@ std::shared_ptr<const core::ArchiveContents> CarModel::readAhead(const std::stri
 
 CarModel::CarModel(gfx::Device& device, const std::string& installDir, const std::string& car,
                    const assets::Paint* paint, const assets::CarLook* look, bool menuCopy,
-                   std::shared_ptr<const core::ArchiveContents> own)
-    : device_(device), files_(installDir), car_(core::toLower(car)), paint_(paint) {
+                   std::shared_ptr<const core::ArchiveContents> own, CarModel* previous)
+    : device_(device),
+      files_(installDir),
+      car_(core::toLower(car)),
+      paint_(paint),
+      previous_(previous && previous->car_ == core::toLower(car) ? previous : nullptr) {
     static core::Section& building = core::section("load: a car model");
     const core::SectionTimer timer(building);
     // Later mounts are searched first: the car's own archive wins.
@@ -72,7 +76,12 @@ CarModel::CarModel(gfx::Device& device, const std::string& installDir, const std
     files_.mount(ownArchive(car_, menuCopy), std::move(own));
     if (look) look_ = *look;
 
-    if (auto defs = files_.read("cardefs.txt")) {
+    if (previous_) {
+        // (a vector moved keeps its elements where they were)
+        carDefs_ = std::move(previous_->carDefs_);
+        previous_->definition_ = nullptr;
+        definition_ = carDefs_.find(car_);
+    } else if (auto defs = files_.read("cardefs.txt")) {
         carDefs_ = assets::parseCarDefs(*defs);
         definition_ = carDefs_.find(car_);
     }
@@ -106,6 +115,19 @@ CarModel::CarModel(gfx::Device& device, const std::string& installDir, const std
                 lightCalls_[light].push_back(i);
         }
     }
+    if (previous_) {
+        // The previous model's leftovers, this model's spares (its own
+        // spares go with it).
+        for (const auto& [key, mesh] : previous_->fileMeshes_) {
+            auto& old = previous_->meshes_;
+            old.erase(std::remove(old.begin(), old.end(), mesh), old.end());
+            spareMeshes_.emplace(key, mesh);
+        }
+        previous_->fileMeshes_.clear();
+        spareTextures_ = std::move(previous_->textures_);
+        previous_->textures_.clear();
+    }
+    previous_ = nullptr;
     setLights(false, false, false);  // as the game loads a car
     setPlacement(core::Mat4::identity());
     core::logDiagnostic("car " + car_ + ": " + std::to_string(drawCalls_.size()) + " draw calls, " +
@@ -117,8 +139,11 @@ CarModel::CarModel(gfx::Device& device, const std::string& installDir, const std
 
 CarModel::~CarModel() {
     for (gfx::MeshId mesh : meshes_) device_.destroyMesh(mesh);
-    for (auto& [name, tex] : textures_) {
-        if (tex.first) device_.destroyTexture(tex.first);
+    for (const auto& [key, mesh] : spareMeshes_) device_.destroyMesh(mesh);
+    for (auto* list : {&textures_, &spareTextures_}) {
+        for (auto& [name, tex] : *list) {
+            if (tex.first) device_.destroyTexture(tex.first);
+        }
     }
 }
 
@@ -194,6 +219,10 @@ void CarModel::flushDents() {
             if (call.mesh == d.mesh) call.mesh = mesh;
         }
         std::replace(meshes_.begin(), meshes_.end(), d.mesh, mesh);
+        // A dented mesh is no longer its file's: no later model takes it.
+        for (auto it = fileMeshes_.begin(); it != fileMeshes_.end();) {
+            it = it->second == d.mesh ? fileMeshes_.erase(it) : std::next(it);
+        }
         device_.destroyMesh(d.mesh);
         d.mesh = mesh;
     }
@@ -480,9 +509,14 @@ void CarModel::addMesh(const std::string& meshName, const core::Mat4& transform,
             // A mirror turns the triangles inside out: restore the winding.
             for (size_t i = 0; i + 2 < indices.size(); i += 3) std::swap(indices[i + 1], indices[i + 2]);
         }
+        const std::string key = path + "#" + std::to_string(&g - mesh.groups.data()) + (mirrorX ? "m" : "") +
+                                (vertices.empty() || vertices[0].colour[3] != 0 ? "" : "z") + (caster ? "c" : "");
+        gfx::MeshId made = takeMesh(key);
+        if (!made) made = device_.createMesh(vertices, indices);
+        fileMeshes_.emplace(key, made);
         if (caster) {
             gfx::DrawCall call;  // <silhouette>: constant white, opaque
-            call.mesh = device_.createMesh(vertices, indices);
+            call.mesh = made;
             call.indexCount = uint32_t(indices.size());
             call.shading = gfx::Shading::Unlit;
             call.doubleSided = true;
@@ -497,7 +531,7 @@ void CarModel::addMesh(const std::string& meshName, const core::Mat4& transform,
             boundsMin_ = {std::min(boundsMin_.x, p.x), std::min(boundsMin_.y, p.y), std::min(boundsMin_.z, p.z)};
             boundsMax_ = {std::max(boundsMax_.x, p.x), std::max(boundsMax_.y, p.y), std::max(boundsMax_.z, p.z)};
         }
-        const gfx::MeshId id = device_.createMesh(vertices, indices);
+        const gfx::MeshId id = made;
         meshes_.push_back(id);
         if (dentRole_ != DentRole::None) {
             DentMesh d;
@@ -677,11 +711,39 @@ const CarModel::Material& CarModel::material(const std::string& name) {
     return materials_[key] = m;
 }
 
+gfx::MeshId CarModel::takeMesh(const std::string& key) {
+    if (!previous_) return 0;
+    if (const auto it = previous_->fileMeshes_.find(key); it != previous_->fileMeshes_.end()) {
+        const gfx::MeshId mesh = it->second;
+        previous_->fileMeshes_.erase(it);
+        // (no longer the previous model's to destroy)
+        auto& old = previous_->meshes_;
+        old.erase(std::remove(old.begin(), old.end(), mesh), old.end());
+        return mesh;
+    }
+    if (const auto it = previous_->spareMeshes_.find(key); it != previous_->spareMeshes_.end()) {
+        const gfx::MeshId mesh = it->second;
+        previous_->spareMeshes_.erase(it);
+        return mesh;
+    }
+    return 0;
+}
+
 gfx::TextureId CarModel::texture(const std::string& baseName, gfx::Sampler& sampler) {
     auto it = textures_.find(baseName);
     if (it != textures_.end()) {
         sampler = it->second.second;
         return it->second.first;
+    }
+    if (previous_) {
+        for (auto* list : {&previous_->textures_, &previous_->spareTextures_}) {
+            auto old = list->find(baseName);
+            if (old == list->end()) continue;
+            textures_[baseName] = old->second;
+            sampler = old->second.second;
+            list->erase(old);
+            return textures_[baseName].first;
+        }
     }
 
     auto data = files_.read("textures\\" + baseName + ".ddt");

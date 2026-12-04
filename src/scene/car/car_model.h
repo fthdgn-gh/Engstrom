@@ -30,11 +30,14 @@ public:
     // does (its parts, rims, paint...; docs/formats/car-defs.md "Visual
     // parts"); it replaces `paint`. `menuCopy`: from the menus' copy of the
     // car, cars/<car>_ui.dat (the race list's turntable). `own`: that
-    // archive read ahead (readAhead), else it is read now. Throws on a
+    // archive read ahead (readAhead), else it is read now. `previous`: the
+    // same car's model this one replaces (a look changed): its textures,
+    // meshes and car definitions are taken over, not read and uploaded
+    // again; it keeps the rest and is to be dropped after. Throws on a
     // missing car or model.
     CarModel(gfx::Device& device, const std::string& installDir, const std::string& car,
              const assets::Paint* paint = nullptr, const assets::CarLook* look = nullptr, bool menuCopy = false,
-             std::shared_ptr<const core::ArchiveContents> own = nullptr);
+             std::shared_ptr<const core::ArchiveContents> own = nullptr, CarModel* previous = nullptr);
 
     // The car's own archive, read on any thread before the model is made:
     // most of a load's time on a console's card (a menu car, ~5 MB
@@ -209,6 +212,16 @@ private:
     std::vector<gfx::MeshId> meshes_;
     std::map<std::string, Material> materials_;
     std::map<std::string, std::pair<gfx::TextureId, gfx::Sampler>> textures_;
+    // The meshes made from mesh files, by file, group and how they were
+    // made: what a model replacing this one may take over (each once).
+    std::multimap<std::string, gfx::MeshId> fileMeshes_;
+    // What the model before this one had and this one does not use (a part
+    // just swapped out), kept for one more change: swapping back is cheap.
+    std::multimap<std::string, gfx::MeshId> spareMeshes_;
+    std::map<std::string, std::pair<gfx::TextureId, gfx::Sampler>> spareTextures_;
+    CarModel* previous_ = nullptr;  // while building: the model being replaced
+    // A mesh of `previous_`'s made the same way (`key`), now this model's; 0 none.
+    gfx::MeshId takeMesh(const std::string& key);
     core::Vec3 boundsMin_{1e30f, 1e30f, 1e30f};  // model space
     core::Vec3 boundsMax_{-1e30f, -1e30f, -1e30f};
     core::Mat4 placement_ = core::Mat4::identity();
