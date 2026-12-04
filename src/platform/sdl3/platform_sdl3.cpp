@@ -40,6 +40,10 @@ extern "C" int sceSystemServiceHideSplashScreen(void);
 #include <psp2/kernel/sysmem.h>
 #include <psp2/power.h>
 
+#include <cstdlib>
+#include <new>
+#include <string>
+
 // The C heap, one block taken at start for every Vita program (newlib's
 // default is 128 MiB). The extended budget (cmake/vita/vita.cmake) has ~356
 // MiB of main memory. With vitaGL (the default) the graphics pools take what
@@ -57,6 +61,39 @@ constexpr size_t kHeapSize = 160 * 1024 * 1024;
 extern "C" {
 int _newlib_heap_size_user = int(kHeapSize);
 }
+
+// A failed allocation logs what the heap could still give in one piece: a
+// career race ran out with 114 of 128 MiB free (2026-12-05), so either one
+// request was absurd or the free memory was in pieces. The largest piece is
+// found by halving tries (only on a failure). VitaSDK's libstdc++ links its
+// own operator new first, so this is its new-handler: it reports, then
+// stands down, and the allocation throws std::bad_alloc as before.
+namespace {
+size_t largestFreeBlock() {
+    size_t lo = 0, hi = kHeapSize;
+    while (hi - lo > 64 * 1024) {
+        const size_t mid = lo + (hi - lo) / 2;
+        if (void* p = std::malloc(mid)) {
+            std::free(p);
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    return lo;
+}
+
+void reportOutOfMemory() {
+    std::set_new_handler(nullptr);
+    const struct mallinfo heap = mallinfo();
+    core::logError("out of memory: heap " + std::to_string(size_t(heap.uordblks) >> 10) + " KiB in use, " +
+                   std::to_string(size_t(heap.fordblks) >> 10) + " KiB free in " + std::to_string(heap.ordblks) +
+                   " pieces (beyond its top: not counted), the largest piece that can be had " +
+                   std::to_string(largestFreeBlock() >> 10) + " KiB");
+}
+
+[[maybe_unused]] const bool outOfMemoryReported = (std::set_new_handler(reportOutOfMemory), true);
+} // namespace
 #endif
 
 namespace platform {

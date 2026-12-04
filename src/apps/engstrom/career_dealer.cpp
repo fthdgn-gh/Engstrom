@@ -65,8 +65,9 @@ void CareerDealer::openList(play::FrontEndWindow& w, game::career::Career& caree
     for (const char* id : {"SEL_BUT", "SEL_TEXT", "SPEC_BUT", "SPEC_TEXT"}) s.setVisible(id, any);
     if (!turntable_) turntable_ = std::make_unique<play::TurntableView>(device_, gameDir_, widescreen_, dealerStyle());
     turntable_->restart();
-    play::TurntableView* t = turntable_.get();
-    s.setView("CAR3D", [t](gfx::Device& dev, const scene::UiScreen::ViewRect& r) { t->draw(dev, r); });
+    s.setView("CAR3D", [this](gfx::Device& dev, const scene::UiScreen::ViewRect& r) {
+        if (turntable_) turntable_->draw(dev, r);  // (releaseViews() may have let it go)
+    });
     shown_ = lastItem_ = -1;
 }
 
@@ -140,7 +141,7 @@ void CareerDealer::load(play::FrontEndWindow& w, int k) {
         for (const char* id : {"REPAIR_BUT", "REPAIR_TEXT"}) w.screen().setVisible(id, repairOffered_);
     }
     const game::career::CareerCar& info = d.cars[size_t(game::career::recordCar(r, d))];
-    turntable_->show(info.id, game::career::recordLook(r, d));
+    if (turntable_) turntable_->show(info.id, game::career::recordLook(r, d));
     // The make's logo.
     w.screen().setTexture("LOGO", info.def ? "ui_" + core::toLower(info.def->manufacturer) : std::string());
     w.screen().setVisible("LOGO", true);
@@ -241,9 +242,10 @@ void CareerDealer::openBuy(play::FrontEndWindow& w) {
     showroom_ = std::make_unique<play::ShowroomView>(device_, gameDir_, widescreen_, kind,
                                                      career_->data().cars[size_t(c.car)].id,
                                                      game::career::recordLook(r, career_->data()));
-    play::ShowroomView* v = showroom_.get();
     scene::UiScreen& s = w.screen();
-    s.setView("FRAME_CAR3D", [v](gfx::Device& dev, const scene::UiScreen::ViewRect& rect) { v->draw(dev, rect); });
+    s.setView("FRAME_CAR3D", [this](gfx::Device& dev, const scene::UiScreen::ViewRect& rect) {
+        if (showroom_) showroom_->draw(dev, rect);  // (releaseViews() may have let it go)
+    });
     s.setVisible("MESSAGE", false);
     s.setText("CASHVAL", careerMoney(career_->state().player.money));
     s.setText("DATE", careerDate(career_->state().clock.today, strings_));
@@ -294,6 +296,11 @@ void CareerDealer::animateBuy(float seconds) {
 void CareerDealer::closeBuy() {
     // The view stays until the next purchase replaces it: the window may
     // still be drawn while it goes.
+}
+
+void CareerDealer::releaseViews() {
+    turntable_.reset();
+    showroom_.reset();
 }
 
 } // namespace engstrom

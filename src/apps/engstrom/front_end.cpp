@@ -860,8 +860,19 @@ void FrontEnd::changeLanguage(const std::string& page) {
 }
 
 void FrontEnd::releaseForRace() {
+    // The screens' 3D views (car models, the city's map). Not the car menu's
+    // showroom (the styling shop and the garage preview hold it), the test
+    // drive's (its scene steps it) or the opening's flyby map (kept so the
+    // next opening turns on from where it was).
     gridWalk_.releaseViews();
     betScene_.releaseViews();
+    arcade_.releaseViews();
+    custom_.releaseViews();
+    events_.releaseViews();
+    dealer_.releaseViews();
+    dyno_.releaseViews();
+    host_.releaseViews();
+    info_.releaseViews();
     // Every window is kept once built, with each texture it ever showed: the
     // closed ones are dropped, as for a new language (changeLanguage).
     for (auto it = windows_.begin(); it != windows_.end();) {

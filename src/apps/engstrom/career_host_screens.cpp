@@ -74,8 +74,9 @@ void CareerHostScreens::showMap(play::FrontEndWindow& w, bool route) {
         map_->load({location});
     }
     map_->select(location);
-    play::RoutePreview* map = map_.get();
-    w.screen().setView("MAP3D", [map](gfx::Device& dev, const scene::UiScreen::ViewRect& r) { map->draw(dev, r); });
+    w.screen().setView("MAP3D", [this](gfx::Device& dev, const scene::UiScreen::ViewRect& r) {
+        if (map_) map_->draw(dev, r);  // (releaseViews() may have let it go)
+    });
 }
 
 void CareerHostScreens::animate(float seconds) {
@@ -296,6 +297,10 @@ CareerHostScreens::Choice CareerHostScreens::stepSummary(play::FrontEndWindow& w
     sounds.play("CLICK");
     if (const int error = hosting_->finalError()) return refuse(error);
     return Choice::AskCreate;
+}
+
+void CareerHostScreens::releaseViews() {
+    map_.reset();
 }
 
 } // namespace engstrom

@@ -22,6 +22,9 @@ namespace engstrom {
 
 class CareerHostScreens {
 public:
+    // Lets the 3D views go (a race is loading: the Vita's memory); each
+    // opening makes them again.
+    void releaseViews();
     CareerHostScreens(gfx::Device& device, std::string gameDir, const std::vector<std::string>& strings,
                       bool widescreen);
     ~CareerHostScreens();

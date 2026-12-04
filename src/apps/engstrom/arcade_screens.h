@@ -24,6 +24,9 @@ namespace engstrom {
 
 class ArcadeScreens {
 public:
+    // Lets the 3D views go (a race is loading: the Vita's memory); each
+    // opening makes them again.
+    void releaseViews();
     // The widescreen option changed (OPTIONS' DISPLAY): the car and map views' lenses.
     void setWidescreen(bool on) {
         widescreen_ = on;

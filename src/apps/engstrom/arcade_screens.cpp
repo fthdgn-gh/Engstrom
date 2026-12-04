@@ -128,9 +128,10 @@ void ArcadeScreens::openRaces(play::FrontEndWindow& w) {
     // The turntable: made once, drawn in CAR3D; each opening starts it from
     // its first fade (the car comes in again).
     if (!turntable_) turntable_ = std::make_unique<play::TurntableView>(device_, installDir_, widescreen_);
-    play::TurntableView* turntable = turntable_.get();
     w.screen().setView("CAR3D",
-                       [turntable](gfx::Device& d, const scene::UiScreen::ViewRect& r) { turntable->draw(d, r); });
+                       [this](gfx::Device& d, const scene::UiScreen::ViewRect& r) {
+        if (turntable_) turntable_->draw(d, r);  // (releaseViews() may have let it go)
+    });
     turntable_->restart();
     turntableRace_ = -1;
     // The map: the city and the series' routes, drawn in MAP3D.
@@ -140,8 +141,9 @@ void ArcadeScreens::openRaces(play::FrontEndWindow& w) {
         if (const assets::ArcadeRace* r = progress_->race(series_, i)) locations.push_back(r->location);
     }
     map_->load(locations);
-    play::RoutePreview* map = map_.get();
-    w.screen().setView("MAP3D", [map](gfx::Device& d, const scene::UiScreen::ViewRect& r) { map->draw(d, r); });
+    w.screen().setView("MAP3D", [this](gfx::Device& d, const scene::UiScreen::ViewRect& r) {
+        if (map_) map_->draw(d, r);  // (releaseViews() may have let it go)
+    });
     std::vector<std::string> captions;
     std::vector<frontend::MenuItem> items;
     for (int i = 0; i < 5; ++i) {
@@ -341,6 +343,11 @@ ArcadeScreens::Choice ArcadeScreens::stepRaces(play::FrontEndWindow& w, frontend
     if (code == frontend::UiCode::Back) return Choice::Back;
     if (code != frontend::UiCode::Select) return Choice::None;
     return progress_->locked(series_, race_) ? Choice::Locked : Choice::Enter;
+}
+
+void ArcadeScreens::releaseViews() {
+    turntable_.reset();
+    map_.reset();
 }
 
 } // namespace engstrom

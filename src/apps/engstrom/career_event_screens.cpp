@@ -144,8 +144,9 @@ void CareerEventScreens::meetingPanel(play::FrontEndWindow& w) {
     if (!map_) map_ = std::make_unique<play::RoutePreview>(device_, gameDir_, widescreen_);
     map_->load({location});
     map_->select(location);
-    play::RoutePreview* map = map_.get();
-    s.setView("MAP3D", [map](gfx::Device& dev, const scene::UiScreen::ViewRect& r) { map->draw(dev, r); });
+    s.setView("MAP3D", [this](gfx::Device& dev, const scene::UiScreen::ViewRect& r) {
+        if (map_) map_->draw(dev, r);  // (releaseViews() may have let it go)
+    });
 }
 
 void CareerEventScreens::stepMap(float seconds) {
@@ -274,9 +275,10 @@ void CareerEventScreens::openCars(play::FrontEndWindow& w) {
     if (!meeting_) return;
     chosen_.clear();
     if (!turntable_) turntable_ = std::make_unique<play::TurntableView>(device_, gameDir_, widescreen_);
-    play::TurntableView* turntable = turntable_.get();
     w.screen().setView("CAR3D",
-                       [turntable](gfx::Device& d, const scene::UiScreen::ViewRect& r) { turntable->draw(d, r); });
+                       [this](gfx::Device& d, const scene::UiScreen::ViewRect& r) {
+        if (turntable_) turntable_->draw(d, r);  // (releaseViews() may have let it go)
+    });
     turntable_->restart();
     shownCar_.clear();
     // The drivers' pictures and names.
@@ -555,6 +557,11 @@ bool CareerEventScreens::closeResults() {
     result_->close();
     result_.reset();
     return !career_->respectNotes().empty();
+}
+
+void CareerEventScreens::releaseViews() {
+    turntable_.reset();
+    map_.reset();
 }
 
 } // namespace engstrom

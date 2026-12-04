@@ -84,9 +84,10 @@ void CareerDynoScreen::open(play::FrontEndWindow& w, game::career::Career& caree
     }
     view_ = std::make_unique<play::ShowroomView>(device_, gameDir_, widescreen_, play::ShowroomView::Kind::Dyno, id,
                                                  game::career::recordLook(r, d));
-    play::ShowroomView* view = view_.get();
     s.setView("FRAME_CAR3D",
-              [view](gfx::Device& dev, const scene::UiScreen::ViewRect& rect) { view->draw(dev, rect); });
+              [this](gfx::Device& dev, const scene::UiScreen::ViewRect& rect) {
+        if (view_) view_->draw(dev, rect);  // (releaseViews() may have let it go)
+    });
     shown_ = game::career::Dynamometer::State::Ready;
     curveFrames_ = 0;
     say(w, 97);  // START DYNO TEST
@@ -219,6 +220,10 @@ void CareerDynoScreen::drawCurves(play::FrontEndWindow& w) {
         }
     }
     w.screen().setLines(std::move(lines));
+}
+
+void CareerDynoScreen::releaseViews() {
+    view_.reset();
 }
 
 } // namespace engstrom

@@ -168,9 +168,10 @@ void CustomScreens::openCar(play::FrontEndWindow& w) {
     }
     for (const char* id : {"MODDING_BOX", "MODDING_TEXT", "COUNTDOWN"}) s.setVisible(id, false);
     if (!turntable_) turntable_ = std::make_unique<play::TurntableView>(device_, installDir_, widescreen_);
-    play::TurntableView* turntable = turntable_.get();
     s.setView("FRAME_CAR3D",
-              [turntable](gfx::Device& d, const scene::UiScreen::ViewRect& r) { turntable->draw(d, r); });
+              [this](gfx::Device& d, const scene::UiScreen::ViewRect& r) {
+        if (turntable_) turntable_->draw(d, r);  // (releaseViews() may have let it go)
+    });
     turntable_->restart();
     shownCar_.clear();
     showCar(w);
@@ -411,8 +412,9 @@ void CustomScreens::openSetup(play::FrontEndWindow& w) {
     }
     if (!map_) map_ = std::make_unique<play::RoutePreview>(device_, installDir_, widescreen_);
     map_->load(shown);
-    play::RoutePreview* map = map_.get();
-    w.screen().setView("MAP3D", [map](gfx::Device& d, const scene::UiScreen::ViewRect& r) { map->draw(d, r); });
+    w.screen().setView("MAP3D", [this](gfx::Device& d, const scene::UiScreen::ViewRect& r) {
+        if (map_) map_->draw(d, r);  // (releaseViews() may have let it go)
+    });
     showPage(w);
 }
 
@@ -605,6 +607,11 @@ void CustomScreens::openLoading(play::FrontEndWindow& w, game::LoadingTips& tips
     const size_t tip = tips.pick({type, false, false});
     w.screen().setText("TIP_MSG", line(tip));
     w.screen().setMultiline("TIP_MSG", true);
+}
+
+void CustomScreens::releaseViews() {
+    turntable_.reset();
+    map_.reset();
 }
 
 } // namespace engstrom

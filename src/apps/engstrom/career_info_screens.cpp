@@ -566,8 +566,9 @@ void CareerInfoScreens::openMap(play::FrontEndWindow& w) {
         map_->setTint(k, 0x33000000u | (uint32_t(255 - a) << 16) | (uint32_t(a) << 8));
     }
     mapView_ = -1;
-    play::CityMapView* map = map_.get();
-    s.setView("MAP3D", [map](gfx::Device& dev, const scene::UiScreen::ViewRect& r) { map->draw(dev, r); });
+    s.setView("MAP3D", [this](gfx::Device& dev, const scene::UiScreen::ViewRect& r) {
+        if (map_) map_->draw(dev, r);  // (releaseViews() may have let it go)
+    });
 }
 
 void CareerInfoScreens::showPanel(play::FrontEndWindow& w, bool on) {
@@ -648,6 +649,10 @@ std::string CareerInfoScreens::takeNarration() {
     std::string n;
     n.swap(narration_);
     return n;
+}
+
+void CareerInfoScreens::releaseViews() {
+    map_.reset();
 }
 
 } // namespace engstrom
