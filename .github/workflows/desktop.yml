@@ -1,0 +1,174 @@
+# The desktop targets' build (docs/port/building.md), called by build.yml
+# once per operating system, so each one's jobs run, fail and are re-run on
+# their own (macOS runners in particular come late or fail for their own
+# reasons): the developer build with its tests where the runner can run
+# them, then the release build, uploaded as an artifact per target (the
+# game, its config and data, the licence) and attested. Kept between runs:
+# FFmpeg per target until tools/build_ffmpeg.sh changes, the compiled
+# objects (ccache) per target, llvm-mingw by version, MSYS2's packages.
+
+name: Desktop
+
+on:
+  workflow_call:
+    inputs:
+      targets:
+        description: 'The matrix: a JSON list of { target, os, tests }'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.targets) }}
+    env:
+      LLVM_MINGW: "20261006"
+      # CMake runs every compile through ccache (both builds, all libraries).
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version
+        id: version
+        shell: bash
+        run: bash tools/ci_version.sh
+
+      - name: CMake and Ninja
+        uses: lukka/get-cmake@v4.5.1
+
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@v1
+        with:
+          key: ${{ matrix.target }}
+          max-size: 1G
+
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config nasm python3 zlib1g-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxkbcommon-dev \
+            libwayland-dev wayland-protocols libegl-dev libdrm-dev libgbm-dev \
+            libasound2-dev libpulse-dev libudev-dev libdbus-1-dev
+
+      - name: macOS packages
+        if: runner.os == 'macOS'
+        run: brew install nasm
+
+      - name: llvm-mingw cache
+        if: runner.os == 'Windows'
+        uses: actions/cache@v6
+        with:
+          path: C:\llvm-mingw
+          key: llvm-mingw-${{ env.LLVM_MINGW }}
+
+      - name: llvm-mingw
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path C:\llvm-mingw\bin)) {
+            $name = "llvm-mingw-$env:LLVM_MINGW-ucrt-x86_64"
+            Invoke-WebRequest "https://github.com/mstorsjo/llvm-mingw/releases/download/$env:LLVM_MINGW/$name.zip" -OutFile llvm-mingw.zip
+            Expand-Archive llvm-mingw.zip -DestinationPath C:\
+            Rename-Item "C:\$name" C:\llvm-mingw
+          }
+          "C:\llvm-mingw\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+
+      - name: MSYS2 (FFmpeg's build)
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MSYS
+          update: false
+          install: make nasm diffutils
+          path-type: inherit
+          cache: true
+
+      - name: FFmpeg cache
+        id: ffmpeg
+        uses: actions/cache@v6
+        with:
+          path: build/deps/ffmpeg-${{ matrix.target }}
+          key: ffmpeg-${{ matrix.target }}-${{ hashFiles('tools/build_ffmpeg.sh') }}
+
+      - name: FFmpeg
+        if: steps.ffmpeg.outputs.cache-hit != 'true' && runner.os != 'Windows'
+        shell: bash
+        run: |
+          if [ "${{ matrix.target }}" = macos-x64 ]; then
+            export CC="cc -arch x86_64" FFMPEG_CONFIGURE_EXTRA="--arch=x86_64 --enable-cross-compile --target-os=darwin"
+          fi
+          sh tools/build_ffmpeg.sh
+
+      - name: FFmpeg (Windows)
+        if: steps.ffmpeg.outputs.cache-hit != 'true' && runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          if [ "${{ matrix.target }}" = windows-arm64 ]; then cc=aarch64-w64-mingw32-clang arch=aarch64; else cc=x86_64-w64-mingw32-clang arch=x86_64; fi
+          CC=$cc AR=llvm-ar NM=llvm-nm RANLIB=llvm-ranlib \
+            FFMPEG_CONFIGURE_EXTRA="--target-os=mingw32 --arch=$arch --enable-cross-compile" sh tools/build_ffmpeg.sh
+
+      - name: Developer build
+        run: |
+          cmake --preset ${{ matrix.target }}
+          cmake --build --preset ${{ matrix.target }}
+
+      - name: Tests
+        if: matrix.tests
+        run: ctest --preset ${{ matrix.target }}
+
+      - name: Metal shaders
+        if: runner.os == 'macOS'
+        run: python3 -I tools/check_msl.py
+
+      - name: Release build
+        run: |
+          cmake --preset ${{ matrix.target }}-release
+          cmake --build --preset ${{ matrix.target }}-release
+
+      - name: Package
+        shell: bash
+        run: |
+          out=build/${{ matrix.target }}-release/src/apps/engstrom
+          mkdir -p dist/engstrom
+          if [ "$RUNNER_OS" = macOS ]; then
+            # The app bundle (its config/ and data/ inside, in Contents/Resources).
+            cp -R "$out/Engstrom.app" dist/engstrom/
+          else
+            cp -R "$out/config" "$out/data" dist/engstrom/
+            cp "$out"/engstrom "$out"/engstrom.exe dist/engstrom/ 2> /dev/null || true
+            ls dist/engstrom/engstrom* > /dev/null
+          fi
+          cp LICENSE README.md dist/engstrom/
+
+      - name: Upload
+        id: upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: engstrom-${{ steps.version.outputs.name }}-${{ matrix.target }}
+          path: dist/engstrom
+
+      # Build provenance for the artifact as downloaded (its zip): which
+      # workflow, commit and runner made it. Checked with
+      #   gh attestation verify engstrom-<version>-<target>.zip -R <owner>/Engstrom
+      # Not for pull requests (a fork's run gets no signing token), and only
+      # while the repository is public (GitHub keeps no attestations for a
+      # personal account's private repository).
+      - name: Attest
+        if: github.event_name != 'pull_request' && !github.event.repository.private
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: engstrom-${{ steps.version.outputs.name }}-${{ matrix.target }}.zip
+          subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
+

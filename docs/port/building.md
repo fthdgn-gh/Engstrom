@@ -370,6 +370,10 @@ Apple silicon). Each runs the developer build, its tests where the runner
 can run them (not Windows ARM64 or macOS Intel), checks the Metal shaders
 on macOS, then the release build, uploaded as the artifact
 `engstrom-<version>-<target>` (the game, `config/`, `data/`, the licence).
+The desktops are a job per operating system (`windows`, `linux`, `macos`),
+each running its targets through `.github/workflows/desktop.yml`, so a
+late or failing macOS runner holds up nothing else and is re-run on its
+own (the run's page: that job, "Re-run").
 The PS5 title, the Vita's VPK and the Switch 2's NRO are jobs of their
 own, `-ps5`, `-vita` and `-switch2` ([ps5.md](ps5.md), [vita.md](vita.md),
 [switch2.md](switch2.md)). `<version>` is the project's
