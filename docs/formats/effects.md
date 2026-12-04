@@ -656,6 +656,10 @@ vertex shader counts the pixels of the 32×32 square (at the light moved
 `LIGHTFLARE_OFFSET` along the beam) that pass LESS_EQUAL against the
 frame's depth, read in a pass of its own (`gfx::DrawCall::occlusion`); off-
 frame pixels do not count. Unlike the game's query it is not a frame late.
+The PS Vita backend has no such pass and takes the queryless path, but
+depth-tests each quad at its test point's depth rather than the light's:
+a lamp set right on its glass in a sloping body (the Punto's brake lights)
+would otherwise be cut by the bodywork around it.
 The reflections and streaks draw without a depth test too, as the game's.
 
 Port: `assets::parseLightFlare`, `scene::LightFlares` (track lamps and
