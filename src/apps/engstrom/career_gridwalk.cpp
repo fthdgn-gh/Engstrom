@@ -95,7 +95,10 @@ void CareerGridWalk::open(play::FrontEndWindow& w, game::career::Career& career,
         play::TurntableView* view = views_[size_t(slot)].get();
         view->restart();
         view->show(info.id, game::career::recordLook(car, d));
-        s.setView("CAR3D" + n, [view](gfx::Device& dev, const scene::UiScreen::ViewRect& r) { view->draw(dev, r); });
+        // Looked up as it draws: releaseViews() may have let it go.
+        s.setView("CAR3D" + n, [this, slot](gfx::Device& dev, const scene::UiScreen::ViewRect& r) {
+            if (const auto& v = views_[size_t(slot)]) v->draw(dev, r);
+        });
         // The meters: every slot but the player's own (its box and button
         // stay).
         const bool player = g.crew == 0 && g.member == 0;
@@ -136,6 +139,10 @@ void CareerGridWalk::close() {
     // The cars' views stay until the next grid walk replaces them: the
     // window may still be drawn while it goes.
     focus_.reset();
+}
+
+void CareerGridWalk::releaseViews() {
+    for (auto& v : views_) v.reset();
 }
 
 bool CareerGridWalk::canBet(int slot, bool afford) {

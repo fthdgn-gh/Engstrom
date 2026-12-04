@@ -44,11 +44,13 @@ extern "C" int sceSystemServiceHideSplashScreen(void);
 // default is 128 MiB). The extended budget (cmake/vita/vita.cmake) has ~356
 // MiB of main memory. With vitaGL (the default) the graphics pools take what
 // the heap leaves, less a margin (src/gfx/vitagl), and hold every texture:
-// the heap keeps only the game's own data (14 MiB at a race's start). With
+// the heap keeps only the game's own data. 96 MiB ran out loading a career
+// race (41 MiB in use at its start, a race takes ~34 more) with the main
+// pool 138 of 200 MiB free (2026-12-05): 128 MiB, the pool ~168. With
 // vkvita the heap held its upload staging too: a race took 64 MiB, and 160
 // MiB was set (docs/port/vita.md).
 #if ENGSTROM_GFX_VITAGL
-constexpr size_t kHeapSize = 96 * 1024 * 1024;
+constexpr size_t kHeapSize = 128 * 1024 * 1024;
 #else
 constexpr size_t kHeapSize = 160 * 1024 * 1024;
 #endif

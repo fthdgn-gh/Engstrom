@@ -132,6 +132,10 @@ public:
         return m ? text(*m) : std::string();
     }
     void stopMusic() { audio_.stopMusic(); }
+    // A race is loading: the screens' car models and the closed windows
+    // (their textures, built again as they next open) go, so the race has
+    // the room (the Vita's heap ran out, its video memory filled).
+    void releaseForRace();
     // The options changed elsewhere (a race's pause): its volumes follow.
     void optionsChanged() {
         audio_.setVolumes(options_.music, options_.sfx);

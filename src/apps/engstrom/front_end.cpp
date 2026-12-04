@@ -859,6 +859,20 @@ void FrontEnd::changeLanguage(const std::string& page) {
     if (auto route = flow_.route(page, "language")) follow(*route);
 }
 
+void FrontEnd::releaseForRace() {
+    gridWalk_.releaseViews();
+    betScene_.releaseViews();
+    // Every window is kept once built, with each texture it ever showed: the
+    // closed ones are dropped, as for a new language (changeLanguage).
+    for (auto it = windows_.begin(); it != windows_.end();) {
+        if (screens_.count(it->first) || stale_.count(it->first)) {
+            ++it;
+        } else {
+            it = windows_.erase(it);
+        }
+    }
+}
+
 void FrontEnd::readJetText() {
     // The save messages' file, in the language (English's if it has none):
     // one quoted message a line, comments (#) and all, by line number.

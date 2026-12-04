@@ -25,6 +25,9 @@ public:
 
     void open(play::FrontEndWindow& w, game::career::Career& career, game::career::Meeting& meeting);
     void close();
+    // Lets the cars on their turntables go (a race is loading: the Vita's heap needs the room);
+    // the next opening makes them again.
+    void releaseViews();
     // (Testing: --keys `start`) the focus on START RACE.
     void focusStart(play::FrontEndWindow& w);
 

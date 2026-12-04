@@ -104,8 +104,10 @@ void CareerBetScene::showCarViews(play::FrontEndWindow& w, const game::career::M
                                                 ? st.garage[size_t(g->car)]
                                                 : career.crewCarDressed(g->crew, g->car);
         v->show(d.cars[size_t(g->carTable)].id, game::career::recordLook(car, d));
-        play::TurntableView* p = v.get();
-        s.setView(id, [p](gfx::Device& dev, const scene::UiScreen::ViewRect& r) { p->draw(dev, r); });
+        // Looked up as it draws: releaseViews() may have let it go.
+        s.setView(id, [&v](gfx::Device& dev, const scene::UiScreen::ViewRect& r) {
+            if (v) v->draw(dev, r);
+        });
     };
     view(leaderCar_, "CAR_CHARACTER", theirs);
     view(playerCar_, "CAR_PLAYER", mine);
@@ -115,6 +117,11 @@ void CareerBetScene::close() {
     // The cars' views stay until the next scene replaces them: the window
     // may still be drawn while it goes.
     talk_.reset();
+}
+
+void CareerBetScene::releaseViews() {
+    leaderCar_.reset();
+    playerCar_.reset();
 }
 
 void CareerBetScene::showCars(play::FrontEndWindow& w) {

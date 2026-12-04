@@ -517,6 +517,7 @@ int run(int argc, char** argv) {
                 c.uiSound = [&frontEnd](const std::string& name) { frontEnd.playSound(name); };
                 if (const std::string note = frontEnd.messageText("not_yet"); !note.empty()) c.notYet = note;
                 frontEnd.stopMusic();
+                frontEnd.releaseForRace();
                 race = std::make_unique<play::TrackSession>(*device, *window, c);
             } else {
                 frontEnd.raceEnded({});

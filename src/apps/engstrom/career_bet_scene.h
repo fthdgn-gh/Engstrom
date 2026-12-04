@@ -24,6 +24,9 @@ public:
 
     void open(play::FrontEndWindow& w, game::career::Career& career, game::career::Meeting& meeting);
     void close();
+    // Lets the leader's and the player's cars go (a race is loading: the Vita's heap needs the room);
+    // the next opening makes them again.
+    void releaseViews();
 
     // What the front end is to do next.
     enum class Choice { None, Ask, Popup, Contact, Save, CarStats, End };
