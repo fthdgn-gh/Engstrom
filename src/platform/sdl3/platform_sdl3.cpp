@@ -219,8 +219,10 @@ void SDLCALL forwardSdlLog(void*, int category, SDL_LogPriority priority, const 
         core::logError(text);
     } else if (priority >= SDL_LOG_PRIORITY_WARN) {
         core::logWarning(text);
-    } else {
+    } else if (category == SDL_LOG_CATEGORY_APPLICATION) {
         core::logInfo(text);
+    } else {
+        core::logDiagnostic(text);  // SDL's own notes
     }
 }
 

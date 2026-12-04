@@ -48,6 +48,7 @@ void testForceFeedback(platform::Window& window, double now, int& phase) {
 } // namespace
 
 int main(int argc, char** argv) {
+    core::setDiagnostics(true);  // a developer tool: the log's diagnostics too
     std::string installDir, mapName = "DRIVER1", userControls;
     double seconds = -1.0;
     int player = 1;

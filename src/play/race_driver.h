@@ -386,12 +386,12 @@ private:
         const game::RaceSession::Phase phase = session_.phase();
         if (phase == game::RaceSession::Phase::Countdown) {
             const int count = session_.countLeft();
-            if (count != lastCount_ && count > 0) core::logInfo(std::to_string(count) + "...");
+            if (count != lastCount_ && count > 0) core::logDiagnostic(std::to_string(count) + "...");
             lastCount_ = count;
             return;
         }
         if (lastCount_ != 0) {
-            core::logInfo("GO!");
+            core::logDiagnostic("GO!");
             lastCount_ = 0;
         }
         if (phase == game::RaceSession::Phase::Finished && !reportedFinish_) {

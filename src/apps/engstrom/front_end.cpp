@@ -388,7 +388,7 @@ void FrontEnd::opened(const std::string& name) {
         applyCaptions(name);
     }
     screens_[core::toLower(name)] = s;
-    const std::string memory = platform::memoryNote();
+    const std::string memory = core::diagnosticsOn() ? platform::memoryNote() : std::string();
     core::logInfo("front end: " + name + " (" + std::to_string(clock_) + " s)" + (memory.empty() ? "" : ", " + memory));
 }
 

@@ -29,6 +29,7 @@
 #include <vector>
 
 int main(int argc, char** argv) {
+    core::setDiagnostics(true);  // a developer tool: the log's diagnostics too
     if (argc < 2) {
         std::fprintf(stderr, "usage: racecheck <juiced-folder> [race numbers...]\n");
         return 2;

@@ -326,6 +326,7 @@ int run(Options& opt, const char* argv0) {
 } // namespace viewer
 
 int main(int argc, char** argv) {
+    core::setDiagnostics(true);  // a developer tool: the log's diagnostics too
     viewer::Options opt;
     int exitCode = 0;
     if (!viewer::parseOptions(argc, argv, opt, exitCode)) return exitCode;

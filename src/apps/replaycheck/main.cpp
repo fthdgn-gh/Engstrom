@@ -375,6 +375,7 @@ bool compare(const Run& base, const Run& now) {
 } // namespace
 
 int main(int argc, char** argv) {
+    core::setDiagnostics(true);  // a developer tool: the log's diagnostics too
     if (argc < 3) {
         std::fprintf(stderr,
                      "usage: replaycheck <juiced-folder> <replay.jrp or folder>... [--update]\n"

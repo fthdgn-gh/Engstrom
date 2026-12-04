@@ -6,6 +6,7 @@
 // the memory left (platform::memoryNote). For judging a target's speed from
 // its log alone (a console's is the only thing it shows; docs/port/vita.md).
 
+#include "core/log.h"
 #include "gfx/device.h"
 
 #include <chrono>
@@ -30,20 +31,24 @@ public:
     // Times a part of the frame for as long as it lives.
     class Timer {
     public:
-        Timer(FrameStats& stats, Part part)
-            : stats_(stats), part_(part), start_(Clock::now()), draws_(stats.drawsSoFar()) {}
+        Timer(FrameStats& stats, Part part) : stats_(core::diagnosticsOn() ? &stats : nullptr), part_(part) {
+            if (!stats_) return;
+            start_ = Clock::now();
+            draws_ = stats.drawsSoFar();
+        }
         ~Timer() {
-            stats_.add(part_, std::chrono::duration<double, std::milli>(Clock::now() - start_).count(),
-                       stats_.drawsSoFar() - draws_);
+            if (!stats_) return;
+            stats_->add(part_, std::chrono::duration<double, std::milli>(Clock::now() - start_).count(),
+                        stats_->drawsSoFar() - draws_);
         }
         Timer(const Timer&) = delete;
         Timer& operator=(const Timer&) = delete;
 
     private:
-        FrameStats& stats_;
+        FrameStats* stats_;  // none: diagnostics off
         Part part_;
         std::chrono::steady_clock::time_point start_;
-        uint32_t draws_;
+        uint32_t draws_ = 0;
     };
 
     // The device whose draws the parts count (none: no draw counts).

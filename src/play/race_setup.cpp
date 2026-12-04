@@ -30,7 +30,10 @@ game::WeatherPreset weatherPreset(const std::string& name, bool wet) {
         core::logWarning("no config/weather.toml: the game's Clear and Wet without their camera effects");
     }
     core::logInfo("weather: " + preset.name);
-    if (const std::string memory = platform::memoryNote(); !memory.empty()) core::logInfo("race setup: " + memory);
+    if (core::diagnosticsOn()) {
+        if (const std::string memory = platform::memoryNote(); !memory.empty())
+            core::logDiagnostic("race setup: " + memory);
+    }
     return preset;
 }
 

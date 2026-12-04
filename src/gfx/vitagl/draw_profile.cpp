@@ -30,7 +30,7 @@ DrawProfile::DrawProfile() {
     clockMicros_ = double(sceKernelGetProcessTimeWide() - start) / kReads;
     char text[96];
     std::snprintf(text, sizeof text, "gfx: draw profile on; a clock read costs %.2f us", clockMicros_);
-    core::logInfo(text);
+    core::logDiagnostic(text);
     periodStart_ = sceKernelGetProcessTimeWide();
 }
 
@@ -78,9 +78,9 @@ void DrawProfile::frame() {
     ++frames_;
     const uint64_t now = sceKernelGetProcessTimeWide();
     if (now - periodStart_ < kPeriodMicros) return;
-    core::logInfo(std::string("gfx: draws, probe ") + kProbeNames[int(probe_)] + ", " + std::to_string(frames_) +
-                  " frames in " + std::to_string((now - periodStart_) / 1000) + " ms; main: " + line(totals_[0]) +
-                  "; reflection: " + line(totals_[1]));
+    core::logDiagnostic(std::string("gfx: draws, probe ") + kProbeNames[int(probe_)] + ", " + std::to_string(frames_) +
+                        " frames in " + std::to_string((now - periodStart_) / 1000) + " ms; main: " + line(totals_[0]) +
+                        "; reflection: " + line(totals_[1]));
     totals_[0] = {};
     totals_[1] = {};
     frames_ = 0;

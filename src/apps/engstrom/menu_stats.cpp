@@ -16,12 +16,14 @@ constexpr double kSlow = 250.0;   // ms: a frame this long is logged as it happe
 } // namespace
 
 void MenuStats::lap(Part part) {
+    if (!core::diagnosticsOn()) return;
     const Clock::time_point now = Clock::now();
     parts_[int(part)] += std::chrono::duration<double, std::milli>(now - lapStart_).count();
     lapStart_ = now;
 }
 
 void MenuStats::frame(int steps, const gfx::Device::Cost& device) {
+    if (!core::diagnosticsOn()) return;
     const Clock::time_point now = Clock::now();
     if (!started_) {
         started_ = true;
@@ -40,7 +42,7 @@ void MenuStats::frame(int steps, const gfx::Device::Cost& device) {
     if (ms >= kSlow) {
         char slow[64];
         std::snprintf(slow, sizeof slow, "menu: a frame took %.0f ms", ms);
-        core::logInfo(slow);
+        core::logDiagnostic(slow);
     }
     ++frames_;
     steps_ += uint64_t(steps);
@@ -66,7 +68,7 @@ void MenuStats::frame(int steps, const gfx::Device::Cost& device) {
                       sections[i].ms / frames_, double(sections[i].count) / frames_);
         text += part;
     }
-    core::logInfo(text);
+    core::logDiagnostic(text);
     periodStart_ = now;
     frames_ = 0;
     steps_ = 0;

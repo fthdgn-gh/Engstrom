@@ -351,13 +351,17 @@ Seen on the console only (2026-12-04, open):
   the flares light, the lamps stay dark. Windows shows them.
 
 Still open: a crash after the first career race (2026-11-30, reported from
-the console, not looked into yet); the car screen's first draw compiles six programs (~2.4 s:
-compile them at boot, during the warning screens); the THQ movie decodes
+the console, not looked into yet); after a shader change, the car screen's
+first draw compiles six programs (~2.7 s; the cache is keyed by the
+shaders' source, so a run without changes loads them); the THQ movie decodes
 slower than it plays (decode on a worker thread); the scene's own work in a
 race (~30 ms a frame outside the device).
 
 ## Testing on the console
 
+- The frame and menu statistics are log diagnostics: a developer build
+  logs them when `ux0:data/Engstrom/dev.toml` holds `[log]` /
+  `diagnostics = true` ([building.md](building.md), "The log").
 - With the Vita's memory card mounted over USB (VitaShell), an installed
   title is updated by copying `build/vita/src/apps/<app>/<app>.self` to
   `ux0:app/<TITLE ID>/eboot.bin`.

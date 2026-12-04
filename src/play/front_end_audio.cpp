@@ -65,7 +65,7 @@ bool FrontEndAudio::playSpeech(int entry) {
     stopSpeech();
     if (entry < 0 || entry >= int(speech_.size()) || speechDsb_.empty()) return false;
     const SpeechLine& l = speech_[size_t(entry)];
-    core::logInfo("speech: " + l.name);
+    core::logDiagnostic("speech: " + l.name);
     speechSound_ = mixer_.createStream(streamFile(speechDsb_, l.start, l.duration), false);
     audio::VoiceParams params;
     params.volume = speechVolume_;

@@ -56,6 +56,12 @@ organised:
   bytes to structs.
 - Errors in game files throw `core::ParseError` with the file name and
   offset; code that can carry on (a missing texture) logs a warning instead.
+- Log levels (`core/log.h`): `logError` / `logWarning` for problems,
+  `logInfo` for what happened, `logDiagnostic` for timings and statistics
+  (off unless turned on; none in a release). Work done only to make a
+  diagnostic sits behind `core::diagnosticsOn()`.
+- No file I/O once a frame, on any target (files are slow on a console's
+  card): cache what is read, read ahead on a job, let the log batch.
 - A file that implements part of the game's behaviour starts with a comment
   saying what it covers and which document describes it (section 3).
   Readers name the format document they implement.

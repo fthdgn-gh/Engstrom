@@ -39,8 +39,9 @@ constexpr uint32_t kEnvironmentSide = 128;
 // The memory left after a step of loading a race, where the system tells
 // (the PS5's title heap): what each step costs.
 void logMemory(const char* step) {
+    if (!core::diagnosticsOn()) return;
     if (const std::string memory = platform::memoryNote(); !memory.empty()) {
-        core::logInfo(std::string("race load: ") + step + ", " + memory);
+        core::logDiagnostic(std::string("race load: ") + step + ", " + memory);
     }
 }
 
@@ -100,7 +101,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         auto cld = track_->readRouteFile(".cld");
         if (!cld) throw std::runtime_error("the route has no collision (.cld)");
         collision_ = std::make_unique<physics::CollisionMesh>(assets::parseTrackCollision(*cld, "cld"));
-        core::logInfo("collision: " + std::to_string(collision_->data().triangles.size()) + " triangles");
+        core::logDiagnostic("collision: " + std::to_string(collision_->data().triangles.size()) + " triangles");
         game::RaceEntry alone;  // free driving: one car
         alone.car = c.car;
         alone.player = true;
@@ -147,14 +148,14 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
             driver_->setChallenge(game::RaceSession::challengeOf(c.race->type), c.race->challenge);
             if (c.race->type == "ShowOff") {
                 const int value = game::arcadePlayerValue(*c.race, entries, game::loadPartsData(c.gameDir), c.gameDir);
-                core::logInfo("show off: car value " + std::to_string(value));
+                core::logDiagnostic("show off: car value " + std::to_string(value));
                 driver_->setShowOff(3.0f, game::ShowOff::carMultiplier(value, c.bodyDamage));
                 // Its bonus-move zones (the markers named Move... in the .dlh).
                 std::vector<game::RaceSession::ShowOffArea> areas;
                 if (const auto location = game::findRoute(c.gameDir, c.race->location)) {
                     areas = game::loadShowOffAreas(c.gameDir, *location, c.wet, track_->night());
                 }
-                core::logInfo("show off: " + std::to_string(areas.size()) + " bonus-move zones");
+                core::logDiagnostic("show off: " + std::to_string(areas.size()) + " bonus-move zones");
                 driver_->setShowOffZones(std::move(areas));
             }
             driver_->setAiLevel(c.race->aiLevel, c.race->aiLevelThrottle);
@@ -166,7 +167,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
             driver_->play(c.replay);
             if (c.from > 0) {
                 driver_->skipTo(c.from);
-                core::logInfo("replay: simulated to " + std::to_string(driver_->time()) + " s");
+                core::logDiagnostic("replay: simulated to " + std::to_string(driver_->time()) + " s");
             }
         }
         // Headlights on at night or in the wet, set once as the car loads.
@@ -901,13 +902,13 @@ TrackSession::Event TrackSession::update(float seconds) {
     }
     driver_->setPlayerHorn(actions_->value("DRIVER_HORN") > 0.5f);
     updateFeedback(seconds, live && !playerFinished_);
-    if (!config_.race && frameNumber_ % 30 == 0) {
+    if (!config_.race && frameNumber_ % 30 == 0 && core::diagnosticsOn()) {
         const physics::Vehicle& car = driver_->player();
-        core::logInfo("speed " + std::to_string(int(std::fabs(car.forwardSpeed()) * 3.6f)) + " km/h, gear " +
-                      (car.gear() == 0   ? std::string("R")
-                       : car.gear() == 1 ? std::string("N")
-                                         : std::to_string(car.gear() - 1)) +
-                      ", " + std::to_string(int(car.rpm())) + " rpm");
+        core::logDiagnostic("speed " + std::to_string(int(std::fabs(car.forwardSpeed()) * 3.6f)) + " km/h, gear " +
+                            (car.gear() == 0   ? std::string("R")
+                             : car.gear() == 1 ? std::string("N")
+                                               : std::to_string(car.gear() - 1)) +
+                            ", " + std::to_string(int(car.rpm())) + " rpm");
     }
     if (chasing_) cameras(seconds, openingEnded);
     return Event::None;

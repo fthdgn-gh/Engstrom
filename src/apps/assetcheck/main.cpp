@@ -25,6 +25,7 @@
 #include "core/byte_reader.h"
 #include "core/dat_archive.h"
 #include "core/game_files.h"
+#include "core/log.h"
 #include "core/text.h"
 #include "physics/vehicle.h"
 
@@ -89,6 +90,7 @@ std::vector<std::string> archivesIn(const fs::path& root) {
 } // namespace
 
 int main(int argc, char** argv) {
+    core::setDiagnostics(true);  // a developer tool: the log's diagnostics too
     if (argc != 3) {
         std::fprintf(stderr, "usage: assetcheck <game-folder> <names-file>\n");
         return 2;

@@ -108,10 +108,11 @@ CarModel::CarModel(gfx::Device& device, const std::string& installDir, const std
     }
     setLights(false, false, false);  // as the game loads a car
     setPlacement(core::Mat4::identity());
-    core::logInfo("car " + car_ + ": " + std::to_string(drawCalls_.size()) + " draw calls, " +
-                  std::to_string(materials_.size()) + " materials, " + std::to_string(textures_.size()) +
-                  " textures, " + std::to_string(lightCalls_[0].size()) + "/" + std::to_string(lightCalls_[1].size()) +
-                  "/" + std::to_string(lightCalls_[2].size()) + " brake/reverse/lights-on draw calls");
+    core::logDiagnostic("car " + car_ + ": " + std::to_string(drawCalls_.size()) + " draw calls, " +
+                        std::to_string(materials_.size()) + " materials, " + std::to_string(textures_.size()) +
+                        " textures, " + std::to_string(lightCalls_[0].size()) + "/" +
+                        std::to_string(lightCalls_[1].size()) + "/" + std::to_string(lightCalls_[2].size()) +
+                        " brake/reverse/lights-on draw calls");
 }
 
 CarModel::~CarModel() {

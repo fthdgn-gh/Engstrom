@@ -7,6 +7,7 @@
 // the worst frame; a frame over 250 ms is logged as it happens (a stall).
 // For judging a target's menus from its log alone.
 
+#include "core/log.h"
 #include "gfx/device.h"
 
 #include <chrono>
@@ -22,7 +23,9 @@ public:
     // A menu frame starts; each lap then ends the part named (they come in
     // Part order), and frame() closes it with the steps it ran and the
     // device's share of it.
-    void begin() { lapStart_ = Clock::now(); }
+    void begin() {
+        if (core::diagnosticsOn()) lapStart_ = Clock::now();
+    }
     void lap(Part part);
     void frame(int steps, const gfx::Device::Cost& device);
     // A race came between: the next frame starts a period afresh.

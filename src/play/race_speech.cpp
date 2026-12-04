@@ -62,7 +62,7 @@ void RaceSpeech::update(float dt) {
     if (wait_ >= 0.0f) return;
     const Line& l = lines_[size_t(pending_)];
     pending_ = -1;
-    core::logInfo("race speech: " + l.name);
+    core::logDiagnostic("race speech: " + l.name);
     sound_ = mixer_.createStream(streamFile(dsb_, l.start, l.duration), false);
     audio::VoiceParams params;
     params.volume = volume_;

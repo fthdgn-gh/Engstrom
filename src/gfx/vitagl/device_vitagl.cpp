@@ -142,18 +142,23 @@ bool uploadChain(TextureFormat format, const std::vector<TextureLevel>& levels) 
     return true;
 }
 
-// Adds the time it lives to a Device::Cost field (the kernel's microsecond
-// clock: a read costs ~0.4 us, steady_clock more).
+// Adds the time it lives to a Device::Cost field while the log's
+// diagnostics are on (the kernel's microsecond clock: a read costs ~0.4 us,
+// steady_clock more).
 class CostTimer {
 public:
-    explicit CostTimer(double& total) : total_(total), start_(sceKernelGetProcessTimeWide()) {}
-    ~CostTimer() { total_ += double(sceKernelGetProcessTimeWide() - start_) / 1000.0; }
+    explicit CostTimer(double& total) : total_(core::diagnosticsOn() ? &total : nullptr) {
+        if (total_) start_ = sceKernelGetProcessTimeWide();
+    }
+    ~CostTimer() {
+        if (total_) *total_ += double(sceKernelGetProcessTimeWide() - start_) / 1000.0;
+    }
     CostTimer(const CostTimer&) = delete;
     CostTimer& operator=(const CostTimer&) = delete;
 
 private:
-    double& total_;
-    uint64_t start_;
+    double* total_;  // none: diagnostics off
+    uint64_t start_ = 0;
 };
 
 // The device's textures or meshes, each at its id (0: none). A slot whose
@@ -641,10 +646,10 @@ private:
     // physically contiguous memory), in the log: they hold every texture.
     static void logPools(const std::string& when) {
         const auto mib = [](size_t bytes) { return std::to_string(bytes / (1024 * 1024)); };
-        core::logInfo("gfx: pools " + when + ": main " + mib(vglMemFree(VGL_MEM_RAM)) + " of " +
-                      mib(vglMemTotal(VGL_MEM_RAM)) + " MiB free, cdram " + mib(vglMemFree(VGL_MEM_VRAM)) + " of " +
-                      mib(vglMemTotal(VGL_MEM_VRAM)) + ", phycont " + mib(vglMemFree(VGL_MEM_PHYCONT)) + " of " +
-                      mib(vglMemTotal(VGL_MEM_PHYCONT)));
+        core::logDiagnostic("gfx: pools " + when + ": main " + mib(vglMemFree(VGL_MEM_RAM)) + " of " +
+                            mib(vglMemTotal(VGL_MEM_RAM)) + " MiB free, cdram " + mib(vglMemFree(VGL_MEM_VRAM)) +
+                            " of " + mib(vglMemTotal(VGL_MEM_VRAM)) + ", phycont " + mib(vglMemFree(VGL_MEM_PHYCONT)) +
+                            " of " + mib(vglMemTotal(VGL_MEM_PHYCONT)));
     }
 
     TextureId keep(const Texture& t) {

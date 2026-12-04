@@ -258,7 +258,7 @@ unsigned Programs::compile(unsigned kind, const std::string& source, const std::
         glDeleteShader(shader);
         return 0;
     }
-    core::logInfo("gfx: compiled " + name + " in " + std::to_string(int(millisecondsSince(start))) + " ms");
+    core::logDiagnostic("gfx: compiled " + name + " in " + std::to_string(int(millisecondsSince(start))) + " ms");
     return shader;
 }
 
@@ -355,8 +355,8 @@ void Programs::loadCache() {
         ++loaded;
     }
     if (loaded) {
-        core::logInfo("gfx: " + std::to_string(loaded) + " programs from " + cacheFolder_ + " in " +
-                      std::to_string(int(millisecondsSince(start))) + " ms");
+        core::logDiagnostic("gfx: " + std::to_string(loaded) + " programs from " + cacheFolder_ + " in " +
+                            std::to_string(int(millisecondsSince(start))) + " ms");
     }
 }
 

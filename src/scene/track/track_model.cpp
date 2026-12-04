@@ -389,11 +389,12 @@ TrackModel::TrackModel(gfx::Device& device, const std::string& installDir, const
     } else {
         core::logWarning(track + ": no route spline " + base + ".spl");
     }
-    core::logInfo("track " + track + " route " + r.world + ": " + std::to_string(drawCalls_.size()) + " draw calls, " +
-                  std::to_string(meshes_.size()) + " meshes, " + std::to_string(textures_.size()) + " textures, " +
-                  std::to_string(placedEffects_.size()) + " placed effects, " + std::to_string(lightFlares_.size()) +
-                  " light flares, " + std::to_string(moving_.size()) + " moving paths, " +
-                  std::to_string(spinners_.size()) + " spinning nodes");
+    core::logDiagnostic("track " + track + " route " + r.world + ": " + std::to_string(drawCalls_.size()) +
+                        " draw calls, " + std::to_string(meshes_.size()) + " meshes, " +
+                        std::to_string(textures_.size()) + " textures, " + std::to_string(placedEffects_.size()) +
+                        " placed effects, " + std::to_string(lightFlares_.size()) + " light flares, " +
+                        std::to_string(moving_.size()) + " moving paths, " + std::to_string(spinners_.size()) +
+                        " spinning nodes");
 }
 
 TrackModel::~TrackModel() {
@@ -570,7 +571,7 @@ void TrackModel::renderStaticEnvironment(const std::function<void(gfx::Device&, 
     char note[128];
     std::snprintf(note, sizeof note, "track: the buildings' environment from %.0f, %.0f, %.0f m", centre.x / 100.0f,
                   centre.y / 100.0f, centre.z / 100.0f);
-    core::logInfo(note);
+    core::logDiagnostic(note);
     scene::renderEnvironment(device_, staticEnvironment_, kStaticEnvironmentSide, centre, frame,
                              [&](gfx::Device& d, const CubeFace& face) {
                                  drawEnvironment(d, centre, face);
@@ -685,7 +686,7 @@ void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadow
                           std::max(boundsMax_.z, c.z + radius)};
         }
     }
-    if (skipped) core::logInfo(layer.name + ": " + std::to_string(skipped) + " objects with unused materials");
+    if (skipped) core::logDiagnostic(layer.name + ": " + std::to_string(skipped) + " objects with unused materials");
 }
 
 void TrackModel::setMerging(bool on) {
@@ -798,11 +799,11 @@ void TrackModel::mergeDraws() {
         if (batches_.batchOf(i) >= 0) drawCalls_[i].call.mesh = 0;  // drawn through its batch only
     }
     if (batches_.count()) {
-        core::logInfo("track: " + std::to_string(batches_.merged()) + " draws merged into " +
-                      std::to_string(batches_.count()) + " (" + std::to_string(batches_.vertices()) + " vertices; " +
-                      std::to_string(freed) + " meshes freed); " + std::to_string(atlas_.maps()) + " shadow maps in " +
-                      std::to_string(atlas_.pages()) + " pages (" + std::to_string(atlas_.bytes() / 1024) + " KiB; " +
-                      std::to_string(freedMaps) + " maps freed)");
+        core::logDiagnostic(
+            "track: " + std::to_string(batches_.merged()) + " draws merged into " + std::to_string(batches_.count()) +
+            " (" + std::to_string(batches_.vertices()) + " vertices; " + std::to_string(freed) + " meshes freed); " +
+            std::to_string(atlas_.maps()) + " shadow maps in " + std::to_string(atlas_.pages()) + " pages (" +
+            std::to_string(atlas_.bytes() / 1024) + " KiB; " + std::to_string(freedMaps) + " maps freed)");
     }
 }
 

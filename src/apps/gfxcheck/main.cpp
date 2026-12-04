@@ -452,6 +452,7 @@ void run(int frames) {
 } // namespace
 
 int main(int argc, char** argv) {
+    core::setDiagnostics(true);  // a developer tool: the log's diagnostics too
     int frames = 600;
     for (int i = 1; i < argc; ++i) {
         if (std::string(argv[i]) == "--frames" && i + 1 < argc) frames = std::max(1, std::atoi(argv[++i]));

@@ -10,6 +10,7 @@
 #include "assets/frontend/languages.h"
 #include "audio/output.h"
 #include "career_text.h"
+#include "core/config_file.h"
 #include "core/folders.h"
 #include "core/game_files.h"
 #include "core/layers.h"
@@ -59,6 +60,7 @@ struct Args {
     bool autopilot = false;            // (testing) the AI drives the player's car
     bool intro = true;                 // (testing) false: races start without their track intro
     bool mute = false;                 // (testing) no sound out (everything still plays)
+    bool diagnostics = false;          // (testing) the log's diagnostics on (core/log.h)
     bool uiAnchored = false;           // (testing) the windows' 4:3 layout kept to the screen edges
     bool uiScaledText = false;         // (testing) UI text stretched with the layout, not at its own size
     std::string padPrompts;            // (testing) a pad's prompts whatever is used: letters, letters-mirrored, shapes
@@ -92,6 +94,8 @@ bool parseArgs(int argc, char** argv, Args& a) {
             a.padPrompts = argv[++i];
         } else if (arg == "--mute") {
             a.mute = true;
+        } else if (arg == "--diagnostics") {
+            a.diagnostics = true;
         } else if (arg == "--ui-anchored") {
             a.uiAnchored = true;
         } else if (arg == "--ui-scaled-text") {
@@ -145,6 +149,21 @@ void typeKeys(const platform::Devices& d, std::array<bool, size_t(platform::Key:
     if (pressed(Key::Backspace)) frontEnd.type('\b');
 }
 
+#if ENGSTROM_DEV_TOOLS
+// Whether `folder`'s dev.toml turns the log's diagnostics on.
+bool devDiagnostics(const std::string& folder) {
+    const auto data = core::GameFiles::readFile(folder + "dev.toml");
+    if (!data) return false;
+    try {
+        const toml::table dev = core::parseConfig(std::string(data->begin(), data->end()), "dev.toml");
+        return dev["log"]["diagnostics"].value_or(false);
+    } catch (const std::exception& e) {
+        core::logWarning(e.what());
+        return false;
+    }
+}
+#endif
+
 int run(int argc, char** argv) {
     Args args;
     if (!parseArgs(argc, argv, args)) {
@@ -153,7 +172,7 @@ int run(int argc, char** argv) {
 #if ENGSTROM_DEV_TOOLS
                      "testing: [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro] [--mute] [--ui-anchored] "
                      "[--ui-scaled-text] "
-                     "[--pad-prompts LAYOUT] [--keys SCRIPT]\n"
+                     "[--pad-prompts LAYOUT] [--keys SCRIPT] [--diagnostics]\n"
 #endif
         );
         return 2;
@@ -163,6 +182,11 @@ int run(int argc, char** argv) {
     if (!args.settings.empty()) platform::useSettingsFolder(args.settings);
     // The log in it too (the only one a console shows), before anything can fail.
     if (!platform::settingsFolder().empty()) core::setLogFile(platform::settingsFolder() + "engstrom.log");
+#if ENGSTROM_DEV_TOOLS
+    // (Testing) the log's diagnostics: --diagnostics, or the user folder's
+    // dev.toml (a console has no command line): [log] diagnostics = true.
+    core::setDiagnostics(args.diagnostics || devDiagnostics(platform::settingsFolder()));
+#endif
     // The program's own folder (config/, data/ beside it): the system's word
     // for it, else argv[0]'s (a console title may be started with no argv[0]).
     std::string programFolder = platform::executableFolder();
@@ -592,6 +616,7 @@ int run(int argc, char** argv) {
             screenshot(input.keyScreenshot);
             takeScriptShot(t);
         }
+        core::flushLogIfDue();
     }
     return 0;
 }
@@ -630,7 +655,9 @@ int showStopped(int argc, char** argv, const play::Problem& problem) {
 
 int main(int argc, char** argv) {
     try {
-        return run(argc, argv);
+        const int code = run(argc, argv);
+        core::flushLog();
+        return code;
     } catch (const play::ProblemError& e) {
         return showStopped(argc, argv, e.problem());
     } catch (const std::exception& e) {

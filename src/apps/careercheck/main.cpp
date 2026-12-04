@@ -23,6 +23,7 @@
 #include "assets/frontend/high_scores.h"
 #include "assets/frontend/profile_save.h"
 #include "core/game_files.h"
+#include "core/log.h"
 #include "core/text.h"
 #include "game/career/career.h"
 #include "game/career/career_cars.h"
@@ -653,6 +654,7 @@ int soak(Career& career, const std::string& installDir, int count, bool raceIt) 
 } // namespace
 
 int main(int argc, char** argv) {
+    core::setDiagnostics(true);  // a developer tool: the log's diagnostics too
     if (argc < 3) {
         std::fprintf(stderr,
                      "usage: careercheck <juiced-folder> <juicey.dat> [--events]\n"

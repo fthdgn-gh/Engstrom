@@ -151,6 +151,29 @@ The game's testing options (developer builds only):
   engstrom --first opts_bg --settings out/test-settings \
            --keys "6,enter,1.5,up,enter,2,shot,enter,0.6,down,0.3,pgdn,3,shot,esc,1.5,quit"
   ```
+- `--diagnostics`: the log's diagnostics on (below).
+
+### The log
+
+`engstrom.log` in the user's folder (the only log a console shows) has four
+levels (`core/log.h`): errors, warnings, notes (what happened: the options
+read, a race's result, a save) and diagnostics (frame and menu statistics,
+timings, load summaries). `ENGSTROM_LOGS` (on with the developer tools)
+builds all four; without it, as in a release, only errors are logged, and
+the timing behind the statistics (`core::SectionTimer`, the devices' draw
+times) is not done either.
+
+Diagnostics are off until turned on: `--diagnostics`, or on a console (no
+command line) a `dev.toml` in the user's folder:
+
+```toml
+[log]
+diagnostics = true
+```
+
+The viewer and the check tools always log them. Errors and warnings reach
+the file at once; other lines are written at most every 2 s (or once 16 KiB
+wait), never once a frame.
 
 ### ARM64
 

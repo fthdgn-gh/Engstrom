@@ -29,6 +29,7 @@
 #include <vector>
 
 int main(int argc, char** argv) {
+    core::setDiagnostics(true);  // a developer tool: the log's diagnostics too
     if (argc < 3) {
         std::fprintf(stderr, "usage: soundcheck <juiced-folder> <bank> [sample ...] [--pitch p] [--seconds s]\n");
         return 2;

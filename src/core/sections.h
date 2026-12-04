@@ -8,7 +8,10 @@
 //     static core::Section& decode = core::section("movie: decode");
 //     const core::SectionTimer timer(decode);
 //
-// Any thread may time a section (the sums are atomic).
+// Any thread may time a section (the sums are atomic). Timed only while the
+// log's diagnostics are on (core/log.h; never in a release).
+
+#include "core/log.h"
 
 #include <atomic>
 #include <chrono>
@@ -42,17 +45,20 @@ std::vector<SectionTime> takeSections();
 
 class SectionTimer {
 public:
-    explicit SectionTimer(Section& s) : section_(s), start_(std::chrono::steady_clock::now()) {}
+    explicit SectionTimer(Section& s) : section_(diagnosticsOn() ? &s : nullptr) {
+        if (section_) start_ = std::chrono::steady_clock::now();
+    }
     ~SectionTimer() {
+        if (!section_) return;
         const auto spent = std::chrono::steady_clock::now() - start_;
-        section_.micros += uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(spent).count());
-        ++section_.count;
+        section_->micros += uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(spent).count());
+        ++section_->count;
     }
     SectionTimer(const SectionTimer&) = delete;
     SectionTimer& operator=(const SectionTimer&) = delete;
 
 private:
-    Section& section_;
+    Section* section_;  // none: not timed
     std::chrono::steady_clock::time_point start_;
 };
 

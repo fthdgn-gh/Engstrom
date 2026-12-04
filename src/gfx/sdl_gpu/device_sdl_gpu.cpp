@@ -74,19 +74,23 @@ constexpr bool kCompileShadersFirst = true;
 constexpr bool kCompileShadersFirst = false;
 #endif
 
-// Adds the time it lives to a Device::Cost field.
+// Adds the time it lives to a Device::Cost field (while the log's
+// diagnostics are on: the frame line's).
 class CostTimer {
 public:
-    explicit CostTimer(double& total) : total_(total), start_(SDL_GetPerformanceCounter()) {}
+    explicit CostTimer(double& total) : total_(core::diagnosticsOn() ? &total : nullptr) {
+        if (total_) start_ = SDL_GetPerformanceCounter();
+    }
     ~CostTimer() {
-        total_ += double(SDL_GetPerformanceCounter() - start_) * 1000.0 / double(SDL_GetPerformanceFrequency());
+        if (total_)
+            *total_ += double(SDL_GetPerformanceCounter() - start_) * 1000.0 / double(SDL_GetPerformanceFrequency());
     }
     CostTimer(const CostTimer&) = delete;
     CostTimer& operator=(const CostTimer&) = delete;
 
 private:
-    double& total_;
-    Uint64 start_;
+    double* total_;
+    Uint64 start_ = 0;
 };
 
 constexpr bool powerOfTwo(uint32_t n) {
@@ -238,8 +242,8 @@ public:
             const TextureLevel& level = levels[0];
             std::vector<uint8_t> rgba = decodeBlocks(format, level.width, level.height,
                                                      static_cast<const uint8_t*>(level.data), level.size);
-            core::logInfo("gfx: a " + std::to_string(level.width) + "x" + std::to_string(level.height) +
-                          " compressed texture decoded (not a power of two)");
+            core::logDiagnostic("gfx: a " + std::to_string(level.width) + "x" + std::to_string(level.height) +
+                                " compressed texture decoded (not a power of two)");
             if (rgba.empty()) return 0;
             return upload(TextureFormat::RGBA8, {{{level.width, level.height, rgba.data(), rgba.size()}}});
         }
@@ -966,7 +970,7 @@ private:
         const auto start = SDL_GetTicks();
         for (int kind = 0; kind < kShadingKinds; ++kind) pipeline(BlendMode::Opaque, 0, Shading(kind));
         if (kDepthSampling) pipeline(BlendMode::Additive, kSampledDepth, Shading::Unlit);
-        core::logInfo("gfx: shaders compiled in " + std::to_string(SDL_GetTicks() - start) + " ms");
+        core::logDiagnostic("gfx: shaders compiled in " + std::to_string(SDL_GetTicks() - start) + " ms");
     }
 
     // The shaders, made when first needed: model.hlsl's vertex shader

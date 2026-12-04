@@ -21,4 +21,7 @@ find_package(Threads REQUIRED)
 target_link_libraries(engstrom_core PUBLIC tomlplusplus::tomlplusplus Threads::Threads PRIVATE ZLIB::ZLIB)
 # toml++ compiled once (config_file.cpp), without its writers.
 target_compile_definitions(engstrom_core PUBLIC TOML_HEADER_ONLY=0 TOML_ENABLE_FORMATTERS=0)
+if(ENGSTROM_LOGS)
+    target_compile_definitions(engstrom_core PUBLIC ENGSTROM_LOGS=1)
+endif()
 target_compile_options(engstrom_core PRIVATE ${ENGSTROM_WARNINGS})

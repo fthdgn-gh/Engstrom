@@ -48,6 +48,9 @@ else()
     set(ENGSTROM_DEV_TOOLS_DEFAULT ON)
 endif()
 option(ENGSTROM_DEV_TOOLS "Build the developer tools and testing options" ${ENGSTROM_DEV_TOOLS_DEFAULT})
+# The log's warnings, notes and diagnostics (core/log.h): with the developer
+# tools by default; without, a build logs its errors alone.
+option(ENGSTROM_LOGS "Log warnings, notes and diagnostics, not only errors" ${ENGSTROM_DEV_TOOLS})
 
 # The target as the build folders name it, <platform>-<arch>: windows-x64,
 # windows-arm64, linux-x64, linux-arm64, macos-arm64... (CMakePresets.json:

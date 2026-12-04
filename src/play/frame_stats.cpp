@@ -21,6 +21,7 @@ void FrameStats::reset() {
 }
 
 void FrameStats::frame(uint64_t physicsSteps, const gfx::Device::Cost& device) {
+    if (!core::diagnosticsOn()) return;
     const Clock::time_point now = Clock::now();
     device_.drawMs += device.drawMs;
     device_.submitMs += device.submitMs;
@@ -73,7 +74,7 @@ void FrameStats::frame(uint64_t physicsSteps, const gfx::Device::Cost& device) {
                       sections[i].ms / frames_, double(sections[i].count) / frames_);
         text += part;
     }
-    core::logInfo(text);
+    core::logDiagnostic(text);
     periodStart_ = now;
     frames_ = 0;
     worst_ = 0.0;

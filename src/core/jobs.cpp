@@ -106,6 +106,7 @@ void Jobs::run() {
 Jobs& jobs() {
     static Jobs pool(1);
     static const bool checked = [] {
+        if (!diagnosticsOn()) return true;  // (the check costs two spins)
         // Whether a job really runs beside the caller: the same arithmetic
         // alone, then on both threads at once (about as long: two cores;
         // about twice: one shared).
@@ -119,7 +120,7 @@ Jobs& jobs() {
         std::snprintf(line, sizeof line, "jobs: %d worker(s); a spin alone %.1f ms, beside a job %.1f ms (%s)",
                       pool.workers(), alone, together,
                       together < alone * 1.5 ? "in parallel" : "NOT in parallel: one core shared");
-        logInfo(line);
+        logDiagnostic(line);
         return true;
     }();
     (void)checked;
