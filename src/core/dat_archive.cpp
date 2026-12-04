@@ -64,6 +64,7 @@ DatArchive::DatArchive(const std::string& path) : path_(path) {
     std::ifstream file = open();
     file.seekg(0, std::ios::end);
     const uint64_t fileSize = uint64_t(file.tellg());
+    fileSize_ = fileSize;
 
     const std::vector<uint8_t> header = readAt(file, 0, 8, path);
     ByteReader h(header, path);
@@ -110,13 +111,21 @@ ArchiveContents DatArchive::readAll() {
 }
 
 std::vector<uint8_t> DatArchive::readEntry(const Entry& entry) {
-    if (entry.size < 0 || entry.chunkCount < 0) {
-        throw ParseError(path_ + ": corrupt entry");
-    }
+    // Every size is checked before it is used: a bad one (a damaged file,
+    // or memory overwritten since the table was read) is named here instead
+    // of asking for an impossible allocation later.
+    const auto corrupt = [&](const std::string& what) {
+        return ParseError(path_ + ": corrupt entry at offset " + std::to_string(entry.offset) + " (size " +
+                          std::to_string(entry.size) + ", " + std::to_string(entry.chunkCount) + " chunks): " + what);
+    };
+    if (entry.size < 0 || entry.chunkCount < 0) throw corrupt("negative");
     std::ifstream file = open();
     if (entry.packedSize == 0) {
+        if (entry.offset + uint64_t(entry.size) > fileSize_) throw corrupt("past the file's end");
         return readAt(file, entry.offset, size_t(entry.size), path_);
     }
+    if (entry.offset + uint64_t(entry.chunkCount) * 8 > fileSize_) throw corrupt("chunk table past the file's end");
+    if (uint64_t(entry.size) > uint64_t(entry.chunkCount) * 0x8000) throw corrupt("larger than its chunks inflate to");
 
     // Compressed: a list of (offset, size) chunks, each a zlib stream of at
     // most 0x8000 bytes when inflated.
@@ -127,6 +136,10 @@ std::vector<uint8_t> DatArchive::readEntry(const Entry& entry) {
     for (int32_t i = 0; i < entry.chunkCount; ++i) {
         const uint32_t chunkOffset = chunks.u32();
         const int32_t chunkSize = chunks.i32();
+        if (chunkSize <= 0 || chunkOffset + uint64_t(chunkSize) > fileSize_) {
+            throw corrupt("chunk " + std::to_string(i) + " at " + std::to_string(chunkOffset) + ", " +
+                          std::to_string(chunkSize) + " bytes");
+        }
         const std::vector<uint8_t> packed = readAt(file, chunkOffset, size_t(chunkSize), path_);
         uLongf outLength = uLongf(out.size() - written);
         if (uncompress(out.data() + written, &outLength, packed.data(), uLong(packed.size())) != Z_OK) {

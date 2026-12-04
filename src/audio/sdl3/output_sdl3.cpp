@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <atomic>
 #include <string>
 #include <vector>
 
@@ -22,16 +23,32 @@ public:
         }
         initialised_ = true;
         SDL_AudioSpec spec{SDL_AUDIO_F32, 2, int(mixer.outputRate())};
+#ifdef __vita__
+        // The Vita: SDL makes its threads with 64 KiB stacks (VitaSDK's SDL
+        // has no setting for it), and an overflow there overwrites memory
+        // without a word: the mixing runs on a thread of ours (core::Thread's
+        // stack) and SDL's only plays what it queued.
+        stream_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+#else
         stream_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, &SdlOutput::callback, this);
+#endif
         if (!stream_) {
             core::logWarning(std::string("no sound: ") + SDL_GetError());
             return;
         }
         SDL_ResumeAudioStreamDevice(stream_);
+#ifdef __vita__
+        running_ = true;
+        feeding_ = core::Thread([this] { feed(); }, core::CoreUse::Background);
+#endif
         core::logInfo("sound: " + std::to_string(spec.freq) + " Hz stereo");
     }
 
     ~SdlOutput() override {
+#ifdef __vita__
+        running_ = false;
+        feeding_ = core::Thread();  // (joined)
+#endif
         if (stream_) SDL_DestroyAudioStream(stream_);
         if (initialised_) SDL_QuitSubSystem(SDL_INIT_AUDIO);
     }
@@ -56,6 +73,28 @@ private:
         SDL_PutAudioStreamData(stream, self->buffer_.data(), int(frames * 2 * sizeof(float)));
     }
 
+#ifdef __vita__
+    // Keeps ~43 ms queued (the callback's own lead elsewhere), mixing 512
+    // frames (~11 ms) at a time.
+    void feed() {
+        constexpr size_t kChunk = 512, kLead = 2048;
+        const size_t frameBytes = 2 * sizeof(float);
+        std::vector<float> buffer(kChunk * 2);
+        while (running_) {
+            const int queued = SDL_GetAudioStreamQueued(stream_);
+            if (queued >= 0 && size_t(queued) >= kLead * frameBytes) {
+                SDL_Delay(2);
+                continue;
+            }
+            mixer_.mix(buffer.data(), kChunk);
+            if (muted().load(std::memory_order_relaxed)) std::fill(buffer.begin(), buffer.end(), 0.0f);
+            SDL_PutAudioStreamData(stream_, buffer.data(), int(kChunk * frameBytes));
+        }
+    }
+
+    std::atomic<bool> running_{false};
+    core::Thread feeding_;  // (joined first thing in the destructor)
+#endif
     Mixer& mixer_;
     bool initialised_ = false;
     SDL_AudioStream* stream_ = nullptr;
