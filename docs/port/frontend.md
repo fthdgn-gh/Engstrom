@@ -173,6 +173,15 @@ instead, so nothing stretches further. Within that:
 - a movie widened past the area keeps the area's shape, cut at the top and
   bottom.
 
+Text (the native size, the default) is the game's font files for the
+screen at their own size, as the game, except: below 720 lines (the PS
+Vita) the files for twice the screen at half size, and from 2160 lines the
+game's text for the screen n times smaller at n times its size (n whole
+1080s: 4K is the game's 1920 x 1080 twice over). Past its 1600 files the
+game's text would shrink against the boxes; a whole multiple keeps the
+game's proportions and sharp pixels. `nativeTextFactor` in
+`scene/ui/ui_screen.cpp`.
+
 The race HUD follows the same rule (it stays in the area, not at the
 screen's corners). `UiScreen::span`, `UiScreen::areaWidth`. The anchored
 4:3 layout (`--ui-anchored`, testing) is kept for comparison.

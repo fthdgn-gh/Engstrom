@@ -60,28 +60,28 @@ float fadeIn(const assets::UiElement& e, float seconds) {
 // holds in both directions).
 constexpr int kFontSizes[][2] = {{640, 480}, {800, 600}, {1024, 768}, {1280, 960}, {1600, 1200}};
 
-// Native text above the game's largest font files: the 1600 ones scaled by
-// how far the screen's 4:3 area goes past 1600 (1.8 at 3840 x 2160), so
-// text keeps its size to the boxes; 1 up to 1600 x 1200, as the game. The
-// port's (the game knew no larger screen).
-float nativeTextScale(float width, float height) {
-    const float base = std::min(width, height * 4.0f / 3.0f);
-    return base > 1600.0f ? base / 1600.0f : 1.0f;
-}
-
-// Native text below 720 lines (the PS Vita's 544): the font files for twice
-// the screen, drawn at half their size. The same proportions as the game's
-// rule (at 960 x 544 the 640 files are to the layout what the 1280 ones are
-// at 1920 x 1080), with the finer files' letters instead of 12-pixel ones.
-// The port's (the game would draw the 640 files).
+// Native text is the game's font files for the screen x this factor, drawn
+// at 1 / it (UiScreen::nativeFontWidth). Both the port's:
+// - below 720 lines (the PS Vita's 544), 2: the files for twice the screen
+//   at half their size. The same proportions as the game's rule (at 960 x
+//   544 the 640 files are to the layout what the 1280 ones are at 1920 x
+//   1080), with the finer files' letters instead of 12-pixel ones (the game
+//   would draw the 640 files);
+// - from 2160 lines (4K), 1 / n for n whole 1080s: the game's text for the
+//   screen n times smaller, n times its size (at 3840 x 2160 the 1280 files
+//   twice over, as the game's at 1920 x 1080). Past its 1600 files the
+//   game's text would shrink to the boxes; a whole multiple keeps its
+//   proportions and its pixels sharp;
+// - 1 between: the game's own.
 float nativeTextFactor(float height) {
-    return height < 720.0f ? 2.0f : 1.0f;
+    if (height < 720.0f) return 2.0f;
+    if (height >= 2160.0f) return 1.0f / std::floor(height / 1080.0f);
+    return 1.0f;
 }
 
 // The size the native font files are drawn at (UiScreen::nativeFontWidth).
-float nativeDrawScale(float width, float height) {
-    const float k = nativeTextFactor(height);
-    return nativeTextScale(width * k, height * k) / k;
+float nativeDrawScale(float, float height) {
+    return 1.0f / nativeTextFactor(height);
 }
 
 // How much bigger than the game's 800 font files text is drawn (`drawnWidth`:
@@ -1088,8 +1088,7 @@ void UiScreen::drawText(gfx::Device& device, float width, float height, const st
 }
 
 float UiScreen::textScale(float width, float height) {
-    const float k = nativeTextFactor(std::max(height, 1.0f));
-    return nativeTextScale(std::max(width, 1.0f) * k, std::max(height, 1.0f) * k);
+    return std::max(1.0f, nativeDrawScale(width, std::max(height, 1.0f)));
 }
 
 float UiScreen::textStep(float width, float height, const std::string& fontName, float pixels) {

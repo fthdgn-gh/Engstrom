@@ -91,7 +91,7 @@ void RaceOpening::drawCaption(gfx::Device& device, scene::UiScreen& screen, floa
     if (stage_ != Stage::Intro || welcome_.empty() || introTime_ >= 10.0f) return;
     const float alpha = std::clamp(std::min(introTime_ - 2.0f, 10.0f - introTime_), 0.0f, 1.0f);
     const float white[4] = {1, 1, 1, alpha};
-    // The game's pixels, scaled as the text is past its largest font files;
+    // The game's pixels, at the text's multiple (textScale);
     // the second line's 20 px in proportion to the text (they overlapped
     // with the game's larger font files).
     const float s = scene::UiScreen::textScale(width, height);

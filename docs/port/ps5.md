@@ -62,8 +62,8 @@ keeps the dependencies (about 1 GiB) until the pins change; its artifact is
 - **First-run options**: `config/defaults/ps5.toml`, every graphics option
   at its highest and the full screen.
 - **The screen**: the game renders at the console's output (3840 x 2160 on
-  a 4K screen); text is scaled past the game's largest font files
-  (frontend.md, "Wide screens").
+  a 4K screen); text there is the game's for 1920 x 1080 at twice its
+  size (frontend.md, "Wide screens").
 - **The splash**: while a title starts the shell shows its `sce_sys/pic1.dds`
   over the title's frames until the title dismisses it
   (`sceSystemServiceHideSplashScreen`, called once the window is made). A
