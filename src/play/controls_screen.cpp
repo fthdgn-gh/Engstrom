@@ -388,11 +388,28 @@ bool ControlsScreen::save() const {
         if (!driver) driver = &m;
     }
     if (!driver) {
-        user.push_back({kMap, {}});
+        user.push_back({kMap, {}, {}});
         driver = &user.back();
     }
     for (const input::Binding& b : bindings_) {
         if (onPage(b.action)) driver->bindings.push_back(b);
+    }
+    // An action the game binds that now has none (a preset's `ACTION = []`,
+    // or a row whose control was taken): written unbound, or the game's
+    // bindings would come back.
+    for (input::ActionMap& m : user) {
+        if (m.name != kMap) continue;
+        m.cleared.erase(std::remove_if(m.cleared.begin(), m.cleared.end(),
+                                       [&](const std::string& action) { return onPage(action); }),
+                        m.cleared.end());
+    }
+    for (const input::Binding& g : defaults_) {
+        const bool bound = std::any_of(bindings_.begin(), bindings_.end(),
+                                       [&](const input::Binding& b) { return b.action == g.action; });
+        if (!bound && onPage(g.action) &&
+            std::find(driver->cleared.begin(), driver->cleared.end(), g.action) == driver->cleared.end()) {
+            driver->cleared.push_back(g.action);
+        }
     }
     std::ofstream out(userFile_, std::ios::binary);
     out << "# Engstrom's controls over the game's (its CONTROLS page writes the driving\n"

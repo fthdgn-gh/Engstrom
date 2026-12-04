@@ -58,3 +58,10 @@ DRIVER_TACTICS_RIGHT = [
 DRIVER_TACTICS_LEFT = [
     { control = "GAMEPAD_DPAD_LEFT", one_shot = true },
 ]
+# Nothing of the Vita's is free for these: the game's glance (the right
+# stick's left / right, the gears here) and its third crew order row (Circle
+# and Square) are left unbound, so a gear change does not turn the view and
+# the buttons give no orders (nor show the name tags).
+DRIVER_CAMERA_PAN = []
+DRIVER_TACTICS3_UP = []
+DRIVER_TACTICS3_DOWN = []

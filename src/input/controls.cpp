@@ -242,10 +242,11 @@ std::vector<ActionMap> parseControlsToml(const std::string& text, const std::str
     for (const auto& [mapName, mapNode] : file) {
         const toml::table* actions = mapNode.as_table();
         if (!actions) core::configError(mapNode, source, "expected a [map] of actions");
-        ActionMap map{std::string(mapName.str()), {}};
+        ActionMap map{std::string(mapName.str()), {}, {}};
         for (const auto& [action, list] : *actions) {
             const toml::array* bindings = list.as_array();
             if (!bindings) core::configError(list, source, "expected a list of bindings");
+            if (bindings->empty()) map.cleared.push_back(std::string(action.str()));
             for (const toml::node& n : *bindings) {
                 const toml::table* t = n.as_table();
                 if (!t) core::configError(n, source, "expected a binding { control = ... }");
@@ -320,6 +321,7 @@ std::string writeControlsToml(const std::vector<ActionMap>& maps) {
             merged.push_back(m);
         } else {
             it->bindings.insert(it->bindings.end(), m.bindings.begin(), m.bindings.end());
+            it->cleared.insert(it->cleared.end(), m.cleared.begin(), m.cleared.end());
         }
     }
     std::ostringstream out;
@@ -330,7 +332,16 @@ std::string writeControlsToml(const std::vector<ActionMap>& maps) {
         for (const Binding& b : map.bindings) {
             if (std::find(order.begin(), order.end(), b.action) == order.end()) order.push_back(b.action);
         }
+        // Unbound actions (ActionMap::cleared) as empty lists.
+        std::vector<std::string> cleared;
+        for (const std::string& action : map.cleared) {
+            if (std::find(order.begin(), order.end(), action) == order.end() &&
+                std::find(cleared.begin(), cleared.end(), action) == cleared.end()) {
+                cleared.push_back(action);
+            }
+        }
         out << "[" << map.name << "]\n";
+        for (const std::string& action : cleared) out << action << " = []\n";
         for (const std::string& action : order) {
             out << action << " = [\n";
             for (const Binding& b : map.bindings) {

@@ -1,7 +1,7 @@
 // inputcheck: shows what the action layer reads from your keyboard,
 // gamepads, wheels and pedals, using the game's own controls files.
 //
-//   inputcheck <juiced-folder> [map] [--player n] [--controls file] [--rumble] [--seconds n]
+//   inputcheck <juiced-folder> [map] [--player n] [--controls file] [--rumble] [--seconds n] [--list]
 //
 // [map] is an action map from the controls files: DRIVER1 (default), UI,
 // DEBUG. Keep the small window focused for keyboard input. Prints the
@@ -11,8 +11,9 @@
 // game's syntax; docs/formats/controls.md); --rumble shakes the player's
 // gamepad when it connects; --ffb plays a test pattern on a force-feedback
 // wheel (spring, push left and right, vibration); --seconds quits after n
-// seconds. Without --controls, controls.toml in the settings folder is used
-// if it exists (the folder is printed at start).
+// seconds; --list prints the map's bindings (the game's with the file's
+// over them), one a line, and quits. Without --controls, controls.toml in
+// the settings folder is used if it exists (the folder is printed at start).
 
 #include "core/game_files.h"
 #include "core/log.h"
@@ -25,6 +26,7 @@
 #include <cstdlib>
 #include <map>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -52,7 +54,7 @@ int main(int argc, char** argv) {
     std::string installDir, mapName = "DRIVER1", userControls;
     double seconds = -1.0;
     int player = 1;
-    bool rumble = false, ffb = false;
+    bool rumble = false, ffb = false, list = false;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "--seconds" && i + 1 < argc) {
@@ -65,6 +67,8 @@ int main(int argc, char** argv) {
             rumble = true;
         } else if (a == "--ffb") {
             ffb = true;
+        } else if (a == "--list") {
+            list = true;
         } else if (installDir.empty()) {
             installDir = a;
         } else {
@@ -74,7 +78,7 @@ int main(int argc, char** argv) {
     if (installDir.empty()) {
         std::fprintf(stderr,
                      "usage: inputcheck <juiced-folder> [DRIVER1|UI|DEBUG] [--player n] [--controls file]"
-                     " [--rumble] [--ffb] [--seconds n]\n");
+                     " [--rumble] [--ffb] [--seconds n] [--list]\n");
         return 2;
     }
 
@@ -85,7 +89,20 @@ int main(int argc, char** argv) {
         std::printf("settings folder: %s\n", window->settingsFolder().c_str());
         const input::Seat seat = input::Seat::player(player - 1);
         const std::string userFile = input::userControlsFile(userControls, window->settingsFolder());
-        input::Actions actions(input::loadControls(files, userFile), mapName, seat);
+        const std::vector<input::ActionMap> maps = input::loadControls(files, userFile);
+        if (list) {
+            for (const input::ActionMap& m : maps) {
+                if (m.name != mapName) continue;
+                for (const input::Binding& b : m.bindings) {
+                    const std::string second = b.control2.valid() ? " / " + input::controlName(b.control2) : "";
+                    std::printf("%-24s %s%s%s%s\n", b.action.c_str(), input::controlName(b.control).c_str(),
+                                second.c_str(), b.sign < 0 ? " negative" : b.sign > 0 ? " positive" : "",
+                                b.oneShot ? " one-shot" : "");
+                }
+            }
+            return 0;
+        }
+        input::Actions actions(maps, mapName, seat);
         std::printf("%s, player %d: %zu bindings, %zu actions\n", mapName.c_str(), player, actions.bindingCount(),
                     actions.names().size());
         int ffbPhase = -1;

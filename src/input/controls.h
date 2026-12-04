@@ -39,6 +39,9 @@ struct Binding {
 struct ActionMap {
     std::string name;  // UI, DRIVER1, DEBUG, ...
     std::vector<Binding> bindings;
+    // Actions a bindings file lists with no bindings (`ACTION = []`): laid
+    // over the game's, they leave the action unbound (applyUserControls).
+    std::vector<std::string> cleared;
 };
 
 // Parses a controls file. Controls the port cannot read (DirectInput

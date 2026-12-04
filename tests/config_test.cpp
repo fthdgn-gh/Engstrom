@@ -9,9 +9,11 @@
 #include "game/race/weather.h"
 #include "input/controls.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <initializer_list>
 #include <map>
 #include <tuple>
 #include <sstream>
@@ -131,30 +133,41 @@ int main() {
                       vitaMaps[0].bindings.size() >= 16,
                   (std::string("config/") + file + ": DRIVER1, every control known").c_str());
         }
-        // The PS5's: no button or stick direction drives two actions (the
-        // game's pad file had the third crew order row on the handbrake and
-        // reverse buttons).
-        {
-            const auto ps = input::parseControlsToml(readConfig("controls-playstation.toml"),
-                                                     "controls-playstation.toml", nullptr);
-            std::map<std::tuple<int, int, int>, std::string> used;
+        // The presets: no control (a stick's half, a whole axis, a button
+        // or key) drives two actions, and the game's pad bindings a preset
+        // does not move are stated (bound or `[]`): the game's pad file has
+        // its glance on the right stick and the third crew order row on B and
+        // X, which drove a second action under the presets' own.
+        for (const char* file : {"controls-modern.toml", "controls-vita.toml", "controls-vita-face.toml",
+                                 "controls-playstation.toml"}) {
+            const auto maps = input::parseControlsToml(readConfig(file), file, nullptr);
+            std::map<std::tuple<int, int, int>, std::string> used;  // (kind, index, sign) -> action
             bool clash = false;
-            for (const input::Binding& b : ps.at(0).bindings) {
-                const auto key = std::make_tuple(int(b.control.kind), b.control.index, b.sign);
-                auto [it, added] = used.emplace(key, b.action);
-                clash = clash || (!added && it->second != b.action);
-                // A whole axis clashes with either of its halves.
-                for (int half : {-1, 1}) {
-                    if (b.sign != 0) break;
-                    auto h = used.find(std::make_tuple(int(b.control.kind), b.control.index, half));
-                    clash = clash || (h != used.end() && h->second != b.action);
+            const auto use = [&](const input::Control& c, int sign, const std::string& action) {
+                if (!c.valid()) return;
+                const int kind = int(c.kind);
+                auto [it, added] = used.emplace(std::make_tuple(kind, c.index, sign), action);
+                clash = clash || (!added && it->second != action);
+                // A whole axis clashes with either of its halves and they with it.
+                for (int other : sign == 0 ? std::initializer_list<int>{-1, 1} : std::initializer_list<int>{0}) {
+                    const auto o = used.find(std::make_tuple(kind, c.index, other));
+                    clash = clash || (o != used.end() && o->second != action);
                 }
-                if (b.sign != 0) {
-                    auto whole = used.find(std::make_tuple(int(b.control.kind), b.control.index, 0));
-                    clash = clash || (whole != used.end() && whole->second != b.action);
-                }
+            };
+            for (const input::Binding& b : maps.at(0).bindings) {
+                use(b.control, b.control2.valid() ? -1 : b.sign, b.action);
+                use(b.control2, 1, b.action);
             }
-            check(!clash, "config/controls-playstation.toml: no control drives two actions");
+            const auto stated = [&](const std::string& action) {
+                const input::ActionMap& m = maps.at(0);
+                return std::find(m.cleared.begin(), m.cleared.end(), action) != m.cleared.end() ||
+                       std::any_of(m.bindings.begin(), m.bindings.end(),
+                                   [&](const input::Binding& b) { return b.action == action; });
+            };
+            check(!clash && stated("DRIVER_CAMERA_PAN") && stated("DRIVER_TACTICS3_UP") &&
+                      stated("DRIVER_TACTICS3_DOWN"),
+                  (std::string("config/") + file + ": no control drives two actions; glance and crew row 3 stated")
+                      .c_str());
         }
     }
 

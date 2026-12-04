@@ -158,7 +158,9 @@ void applyUserControls(std::vector<ActionMap>& maps, const std::vector<ActionMap
             b.erase(std::remove_if(b.begin(), b.end(),
                                    [&](const Binding& x) {
                                        return std::any_of(u.bindings.begin(), u.bindings.end(),
-                                                          [&](const Binding& y) { return y.action == x.action; });
+                                                          [&](const Binding& y) { return y.action == x.action; }) ||
+                                              std::find(u.cleared.begin(), u.cleared.end(), x.action) !=
+                                                  u.cleared.end();
                                    }),
                     b.end());
         }

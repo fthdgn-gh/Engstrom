@@ -7,6 +7,7 @@
 #include "input/actions.h"
 #include "input/prompt_device.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -325,6 +326,22 @@ Control KEY_W
             threw = true;
         }
         check(threw, "a misspelt binding field is an error");
+
+        // An empty list unbinds the action: the game's bindings of it go,
+        // and writing keeps it unbound.
+        {
+            std::vector<input::ActionMap> game = input::parseControlsToml(
+                "[DRIVER1]\nNITRO = [ { control = \"KEY_N\" } ]\nHANDBRAKE = [ { control = \"KEY_SPACE\" } ]\n",
+                "game.toml");
+            const auto user = input::parseControlsToml("[DRIVER1]\nNITRO = []\n", "user.toml");
+            input::applyUserControls(game, user);
+            const bool nitroGone = std::none_of(game[0].bindings.begin(), game[0].bindings.end(),
+                                                [](const input::Binding& b) { return b.action == "NITRO"; });
+            const auto again = input::parseControlsToml(input::writeControlsToml(user), "again.toml");
+            check(user[0].cleared == std::vector<std::string>{"NITRO"} && nitroGone &&
+                      game[0].bindings.size() == 1 && again.size() == 1 && again[0].cleared == user[0].cleared,
+                  "NITRO = [] unbinds the game's NITRO and is written back as []");
+        }
 
         const auto labels = input::parseActionLabels(
             "[BeginAction]\nName STEERING\nControl \"DIAXIS_DRIVINGR_STEER 'Steering'\"\n[EndAction]\n"

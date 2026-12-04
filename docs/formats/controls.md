@@ -140,6 +140,12 @@ HANDBRAKE = [
 ]
 ```
 
+An empty list unbinds an action: `DRIVER_CAMERA_PAN = []` takes away the
+game's bindings of it and gives none (the Vita presets do this where the
+game's pad bindings would share a control with the preset's own).
+`inputcheck <juiced-folder> DRIVER1 --controls <file> --list` prints the
+bindings that result, the game's with the file's over them.
+
 A file not named `.toml` is read in the game's syntax (above), so a
 `controls.txt` from an older Engstrom still works; the CONTROLS page
 writes it again as `controls.toml`, which is read first.
