@@ -168,7 +168,8 @@ eh (fractions of the screen); IH is `ItemHeight`.
   12 x 24 pixels, additive, animated from a 4 x 2 sheet at 12 frames a
   second, either side of the box centre at a spread easing toward (the
   selected caption's width + 15) / 2 + 25; no left arrow on the first item,
-  no right arrow on the last.
+  no right arrow on the last. (The port scales the 24, 15 and 25 as the
+  caption is drawn past the game's 800 font files, the game's own below.)
 - **HelpText** puts a ticker at its own rectangle (screen fractions) showing
   the selected item's help line, started again at each move and when the
   window opens ([ui-windows.md](ui-windows.md#tickers)); the options menu's

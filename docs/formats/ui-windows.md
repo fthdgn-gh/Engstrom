@@ -152,7 +152,12 @@ the menu's), speed 0.25, showing the selected item's help line (none for
   one copy, no fade). It scrolls even when it fits. The baseline is the
   rectangle's middle plus 0.3 of a line. While its window's transition
   runs, it stays unseen.
-- Speeds are screen pixels, as the game's (not scaled to the layout).
+- Speeds are screen pixels, as the game's (not scaled to the layout). The
+  port's: where its text is drawn bigger than the game's 800 font files
+  (from 1080 lines; the port's 4K scaling), the 400 and the 550 scale by
+  the same factor (`overGameText` in `scene/ui/ui_screen.cpp`), so the
+  text keeps its pace across its box; the game's own where its 800 files
+  or smaller are drawn.
 
 Seen: the career menu's help line (y 0.804), the workshop's and its shops'
 (0.808, 0.813); the options pages' and the grid walk's RACEINFO tickers sit
@@ -332,7 +337,10 @@ and a window's transitions when its owner plays them (`UiScreen::setLooks`).
 Corner colours shade boxes with or without a texture.
 A text the code makes Multiline with `Autoscroll` (the credits) starts at
 its box's bottom and rises 30 pixels a second, clipped to the box, and
-starts again once its last line has gone past the top.
+starts again once its last line has gone past the top (the port: the 30
+scaled as the text is past the game's 800 font files, as tickers).
+Lines the window's code draws over it (graphs) are 3-pixel strokes with a
+1-pixel shadow 1 right and 3 down; the port scales those pixels the same way.
 Not drawn yet: `UVScroll`'s v drift (3D views, movies, tickers, sliders
 and colour charts are drawn by their owners' code or as above).
 

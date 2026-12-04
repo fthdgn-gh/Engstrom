@@ -200,7 +200,7 @@ public:
     struct Line {
         float x1 = 0, y1 = 0, x2 = 0, y2 = 0;  // fractions of the screen (pixels with `pixels`)
         float colour[4] = {1, 1, 1, 1};
-        float width = 3;      // pixels, downwards
+        float width = 3;      // pixels, downwards (at the text's size: UiScreen::draw)
         bool shadow = true;   // a 1-pixel black shadow one pixel right, three down
         bool pixels = false;  // the ends in screen pixels, not scaled
     };

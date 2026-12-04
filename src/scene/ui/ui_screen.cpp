@@ -84,6 +84,16 @@ float nativeDrawScale(float width, float height) {
     return nativeTextScale(width * k, height * k) / k;
 }
 
+// How much bigger than the game's 800 font files text is drawn (`drawnWidth`:
+// the drawn file's screen width x its draw scale), at least 1. The game's
+// code moves and spaces some things by fixed pixels, sized for its smaller
+// files (arrows beside a choice, scrolling text, graph strokes): the port
+// scales them by this so they keep to the text, the game's own where its
+// 800 files (or smaller) are drawn.
+float overGameText(float drawnWidth) {
+    return std::max(1.0f, drawnWidth / 800.0f);
+}
+
 } // namespace
 
 UiScreen::UiScreen(gfx::Device& device, const std::string& installDir, const std::string& name,
@@ -590,19 +600,21 @@ void UiScreen::ticker(gfx::Device& device, State::Ticker& t, const std::string& 
     const float scale = native ? nativeDrawScale(width_, height_) : sp.scale / float(f->screenWidth);
     const std::vector<uint32_t> cps = codePoints(s);
     const float textWidth = measure(*f, scale, cps);
+    const float k = overGameText(float(f->screenWidth) * scale);  // the game's pixels at this text's size
     // A new text (or what it is for): back to the start, still and unseen.
     if (!t.started || t.text != s || t.key != key) {
         t.started = true;
         t.text = s;
         t.key = key;
         t.loop = textWidth + sp.width;
-        t.offset = std::clamp(std::min(t.loop * 0.5f, 0.95f * sp.width), 0.0f, 550.0f);
+        t.offset = std::clamp(std::min(t.loop * 0.5f, 0.95f * sp.width), 0.0f, 550.0f * k);
         t.fade = 0.0f;
         t.ramp = 0.0f;
     }
     if (s.empty()) return;
     // A second's fade in where it starts; then the speed ramps up over a
-    // second to `speed` x 400 pixels a second; past its loop it comes in at
+    // second to `speed` x 400 pixels a second (at the text's size,
+    // overGameText; the 550 too); past its loop it comes in at
     // the right edge again.
     if (alpha < 1.0f) {
         t.fade = 0.0f;  // (held while its window's transition runs)
@@ -610,7 +622,7 @@ void UiScreen::ticker(gfx::Device& device, State::Ticker& t, const std::string& 
         t.fade = std::min(1.0f, t.fade + frameTime_);
     } else {
         t.ramp = std::min(1.0f, t.ramp + frameTime_);
-        t.offset += frameTime_ * speed * t.ramp * 400.0f;
+        t.offset += frameTime_ * speed * t.ramp * 400.0f * k;
         if (t.offset > t.loop) t.offset = 0.0f;
     }
     float savedClip[4];
@@ -719,13 +731,14 @@ void UiScreen::text(gfx::Device& device, const assets::UiElement& e, const State
     // Multiline (set by the window's code): lines split at line feeds and
     // wrapped at the rectangle's width, at the last space; from the top, a
     // line height apart. With Autoscroll (the credits) the block starts at
-    // the rectangle's bottom and rises 30 pixels a second, clipped to the
+    // the rectangle's bottom and rises 30 pixels a second (at the text's
+    // size, overGameText), clipped to the
     // rectangle; once it has all gone past the top it starts again.
     const bool autoscroll = e.find("Autoscroll") != nullptr;
     float savedClip[4];
     std::copy(clip_, clip_ + 4, savedClip);
     if (autoscroll) {
-        state.textScroll += frameTime_ * 30.0f;
+        state.textScroll += frameTime_ * 30.0f * overGameText(float(f->screenWidth) * scale);
         clip_[0] = left / width_;
         clip_[1] = top / height_;
         clip_[2] = w / width_;
@@ -1006,10 +1019,12 @@ void UiScreen::drawMenu(gfx::Device& device, const assets::UiElement& e, State& 
         const Font* af = high ? high : font;
         const float as = high ? highScale : fontScale;
         const float capWidth = af ? measure(*af, as, codePoints(items[size_t(sel)].caption)) : 0.0f;
-        const float target = capWidth > 0.0f ? (capWidth + 15.0f) * 0.5f + 25.0f : widest;
+        // The game's pixels (24 tall, 15 and 25 out), at the caption's size (overGameText).
+        const float k = af ? overGameText(float(af->screenWidth) * as) : 1.0f;
+        const float target = capWidth > 0.0f ? (capWidth + 15.0f * k) * 0.5f + 25.0f * k : widest;
         if (s.arrowSpread < 0.0f) s.arrowSpread = target;
         s.arrowSpread += (target - s.arrowSpread) * std::min(1.0f, frameTime_ * 10.0f);
-        constexpr float kArrow = 24.0f;                         // pixels, at any resolution
+        const float kArrow = 24.0f * k;
         const int cell = int(std::trunc(12.0f * seconds)) % 8;  // a 4 x 2 sheet, 12 cells a second
         const float uv[4] = {float(cell % 4) * 0.25f, float(cell / 4) * 0.5f, float(cell % 4 + 1) * 0.25f,
                              float(cell / 4 + 1) * 0.5f};
@@ -1422,18 +1437,21 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
         }
     }
     // Lines drawn over the window by its code (the game's PostDraw lines): a
-    // 3-pixel stroke and a 1-pixel black shadow one pixel right, three down.
+    // 3-pixel stroke and a 1-pixel black shadow one pixel right, three down;
+    // those pixels at the size the text is drawn (overGameText).
     if (framesOnly_) return;
     const float black[4] = {0, 0, 0, 1};
+    const float k = overGameText(float(nativeFontWidth(width_, height_)) * nativeDrawScale(width_, height_));
     for (const Line& l : lines_) {
         float x1 = l.x1, x2 = l.x2, y1 = l.y1, y2 = l.y2;
         if (!l.pixels) {
             const Span a = span(l.x1, 0.0f, 0), b = span(l.x2, 0.0f, 0);
             x1 = a.x, x2 = b.x, y1 = l.y1 * height_, y2 = l.y2 * height_;
         }
-        const float w = l.width;
+        const float w = l.width * k;
         const float stroke[4][2] = {{x1, y1}, {x2, y2}, {x2, y2 + w}, {x1, y1 + w}};
-        const float shadow[4][2] = {{x1 + 1, y1 + 3}, {x2 + 1, y2 + 3}, {x2 + 1, y2 + 4}, {x1 + 1, y1 + 4}};
+        const float shadow[4][2] = {
+            {x1 + k, y1 + 3 * k}, {x2 + k, y2 + 3 * k}, {x2 + k, y2 + 4 * k}, {x1 + k, y1 + 4 * k}};
         if (l.shadow) quad(device, shadow, 0, full, black, false);
         quad(device, stroke, 0, full, l.colour, false);
     }
