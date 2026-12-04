@@ -149,7 +149,6 @@ void typeKeys(const platform::Devices& d, std::array<bool, size_t(platform::Key:
     if (pressed(Key::Backspace)) frontEnd.type('\b');
 }
 
-#if ENGSTROM_DEV_TOOLS
 // Whether `folder`'s dev.toml turns the log's diagnostics on.
 bool devDiagnostics(const std::string& folder) {
     const auto data = core::GameFiles::readFile(folder + "dev.toml");
@@ -162,7 +161,6 @@ bool devDiagnostics(const std::string& folder) {
         return false;
     }
 }
-#endif
 
 int run(int argc, char** argv) {
     Args args;
@@ -182,11 +180,9 @@ int run(int argc, char** argv) {
     if (!args.settings.empty()) platform::useSettingsFolder(args.settings);
     // The log in it too (the only one a console shows), before anything can fail.
     if (!platform::settingsFolder().empty()) core::setLogFile(platform::settingsFolder() + "engstrom.log");
-#if ENGSTROM_DEV_TOOLS
-    // (Testing) the log's diagnostics: --diagnostics, or the user folder's
+    // The log's diagnostics: --diagnostics (testing), or the user folder's
     // dev.toml (a console has no command line): [log] diagnostics = true.
-    core::setDiagnostics(args.diagnostics || devDiagnostics(platform::settingsFolder()));
-#endif
+    if (core::kLogsBuilt) core::setDiagnostics(args.diagnostics || devDiagnostics(platform::settingsFolder()));
     // The program's own folder (config/, data/ beside it): the system's word
     // for it, else argv[0]'s (a console title may be started with no argv[0]).
     std::string programFolder = platform::executableFolder();
@@ -453,6 +449,7 @@ int run(int argc, char** argv) {
     };
     engstrom::MenuStats menuStats;
     while (!frontEnd.quit()) {
+        core::flushLogIfDue();  // (lines waiting 2 s: never a write a frame)
         if (scriptQuit) break;  // (a frame after: a shot just asked for is taken)
         menuStats.begin();      // (a race's frames are timed by the race: play::FrameStats)
 #if ENGSTROM_DEV_TOOLS
@@ -616,7 +613,6 @@ int run(int argc, char** argv) {
             screenshot(input.keyScreenshot);
             takeScriptShot(t);
         }
-        core::flushLogIfDue();
     }
     return 0;
 }

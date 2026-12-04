@@ -39,6 +39,12 @@ void write() {
     lastWrite = std::chrono::steady_clock::now();
 }
 
+// The waiting lines written as the program ends, however it ends normally
+// (declared after what it uses, so destroyed before it).
+struct FlushAtExit {
+    ~FlushAtExit() { flushLog(); }
+} flushAtExit;
+
 } // namespace
 
 void setDiagnostics(bool on) {
