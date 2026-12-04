@@ -38,7 +38,7 @@ understood and ported, is in [docs/ROADMAP.md](docs/ROADMAP.md).
 - [ ] Garage: tuning, upgrades and customisation
 - [ ] The other material programs; track dynamic objects
 - [x] Windows, Linux and macOS on x64 and ARM64, built by CI
-- [ ] Switch 2 (homebrew NRO): runs on the console; its CI job is new ([docs/port/switch2.md](docs/port/switch2.md))
+- [ ] Switch 2 (homebrew NRO): runs on the console, built by CI; the CI build still to be tried on the console ([docs/port/switch2.md](docs/port/switch2.md))
 - [ ] PS Vita: races run on the console, still being made faster; it crashes after the first career race (2026-11-30, not looked into yet) ([docs/port/vita.md](docs/port/vita.md))
 
 ## Playing
