@@ -564,14 +564,20 @@ void UiScreen::rect(gfx::Device& device, float x, float y, float w, float h, gfx
     quad(device, c, tex, uv, colour, additive, cornerColours);
 }
 
-UiScreen::Span UiScreen::span(float x, float width, int edges) const {
+UiScreen::Span UiScreen::span(float x, float width, int edges, float homeX, float homeWidth) const {
+    if (homeWidth <= 0.0f) homeX = x, homeWidth = width;
+    // The left-hand group's centres reach 0.24 and the right-hand group's
+    // start at 0.80 (hud_race), so 0.3 and 0.7 part them.
+    const float centre = homeX + homeWidth / 2;
+    const int side = homeWidth >= 0.9f ? 0 : centre < 0.3f ? -1 : centre > 0.7f ? 1 : 0;
     if (layout_ == Layout::Stretched) {
         // The game's stretch, in a centred area no wider than 16:9 (the
-        // port's, for wider screens: docs/port/frontend.md, "Wide screens").
+        // port's, for wider screens: docs/port/frontend.md, "Wide screens");
+        // with wideEdges_ the sides' groups in areas at the screen's edges.
         // A side at the area's edge (within 1 %) goes on to the screen's:
         // the frame art, bars and movies fill the width, text stays inside.
         const float area = areaWidth();
-        const float offset = (width_ - area) / 2;
+        const float offset = !wideEdges_ || side == 0 ? (width_ - area) / 2 : side < 0 ? 0.0f : width_ - area;
         float left = offset + x * area, right = offset + (x + width) * area;
         constexpr float kEdge = 0.01f;
         const bool atLeft = x <= kEdge, atRight = x + width >= 1.0f - kEdge;
@@ -582,12 +588,10 @@ UiScreen::Span UiScreen::span(float x, float width, int edges) const {
         return {left, right - left, area};
     }
     // Anchored: a 4:3 area as high as the screen, placed by the element's
-    // centre. The left-hand group's centres reach 0.24 and the right-hand
-    // group's start at 0.80 (hud_race), so 0.3 and 0.7 part them.
+    // side (its own place when no home is given).
     const float base = std::min(width_, height_ * 4.0f / 3.0f);
     if (width >= 0.9f || base >= width_) return {x * width_, width * width_, width_};
-    const float centre = x + width / 2;
-    const float offset = centre < 0.3f ? 0.0f : centre > 0.7f ? width_ - base : (width_ - base) / 2;
+    const float offset = side < 0 ? 0.0f : side > 0 ? width_ - base : (width_ - base) / 2;
     return {offset + x * base, width * base, base};
 }
 
@@ -1134,7 +1138,7 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
         // Boxes and movies may reach the screen's sides, a menu only when it
         // spans it (a bar list), text never.
         const int edges = type == "text" || type == "button" ? 0 : type == "menu" ? 2 : 1;
-        Span sp = span(ex, ew, edges);
+        Span sp = span(ex, ew, edges, e.x, e.width);
         float x = sp.x, y = ey * height_, w = sp.width, h = eh * height_;
         if (look) {
             // Its transition: moved by a share of the screen, and (GROW)

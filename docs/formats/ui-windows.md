@@ -307,7 +307,8 @@ of 1.1 at 16:9: the round map and rev counter come out oval), and the port
 does the same by default. `UiScreen::Layout::Anchored` (viewer:
 `--ui-anchored`) keeps the 4:3 proportions instead: elements centred left
 of 0.3 keep to the left edge, right of 0.7 to the right edge, the rest stay
-centred, and elements wider than 0.9 still stretch. Text keeps its size either way (below).
+centred, and elements wider than 0.9 still stretch (the side by the
+element's place in the file, not where code has moved it). Text keeps its size either way (below).
 
 **Text size.** The game picks one set of font files for the screen
 when it creates the device: the largest of 640, 800, 1024, 1280

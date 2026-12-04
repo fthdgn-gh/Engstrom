@@ -47,6 +47,8 @@ RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene
         screen_ = std::make_unique<scene::UiScreen>(device, o.gameDir, window);
         if (o.uiAnchored) screen_->setLayout(scene::UiScreen::Layout::Anchored);
         if (o.uiScaledText) screen_->setTextSize(scene::UiScreen::TextSize::Scaled);
+        // Past 16:9 the HUD's corners keep to the screen's (docs/port/frontend.md).
+        screen_->setWideEdges(true);
     }
     // The race map in the window's MAP3D element (hud_race and the like).
     if (screen_ && driver && track && screen_->window().find("MAP3D")) {

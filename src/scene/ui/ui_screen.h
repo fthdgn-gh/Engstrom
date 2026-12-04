@@ -43,6 +43,11 @@ public:
     // the right and the middle ones centred; full-width ones still stretch.
     enum class Layout { Stretched, Anchored };
     void setLayout(Layout layout) { layout_ = layout; }
+    // Stretched on a screen wider than 16:9 (a HUD's): the 16:9 layout's
+    // left-hand elements keep to the screen's left edge and right-hand ones
+    // to its right, as Anchored parts them, at their 16:9 shapes; the rest
+    // stay centred.
+    void setWideEdges(bool on) { wideEdges_ = on; }
 
     // How big text is. Native: as the game, the font file for the screen
     // (the largest of 640, 800, 1024, 1280 and 1600 whose 4:3 size the
@@ -296,8 +301,10 @@ private:
     State& state(const std::string& id);
     // From an element's x and width (fractions). Edges: which of its sides
     // may reach the screen's (Stretched on a screen wider than 16:9): 0
-    // none, 1 either, 2 only both together.
-    Span span(float x, float width, int edges = 0) const;
+    // none, 1 either, 2 only both together. `homeX`, `homeWidth`: the
+    // element's own in its window file, which side it keeps to (Anchored,
+    // setWideEdges; a width of 0: by x and width).
+    Span span(float x, float width, int edges = 0, float homeX = 0.0f, float homeWidth = 0.0f) const;
     // The width the windows are laid out across: the screen's, at most 16:9
     // (Stretched; the screen's when Anchored).
     float areaWidth() const { return layout_ == Layout::Stretched ? std::min(width_, height_ * 16.0f / 9.0f) : width_; }
@@ -356,6 +363,7 @@ private:
     gfx::MeshId quad_ = 0;
     float width_ = 1280, height_ = 720;  // the screen being drawn, pixels
     Layout layout_ = Layout::Stretched;
+    bool wideEdges_ = false;
     TextSize textSize_ = TextSize::Native;
 };
 

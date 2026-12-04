@@ -173,6 +173,15 @@ instead, so nothing stretches further. Within that:
 - a movie widened past the area keeps the area's shape, cut at the top and
   bottom.
 
+The race HUD (every `hud_*` window) goes further: its left-hand elements
+(centred left of 0.3 in the window file: laps, times, the map) keep to the
+screen's left edge and its right-hand ones (right of 0.7: the position,
+the rev counter) to the right, each group at its 16:9 shapes; the rest
+(messages, the countdown, the rivals' markers) stay centred. The group is
+the element's in the file, so markers moved by code never change sides.
+`UiScreen::setWideEdges`; the `--ui-anchored` layout parts them the same
+way.
+
 Text (the native size, the default) is the game's font files for the
 screen at their own size, as the game, except: below 720 lines (the PS
 Vita) the files for twice the screen at half size, and from 2160 lines the
