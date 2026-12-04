@@ -48,10 +48,14 @@ if(PS5)
 elseif(ENGSTROM_PLATFORM STREQUAL "sdl3" OR ENGSTROM_GFX STREQUAL "sdl_gpu")
     find_package(SDL3 CONFIG QUIET)
     if(NOT SDL3_FOUND)
+        # cmake/sdl3/*.patch: our fixes to it (Direct3D 12's descriptor
+        # heaps overflowing in a race, docs/port/building.md).
+        find_package(Git REQUIRED)
         FetchContent_Declare(SDL3
             GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
             GIT_TAG release-3.4.22
             GIT_SHALLOW TRUE
+            PATCH_COMMAND ${CMAKE_COMMAND} -DGIT=${GIT_EXECUTABLE} -P ${CMAKE_CURRENT_LIST_DIR}/sdl3/apply_patches.cmake
             EXCLUDE_FROM_ALL)
         set(SDL_SHARED OFF CACHE BOOL "" FORCE)
         set(SDL_STATIC ON CACHE BOOL "" FORCE)

@@ -360,11 +360,22 @@ constant buffer at its HLSL register number, the slots SDL's Metal backend
 binds. On a Mac, `python3 -I tools/check_msl.py` compiles the embedded
 Metal shaders with Apple's compiler (CI does).
 
-The desktops' SDL is 3.4 (`cmake/Dependencies.cmake`). On Windows Engstrom
-asks it for Vulkan, the backend the renderer is checked on: SDL 3.4 would
-take Direct3D 12 first, where a race crashed inside SDL's descriptor
-writes (2026-12-04, not looked into). Without Vulkan SDL's own order
-applies; `SDL_GPU_DRIVER=direct3d12` (or `vulkan`, `metal`) chooses one.
+The desktops' SDL is 3.4 (`cmake/Dependencies.cmake`), with our fixes in
+`cmake/sdl3/*.patch`, applied when CMake fetches it:
+
+- `d3d12-descriptor-overflow.patch`: SDL's Direct3D 12 backend checked
+  only that its descriptor heap was not already full before writing a
+  draw's descriptors, not that they all fit. A race draw binds 6 samplers;
+  the sampler heap holds 2048, so the 342nd such draw in a command buffer
+  wrote past the heap's end and crashed. The patch makes room for the
+  whole draw first, moving to new heaps and binding every table again
+  when it lacks it. Not in SDL's main branch (2026-12-04).
+
+On Windows Engstrom asks SDL for Vulkan, the backend the renderer is
+checked on most (SDL 3.4 would take Direct3D 12 first). Direct3D 12, with
+the patch, plays a race as Vulkan draws it (an arcade race at 1080p and
+1440p, 2026-12-04). Without Vulkan SDL's own order applies;
+`SDL_GPU_DRIVER=direct3d12` (or `vulkan`, `metal`) chooses one.
 
 ## Builds on GitHub
 
