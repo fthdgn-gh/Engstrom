@@ -350,8 +350,11 @@ Seen on the console only (2026-12-04, open):
 - The cars' lit lamp meshes (`<car>_BRKLIGHT` etc., Unlit ABlend) do not show:
   the flares light, the lamps stay dark. Windows shows them.
 
-Still open: a crash after the first career race (2026-11-30, reported from
-the console, not looked into yet); after a shader change, the car screen's
+The crash after the first career race (2026-11-30) is gone: career races
+play on the console (checked 2026-12-04). Which change fixed it is not
+confirmed (a render target now waits for the GPU before it is freed).
+
+Still open: after a shader change, the car screen's
 first draw compiles six programs (~2.7 s; the cache is keyed by the
 shaders' source, so a run without changes loads them); the THQ movie decodes
 slower than it plays (decode on a worker thread); the scene's own work in a
