@@ -310,6 +310,14 @@ jobs:
           subject-name: engstrom-${{ steps.version.outputs.name }}-vita.zip
           subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
 
+      # The VPK alone too: the release attaches it beside the zip (for the
+      # stores), and `gh attestation verify` checks it by its bytes.
+      - name: Attest the VPK
+        if: github.event_name != 'pull_request' && !github.event.repository.private
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/engstrom/engstrom-vita.vpk
+
   switch2:
     name: switch2
     runs-on: ubuntu-24.04
@@ -357,6 +365,12 @@ jobs:
           mkdir -p dist/switch/engstrom
           cp build/switch2-release/src/apps/engstrom/engstrom.nro dist/switch/engstrom/engstrom.nro
           cp LICENSE README.md dist/switch/engstrom/
+          # The licences of what is linked in: libounce's, OunceVK's (Mesa), SDL's.
+          lic=dist/switch/engstrom/licenses
+          mkdir -p "$lic/libounce" "$lic/ouncevk" "$lic/sdl3"
+          cp /opt/devkitpro/libounce/licenses/* "$lic/libounce/"
+          cp /opt/devkitpro/portlibs/switch2/share/licenses/ouncevk/* "$lic/ouncevk/"
+          cp "$HOME/engstrom-switch2-deps/prefix/share/licenses/SDL3/LICENSE.txt" "$lic/sdl3/"
 
       - name: Upload
         id: upload
@@ -407,8 +421,8 @@ jobs:
           done
           cd release
           [ "$(ls *.zip | wc -l)" -eq 9 ] || { echo "expected 9 files" >&2; exit 1; }
-          # The Vita's VPK on its own too, from its attested zip: the
-          # homebrew stores' downloaders (VitaDB) install a VPK, not a zip.
+          # The Vita's VPK on its own too, from its zip (attested by the vita
+          # job as well): the stores' downloaders (VitaDB) install a VPK.
           unzip -p "engstrom-$VERSION-vita.zip" engstrom-vita.vpk > "engstrom-$VERSION-vita.vpk"
           sha256sum *.zip *.vpk > SHA256SUMS
           cat SHA256SUMS

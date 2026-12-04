@@ -29,7 +29,7 @@ each says the player needs their own copy of Juiced.
       "release": "latest",
       "assetTemplate": "engstrom-{version}-switch2.zip",
       "stripPrefix": "switch/engstrom/",
-      "extractOnly": ["engstrom.nro", "LICENSE", "README.md"],
+      "extractOnly": ["engstrom.nro", "LICENSE", "README.md", "licenses/"],
       "target": "sdmc:/switch/engstrom",
       "marker": "sdmc:/switch/engstrom/engstrom.nro"
     }
@@ -38,9 +38,10 @@ each says the player needs their own copy of Juiced.
 ```
 
 - `target` is fixed because Engstrom keeps its files and looks for the
-  game's in `sdmc:/switch/engstrom/` (switch2.md); `extractOnly` keeps an
-  update from touching anything else there (the game's files, settings,
-  saves).
+  game's in `sdmc:/switch/engstrom/` (switch2.md). Brewstore keeps a list
+  of the files it installed and, on an update or an uninstall, removes only
+  those (and not one the player changed): the game's files, settings and
+  saves in the folder stay (read in its source, 2026-12-04).
 - `icon`: pinned to the release's tag, the first one the listing is sent
   with.
 
@@ -55,9 +56,8 @@ An issue with the template's fields (the release links are the tag's):
 - **Short Description:** An open-source engine for the street racer Juiced (2005).
 - **Description:** Engstrom is an open-source reimplementation of the
   engine of Juiced (THQ, 2005), the street racing game of crews, bets and
-  pink slips. It plays the arcade races, custom races and the career with
-  the game's own files, its handling model, opponents, sound, music and
-  movies. It contains no game data: the PC game's files are needed.
+  pink slips. It plays the game's races with its own files: the handling
+  model, opponents, sound, music and movies; the career is in progress. It contains no game data: the PC game's files are needed.
 - **Download Link:** `https://github.com/fthdgn-gh/Engstrom/releases/download/v<version>/engstrom-<version>-vita.vpk`
 - **Release Link:** `https://github.com/fthdgn-gh/Engstrom/releases/tag/v<version>`
 - **Sourcecode Link:** https://github.com/fthdgn-gh/Engstrom
@@ -74,7 +74,7 @@ name the asset `*.vpk`.
 A pull request (from the account holding the reservation, which owns the
 repository) filling `apps/PPSA98371.json`: `titleid` PPSA98371, `name`
 Engstrom, `kind` game, `category`, `description`, `license`
-GPL-3.0-or-later, `author` Fatih Doğan, `version` (the tag's),
+GPL-3.0 (the identifier GitHub shows for the repository), `author` Fatih Doğan, `version` (the tag's),
 `source_repo`, `artifact_url` (the release's `PPSA98371.zip`), its
 `sha256` (from `SHA256SUMS`), `icon_url` (square, 512 x 512, pinned to the
 tag). The store's own submit page can make the pull request. A listed
