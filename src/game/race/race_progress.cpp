@@ -222,11 +222,22 @@ bool RaceProgress::update(const ProgressLine& line, const ProgressLine& driven, 
 
     along_ = along;
     lapDistance_ = measured[size_t(next_)].length * along + measured[size_t(before(next_))].distance;
-    wrongWay_ = lapDistance_ < previousLapDistance_;
+    backwards_ = lapDistance_ < previousLapDistance_;
     previousLapDistance_ = lapDistance_;
     lapLength_ = line.lapLength();
     raceDistance_ = laps_ > 0 ? float(laps_) * line.lapLength() + lapDistance_ : lapDistance_;
     return finishedNow;
+}
+
+void RaceProgress::watchHeading(bool facingAway, float seconds) {
+    constexpr float kWrongWayTime = 1.5f;  // s facing away before it counts
+    if (!facingAway) {
+        facingAwayTime_ = 0.0f;
+        wrongWay_ = false;
+        return;
+    }
+    facingAwayTime_ += seconds;
+    if (facingAwayTime_ > kWrongWayTime) wrongWay_ = true;
 }
 
 } // namespace game

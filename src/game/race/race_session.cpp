@@ -1,6 +1,8 @@
 #include "game/race/race_session.h"
 
 #include "core/text.h"
+#include "game/ai/ai_controls.h"
+#include "game/ai/race_line_geometry.h"
 
 #include <algorithm>
 #include <cmath>
@@ -345,6 +347,15 @@ void RaceSession::step() {
                             laps_, clock) &&
             !car.finished && showOffMinutes_ <= 0.0f) {
             finishCar(car, Completed);
+        }
+        // Facing away from the line ahead (the AI's look: docs/formats/game-modes.md,
+        // "Race progress"): the HUD's WRONG WAY, only once the race is on.
+        if (phase_ != Phase::Countdown) {
+            const LinePlace place = LinePlace::of(driven.empty() ? progressLines_[0] : driven, car.race);
+            const core::Mat4 m = car.vehicle->placement();
+            const core::Vec3 heading = horizontal({m.m[2], m.m[6], m.m[10]});
+            const core::Vec3 ahead = directionAhead(place, lookAhead(car.vehicle->forwardSpeed()));
+            car.race.watchHeading(core::dot(heading, ahead) < 0.3f, kStep);
         }
         if (car.player && showOffMinutes_ > 0.0f) showOffStep(car, c);
         if (car.player && !car.finished && phase_ != Phase::Countdown) challengeStep(car);

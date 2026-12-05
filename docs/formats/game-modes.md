@@ -164,8 +164,16 @@ for `next` (0 at the start, the car on the grid behind point 0):
    joins the finishing order.
 4. **Distances:** round the lap: the previous point's distance + step ×
    fraction; the race: laps × loop + that (on the grid, before lap 1, just
-   the lap distance, so it runs on smoothly over the start). Going the wrong
-   way: the lap distance went down since the last update (reset at a lap).
+   the lap distance, so it runs on smoothly over the start). Going
+   backwards: the lap distance went down since the last update (reset at a
+   lap).
+5. **Wrong way** (the HUD's WRONG WAY): once the start countdown is over
+   (never on the grid, where the flag keeps its value), the car faces away
+   when its horizontal heading dotted with the line's direction a look-ahead
+   distance ahead (as the AI steers by: docs/formats/opponents.md,
+   "Steering") is below 0.3. Facing away for over 1.5 s sets the flag;
+   facing along clears it and the time at once. Not the going-backwards
+   flag: a car creeping back on the grid is not going the wrong way.
 
 **Times** (every frame once the start timer is 0, until the
 car finishes): the race time and the lap time run. The

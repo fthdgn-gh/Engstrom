@@ -96,7 +96,16 @@ public:
     int laps() const { return laps_; }  // 1 from the first crossing of the start
     int lapsDone() const { return laps_ > 1 ? laps_ - 1 : 0; }
     bool finished() const { return finished_; }
+    // Going the wrong way (the HUD's WRONG WAY): facing away from the line
+    // for over 1.5 s (watchHeading). backwards(): the lap distance went down
+    // since the last update (the game's other flag, not the HUD's).
     bool wrongWay() const { return wrongWay_; }
+    bool backwards() const { return backwards_; }
+    // Once a step after the start (the game's Tick: not on the grid, where
+    // the flag stays as it was): `facingAway` (the car's heading against
+    // the line's direction ahead, as the AI steers by: dot below 0.3) held
+    // over 1.5 s sets wrongWay(); facing along clears it at once.
+    void watchHeading(bool facingAway, float seconds);
     float lapDistance() const { return lapDistance_; }  // round the current lap
     // How far towards the next point (0..1): the AI's
     // place on the curve between next() - 1 and next().
@@ -138,7 +147,8 @@ private:
     int laps_ = 0;
     int counted_ = 0;  // laps counted for timing
     bool finished_ = false;
-    bool wrongWay_ = false;
+    bool wrongWay_ = false, backwards_ = false;
+    float facingAwayTime_ = 0;
     float lapDistance_ = 0, previousLapDistance_ = 0, raceDistance_ = 0, lapLength_ = 0, along_ = 0;
     float raceTime_ = 0, lapTime_ = 0, lastLap_ = 0, bestLap_ = 0;
     int split_ = 0;  // the next split

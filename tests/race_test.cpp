@@ -539,8 +539,17 @@ int main() {
         const float ahead = r.raceDistance();
         check(r.laps() == 1 && r.next() == 1, "over the start: lap 1, heading for point 1");
         for (float s = 450; s >= -300; s -= 50) r.update(loop, at(s), 2);
-        check(r.laps() == 0 && r.next() == 0 && r.raceDistance() < ahead && r.wrongWay(),
-              "back over the start: the lap is taken back, going the wrong way");
+        check(r.laps() == 0 && r.next() == 0 && r.raceDistance() < ahead && r.backwards() && !r.wrongWay(),
+              "back over the start: the lap is taken back, going backwards (not yet the wrong way)");
+
+        // The wrong way: facing away for over 1.5 s, cleared at once.
+        game::RaceProgress w;
+        for (int i = 0; i < 89; ++i) w.watchHeading(true, 1.0f / 60.0f);
+        check(!w.wrongWay(), "facing away 1.48 s: not yet the wrong way");
+        for (int i = 0; i < 2; ++i) w.watchHeading(true, 1.0f / 60.0f);
+        check(w.wrongWay(), "facing away past 1.5 s: the wrong way");
+        w.watchHeading(false, 1.0f / 60.0f);
+        check(!w.wrongWay(), "facing along again: not the wrong way");
     }
 
     // Two AI drivers race a lap.
