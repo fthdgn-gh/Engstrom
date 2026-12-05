@@ -855,9 +855,13 @@ private:
         if (cull == 0) {
             glDisable(GL_CULL_FACE);
         } else {
+            // The reversed rule as the front face turned, never GL_FRONT:
+            // vitaGL sets the GPU's cull mode only for GL_BACK (change_cull_mode;
+            // with GL_FRONT on a render target it leaves the last draw's, and
+            // the console then drops whole meshes, the roads among them).
             glEnable(GL_CULL_FACE);
-            glFrontFace(GL_CW);
-            glCullFace(cull == 1 ? GL_BACK : GL_FRONT);
+            glFrontFace(cull == 1 ? GL_CW : GL_CCW);
+            glCullFace(GL_BACK);
         }
         state_.cull = cull;
     }
