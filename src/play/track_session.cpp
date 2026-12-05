@@ -271,6 +271,7 @@ TrackSession::~TrackSession() {
     effects_.reset();  // it refers to the track and the cars
     if (environment_) device_.destroyTexture(environment_);
     if (blackQuad_) device_.destroyMesh(blackQuad_);
+    if (mirrorQuad_) device_.destroyMesh(mirrorQuad_);
 }
 
 void TrackSession::renderReflection() {
@@ -1181,6 +1182,7 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     }
     // The road shot with a car right over the camera: black (cameras.md, "TV shots").
     if (drawing && tvShot && tv_.black()) drawBlack();
+    if (drawing && config_.showMirror) drawMirror();
     {
         // (The frame's wait for the sound beyond the drawing.)
         const FrameStats::Timer t(frameStats_, FrameStats::Part::Sound);
@@ -1218,6 +1220,37 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     if (pause_) pause_->draw(device_, width, height, elapsed, seconds);
     if (replayWait_) replayWait_->draw(device_, width, height, replayWaitTime_);
     device_.endFrame();
+}
+
+void TrackSession::drawMirror() {
+    if (!puddleMirror_) return;
+    if (!mirrorQuad_) {
+        // The top right quarter's corner, 0.3 of the screen across.
+        const auto corner = [](float x, float y, float u, float v) {
+            gfx::Vertex out{};
+            out.position[0] = x;
+            out.position[1] = y;
+            out.normal[2] = 1;
+            out.colour[0] = out.colour[1] = out.colour[2] = out.colour[3] = 255;
+            out.uv[0] = u;
+            out.uv[1] = v;
+            return out;
+        };
+        mirrorQuad_ = device_.createMesh(
+            {corner(0.4f, 1, 0, 0), corner(1, 1, 1, 0), corner(0.4f, 0.4f, 0, 1), corner(1, 0.4f, 1, 1)},
+            {0, 1, 2, 2, 1, 3});
+    }
+    gfx::DrawCall call;
+    call.mesh = mirrorQuad_;
+    call.indexCount = 6;
+    call.texture = puddleMirror_->texture();
+    call.sampler.addressU = call.sampler.addressV = gfx::AddressMode::Clamp;
+    call.shading = gfx::Shading::Prelit;
+    call.blend = gfx::BlendMode::Opaque;
+    call.overlay = true;
+    call.fog = false;
+    call.doubleSided = true;
+    device_.draw(call);
 }
 
 void TrackSession::drawBlack() {

@@ -46,6 +46,7 @@ private:
     gfx::MeshId quad_ = 0;
     float gain_ = 1.0f, velocity_ = 0.0f;
     float pending_ = 0.0f;  // seconds not yet stepped
+    uint32_t logged_ = 0;   // measurements, for the diagnostics' occasional line
 };
 
 } // namespace play

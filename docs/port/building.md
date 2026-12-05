@@ -154,6 +154,16 @@ The game's testing options (developer builds only):
            --keys "6,enter,1.5,up,enter,2,shot,enter,0.6,down,0.3,pgdn,3,shot,esc,1.5,quit"
   ```
 - `--diagnostics`: the log's diagnostics on (below).
+- `--show-mirror`: a wet race draws the puddles' mirror (what the wet road
+  reflects) in the screen's top right corner.
+
+On a console (no command line) the user folder's `dev.toml` sets these too:
+
+```toml
+[race]
+exposure = false     # as --no-exposure
+show-mirror = true   # as --show-mirror
+```
 
 ### The log
 
@@ -173,7 +183,10 @@ command line) a `dev.toml` in the user's folder:
 diagnostics = true
 ```
 
-The viewer and the check tools always log them. Errors and warnings reach
+With diagnostics a race logs its exposure every 120 measurements
+(`exposure: bright end <0-255>, mean <0-255>, gain <0.8-2>`); a mean of 0
+throughout means the measurement reads back black (Vita3K does that with
+its `disable-surface-sync` on). The viewer and the check tools always log them. Errors and warnings reach
 the file at once; other lines are written at most every 2 s (or once 16 KiB
 wait), never once a frame.
 

@@ -3,7 +3,10 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdio>
 #include <vector>
+
+#include "core/log.h"
 
 namespace play {
 
@@ -109,6 +112,11 @@ void Exposure::measure(gfx::TextureId scene, float seconds) {
             l98 = i;
             break;
         }
+    }
+    if (core::diagnosticsOn() && ++logged_ % 120 == 1) {
+        char line[96];
+        std::snprintf(line, sizeof line, "exposure: bright end %u, mean %.0f, gain %.2f", unsigned(l98), mean, gain_);
+        core::logDiagnostic(line);
     }
     // The game moves E once a frame at its 60 a second.
     while (pending_ >= kGameFrame) {

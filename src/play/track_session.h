@@ -104,6 +104,8 @@ public:
         // the game runs it in a race is open); with `options`, only while
         // LIGHT FLARES is on.
         bool exposure = false;
+        // (Testing) the puddles' mirror drawn in the screen's top right corner.
+        bool showMirror = false;
         // The player's options (null: the fields above as given). The race
         // takes them at its start and as the pause's OPTIONS changes them
         // (then `optionsChanged`; `saveOptions` as a page is left).
@@ -233,10 +235,12 @@ private:
     void updateFeedback(float seconds, bool racing);
     void takeOptions();
     void applyOptions();
+    void drawMirror();            // (testing) Config::showMirror
     void drawBlack();             // the whole view black (the TV road shot's)
     float lastForwardSpeed_ = 0;  // the followed car's, last frame (the in-car lean)
     int lastFollowed_ = -1;
     gfx::MeshId blackQuad_ = 0;
+    gfx::MeshId mirrorQuad_ = 0;  // (testing) Config::showMirror's
     void applySceneOptions();
     bool exposureOn() const;
 

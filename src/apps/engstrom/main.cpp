@@ -66,6 +66,7 @@ struct Args {
     std::string padPrompts;            // (testing) a pad's prompts whatever is used: letters, letters-mirrored, shapes
     bool exposure = true;              // the game's exposure in races (play::Exposure; open whether it runs)
     std::string keys;                  // (testing) scripted key presses (engstrom::KeyScript)
+    bool showMirror = false;           // (testing) a race shows the puddles' mirror in a corner
     std::string settings;              // the user's folder instead of the usual one (platform::settingsFolder)
 };
 
@@ -104,6 +105,8 @@ bool parseArgs(int argc, char** argv, Args& a) {
             a.intro = false;
         } else if (arg == "--keys" && hasValue) {
             a.keys = argv[++i];
+        } else if (arg == "--show-mirror") {
+            a.showMirror = true;
 #endif
         } else {
             return false;
@@ -149,16 +152,21 @@ void typeKeys(const platform::Devices& d, std::array<bool, size_t(platform::Key:
     if (pressed(Key::Backspace)) frontEnd.type('\b');
 }
 
-// Whether `folder`'s dev.toml turns the log's diagnostics on.
-bool devDiagnostics(const std::string& folder) {
+// `folder`'s dev.toml (a console has no command line): [log] diagnostics =
+// true, and in a build with the developer tools [race] exposure = false
+// (as --no-exposure) and show-mirror = true (as --show-mirror).
+void readDevFile(const std::string& folder, Args& a) {
     const auto data = core::GameFiles::readFile(folder + "dev.toml");
-    if (!data) return false;
+    if (!data) return;
     try {
         const toml::table dev = core::parseConfig(std::string(data->begin(), data->end()), "dev.toml");
-        return dev["log"]["diagnostics"].value_or(false);
+        if (dev["log"]["diagnostics"].value_or(false)) a.diagnostics = true;
+#if ENGSTROM_DEV_TOOLS
+        if (!dev["race"]["exposure"].value_or(true)) a.exposure = false;
+        if (dev["race"]["show-mirror"].value_or(false)) a.showMirror = true;
+#endif
     } catch (const std::exception& e) {
         core::logWarning(e.what());
-        return false;
     }
 }
 
@@ -170,7 +178,7 @@ int run(int argc, char** argv) {
 #if ENGSTROM_DEV_TOOLS
                      "testing: [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro] [--mute] [--ui-anchored] "
                      "[--ui-scaled-text] "
-                     "[--pad-prompts LAYOUT] [--keys SCRIPT] [--diagnostics]\n"
+                     "[--pad-prompts LAYOUT] [--keys SCRIPT] [--diagnostics] [--show-mirror]\n"
 #endif
         );
         return 2;
@@ -181,8 +189,9 @@ int run(int argc, char** argv) {
     // The log in it too (the only one a console shows), before anything can fail.
     if (!platform::settingsFolder().empty()) core::setLogFile(platform::settingsFolder() + "engstrom.log");
     // The log's diagnostics: --diagnostics (testing), or the user folder's
-    // dev.toml (a console has no command line): [log] diagnostics = true.
-    if (core::kLogsBuilt) core::setDiagnostics(args.diagnostics || devDiagnostics(platform::settingsFolder()));
+    // dev.toml (readDevFile).
+    readDevFile(platform::settingsFolder(), args);
+    if (core::kLogsBuilt) core::setDiagnostics(args.diagnostics);
     // The program's own folder (config/, data/ beside it): the system's word
     // for it, else argv[0]'s (a console title may be started with no argv[0]).
     std::string programFolder = platform::executableFolder();
@@ -520,6 +529,7 @@ int run(int argc, char** argv) {
                 c.music = &music;
                 c.settingsFolder = settingsDir;
                 c.exposure = args.exposure;
+                c.showMirror = args.showMirror;
                 c.uiSound = [&frontEnd](const std::string& name) { frontEnd.playSound(name); };
                 if (const std::string note = frontEnd.messageText("not_yet"); !note.empty()) c.notYet = note;
                 frontEnd.stopMusic();
