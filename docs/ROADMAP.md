@@ -138,7 +138,7 @@ the feature they belong to.
 |---|---|---|---|
 | Windows (x86_64, ARM64) | — | done | [port/building.md](port/building.md); ARM64 cross-built with llvm-mingw, its tests not run in CI |
 | Linux, macOS (x86_64, ARM) | — | partial | Built by CI with the tests on Linux x64 and ARM64 and macOS on Apple silicon; the game window run on Ubuntu (WSLg); macOS as an app bundle with Metal shaders ([port/building.md](port/building.md)). Floating-point differences: replays compare finish times and order there |
-| PS Vita | — | partial | The game runs on the console through vitaGL, with sound, music and movies: a 6-car race at 15-23 fps, CPU-bound. Mipmaps, faster draws and the reflection cube's cost open ([port/vita.md](port/vita.md)) |
+| PS Vita | — | partial | The game runs on the console through vitaGL, with sound, music and movies: a 6-car race at 15-23 fps, CPU-bound; career races play. A loading screen sometimes shows uninitialised texture memory (console only, open). Faster draws and the reflection cube's cost open ([port/vita.md](port/vita.md)) |
 | iOS, Android | — | — | SDL3 and SDL GPU; an on-screen controller for the action layer; game files under the platforms' storage rules |
 | PS4, PS5 | — | partial | PS5: a homebrew build through SDL_gpu on RADV (its CI job, `cmake/ps5`, [port/ps5.md](port/ps5.md), with its open points there); PS4 not started |
 | Switch 2 | — | partial | A homebrew NRO through SDL_gpu on OunceVK (Mesa's NVK), libounce and sdl3-nx (its CI job, `cmake/switch2`, [port/switch2.md](port/switch2.md)); a full race's speed on the console open |

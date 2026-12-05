@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.24)
 # (CI checks it), the consoles' own version fields come from it, and the
 # PS5's committed param.json must agree (cmake/ps5/ps5.cmake checks it).
 # Releasing: docs/port/building.md, "Releases".
-project(Engstrom VERSION 0.1.0 LANGUAGES C CXX)
+project(Engstrom VERSION 0.1.1 LANGUAGES C CXX)
 # The consoles' forms of it, number for number: the PS5's contentVersion
 # NN.NNN.NNN (0.0.1 -> 00.000.001; consoles and ProsperoStore compare it to
 # find updates, so it only ever rises), the Vita's APP_VER NN.NN (0.0.1 ->
