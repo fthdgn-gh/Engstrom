@@ -430,6 +430,12 @@ int run(int argc, char** argv) {
         core::logInfo("screenshot: " + path.string());
     };
     std::unique_ptr<play::TrackSession> race;                    // the race being run, if any
+    // (Diagnostics) what the device holds around each race: the counts
+    // before one race and the next should match (nothing a race made kept).
+    const auto logHolding = [&device](const char* when) {
+        if (core::diagnosticsOn())
+            core::logDiagnostic(std::string("gfx: holding ") + when + ": " + gfx::describe(device->holding()));
+    };
     std::array<bool, size_t(platform::Key::Count)> typedDown{};  // the keys down last frame (typing)
     [[maybe_unused]] bool finishKeyDown = false;                 // (testing) F8 last frame
     platform::InputState input;
@@ -518,7 +524,9 @@ int run(int argc, char** argv) {
                 if (const std::string note = frontEnd.messageText("not_yet"); !note.empty()) c.notYet = note;
                 frontEnd.stopMusic();
                 frontEnd.releaseForRace();
+                logHolding("before the race");
                 race = std::make_unique<play::TrackSession>(*device, *window, c);
+                logHolding("in the race");
             } else {
                 frontEnd.raceEnded({});
             }
@@ -555,6 +563,7 @@ int run(int argc, char** argv) {
                     frontEnd.testDriveEnded(f.tyreWear, f.brakeWear, f.nitroTank);
                 }
                 race.reset();
+                logHolding("after the race");
                 menuStats.reset();
                 music.stop();  // leaving the race stops the soundtrack (the menu loop comes back)
                 frontEnd.raceEnded(results);

@@ -175,6 +175,13 @@ The viewer and the check tools always log them. Errors and warnings reach
 the file at once; other lines are written at most every 2 s (or once 16 KiB
 wait), never once a frame.
 
+What the graphics device holds is among them: each front-end screen's line
+ends with `gpu N textures (X MiB), M meshes (Y MiB)`, and `gfx: holding`
+lines come before a race, once it is loaded and after it. The counts before
+one race and the next should match: anything more is something a race or a
+screen made and kept (2026-12-05: arcade and career races give all back; the
+menus keep 24 textures, 4 MiB, through a race).
+
 ### ARM64
 
 Both are cross-built from x86-64 (the presets `windows-arm64-release`,

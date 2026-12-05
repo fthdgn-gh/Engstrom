@@ -87,9 +87,9 @@ void CareerCarMenu::open(play::FrontEndWindow& w, game::career::Career& career, 
     const game::career::CareerCar& info = d.cars[size_t(game::career::recordCar(r, d))];
     view_ = std::make_unique<play::ShowroomView>(device_, gameDir_, widescreen_, play::ShowroomView::Kind::Garage,
                                                  info.id, game::career::recordLook(r, d));
-    play::ShowroomView* view = view_.get();
-    s.setView("FRAME_CAR3D",
-              [view](gfx::Device& dev, const scene::UiScreen::ViewRect& rect) { view->draw(dev, rect); });
+    s.setView("FRAME_CAR3D", [this](gfx::Device& dev, const scene::UiScreen::ViewRect& rect) {
+        if (view_) view_->draw(dev, rect);  // (releaseView() may have let it go)
+    });
 }
 
 CareerCarMenu::Choice CareerCarMenu::step(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds) {

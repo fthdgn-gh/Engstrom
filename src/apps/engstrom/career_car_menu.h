@@ -59,6 +59,9 @@ public:
     int car() const { return car_; }
     // The garage view (the styling shops' previews and camera).
     play::ShowroomView* view() { return view_.get(); }
+    // Lets the garage view go (a race is loading: the Vita's memory); the
+    // next opening makes it again. The shops given it must forget it too.
+    void releaseView() { view_.reset(); }
 
 private:
     std::string line(int n) const;

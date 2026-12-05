@@ -263,7 +263,8 @@ SDL3 is VitaSDK's own, for the window, input and sound; vitaGL draws.
 - `vglInitExtended` leaves 32 MiB of main memory to others; the C heap is
   128 MiB (96 until 2026-12-05, when a career race ran out of it: the menus
   before it left 41 MiB in use, the grid walk's car models among them, now
-  let go as a race loads) (the pools hold the textures: ~140 MiB main, ~50 MiB CDRAM free in
+  let go as a race loads; since then the car menu's showroom too, ~4 MiB of
+  textures) (the pools hold the textures: ~140 MiB main, ~50 MiB CDRAM free in
   a race).
 
 First race (2026-11-29, Circuit Engstrom R1, 6 cars): ~10 fps (3-5 on

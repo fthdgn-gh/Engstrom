@@ -19,6 +19,8 @@ public:
         pending_ = false;
         since_ = kGap;
     }
+    // The garage view went (CareerCarMenu::releaseView).
+    void forgetView() { view_ = nullptr; }
     // The record's look changed.
     void changed() {
         pending_ = true;

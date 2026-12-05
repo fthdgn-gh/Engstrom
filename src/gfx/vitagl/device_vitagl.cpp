@@ -162,23 +162,49 @@ private:
 };
 
 // The device's textures or meshes, each at its id (0: none). A slot whose
-// GL name is 0 is empty (never made, or destroyed); ids are not reused.
+// GL name is 0 is empty (never made, or destroyed). A removed slot is used
+// again (a session makes thousands: each race's), under a new generation:
+// an id is its slot and the slot's generation then, so an old id finds
+// nothing rather than what took its place.
 template <typename T>
 class Slots {
 public:
     uint32_t add(const T& value) {
-        items_.push_back(value);
-        return uint32_t(items_.size() - 1);
+        uint32_t slot;
+        if (!free_.empty()) {
+            slot = free_.back();
+            free_.pop_back();
+            items_[slot] = value;
+        } else {
+            slot = uint32_t(items_.size());
+            items_.push_back(value);
+            generations_.push_back(0);
+        }
+        return slot | uint32_t(generations_[slot]) << kSlotBits;
     }
     T* find(uint32_t id) {
-        if (id == 0 || id >= items_.size()) return nullptr;
-        T& item = items_[id];
+        const uint32_t slot = id & kSlotMask;
+        if (slot == 0 || slot >= items_.size() || generations_[slot] != id >> kSlotBits) return nullptr;
+        T& item = items_[slot];
         return item.name() ? &item : nullptr;
     }
+    // The slot of `id` (emptied by the caller) free to use again.
+    void remove(uint32_t id) {
+        const uint32_t slot = id & kSlotMask;
+        if (slot == 0 || slot >= items_.size() || generations_[slot] != id >> kSlotBits) return;
+        generations_[slot] = (generations_[slot] + 1) & kGenerationMask;
+        free_.push_back(slot);
+    }
     std::vector<T>& all() { return items_; }
+    const std::vector<T>& all() const { return items_; }
 
 private:
+    static constexpr uint32_t kSlotBits = 20;  // a million live at once
+    static constexpr uint32_t kSlotMask = (1u << kSlotBits) - 1;
+    static constexpr uint32_t kGenerationMask = (1u << (32 - kSlotBits)) - 1;
     std::vector<T> items_ = std::vector<T>(1);  // slot 0 stays empty
+    std::vector<uint16_t> generations_ = std::vector<uint16_t>(1);
+    std::vector<uint32_t> free_;
 };
 
 // A GL texture's sampler state before any draw has set it (no draw asks
@@ -194,6 +220,7 @@ struct Texture {
     uint32_t cubeFace = 0;  // a cube atlas: the side of a face (0: a plain 2D texture)
     GLuint framebuffer = 0;  // a render texture or render cube
     bool standIn = false;    // a one-colour stand-in: any sampler state does
+    uint64_t bytes = 0;      // the pixels it keeps, about (Device::holding)
     // A texture given new pixels (updateTexture: a movie's frames): three GL
     // textures taking turns, `gl` the one written last (0: never updated).
     GLuint turns[3] = {};
@@ -213,6 +240,7 @@ struct Mesh {
     bool stream = false;
     std::vector<Vertex> streamVertices;
     std::vector<uint16_t> streamIndices;
+    uint64_t bytes = 0;  // the geometry given (Device::holding)
 
     GLuint name() const { return stream ? 1u : vertices; }
 };
@@ -274,8 +302,10 @@ public:
         t.height = levels[0].height;
         glGenTextures(1, &t.gl);
         bindForUpload(t.gl);  // the unit's binding changed under the draws' bookkeeping
+        t.bytes = levels[0].size;
         if (uploadChain(format, levels)) {
             t.mipmapped = true;
+            for (size_t i = 1; i < levels.size(); ++i) t.bytes += levels[i].size;
         } else if (format == TextureFormat::RGBA8) {
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, GLsizei(t.width), GLsizei(t.height), 0, GL_RGBA,
                          GL_UNSIGNED_BYTE, levels[0].data);
@@ -298,6 +328,7 @@ public:
             }
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, GLsizei(level.width), GLsizei(level.height), 0, GL_RGBA,
                          GL_UNSIGNED_BYTE, rgba.data());
+            t.bytes = rgba.size();
         }
         return keep(t);
     }
@@ -326,6 +357,7 @@ public:
         t.width = side * 3;
         t.height = side * 2;
         t.cubeFace = side;
+        t.bytes = atlas.size();
         glGenTextures(1, &t.gl);
         bindForUpload(t.gl);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, GLsizei(t.width), GLsizei(t.height), 0, GL_RGBA, GL_UNSIGNED_BYTE,
@@ -347,6 +379,7 @@ public:
         Texture* t = textures_.find(texture);
         if (!t) return;
         release(*t);
+        textures_.remove(texture);
         std::fill(std::begin(bound_), std::end(bound_), 0);
     }
 
@@ -359,6 +392,7 @@ public:
         if (!t || !level.data || level.width != t->width || level.height != t->height) return;
         if (!t->turns[0]) {
             t->turns[0] = t->gl;
+            t->bytes *= 3;
             for (int i = 1; i < 3; ++i) {
                 glGenTextures(1, &t->turns[i]);
                 bindForUpload(t->turns[i]);
@@ -394,6 +428,7 @@ public:
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.indices);
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(indices.size() * sizeof(uint16_t)), indices.data(),
                      GL_STATIC_DRAW);
+        m.bytes = vertices.size() * sizeof(Vertex) + indices.size() * sizeof(uint16_t);
         boundMesh_ = 0;
         return meshes_.add(m);
     }
@@ -410,6 +445,7 @@ public:
         if (!m || !m->stream) return;
         m->streamVertices = vertices;
         m->streamIndices = indices;
+        m->bytes = vertices.size() * sizeof(Vertex) + indices.size() * sizeof(uint16_t);
         if (boundMesh_ == id) boundMesh_ = 0;
     }
 
@@ -419,6 +455,7 @@ public:
         Mesh* m = meshes_.find(mesh);
         if (!m) return;
         release(*m);
+        meshes_.remove(mesh);
         boundMesh_ = 0;
     }
 
@@ -605,6 +642,21 @@ public:
     }
     uint32_t drawsSoFar() const override { return cost_.draws; }
 
+    Holding holding() const override {
+        Holding h;
+        for (const Texture& t : textures_.all()) {
+            if (!t.gl) continue;
+            ++h.textures;
+            h.textureBytes += t.bytes;
+        }
+        for (const Mesh& m : meshes_.all()) {
+            if (!m.name()) continue;
+            ++h.meshes;
+            h.meshBytes += m.bytes;
+        }
+        return h;
+    }
+
 private:
     // Where a frame goes: a framebuffer (0: the screen) and the frame's
     // rectangle in it (a cube face's cell), in rows from the top as the
@@ -663,6 +715,7 @@ private:
         Texture t;
         t.width = width;
         t.height = height;
+        t.bytes = uint64_t(width) * height * 4;
         glGenTextures(1, &t.gl);
         bindForUpload(t.gl);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, GLsizei(width), GLsizei(height), 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);

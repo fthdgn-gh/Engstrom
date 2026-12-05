@@ -114,6 +114,7 @@ const ShaderCode kModelFragments[kShadingKinds] = {
 struct UploadedMesh {
     SDL_GPUBuffer* vertices = nullptr;
     SDL_GPUBuffer* indices = nullptr;
+    size_t bytes = 0;  // the geometry given (Device::holding)
 };
 
 struct VertexUniforms {
@@ -313,6 +314,7 @@ public:
 
         const TextureId id = nextId_++;
         textures_[id] = texture;
+        textureBytes_[id] = total;
         return id;
     }
 
@@ -345,6 +347,7 @@ public:
         if (it == textures_.end()) return;
         SDL_ReleaseGPUTexture(device_, it->second);
         textures_.erase(it);
+        textureBytes_.erase(texture);
         renderCubeSizes_.erase(texture);
         renderTextureSizes_.erase(texture);
     }
@@ -353,6 +356,7 @@ public:
         UploadedMesh mesh;
         mesh.vertices = buffers_->create(SDL_GPU_BUFFERUSAGE_VERTEX, vertices.data(), vertices.size() * sizeof(Vertex));
         mesh.indices = buffers_->create(SDL_GPU_BUFFERUSAGE_INDEX, indices.data(), indices.size() * sizeof(uint16_t));
+        mesh.bytes = vertices.size() * sizeof(Vertex) + indices.size() * sizeof(uint16_t);
         const MeshId id = nextId_++;
         meshes_[id] = mesh;
         return id;
@@ -377,6 +381,7 @@ public:
             buffers_->create(SDL_GPU_BUFFERUSAGE_VERTEX, vertices.data(), vertices.size() * sizeof(Vertex));
         it->second.indices =
             buffers_->create(SDL_GPU_BUFFERUSAGE_INDEX, indices.data(), indices.size() * sizeof(uint16_t));
+        it->second.bytes = vertices.size() * sizeof(Vertex) + indices.size() * sizeof(uint16_t);
     }
 
     void destroyMesh(MeshId mesh) override {
@@ -399,6 +404,7 @@ public:
         if (!texture) fail("SDL_CreateGPUTexture (render cube)");
         const TextureId id = nextId_++;
         textures_[id] = texture;
+        textureBytes_[id] = uint64_t(size) * size * 4 * 6;
         renderCubeSizes_[id] = size;
         return id;
     }
@@ -416,6 +422,7 @@ public:
         if (!texture) fail("SDL_CreateGPUTexture (render texture)");
         const TextureId id = nextId_++;
         textures_[id] = texture;
+        textureBytes_[id] = uint64_t(width) * height * 4;
         renderTextureSizes_[id] = {width, height};
         return id;
     }
@@ -577,6 +584,15 @@ public:
         return cost;
     }
     uint32_t drawsSoFar() const override { return cost_.draws; }
+
+    Holding holding() const override {
+        Holding h;
+        h.textures = uint32_t(textures_.size());
+        for (const auto& [id, bytes] : textureBytes_) h.textureBytes += bytes;
+        h.meshes = uint32_t(meshes_.size());
+        for (const auto& [id, mesh] : meshes_) h.meshBytes += mesh.bytes;
+        return h;
+    }
 
     void draw(const DrawCall& call) override {
         const CostTimer timer(cost_.drawMs);
@@ -1210,6 +1226,7 @@ private:
     SDL_GPUShader* fragmentShaders_[kShadingKinds] = {};
     std::map<std::tuple<Filter, Filter, Filter, AddressMode, AddressMode, float>, SDL_GPUSampler*> samplers_;
     std::unordered_map<TextureId, SDL_GPUTexture*> textures_;
+    std::unordered_map<TextureId, uint64_t> textureBytes_;  // the pixels given (holding)
     std::unordered_map<MeshId, UploadedMesh> meshes_;
     uint32_t nextId_ = 1;
     // Render cubes: their face size, and one depth buffer for drawing them.

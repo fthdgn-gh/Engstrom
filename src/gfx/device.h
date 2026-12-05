@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace platform {
@@ -477,7 +478,26 @@ public:
     virtual Cost takeCost() = 0;
     // The draws since the last takeCost (FrameStats' draws per part).
     virtual uint32_t drawsSoFar() const = 0;
+
+    // What the device holds now: textures and meshes made and not yet
+    // destroyed, and about how many bytes of pixels and geometry they keep
+    // (as given; the backend's own padding not counted). For the log, to
+    // see that leaving a race gives back what it took.
+    struct Holding {
+        uint32_t textures = 0;
+        uint64_t textureBytes = 0;
+        uint32_t meshes = 0;
+        uint64_t meshBytes = 0;
+    };
+    virtual Holding holding() const = 0;
 };
+
+// "N textures (X MiB), M meshes (Y MiB)": a Holding for the log.
+inline std::string describe(const Device::Holding& h) {
+    const auto mib = [](uint64_t bytes) { return std::to_string((bytes + 512 * 1024) / (1024 * 1024)); };
+    return std::to_string(h.textures) + " textures (" + mib(h.textureBytes) + " MiB), " + std::to_string(h.meshes) +
+           " meshes (" + mib(h.meshBytes) + " MiB)";
+}
 
 // Creates the device for the backend this build was configured with.
 // Throws std::runtime_error on failure.

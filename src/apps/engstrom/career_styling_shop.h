@@ -28,6 +28,8 @@ public:
     // The car being styled, its garage view and preview; `miles`: the dials
     // say MPH.
     void use(game::career::Career& career, int car, play::ShowroomView* view, GaragePreview* preview, bool miles);
+    // The garage view went (CareerCarMenu::releaseView).
+    void forgetView() { view_ = nullptr; }
     // This frame's held directions and time (the sliders, the colour chart).
     void setInput(const frontend::UiKeys& held, float seconds) {
         held_ = held;

@@ -396,7 +396,11 @@ void FrontEnd::opened(const std::string& name) {
         applyCaptions(name);
     }
     screens_[core::toLower(name)] = s;
-    const std::string memory = core::diagnosticsOn() ? platform::memoryNote() : std::string();
+    std::string memory;
+    if (core::diagnosticsOn()) {
+        memory = platform::memoryNote();
+        memory += (memory.empty() ? "gpu " : ", gpu ") + gfx::describe(device_.holding());
+    }
     core::logInfo("front end: " + name + " (" + std::to_string(clock_) + " s)" + (memory.empty() ? "" : ", " + memory));
 }
 
@@ -860,10 +864,14 @@ void FrontEnd::changeLanguage(const std::string& page) {
 }
 
 void FrontEnd::releaseForRace() {
-    // The screens' 3D views (car models, the city's map). Not the car menu's
-    // showroom (the styling shop and the garage preview hold it), the test
+    // The screens' 3D views (car models, the city's map). Not the test
     // drive's (its scene steps it) or the opening's flyby map (kept so the
-    // next opening turns on from where it was).
+    // next opening turns on from where it was). The car menu's showroom
+    // goes with the shops' pointers to it: no race starts from a shop, and
+    // the menu makes it again as it opens.
+    carMenu_.releaseView();
+    preview_.forgetView();
+    styling_.forgetView();
     gridWalk_.releaseViews();
     betScene_.releaseViews();
     arcade_.releaseViews();
