@@ -25,7 +25,7 @@ window runs there through WSLg on Vulkan):
 
 ```sh
 sudo apt install build-essential cmake ninja-build pkg-config nasm python3 zlib1g-dev \
-  libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxkbcommon-dev \
+  libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \
   libwayland-dev wayland-protocols libegl-dev libdrm-dev libgbm-dev \
   libasound2-dev libpulse-dev libudev-dev libdbus-1-dev mesa-vulkan-drivers
 ```
