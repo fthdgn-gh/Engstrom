@@ -166,6 +166,14 @@ show-mirror = true   # as --show-mirror
 passes-when-paused = true  # the car's reflection and shadows drawn on while paused
 ```
 
+In a race, F9 or a pad's SELECT + L moves the graphics device to its next
+render probe, where it has them (the vitaGL backend: `Probe` in
+`device_vitagl.cpp`): no culling, no depth test, roads as Textured, the
+ground magenta, no fog, no blending, then off again. The screen shows the
+probe's number as white squares in its top left corner and the log names it
+(`gfx: probe N, ...`). They tell which part of the drawing a fault seen on
+one GPU only is in.
+
 ### The log
 
 `engstrom.log` in the user's folder (the only log a console shows) has four

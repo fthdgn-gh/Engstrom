@@ -490,6 +490,11 @@ public:
         uint64_t meshBytes = 0;
     };
     virtual Holding holding() const = 0;
+
+    // (Testing) a backend's render probe, a debugging aid for one GPU (the
+    // vitaGL backend's: device_vitagl.cpp, Probe). 0 is off; false where a
+    // backend has none.
+    virtual bool setProbe(int) { return false; }
 };
 
 // "N textures (X MiB), M meshes (Y MiB)": a Holding for the log.

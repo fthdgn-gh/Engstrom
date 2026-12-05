@@ -449,6 +449,8 @@ int run(int argc, char** argv) {
     };
     std::array<bool, size_t(platform::Key::Count)> typedDown{};  // the keys down last frame (typing)
     [[maybe_unused]] bool finishKeyDown = false;                 // (testing) F8 last frame
+    [[maybe_unused]] bool probeKeysDown = false;                 // (testing) F9 / SELECT + L last frame
+    [[maybe_unused]] int probe = 0;                              // (testing) the device's render probe
     platform::InputState input;
     // (Testing) the scripted keys, fed in before each frame's events.
     bool scriptShot = false, scriptQuit = false;
@@ -552,6 +554,13 @@ int run(int argc, char** argv) {
             const bool f8 = window->devices().keys[size_t(platform::Key::F8)];
             if (f8 && !finishKeyDown) race->finishNow();
             finishKeyDown = f8;
+            // (Testing) F9, or a pad's SELECT + L: the device's next render probe.
+            bool probeKeys = window->devices().keys[size_t(platform::Key::F9)];
+            for (const platform::Gamepad& g : window->devices().gamepads)
+                probeKeys = probeKeys || (g.buttons[size_t(platform::GamepadButton::Back)] &&
+                                          g.buttons[size_t(platform::GamepadButton::LeftShoulder)]);
+            if (probeKeys && !probeKeysDown && device->setProbe(probe + 1)) ++probe;
+            probeKeysDown = probeKeys;
 #endif
             if (race->update(seconds) == play::TrackSession::Event::Leave) {
                 std::vector<game::ArcadeProgress::Result> results;

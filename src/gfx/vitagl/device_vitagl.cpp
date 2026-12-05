@@ -518,7 +518,37 @@ public:
         applyView(frameParams_, frameViewAspect_);
     }
 
+    // (Testing) the render probes setProbe cycles through, each changing
+    // the draws one way to see which part a GPU-only fault is in. The screen
+    // shows the probe's number as white squares in its top left corner.
+    enum class Probe { Off, NoCulling, NoDepthTest, RoadsTextured, GroundMagenta, NoFog, NoBlending, Count };
+    static constexpr const char* kProbeNames[] = {
+        "off", "no culling", "no depth test", "roads as Textured", "ground magenta", "no fog", "no blending"};
+
+    bool setProbe(int probe) override {
+        probe_ = Probe(((probe % int(Probe::Count)) + int(Probe::Count)) % int(Probe::Count));
+        core::logInfo(std::string("gfx: probe ") + std::to_string(int(probe_)) + ", " + kProbeNames[int(probe_)]);
+        return true;
+    }
+
     void draw(const DrawCall& call) override {
+        const bool road = call.shading == Shading::Tarmac || call.shading == Shading::TarmacNight;
+        if (probe_ == Probe::RoadsTextured && road) {
+            DrawCall c = call;
+            c.shading = Shading::Textured;
+            drawCall(c);
+        } else if (probe_ == Probe::GroundMagenta && !call.overlay && (road || call.secondTexture)) {
+            DrawCall c = call;
+            c.shading = Shading::Unlit;
+            c.texture = 0;
+            c.tint[0] = 1, c.tint[1] = 0, c.tint[2] = 1, c.tint[3] = 1;
+            drawCall(c);
+        } else {
+            drawCall(call);
+        }
+    }
+
+    void drawCall(const DrawCall& call) {
         const CostTimer timer(cost_.drawMs);
         ++cost_.draws;
         const Mesh* mesh = meshes_.find(call.mesh);
@@ -548,14 +578,14 @@ public:
         }
 
         // Fixed-function state.
-        setBlend(blend, call.overlay);
-        const bool depthTested = !call.overlay && !overDepth;
+        setBlend(probe_ == Probe::NoBlending && !call.overlay ? BlendMode::Opaque : blend, call.overlay);
+        const bool depthTested = !call.overlay && !overDepth && probe_ != Probe::NoDepthTest;
         setDepth(depthTested, depthTested && (blend == BlendMode::Opaque || blend == BlendMode::AlphaTest));
         // Direct3D's rule: clockwise triangles face the viewer; a mirrored
         // frame (or draw) reverses that, and so does an upside-down one.
         const bool culled = !call.doubleSided && !call.lines;
         const bool flipWinding = (mirrored_ != call.mirrored) != target_.upsideDown;
-        setCull(culled ? (flipWinding ? 2 : 1) : 0);
+        setCull(culled && probe_ != Probe::NoCulling ? (flipWinding ? 2 : 1) : 0);
 
         // The scissor: the view's, or an overlay's own rectangle.
         if (call.overlay && call.scissor[2] > 0.0f) {
@@ -597,6 +627,7 @@ public:
         screenFrame_ = false;
         if (profile_) profile_->frame();
         if (target_.framebuffer && keptFrame_) present();
+        if (probe_ != Probe::Off) drawProbeMarks();
         vglSwapBuffers(GL_FALSE);
     }
 
@@ -973,7 +1004,10 @@ private:
             fu.frameSize[0] = w;
             fu.frameSize[1] = h;
         }
-        fu.fogColour[3] = hasAtmosphere_ && call.fog && !call.overlay && atmosphere_.fogDensity > 0.0f ? 1.0f : 0.0f;
+        fu.fogColour[3] =
+            hasAtmosphere_ && call.fog && !call.overlay && atmosphere_.fogDensity > 0.0f && probe_ != Probe::NoFog
+                ? 1.0f
+                : 0.0f;
         const DrawCall::Glass& g = call.glass;
         const bool paint = call.shading == Shading::Paint;
         fu.glassFresnel[0] = paint ? call.paint.frontFresnel : g.frontFresnel;
@@ -1083,6 +1117,19 @@ private:
     }
 
     // The kept frame to the screen through the brightness ramp (present.cg).
+    // The probe's number as white squares in the screen's top left corner.
+    void drawProbeMarks() {
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        target_ = {};
+        glEnable(GL_SCISSOR_TEST);
+        glClearColor(1, 1, 1, 1);
+        for (int i = 0; i < int(probe_); ++i) {
+            glScissor(8 + i * 20, kScreenHeight - 24, 14, 14);
+            glClear(GL_COLOR_BUFFER_BIT);
+        }
+        std::fill(std::begin(state_.scissor), std::end(state_.scissor), -1);
+    }
+
     void present() {
         Program* program = programs_->present();
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -1111,6 +1158,7 @@ private:
     uint32_t texturesMade_ = 0;  // for the pools' log
     TextureId whiteTexture_ = 0, blackTexture_ = 0, blackCube_ = 0;
     MeshId unitQuad_ = 0;
+    Probe probe_ = Probe::Off;            // (testing) setProbe's
     std::unique_ptr<Texture> keptFrame_;  // the screen's frame when the brightness ramps
 
     Target target_;
