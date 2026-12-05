@@ -67,6 +67,7 @@ struct Args {
     bool exposure = true;              // the game's exposure in races (play::Exposure; open whether it runs)
     std::string keys;                  // (testing) scripted key presses (engstrom::KeyScript)
     bool showMirror = false;           // (testing) a race shows the puddles' mirror in a corner
+    bool passesWhenPaused = false;     // (testing) dev.toml [race] passes-when-paused
     std::string settings;              // the user's folder instead of the usual one (platform::settingsFolder)
 };
 
@@ -164,6 +165,7 @@ void readDevFile(const std::string& folder, Args& a) {
 #if ENGSTROM_DEV_TOOLS
         if (!dev["race"]["exposure"].value_or(true)) a.exposure = false;
         if (dev["race"]["show-mirror"].value_or(false)) a.showMirror = true;
+        if (dev["race"]["passes-when-paused"].value_or(false)) a.passesWhenPaused = true;
 #endif
     } catch (const std::exception& e) {
         core::logWarning(e.what());
@@ -530,6 +532,7 @@ int run(int argc, char** argv) {
                 c.settingsFolder = settingsDir;
                 c.exposure = args.exposure;
                 c.showMirror = args.showMirror;
+                c.passesWhenPaused = args.passesWhenPaused;
                 c.uiSound = [&frontEnd](const std::string& name) { frontEnd.playSound(name); };
                 if (const std::string note = frontEnd.messageText("not_yet"); !note.empty()) c.notYet = note;
                 frontEnd.stopMusic();

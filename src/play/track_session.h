@@ -106,6 +106,8 @@ public:
         bool exposure = false;
         // (Testing) the puddles' mirror drawn in the screen's top right corner.
         bool showMirror = false;
+        // (Testing) the car's reflection and shadows still drawn while paused.
+        bool passesWhenPaused = false;
         // The player's options (null: the fields above as given). The race
         // takes them at its start and as the pause's OPTIONS changes them
         // (then `optionsChanged`; `saveOptions` as a page is left).

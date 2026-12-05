@@ -725,6 +725,7 @@ TrackSession::Event TrackSession::update(float seconds) {
     Event event = Event::None;
     if (pause_ && paused(seconds, event)) {
         updateFeedback(seconds, false);  // the pause: the wheel at rest
+        if (config_.passesWhenPaused) renderReflection();
         return event;
     }
     // The replay's PLEASE WAIT: the race held for 5 of the game's frames
@@ -1106,7 +1107,7 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
                            ? (followed_ >= 0 ? followed_ : driver_->viewedIndex())
                            : -1;
     if (effects_) effects_->hideCar(hidden);
-    if (effects_ && !frozen) effects_->renderShadows(eye, config_.widescreen);
+    if (effects_ && (!frozen || config_.passesWhenPaused)) effects_->renderShadows(eye, config_.widescreen);
     passes.reset();
     const bool sheltered = config_.weather.wet && zones_.inside(game::TrackZones::Kind::Tunnel, eye);
     // The race's sound runs as a job while the scene is drawn: it reads the

@@ -163,6 +163,7 @@ On a console (no command line) the user folder's `dev.toml` sets these too:
 [race]
 exposure = false     # as --no-exposure
 show-mirror = true   # as --show-mirror
+passes-when-paused = true  # the car's reflection and shadows drawn on while paused
 ```
 
 ### The log
