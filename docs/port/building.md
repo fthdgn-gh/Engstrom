@@ -144,7 +144,9 @@ The game's testing options (developer builds only):
   `pad_b`, `pad_x`, `pad_y`, `pad_up`/`down`/`left`/`right` (the D-pad),
   `pad_start`, `pad_back`, `pad_lb`, `pad_rb`, `pad_lt`, `pad_rt`, and
   `pad_unplug` / `pad_plug` disconnect and connect it. `word:seconds`
-  holds a key or pad button that long (`up:20` drives a race). For example, untick
+  holds a key or pad button that long (`up:20` drives a race). On the
+  arcade race list, `arcade:<n>` runs arcade race n (any series; the
+  result is not judged, so the profile's progress stays). For example, untick
   the first soundtrack and audition the second:
 
   ```sh

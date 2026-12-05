@@ -107,7 +107,8 @@ public:
     bool messageUp() const { return navigator_.message() != nullptr; }
     // (Testing: --keys) a script's command: `event`, the calendar's
     // highlight on the next event to race; `start`, the grid walk's focus
-    // on START RACE.
+    // on START RACE; `arcade:<n>`, on the race list, arcade race n run (not
+    // judged: the profile's progress stays as it was).
     void scriptCommand(const std::string& command);
     // A career race left: every car's finish and the knocks against each
     // crew (before raceEnded).
@@ -299,6 +300,7 @@ private:
     ProfileScreens profileScreens_;
     std::optional<game::RaceSpec> wantedSpec_;  // the arcade race wanted, as it is run
     bool customRace_ = false;                   // the race wanted (or run) is a custom race's
+    int scriptedRace_ = 0;                      // (testing) the arcade race `arcade:<n>` asked for
     bool arcadeTutorialAsked_ = false;          // VIEW SHOWOFF TUTORIAL? asked on this visit of the series list
     std::string tutorialReturn_;                // where the tutorial videos go back to
     std::vector<std::string> profiles_;         // the profile manager's list

@@ -1535,7 +1535,12 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         if (s.time > 0.1f) {
             raceWanted_ = true;
             customRace_ = kind == "customloading";
-            if (!customRace_ && arcade_.chosenRace()) wantedSpec_ = game::raceSpec(*arcade_.chosenRace());
+            const assets::ArcadeRace* scripted = scriptedRace_ ? arcade_.races().find(scriptedRace_) : nullptr;
+            if (!customRace_ && scripted) {
+                wantedSpec_ = game::raceSpec(*scripted);
+            } else if (!customRace_ && arcade_.chosenRace()) {
+                wantedSpec_ = game::raceSpec(*arcade_.chosenRace());
+            }
         }
     } else if (kind == "arcaderesults") {
         if (code != frontend::UiCode::Select && code != frontend::UiCode::Back) return;
@@ -2246,6 +2251,12 @@ void FrontEnd::scriptCommand(const std::string& command) {
     if (command == "teamrace" && e && core::toLower(e->get("kind")) == "careercalendar" && career_.calendar())
         career_.calendar()->focusNextEvent(window(top), CareerCalendar::EventKind::Team);
     if (command == "start" && e && core::toLower(e->get("kind")) == "careergridwalk") gridWalk_.focusStart(window(top));
+    if (command.rfind("arcade:", 0) == 0 && e && core::toLower(e->get("kind")) == "arcaderaces") {
+        const int number = std::atoi(command.c_str() + 7);
+        if (!arcade_.races().find(number)) return;
+        scriptedRace_ = number;
+        if (auto route = flow_.route(top, "select")) follow(*route);
+    }
 }
 
 void FrontEnd::careerNext(const std::string& from) {
@@ -2324,9 +2335,12 @@ void FrontEnd::raceEnded(const std::vector<game::ArcadeProgress::Result>& result
         opened(navigator_.top());
         return;
     }
-    // A custom race unlocks nothing (the arcade's rules judge only its own).
-    afterRaceNews_ = !customRace_ && arcade_.finishRace(results).any();
-    if (!customRace_) saveArcadeProgress();
+    // A custom race unlocks nothing (the arcade's rules judge only its own);
+    // nor does a race a test script picked.
+    const bool judged = !customRace_ && !scriptedRace_;
+    scriptedRace_ = 0;
+    afterRaceNews_ = judged && arcade_.finishRace(results).any();
+    if (judged) saveArcadeProgress();
     afterRace_ = true;
     opened(navigator_.top());
 }
