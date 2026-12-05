@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 #include <vector>
 
 namespace {
@@ -272,6 +273,24 @@ float upY(const physics::Vehicle& car) {
 } // namespace
 
 int main() {
+    // HandbrakeMu as the game reads it: over 100 and under 10000 becomes 10000.
+    {
+        std::string text = "[BeginCar]
+";
+        for (const char* mu : {"0", "100", "4000", "10000", "15000"})
+            text += std::string("[BeginWheel]
+HandbrakeMu ") + mu + "
+[EndWheel]
+";
+        text += "[EndCar]
+";
+        const assets::CarDynamics d = assets::parseCarDynamics(text, "test");
+        const float want[] = {0.0f, 100.0f, 10000.0f, 10000.0f, 15000.0f};
+        bool ok = d.wheels.size() == 5;
+        for (size_t i = 0; ok && i < 5; ++i) ok = d.wheels[i].handbrakeMu == want[i];
+        check(ok, "HandbrakeMu: 0 and 100 kept, 4000 read as 10000, 10000 and 15000 kept");
+    }
+
     const physics::CollisionMesh ground = makeGround();
     physics::Vehicle car(makeCar());
     car.place({0, 2, 0}, 0.0f);

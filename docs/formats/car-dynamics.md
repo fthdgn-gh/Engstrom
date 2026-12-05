@@ -170,6 +170,9 @@ Forces for one evaluation:
 ### Wheels and drivetrain
 
 - **Brakes**: wheel torque `−(BrakeMu·brake + HandbrakeMu·handbrake + AxleMu)·sign(ω)`.
+  The reader stores any `HandbrakeMu` over 100 and under 10000 as 10000
+  (values of 100 or less, and 10000 or more, stay as written). 27 cars'
+  files give 3000, 4000 or 8000, so their handbrake is the 10000 one.
 - **Tyre reaction:** the tyre force along the wheel times the radius.
 - **Engine**: with the clutch idle, locked or in neutral,
   `curve(ω_e) × MaxTorque × throttle × 2.8`, × the turbo factor, × the nitro

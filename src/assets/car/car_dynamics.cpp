@@ -196,7 +196,10 @@ CarDynamics parseCarDynamics(const std::string& text, const std::string& name) {
         } else if (k == "BrakeMu") {
             wheel.brakeMu = number(l, 0);
         } else if (k == "HandbrakeMu") {
-            wheel.handbrakeMu = number(l, 0);
+            // As the game reads it: a value over 100 and under 10000 becomes
+            // 10000 (27 cars give 3000, 4000 or 8000); others stay.
+            const float mu = number(l, 0);
+            wheel.handbrakeMu = mu > 100.0f && mu < 10000.0f ? 10000.0f : mu;
         } else if (k == "AxleMu") {
             wheel.axleMu = number(l, 0);
         } else if (k == "Drive") {
