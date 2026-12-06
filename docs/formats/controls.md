@@ -7,10 +7,11 @@ the language setting at startup), plus unused
 development copies.
 
 **Status:** syntax documented; the port reads these files
-(`src/input/controls.*`, tested in `tests/input_test.cpp`). **Open:** the
-game's own reader (its button and axis queries take an action
-index), and the units of
-`Attack`/`Decay` (the port reads them as per second).
+(`src/input/controls.*`, tested in `tests/input_test.cpp`), and its
+bindings read as the game's do ([How a binding reads](#how-a-binding-reads)).
+**Open:** the units of `Attack`/`Decay` (the game passes the frame time in
+seconds down to its devices; the last step to the bindings is not traced,
+so the port reads them as per second).
 
 ## Why the original input breaks
 
@@ -59,10 +60,15 @@ Action keys:
 | `Type` | `DIGITAL` (on/off) or `ANALOGUE` |
 | `Control` | `ACTION_MAP`: `"SEMANTIC 'label'"`. Direct sections: `KEY_*`, `BUTTON_<n>`, `AXIS_X` ... |
 | `Control2` | Second control of an analogue pair, the opposite direction (e.g. `KEY_RIGHT` for steering) |
-| `Sign` | `NEGATIVE`: use the negative half of an axis |
-| `Deadzone` | Fraction of the axis ignored around centre (e.g. `0.4` in menus) |
+| `Sign` | `NEGATIVE`: use the negative half of an axis (default `POSITIVE`) |
+| `Deadzone` | Fraction of the axis ignored around centre (default 0.2; `0.4` in menus) |
+| `Saturation` | Where the axis reads full (default 1); no shipped file sets it |
 | `OneShot` | Fires once per press instead of while held |
-| `Attack`, `Decay` | For keys driving an analogue action: how fast the value rises and falls (**Open:** units) |
+| `Attack`, `Decay` | How fast the value rises and falls (default 1000, at once in practice; **Open:** units) |
+
+A float key with no number reads 0. `Type` takes only `DIGITAL` and
+`ANALOGUE`, `Sign` only `POSITIVE` and `NEGATIVE`; anything else leaves the
+default.
 
 ## Gamepad controls (`controls_xbox.txt`)
 
@@ -89,17 +95,39 @@ left shoulder, reset right shoulder, rear view right stick down, pause Start.
 know as gamepads: wheels, pedals and other joysticks, axes and buttons in
 the device's own order.
 
-### Dead zones
+## How a binding reads
 
-The file Engstrom reads gives `DRIVER1`'s sticks no `Deadzone` (steering,
-rear view, camera pan); another Xbox controls file in `scripts.dat` gives
-the pan 0.3. The PC game never read either: it took pads through
-DirectInput, whose device dead zone hides a stick resting a little off
-centre. So the port gives a pad's stick bound with no dead zone of its own
-the rest dead zones pads are made for (XInput's: 7849 / 32767 for the left
-stick, 8689 / 32767 for the right), cut out and the rest rescaled to the
-full range; a binding's own `Deadzone` wins. Without it a resting right
-stick turned the in-car view sideways (the glance snaps on any pan).
+As the game's reader turns each action into a binding, by the kind of
+control and the type:
+
+- **Digital, a button:** pressed while held. `OneShot`: pressed on the
+  update the button goes down only.
+- **Digital, an axis:** pressed while the axis, times the sign, is past the
+  dead zone: `axis × Sign > Deadzone`. Without `Sign` only the positive side
+  presses.
+- **Analogue, an axis:** 0 inside the dead zone; past it the rest is
+  rescaled so `Saturation` reads 1: `(axis − Deadzone) / (Saturation −
+  Deadzone)`, clamped to ±1. A `Deadzone` from 0.009 to 0.011 reads as 0.2:
+  every shipped file gives its steering axes `Deadzone 0.01`, so steering
+  has the same 0.2 dead zone as every axis with none. The value then moves
+  towards that target by at most `Attack` (away from 0) or `Decay` (back),
+  starting from 0 when the target is on the other side.
+- **Analogue, one button:** rises at `Attack` while held, falls at `Decay`,
+  0 to 1.
+- **Analogue, two buttons** (`Control`, `Control2`; the keyboard's
+  steering, `Attack 1.5`, `Decay 3.0`): `Control` drives towards −1,
+  `Control2` towards +1, at `Attack`; pressing against the way the value
+  leans starts it from 0. With neither held it goes back to 0 at `Decay`.
+  With both held it sits just right of centre (one `Attack` step).
+- **Analogue, two axes:** `Control2 − Control`, with no dead zone.
+
+An action bound several times is pressed when any binding is, and its
+analogue value is the binding with the largest magnitude (the earlier one
+on a tie).
+
+The port applies these rules to the Xbox file's pad bindings as well: a
+stick or trigger with no `Deadzone` has the 0.2 dead zone, as on a pad the
+PC game read through DirectInput.
 
 ## Your own bindings (port)
 

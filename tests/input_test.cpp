@@ -165,7 +165,7 @@ int main() {
     pad.axes[size_t(GamepadAxis::RightY)] = -0.9f;
     d.gamepads.push_back(pad);
     actions.update(d, 0.016);
-    check(near(actions.value("THROTTLE"), 0.75f), "right trigger drives throttle");
+    check(near(actions.value("THROTTLE"), 0.55f / 0.8f), "right trigger drives throttle, past the 0.2 dead zone");
     check(actions.active("REAR_VIEW"), "right stick down: rear view");
 
     {
@@ -202,24 +202,52 @@ int main() {
     }
 
     {
-        // A pad's stick with no dead zone of its own gets the pads' rest
-        // dead zone; one with its own keeps it (controls.md, "Dead zones").
+        // The game's bindings (controls.md, "How a binding reads"): no
+        // Deadzone is 0.2, a Deadzone of 0.01 too; Saturation reads 1.
         const auto sticks = input::parseControls(
             "[BeginActionMap]\nName DRIVER1\n"
             "[BeginAction]\nName DRIVER_CAMERA_PAN\nType ANALOGUE\nControl GAMEPAD_RIGHT_THUMB_X\n[EndAction]\n"
-            "[BeginAction]\nName STEERING\nType ANALOGUE\nControl GAMEPAD_LEFT_THUMB_X\nDeadzone 0.1\n[EndAction]\n"
+            "[BeginAction]\nName STEERING\nType ANALOGUE\nControl GAMEPAD_LEFT_THUMB_X\nDeadzone 0.01\n[EndAction]\n"
+            "[BeginAction]\nName LOOK\nType ANALOGUE\nControl GAMEPAD_LEFT_THUMB_Y\nDeadzone 0.1\n"
+            "Saturation 0.6\n[EndAction]\n"
+            "[BeginAction]\nName LEFT\nType DIGITAL\nControl GAMEPAD_RIGHT_THUMB_Y\nSign NEGATIVE\n"
+            "Deadzone 0.4\n[EndAction]\n"
+            "[BeginAction]\nName UP\nType DIGITAL\nControl GAMEPAD_RIGHT_THUMB_Y\n[EndAction]\n"
             "[EndActionMap]\n");
         input::Actions a(sticks, "DRIVER1");
         platform::Devices pd;
         pd.gamepads.resize(1);
-        pd.gamepads[0].axes[size_t(GamepadAxis::RightX)] = 0.2f;
-        pd.gamepads[0].axes[size_t(GamepadAxis::LeftX)] = 0.2f;
+        auto& axes = pd.gamepads[0].axes;
+        axes[size_t(GamepadAxis::RightX)] = 0.2f;
+        axes[size_t(GamepadAxis::LeftX)] = 0.6f;
+        axes[size_t(GamepadAxis::LeftY)] = 0.35f;
+        axes[size_t(GamepadAxis::RightY)] = -0.45f;
         a.update(pd, 0.016);
         check(a.value("DRIVER_CAMERA_PAN") == 0.0f, "a right stick resting at 0.2: no pan");
-        check(near(a.value("STEERING"), 0.1f / 0.9f), "a stick with its own dead zone keeps it");
-        pd.gamepads[0].axes[size_t(GamepadAxis::RightX)] = -1.0f;
+        check(near(a.value("STEERING"), 0.5f), "Deadzone 0.01 reads as 0.2: 0.6 steers 0.5");
+        check(near(a.value("LOOK"), 0.5f), "Saturation 0.6, dead zone 0.1: 0.35 reads 0.5");
+        check(a.active("LEFT") && !a.active("UP"), "an axis as a button: past the dead zone, its side only");
+        axes[size_t(GamepadAxis::RightX)] = -1.0f;
+        axes[size_t(GamepadAxis::LeftY)] = 0.9f;
+        axes[size_t(GamepadAxis::RightY)] = -0.4f;
         a.update(pd, 0.016);
         check(near(a.value("DRIVER_CAMERA_PAN"), -1.0f), "the right stick pushed fully: full pan");
+        check(near(a.value("LOOK"), 1.0f), "past Saturation: 1");
+        check(!a.active("LEFT"), "an axis at the dead zone: not pressed");
+    }
+
+    {
+        // Keyboard steering against the way it leans starts from the
+        // centre, then ramps at Attack.
+        input::Actions keys(maps, "DRIVER1");
+        platform::Devices kd;
+        kd.keys[size_t(Key::Right)] = true;
+        keys.update(kd, 0.4);
+        check(near(keys.value("STEERING"), 0.6f), "right for 0.4 s: 0.6");
+        kd.keys[size_t(Key::Right)] = false;
+        kd.keys[size_t(Key::Left)] = true;
+        keys.update(kd, 0.2);
+        check(near(keys.value("STEERING"), -0.3f), "then left for 0.2 s: from 0, -0.3");
     }
 
     // One-shot: active on the frame the press starts only.
@@ -244,7 +272,7 @@ int main() {
         second.axes[size_t(GamepadAxis::RightTrigger)] = 0.25f;
         two.gamepads = {first, second};
         player2.update(two, 1.0);
-        check(near(player2.value("THROTTLE"), 0.25f), "player 2: second gamepad's trigger");
+        check(near(player2.value("THROTTLE"), 0.05f / 0.8f), "player 2: second gamepad's trigger");
         check(near(player2.value("STEERING"), 0.0f), "player 2: not the keyboard");
     }
 
@@ -338,8 +366,8 @@ Control KEY_W
             const bool nitroGone = std::none_of(game[0].bindings.begin(), game[0].bindings.end(),
                                                 [](const input::Binding& b) { return b.action == "NITRO"; });
             const auto again = input::parseControlsToml(input::writeControlsToml(user), "again.toml");
-            check(user[0].cleared == std::vector<std::string>{"NITRO"} && nitroGone &&
-                      game[0].bindings.size() == 1 && again.size() == 1 && again[0].cleared == user[0].cleared,
+            check(user[0].cleared == std::vector<std::string>{"NITRO"} && nitroGone && game[0].bindings.size() == 1 &&
+                      again.size() == 1 && again[0].cleared == user[0].cleared,
                   "NITRO = [] unbinds the game's NITRO and is written back as []");
         }
 

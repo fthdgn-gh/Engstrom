@@ -45,48 +45,62 @@ float read(const Control& c, const platform::Devices& d, const Seat& seat, bool 
     }
 }
 
-// A pad's stick bound with no dead zone of its own gets the rest dead zone
-// pads are made for (the XInput ones: 7849 and 8689 of 32767), as the PC
-// game had through DirectInput's device dead zone: a stick resting a little
-// off centre reads 0 (docs/formats/controls.md, "Dead zones").
-float restDeadzone(const Control& c) {
-    if (c.kind != Control::Kind::GamepadAxis) return 0.0f;
-    switch (platform::GamepadAxis(c.index)) {
-        case platform::GamepadAxis::LeftX:
-        case platform::GamepadAxis::LeftY:
-            return 7849.0f / 32767.0f;
-        case platform::GamepadAxis::RightX:
-        case platform::GamepadAxis::RightY:
-            return 8689.0f / 32767.0f;
-        default:
-            return 0.0f;  // the triggers rest at 0
+bool isButton(const Control& c) {
+    return c.kind == Control::Kind::Key || c.kind == Control::Kind::GamepadButton ||
+           c.kind == Control::Kind::JoystickButton;
+}
+
+// Attack / Decay a binding gives none of: the game's 1000 a second, at once
+// in practice.
+constexpr float kInstant = 1000.0f;
+
+float rate(float perSecond, double seconds) {
+    return float((perSecond > 0.0f ? perSecond : kInstant) * seconds);
+}
+
+// Moves `v` towards `target`, by `up` away from 0 and `down` back towards
+// it; a target on the other side of 0 starts from 0.
+float approach(float v, float target, float up, float down) {
+    if (v * target < 0.0f) v = 0.0f;
+    const float step = std::fabs(target) > std::fabs(v) ? up : down;
+    return v < target ? std::min(target, v + step) : std::max(target, v - step);
+}
+
+// A binding's next value, as the game's bindings read (docs/formats/controls.md,
+// "How a binding reads"). `v` is the binding's value of the last update.
+float advance(float v, const Binding& b, const platform::Devices& d, const Seat& seat, bool menus, double seconds) {
+    const float raw = read(b.control, d, seat, menus);
+    const float up = rate(b.attack, seconds), down = rate(b.decay, seconds);
+    if (!b.analogue) {
+        // A button as is; an axis is pressed past the dead zone, on the
+        // side its sign names (positive when none).
+        if (isButton(b.control)) return raw;
+        return raw * (b.sign < 0 ? -1.0f : 1.0f) > b.deadzone ? 1.0f : 0.0f;
     }
-}
-
-// The binding's value before smoothing: a pair gives control2 - control;
-// a signed binding only its half of the axis, made positive; then the
-// deadzone is cut out and the rest rescaled to keep the full range.
-float evaluate(const Binding& b, const platform::Devices& d, const Seat& seat, bool menus) {
-    float v = b.control2.valid() ? read(b.control2, d, seat, menus) - read(b.control, d, seat, menus)
-                                 : read(b.control, d, seat, menus);
-    if (b.sign > 0) v = std::max(0.0f, v);
-    if (b.sign < 0) v = std::max(0.0f, -v);
-    const float deadzone = b.deadzone > 0.0f ? b.deadzone : restDeadzone(b.control);
-    const float magnitude = std::fabs(v);
-    if (magnitude <= deadzone) return 0.0f;
-    if (deadzone > 0.0f && deadzone < 1.0f) v = std::copysign((magnitude - deadzone) / (1.0f - deadzone), v);
-    return std::clamp(v, -1.0f, 1.0f);
-}
-
-// Moves `current` towards `target`: up (away from 0) by `attack` per second,
-// back by `decay` per second (the game's keyboard steering).
-float ramp(float current, float target, const Binding& b, double seconds) {
-    if (b.attack <= 0.0f && b.decay <= 0.0f) return target;
-    const bool rising = std::fabs(target) > std::fabs(current) && (target * current >= 0.0f);
-    const float rate = rising ? b.attack : b.decay;
-    if (rate <= 0.0f) return target;
-    const float step = float(rate * seconds);
-    return current < target ? std::min(target, current + step) : std::max(target, current - step);
+    if (b.control2.valid()) {
+        if (!isButton(b.control)) return read(b.control2, d, seat, menus) - raw;  // two axes: no dead zone
+        // Two keys: control towards -1, control2 towards +1, each starting
+        // from 0 when the value was on the other side; neither held, back
+        // to 0 at the decay.
+        const bool minus = raw > 0.5f, plus = read(b.control2, d, seat, menus) > 0.5f;
+        if (minus) v = std::min(v, 0.0f) - up;
+        if (plus) v = std::max(v, 0.0f) + up;
+        if (!minus && !plus) v = v > 0.0f ? std::max(0.0f, v - down) : std::min(0.0f, v + down);
+        return std::clamp(v, -1.0f, 1.0f);
+    }
+    if (isButton(b.control)) return std::clamp(v + (raw > 0.5f ? up : -down), 0.0f, 1.0f);
+    // An axis: a signed binding only its half, made positive; 0 inside the
+    // dead zone, the rest rescaled so Saturation reads 1. A Deadzone of
+    // 0.01, as every shipped file gives its steering axes, reads as 0.2.
+    float t = raw;
+    if (b.sign > 0) t = std::max(0.0f, raw);
+    if (b.sign < 0) t = std::max(0.0f, -raw);
+    const float deadzone = b.deadzone >= 0.009f && b.deadzone <= 0.011f ? kDefaultDeadzone : b.deadzone;
+    float target = 0.0f;
+    if (std::fabs(t) > deadzone && b.saturation > deadzone) {
+        target = std::clamp((t - std::copysign(deadzone, t)) / (b.saturation - deadzone), -1.0f, 1.0f);
+    }
+    return approach(v, target, up, down);
 }
 
 } // namespace
@@ -117,7 +131,7 @@ void Actions::update(const platform::Devices& devices, double seconds) {
     }
     for (Bound& bound : bindings_) {
         const Binding& b = bound.binding;
-        bound.ramp = ramp(bound.ramp, evaluate(b, devices, seat_, menus_), b, seconds);
+        bound.ramp = advance(bound.ramp, b, devices, seat_, menus_, seconds);
         State& s = states_[b.action];
         if (std::fabs(bound.ramp) > std::fabs(s.value)) s.value = bound.ramp;
         if (std::fabs(bound.ramp) >= 0.5f) s.held = true;

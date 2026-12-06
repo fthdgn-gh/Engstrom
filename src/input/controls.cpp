@@ -172,6 +172,8 @@ std::vector<ActionMap> parseControls(const std::string& text, std::vector<std::s
                 binding.sign = core::toUpper(value) == "NEGATIVE" ? -1 : 1;
             else if (key == "deadzone")
                 binding.deadzone = std::strtof(value.c_str(), nullptr);
+            else if (key == "saturation")
+                binding.saturation = std::strtof(value.c_str(), nullptr);
             else if (key == "oneshot")
                 binding.oneShot = true;
             else if (key == "attack")
@@ -224,7 +226,8 @@ std::string writeControls(const std::vector<ActionMap>& maps) {
             out << "Control " << control << "\n";
             if (b.control2.valid()) out << "Control2 " << controlName(b.control2) << "\n";
             if (b.sign != 0) out << "Sign " << (b.sign < 0 ? "NEGATIVE" : "POSITIVE") << "\n";
-            if (b.deadzone != 0.0f) out << "Deadzone " << b.deadzone << "\n";
+            if (b.deadzone != kDefaultDeadzone) out << "Deadzone " << b.deadzone << "\n";
+            if (b.saturation != 1.0f) out << "Saturation " << b.saturation << "\n";
             if (b.oneShot) out << "OneShot\n";
             if (b.attack != 0.0f) out << "Attack " << b.attack << "\n";
             if (b.decay != 0.0f) out << "Decay " << b.decay << "\n";
@@ -282,6 +285,8 @@ std::vector<ActionMap> parseControlsToml(const std::string& text, const std::str
                         b.sign = s == "negative" ? -1 : 1;
                     } else if (k == "deadzone") {
                         b.deadzone = number();
+                    } else if (k == "saturation") {
+                        b.saturation = number();
                     } else if (k == "attack") {
                         b.attack = number();
                     } else if (k == "decay") {
@@ -351,7 +356,8 @@ std::string writeControlsToml(const std::vector<ActionMap>& maps) {
                 if (b.control2.valid()) out << ", control2 = \"" << controlName(b.control2) << "\"";
                 if (b.analogue) out << ", analogue = true";
                 if (b.sign != 0) out << ", sign = \"" << (b.sign < 0 ? "negative" : "positive") << "\"";
-                if (b.deadzone != 0.0f) out << ", deadzone = " << number(b.deadzone);
+                if (b.deadzone != kDefaultDeadzone) out << ", deadzone = " << number(b.deadzone);
+                if (b.saturation != 1.0f) out << ", saturation = " << number(b.saturation);
                 if (b.oneShot) out << ", one_shot = true";
                 if (b.attack != 0.0f) out << ", attack = " << number(b.attack);
                 if (b.decay != 0.0f) out << ", decay = " << number(b.decay);

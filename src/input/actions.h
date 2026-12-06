@@ -65,7 +65,7 @@ private:
     };
     struct Bound {
         Binding binding;
-        float ramp = 0.0f;  // smoothed value for bindings with attack / decay
+        float ramp = 0.0f;  // the binding's value at the last update
     };
 
     Seat seat_;

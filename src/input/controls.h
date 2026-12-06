@@ -22,6 +22,9 @@ struct Control {
     bool valid() const { return kind != Kind::None; }
 };
 
+// The dead zone a binding has when its file gives none.
+constexpr float kDefaultDeadzone = 0.2f;
+
 // A control (or a pair) bound to an action.
 struct Binding {
     std::string action;
@@ -30,7 +33,10 @@ struct Binding {
     // Second control of a pair: control gives -1, control2 +1 (steering keys).
     Control control2;
     int sign = 0;  // +1 / -1: only that half of an axis (Sign POSITIVE / NEGATIVE); 0: all of it
-    float deadzone = 0.0f;
+    // Around centre the axis reads 0; the rest is rescaled so Saturation
+    // reads 1 (the game's defaults: 0.2 and 1).
+    float deadzone = kDefaultDeadzone;
+    float saturation = 1.0f;
     bool oneShot = false;  // fires once per press
     float attack = 0.0f;   // keys driving an analogue action: rise per second (0: at once)
     float decay = 0.0f;    // ... and fall per second
