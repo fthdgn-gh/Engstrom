@@ -295,7 +295,7 @@ void FrontEnd::opened(const std::string& name) {
         // The dynamometer: the menu music off, the soundtrack at a quarter.
         if (kind == "careerdyno" && career_.career()) {
             dyno_.open(w, *career_.career(), carselCar_, !options_.kph, options_.sfx);
-            audio_.setMusicShare(0.0f);
+            audio_.fadeMusicShare(0.0f);
             soundtrackTarget_ = 0.25f;
         }
         // The test drive's cut scene (Open: the game lowers the menu music,
@@ -1182,9 +1182,9 @@ void FrontEnd::follow(const frontend::Flow::Route& route) {
 }
 
 void FrontEnd::switchToSoundtrack() {
-    // docs/formats/career.md, "The workshop": the menu music off; with MUSIC
-    // on, the playlist's next track if none plays, fading in to MUSIC.
-    audio_.setMusicShare(0.0f);
+    // docs/formats/career.md, "The workshop": the menu music fading out; with
+    // MUSIC on, the playlist's next track if none plays, fading in to MUSIC.
+    audio_.fadeMusicShare(0.0f);
     if (!music_ || options_.music <= 0.0f) return;
     if (music_->current() < 0) {
         soundtrackLevel_ = 0.0f;
@@ -1196,10 +1196,11 @@ void FrontEnd::switchToSoundtrack() {
 
 void FrontEnd::restoreMenuMusic() {
     soundtrackTarget_ = 0.0f;
-    audio_.setMusicShare(1.0f);
+    audio_.fadeMusicShare(1.0f);
 }
 
 void FrontEnd::stepSoundtrack(float seconds) {
+    audio_.stepMusic(seconds);  // the menu music's fade
     // 0.12 of the way a 1/60 s tick; faded out, the track stops; a track
     // that ends goes on to the next.
     if (!music_ || (soundtrackLevel_ == 0.0f && soundtrackTarget_ == 0.0f)) return;

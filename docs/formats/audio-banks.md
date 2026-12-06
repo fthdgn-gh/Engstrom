@@ -137,8 +137,11 @@ race to race:
   (`ui/music1`) comes back.
 - In Show Off with SFX above 0.5 the soundtrack's volume is MUSIC × the
   crowd's level; a speech line ducks it to half 0.3 s before the line.
-- The front end plays `music1`; choosing a car fades it into the next
-  soundtrack song (car select), and SOUNDTRACKS' AUDITION TRACK plays one
+- The front end plays `music1`; a car's menu in the workshop (the game's
+  car select; a car needing no repair) fades it out (6 % of the way a
+  1/60 s frame, the loop playing on silent) into the next soundtrack
+  song, and fades it back in on leaving; the dyno does the same with the
+  soundtrack at a quarter, and SOUNDTRACKS' AUDITION TRACK plays one
   from its start, cross-faded with `music1` at 3.15 a second.
 
 Port: `play::MusicPlayer` (decodes a track on a worker thread; its own

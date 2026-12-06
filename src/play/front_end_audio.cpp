@@ -6,6 +6,8 @@
 #include "core/text.h"
 #include "play/streamed_sound.h"
 
+#include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 namespace play {
@@ -130,7 +132,24 @@ void FrontEndAudio::setVolumes(float music, float sfx) {
 }
 
 void FrontEndAudio::setMusicShare(float share) {
-    musicShare_ = share;
+    musicShare_ = musicShareTarget_ = share;
+    applyMusicVolume();
+}
+
+void FrontEndAudio::fadeMusicShare(float target) {
+    musicShareTarget_ = target;
+}
+
+void FrontEndAudio::stepMusic(float seconds) {
+    if (musicShare_ == musicShareTarget_) {
+        musicClock_ = 0;
+        return;
+    }
+    for (musicClock_ += seconds; musicClock_ >= 1.0 / 60.0; musicClock_ -= 1.0 / 60.0) {
+        musicShare_ = std::clamp(musicShare_ + (musicShareTarget_ - musicShare_) * 0.06f, 0.001f, 1.0f);
+        if (musicShare_ <= 0.001f) musicShare_ = musicShareTarget_;
+        if (std::fabs(musicShareTarget_ - musicShare_) < 1e-4f) musicShare_ = musicShareTarget_;
+    }
     applyMusicVolume();
 }
 

@@ -35,8 +35,14 @@ public:
     void setMovieVolume(float volume);
     // The AUDIO page's MUSIC (the menu music) and SFX (the UI sounds), 0..1.
     void setVolumes(float music, float sfx);
-    // The menu music's share of MUSIC, 0..1 (SOUNDTRACKS' audition fades it).
+    // The menu music's share of MUSIC, 0..1, at once (SOUNDTRACKS' audition
+    // fades it itself; the windows that set it outright).
     void setMusicShare(float share);
+    // Or fading to it, as the game's front end fades `music1`: 6 % of the
+    // way each 1/60 s, held within 0.001..1 and set outright once at or
+    // below 0.001 (the workshop's car menu, the dyno). stepMusic() runs it.
+    void fadeMusicShare(float target);
+    void stepMusic(float seconds);
 
     // The front end's speech (the UI speech bank of the language, `letter`:
     // docs/formats/audio-banks.md, "Speech"): the crew leaders' lines, the
@@ -64,7 +70,8 @@ private:
     audio::VoiceId movieVoice_ = 0;
     float movieVolume_ = 1.0f;
     float musicVolume_ = 1.0f, sfxVolume_ = 1.0f;
-    float musicShare_ = 1.0f;
+    float musicShare_ = 1.0f, musicShareTarget_ = 1.0f;
+    double musicClock_ = 0;
     struct SpeechLine {
         std::string name;
         float start = 0, duration = 0;
