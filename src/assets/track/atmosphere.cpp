@@ -15,7 +15,13 @@ AtmosphereFile::AtmosphereFile(const std::string& text) {
         if (!(words >> key) || key[0] == ';' || key[0] == '[') continue;
         std::vector<std::string> values;
         for (std::string v; words >> v;) values.push_back(v);
-        values_[core::toLower(key)] = std::move(values);
+        key = core::toLower(key);
+        if (key == "fogcolour") {
+            // The game's FogColour sets both fog colours (front-end scenes use it).
+            values_["fogcolourfront"] = values;
+            key = "fogcolourback";
+        }
+        values_[key] = std::move(values);
     }
 }
 

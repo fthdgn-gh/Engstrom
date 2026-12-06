@@ -982,6 +982,16 @@ int main() {
         check(sand > tarmac + 3.0f, "off-road: sand slows a coasting car much more than tarmac");
     }
 
+    // FogColour sets both fog colours, as the game reads it; a later line wins.
+    {
+        const assets::AtmosphereFile atm("FogColour 228 228 238\nFogColourBack 0 0 255\n");
+        float front[3], back[3];
+        atm.colour("FogColourFront", front);
+        atm.colour("FogColourBack", back);
+        check(std::fabs(front[0] - 228.0f / 255.0f) < 1e-4f && back[0] == 0.0f && back[2] == 1.0f,
+              "atmosphere: FogColour sets both fog colours, a later FogColourBack wins");
+    }
+
     // The weather of a wet race (game::Weather).
     {
         game::Weather always;

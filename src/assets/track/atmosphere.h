@@ -13,6 +13,7 @@ namespace assets {
 class AtmosphereFile {
 public:
     // Keys are matched ignoring case. Lines starting with ';' are comments.
+    // A later line wins; FogColour sets FogColourFront and FogColourBack.
     explicit AtmosphereFile(const std::string& text);
 
     bool has(const std::string& key) const;
