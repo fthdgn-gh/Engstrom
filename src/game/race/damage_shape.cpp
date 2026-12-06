@@ -62,6 +62,16 @@ struct Walk {
             // The car model's node setup: the chassis, the
             // bumpers, the bonnet, the skirts and the sponsor decal.
             if (n.isAttachmentPoint()) {
+                const int slot = n.name == "FBUMP"      ? 0
+                                 : n.name == "RBUMP"    ? 1
+                                 : n.name == "BONNET"   ? 2
+                                 : n.name == "SSKIRT_L" ? 3
+                                 : n.name == "SSKIRT_R" ? 4
+                                                        : -1;
+                if (slot >= 0) {
+                    shape.partNode[size_t(slot)] = true;
+                    shape.partOrigin[size_t(slot)] = at;
+                }
                 if (n.name == "FBUMP") {
                     shape.front = true;
                     add(DamageShape::FrontBumper, standard("FBUMP"), at);
@@ -73,7 +83,8 @@ struct Walk {
                     add(DamageShape::Bonnet, standard("BONNET"), at);
                 } else if (n.name == "SSKIRT_L" || n.name == "SSKIRT_R") {
                     const std::string skirt = standard("SKIRT");
-                    if (!skirt.empty()) add(DamageShape::Other, skirt + n.name.substr(6), at);
+                    const auto part = n.name == "SSKIRT_L" ? DamageShape::SkirtLeft : DamageShape::SkirtRight;
+                    if (!skirt.empty()) add(part, skirt + n.name.substr(6), at);
                 }
             } else if (endsWith("_chass") || endsWith("_spons")) {
                 add(DamageShape::Other, n.mesh, at);

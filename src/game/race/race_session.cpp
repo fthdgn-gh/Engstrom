@@ -381,6 +381,8 @@ void RaceSession::step() {
             resetCooldown_ = kResetCooldown;
         }
     }
+    // The loose parts swing as the car moves (docs/formats/damage.md, "Loose parts").
+    for (Car& car : cars_) car.looseParts.step(car.vehicle->placement(), car.damage, kStep);
     places();
     if (finishers_ == 0 && phase_ == Phase::Racing) {
         beforeFinish_ = standings();

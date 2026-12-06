@@ -90,6 +90,54 @@ meshes once a frame; RESTART and RETRY put the meshes back. Not ported:
 the caster groups of the projected shadow are not dented. The paint and
 the glass show the damage byte as scratches ([effects.md](effects.md#car-glass-material_carglass-read-from-its-shaders)).
 
+## Loose parts
+
+A damaged car's front and rear bumpers, bonnet and side skirts hang loose:
+each swings on its mount as the car drives, by how much it has been hit.
+Nothing ever comes off. (The game builds a rigid body for each part from
+`dynamic_bonnet.txt` and its kin, the bumpers', skirts' and spoiler's,
+but never puts it in the physics world; the mirrors' files are never
+read. The parts' "detached" flags are never set.)
+
+How loose a part is, `s`, is every hit on it so far × 0.05: like the
+part's damage, each cell's hit is shared out by the part's vertices in
+that cell, but the whole amount counts, before the cell's cap of 20, and
+a full cell's hits too. So a part starts swinging at its first knock.
+
+Each 1/60 s step, per part, with the part's own rules:
+
+| Part | Swing `e` | Axes | Held within |
+|---|---|---|---|
+| Front bumper | 0.0003 | X, Y, Z | ±0.03 rad |
+| Rear bumper | 0.0002 | X, Y, Z | ±0.02 rad |
+| Bonnet | 0.0003 | X | ±0.03 rad |
+| Side skirts | 0.0003 | X, Z | ±0.03 rad |
+
+```
+phase += dt × 4 / (s / 1.2 + 0.0125), wrapped to ±π
+w      = −|sin(phase) + sin(0.3 × phase)| / 1.2 × s × dt × e × speed
+angles = (w, w, w), plus (Δv.y, Δv.z, Δv.x) × 0.001 × s / 1.2 when the jolt is over 20
+each axis the part turns on: clamped to ±100 × e; the others 0
+```
+
+`speed` (cm/s), `Δv` (the change of velocity since the step before, world
+axes) and the jolt (Δv's size across the ground, x and z) are the part
+node's own, measured from its world position step by step (the speed is
+the velocity of the step before). The part's node turns by the angles
+about its own X, then Y, then Z, about the node's origin (right-handed,
+as the spinning track nodes), whatever is fitted there: stock or body kit.
+`w` is never positive, so a part swings between its rest and one side;
+only a jolt kicks it the other way. The spoiler, exhausts, mirrors and
+lights stay put.
+
+In the game the swing is computed per frame with the frame's time; at its
+60 fps cap that is the port's 1/60 s step.
+
+Port: `game::CarDamage::looseness`, `game::PartWobble` (stepped with the
+race), `scene::CarModel::setLoosePart`; tested in `tests/damage_test.cpp`.
+The skirts are parts of the damage for this (their own sums); what fails
+still reads the bumpers and the bonnet alone.
+
 ## Between races
 
 A career car keeps its damage: the race hits the car's own record, and the

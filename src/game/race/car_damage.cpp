@@ -79,8 +79,11 @@ int DentGrid::cellAt(core::Vec3 point) const {
 }
 
 void DentGrid::dent(int cell, core::Vec3 direction, float amount, std::array<float, kParts>& parts,
-                    std::vector<Dent>& log) {
+                    std::array<float, kParts>& hits, std::vector<Dent>& log) {
     Cell& c = cells_[size_t(cell)];
+    for (size_t p = 0; p < size_t(kParts); ++p) {
+        if (c.partVertices[p] > 0) hits[p] += amount * float(c.partVertices[p]) / float(partTotals_[p]);
+    }
     if (c.dent >= kCellCap) return;
     const float took = std::min(amount, kCellCap - c.dent);
     c.dent += took;
@@ -93,6 +96,9 @@ void DentGrid::dent(int cell, core::Vec3 direction, float amount, std::array<flo
 void CarDamage::setShape(const DamageShape& shape) {
     grid_.build(shape);
     parts_ = {};
+    hits_ = {};
+    partNode_ = shape.partNode;
+    partOrigin_ = shape.partOrigin;
     hasFront_ = shape.front;
     hasRear_ = shape.rear;
     hasBonnet_ = shape.bonnet;
@@ -125,8 +131,8 @@ void CarDamage::hit(core::Vec3 point, core::Vec3 direction, float amount) {
     // The cells round the hit take their share first, then the cell itself.
     const int cell = grid_.cellAt(point);
     if (cell < 0) return;
-    for (int n : grid_.around(cell)) grid_.dent(n, direction, amount * kAroundShare, parts_, dents_);
-    grid_.dent(cell, direction, amount, parts_, dents_);
+    for (int n : grid_.around(cell)) grid_.dent(n, direction, amount * kAroundShare, parts_, hits_, dents_);
+    grid_.dent(cell, direction, amount, parts_, hits_, dents_);
 }
 
 void CarDamage::update(float& steering, float& nitroLeft, float& turbo, bool hasTurbo, bool hasNitro, bool player) {

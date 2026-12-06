@@ -21,12 +21,17 @@ namespace game {
 // each mesh's vertices plus its node's translation (no rotation), every LOD
 // group.
 struct DamageShape {
-    enum Part { Other = -1, FrontBumper, RearBumper, Bonnet };
+    enum Part { Other = -1, FrontBumper, RearBumper, Bonnet, SkirtLeft, SkirtRight };
     struct Mesh {
-        int part = Other;  // the chassis, skirts and sponsor decal: cells only
+        int part = Other;  // the chassis and sponsor decal: cells only
         std::vector<core::Vec3> points;
     };
     std::vector<Mesh> meshes;
+    // Each part's node (FBUMP, RBUMP, BONNET, SSKIRT_L, SSKIRT_R): whether
+    // the model has it, and its origin in the car's space (cm): where a
+    // loose part turns about (game::PartWobble).
+    std::array<bool, 5> partNode{};
+    std::array<core::Vec3, 5> partOrigin{};
     // Which parts the model has (its FBUMP, RBUMP, BONNET nodes): a missing
     // one's tests are skipped (docs: "What fails").
     bool front = false, rear = false, bonnet = false;
@@ -51,7 +56,7 @@ struct Dent {
 // fall in exist; each counts the parts' vertices in it.
 class DentGrid {
 public:
-    static constexpr int kParts = 3;  // front bumper, rear bumper, bonnet
+    static constexpr int kParts = 5;  // front and rear bumpers, bonnet, left and right skirts
 
     void build(const DamageShape& shape);
     // The cell a point (body frame, cm) falls in, -1 where there is none.
@@ -60,8 +65,10 @@ public:
     const std::vector<int>& around(int cell) const { return around_[size_t(cell)]; }
     // Dents a cell by `amount`, up to its cap; the parts it covers gain its
     // new total, each in proportion to its vertices there. What it took goes
-    // to `log`.
-    void dent(int cell, core::Vec3 direction, float amount, std::array<float, kParts>& parts, std::vector<Dent>& log);
+    // to `log`. `hits` gains the whole amount the same way, cap or not (a
+    // full cell too): how loose the parts hang.
+    void dent(int cell, core::Vec3 direction, float amount, std::array<float, kParts>& parts,
+              std::array<float, kParts>& hits, std::vector<Dent>& log);
 
     void clear();
     // A cell's dent this race (0 where there is no cell).
@@ -123,6 +130,12 @@ public:
     // The dents taken since the last call (the car model draws them).
     std::vector<Dent> takeDents() { return std::move(dents_); }
 
+    // How loose a part hangs (game::PartWobble): every hit on it so far,
+    // capped cells too, x 0.05.
+    float looseness(Part p) const { return hits_[size_t(p)] * kPartScale; }
+    bool hasPartNode(Part p) const { return partNode_[size_t(p)]; }
+    core::Vec3 partNode(Part p) const { return partOrigin_[size_t(p)]; }
+
     // A part's damage: 1 about crushed (not capped).
     float part(Part p) const { return parts_[size_t(p)] * kPartScale; }
 
@@ -158,7 +171,9 @@ private:
     void hit(core::Vec3 point, core::Vec3 direction, float amount);
 
     DentGrid grid_;
-    std::array<float, DentGrid::kParts> parts_{};
+    std::array<float, DentGrid::kParts> parts_{}, hits_{};
+    std::array<bool, DentGrid::kParts> partNode_{};
+    std::array<core::Vec3, DentGrid::kParts> partOrigin_{};
     bool hasFront_ = false, hasRear_ = false, hasBonnet_ = false;
     bool headlights_ = false, brakeLights_ = false, reversing_ = false;
     bool steering_ = false, pullRight_ = false, turbo_ = false, leak_ = false;

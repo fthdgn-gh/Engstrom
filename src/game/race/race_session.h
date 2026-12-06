@@ -14,6 +14,7 @@
 #include "game/race/car_wear.h"
 #include "game/race/fitted_parts.h"
 #include "game/race/force_feedback.h"
+#include "game/race/part_wobble.h"
 #include "game/race/race_progress.h"
 #include "game/race/replay.h"
 #include "game/race/route_line.h"
@@ -78,6 +79,7 @@ public:
         FittedParts parts;       // its performance parts (for its sounds)
         CarEffects effects;      // skids, scrapes, crashes (game::CarEffects)
         CarDamage damage;        // dents and what fails (game::CarDamage)
+        PartWobble looseParts;   // its damaged bumpers, bonnet and skirts swinging (game::PartWobble)
         CarWear wear;            // its tyres' and brakes' (game::CarWear)
         float topTorqueRpm = 0;  // the torque curve's last point (Show Off's High Speed)
         OffroadDrag offroad;     // sand and grass (game::OffroadDrag)
@@ -187,7 +189,7 @@ public:
         cars_[size_t(index)].ai.skillBonus = skillBonus;
         cars_[size_t(index)].ai.cornering = cornering;
     }
-    int leader() const { return leader_; }          // the car last announced, -1 if none
+    int leader() const { return leader_; }  // the car last announced, -1 if none
     // AI cars wiping out as the HUD hears of them (the same tracker: a car
     // that spun out, or faces more than 126 degrees off its line, while no
     // announcement is pausing it; never the same car twice in a row): the

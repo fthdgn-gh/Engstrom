@@ -108,6 +108,16 @@ CarModel::CarModel(gfx::Device& device, const std::string& installDir, const std
             }
         }
     }
+    for (LoosePart& part : looseParts_) {
+        for (size_t i = 0; i < drawCalls_.size(); ++i) {
+            if (std::find(meshes_.begin() + std::ptrdiff_t(part.firstMesh),
+                          meshes_.begin() + std::ptrdiff_t(part.endMesh),
+                          drawCalls_[i].mesh) != meshes_.begin() + std::ptrdiff_t(part.endMesh)) {
+                part.calls.push_back(i);
+                part.rest.push_back(drawCalls_[i].model);
+            }
+        }
+    }
     for (int light = 0; light < 3; ++light) {
         for (size_t i = 0; i < drawCalls_.size(); ++i) {
             const auto& meshes = lightMeshes_[light];
@@ -292,6 +302,19 @@ void CarModel::addNode(const assets::BohNode& node, const core::Mat4& parent) {
         local.m[11] = 0.0f;
     }
     const core::Mat4 transform = parent * local;
+    // The parts that hang loose when damaged: their whole subtree turns.
+    const int loose = !node.isAttachmentPoint() || node.type != assets::BohNode::Type::Mesh ? -1
+                      : node.name == "FBUMP"                                                ? 0
+                      : node.name == "RBUMP"                                                ? 1
+                      : node.name == "BONNET"                                               ? 2
+                      : node.name == "SSKIRT_L"                                             ? 3
+                      : node.name == "SSKIRT_R"                                             ? 4
+                                                                                            : -1;
+    if (loose >= 0) {
+        looseParts_[loose].node = transform;
+        looseParts_[loose].toNode = core::affineInverse(transform);
+        looseParts_[loose].firstMesh = meshes_.size();
+    }
     if (node.type == assets::BohNode::Type::Mesh) {
         if (node.isAttachmentPoint()) {
             addAttachment(node.name, transform);
@@ -314,6 +337,18 @@ void CarModel::addNode(const assets::BohNode& node, const core::Mat4& parent) {
         addFlareNode(node, transform);
     }
     for (const assets::BohNode& child : node.children) addNode(child, transform);
+    if (loose >= 0) looseParts_[loose].endMesh = meshes_.size();
+}
+
+void CarModel::setLoosePart(int part, core::Vec3 angles) {
+    if (part < 0 || part >= 5) return;
+    const LoosePart& p = looseParts_[part];
+    if (p.calls.empty()) return;
+    // Right-handed turns about the node's axes, X then Y then Z.
+    const float cz = std::cos(angles.z), sz = std::sin(angles.z);
+    const core::Mat4 rz = {{cz, -sz, 0, 0, sz, cz, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}};
+    const core::Mat4 turn = p.node * core::Mat4::rotationX(angles.x) * core::Mat4::rotationY(angles.y) * rz * p.toNode;
+    for (size_t k = 0; k < p.calls.size(); ++k) drawCalls_[p.calls[k]].model = turn * p.rest[k];
 }
 
 void CarModel::addFlareNode(const assets::BohNode& node, const core::Mat4& transform) {

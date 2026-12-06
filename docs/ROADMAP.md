@@ -70,7 +70,7 @@ the feature they belong to.
 |---|---|---|---|
 | Vehicle model: suspension, tyres, engine, clutch, gearbox, aids | done | done | [formats/car-dynamics.md](formats/car-dynamics.md) |
 | Collisions with the track and other cars | done | partial | The "clipping" seen in `race45.jrp` was the viewer's camera passing through walls (fixed with the game's chase camera); hulls stay within about 25 cm of walls |
-| Loose body parts | — | — | The bumpers, bonnet, side skirts and spoiler hang loose and wobble by their damage; which parts hang is tracked per car (and sent in online races); the game also has dynamics files for such parts (`dynamic_bonnet.txt`, the bumpers, skirts, spoiler, mirrors); whether and when a part comes off open; not yet in [formats/damage.md](formats/damage.md) |
+| Loose body parts | done | done | A damaged car's bumpers, bonnet and side skirts swing on their mounts by their hits, the car's speed and jolts ([formats/damage.md](formats/damage.md#loose-parts), `game::PartWobble`); nothing comes off in the game (its part bodies are built but never simulated) |
 | Surfaces (grip, soft ground) | done | done | |
 | Upgrades' effect on handling (turbo, tyres, ...) | done | partial | Every part and the turbo spool ([formats/car-dynamics.md](formats/car-dynamics.md#upgrades)); arcade cars get theirs by mod level; custom spoilers' and bumpers' downforce; damage blows the turbo and leaks the nitro ([formats/damage.md](formats/damage.md)); tyre and brake wear, kept on career cars ([formats/car-dynamics.md](formats/car-dynamics.md#wear)) |
 | Off-road drag and jolts | done | done | Sand and grass slow the car and jolt it ([formats/car-dynamics.md](formats/car-dynamics.md#off-road-drag)); the torque's lever a GUESS |

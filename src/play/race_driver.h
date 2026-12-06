@@ -362,6 +362,10 @@ private:
             // The dents taken since the last frame (docs/formats/damage.md, "Dents").
             for (const game::Dent& d : session_.takeDents(i)) model->dent(d.cell, d.direction, d.amount, d.total);
             model->flushDents();
+            // The loose parts' swing (docs/formats/damage.md, "Loose parts").
+            for (int p = 0; p < game::PartWobble::kParts; ++p) {
+                model->setLoosePart(p, session_.car(i).looseParts.angles(game::DamageShape::Part(p)));
+            }
             // The car's lights each frame (boh-model.md, "Lights"): brake lights while the
             // brake is not 0, the reversing light in reverse; the
             // headlights as set when the race was loaded. Broken ones stay

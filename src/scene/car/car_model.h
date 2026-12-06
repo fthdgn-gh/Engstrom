@@ -97,6 +97,11 @@ public:
     // suspension, physics::Vehicle::WheelInfo::lift), steer angle and
     // rolling angle (radians). Wheels start at their .boh nodes.
     void setWheelPose(int slot, float lift, float steer, float roll);
+    // Turns loose part `part` (0 FBUMP, 1 RBUMP, 2 BONNET, 3 SSKIRT_L,
+    // 4 SSKIRT_R: game::DamageShape's order), whatever is fitted there, about
+    // its node's origin: `angles` radians about the node's X, then Y, then Z
+    // (game::PartWobble; docs/formats/damage.md, "Loose parts").
+    void setLoosePart(int part, core::Vec3 angles);
 
     // The car's lights, each a lit mesh the .boh carries over the unlit
     // lights, and for brake and headlights two flare nodes:
@@ -167,6 +172,13 @@ private:
         bool right = false;
     };
     WheelPart wheels_[4];  // front left, front right, rear left, rear right
+    struct LoosePart {
+        size_t firstMesh = 0, endMesh = 0;  // its node's meshes (its subtree) in meshes_
+        core::Mat4 node, toNode;            // the node's transform in the car's space, and back
+        std::vector<size_t> calls;          // their draw calls
+        std::vector<core::Mat4> rest;       // and those calls' own transforms
+    };
+    LoosePart looseParts_[5];
     const Material& material(const std::string& name);
     gfx::TextureId texture(const std::string& baseName, gfx::Sampler& sampler);
 

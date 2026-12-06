@@ -7,7 +7,9 @@
 // Run with --print to print the trace instead of checking it.
 
 #include "game/race/car_damage.h"
+#include "game/race/part_wobble.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -65,6 +67,52 @@ void addState(Trace& t, const CarDamage& d) {
     t.add(d.pullsRight());
     t.add(d.turboBlown());
     t.add(d.nitroLeaking());
+}
+
+// The loose parts (game::PartWobble): still without damage; a knocked front
+// bumper swings on its X, Y and Z axes as the car drives, held within
+// +-0.03 rad, never past its rest on the positive side but by a jolt; the
+// bonnet, knocked too, turns about X alone.
+bool wobbleChecks() {
+    DamageShape shape = carShape(true);
+    shape.partNode = {true, true, true, false, false};
+    shape.partOrigin = {core::Vec3{0, 10, 210}, core::Vec3{0, 10, -210}, core::Vec3{0, 70, 120}, core::Vec3{},
+                        core::Vec3{}};
+    CarDamage damage;
+    damage.setShape(shape);
+    game::PartWobble wobble;
+    const float dt = 1.0f / 60.0f;
+    core::Mat4 at = core::Mat4::identity();
+    const auto drive = [&](int steps) {
+        float most = 0, least = 0;
+        for (int i = 0; i < steps; ++i) {
+            at.m[11] += 3000.0f * dt;  // 30 m/s forwards
+            wobble.step(at, damage, dt);
+            const core::Vec3 a = wobble.angles(DamageShape::FrontBumper);
+            most = std::max({most, a.x, a.y, a.z});
+            least = std::min({least, a.x, a.y, a.z});
+        }
+        return std::pair<float, float>{least, most};
+    };
+    bool ok = true;
+    const auto still = drive(120);
+    ok &= still.first == 0.0f && still.second == 0.0f;
+    // A hard knock on the nose, then on the bonnet.
+    CarDamage::Knock k;
+    k.impulse = 4000.0f;
+    k.point = {0, 10, 225};
+    k.normal = {0, 0, -1};
+    damage.knock(k, false, nullptr);
+    k.point = {0, 74, 150};
+    k.normal = {0, -1, 0};
+    damage.knock(k, false, nullptr);
+    ok &= damage.looseness(DamageShape::FrontBumper) > 0.0f && damage.looseness(DamageShape::Bonnet) > 0.0f;
+    const auto loose = drive(240);
+    ok &= loose.first < 0.0f && loose.first >= -0.03f - 1e-6f && loose.second <= 1e-6f;
+    const core::Vec3 bonnet = wobble.angles(DamageShape::Bonnet);
+    ok &= bonnet.y == 0.0f && bonnet.z == 0.0f;
+    std::printf("%s: loose parts swing by their damage\n", ok ? "ok  " : "FAIL");
+    return ok;
 }
 
 // A fixed run of knocks on two cars (one AI) with the failures checked
@@ -142,5 +190,6 @@ int main(int argc, char** argv) {
                     got.size());
         if (!ok) ++failures;
     }
+    if (!print && !wobbleChecks()) ++failures;
     return failures == 0 ? 0 : 1;
 }
