@@ -36,6 +36,12 @@ A file is one object: `[BeginCar]` … `[EndCar]` (59 cars and car variants),
 | `ABS`, `ASR`, `ASRFactor` | Anti-lock brakes, traction control and its strength |
 | `TimeFactor` | Multiplies the car's time step |
 
+A key a file does not set keeps the game's default: 1 for `SteeringSpeed`,
+`ASRFactor` and `TimeFactor`, 0.5 for `FrontWeightDistribution`, 0 for the
+other numbers, empty lists. `ASRFactor` is missing from a few cars
+(`dynamic_commodore.txt`, `dynamic_subaru_wrx.txt`, the AI and test files),
+`TimeFactor` from the Evos, the Impreza and both WRX files.
+
 Blocks:
 
 | Block | Keys | Meaning |

@@ -67,10 +67,10 @@ struct CarDynamics {
     std::vector<float> torqueCurveRpm, torqueCurveFactor;  // factor of MaxTorque at each rpm
     float maxTorque = 0, reverseGearRatio = 0;
     std::vector<float> forwardGearRatios;
-    float engineInertia = 0, clutchSpeed = 0, steeringFactor = 0, steeringSpeed = 0;
+    float engineInertia = 0, clutchSpeed = 0, steeringFactor = 0, steeringSpeed = 1;
     float powerRangeMin = 0, powerRangeMax = 0;
     bool abs = false, asr = false;
-    float asrFactor = 0, timeFactor = 1;
+    float asrFactor = 1, timeFactor = 1;  // with SteeringSpeed: 1 unless a file sets them, as the game
 
     std::vector<DynamicsContact> contacts;
     std::vector<DynamicsWheel> wheels;
