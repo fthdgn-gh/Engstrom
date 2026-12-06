@@ -255,7 +255,7 @@ bool ControlsScreen::capture(input::Control& got, int& sign) {
         for (size_t b = 0; b < pad.buttons.size(); ++b) {
             if (!pad.buttons[b]) {
                 heldButtons_.erase({p, int(b)});
-            } else if (!heldButtons_.count({p, int(b)}) && !steering) {
+            } else if (!heldButtons_.count({p, int(b)})) {
                 got = {K::GamepadButton, int(b)};
                 return true;
             }
@@ -281,14 +281,32 @@ bool ControlsScreen::capture(input::Control& got, int& sign) {
 void ControlsScreen::assign(const input::Control& control, int sign) {
     const Row& row = rows_[size_t(focus_)];
     const Cell c = cell(row, column_);
+    // On a steering row a key or button makes a pair (one each way, ramped
+    // as the action's other pair: the keyboard's Attack and Decay); a stick
+    // takes the whole axis.
+    const bool button = control.kind != input::Control::Kind::GamepadAxis;
+    const auto asPair = [&](input::Binding& b) {
+        for (const input::Binding& other : bindings_) {
+            if (other.action == row.action && other.control2.valid() && &other != &b) {
+                b.attack = other.attack;
+                b.decay = other.decay;
+                return;
+            }
+        }
+    };
     if (c.binding >= 0) {
         input::Binding& b = bindings_[size_t(c.binding)];
-        if (b.control2.valid() && row.half != 0) {
-            (c.second ? b.control2 : b.control) = control;
+        if (row.half != 0 && button && b.control2.valid()) {
+            (c.second ? b.control2 : b.control) = control;  // the pair keeps its other side
+        } else if (row.half != 0 && button) {
+            b.control = b.control2 = control;  // a stick becomes a pair, both ways for now
+            b.sign = 0;
+            asPair(b);
         } else {
             b.control = control;
             b.control2 = {};
             b.sign = sign;
+            if (row.half != 0) b.attack = b.decay = 0;  // a pair becomes a stick
         }
         release(control, sign, size_t(c.binding));
         return;
@@ -300,36 +318,32 @@ void ControlsScreen::assign(const input::Control& control, int sign) {
         if (other.action != row.action) continue;
         b.analogue = other.analogue;
         b.oneShot = other.oneShot;
-        if (row.half != 0 && other.control2.valid()) {
-            b.attack = other.attack;
-            b.decay = other.decay;
-        }
         break;
     }
     b.control = control;
     b.sign = sign;
-    if (row.half != 0 && control.kind == input::Control::Kind::Key) b.control2 = control;  // a pair, both ways for now
+    if (row.half != 0 && button) {
+        b.control2 = control;  // a pair, both ways for now
+        asPair(b);
+    }
     bindings_.push_back(b);
     release(control, sign, bindings_.size() - 1);
 }
 
 void ControlsScreen::release(const input::Control& control, int sign, size_t kept) {
-    // A control on one field only: the page's other bindings that had it go,
-    // their fields left empty. A stick's direction clashes with itself and
+    // A control on one field only: every other driving binding that had it
+    // goes (on the page or not: the camera pan, the crew orders), its field
+    // left empty; save() writes an action left with none as unbound. A stick's direction clashes with itself and
     // with the whole axis. A pair (the steering keys) has no empty side in
     // the controls files: a key taken from it takes the pair, both its
     // fields empty.
     const auto clashes = [&](const input::Control& other, int otherSign) {
         return other.kind == control.kind && other.index == control.index &&
-               (control.kind != input::Control::Kind::GamepadAxis || sign == 0 || otherSign == 0 ||
-                sign == otherSign);
-    };
-    const auto shown = [&](const std::string& action) {
-        return std::any_of(rows_.begin(), rows_.end(), [&](const Row& r) { return r.action == action; });
+               (control.kind != input::Control::Kind::GamepadAxis || sign == 0 || otherSign == 0 || sign == otherSign);
     };
     for (size_t i = bindings_.size(); i-- > 0;) {
         const input::Binding& b = bindings_[i];
-        if (i == kept || !shown(b.action)) continue;
+        if (i == kept) continue;
         if (clashes(b.control, b.sign) || (b.control2.valid() && clashes(b.control2, b.sign))) {
             bindings_.erase(bindings_.begin() + std::ptrdiff_t(i));
         }

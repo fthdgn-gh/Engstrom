@@ -233,9 +233,11 @@ Built as `play::ControlsScreen` (window kind `OptionsControls`):
   bindings (they are written back untouched).
 - **Rebinding**: SELECT on a cell, then the key, button or stick. What is
   held as the wait starts counts only once let go; ESC or 8 s gives up.
-  Steering on the pad takes a stick (the whole axis, both rows); a
+  Steering takes a stick (the whole axis, both rows) or a key or button
+  per row (a pair, ramped like the keyboard's: Attack 1.5, Decay 3.0); a
   one-way action takes a stick in the direction pushed, a trigger, or a
-  button. No conflict check: a key can drive two actions.
+  button. A control already driving another action moves: that action
+  loses it (a steering pair loses both sides), on the page or not.
 - **DONE** keeps the preset and, for CUSTOM, writes the file
   (`controls.toml` in the settings folder): the user file's other maps and
   actions kept, and for every action on the page, or that the preset
