@@ -20,10 +20,10 @@ profiles (`juicey.dat`) and the arcade progress in them:
 
 | Path | What | Status |
 |---|---|---|
-| `*.dat` (top level), `cars/*.dat`, `tracks/**/*.dat`, `attracts/*.dat` | Archives | documented: [dat-archive.md](dat-archive.md) |
+| `*.dat` (top level), `cars/*.dat`, `tracks/**/*.dat` | Archives | documented: [dat-archive.md](dat-archive.md) |
 | `audio/**/<bank>.dat`, `<bank>.dsb`, `<bank>.cfg` | Audio banks | documented: [audio-banks.md](audio-banks.md) |
 | `movies/*.bik` | Bink 1 video | external format (FFmpeg decodes it) |
-| `attracts/*.hdr`, `attracts/*.dat` | Attract-mode replays | unknown |
+| `attracts/*.hdr`, `attracts/*.dat` | Attract-mode replays (replay files) | documented: [replays.md](replays.md) |
 | `replay.dat`, `steering.dat`, `gp.info` | Small loose files | unknown |
 
 ## Inside the archives
