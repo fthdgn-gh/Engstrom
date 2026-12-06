@@ -295,10 +295,22 @@ void RaceSession::step() {
                                   car.vehicle->forwardSpeed());
         }
         if (phase_ == Phase::Countdown) {
-            c.brake = 1.0f;  // held on the line (in neutral: the engine revs free)
-            // The player revs as it likes; the AI blips its engine.
-            c.throttle = car.player ? playerControls_.throttle : car.ai.gridThrottle(-clock_, kStep);
-            c.steering = car.player ? playerControls_.steering : 0.0f;
+            // On the grid (docs/formats/opponents.md, "The grid"): every car
+            // on its handbrake, its motion pinned after each step (below), in
+            // neutral (the game's AI sits in first with the clutch open: the
+            // same for the engine). The AI blips its engine and brakes only
+            // once it has crept; the player's pedals count from 10 s before
+            // the go (before that the AI's blips drive its car too), no nitro.
+            const float left = -clock_;
+            c.handbrake = 1.0f;
+            if (car.player && left < 10.0f) {
+                c.throttle = playerControls_.throttle;
+                c.brake = playerControls_.brake;
+                c.steering = playerControls_.steering;
+            } else {
+                c.throttle = car.ai.gridThrottle(left, kStep);
+                c.brake = car.gridCrept ? 1.0f : 0.0f;
+            }
         } else if (car.player && !car.finished && !autopilot_) {
             c = playerControls_;
         } else {
@@ -342,6 +354,12 @@ void RaceSession::step() {
         }
         car.offroad.apply(*car.vehicle, kStep, wet_);
         car.vehicle->step(kStep, c, ground_, vehicles);
+        if (phase_ == Phase::Countdown) {
+            // Held still: the game sets each car's velocity to (0, 0.001, 0)
+            // m/s in its frame after every step, its turning kept.
+            car.gridCrept = car.gridCrept || std::fabs(car.vehicle->forwardSpeed()) > 0.01f;
+            car.vehicle->setLocalVelocity({0.0f, 0.001f, 0.0f});
+        }
         if (keyed) {
             car.vehicle->pullTo(key.position, key.qx, key.qy, key.qz, key.qw, 0.7f);
             car.vehicle->setSpins(key.wheelSpin, key.rpm);

@@ -101,7 +101,8 @@ public:
         bool bodyContact = false;  // this step: a body contact of impulse 50 or more
         int wheelsDown = 0;        // wheels on the ground, the step before
         int lastGear = 0;
-        int upshiftSteps = 0;  // a gear up in the last two steps
+        bool gridCrept = false;  // it crept on the grid: its brake goes on (the AI's)
+        int upshiftSteps = 0;    // a gear up in the last two steps
     };
     // After an AI car is put back on its line, none is for this long (the
     // race manager's shared cooldown).

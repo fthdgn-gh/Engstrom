@@ -128,13 +128,24 @@ The game's throttle ramp (a traction limiter against wheelspin) resets on
 a value that the code never fills, so it leaves the throttle alone; not
 ported (a live read could still find otherwise). Not ported yet: an
 oversteer correction (`2(R − F)²` of the rear's extra slide added to the
-steering by the yaw rate's sign; which way it turns is open), and the grid's roll-out (by the code every car
-first rolls 15 m at throttle 0.4 before the hold: open until read live).
+steering by the yaw rate's sign; which way it turns is open). There is no
+roll-out: the code for one (15 m at throttle 0.4) is set up and then
+cleared for every car as the grid is placed, in every race type.
 
 ## The grid
 
-Before the go the game holds each AI car (handbrake, brake, clutch open in
-first gear) and blips its engine: each driver draws an "on" blip of
+Before the go every car, the player's too, is held the same way: after
+each physics step its velocity is set to (0, 0.001, 0) m/s in its own
+frame (its turning kept), the handbrake is on and the clutch is open; an
+AI car sits in first gear with the manual box, and brakes only once it
+has crept faster than 0.01 m/s (so the grid shows no brake lights). The
+player's pedals count from 10 s before the go (before that the AI's
+blips drive its car, as during the track intro); between 10 and 5 s
+first gear is put in from neutral or reverse; the handbrake stays on and
+nitro and the reset wait for the go. There is no false start. At the go
+every car's clutch starts engaging (locked after 0.2 s) and the AI's box
+turns automatic, its handbrake off a frame after the player's. Each AI
+car also blips its engine: each driver draws an "on" blip of
 0.5-0.95 throttle lasting 0.1-0.325 s and an "off" of 0-0.36 for
 0.1-0.325 s (each from `rand % 10`). When a blip's time is up the next is
 off if `(rand % 10)/11` is at most a chance, else the other one. Over the
@@ -142,8 +153,11 @@ last 8 s, with `k = (8 − time to go)/8`, the chance is `0.7 − k` and every
 frame the on blip gains `k/75` throttle and `k/100` s, so by the go the on
 blips are full throttle and long. The throttle goes on the car squared,
 as the AI's always does. The game adds its bumps once a frame; the port
-once per 1/60 s. Which blip a driver starts on is open (the port: off).
-Port: `game::GridRevs`, with the cars held in neutral (the engine revs
+once per 1/60 s. Every driver starts on the off blip.
+Port: `game::GridRevs`; the cars are pinned and on their handbrakes in
+`game::RaceSession` (in neutral rather than first with the clutch open:
+the same for the engine; the AI's brake stays on once it crept), the
+player's pedals from 10 s before the go (the engine revs
 free, as with the game's open clutch).
 
 ## Skill and the rubber band

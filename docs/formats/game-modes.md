@@ -257,8 +257,11 @@ heat).
 
 **Not decoded yet:**
 
-- the start: the AI drives once a race clock passes 5 s, and its controls go onto the car squared (throttle), cubed
-  (brake), clamped (steering);
+- the start (decoded: [opponents.md](opponents.md#the-grid)): the AI's
+  controls go onto the car squared (throttle), cubed (brake), clamped
+  (steering); the race clock's first 5 s from the go hold back the AI's
+  driver-mode skill and throttle factors and its throttle ramp, nothing
+  else;
 - opponents: see [opponents.md](opponents.md); the port has the game's AI
   but for the pieces its sections list (the oversteer correction among
   them).
