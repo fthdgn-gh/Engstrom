@@ -10,7 +10,7 @@ void FrontEndEngine::start(const std::string& gameDir, const std::string& bank, 
     output_ = audio::openOutput(*mixer_);
     if (!output_->active()) return;
     bank_ = game::loadEngineBank(*mixer_, gameDir, bank);
-    if (bank_) engine_ = std::make_unique<game::EngineVoices>(*mixer_, *bank_, car, true, 1, 0);
+    if (bank_) engine_ = std::make_unique<game::EngineVoices>(*mixer_, *bank_, car, true, 1);
 }
 
 void FrontEndEngine::stop() {

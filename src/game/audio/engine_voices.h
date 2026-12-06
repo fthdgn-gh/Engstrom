@@ -34,10 +34,10 @@ void destroyEngineBank(audio::Mixer& mixer, const EngineBank& bank);
 
 class EngineVoices {
 public:
-    // `player`, `seed`: game::EngineSound's. Each loop starts at a point
-    // drawn from `salt` and is silent until it is first set.
-    EngineVoices(audio::Mixer& mixer, const EngineBank& bank, const physics::Vehicle& car, bool player, uint32_t seed,
-                 int salt);
+    // `player`, `seed`: game::EngineSound's. Each loop starts at its
+    // beginning, as the game's sound drivers start every buffer, and is
+    // silent until it is first set.
+    EngineVoices(audio::Mixer& mixer, const EngineBank& bank, const physics::Vehicle& car, bool player, uint32_t seed);
     ~EngineVoices();  // its voices stopped
     EngineVoices(const EngineVoices&) = delete;
     EngineVoices& operator=(const EngineVoices&) = delete;

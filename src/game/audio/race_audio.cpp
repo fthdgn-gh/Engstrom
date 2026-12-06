@@ -98,15 +98,12 @@ RaceAudio::RaceAudio(audio::Mixer& mixer, const std::string& installDir, const R
         const physics::Vehicle& v = *rc.vehicle;
         Car car;
         car.player = rc.player;
-        // Every loop starts at a random point, silent until
-        // the first update.
+        // Every loop starts at its beginning (the game's drivers rewind
+        // each buffer to 0 on play), silent until the first update.
         audio::VoiceParams p;
         p.loop = true;
         p.volume = 0;
-        const auto start = [&](audio::SoundId s) {
-            p.start = float((i * 7919 + int(s) * 104729) % 1000) / 1000.0f;
-            return s ? mixer_.play(s, p) : 0;
-        };
+        const auto start = [&](audio::SoundId s) { return s ? mixer_.play(s, p) : 0; };
         const assets::CarDef* def = defs.find(rc.name);
         // With an exhaust fitted the bank's "b" version plays.
         const FittedParts& fitted = rc.parts;
@@ -115,7 +112,7 @@ RaceAudio::RaceAudio(audio::Mixer& mixer, const std::string& installDir, const R
         car.hornName = "carhorn" + std::to_string(fitted.horn);
         float transmissionGain = 0;
         if (bank) {
-            car.engine = std::make_unique<EngineVoices>(mixer_, *bank, v, rc.player, uint32_t(i + 1), i);
+            car.engine = std::make_unique<EngineVoices>(mixer_, *bank, v, rc.player, uint32_t(i + 1));
             const auto& block2 = bank->tables.vol[2];
             if (block2.size() > 2) transmissionGain = block2[2].value[0];
         }
@@ -429,7 +426,6 @@ void RaceAudio::update(const RaceSession& session, const Listener& listener, flo
                 audio::VoiceParams silent;
                 silent.loop = true;
                 silent.volume = 0;
-                silent.start = float((i * 7919) % 1000) / 1000.0f;  // loops start anywhere
                 c.horn = mixer_.play(n.id, silent);
             }
         } else if (!honking && c.horn) {
@@ -463,7 +459,6 @@ void RaceAudio::update(const RaceSession& session, const Listener& listener, flo
                     audio::VoiceParams silent;
                     silent.loop = true;
                     silent.volume = 0;
-                    silent.start = float((i * 131 + w * 37) % 100) / 100.0f;
                     voice = mixer_.play(wetroad.id, silent);
                 }
                 const float puddle = puddles_ ? puddles_->sample(wheel.point.x, wheel.point.z) : 0.0f;
@@ -543,7 +538,6 @@ void RaceAudio::update(const RaceSession& session, const Listener& listener, flo
             audio::VoiceParams silent;
             silent.loop = true;
             silent.volume = 0;
-            silent.start = float((i * 7919) % 1000) / 1000.0f;
             t.voice = mixer_.play(n.id, silent);
         }
         place(t.sound.position);

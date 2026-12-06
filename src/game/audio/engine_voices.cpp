@@ -64,15 +64,12 @@ void destroyEngineBank(audio::Mixer& mixer, const EngineBank& bank) {
 }
 
 EngineVoices::EngineVoices(audio::Mixer& mixer, const EngineBank& bank, const physics::Vehicle& car, bool player,
-                           uint32_t seed, int salt)
+                           uint32_t seed)
     : mixer_(mixer), bank_(bank), sound_(bank.tables, car, player, seed) {
     audio::VoiceParams p;
     p.loop = true;
     p.volume = 0;
-    const auto start = [&](audio::SoundId s) {
-        p.start = float((salt * 7919 + int(s) * 104729) % 1000) / 1000.0f;
-        return s ? mixer_.play(s, p) : 0;
-    };
+    const auto start = [&](audio::SoundId s) { return s ? mixer_.play(s, p) : 0; };
     idle_ = start(bank.idle);
     on_.assign(size_t(bank.bands), 0);
     off_.assign(size_t(bank.bands), 0);

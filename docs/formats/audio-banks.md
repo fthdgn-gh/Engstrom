@@ -179,7 +179,7 @@ in one of the car's part slots (probably the exhaust); the port has no parts yet
 Per car per frame (`game::EngineSound`):
 
 - **Samples:** idle (shared by both sets) and an on and an off sample per
-  band; all loop all the time from a random point, silence is volume 0.
+  band; all loop all the time from their start (each buffer plays from 0), silence is volume 0.
 - **Master:** 1.0 for the player's car, 1.5 for the others.
 - **Sound throttle:** the pedal after ASR (eased at 2/s while ASR acts and
   the gap is over 0.5), plus the downshift blip: after a downshift with
