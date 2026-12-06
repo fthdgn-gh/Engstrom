@@ -23,6 +23,37 @@ constexpr float kPull = 0.05f;            // the steering pull, per frame
 
 } // namespace
 
+void DentGrid::setOldDent(int cell, float old) {
+    cells_[size_t(cell)].old = old;
+    if (old > 0.0f) cells_[size_t(cell)].exists = true;
+}
+
+void DentGrid::clearRecent() {
+    for (Cell& c : cells_) c.dent = 0;
+}
+
+void DentGrid::link() {
+    // The cells round each that exist, in the game's order (it matters
+    // where a cap is reached): (yaw - 1, roll), (yaw + 1, roll), the row
+    // before (yaw, yaw - 1, yaw + 1), then the row after; round the car
+    // wrapping, over it not.
+    for (std::vector<int>& a : around_) a.clear();
+    for (int yaw = 0; yaw < kSide; ++yaw) {
+        for (int roll = 0; roll < kSide; ++roll) {
+            const int at = yaw * kSide + roll;
+            if (!cells_[size_t(at)].exists) continue;
+            const auto add = [&](int dy, int dr) {
+                const int y = (yaw + dy + kSide) % kSide, r = roll + dr;
+                if (r < 0 || r >= kSide) return;
+                if (cells_[size_t(y * kSide + r)].exists) around_[size_t(at)].push_back(y * kSide + r);
+            };
+            add(-1, 0), add(1, 0);
+            add(0, -1), add(-1, -1), add(1, -1);
+            add(0, 1), add(-1, 1), add(1, 1);
+        }
+    }
+}
+
 void DentGrid::clear() {
     cells_.fill({});
     for (std::vector<int>& a : around_) a.clear();
@@ -56,21 +87,7 @@ void DentGrid::build(const DamageShape& shape) {
             ++partTotals_[size_t(mesh.part)];
         }
     }
-    // The cells round each: the 8 next to it that exist, round the car
-    // wrapping, over it not.
-    for (int yaw = 0; yaw < kSide; ++yaw) {
-        for (int roll = 0; roll < kSide; ++roll) {
-            const int at = yaw * kSide + roll;
-            if (!cells_[size_t(at)].exists) continue;
-            for (int dy = -1; dy <= 1; ++dy) {
-                for (int dr = -1; dr <= 1; ++dr) {
-                    const int y = (yaw + dy + kSide) % kSide, r = roll + dr;
-                    if ((dy == 0 && dr == 0) || r < 0 || r >= kSide) continue;
-                    if (cells_[size_t(y * kSide + r)].exists) around_[size_t(at)].push_back(y * kSide + r);
-                }
-            }
-        }
-    }
+    link();
 }
 
 int DentGrid::cellAt(core::Vec3 point) const {
@@ -84,10 +101,10 @@ void DentGrid::dent(int cell, core::Vec3 direction, float amount, std::array<flo
     for (size_t p = 0; p < size_t(kParts); ++p) {
         if (c.partVertices[p] > 0) hits[p] += amount * float(c.partVertices[p]) / float(partTotals_[p]);
     }
-    if (c.dent >= kCellCap) return;
-    const float took = std::min(amount, kCellCap - c.dent);
+    if (c.old + c.dent >= kCellCap) return;
+    const float took = std::min(amount, kCellCap - c.old - c.dent);
     c.dent += took;
-    log.push_back({cell, direction, took, c.dent});
+    log.push_back({cell, direction, took, c.old + c.dent});
     for (size_t p = 0; p < size_t(kParts); ++p) {
         if (c.partVertices[p] > 0) parts[p] += c.dent * float(c.partVertices[p]) / float(partTotals_[p]);
     }
@@ -125,6 +142,28 @@ float CarDamage::knock(const Knock& k, bool ai, CarDamage* other) {
         amount = kHitSize;
     }
     return total;
+}
+
+void CarDamage::replaySaved(const std::array<float, DentGrid::kCells>& cells) {
+    for (int k = 0; k < DentGrid::kCells; ++k) {
+        if (cells[size_t(k)] > 0.0f) grid_.setOldDent(k, cells[size_t(k)]);
+    }
+    grid_.link();
+    for (int k = 0; k < DentGrid::kCells; ++k) {
+        const float old = grid_.oldDent(k);
+        if (old == 0.0f) continue;
+        // Its own damage aside while it takes the hit; a random direction
+        // from three draws (second, first, third: x, y, z).
+        grid_.setOldDent(k, 0.0f);
+        const float r1 = float(random_.next()), r2 = float(random_.next()), r3 = float(random_.next());
+        core::Vec3 d{r2 / 32767.0f - 0.5f, r1 / 32767.0f - 0.5f, r3 / 32767.0f - 0.5f};
+        d = d * (1.0f / (std::sqrt(core::dot(d, d)) + 1.1920929e-7f));
+        for (int n : grid_.around(k)) grid_.dent(n, d, 0.25f * old, parts_, hits_, dents_);
+        grid_.dent(k, d, 0.5f * old, parts_, hits_, dents_);
+        grid_.setOldDent(k, old);
+    }
+    grid_.clearRecent();
+    for (float& s : hits_) s *= 0.2f;
 }
 
 void CarDamage::hit(core::Vec3 point, core::Vec3 direction, float amount) {

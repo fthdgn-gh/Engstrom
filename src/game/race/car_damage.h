@@ -73,6 +73,14 @@ public:
     void clear();
     // A cell's dent this race (0 where there is no cell).
     float cellDent(int cell) const { return cells_[size_t(cell)].dent; }
+    // Its damage from earlier races (docs/formats/damage.md, "Between
+    // races"): it counts towards the cap. A cell given some exists, model
+    // vertices in it or not; link() then joins it to the cells round it.
+    float oldDent(int cell) const { return cells_[size_t(cell)].old; }
+    void setOldDent(int cell, float old);
+    void link();
+    // This race's dents forgotten (kept in `old` by the caller, if wanted).
+    void clearRecent();
 
     static constexpr int kCells = 16 * 16;
 
@@ -81,7 +89,8 @@ private:
     struct Cell {
         bool exists = false;
         std::array<int, kParts> partVertices{};  // the parts' vertices in it
-        float dent = 0;                          // this race's (earlier races' not kept yet)
+        float dent = 0;                          // this race's
+        float old = 0;                           // earlier races' (a replayed save)
     };
 
     std::array<Cell, size_t(kSide* kSide)> cells_;
@@ -129,6 +138,14 @@ public:
 
     // The dents taken since the last call (the car model draws them).
     std::vector<Dent> takeDents() { return std::move(dents_); }
+
+    // A saved car's damage put on its fresh model, as the game does when it
+    // sets a car up (docs/formats/damage.md, "Between races"): each damaged
+    // cell (0..20, the grid's order), in order, is hit with half its damage
+    // along a random direction, a quarter going to each cell round it; then
+    // this race's part is forgotten and the parts' looseness is x 0.2. The
+    // dents to draw come out of takeDents().
+    void replaySaved(const std::array<float, DentGrid::kCells>& cells);
 
     // How loose a part hangs (game::PartWobble): every hit on it so far,
     // capped cells too, x 0.05.

@@ -1,5 +1,7 @@
 #include "play/showroom_view.h"
 
+#include "game/race/damage_shape.h"
+
 #include "assets/track/atmosphere.h"
 #include "core/log.h"
 #include "scene/environment.h"
@@ -140,6 +142,22 @@ ShowroomView::ShowroomView(gfx::Device& device, const std::string& installDir, b
         eye_ = {at.x - 233.37f, at.y + 115.84f, at.z + 493.664f};
         anglesOf(eye_, at, lookYaw_, lookPitch_);
     }
+}
+
+void ShowroomView::showDamage(const std::array<float, 256>& cells) {
+    if (!car_) return;
+    // The damage's cells from the race car's own model, as a race sets them.
+    core::GameFiles files(installDir_);
+    for (const std::string& archive : {std::string("scripts.dat"), std::string("mesh.dat"), std::string("carmesh.dat"),
+                                       "cars/" + carName_ + ".dat"}) {
+        files.mount(archive);
+    }
+    game::CarDamage damage;
+    damage.setShape(game::loadDamageShape(files, carName_));
+    damage.replaySaved(cells);
+    car_->enableDents(game::dentCell);
+    for (const game::Dent& d : damage.takeDents()) car_->dent(d.cell, d.direction, d.amount, d.total);
+    car_->flushDents();
 }
 
 ShowroomView::~ShowroomView() {

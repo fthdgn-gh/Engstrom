@@ -10,6 +10,7 @@
 #include "game/race/part_wobble.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -115,6 +116,36 @@ bool wobbleChecks() {
     return ok;
 }
 
+// A saved car set up (docs/formats/damage.md, "Between races"): its damaged
+// cells dent the fresh model at half their damage, this race's part starts
+// clear, and the saved damage still counts towards each cell's cap.
+bool replayChecks() {
+    CarDamage damage;
+    damage.setShape(carShape(true));
+    std::array<float, game::DentGrid::kCells> cells{};
+    const int nose = game::dentCell({0, 10, 225});
+    cells[size_t(nose)] = 20.0f;  // full
+    damage.replaySaved(cells);
+    const std::vector<game::Dent> dents = damage.takeDents();
+    bool ok = !dents.empty();
+    float own = 0;
+    for (const game::Dent& d : dents) {
+        if (d.cell == nose) own += d.amount;
+    }
+    ok &= std::fabs(own - 10.0f) < 1e-3f;                // half its damage
+    ok &= damage.cellDents()[size_t(nose)] == 0.0f;      // this race's part clear
+    ok &= damage.part(DamageShape::FrontBumper) > 0.0f;  // the bumper's damage seeded
+    // A knock on the full cell dents nothing more there.
+    CarDamage::Knock k;
+    k.impulse = 4000.0f;
+    k.point = {0, 10, 225};
+    k.normal = {0, 0, -1};
+    damage.knock(k, false, nullptr);
+    for (const game::Dent& d : damage.takeDents()) ok &= d.cell != nose;
+    std::printf("%s: a saved car's damage replayed on its model\n", ok ? "ok  " : "FAIL");
+    return ok;
+}
+
 // A fixed run of knocks on two cars (one AI) with the failures checked
 // after each, front, rear, top and side, gentle to huge, upside down too.
 Trace run(bool bonnet) {
@@ -191,5 +222,6 @@ int main(int argc, char** argv) {
         if (!ok) ++failures;
     }
     if (!print && !wobbleChecks()) ++failures;
+    if (!print && !replayChecks()) ++failures;
     return failures == 0 ? 0 : 1;
 }

@@ -152,22 +152,46 @@ blow a second time and gives no message. A car with any body damage must
 be repaired before it races again ([career.md](career.md), "The cars"),
 so a race always starts with clean cells.
 
-When a car with saved damage is set up, the game replays each damaged
-cell at half its damage, along a random direction, with the neighbours'
-share 0.5, to dent the fresh model. Then it zeroes this race's part of
-the cells.
+When a car with saved damage is set up, the game replays it on the fresh
+model. A saved byte b gives the cell `b × (1/255) × 20` of earlier
+damage (a cell with some exists even where the model has no vertex).
+Then, cell by cell in the grid's order, each damaged cell puts its own
+damage aside, takes three random draws for a direction (the second, the
+first and the third, each `/32767 − 0.5`, normalised), and is hit with
+half its damage: a quarter goes to each cell round it first (each capped
+against its own earlier damage and this race's), in the order (yaw − 1),
+(yaw + 1), the roll before (same yaw, − 1, + 1), the roll after (same,
+− 1, + 1); a race's hits use the same order. Its damage goes back, this
+race's part of every cell is set to 0, and every part's looseness
+(below) is × 0.2; the parts' damage stays, so the bumpers and the
+bonnet start at the replayed value. The failures are the record's saved
+flags, not worked out again from the cells.
+
+No car starts a race with saved damage: a career car with any body
+damage must be repaired before it can be chosen, a pink slip's car is a
+fresh copy, and the rivals' and every non-career car's damage goes with
+the race (the rivals never keep damage). A career sprint's heats each
+start clean (the restart repairs), so the last heat's damage is what the
+car keeps. Where the replay shows is the workshop: a car's menu draws
+the car dented at half its damage.
 
 Port: `game::CarDamage::cellDents` gives each cell's damage this race, and
-the career adds it to the record after the race (`addRaceDamage`).
-**Open:** whether the save's cells run in the port's grid order (yaw ×
-16 + roll; assumed from the game's grid walk, not yet seen in a save), the
-replay (not needed while damaged cars can't race; which
-random generator draws its directions), whether the rivals' cars keep their
-damage, and the neon's slot that the repair puts back. The tyre and brake
+the career adds it to the record after the race (`addRaceDamage`); the
+replay is `game::CarDamage::replaySaved`, used by the workshop's car menu
+(`play::ShowroomView::showDamage`). The save's cells run in the grid's
+order (yaw × 16 + roll), as the game's code reads and writes them. Its
+random draws are the port's own C runtime sequence (the game's shared
+stream cannot be matched draw for draw; it moves only the vertices, not
+any amount). **Open (a live read):** whether the save byte is rounded to
+nearest (the game converts in the FPU's current mode, which Direct3D
+sets to nearest; the port truncates) and whether the binning truncates
+rather than rounds (one saved Poor car settles both); whether the
+dealer's purchase screen draws a Poor car's dents; the neon's slot that
+the repair puts back. The tyre and brake
 wear and the nitro used are kept too ([car-dynamics.md](car-dynamics.md#wear)).
 
 ## Not ported
 
-The replay of saved damage (above). The neon's damage and the crash jolts
+The replay of saved damage in a race (no car starts one damaged, above). The neon's damage and the crash jolts
 of force feedback ([force-feedback.md](force-feedback.md)) are ported. A
 restart repairs everything in the game (the port does too).

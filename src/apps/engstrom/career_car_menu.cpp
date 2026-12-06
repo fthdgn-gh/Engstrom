@@ -82,11 +82,20 @@ void CareerCarMenu::open(play::FrontEndWindow& w, game::career::Career& career, 
         menu->select(0);
     }
 
-    // The car in the garage, as it is. Open: its dents are not drawn yet; the
-    // soundtrack the game plays here for a car that needs no repair.
+    // The car in the garage, as it is: its saved dents replayed on it at
+    // half (docs/formats/damage.md, "Between races").
     const game::career::CareerCar& info = d.cars[size_t(game::career::recordCar(r, d))];
     view_ = std::make_unique<play::ShowroomView>(device_, gameDir_, widescreen_, play::ShowroomView::Kind::Garage,
                                                  info.id, game::career::recordLook(r, d));
+    if (r.hasDamageGrid) {
+        std::array<float, 256> cells{};
+        bool any = false;
+        for (size_t k = 0; k < cells.size(); ++k) {
+            cells[k] = float(r.damage[k]) * (1.0f / 255.0f) * 20.0f;
+            any = any || r.damage[k] != 0;
+        }
+        if (any) view_->showDamage(cells);
+    }
     s.setView("FRAME_CAR3D", [this](gfx::Device& dev, const scene::UiScreen::ViewRect& rect) {
         if (view_) view_->draw(dev, rect);  // (releaseView() may have let it go)
     });

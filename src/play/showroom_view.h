@@ -31,6 +31,10 @@ public:
     ShowroomView(const ShowroomView&) = delete;
     ShowroomView& operator=(const ShowroomView&) = delete;
 
+    // A saved car's damage drawn on it (each cell 0..20, the grid's order):
+    // the game replays it on the model at half (docs/formats/damage.md,
+    // "Between races").
+    void showDamage(const std::array<float, 256>& cells);
     // Time passes (each frame drawn): the turning, the orbit and the
     // camera's glide, on the game's 1/60 s steps.
     void step(float seconds);
