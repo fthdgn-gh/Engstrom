@@ -275,15 +275,10 @@ float upY(const physics::Vehicle& car) {
 int main() {
     // HandbrakeMu as the game reads it: over 100 and under 10000 becomes 10000.
     {
-        std::string text = "[BeginCar]
-";
+        std::string text = "[BeginCar]\n";
         for (const char* mu : {"0", "100", "4000", "10000", "15000"})
-            text += std::string("[BeginWheel]
-HandbrakeMu ") + mu + "
-[EndWheel]
-";
-        text += "[EndCar]
-";
+            text += std::string("[BeginWheel]\nHandbrakeMu ") + mu + "\n[EndWheel]\n";
+        text += "[EndCar]\n";
         const assets::CarDynamics d = assets::parseCarDynamics(text, "test");
         const float want[] = {0.0f, 100.0f, 10000.0f, 10000.0f, 15000.0f};
         bool ok = d.wheels.size() == 5;
