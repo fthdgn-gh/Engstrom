@@ -72,6 +72,13 @@ public:
     // Moves the car by `cm` as it is, keeping its motion (the AI's pull
     // towards its line).
     void moveBy(core::Vec3 cm);
+    // A replay's keyframe (docs/formats/replays.md, "Playing a replay"):
+    // the centre of gravity moves `weight` of the way to `centreM` (world,
+    // m) and the orientation as far towards the quaternion (x, y, z, w);
+    // weight 1 snaps. Its motion is kept.
+    void pullTo(core::Vec3 centreM, float qx, float qy, float qz, float qw, float weight);
+    // And the wheels' spin (rad/s, the first four) and the engine's (rpm).
+    void setSpins(const std::array<float, 4>& wheels, float engineRpm);
 
     // One game frame (docs/formats/car-dynamics.md, "A frame"): driving aids,
     // gearbox, contacts with `ground` and the `others` (collision impulses,

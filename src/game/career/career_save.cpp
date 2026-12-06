@@ -272,6 +272,10 @@ void checkCount(const core::ByteReader& r, int32_t n, int32_t most, const char* 
 
 } // namespace
 
+CarRecord readCarRecord(core::ByteReader& r) {
+    return readCar(r);
+}
+
 CareerState readCareerSave(const std::vector<uint8_t>& section) {
     core::ByteReader r(section, "CMSGlobal.sav");
     CareerState s;

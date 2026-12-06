@@ -28,6 +28,7 @@ add_library(engstrom_play STATIC
     race_opening.cpp
     race_screen.cpp
     race_setup.cpp
+    attract_race.cpp
     race_sound.cpp
     race_speech.cpp
     replay_screen.cpp

@@ -42,6 +42,7 @@ add_library(engstrom_game STATIC
     options/options.cpp
     race/car_damage.cpp
     race/part_wobble.cpp
+    race/replay_file.cpp
     race/car_wear.cpp
     race/car_looks.cpp
     race/car_value.cpp

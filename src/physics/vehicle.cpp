@@ -227,6 +227,37 @@ void Vehicle::moveBy(Vec3 cm) {
     updateWheelCentres();
 }
 
+void Vehicle::pullTo(Vec3 centreM, float qx, float qy, float qz, float qw, float weight) {
+    state_.position = state_.position + (centreM - state_.position) * weight;
+    // Slerp from the orientation towards the key, the short way round.
+    Quat a = state_.orientation;
+    Quat b{qw, qx, qy, qz};
+    float d = a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z;
+    if (d < 0.0f) {
+        b = {-b.w, -b.x, -b.y, -b.z};
+        d = -d;
+    }
+    float ka = 1.0f - weight, kb = weight;
+    if (d < 0.9995f) {
+        const float angle = std::acos(std::min(d, 1.0f)), s = std::sin(angle);
+        ka = std::sin((1.0f - weight) * angle) / s;
+        kb = std::sin(weight * angle) / s;
+    }
+    Quat q{ka * a.w + kb * b.w, ka * a.x + kb * b.x, ka * a.y + kb * b.y, ka * a.z + kb * b.z};
+    const float n = std::sqrt(q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z);
+    if (n > 0.0f) q = {q.w / n, q.x / n, q.y / n, q.z / n};
+    state_.orientation = q;
+    updateWheelCentres();
+}
+
+void Vehicle::setSpins(const std::array<float, 4>& wheels, float engineRpm) {
+    for (size_t w = 0; w < 4 && w < wheels_.size(); ++w) {
+        state_.wheel[w] = wheels[w];
+        wheels_[w].info.spin = wheels[w];
+    }
+    state_.engine = engineRpm * 0.10471976f;
+}
+
 Vec3 Vehicle::centre() const {
     return state_.position * 100.0f;
 }

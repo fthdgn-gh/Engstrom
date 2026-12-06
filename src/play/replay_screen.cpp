@@ -33,6 +33,12 @@ ReplayScreen::ReplayScreen(gfx::Device& device, const ScreenSettings& o, std::ve
     transitions_ = std::make_unique<frontend::WindowTransitions>(window_->window());
 }
 
+void ReplayScreen::setDemo() {
+    demo_ = true;
+    showPanel(false);
+    for (const char* id : {"ATTRACT", "ATTRACT_LOGO"}) window_->setVisible(id, true);
+}
+
 void ReplayScreen::opened() {
     transitions_->restart();
 }
@@ -71,6 +77,7 @@ ReplayScreen::Command ReplayScreen::update(const input::Actions& ui) {
     const bool left = pressed("LEFT", leftHeld_), right = pressed("RIGHT", rightHeld_);
     const bool select = pressed("SELECT", selectHeld_), next = pressed("SELECT2", nextHeld_);
     const bool back = pressed("BACK", backHeld_);
+    if (demo_) return left || right || select || next || back ? Command::Exit : Command::None;
     // Input while the transitions run completes them (docs/formats/front-end.md, "Input").
     if ((left || right || select || next || back) && transitions_->running()) transitions_->finish();
 
@@ -134,7 +141,7 @@ void ReplayScreen::draw(gfx::Device& device, float width, float height, float op
     window_->setText("RP_INFO", line(kTextState + state));
     window_->setValue("RP_METER", std::clamp(progress, 0.0f, 1.0f));
     window_->setText("RP_TOOLTIP", line(kTextTooltip + size_t(std::max(0, window_->selected("RP_MENU")))));
-    if (!hidden_) {
+    if (!hidden_ && !demo_) {
         for (const char* id : {"RP_NEXT_BUT", "RP_NEXT_TEXT"}) window_->setVisible(id, !paused_ && carCount_ >= 2);
         for (const char* id : {"RP_SEL_BUT", "RP_SEL_TEXT"}) window_->setVisible(id, !paused_);
     }

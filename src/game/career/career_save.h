@@ -6,6 +6,7 @@
 // read and written back is the same section. The port writes only its own
 // copy of a profile (docs/formats/saves.md, "The port").
 
+#include "core/byte_reader.h"
 #include "game/career/career_state.h"
 
 #include <cstdint>
@@ -18,6 +19,9 @@ inline constexpr size_t kCareerSaveSize = 48214;  // with every car's damage kep
 // Throws core::ParseError when the section ends early or a count is out of
 // range.
 CareerState readCareerSave(const std::vector<uint8_t>& section);
+// One car record (docs/formats/saves.md, "A car record"; a replay file's
+// cars too). Throws std::runtime_error on short data.
+CarRecord readCarRecord(core::ByteReader& r);
 std::vector<uint8_t> writeCareerSave(const CareerState& state);
 
 } // namespace game::career

@@ -31,6 +31,7 @@
 #if ENGSTROM_DEV_TOOLS
 #include "key_script.h"
 #endif
+#include "play/attract_race.h"
 #include "play/error_screen.h"
 #include "play/game_folder.h"
 #include "play/race_setup.h"
@@ -66,6 +67,7 @@ struct Args {
     std::string padPrompts;            // (testing) a pad's prompts whatever is used: letters, letters-mirrored, shapes
     bool exposure = true;              // the game's exposure in races (play::Exposure; open whether it runs)
     std::string keys;                  // (testing) scripted key presses (engstrom::KeyScript)
+    float attractIdle = 100.0f;        // seconds on the title screen before the attract demo (testing: --attract-idle)
     bool showMirror = false;           // (testing) a race shows the puddles' mirror in a corner
     bool passesWhenPaused = false;     // (testing) dev.toml [race] passes-when-paused
     std::string settings;              // the user's folder instead of the usual one (platform::settingsFolder)
@@ -106,6 +108,8 @@ bool parseArgs(int argc, char** argv, Args& a) {
             a.intro = false;
         } else if (arg == "--keys" && hasValue) {
             a.keys = argv[++i];
+        } else if (arg == "--attract-idle" && hasValue) {
+            a.attractIdle = std::strtof(argv[++i], nullptr);
         } else if (arg == "--show-mirror") {
             a.showMirror = true;
 #endif
@@ -440,7 +444,7 @@ int run(int argc, char** argv) {
         core::writePng(path.string(), image.width, image.height, image.rgba);
         core::logInfo("screenshot: " + path.string());
     };
-    std::unique_ptr<play::TrackSession> race;                    // the race being run, if any
+    std::unique_ptr<play::TrackSession> race;  // the race being run, if any
     // (Diagnostics) what the device holds around each race: the counts
     // before one race and the next should match (nothing a race made kept).
     const auto logHolding = [&device](const char* when) {
@@ -467,6 +471,20 @@ int run(int argc, char** argv) {
         }
     };
     engstrom::MenuStats menuStats;
+    // The attract demo (docs/formats/replays.md, "The attract demo"): after
+    // 100 s on the title screen with no input, attract1, the next time
+    // attract2, and so on.
+    float attractIdle = 0.0f;
+    int attractNext = 1;
+    std::unique_ptr<play::AttractRace> attract;
+    const auto anyInput = [](const platform::Devices& d) {
+        if (std::any_of(d.keys.begin(), d.keys.end(), [](bool k) { return k; })) return true;
+        for (const platform::Gamepad& g : d.gamepads) {
+            if (std::any_of(g.buttons.begin(), g.buttons.end(), [](bool b) { return b; })) return true;
+            if (std::any_of(g.axes.begin(), g.axes.end(), [](float a) { return std::fabs(a) > 0.5f; })) return true;
+        }
+        return false;
+    };
     while (!frontEnd.quit()) {
         core::flushLogIfDue();  // (lines waiting 2 s: never a write a frame)
         if (scriptQuit) break;  // (a frame after: a shot just asked for is taken)
@@ -499,6 +517,37 @@ int run(int argc, char** argv) {
         float seconds = std::min(0.1f, std::chrono::duration<float>(now - previous).count());
         previous = now;
 
+        if (!race && frontEnd.screen() == "start" && !frontEnd.messageUp()) {
+            attractIdle = anyInput(window->devices()) ? 0.0f : attractIdle + seconds;
+            if (attractIdle >= args.attractIdle) {
+                attractIdle = 0.0f;
+                attract = play::loadAttractRace(settings.gameDir, attractNext);
+                attractNext = attractNext == 1 ? 2 : 1;
+                play::TrackSession::Config c;
+                if (attract && play::arcadeRaceConfig(settings.gameDir, attract->spec, 0, c)) {
+                    c.entries = &attract->entries;
+                    c.looks = &attract->looks;
+                    c.spectated = 0;
+                    c.attract = &attract->file;
+                    c.screen = settings;
+                    c.widescreen = settings.widescreen;
+                    c.options = &options;
+                    c.intro = false;
+                    c.settingsFolder = settingsDir;
+                    c.exposure = args.exposure;
+                    c.uiSound = [&frontEnd](const std::string& name) { frontEnd.playSound(name); };
+                    frontEnd.stopMusic();
+                    frontEnd.releaseForRace();
+                    race = std::make_unique<play::TrackSession>(*device, *window, c);
+                    previous = now = std::chrono::steady_clock::now();
+                    seconds = 0.0f;
+                } else {
+                    attract.reset();
+                }
+            }
+        } else if (!race) {
+            attractIdle = 0.0f;
+        }
         // A race the front end asks for: loaded behind its loading screen,
         // then run until its results are left.
         if (!race && frontEnd.raceWanted()) {
@@ -562,7 +611,20 @@ int run(int argc, char** argv) {
             if (probeKeys && !probeKeysDown && device->setProbe(probe + 1)) ++probe;
             probeKeysDown = probeKeys;
 #endif
-            if (race->update(seconds) == play::TrackSession::Event::Leave) {
+            const play::TrackSession::Event event = race->update(seconds);
+            if (event == play::TrackSession::Event::Leave && attract) {
+                // The attract demo over: back to the title screen.
+                race.reset();
+                attract.reset();
+                frontEnd.attractEnded();
+                // The press that ended it counts no more (the game resets its input).
+                ui.update(window->devices(), 0.0);
+                keyReader.read(ui);
+                wasDown = anyDown(window->devices());
+
+                continue;
+            }
+            if (event == play::TrackSession::Event::Leave) {
                 std::vector<game::ArcadeProgress::Result> results;
                 for (const play::TrackSession::Outcome& o : race->finishes()) {
                     results.push_back({o.finished, o.place, o.sprintStanding, o.showOffScore, o.challengeFailed});

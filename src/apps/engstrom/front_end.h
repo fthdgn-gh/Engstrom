@@ -125,6 +125,8 @@ public:
     // (the loading screen again, then the race list, or the arcade results
     // when it brought news; the menu music starts again with them).
     void raceEnded(const std::vector<game::ArcadeProgress::Result>& results);
+    // Back from the attract demo: the title screen again.
+    void attractEnded() { opened(navigator_.top()); }
     // A UI sound by name (a race's menus play theirs through it).
     void playSound(const std::string& name) { audio_.play(name); }
     // A message of the flow file as its box shows it (empty: none).

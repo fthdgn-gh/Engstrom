@@ -20,6 +20,7 @@
 #include "game/race/race_car.h"
 #include "game/race/race_spec.h"
 #include "game/race/replay.h"
+#include "game/race/replay_file.h"
 #include "game/race/track_zones.h"
 #include "game/race/weather.h"
 #include "gfx/device.h"
@@ -74,7 +75,11 @@ public:
         int spectated = 0;
         int raceNumber = 0;
         const game::Replay* replay = nullptr;  // play this back instead of driving
-        float from = 0;                        // a replay simulated up to here first
+        // The attract demo (docs/formats/replays.md): the file's cars (the
+        // entries, made from its records) put where its keys say, the demo
+        // HUD; any button, or 80 % of the recording, leaves.
+        const game::ReplayFile* attract = nullptr;
+        float from = 0;  // a replay simulated up to here first
         bool autopilot = false, intro = true, motionBlur = true, widescreen = false, sound = true;
         bool xboxEffects = false, showCollision = false, record = false;
         int reflection = 3;      // the game's REFLECTION option, 0-3
@@ -124,7 +129,7 @@ public:
         // A career race's respect (its HUD readout, messages and finish
         // lines; null: none).
         std::shared_ptr<game::RespectFeed> respect;
-        bool career = false;  // a career race: its results offer no RETRY
+        bool career = false;      // a career race: its results offer no RETRY
         float bodyDamage = 0.0f;  // the player's car's saved body damage (career): lowers Show Off's multiplier
     };
     TrackSession(gfx::Device& device, platform::Window& window, const Config& config);

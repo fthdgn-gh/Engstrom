@@ -176,6 +176,12 @@ public:
         replaying_ = true;
     }
     bool replayEnded(float after = 0) const { return session_.replayEnded(after); }
+    // A replay file's cars put where its keys say (the attract demo); before
+    // the first update.
+    void playKeys(const game::ReplayFile* keys) {
+        session_.playKeys(keys);
+        replaying_ = true;
+    }
     // The seconds left before the start; before the first update.
     void startCountdown(float seconds) { session_.startCountdown(seconds); }
     void setPlayerHorn(bool on) { session_.setPlayerHorn(on); }

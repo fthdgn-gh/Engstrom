@@ -161,6 +161,10 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
             driver_->setAiLevel(c.race->aiLevel, c.race->aiLevelThrottle);
             driver_->setCareerGrid(c.race->career);
         }
+        if (c.attract) {
+            driver_->startCountdown(game::RaceSession::kKeysBeforeGo);
+            driver_->playKeys(c.attract);
+        }
         if (c.replay) {
             driver_->setHeat(c.replay->heat);
             driver_->startCountdown(c.replay->startHold);
@@ -177,7 +181,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         // Recorded (to save it, and in a race for the results menu's REPLAY).
         // (A SOLO run records nothing: it has no results to replay from.)
         // (Nor does a career test drive: it has no results and no end.)
-        if (c.record || (c.race && !c.replay && c.race->type != "Solo" && c.race->type != "TestDrive")) {
+        if (c.record || (c.race && !c.replay && !c.attract && c.race->type != "Solo" && c.race->type != "TestDrive")) {
             recording_.race = c.raceNumber;
             driver_->record(&recording_);
         }
@@ -222,7 +226,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         if (effects_) effects_->drawReflections(centre);
     });
     logMemory("effects");
-    if (driver_ && c.sound && c.race && c.race->career && !c.replay) {
+    if (driver_ && c.sound && c.race && c.race->career && !c.replay && !c.attract) {
         speech_ = std::make_unique<RaceSpeech>(c.gameDir, assets::language().letter);
         startSpeech();
     }
@@ -233,12 +237,19 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         if (effects_) sound_->setTrackSounds(*track_, effects_->defs());
         sound_->setGround(collision_.get());
     }
-    if (driver_ && c.race && !c.replay && c.intro && c.race->type != "Solo") {
+    if (driver_ && c.race && !c.replay && !c.attract && c.intro && c.race->type != "Solo") {
         opening_ = std::make_unique<RaceOpening>(c.gameDir, c.track, *track_, collision_.get(), *driver_, recording_);
     }
     // SOLO: no track intro, 4 s to the go (docs/formats/game-modes.md, "Custom race").
     if (driver_ && c.race && !c.replay && c.race->type == "Solo")
         driver_->startCountdown(game::RaceSession::kSkippedIntro);
+    // The attract demo: its HUD from the start, following the first car.
+    if (driver_ && c.attract) {
+        replayScreen_ =
+            std::make_unique<ReplayScreen>(device_, config_.screen, screen_->strings(), driver_->session().carCount());
+        replayScreen_->setDemo();
+        replayScreen_->opened();
+    }
     if (driver_ && c.pauseMenu) {
         PauseMenu::OptionsHooks hooks;
         if (c.options) {
@@ -794,7 +805,7 @@ TrackSession::Event TrackSession::update(float seconds) {
         // "The replay"), then the race at its speed.
         switch (replayScreen_->update(*uiActions_)) {
             case ReplayScreen::Command::Exit:
-                if (pause_) {  // the game asks "Quit Replay?"
+                if (pause_ && !config_.attract) {  // the game asks "Quit Replay?"
                     pause_->askQuitReplay(*uiActions_);
                     if (sound_) sound_->setMuted(true);
                     return Event::None;
@@ -833,7 +844,12 @@ TrackSession::Event TrackSession::update(float seconds) {
         if (sound_) sound_->setMuted(!replayScreen_->soundOn());
         // At the recording's end the screen goes black and it starts again
         // (it loops).
-        if (driver_->time() >= lastRace_.seconds()) {
+        // The attract demo ends at 80 % of its recording (docs/formats/replays.md).
+        if (config_.attract && driver_->session().keyTime() >= 0.8f * config_.attract->length) {
+            replayScreen_.reset();
+            return Event::Leave;
+        }
+        if (!config_.attract && driver_->time() >= lastRace_.seconds()) {
             waitForReplay("restart_replay");
             return Event::None;
         }

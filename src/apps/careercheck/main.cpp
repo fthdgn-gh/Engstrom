@@ -37,6 +37,7 @@
 #include "game/career/career_tuning.h"
 #include "game/race/race_session.h"
 #include "game/race/race_track.h"
+#include "game/race/replay_file.h"
 #include "physics/collision_mesh.h"
 
 #include <cmath>
@@ -707,6 +708,33 @@ int main(int argc, char** argv) {
         afterIntro |= std::string(argv[i]) == "--after-intro";
     }
     try {
+        // A replay file pair (docs/formats/replays.md): its race, cars and
+        // keys, and car 0 sampled through the recording.
+        if (std::string(argv[2]) == "--replay" && argc > 3) {
+            const std::string base = std::string(argv[1]) + "/" + argv[3];
+            const auto hdr = core::GameFiles::readFile(base + ".hdr"), dat = core::GameFiles::readFile(base + ".dat");
+            if (!hdr || !dat) throw std::runtime_error("no " + base + ".hdr/.dat");
+            const game::ReplayFile f = game::readReplayFile(*hdr, *dat);
+            std::printf("%s (%s): type %d, %d laps, time %d, weather %d, %.3f s, %zu cars\n", f.route.c_str(),
+                        f.routeName.c_str(), f.raceType, f.laps, f.timeOfDay, f.weather, double(f.length),
+                        f.cars.size());
+            for (size_t c = 0; c < f.cars.size(); ++c) {
+                const std::vector<game::ReplayKey>& k = f.keys[c];
+                std::printf("  car %zu %s: %zu keys, %.2f..%.2f s\n", c, f.cars[c].name.data(), k.size(),
+                            k.empty() ? 0.0 : double(k.front().time), k.empty() ? 0.0 : double(k.back().time));
+            }
+            for (float t : {0.0f, 4.0f, 10.0f, 10.1f, 30.0f, f.length}) {
+                game::ReplayKey k;
+                if (!game::sampleReplay(f, 0, t, k)) continue;
+                std::printf(
+                    "  car 0 at %6.2f s: (%.2f %.2f %.2f) q (%.3f %.3f %.3f %.3f) gear %d rpm %.0f thr %.2f "
+                    "steer %.2f wheel %.1f\n",
+                    double(t), double(k.position.x), double(k.position.y), double(k.position.z), double(k.qx),
+                    double(k.qy), double(k.qz), double(k.qw), k.gear, double(k.rpm), double(k.throttle),
+                    double(k.steering), double(k.wheelSpin[0]));
+            }
+            return 0;
+        }
         const auto data = loadCareerData(argv[1]);
         if (std::string(argv[2]) == "--new") {
             const uint32_t seed = argc > 3 && argv[3][0] != '-' ? uint32_t(std::strtoul(argv[3], nullptr, 10)) : 1;

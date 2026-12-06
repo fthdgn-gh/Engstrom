@@ -7,7 +7,11 @@ same recording, written out, is a replay file pair: a header (`.hdr`)
 and the keyframes (`.dat`).
 
 **Status:** decoded (the layout below, checked against the shipped
-files); not yet read by the port.
+files). The port reads them (`game::readReplayFile`, `game::sampleReplay`;
+`careercheck <folder> --replay <name>` prints one) and plays the attract
+demo (`play::loadAttractRace`, `game::RaceSession::playKeys`, the demo HUD
+in `play::ReplayScreen`). Its camera follows the first car (the game's
+opening shot is open).
 
 ## Where they are used
 
@@ -74,8 +78,8 @@ An entry (33 bytes):
 | Offset | Size | Field | Unpacked |
 |---|---|---|---|
 | 0x00 | 4 | time, seconds (float) | |
-| 0x04 | 4 × 2 | orientation quaternion x, y, z, w, each u16 | `u / 32767 − 1` |
-| 0x0c | 3 × 4 | position (floats, cm) | |
+| 0x04 | 4 × 2 | orientation quaternion w, x, y, z, each u16 (w first: the cars on the grid read as a turn about y) | `u / 32767 − 1` |
+| 0x0c | 3 × 4 | position of the centre of gravity (floats, metres) | |
 | 0x18 | 4 × 1 | the four wheels' spin | `b × 1.5686 − 100` rad/s |
 | 0x1c | 1 | engine speed | `b × 10000 / 255` rpm |
 | 0x1d | 1 | bits 0–1 throttle × 3; bits 2–7 the loose-part bits (always 0) | throttle: the **whole byte** / 3, held to 0..1 |

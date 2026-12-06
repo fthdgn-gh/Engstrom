@@ -17,6 +17,7 @@
 #include "game/race/part_wobble.h"
 #include "game/race/race_progress.h"
 #include "game/race/replay.h"
+#include "game/race/replay_file.h"
 #include "game/race/route_line.h"
 #include "game/race/show_off.h"
 #include "game/race/track_zones.h"
@@ -344,6 +345,16 @@ public:
         playing_ = replay;
         if (replay && replay->autopilot) autopilot_ = true;
     }
+    // Puts the cars where a replay file's keys say instead of driving them
+    // (the attract demo; docs/formats/replays.md, "Playing a replay"): each
+    // step a car takes its key's pedals, steering, nitro and gear and steps,
+    // then moves 70 % of the way to the key's place and turn and takes its
+    // wheels' and engine's spin. The cars are the file's, in its order. Set
+    // before the first update; `keys` is kept by the caller.
+    void playKeys(const ReplayFile* keys) { keys_ = keys; }
+    // The time in the replay file: its recording starts 4.005 s before the go.
+    float keyTime() const { return clock_ + kKeysBeforeGo; }
+    static constexpr float kKeysBeforeGo = 4.005f;
     // Whether the replay's input ran out at least `after` seconds ago.
     bool replayEnded(float after = 0) const {
         return playing_ && stepIndex_ >= playing_->steps.size() + size_t(after / kStep);
@@ -423,6 +434,7 @@ private:
     bool recoverRequested_ = false;
     bool launched_ = false;  // first gear went in at the start
     Replay* recording_ = nullptr;
+    const ReplayFile* keys_ = nullptr;
     const Replay* playing_ = nullptr;
     size_t stepIndex_ = 0;
 };

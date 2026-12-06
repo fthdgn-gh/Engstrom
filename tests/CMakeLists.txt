@@ -60,6 +60,11 @@ target_link_libraries(damage_test PRIVATE engstrom_game)
 target_compile_options(damage_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME damage COMMAND damage_test)
 
+add_executable(replay_file_test replay_file_test.cpp)
+target_link_libraries(replay_file_test PRIVATE engstrom_game)
+target_compile_options(replay_file_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME replay_file COMMAND replay_file_test)
+
 add_executable(movers_test movers_test.cpp)
 target_link_libraries(movers_test PRIVATE engstrom_scene)
 target_compile_options(movers_test PRIVATE ${ENGSTROM_WARNINGS})

@@ -35,6 +35,10 @@ public:
     bool soundOn() const { return !paused_ && !fastForward_ && speed_ == 1.0f; }
     // Back to playing at normal speed (a restart).
     void play();
+    // The attract demo's (docs/formats/replays.md, "The attract demo"): no
+    // panel, "DEMO MODE - PRESS ANY BUTTON TO EXIT" and the logo; any press
+    // exits.
+    void setDemo();
     // The window (re)opened, after the PLEASE WAIT: its elements' transitions
     // play again.
     void opened();
@@ -46,6 +50,7 @@ public:
     void draw(gfx::Device& device, float width, float height, float opened, float frameSeconds, float progress);
 
 private:
+    bool demo_ = false;
     void showPanel(bool on);
 
     std::unique_ptr<scene::UiScreen> window_;

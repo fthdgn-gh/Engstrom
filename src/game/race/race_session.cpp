@@ -316,6 +316,18 @@ void RaceSession::step() {
                 v.setGear(2);
             }
         }
+        // A replay file's car: its key's controls (docs/formats/replays.md).
+        ReplayKey key;
+        const bool keyed = keys_ && sampleReplay(*keys_, size_t(index), keyTime(), key);
+        if (keyed) {
+            c = {};
+            c.throttle = key.throttle;
+            c.brake = key.brake ? 0.5f : 0.0f;
+            c.steering = key.steering;
+            c.nitro = key.nitro;
+            car.horn = false;  // the demo's horns stay silent
+            if (car.vehicle->gear() != key.gear) car.vehicle->setGear(key.gear);
+        }
         // The damage's failures (docs/formats/damage.md, "What fails"): the
         // pull, the leak, the blown turbo. A human at the wheel: the player's
         // car until it finishes (then the AI drives it).
@@ -330,8 +342,12 @@ void RaceSession::step() {
         }
         car.offroad.apply(*car.vehicle, kStep, wet_);
         car.vehicle->step(kStep, c, ground_, vehicles);
+        if (keyed) {
+            car.vehicle->pullTo(key.position, key.qx, key.qy, key.qz, key.qw, 0.7f);
+            car.vehicle->setSpins(key.wheelSpin, key.rpm);
+        }
         car.effects.update(*car.vehicle, kStep, car.player);
-        knock(car, human);
+        if (!keys_) knock(car, human);  // (whether a replay's cars take damage is open)
         // The brakes do not wear on the grid: the port holds every car there
         // on its brake, where the game's AI holds its handbrake.
         car.wear.step(*car.vehicle, car.effects, car.crash, kStep, showOffMinutes_ > 0.0f,
@@ -373,10 +389,10 @@ void RaceSession::step() {
             ++car.splits;
         }
         // Fell off the world: back onto the line.
-        if (positionOf(*car.vehicle).y < -100000.0f) recover(int(&car - cars_.data()));
+        if (positionOf(*car.vehicle).y < -100000.0f && !keys_) recover(int(&car - cars_.data()));
         // The game's timers and recovery (docs/formats/opponents.md, "Recovery"): an AI car stuck, or
         // fallen under its line, goes back onto it (the player's on autopilot too).
-        if (car.ai.tick(*car.vehicle, s, kStep) && (!car.player || autopilot_) && resetCooldown_ <= 0.0f) {
+        if (car.ai.tick(*car.vehicle, s, kStep) && (!car.player || autopilot_) && resetCooldown_ <= 0.0f && !keys_) {
             recover(index);
             resetCooldown_ = kResetCooldown;
         }
