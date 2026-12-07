@@ -1,6 +1,6 @@
 # The PS Vita's first-run options (over Engstrom's defaults; the settings
-# file's form, docs/port/frontend.md "Setup"). Only a fresh settings.toml
-# takes them; the player's own choices are kept after that. The console's
+# file's form, docs/port/frontend.md "Setup"): a fresh settings.toml's, and
+# what an older one leaves out; the player's own choices are kept. The console's
 # GPU is small (docs/port/vita.md): the effects that cost whole passes start
 # lower, the game itself is the same.
 
@@ -19,3 +19,8 @@ widescreen = true
 # The Vita's own layout (config/controls-vita.toml): no L2 / R2 or stick clicks.
 [controls]
 preset = "vita"
+
+# Split screen's player 2: a paired PS3 pad, which has L2 / R2 and stick
+# clicks (the Vita's own layout has neither): MODERN.
+[player-2]
+controls-preset = "modern"

@@ -38,20 +38,13 @@ int gameLanguageSetting() {
     return play::readGameRegistry().language;
 }
 
-game::Options loadOptions(const std::string& settingsFolder, bool* fresh) {
-    const std::filesystem::path path = settingsPath(settingsFolder);
-    if (const auto data = core::GameFiles::readFile(path.string())) {
-        try {
-            return game::parseOptions(std::string(data->begin(), data->end()), path.string());
-        } catch (const core::ParseError& e) {
-            core::logWarning(std::string(e.what()) + "; the default options");
-            return {};
-        }
-    }
+namespace {
+
+// The platform's own choices (config/defaults/<target>.toml, the settings
+// file's form: the PS5's graphics at their highest, a console's controls):
+// a first run's, and what a settings file leaves out.
+game::Options platformDefaults() {
     game::Options options;
-    // The platform's own first-run choices (config/defaults/<target>.toml,
-    // the settings file's form: the PS5's graphics at their highest), then
-    // what the original game had.
     for (const core::GameFiles::ConfigText& file :
          core::GameFiles::readConfigLayers("defaults/" + platform::target() + ".toml")) {
         try {
@@ -61,6 +54,23 @@ game::Options loadOptions(const std::string& settingsFolder, bool* fresh) {
             core::logWarning(e.what());
         }
     }
+    return options;
+}
+
+} // namespace
+
+game::Options loadOptions(const std::string& settingsFolder, bool* fresh) {
+    const std::filesystem::path path = settingsPath(settingsFolder);
+    game::Options options = platformDefaults();
+    if (const auto data = core::GameFiles::readFile(path.string())) {
+        try {
+            return game::parseOptions(std::string(data->begin(), data->end()), path.string(), options);
+        } catch (const core::ParseError& e) {
+            core::logWarning(std::string(e.what()) + "; the default options");
+            return options;
+        }
+    }
+    // A first run: then what the original game had.
     bool fromProfile = false;
     if (game::applyGameGraphics(gameRegCf1(), options)) core::logInfo("options: the graphics from the game's reg.cf1");
     // The display as the game's JuicedConfig.exe left it (Windows registry).

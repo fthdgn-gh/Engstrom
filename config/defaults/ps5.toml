@@ -1,6 +1,6 @@
 # The PS5's first-run options (over Engstrom's defaults; the settings file's
-# form, docs/port/frontend.md "Setup"). Only a fresh settings.toml takes them;
-# the player's own choices are kept after that. The console has the power
+# form, docs/port/frontend.md "Setup"): a fresh settings.toml's, and what an
+# older one leaves out; the player's own choices are kept. The console has the power
 # for the game's highest graphics, and only ever shows the full screen.
 
 [graphics]
@@ -18,3 +18,7 @@ widescreen = true
 # The DualSense layout (config/controls-playstation.toml).
 [controls]
 preset = "playstation"
+
+# Split screen's player 2: a second DualSense, the same layout.
+[player-2]
+controls-preset = "playstation"

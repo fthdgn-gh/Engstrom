@@ -424,7 +424,9 @@ its defaults, then the platform's own (`config/defaults/<target>.toml`,
 the settings file's form: the PS5's sets every graphics option to its
 highest and the full screen), then the game's graphics from its
 `reg.cf1` where there is one ([startup.md](startup.md));
-`game::Options`. Applied so far: the front end's music and UI sound
+`game::Options`. A settings file is read over the platform's defaults, so
+an option an older file lacks (one added since) takes the platform's
+value. Applied so far: the front end's music and UI sound
 volumes, the race's sound (SFX), units, track map, driver aid info,
 motion blur, reflections, steering sensitivity, and LIGHT FLARES gating
 the exposure. Stored, not applied yet: speech, auto gears, the

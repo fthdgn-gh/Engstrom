@@ -1,9 +1,15 @@
-# Switch 2 first-run options (over Engstrom's defaults; docs/port/switch2.md).
+# The Switch 2's own options (over Engstrom's defaults; docs/port/switch2.md):
+# a fresh settings.toml's, and what an older one leaves out.
 # The GPU is a desktop-class one: graphics stay at Engstrom's defaults.
 
 # The Switch layout (config/controls-switch.toml).
 [controls]
 preset = "switch"
+
+# Split screen's player 2: a Joy-Con held sideways or a Pro Controller,
+# the same layout (a lone Joy-Con's SL / SR are its ZL / ZR).
+[player-2]
+controls-preset = "switch"
 
 [display]
 fullscreen = true
