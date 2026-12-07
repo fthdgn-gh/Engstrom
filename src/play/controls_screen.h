@@ -43,6 +43,8 @@ public:
     // Presses waited for only on these devices (split screen's player 2:
     // their pad); none: any.
     void setSeat(std::optional<input::Seat> seat) { seat_ = seat; }
+    // The keyboard is this page's player's (no seat: everything is).
+    bool keyboardMine() const { return !seat_ || seat_->keyboard; }
     // The rows and the page's words read again (a new language).
     void readText(const std::vector<std::string>& strings);
     enum class Result { None, Done, Back };

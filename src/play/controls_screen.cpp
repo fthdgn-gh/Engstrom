@@ -125,7 +125,7 @@ void ControlsScreen::open(FrontEndWindow& w) {
     load(presets_[0].name, defaults_);  // the game's own (CLASSIC)
     brakeReverses_ = controls_.brakeReverses();
     focus_ = -2;
-    column_ = Column::Keyboard;
+    column_ = keyboardMine() ? Column::Keyboard : Column::Pad;
     capturing_ = false;
     scene::UiScreen& s = w.screen();
     if (!s.has("CTL_DONE")) {  // the window is kept: made once
@@ -481,6 +481,8 @@ ControlsScreen::Result ControlsScreen::step(FrontEndWindow& w, frontend::UiCode 
                 brakeReverses_ = !brakeReverses_;
                 sounds.play("SELECT");
                 show(w);
+            } else if (onRow && !keyboardMine()) {
+                sounds.play("NO");  // a pad's player: no keys of theirs to bind
             } else if (onRow) {
                 column_ = column_ == Column::Keyboard ? Column::Pad : Column::Keyboard;
                 sounds.play("SELECT");

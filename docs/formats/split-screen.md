@@ -172,7 +172,8 @@ race N.
   `Controls2`; without a driver, settings.toml's `[player-2]` and
   `controls-2.toml`). Player 2's in-race OPTIONS list shows CONTROLS (only
   when player 2 paused); the page always edits player 2's, reads their
-  pad alone and waits for presses on it alone. Its DONE applies them at
+  pad alone and waits for presses on it alone (only the PAD column: the
+  keyboard is not theirs). Its DONE applies them at
   once.
 - The menus: MULTIPLAY opens `multi` (the PC game's goes to the LAN
   search); SPLITSCREEN is greyed until two devices are connected (the
