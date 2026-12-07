@@ -164,10 +164,8 @@ on.options = "goto opts_bg"
 on.extras  = "goto extras"
 on.quit    = "message quit_to_windows"
 on.back    = "message lose_progress"
-# A console's own button leaves a program: no QUIT row there. The Switch 2
-# keeps it: quitting returns to hbmenu, steadier than HOME's way out.
-target.vita.erase = ["quit"]
-target.ps5.erase  = ["quit"]
+# QUIT on every target: on the consoles it is a steadier way out than their
+# own buttons (the Switch 2's HOME through hbmenu).
 
 # "Quit to Windows" (english.txt 1608) and "ARE YOU SURE?" (86); elsewhere
 # than Windows only the question (the game has no other quit line).
@@ -177,6 +175,8 @@ lines              = [1608, 86]
 target.linux.lines = [86]
 target.macos.lines = [86]
 target.switch2.lines = [86]
+target.vita.lines    = [86]
+target.ps5.lines     = [86]
 on.yes             = "quit"
 
 # Back on the main menu: a warning about losing unsaved progress; YES returns

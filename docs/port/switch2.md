@@ -58,8 +58,8 @@ same name (building.md, "Releases").
 - First run: full screen, widescreen (`config/defaults/switch2.toml`); the
   graphics keep Engstrom's defaults, the GPU being a desktop-class one.
 - The main menu keeps QUIT (only "ARE YOU SURE?"): leaving returns to
-  hbmenu, steadier than leaving through HOME (the other consoles have no
-  QUIT; `config/frontend.toml`).
+  hbmenu, steadier than leaving through HOME (the Vita and PS5 keep it
+  too; `config/frontend.toml`).
 - **Controls**: the NINTENDO SWITCH preset (`config/controls-switch.toml`)
   on a first run: ZR gas, ZL brake, B nitro, A handbrake, Y reverse, X
   change view, R / L gears. The Switch's ports of other consoles' racing
