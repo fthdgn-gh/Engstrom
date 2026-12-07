@@ -11,3 +11,7 @@ out/
 # Python
 __pycache__/
 *.pyc
+
+# Android: Gradle's caches and the machine's SDK path
+android/.gradle/
+android/local.properties

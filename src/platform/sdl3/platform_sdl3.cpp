@@ -18,6 +18,10 @@
 #include <stdexcept>
 #include <vector>
 
+#ifdef SDL_PLATFORM_ANDROID
+#include "android_files.h"
+#endif
+
 #ifdef __SWITCH__
 #include "switch_controllers.h"
 
@@ -605,6 +609,9 @@ std::string defaultSettingsFolder() {
     // The Vita (homebrew): ux0:data, where homebrew keeps its files.
     SDL_CreateDirectory("ux0:data/Engstrom");
     return "ux0:data/Engstrom/";
+#elif defined(SDL_PLATFORM_ANDROID)
+    // Android: the app's external files folder, beside the game's files.
+    return android_files::userFolder();
 #else
     // No organisation folder: %APPDATA%\Engstrom\ on Windows,
     // ~/.local/share/Engstrom/ on Linux (XDG_DATA_HOME),
@@ -618,6 +625,10 @@ std::string defaultSettingsFolder() {
 }
 
 std::string executableFolder() {
+#ifdef SDL_PLATFORM_ANDROID
+    // Android: config/ and data/ copied out of the APK.
+    return android_files::programFolder();
+#endif
     const char* path = SDL_GetBasePath();  // owned by SDL
     return path ? std::string(path) : std::string();
 }
@@ -667,6 +678,9 @@ std::vector<std::string> gameFolderHints() {
 #elif defined(__vita__)
     // The Vita: the user's folder itself, then the other memory devices'.
     return {"ux0:data/Engstrom", "uma0:data/Engstrom", "imc0:data/Engstrom"};
+#elif defined(SDL_PLATFORM_ANDROID)
+    // Android: the app's external files folder (the settings' too).
+    return {android_files::userFolder()};
 #else
     return {};
 #endif

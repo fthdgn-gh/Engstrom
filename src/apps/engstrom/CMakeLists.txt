@@ -1,5 +1,5 @@
 # The game itself: the front end, then the races (docs/port/frontend.md).
-add_executable(engstrom
+set(engstrom_sources
     main.cpp
     front_end.cpp
     menu_stats.cpp
@@ -35,6 +35,14 @@ add_executable(engstrom
     profile_store.cpp
     settings_file.cpp
 )
+if(ANDROID)
+    # Android: the library SDL's Java activity loads, libmain.so (android/,
+    # docs/port/android.md).
+    add_library(engstrom SHARED ${engstrom_sources})
+    set_target_properties(engstrom PROPERTIES OUTPUT_NAME main)
+else()
+    add_executable(engstrom ${engstrom_sources})
+endif()
 # The testing options (--keys and the like) only in a developer build.
 if(ENGSTROM_DEV_TOOLS)
     target_sources(engstrom PRIVATE key_script.cpp)

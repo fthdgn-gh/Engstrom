@@ -7,7 +7,8 @@ diagonals here (no font), so the SVG and the PNG look the same everywhere.
 Outputs: banner.svg, banner.png (1280 x 320), icon.svg, icon.png (512),
 icon.ico (16..256), icon.icns (macOS, 16..1024); and the PS Vita's LiveArea
 images in cmake/vita/sce_sys/, the PS5's backgrounds in cmake/ps5/sce_sys/ and
-the Switch 2's NRO icon, cmake/switch2/icon.jpg.
+the Switch 2's NRO icon, cmake/switch2/icon.jpg; Android's launcher icons in
+android/app/src/main/res/mipmap-*/.
 Needs Pillow and, for the PS5's BC7, numpy.
 """
 
@@ -477,6 +478,18 @@ def switch2_icon(out):
     img.convert("RGB").resize((256, 256), Image.LANCZOS).save(os.path.join(out, "icon.jpg"), quality=92)
 
 
+ANDROID_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "android", "app", "src", "main", "res")
+
+
+def android_icons(out):
+    """The launcher icon at Android's five densities (mipmap-*/ic_launcher.png)."""
+    img, _ = icon_drawing()
+    for density, size in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)):
+        folder = os.path.join(out, "mipmap-" + density)
+        os.makedirs(folder, exist_ok=True)
+        img.resize((size, size), Image.LANCZOS).save(os.path.join(folder, "ic_launcher.png"))
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     banner(os.path.join(OUT, "banner.png"), os.path.join(OUT, "banner.svg"))
@@ -485,8 +498,9 @@ def main():
     vita_livearea(VITA_OUT)
     ps5_backgrounds(PS5_OUT)
     switch2_icon(SWITCH2_OUT)
-    print("written to", os.path.normpath(OUT), os.path.normpath(VITA_OUT), os.path.normpath(PS5_OUT), "and",
-          os.path.normpath(SWITCH2_OUT))
+    android_icons(ANDROID_OUT)
+    print("written to", os.path.normpath(OUT), os.path.normpath(VITA_OUT), os.path.normpath(PS5_OUT),
+          os.path.normpath(SWITCH2_OUT), "and", os.path.normpath(ANDROID_OUT))
 
 
 if __name__ == "__main__":

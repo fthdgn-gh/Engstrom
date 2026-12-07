@@ -1,0 +1,17 @@
+// Engstrom for Android (docs/port/android.md): SDL's Java activity around the
+// game's native library, built from the repository's CMake project.
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = 'engstrom'
+include ':app'

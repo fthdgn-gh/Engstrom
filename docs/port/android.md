@@ -1,0 +1,80 @@
+# Android
+
+Engstrom on Android is the same game in SDL's Android shell: SDL's Java
+activity, and the game built by the NDK as the native library it loads.
+In progress: the build is set up; nothing has run on a phone or the
+emulator yet, and there are no touch controls (a pad works through SDL).
+
+## How it is built
+
+The Android project is `android/` (Gradle), on SDL's `android-project` at
+the SDL version `cmake/Dependencies.cmake` fetches (3.4.22): the Android
+Gradle Plugin 8.9.1, Gradle 8.12 (the wrapper checks the download's
+SHA-256), compile and target SDK 35, NDK 28.2.13676358, CMake 3.31.5.
+The minimum is Android 8 (SDK 26). The application ID is
+`com.fthdgn.engstrom`.
+
+What it needs, once:
+
+- the Android SDK command-line tools, then with their `sdkmanager`:
+  `platform-tools`, `platforms;android-35`, `build-tools;35.0.0`,
+  `ndk;28.2.13676358`, `cmake;3.31.5` (and for the emulator `emulator`,
+  `system-images;android-35;google_apis;x86_64`);
+- a JDK that Gradle 8.12 runs on: 17 to 23 (21 is used here; a newer
+  system JDK is too new for it), named by `JAVA_HOME` for the build;
+- `android/local.properties` with `sdk.dir=` the SDK's folder (not
+  committed).
+
+Then, in `android/`: `gradlew assembleDebug` (the APK in
+`app/build/outputs/apk/debug/`), or `gradlew installDebug` with a phone or
+the emulator attached.
+
+What the build does:
+
+1. **SDL's Java side**: the `sdlJava` task fetches SDL's
+   `android-project/app/src/main/java` at that tag (a sparse, shallow clone
+   into `app/build/`), so the Java and the C side are always the same
+   version. Engstrom's activity (`com.fthdgn.engstrom.EngstromActivity`)
+   is SDL's, loading only `libmain.so`: SDL is linked into it statically.
+2. **The game**: the repository's CMake project, target `engstrom`, which
+   on Android is a shared library named `main` (src/apps/engstrom), for
+   `arm64-v8a` (phones) and `x86_64` (the emulator). `main.cpp` includes
+   `SDL_main.h` there: SDL's activity calls the game's `main`. The CMake
+   build lives in `build/android/` (short paths: the dependencies' source
+   trees nest deep). No FFmpeg yet (no movies or music).
+3. **Engstrom's own files**: `config/` and `data/` go into the APK's
+   assets with a list of them, `engstrom-files.txt` (the version, then each
+   file's MD5 and path).
+
+## Files
+
+- **Engstrom's own files**: an APK's assets cannot be read as files, so at
+  start the game copies them into the app's internal storage
+  (`files/program/`) when the APK's list differs from the copy's (a new
+  APK), then uses that folder as its program folder
+  (`src/platform/sdl3/android_files.cpp`).
+- **The game's files** (the user's Juiced folder) and **Engstrom's own**
+  (settings, saves, the log): the app's external files folder,
+  `Android/data/com.fthdgn.engstrom/files/`, reachable over USB from a PC
+  and with `adb push`. Their names never clash.
+
+## The GPU
+
+SDL_gpu draws with Vulkan. Of the features SDL asks a Vulkan device for by
+default, the renderer uses only depth clamping: the others (anisotropy,
+clip distances, the first instance of indirect draws) are not asked for,
+so GPUs without them, common in phones, still qualify. A GPU without depth
+clamping too gets a device without it, and the pipelines clip depth
+instead (`device_sdl_gpu.cpp`, `createDevice`; the log says so).
+
+## Open
+
+- Run it: the emulator first, then a phone.
+- Touch controls: a layout per race type (Sprint and the others), as a
+  device of the action layer.
+- Leaving the app (the home button) and coming back: the window's surface
+  goes away; the frame loop must stop until it returns.
+- FFmpeg for Android (movies, music).
+- Choosing the game's folder with Android's file picker instead of
+  copying it into the app's folder.
+- Release signing and the store.

@@ -1,0 +1,116 @@
+// Engstrom's APK (docs/port/android.md): the game is the repository's CMake
+// project, built by the NDK as libmain.so; SDL's Java side, at the SDL tag
+// cmake/Dependencies.cmake fetches; config/ and data/ as assets, with a list
+// the game copies them out by (src/platform/sdl3/android_files.cpp).
+import groovy.io.FileType
+import java.security.MessageDigest
+
+plugins {
+    id 'com.android.application'
+}
+
+def repo = file('../..')
+// SDL's tag: the Java side must be the same version as the C side.
+def sdlTag = (file("$repo/cmake/Dependencies.cmake").text =~ /GIT_REPOSITORY https:\/\/github\.com\/libsdl-org\/SDL\.git\s+GIT_TAG (\S+)/)[0][1]
+// The version, once, in CMakeLists.txt; the version code from it (1.2.3 -> 10203).
+def version = (file("$repo/CMakeLists.txt").text =~ /project\(Engstrom VERSION (\d+)\.(\d+)\.(\d+)/)[0]
+def versionText = "${version[1]}.${version[2]}.${version[3]}"
+def versionNumber = version[1].toInteger() * 10000 + version[2].toInteger() * 100 + version[3].toInteger()
+
+def sdlJava = layout.buildDirectory.dir("sdl-$sdlTag").get().asFile
+def engstromAssets = layout.buildDirectory.dir('engstrom-assets').get().asFile
+
+android {
+    // The application ID the stores know the game by: it never changes.
+    namespace = 'com.fthdgn.engstrom'
+    compileSdk = 35
+    ndkVersion = '28.2.13676358'
+
+    defaultConfig {
+        applicationId = 'com.fthdgn.engstrom'
+        minSdk = 26
+        targetSdk = 35
+        versionCode = versionNumber
+        versionName = versionText
+        externalNativeBuild {
+            cmake {
+                arguments '-DANDROID_STL=c++_static'
+                targets 'engstrom'
+                // Phones (arm64) and the emulator (x86_64).
+                abiFilters 'arm64-v8a', 'x86_64'
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path "$repo/CMakeLists.txt"
+            version '3.31.5'
+            // Short paths (the dependencies' source trees nest deep).
+            buildStagingDirectory "$repo/build/android"
+        }
+    }
+
+    sourceSets {
+        main {
+            java.srcDirs += "$sdlJava/android-project/app/src/main/java"
+            assets.srcDirs += engstromAssets
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = false
+        }
+    }
+
+    lint {
+        abortOnError = false
+    }
+}
+
+// SDL's Java sources at that tag (only them: a sparse, shallow clone).
+tasks.register('sdlJava') {
+    outputs.dir sdlJava
+    doLast {
+        if (!new File(sdlJava, 'android-project/app/src/main/java/org/libsdl/app/SDLActivity.java').exists()) {
+            project.delete(sdlJava)
+            project.exec {
+                commandLine 'git', 'clone', '--quiet', '--depth', '1', '--branch', sdlTag, '--filter=blob:none',
+                        '--sparse', 'https://github.com/libsdl-org/SDL.git', sdlJava.path
+            }
+            project.exec {
+                commandLine 'git', '-C', sdlJava.path, 'sparse-checkout', 'set', 'android-project/app/src/main/java'
+            }
+        }
+    }
+}
+
+// config/ and data/ as assets, and their list: a first line naming the
+// build, then "<md5> <path>" per file. The game copies them out again when
+// the list differs from its copy's.
+tasks.register('engstromAssets') {
+    inputs.dir "$repo/config"
+    inputs.dir "$repo/data"
+    outputs.dir engstromAssets
+    doLast {
+        project.delete(engstromAssets)
+        project.copy {
+            from("$repo/config") { into 'config' }
+            from("$repo/data") { into 'data' }
+            into engstromAssets
+        }
+        def files = []
+        engstromAssets.eachFileRecurse(FileType.FILES) { files << it }
+        def lines = ["engstrom $versionText"]
+        files.collect { engstromAssets.toPath().relativize(it.toPath()).toString().replace('\\', '/') }.sort().each { path ->
+            def md5 = MessageDigest.getInstance('MD5').digest(new File(engstromAssets, path).bytes).encodeHex().toString()
+            lines << "$md5 $path"
+        }
+        new File(engstromAssets, 'engstrom-files.txt').text = lines.join('\n') + '\n'
+    }
+}
+
+tasks.named('preBuild') {
+    dependsOn 'sdlJava', 'engstromAssets'
+}

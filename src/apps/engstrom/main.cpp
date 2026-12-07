@@ -52,6 +52,15 @@
 #include <functional>
 #include <string>
 
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
+#if defined(__ANDROID__) || (defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE)
+// Android and iOS start the program from SDL's side: main below becomes
+// SDL_main, which SDL's activity (Android) or app delegate (iOS) calls.
+#include <SDL3/SDL_main.h>
+#endif
+
 namespace {
 
 struct Args {

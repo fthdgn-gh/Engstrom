@@ -282,6 +282,10 @@ in `ux0:data/Engstrom/` beside Engstrom's own, else the same folder on
 `sdmc:/switch/engstrom/` beside the NRO and Engstrom's own, else in
 `sdmc:/engstrom/`.
 
+**Android** (in progress; [android.md](android.md)): the game's files in
+the app's external files folder, `Android/data/com.fthdgn.engstrom/files/`,
+beside Engstrom's own.
+
 The examples use `build/linux-x64`; on Windows the folder is
 `build/windows-x64` (and the programs end in `.exe`).
 

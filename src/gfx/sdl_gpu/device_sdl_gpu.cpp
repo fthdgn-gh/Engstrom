@@ -175,8 +175,9 @@ struct FragmentUniforms {
 class SdlGpuDevice final : public Device {
 public:
     explicit SdlGpuDevice(platform::Window& window) : window_(static_cast<SDL_Window*>(window.nativeHandle())) {
-        device_ = createDevice();
+        device_ = createDevice(depthClamp_);
         if (!device_) fail("SDL_CreateGPUDevice");
+        if (!depthClamp_) core::logInfo("gfx: the GPU has no depth clamping; the pipelines clip depth instead");
         if (!SDL_ClaimWindowForGPUDevice(device_, window_)) fail("SDL_ClaimWindowForGPUDevice");
 #ifdef __vita__
         // vkvita: compiled shaders kept on the memory card, and no wait for
@@ -917,15 +918,34 @@ private:
     // checked on. SDL 3.4 tries Direct3D 12 first on Windows, where a race
     // crashed inside SDL (D3D12_INTERNAL_WriteGPUDescriptors, 2026-12-04).
     // Otherwise SDL's own order; SDL_GPU_DRIVER (its hint) still chooses.
-    static SDL_GPUDevice* createDevice() {
+    //
+    // Of the GPU features SDL asks for by default, the renderer uses only
+    // depth clamping (its pipelines leave enable_depth_clip off): the others
+    // are not asked for, so a GPU without them (many phones') still
+    // qualifies. One without depth clamping too gets a device without it,
+    // and `depthClamp` says so: the pipelines then clip instead.
+    static SDL_GPUDevice* createDevice(bool& depthClamp) {
         SDL_PropertiesID props = SDL_CreateProperties();
         SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true);
         SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_DXIL_BOOLEAN, true);
         SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_MSL_BOOLEAN, true);
         SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, debugMode());
+#ifdef SDL_PROP_GPU_DEVICE_CREATE_FEATURE_DEPTH_CLAMPING_BOOLEAN  // SDL 3.4's
+        SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_ANISOTROPY_BOOLEAN, false);
+        SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_CLIP_DISTANCE_BOOLEAN, false);
+        SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_INDIRECT_DRAW_FIRST_INSTANCE_BOOLEAN, false);
+#endif
+        depthClamp = true;
         if (!SDL_GetHint(SDL_HINT_GPU_DRIVER)) {
             SDL_SetStringProperty(props, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING, "vulkan");
-            if (!SDL_GPUSupportsProperties(props)) SDL_ClearProperty(props, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING);
+            if (!SDL_GPUSupportsProperties(props)) {
+#ifdef SDL_PROP_GPU_DEVICE_CREATE_FEATURE_DEPTH_CLAMPING_BOOLEAN
+                SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_DEPTH_CLAMPING_BOOLEAN, false);
+                depthClamp = !SDL_GPUSupportsProperties(props);
+                if (depthClamp) SDL_ClearProperty(props, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_DEPTH_CLAMPING_BOOLEAN);
+#endif
+                if (depthClamp) SDL_ClearProperty(props, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING);
+            }
         }
         SDL_GPUDevice* device = SDL_CreateGPUDeviceWithProperties(props);
         SDL_DestroyProperties(props);
@@ -975,6 +995,7 @@ private:
             info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
             info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
             info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+            info.rasterizer_state.enable_depth_clip = !depthClamp_;
             info.target_info.color_target_descriptions = &target;
             info.target_info.num_color_targets = 1;
             presentPipeline_ = SDL_CreateGPUGraphicsPipeline(device_, &info);
@@ -1089,6 +1110,7 @@ private:
                                           : variant == kMirrored ? SDL_GPU_CULLMODE_FRONT
                                                                  : SDL_GPU_CULLMODE_BACK;
         info.rasterizer_state.front_face = SDL_GPU_FRONTFACE_CLOCKWISE;
+        info.rasterizer_state.enable_depth_clip = !depthClamp_;  // clamped where the GPU can
         info.depth_stencil_state.enable_depth_test = !overlay && !flare;
         info.depth_stencil_state.enable_depth_write =
             !overlay && !flare && variant != kDepthGreater &&
@@ -1189,6 +1211,7 @@ private:
 
     SDL_Window* window_ = nullptr;
     SDL_GPUDevice* device_ = nullptr;
+    bool depthClamp_ = true;  // the device clamps depth (createDevice)
     std::unique_ptr<GpuBuffers> buffers_;  // the meshes' buffers and their uploads
     SDL_GPUTextureFormat colourFormat_ = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
     SDL_GPUTextureFormat depthFormat_ = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
