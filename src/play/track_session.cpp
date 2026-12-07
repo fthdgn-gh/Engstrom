@@ -182,6 +182,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         driver_->setHeadlights(track_->night() || c.wet);
         driver_->setStickSensitivity(c.stickSensitivity);
         driver_->setWheel(c.steeringWheel, c.speedDependentSteering);
+        driver_->setBrakeReverses(c.playerControls ? c.playerControls->brakeReverses() : c.brakeReverses);
         // Recorded (to save it, and in a race for the results menu's REPLAY).
         // (A SOLO run records nothing: it has no results to replay from.)
         // (Nor does a career test drive: it has no results and no end.)
@@ -687,6 +688,7 @@ void TrackSession::applyOptions() {
     if (driver_) {
         driver_->setStickSensitivity(c.stickSensitivity);
         driver_->setWheel(c.steeringWheel, c.speedDependentSteering);
+        driver_->setBrakeReverses(c.playerControls ? c.playerControls->brakeReverses() : c.brakeReverses);
         driver_->setAutoGears(c.autoGears);
         if (!driver_->replaying()) driver_->setHardAi(c.hardAi);  // (a replay plays its own back)
     }

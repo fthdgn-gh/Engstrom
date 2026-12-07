@@ -20,9 +20,12 @@ struct ControlsChoice {
     std::string preset;  // classic, modern, custom, ... (play::controlsPresets)
     bool hasCustom = false;
     std::vector<ActionMap> custom;  // CUSTOM's bindings (with hasCustom)
+    // HOLD BRAKE TO REVERSE as the page left it; none: the preset's.
+    std::optional<bool> brakeReverses;
 };
 
-inline constexpr uint32_t kControlsSectionVersion = 1;
+// 2 adds HOLD BRAKE TO REVERSE; 1 is still read.
+inline constexpr uint32_t kControlsSectionVersion = 2;
 
 std::vector<uint8_t> writeControlsSection(const ControlsChoice& choice);
 // None when the bytes are not a section this build reads (too short, or a

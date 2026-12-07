@@ -53,11 +53,24 @@ public:
         wheel_ = wheel;
         speedDependent_ = speedDependent;
     }
+    // HOLD BRAKE TO REVERSE (the port's, the CONTROLS page's; the game has
+    // REVERSE alone): BRAKE held this long at a standstill puts the car in
+    // reverse, and then drives it backwards until let go (THROTTLE goes
+    // forward again, as with REVERSE).
+    static constexpr float kBrakeReverseHold = 0.25f;  // s (the port's choice)
+    void setBrakeReverses(bool on) {
+        brakeReverses_ = on;
+        brakeHeld_ = 0.0f;
+        brakeReversing_ = false;
+    }
 
 private:
     float steeringFactor_;
     float stickExponent_;
     float sensitivity_ = kDefaultStickSensitivity;
+    bool brakeReverses_ = false;
+    float brakeHeld_ = 0.0f;       // s BRAKE has been held at a standstill
+    bool brakeReversing_ = false;  // in reverse from BRAKE: it drives
     bool wheel_ = false, speedDependent_ = true;
     float steering_ = 0.0f;
 };

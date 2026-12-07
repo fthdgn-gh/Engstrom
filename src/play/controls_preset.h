@@ -18,7 +18,12 @@ struct ControlsPreset {
     std::string name;   // classic, modern, custom, ...
     std::string label;  // as the page shows it
     std::string file;   // config/<file>; empty: none (classic), or the user's (custom)
+    // HOLD BRAKE TO REVERSE unless the page sets it (controls.toml's
+    // `brake-reverses`; on, but CLASSIC: the game's REVERSE alone).
+    bool brakeReverses = true;
 };
+// The preset's HOLD BRAKE TO REVERSE (on for one not listed).
+bool presetBrakeReverses(const std::string& preset);
 inline constexpr char kCustomPreset[] = "custom";
 
 // The presets in order; CLASSIC and CUSTOM are always there.

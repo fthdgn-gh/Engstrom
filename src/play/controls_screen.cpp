@@ -25,7 +25,9 @@ constexpr float kWaitLimit = 8.0f;                    // s a wait for a press la
 // The page's layout inside the window's empty frame (TEXTURED_SURFACE,
 // 0.151 0.208 0.695 0.609), in the wheel page's fonts and colours.
 constexpr float kLabelX = 0.17f, kKeyX = 0.45f, kPadX = 0.66f;
-constexpr float kPresetY = 0.215f, kHeadY = 0.257f, kFirstRowY = 0.292f, kRowStep = 0.035f, kRowHeight = 0.034f;
+constexpr float kPresetY = 0.215f, kReverseY = 0.249f, kHeadY = 0.288f, kFirstRowY = 0.322f, kRowStep = 0.0325f;
+constexpr float kRowHeight = 0.032f;
+constexpr size_t kYes = 105, kNo = 106;  // english.txt lines
 
 std::string element(const std::string& type, const std::string& id, float x, float y, float width,
                     const std::string& font, const std::string& highFont) {
@@ -82,6 +84,7 @@ void ControlsScreen::readText(const std::vector<std::string>& strings) {
                 out = assets::portText(std::string("controls.") + key, out);
             };
             text("preset", presetText_);
+            text("brake_reverses", reverseText_);
             text("keyboard", keyboardText_);
             text("pad", padText_);
             text("none", noneText_);
@@ -120,7 +123,8 @@ void ControlsScreen::open(FrontEndWindow& w) {
     }
     load(preset_, bindings_);
     load(presets_[0].name, defaults_);  // the game's own (CLASSIC)
-    focus_ = -1;
+    brakeReverses_ = controls_.brakeReverses();
+    focus_ = -2;
     column_ = Column::Keyboard;
     capturing_ = false;
     scene::UiScreen& s = w.screen();
@@ -128,8 +132,11 @@ void ControlsScreen::open(FrontEndWindow& w) {
         const std::string font = "concielian12 255 255 255 255", high = "concielian12 255 0 180 255";
         const std::string head = "concielian12 255 232 106 23";
         std::string ui = "[BeginUI]\n";
+        // (The values in the pad's column: the labels are long in some languages.)
         ui += element("Text", "CTL_PRESET_L", kLabelX, kPresetY, 0.27f, font, font);
-        ui += element("Button", "CTL_PRESET", kKeyX, kPresetY, 0.4f, font, high);
+        ui += element("Button", "CTL_PRESET", kPadX, kPresetY, 0.18f, font, high);
+        ui += element("Text", "CTL_REVERSE_L", kLabelX, kReverseY, 0.48f, font, font);
+        ui += element("Button", "CTL_REVERSE", kPadX, kReverseY, 0.18f, font, high);
         ui += element("Text", "CTL_HEAD_KEY", kKeyX, kHeadY, 0.2f, head, head);
         ui += element("Text", "CTL_HEAD_PAD", kPadX, kHeadY, 0.18f, head, head);
         ui += element("Text", "CTL_PROMPT", 0.45f, 0.117f, 0.46f, font, font);
@@ -189,7 +196,11 @@ void ControlsScreen::show(FrontEndWindow& w) {
     scene::UiScreen& s = w.screen();
     s.setText("CTL_PRESET_L", presetText_);
     s.setText("CTL_PRESET", presets_[size_t(presetIndex())].label);
-    s.setHighlighted("CTL_PRESET", focus_ == -1);
+    s.setHighlighted("CTL_PRESET", focus_ == -2);
+    s.setText("CTL_REVERSE_L", reverseText_);
+    const size_t yesNo = brakeReverses_ ? kYes : kNo;
+    s.setText("CTL_REVERSE", yesNo < strings_.size() ? strings_[yesNo] : (brakeReverses_ ? "YES" : "NO"));
+    s.setHighlighted("CTL_REVERSE", focus_ == -1);
     s.setText("CTL_HEAD_KEY", keyboardText_);
     s.setText("CTL_HEAD_PAD", padText_);
     s.setText("CTL_PROMPT", capturing_ ? (column_ == Column::Keyboard ? pressKeyText_ : pressPadText_) : "");
@@ -351,6 +362,7 @@ bool ControlsScreen::save() const {
     // action replace the game's: input::applyUserControls).
     input::ControlsChoice kept = controls_.choice();
     kept.preset = preset_;
+    kept.brakeReverses = brakeReverses_;
     if (preset_ != kCustomPreset) return controls_.save(kept);  // CUSTOM's bindings as they were
     std::vector<input::ActionMap> user = kept.hasCustom ? kept.custom : std::vector<input::ActionMap>{};
     // The page's actions, and any other the preset it started from changed
@@ -439,24 +451,31 @@ ControlsScreen::Result ControlsScreen::step(FrontEndWindow& w, frontend::UiCode 
         if (!capturing_) show(w);
         return Result::None;
     }
-    // The rows: the preset (-1), the actions, RESET TO DEFAULTS, DONE.
-    const int count = int(rows_.size()) + 3;
+    // The rows: the preset (-2), HOLD BRAKE TO REVERSE (-1), the actions,
+    // RESET TO DEFAULTS, DONE.
+    const int count = int(rows_.size()) + 4;
     const bool onRow = focus_ >= 0 && focus_ < int(rows_.size());
     switch (code) {
         case UiCode::Up:
         case UiCode::Down:
-            focus_ = (focus_ + 1 + (code == UiCode::Down ? 1 : count - 1)) % count - 1;
+            focus_ = (focus_ + 2 + (code == UiCode::Down ? 1 : count - 1)) % count - 2;
             sounds.play("SELECT");
             show(w);
             break;
         case UiCode::Left:
         case UiCode::Right:
-            if (focus_ == -1) {
-                // Another preset: its bindings on show. CUSTOM without a file
-                // of its own starts from what was on show.
+            if (focus_ == -2) {
+                // Another preset: its bindings on show, and its HOLD BRAKE TO
+                // REVERSE. CUSTOM without a file of its own starts from what
+                // was on show.
                 const int n = int(presets_.size());
                 preset_ = presets_[size_t((presetIndex() + (code == UiCode::Right ? 1 : n - 1)) % n)].name;
+                brakeReverses_ = presets_[size_t(presetIndex())].brakeReverses;
                 if (preset_ != kCustomPreset || controls_.choice().hasCustom) load(preset_, bindings_);
+                sounds.play("SELECT");
+                show(w);
+            } else if (focus_ == -1) {
+                brakeReverses_ = !brakeReverses_;
                 sounds.play("SELECT");
                 show(w);
             } else if (onRow) {
@@ -469,9 +488,12 @@ ControlsScreen::Result ControlsScreen::step(FrontEndWindow& w, frontend::UiCode 
             sounds.play("CLICK");
             if (onRow) {
                 startCapture();
+            } else if (focus_ == -1) {
+                brakeReverses_ = !brakeReverses_;
             } else if (focus_ == int(rows_.size())) {
                 bindings_ = defaults_;  // the game's own
                 preset_ = presets_[0].name;
+                brakeReverses_ = presets_[0].brakeReverses;
             } else if (focus_ == int(rows_.size()) + 1) {
                 // DONE: the preset kept; CUSTOM's bindings written.
                 save();

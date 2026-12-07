@@ -14,12 +14,28 @@ physics::VehicleControls PlayerInput::update(const Raw& raw, physics::Vehicle& c
     c.brake = physics::shapeBrake(std::clamp(raw.brake, 0.0f, 1.0f));
     c.handbrake = raw.handbrake > 0.5f ? 1.0f : 0.0f;
     c.nitro = raw.nitro;
+    const bool stopped = std::fabs(speed) < 1.0f;
     if (raw.throttle > 0.2f && car.gear() == 0) {
         car.setGear(2);
-    } else if (raw.reverse > 0.2f && car.gear() != 0 && std::fabs(speed) < 1.0f) {
+    } else if (raw.reverse > 0.2f && car.gear() != 0 && stopped) {
         car.setGear(0);
     }
-    c.throttle = physics::shapeThrottle(std::clamp(car.gear() == 0 ? raw.reverse : raw.throttle, 0.0f, 1.0f));
+    // HOLD BRAKE TO REVERSE: held at a standstill, BRAKE engages reverse,
+    // then drives the car backwards (no longer braking) until let go.
+    const bool braking = raw.brake > 0.2f;
+    brakeHeld_ = brakeReverses_ && braking && stopped && car.gear() != 0 ? brakeHeld_ + seconds : 0.0f;
+    if (brakeHeld_ >= kBrakeReverseHold) {
+        car.setGear(0);
+        brakeHeld_ = 0.0f;
+        brakeReversing_ = true;
+    }
+    if (car.gear() != 0 || !braking) brakeReversing_ = false;
+    float pedal = car.gear() == 0 ? raw.reverse : raw.throttle;
+    if (brakeReversing_) {
+        pedal = std::max(pedal, raw.brake);
+        c.brake = 0.0f;
+    }
+    c.throttle = physics::shapeThrottle(std::clamp(pedal, 0.0f, 1.0f));
 
     // Steering: the stick's target shrinks with speed (to a quarter at
     // 140 mph), then the wheel turns towards it at a limited rate.

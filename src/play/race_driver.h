@@ -106,6 +106,7 @@ public:
         setAutopilot(autopilot);
         input_ = std::make_unique<game::PlayerInput>(steeringFactor_, stickSensitivity_);
         input_->setWheel(wheel_, speedDependent_);
+        input_->setBrakeReverses(brakeReverses_);
         lastCount_ = -1;
         reportedFinish_ = false;
         reportTimer_ = 0.0f;
@@ -266,6 +267,10 @@ public:
     void setStickSensitivity(float s) {
         stickSensitivity_ = s;
         input_->setStickSensitivity(s);
+    }
+    void setBrakeReverses(bool on) {
+        brakeReverses_ = on;
+        input_->setBrakeReverses(on);
     }
     bool replaying() const { return replaying_; }
     const game::RaceSession& session() const { return session_; }
@@ -463,6 +468,7 @@ private:
     float steeringFactor_ = 1.0f;
     float suspensionPart_ = 0, nitroPart_ = 0;  // the player's parts' DATAVALs (0: none)
     float stickSensitivity_ = game::PlayerInput::kDefaultStickSensitivity;
+    bool brakeReverses_ = false;  // HOLD BRAKE TO REVERSE
     bool autopilot_ = false, sprint_ = false, wet_ = false, extremeNitro_ = false, testDrive_ = false;
     float aiLevel_ = 0.0f;
     float aiLevelThrottle_ = 0.25f;

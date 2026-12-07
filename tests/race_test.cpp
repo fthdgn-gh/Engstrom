@@ -1243,6 +1243,30 @@ int main() {
     }
 
     {
+        // HOLD BRAKE TO REVERSE: off, BRAKE only brakes; on, held at a
+        // standstill it engages reverse and then drives; THROTTLE goes
+        // forward again.
+        physics::Vehicle car(makeCar());
+        car.setGear(2);
+        game::PlayerInput::Raw brake;
+        brake.brake = 1.0f;
+        game::PlayerInput off(1.0f), on(1.0f);
+        on.setBrakeReverses(true);
+        physics::VehicleControls c;
+        for (int i = 0; i < 30; ++i) c = off.update(brake, car, 1.0f / 60.0f);
+        const bool offKept = car.gear() == 2 && c.brake > 0.0f && c.throttle == 0.0f;
+        for (int i = 0; i < 10; ++i) c = on.update(brake, car, 1.0f / 60.0f);
+        const bool notYet = car.gear() == 2;  // a short press only brakes
+        for (int i = 0; i < 10; ++i) c = on.update(brake, car, 1.0f / 60.0f);
+        const bool reversing = car.gear() == 0 && c.brake == 0.0f && c.throttle > 0.9f;
+        game::PlayerInput::Raw go;
+        go.throttle = 1.0f;
+        on.update(go, car, 1.0f / 60.0f);
+        check(offKept && notYet && reversing && car.gear() == 2,
+              "HOLD BRAKE TO REVERSE: held at a standstill, BRAKE reverses; THROTTLE goes forward");
+    }
+
+    {
         // The STEERING WHEEL page: a wheel is linear x (sensitivity + 1) and
         // followed at once; without speed-dependent steering a pad's target
         // does not shrink with speed.

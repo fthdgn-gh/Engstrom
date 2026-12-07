@@ -46,6 +46,8 @@ public:
     std::vector<input::ActionMap> load(core::GameFiles& files) const;
     // The same for another preset (the CONTROLS page's preset on show).
     std::vector<input::ActionMap> load(core::GameFiles& files, const std::string& preset) const;
+    // HOLD BRAKE TO REVERSE: as the CONTROLS page set it, else the preset's.
+    bool brakeReverses() const;
 
 private:
     bool driver() const { return profile_.inUse && profile_.inUse(); }

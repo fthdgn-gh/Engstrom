@@ -96,6 +96,7 @@ public:
         float sfxVolume = 1.0f;  // the AUDIO page's SFX, 0..1
         float stickSensitivity = 0.5f;
         bool steeringWheel = false, speedDependentSteering = true;  // the STEERING WHEEL page's rows
+        bool brakeReverses = false;  // the CONTROLS page's HOLD BRAKE TO REVERSE (with playerControls: theirs)
         // A lap or Show Off score to check against the route's record
         // (docs/formats/race-hud.md, "Lap records"): the route's world, the
         // player's car, the score. None: records are not kept.

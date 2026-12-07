@@ -16,6 +16,7 @@ PlayerControls::PlayerControls(std::string settingsFolder, game::Options& option
 input::ControlsChoice PlayerControls::machine() const {
     input::ControlsChoice c;
     c.preset = options_.controlsPreset;
+    c.brakeReverses = options_.brakeReverses;
     // controls.toml (or an older controls.txt).
     const std::string file = input::userControlsFile({}, settingsFolder_);
     if (file.empty()) return c;
@@ -52,6 +53,7 @@ bool PlayerControls::save(const input::ControlsChoice& choice) {
         return true;
     }
     options_.controlsPreset = choice.preset;
+    options_.brakeReverses = choice.brakeReverses;
     if (!choice.hasCustom) return true;
     const std::string file = userControlsPath(settingsFolder_);
     std::ofstream out(file, std::ios::binary);
@@ -65,6 +67,11 @@ bool PlayerControls::save(const input::ControlsChoice& choice) {
     }
     core::logInfo("controls: saved " + file);
     return true;
+}
+
+bool PlayerControls::brakeReverses() const {
+    const input::ControlsChoice c = choice();
+    return c.brakeReverses.value_or(presetBrakeReverses(c.preset));
 }
 
 std::vector<input::ActionMap> PlayerControls::load(core::GameFiles& files) const {

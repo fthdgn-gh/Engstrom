@@ -294,11 +294,12 @@ length (32 bits) and its bytes (UTF-8):
 
 | Field | Contents |
 |---|---|
-| version | 1 |
+| version | 2 (1, without the last field, is still read) |
 | preset | text: `classic`, `modern`, `custom`, ... (config/controls.toml `presets`) |
 | CUSTOM kept | byte: 1 when the driver has CUSTOM bindings |
 | maps | count, then per map: its name (`DRIVER1`, `UI`, ...), its bindings' count and each binding, then the actions it leaves unbound (count, names) |
 | a binding | the action (text), analogue (byte), the control and the second control of a pair by name (texts: `KEY_A`, `GAMEPAD_A`, `AXIS_RZ`, `BUTTON_5`; empty: none), sign (32 bits: +1 / −1 half an axis, 0 all of it), dead zone, saturation (floats), one-shot (byte), attack, decay (floats) |
+| HOLD BRAKE TO REVERSE | byte (version 2): 0 no, 1 yes, 2 as the preset has it |
 
 Controls are kept by name, so a profile reads the same on every system
 and build. A driver with no `Controls` section, or no driver in use,

@@ -94,6 +94,7 @@ Options parseOptions(const std::string& text, const std::string& source, const O
     read(file, "wheel", "force-feedback", o.forceFeedback);
     read(file, "wheel", "force-feedback-strength", o.forceFeedbackStrength, 0.0f, 1.0f);
     read(file, "controls", "preset", o.controlsPreset);
+    if (const auto reverses = file["controls"]["brake-reverses"].value<bool>()) o.brakeReverses = *reverses;
     read(file, "game", "language", o.language);
     read(file, "game", "profile", o.profile);
     read(file, "voice", "input", o.voiceInput);
@@ -126,7 +127,9 @@ std::string writeOptions(const Options& o) {
         << "\nspeed-dependent-steering = " << yes(o.speedDependentSteering)
         << "\nforce-feedback = " << yes(o.forceFeedback) << "\nforce-feedback-strength = " << o.forceFeedbackStrength
         << "\n\n";
-    out << "[controls]\npreset = " << quoted(o.controlsPreset) << "  # the CONTROLS page's\n\n";
+    out << "[controls]\npreset = " << quoted(o.controlsPreset) << "  # the CONTROLS page's\n";
+    if (o.brakeReverses) out << "brake-reverses = " << yes(*o.brakeReverses) << "  # HOLD BRAKE TO REVERSE\n";
+    out << "\n";
     out << "[voice]\ninput = " << quoted(o.voiceInput) << "\noutput = " << quoted(o.voiceOutput) << "\n";
     return out.str();
 }

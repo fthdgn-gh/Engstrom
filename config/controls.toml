@@ -26,8 +26,10 @@ rows = [
 # the game's bindings. CLASSIC (the game's own) and CUSTOM (the player's
 # controls.toml; a change on the page starts it from the preset on show)
 # are always there. `targets`: offered on those only (platform::target).
+# `brake-reverses`: HOLD BRAKE TO REVERSE's start (the page can change it;
+# default on, CLASSIC off: the game's REVERSE alone).
 presets = [
-    { name = "classic", label = "CLASSIC" },
+    { name = "classic", label = "CLASSIC", brake-reverses = false },
     { name = "modern", label = "MODERN", file = "controls-modern.toml" },
     { name = "vita", label = "PS VITA", file = "controls-vita.toml", targets = ["vita"] },
     { name = "vita-face", label = "PS VITA BUTTONS", file = "controls-vita-face.toml", targets = ["vita"] },

@@ -226,6 +226,14 @@ Built as `play::ControlsScreen` (window kind `OptionsControls`):
   them as they start (`play::PlayerControls`). A mod can add a preset with
   its own file.
 
+- **HOLD BRAKE TO REVERSE** (the port's; the row under the preset): YES,
+  BRAKE held for a quarter of a second at a standstill puts the car in
+  reverse, and BRAKE then drives it backwards until let go (THROTTLE goes
+  forward again, as after REVERSE); REVERSE still works either way. Each
+  preset sets it as it is chosen (`brake-reverses` in `config/controls.toml`:
+  on, but CLASSIC, the game's REVERSE alone); kept with the preset (the
+  driver's Controls section, else `settings.toml`'s `[controls]
+  brake-reverses`). The game itself has REVERSE alone.
 - **Rows**: `config/controls.toml`, the driving actions in order, steering
   as two rows (left, right). Each row's name is the game's own for that
   control, from the DirectInput sections of `controls_dx9_<language>.txt`

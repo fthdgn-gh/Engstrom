@@ -7,6 +7,7 @@
 // graphics start from the game's reg.cf1 when there is one.
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -52,6 +53,8 @@ struct Options {
     // CONTROLS: the preset driven with (the port's page: classic, modern,
     // custom...; play::controlsPresets).
     std::string controlsPreset = "classic";
+    // Its HOLD BRAKE TO REVERSE row; none: the preset's.
+    std::optional<bool> brakeReverses;
     // VOICE: device names, "none" for none.
     std::string voiceInput = "none", voiceOutput = "none";
 };

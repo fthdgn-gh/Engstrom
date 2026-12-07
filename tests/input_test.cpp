@@ -164,8 +164,17 @@ void testControlsSection() {
     check(same && c.custom[0].bindings[0].control.valid() && c.custom[0].bindings[2].control.valid() &&
               c.custom[0].bindings[3].control.valid(),
           "Controls section: keys, a trigger, a wheel button and axis, the unbound kept");
+    check(back && !back->brakeReverses, "Controls section: HOLD BRAKE TO REVERSE unset, the preset's");
+    c.brakeReverses = false;
+    const auto set = input::parseControlsSection(input::writeControlsSection(c));
+    // A version 1 section: no reverse byte at its end.
+    std::vector<uint8_t> first(bytes.begin(), bytes.end() - 1);
+    first[0] = 1;
+    const auto old = input::parseControlsSection(first);
+    check(set && set->brakeReverses == false && old && old->hasCustom && !old->brakeReverses,
+          "Controls section: HOLD BRAKE TO REVERSE kept; version 1 still read");
     std::vector<uint8_t> later = bytes;
-    later[0] = 2;
+    later[0] = 3;
     check(!input::parseControlsSection(later) &&
               !input::parseControlsSection(std::vector<uint8_t>(bytes.begin(), bytes.end() - 3)),
           "Controls section: a later version or a cut one is not read");

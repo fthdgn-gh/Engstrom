@@ -13,7 +13,9 @@ namespace input {
 //   binding (the action, analogue (byte), the control and the second one
 //   by name, sign (32 bits), dead zone, saturation (floats), one-shot
 //   (byte), attack, decay (floats)), then the actions it leaves unbound
-//   (count, names).
+//   (count, names);
+//   from version 2: HOLD BRAKE TO REVERSE (byte: 0 no, 1 yes, 2 the
+//   preset's).
 namespace {
 
 class Writer {
@@ -67,13 +69,15 @@ std::vector<uint8_t> writeControlsSection(const ControlsChoice& choice) {
         w.u32(uint32_t(m.cleared.size()));
         for (const std::string& action : m.cleared) w.text(action);
     }
+    w.u8(choice.brakeReverses ? (*choice.brakeReverses ? 1 : 0) : 2);
     return w.out;
 }
 
 std::optional<ControlsChoice> parseControlsSection(const std::vector<uint8_t>& data) {
     try {
         core::ByteReader r(data, "engstrom.dat Controls");
-        if (r.u32() != kControlsSectionVersion) return std::nullopt;
+        const uint32_t version = r.u32();
+        if (version < 1 || version > kControlsSectionVersion) return std::nullopt;
         ControlsChoice c;
         c.preset = readText(r);
         c.hasCustom = r.u8() != 0;
@@ -102,6 +106,10 @@ std::optional<ControlsChoice> parseControlsSection(const std::vector<uint8_t>& d
             const uint32_t cleared = r.u32();
             for (uint32_t k = 0; k < cleared; ++k) m.cleared.push_back(readText(r));
             c.custom.push_back(std::move(m));
+        }
+        if (version >= 2) {
+            const uint8_t reverses = r.u8();
+            if (reverses < 2) c.brakeReverses = reverses == 1;
         }
         return c;
     } catch (const core::ParseError&) {

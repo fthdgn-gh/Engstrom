@@ -23,7 +23,8 @@ std::vector<ControlsPreset> controlsPresets() {
                     // Offered only on these targets (the Vita's own layout).
                     if (const toml::array* targets = (*t)["targets"].as_array()) {
                         bool here = false;
-                        for (const toml::node& target : *targets) here = here || core::configText(target) == platform::target();
+                        for (const toml::node& target : *targets)
+                            here = here || core::configText(target) == platform::target();
                         if (!here) continue;
                     }
                     ControlsPreset p;
@@ -31,6 +32,7 @@ std::vector<ControlsPreset> controlsPresets() {
                     p.label = t->get("label") ? core::configText(*t->get("label")) : p.name;
                     p.label = assets::portText("controls.preset." + p.name, p.label);  // in the language
                     p.file = t->get("file") ? core::configText(*t->get("file")) : std::string();
+                    p.brakeReverses = (*t)["brake-reverses"].value_or(p.name != "classic");
                     presets.push_back(p);
                 }
             }
@@ -44,11 +46,20 @@ std::vector<ControlsPreset> controlsPresets() {
         }
         return false;
     };
-    if (!has("classic")) presets.insert(presets.begin(), {"classic", assets::portText("controls.preset.classic"), {}});
+    if (!has("classic")) {
+        presets.insert(presets.begin(), {"classic", assets::portText("controls.preset.classic"), {}, false});
+    }
     if (!has(kCustomPreset)) {
         presets.push_back({kCustomPreset, assets::portText(std::string("controls.preset.") + kCustomPreset), {}});
     }
     return presets;
+}
+
+bool presetBrakeReverses(const std::string& preset) {
+    for (const ControlsPreset& p : controlsPresets()) {
+        if (p.name == preset) return p.brakeReverses;
+    }
+    return true;
 }
 
 std::string userControlsPath(const std::string& settingsFolder) {

@@ -79,13 +79,15 @@ private:
     std::vector<ControlsPreset> presets_;
     std::string preset_;  // on show
     std::string presetText_ = "PRESET";
+    std::string reverseText_ = "HOLD BRAKE TO REVERSE";
+    bool brakeReverses_ = false;  // its row, on show
     std::vector<Row> rows_;
     std::string keyboardText_ = "KEYBOARD", padText_ = "PAD", noneText_ = "-";
     std::string pressKeyText_ = "PRESS A KEY", pressPadText_ = "PRESS A BUTTON";
     std::vector<input::Binding> bindings_;  // DRIVER1's, game's and user's together
     std::vector<input::Binding> defaults_;  // the game's alone
 
-    int focus_ = -1;  // -1 the preset, then the rows, RESET TO DEFAULTS, DONE
+    int focus_ = -2;  // -2 the preset, -1 HOLD BRAKE TO REVERSE, then the rows, RESET TO DEFAULTS, DONE
     Column column_ = Column::Keyboard;
     bool capturing_ = false;
     float captureTime_ = 0;
