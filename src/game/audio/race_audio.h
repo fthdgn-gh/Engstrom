@@ -110,6 +110,7 @@ private:
         std::string hornName;  // carhorn<n>, the car's horn part
         core::Vec3 lastRel;    // its emitter from the listener last frame (Doppler)
         bool heard = false;
+        int listener = 0;  // the view it was heard from (split screen)
     };
     // A sound of the race banks by the name the game asks for, and its rate.
     struct Named {
@@ -163,6 +164,7 @@ private:
     Listener listener_;                  // the one a sound is placed for (place)
     std::array<Listener, 2> listeners_;  // the views' (split screen: two)
     int listenerCount_ = 1;
+    int placedListener_ = 0;  // the view place() chose
     float distance_ = 0, pan_ = 0;  // of the emitter last placed
     float closing_ = 0;             // its speed away from the listener over 3430 (cm a 1/60 s frame), for Doppler
     float priority_ = 1;            // of the car last placed
@@ -181,6 +183,7 @@ private:
         audio::VoiceId voice = 0;
         core::Vec3 lastRel;  // from the listener last frame (Doppler)
         bool heard = false;
+        int listener = 0;  // the view it was heard from (split screen)
     };
     std::vector<TrackVoice> trackSounds_;
     // Show Off's crowds: one per crowd marker of a zone,

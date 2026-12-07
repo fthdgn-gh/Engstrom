@@ -196,11 +196,12 @@ const EngineBank* RaceAudio::loadBank(const std::string& name) {
 
 void RaceAudio::place(core::Vec3 emitter) {
     // The nearest listener (ties to the first).
-    listener_ = listeners_[0];
+    placedListener_ = 0;
     if (listenerCount_ > 1) {
         const core::Vec3 a = emitter - listeners_[0].position, b = emitter - listeners_[1].position;
-        if (core::dot(b, b) < core::dot(a, a)) listener_ = listeners_[1];
+        if (core::dot(b, b) < core::dot(a, a)) placedListener_ = 1;
     }
+    listener_ = listeners_[size_t(placedListener_)];
     const core::Vec3 rel = emitter - listener_.position;
     distance_ = std::sqrt(core::dot(rel, rel));
     pan_ = distance_ > 1.0f ? std::clamp(core::dot(rel, listener_.right) / distance_, -1.0f, 1.0f) : 0.0f;
@@ -361,6 +362,8 @@ void RaceAudio::update(const RaceSession& session, const Listener& listener, flo
         // port scales it to a 1/60 s frame (a choice). 0 on the first.
         const core::Vec3 rel = emitter - listener_.position;
         closing_ = 0.0f;
+        if (c.listener != placedListener_) c.heard = false;  // another camera: no Doppler from the jump
+        c.listener = placedListener_;
         if (c.heard && dt > 0.0f && distance_ > 0.0f) {
             const core::Vec3 moved = (rel - c.lastRel) * (1.0f / (60.0f * dt));
             closing_ = core::dot(rel, moved) / (3430.0f * distance_);
@@ -551,6 +554,8 @@ void RaceAudio::update(const RaceSession& session, const Listener& listener, flo
         place(t.sound.position);
         const core::Vec3 rel = t.sound.position - listener_.position;
         closing_ = 0.0f;
+        if (t.listener != placedListener_) t.heard = false;  // another camera: no Doppler from the jump
+        t.listener = placedListener_;
         if (t.heard && dt > 0.0f && distance_ > 0.0f) {
             const core::Vec3 moved = (rel - t.lastRel) * (1.0f / (60.0f * dt));
             closing_ = core::dot(rel, moved) / (3430.0f * distance_);
