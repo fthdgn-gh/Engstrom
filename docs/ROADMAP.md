@@ -147,5 +147,5 @@ the feature they belong to.
 | PS Vita | — | partial | The game runs on the console through vitaGL, with sound, music and movies: a 6-car race at 15-23 fps, CPU-bound; career races play. A loading screen sometimes shows uninitialised texture memory (console only, open). Faster draws and the reflection cube's cost open ([port/vita.md](port/vita.md)) |
 | iOS, Android | — | — | SDL3 and SDL GPU; an on-screen controller for the action layer; game files under the platforms' storage rules |
 | PS4, PS5 | — | partial | PS5: a homebrew build through SDL_gpu on RADV (its CI job, `cmake/ps5`, [port/ps5.md](port/ps5.md), with its open points there); PS4 not started |
-| Switch 2 | — | partial | A homebrew NRO through SDL_gpu on OunceVK (Mesa's NVK), libounce and sdl3-nx (its CI job, `cmake/switch2`, [port/switch2.md](port/switch2.md)); a full race's speed on the console open |
+| Switch 2 | — | partial | A homebrew NRO through SDL_gpu on OunceVK (Mesa's NVK), libounce and sdl3-nx (its CI job, `cmake/switch2`, [port/switch2.md](port/switch2.md)); a lone Joy-Con held sideways, and a Joy-Con pair split for split screen (the system's controller screen), built but not yet run on the console; a full race's speed on the console open |
 | PSP | — | — | Stretch goal, after iOS and Android, if the Vita ever runs well: converted, reduced assets |

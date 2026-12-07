@@ -75,11 +75,14 @@ bool arrange(int players) {
         const Result rc = hidLaShowControllerSupport(&info, &arg);
         core::logInfo("switch pads: the controller screen " + hex(rc) + ", " + std::to_string(info.player_count) +
                       " players");
-        if (R_SUCCEEDED(rc) && attachedCount() >= players) return true;
+        // Shown: its answer stands (the players it set up; cancelled: none).
+        // (The styles read straight after it may not have changed yet.)
+        if (R_SUCCEEDED(rc)) return info.player_count >= players;
+        if (rc == MAKERESULT(Module_Libnx, LibnxError_LibAppletBadExit)) return false;  // cancelled
     } else {
         core::logInfo("switch pads: no controller screen outside an application");
     }
-    // Without it: the one pair split, its right Joy-Con player 2's.
+    // It could not be shown: the one pair split, its right Joy-Con player 2's.
     if (players != 2 || !pairSplittable()) return false;
     for (int s = 0; s < kSlots; ++s) {
         if (!(hidGetNpadStyleSet(idOf(s)) & HidNpadStyleTag_NpadJoyDual)) continue;

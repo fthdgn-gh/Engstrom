@@ -134,6 +134,13 @@ int main() {
           "settings.toml: player 2's options round trip");
     std::vector<uint8_t> same = back;
     check(game::storeGameSettings(r, same) && same == back, "settings.dat: the same options change no byte");
+    // A settings file read over the platform's defaults (config/defaults/):
+    // what it leaves out keeps the platform's value, what it has wins.
+    game::Options platform;
+    platform.controlsPreset = platform.secondControlsPreset = "switch";
+    const game::Options older = game::parseOptions("[controls]\npreset = \"modern\"\n", "test", platform);
+    check(older.controlsPreset == "modern" && older.secondControlsPreset == "switch",
+          "settings.toml: an older file without player 2's preset keeps the platform's");
 
     std::printf("%s (%d failure(s))\n", failures ? "FAILED" : "passed", failures);
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;

@@ -96,7 +96,8 @@ change, goes to `engstrom.log` ("switch pads: ...").
   else, SPLITSCREEN is offered; choosing it shows the system's controller
   screen for two players (hold a Joy-Con sideways, press SL + SR). If that
   screen cannot be shown (not run as an application), the pair is split
-  in two by Engstrom itself, the right Joy-Con player 2's. BACK out of
+  in two by Engstrom itself, the right Joy-Con player 2's; backing out of
+  the screen leaves MULTIPLAY as it was. BACK out of
   MULTIPLAY, and quitting, join the two Joy-Cons into one controller again.
   Player 2 then joins on the car screen with their Joy-Con's + or -.
 

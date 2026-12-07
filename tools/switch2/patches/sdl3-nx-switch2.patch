@@ -78,7 +78,7 @@ index 137dabe..4a017a1 100644
          if (SDL_SystemRAM <= 0) {
              // The New3DS has 255MiB, the Old3DS 127MiB
 diff --git a/src/joystick/switch/SDL_sysjoystick.c b/src/joystick/switch/SDL_sysjoystick.c
-index 6ccba79..e4bea5c 100644
+index 6ccba79..4ba30cf 100644
 --- a/src/joystick/switch/SDL_sysjoystick.c
 +++ b/src/joystick/switch/SDL_sysjoystick.c
 @@ -23,6 +23,7 @@
@@ -89,16 +89,17 @@ index 6ccba79..e4bea5c 100644
  
  #include <switch.h>
  
-@@ -45,6 +46,8 @@ typedef struct SWITCHJoystickState
+@@ -45,6 +46,9 @@ typedef struct SWITCHJoystickState
      u32 pad_type_prev;
      HidNpadStyleTag pad_style;
      HidNpadStyleTag pad_style_prev;
 +    int lone; // 1: a lone left Joy-Con, 2: a lone right one, 0: neither
++    bool stick_logged;
 +    Sint16 axes_sent[4];
  } SWITCHJoystickState;
  
  static SWITCHJoystickState state[JOYSTICK_COUNT];
-@@ -123,48 +126,61 @@ static const HidNpadButton pad_mapping_default[] = {
+@@ -123,48 +127,61 @@ static const HidNpadButton pad_mapping_default[] = {
      HidNpadButton_LeftSL, HidNpadButton_LeftSR, HidNpadButton_RightSL, HidNpadButton_RightSR
  };
  
@@ -177,7 +178,7 @@ index 6ccba79..e4bea5c 100644
      // update pads states
      for (int i = 0; i < JOYSTICK_COUNT; i++) {
          SDL_Joystick *joy = SDL_GetJoystickFromID(SWITCH_JoystickGetDeviceInstanceID(i));
-@@ -172,22 +188,14 @@ static void SWITCH_UpdateControllerSupport(Uint64 timestamp, bool handheld)
+@@ -172,22 +189,14 @@ static void SWITCH_UpdateControllerSupport(Uint64 timestamp, bool handheld)
              padUpdate(&state[i].pad);
              state[i].pad_type = state[i].pad_type_prev = hidGetNpadDeviceType((HidNpadIdType)i);
              state[i].pad_style = state[i].pad_style_prev = hidGetNpadStyleSet((HidNpadIdType)i);
@@ -202,7 +203,7 @@ index 6ccba79..e4bea5c 100644
              state[i].pad.buttons_cur = 0;
              state[i].pad.buttons_old = 0;
              for (int j = 0; j < joy->nbuttons; j++) {
-@@ -211,15 +219,7 @@ static bool SWITCH_JoystickInit(void)
+@@ -211,15 +220,7 @@ static bool SWITCH_JoystickInit(void)
  
      state[0].pad_type = state[0].pad_type_prev = hidGetNpadDeviceType((HidNpadIdType)0);
      state[0].pad_style = state[0].pad_style_prev = hidGetNpadStyleSet((HidNpadIdType)0);
@@ -219,7 +220,7 @@ index 6ccba79..e4bea5c 100644
  
      // initialize pad and vibrations for pad 1 to 7
      for (int i = 1; i < JOYSTICK_COUNT; i++) {
-@@ -227,15 +227,7 @@ static bool SWITCH_JoystickInit(void)
+@@ -227,15 +228,7 @@ static bool SWITCH_JoystickInit(void)
          padUpdate(&state[i].pad);
          state[i].pad_type = state[i].pad_type_prev = hidGetNpadDeviceType((HidNpadIdType)i);
          state[i].pad_style = state[i].pad_style_prev = hidGetNpadStyleSet((HidNpadIdType)i);
@@ -236,7 +237,7 @@ index 6ccba79..e4bea5c 100644
      }
  
      // All eight, player 1 included: it used to be skipped here, so rumble on
-@@ -290,9 +282,12 @@ static void SWITCH_JoystickSetDevicePlayerIndex(int device_index, int player_ind
+@@ -290,9 +283,12 @@ static void SWITCH_JoystickSetDevicePlayerIndex(int device_index, int player_ind
  
  static SDL_GUID SWITCH_JoystickGetDeviceGUID(int device_index)
  {
@@ -251,7 +252,7 @@ index 6ccba79..e4bea5c 100644
  }
  
  /* Function to open a joystick for use.
-@@ -427,32 +422,32 @@ static void SWITCH_JoystickUpdate(SDL_Joystick *joystick)
+@@ -427,32 +423,46 @@ static void SWITCH_JoystickUpdate(SDL_Joystick *joystick)
      state[index].pad_type = hidGetNpadDeviceType((HidNpadIdType)index);
      state[index].pad_style = hidGetNpadStyleSet((HidNpadIdType)index);
      if (state[index].pad_type != state[index].pad_type_prev || state[index].pad_style != state[index].pad_style_prev) {
@@ -284,10 +285,24 @@ index 6ccba79..e4bea5c 100644
 +    {
 +        const HidAnalogStickState l = state[index].pad.sticks[0], r = state[index].pad.sticks[1];
 +        s32 axes[4];
-+        if (state[index].lone == 1) {
-+            axes[0] = -l.y, axes[1] = -l.x, axes[2] = 0, axes[3] = 0;
-+        } else if (state[index].lone == 2) {
-+            axes[0] = r.y, axes[1] = r.x, axes[2] = 0, axes[3] = 0;
++        if (state[index].lone) {
++            // (Which of the two a lone Joy-Con's stick comes in is not
++            // certain: its own side's, else the other. Logged once, the
++            // first time it is pushed, to check on the console.)
++            const bool left = state[index].lone == 1;
++            const HidAnalogStickState own = left ? l : r, other = left ? r : l;
++            const HidAnalogStickState s = (own.x || own.y) ? own : other;
++            if (!state[index].stick_logged && (SDL_abs(s.x) > 16000 || SDL_abs(s.y) > 16000)) {
++                state[index].stick_logged = true;
++                SDL_Log("switch pads: pad %d, a lone %s Joy-Con's stick: left (%d, %d), right (%d, %d)", index,
++                        left ? "left" : "right", (int)l.x, (int)l.y, (int)r.x, (int)r.y);
++            }
++            if (left) {
++                axes[0] = -s.y, axes[1] = -s.x;
++            } else {
++                axes[0] = s.y, axes[1] = s.x;
++            }
++            axes[2] = 0, axes[3] = 0;
 +        } else {
 +            axes[0] = l.x, axes[1] = -l.y, axes[2] = r.x, axes[3] = -r.y;
          }
