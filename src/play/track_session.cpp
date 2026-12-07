@@ -83,7 +83,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         track_->setDistanceCulling(true);  // as the game draws
         chasing_ = true;
         chase_.setWidescreen(c.widescreen);
-        secondChase_.setWidescreen(c.widescreen);
+        views_[1].chase.setWidescreen(c.widescreen);
         driving_ = true;
         // The frame's capture (the motion blur, the exposure and the
         // camera cuts' transition take it).
@@ -101,6 +101,11 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
                                           : input::loadControls(files, input::userControlsFile(c.controls, folder),
                                                                 assets::language().letter);
         actions_ = std::make_unique<input::Actions>(controls, "DRIVER1");
+        if (c.secondPlayer) {
+            // (None given: player 1's files, on player 2's device.)
+            const auto& theirs = c.secondPlayer->controls.empty() ? controls : c.secondPlayer->controls;
+            secondActions_ = std::make_unique<input::Actions>(theirs, "DRIVER1", c.secondPlayer->seat);
+        }
         uiActions_ = std::make_unique<input::Actions>(controls, "UI");
         auto cld = track_->readRouteFile(".cld");
         if (!cld) throw std::runtime_error("the route has no collision (.cld)");
@@ -123,6 +128,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
                                           game::loadLookTables(c.gameDir));
             }
             laps = c.race->laps;
+            if (c.secondPlayer && !c.entries) splitGrid(entries, looks);
             game::markBodyKit(entries, looks);  // the custom spoilers' and bumpers' downforce
             // The player's car again, in the race's livery; its HUD colours.
             for (size_t i = 0; i < entries.size() && i < looks.size(); ++i) {
@@ -134,6 +140,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
                 }
                 car_ = std::make_unique<scene::CarModel>(device_, c.gameDir, c.car, nullptr, &looks[i]);
                 car_->setLights(false, false, track_->night() || c.wet);
+                break;  // player 1's (split screen's player 2 is drawn with the rest)
             }
         }
         driver_ = std::make_unique<RaceDriver>(device_, c.gameDir, track_->route(), collision_.get(), entries, laps,
@@ -144,6 +151,10 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         driver_->setViewed(c.spectated);
         driver_->setAutoGears(c.autoGears);
         driver_->setHardAi(c.hardAi);
+        if (c.secondPlayer) driver_->setSecondPlayer(c.secondPlayer->autoGears, c.secondPlayer->brakeReverses);
+        if (driver_->session().seats() > 1) {  // the split view's camera offsets (split-screen.md)
+            for (ViewCameras& v : views_) v.chase.setSplit(true);
+        }
         if (c.race) {
             driver_->setSprint(c.race->type == "Sprint");
             driver_->setWet(c.wet);
@@ -552,7 +563,10 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
                                            sprint ? &sprintSeries_ : nullptr, config_.respect.get());
     screen_->setSound(config_.uiSound);
     screen_->setCareer(config_.career);
-    finishCut_ = false;
+    for (ViewCameras& v : views_) v.finishCut = false;
+    views_[1].tv.stop();
+    views_[1].chase.setView(game::ChaseCamera::View::Near);
+    views_[1].chase.snap();
     const bool director = tv_.active();
     tv_.stop();
     chase_.setView(game::ChaseCamera::View::Near);
@@ -650,6 +664,12 @@ void TrackSession::updateFeedback(float seconds, bool racing) {
     if (!driving) return;
     const game::PadRumble r = driver_->takePadRumble();
     if (r.low > 0.0f || r.high > 0.0f) window_.rumble(0, r.low, r.high, 100);
+    // Split screen's player 2: their own pad, as their option says.
+    const game::PadRumble second = driver_->takePadRumble(1);
+    const auto& p2 = config_.secondPlayer;
+    if (p2 && p2->rumble && p2->seat.gamepad >= 0 && (second.low > 0.0f || second.high > 0.0f)) {
+        window_.rumble(size_t(p2->seat.gamepad), second.low, second.high, 100);
+    }
 }
 
 void TrackSession::takeOptions() {
@@ -736,6 +756,7 @@ TrackSession::Event TrackSession::update(float seconds) {
     const FrameStats::Timer timer(frameStats_, FrameStats::Part::Update);
     actions_->update(window_.devices(), seconds);
     uiActions_->update(window_.devices(), seconds);
+    if (secondActions_) secondActions_->update(window_.devices(), seconds);
     // A track at its end: the next, at once.
     if (config_.music && config_.music->update()) config_.music->next();
     // The pause: nothing of the race moves while it is up (the race, its
@@ -868,6 +889,7 @@ TrackSession::Event TrackSession::update(float seconds) {
     const bool stepping = !opening_ || !opening_->active();
     if (stepping) {
         const physics::VehicleControls controls = driver_->takeControls(*actions_, seconds);
+        if (secondActions_) driver_->takeSeatControls(1, *secondActions_, seconds);
         core::Jobs::Ticket steps = core::jobs().start([this, controls, seconds] {
             static core::Section& section = core::section("race: steps (job)");
             const core::SectionTimer timer(section);
@@ -941,29 +963,45 @@ TrackSession::Event TrackSession::update(float seconds) {
 
 void TrackSession::cameras(float seconds, bool openingEnded) {
     const int target = followed_ >= 0 ? followed_ : driver_->viewedIndex();
+    const game::RaceSession& session = driver_->session();
+    // Split screen: each half follows its player and cuts to the TV shots
+    // at their own finish (docs/formats/split-screen.md); one view: at the race's end.
+    const bool split = splitting();
+    followCar(views_[0], target, actions_.get(), split ? session.car(target).finished : session.over(), seconds,
+              openingEnded);
+    if (split) {
+        const int second = secondTarget();
+        followCar(views_[1], second, secondActions_.get(), session.seats() > 1 && session.car(second).finished, seconds,
+                  openingEnded);
+    }
+    const core::Mat4 p = driver_->placement(target);
+    followedPoint_ = {p.m[3], p.m[7], p.m[11]};
+}
+
+void TrackSession::followCar(ViewCameras& view, int target, const input::Actions* a, bool finished, float seconds,
+                             bool openingEnded) {
     const physics::Vehicle& car = *driver_->session().car(target).vehicle;
     // The player's finish cuts to the near chase view (mode 0), then the
     // TV shots (game::TvCamera; cameras.md, "TV shots (after the finish)").
-    const bool finished = driver_->session().over();
     const bool sprint = config_.race && config_.race->type == "Sprint";
-    if (finished && !finishCut_ && !replayScreen_) {  // (a replay's director runs on)
-        chase_.setView(game::ChaseCamera::View::Near);
-        if (!sprint) tv_.start();  // a sprint keeps the chase view (race-finish §2)
+    if (finished && !view.finishCut && !replayScreen_) {  // (a replay's director runs on)
+        view.chase.setView(game::ChaseCamera::View::Near);
+        if (!sprint) view.tv.start();  // a sprint keeps the chase view (race-finish §2)
     }
-    finishCut_ = finished;
-    if (actions_->active("CHANGE_CAMERA") && !openingEnded) {
+    view.finishCut = finished;
+    if (a && a->active("CHANGE_CAMERA") && !openingEnded) {
         // During the TV shots a press goes back to the near chase for good.
-        if (tv_.active() && tv_.mode() != 0) {
-            tv_.stop();
-            chase_.setView(game::ChaseCamera::View::Near);
+        if (view.tv.active() && view.tv.mode() != 0) {
+            view.tv.stop();
+            view.chase.setView(game::ChaseCamera::View::Near);
         } else {
-            tv_.stop();
-            chase_.nextView();
+            view.tv.stop();
+            view.chase.nextView();
         }
     }
     game::ChaseCamera::Inputs in;
-    in.pan = actions_->value("DRIVER_CAMERA_PAN");
-    in.rearView = actions_->value("REAR_VIEW") > 0.5f;
+    in.pan = a ? a->value("DRIVER_CAMERA_PAN") : 0.0f;
+    in.rearView = a && a->value("REAR_VIEW") > 0.5f;
     // What the zoom and shake react to: nitro, speed, the wheels' slip.
     in.nitro = car.nitroOn();
     in.forwardSpeed = car.forwardSpeed();
@@ -977,28 +1015,15 @@ void TrackSession::cameras(float seconds, bool openingEnded) {
     // The in-car view's lean: the acceleration along the nose (from the
     // speed's change over the frame) and the roll rate.
     if (seconds > 0.0f) {
-        in.acceleration = target == lastFollowed_ ? (car.forwardSpeed() - lastForwardSpeed_) / seconds : 0.0f;
-        lastForwardSpeed_ = car.forwardSpeed();
-        lastFollowed_ = target;
+        in.acceleration = target == view.lastFollowed ? (car.forwardSpeed() - view.lastForwardSpeed) / seconds : 0.0f;
+        view.lastForwardSpeed = car.forwardSpeed();
+        view.lastFollowed = target;
     }
     in.rollRate = car.localAngularVelocity().z;
     in.crash = driver_->session().car(target).crash;  // the crash jolt
     const core::Vec3 v = car.velocity();
-    chase_.update(driver_->placement(target), std::sqrt(core::dot(v, v)), seconds, in, collision_.get());
-    if (splitting()) {
-        const physics::Vehicle& other = *driver_->session().car(config_.secondView).vehicle;
-        game::ChaseCamera::Inputs o;
-        o.nitro = other.nitroOn();
-        o.forwardSpeed = other.forwardSpeed();
-        const core::Vec3 ov = other.velocity();
-        secondChase_.update(driver_->placement(config_.secondView), std::sqrt(core::dot(ov, ov)), seconds, o,
-                            collision_.get());
-    }
-    {
-        const core::Mat4 p = driver_->placement(target);
-        followedPoint_ = {p.m[3], p.m[7], p.m[11]};
-    }
-    if (tv_.active()) {  // (a watched race: the followed car)
+    view.chase.update(driver_->placement(target), std::sqrt(core::dot(v, v)), seconds, in, collision_.get());
+    if (view.tv.active()) {  // (a watched race: the followed car)
         const game::RaceSession& session = driver_->session();
         game::TvCamera::Inputs t;
         t.car = driver_->placement(target);
@@ -1021,8 +1046,8 @@ void TrackSession::cameras(float seconds, bool openingEnded) {
         for (int i : {ahead, behind}) {
             if (i >= 0 && i != target && i < session.carCount()) t.partners.push_back(t.others[size_t(i)]);
         }
-        t.chaseLens = chase_.lensScale();
-        tv_.update(t, seconds);
+        t.chaseLens = view.chase.lensScale();
+        view.tv.update(t, seconds);
     }
 }
 
@@ -1093,8 +1118,34 @@ TrackSession::Outcome TrackSession::outcome() const {
     return o;
 }
 
+void TrackSession::splitGrid(std::vector<game::RaceEntry>& entries, std::vector<assets::CarLook>& looks) {
+    // Split screen's race (docs/formats/split-screen.md, "The race"): the
+    // two players' cars alone, player 1 on pole, player 2 beside: player
+    // 1's entry and the next one, made player 2's.
+    std::vector<game::RaceEntry> two;
+    std::vector<assets::CarLook> dressed;
+    for (int pass = 0; pass < 2; ++pass) {
+        for (size_t i = 0; i < entries.size() && two.size() < size_t(pass + 1); ++i) {
+            if (entries[i].player != (pass == 0)) continue;
+            two.push_back(entries[i]);
+            two.back().player = true;
+            if (i < looks.size()) dressed.push_back(looks[i]);
+        }
+    }
+    entries = std::move(two);
+    if (dressed.size() == entries.size()) looks = std::move(dressed);
+    core::logInfo("split screen: " + std::to_string(entries.size()) + " players");
+}
+
 bool TrackSession::splitting() const {
-    return chasing_ && driver_ && config_.secondView >= 0 && config_.secondView < driver_->session().carCount();
+    return chasing_ && driver_ && secondTarget() >= 0;
+}
+
+int TrackSession::secondTarget() const {
+    if (!driver_) return -1;
+    const game::RaceSession& session = driver_->session();
+    if (session.seats() > 1) return session.seatIndex(1);
+    return config_.secondView < session.carCount() ? config_.secondView : -1;
 }
 
 void TrackSession::drawSplit(float seconds, float elapsed, bool showHud) {
@@ -1104,28 +1155,42 @@ void TrackSession::drawSplit(float seconds, float elapsed, bool showHud) {
     const float sceneSeconds = frozen ? 0.0f : seconds;
     track_->animate(sceneSeconds);
     if (weather_) weather_->update(sceneSeconds);
-    // The two cameras, each drawn into its half (y down: the top first).
+    // The two views, each drawn into its half (y down: the top first): its
+    // chase camera, or its TV shot once its player has finished.
     struct Half {
-        const game::ChaseCamera* camera;
+        core::Mat4 view;
+        core::Vec3 eye;
+        float lensScale;
+        int hidden;  // the car not drawn (its own, in the in-car view), -1 none
         float rect[4];
     };
-    const Half halves[2] = {{&chase_, {0.0f, 0.0f, 1.0f, 0.5f}}, {&secondChase_, {0.0f, 0.5f, 1.0f, 0.5f}}};
+    const int targets[2] = {followed_ >= 0 ? followed_ : driver_->viewedIndex(), secondTarget()};
+    Half halves[2];
+    for (int i = 0; i < 2; ++i) {
+        const ViewCameras& cams = views_[size_t(i)];
+        const bool shot = cams.tv.active() && cams.tv.mode() != 0;
+        halves[i] = {shot ? cams.tv.viewMatrix() : cams.chase.viewMatrix(),
+                     shot ? cams.tv.position() : cams.chase.position(),
+                     shot ? cams.tv.lensScale() : cams.chase.lensScale(),
+                     !shot && cams.chase.inCar() ? targets[i] : -1,
+                     {0.0f, i * 0.5f, 1.0f, 0.5f}};
+    }
     gfx::FrameParams frame;
     frame.debugView = config_.debugView;
     frame.zFar = 2000000.0f;
     frame.zNear = frame.zFar / 100000.0f;
     frame.environmentMap = car_ ? environment_ : 0;
-    frame.view = chase_.viewMatrix();
-    frame.cameraPosition = chase_.position();
+    frame.view = halves[0].view;
+    frame.cameraPosition = halves[0].eye;
     track_->setupFrame(frame);
     if (effects_) effects_->hideCar(-1);
-    if (effects_ && !frozen) effects_->renderShadows(chase_.position(), config_.widescreen);
-    const bool sheltered = config_.weather.wet && zones_.inside(game::TrackZones::Kind::Tunnel, chase_.position());
+    if (effects_ && !frozen) effects_->renderShadows(halves[0].eye, config_.widescreen);
+    const bool sheltered = config_.weather.wet && zones_.inside(game::TrackZones::Kind::Tunnel, halves[0].eye);
     core::Jobs::Ticket soundJob;
     if (sound_) {
         std::vector<bool> bursts = effects_ ? effects_->crashBursts() : std::vector<bool>{};
-        const core::Vec3 eye = chase_.position();
-        const core::Mat4 view = chase_.viewMatrix();
+        const core::Vec3 eye = halves[0].eye;
+        const core::Mat4 view = halves[0].view;
         soundJob = core::jobs().start([this, eye, view, sheltered, bursts = std::move(bursts)] {
             sound_->update(eye, view, weather_.get(), sheltered, bursts);
         });
@@ -1137,17 +1202,17 @@ void TrackSession::drawSplit(float seconds, float elapsed, bool showHud) {
     for (int i = 0; i < 2; ++i) {
         const Half& h = halves[i];
         gfx::FrameParams v = frame;
-        v.view = h.camera->viewMatrix();
-        v.cameraPosition = h.camera->position();
+        v.view = h.view;
+        v.cameraPosition = h.eye;
         const float w = width * h.rect[2], ht = height * h.rect[3];
-        const game::CameraLens lens = game::CameraLens::of(h.camera->lensScale(), w, ht, config_.widescreen);
+        const game::CameraLens lens = game::CameraLens::of(h.lensScale, w, ht, config_.widescreen);
         v.fovX = lens.horizontal;
         v.fovY = lens.vertical;
         track_->setupFrame(v);
         device_.beginView(v, h.rect);
         track_->draw(device_);
-        if (car_) car_->draw(device_);
-        driver_->drawOpponents(device_, -1);
+        if (car_ && h.hidden != driver_->session().playerIndex()) car_->draw(device_);
+        driver_->drawOpponents(device_, h.hidden);
         if (effects_) {
             TrackEffects::View ev;
             ev.eye = v.cameraPosition;

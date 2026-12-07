@@ -26,7 +26,8 @@ constexpr float kSplitTime = 2.0f, kGapTime = 3.0f;  // seconds shown
 // The curve arrow, made when the HUD opens, and its colours by bend
 // size; the text's thresholds (m/s over the advisory speed).
 constexpr float kArrowX = 0.45f, kArrowY = 0.185f, kArrowWidth = 0.1f, kArrowHeight = 0.1333f;
-constexpr float kSplitLowerY = 0.502f, kSplitHalf = 0.496f;  // the WINNER box's place in the lower half, its height
+constexpr float kSplitCountY1 = 0.166f, kSplitCountY2 = 0.594f;  // hud_split's COUNTDOWN1/2 middles
+constexpr float kSplitLowerY = 0.502f, kSplitHalf = 0.496f;      // the WINNER box's place in the lower half, its height
 // Split screen's, per half (docs/formats/split-screen.md, "HUD").
 constexpr float kSplitArrowX = 0.445f, kSplitArrowY1 = 0.148f, kSplitArrowY2 = 0.604f, kSplitArrowHeight = 0.077f;
 constexpr float kArrowAlpha = 0.5f;
@@ -525,7 +526,11 @@ void RaceHud::update(const RaceSession& session, int player, float seconds) {
         countSize_ += kCountGrowth * seconds;
         const float white[4] = {1, 1, 1, std::clamp(1.0f - 2.0f * (countSize_ - kCountFade), 0.0f, 1.0f)};
         window_.setColour("COUNTDOWN1", white);
-        window_.setRect("COUNTDOWN1", 0.5f - countSize_ / 2, 0.25f - countSize_ / 2, countSize_, countSize_);
+        // Split screen: from the middle of the player's own COUNTDOWN
+        // element, in their half (a port choice: where the game draws
+        // player 2's is open, docs/formats/split-screen.md).
+        const float y = options_.splitSeat < 0 ? 0.25f : options_.splitSeat == 0 ? kSplitCountY1 : kSplitCountY2;
+        window_.setRect("COUNTDOWN1", 0.5f - countSize_ / 2, y - countSize_ / 2, countSize_, countSize_);
         if (countSize_ > kCountGone) countShown_ = false;
     }
     window_.setVisible("COUNTDOWN1", countShown_);
@@ -690,6 +695,8 @@ void RaceHud::splitTexts(const RaceSession& session, int player, float seconds) 
 }
 
 void RaceHud::drivingAids(const RaceSession& session, int player, float seconds) {
+    // The aids of this HUD's player (split screen: player 2's half, their own car's bends).
+    const int seat = std::max(options_.splitSeat, 0);
     // docs/formats/race-hud.md, "Driving aids". Off: no text, no arrow.
     if (!options_.aids) {
         window_.setText("DRIVERAID1", "");
@@ -722,7 +729,7 @@ void RaceHud::drivingAids(const RaceSession& session, int player, float seconds)
     // faded out.
     if (options_.aidText) {
         const float speed = session.car(player).vehicle->forwardSpeed();
-        float over = speed - session.advisorySpeed();
+        float over = speed - session.advisorySpeed(seat);
         float colour[4] = {1, 1, 1, 1};
         if (speed > kAidMinSpeed && over > 0.0f) {
             over = std::min(over, kAidRange);
@@ -754,7 +761,7 @@ void RaceHud::drivingAids(const RaceSession& session, int player, float seconds)
 
     // The arrow: green, yellow or red by the bend's size, pointing its way
     // (the textures point right; left turns mirror them), at half alpha.
-    const int type = session.cornerWarning();
+    const int type = session.cornerWarning(seat);
     if (type != 0) {
         const int size = (type - 1) % 3;
         const bool left = type > 3;

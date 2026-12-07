@@ -91,6 +91,16 @@ public:
         // (Testing) the screen split in two, the lower view following this
         // car (-1: one view).
         int secondView = -1;
+        // Split screen's player 2 (docs/formats/split-screen.md): the
+        // entries' second player car is theirs, the screen split top and
+        // bottom. Their DRIVER1 controls on their device, their AUTO-GEARS,
+        // HOLD BRAKE TO REVERSE and pad rumble; the rest is player 1's.
+        struct SecondPlayer {
+            std::vector<input::ActionMap> controls;
+            input::Seat seat = input::Seat::player(1);
+            bool autoGears = true, brakeReverses = false, rumble = true;
+        };
+        std::optional<SecondPlayer> secondPlayer;
         bool xboxEffects = false, showCollision = false, record = false;
         int reflection = 3;      // the game's REFLECTION option, 0-3
         float sfxVolume = 1.0f;  // the AUDIO page's SFX, 0..1
@@ -258,11 +268,12 @@ private:
     void applyOptions();
     void drawMirror();  // (testing) Config::showMirror
     void drawBlack();   // the whole view black (the TV road shot's)
-    // (Testing) Config::secondView: the two views, top and bottom.
+    // Split screen (Config::secondPlayer, or the testing secondView): the
+    // two views, top and bottom; the lower one's car.
     bool splitting() const;
+    int secondTarget() const;
+    static void splitGrid(std::vector<game::RaceEntry>& entries, std::vector<assets::CarLook>& looks);
     void drawSplit(float seconds, float elapsed, bool showHud);
-    float lastForwardSpeed_ = 0;  // the followed car's, last frame (the in-car lean)
-    int lastFollowed_ = -1;
     gfx::MeshId blackQuad_ = 0;
     gfx::MeshId mirrorQuad_ = 0;  // (testing) Config::showMirror's
     void applySceneOptions();
@@ -276,7 +287,9 @@ private:
     gfx::TextureId environment_ = 0;
     std::unique_ptr<PuddleMirror> puddleMirror_;
     std::unique_ptr<physics::CollisionMesh> collision_;
-    std::unique_ptr<input::Actions> actions_, uiActions_;  // DRIVER1 (racing), UI (the results menu)
+    std::unique_ptr<input::Actions> actions_, uiActions_;
+    std::unique_ptr<input::Actions>
+        secondActions_;  // split screen's player 2's DRIVER1  // DRIVER1 (racing), UI (the results menu)
     std::unique_ptr<RaceDriver> driver_;
     game::Replay recording_, lastRace_;  // the race as driven; what REPLAY plays
     SprintSeries sprintSeries_;
@@ -317,10 +330,23 @@ private:
     bool hudInIntro_ = false;   // resumed during the intro: the driving HUD shows over the rest of it
     bool selectWaits_ = false;  // resumed with SELECT: the opening does not take it as a skip until let go
     std::function<void(gfx::Device&)> drawCollision_;  // the viewer's collision overlay, if any
-    game::ChaseCamera chase_;
-    game::ChaseCamera secondChase_;  // (testing) Config::secondView's
-    game::TvCamera tv_;
-    bool chasing_ = false, finishCut_ = false;
+    // A view's cameras (split screen: one per player): its chase camera,
+    // the TV shots after its player's finish, the followed car's speed last
+    // frame (the in-car lean), whether the finish's cut is done.
+    struct ViewCameras {
+        game::ChaseCamera chase;
+        game::TvCamera tv;
+        float lastForwardSpeed = 0;
+        int lastFollowed = -1;
+        bool finishCut = false;
+    };
+    std::array<ViewCameras, 2> views_;
+    game::ChaseCamera& chase_ = views_[0].chase;  // view 0's: the only one outside split screen
+    game::TvCamera& tv_ = views_[0].tv;
+    // One view's cameras on car `target`, moved by `a` (null: no input).
+    void followCar(ViewCameras& view, int target, const input::Actions* a, bool finished, float seconds,
+                   bool openingEnded);
+    bool chasing_ = false;
     bool driving_ = false;       // the player drives (the motion blur is made then)
     int followed_ = -1;          // the car the cameras follow; -1 the player's
     bool spectateHeld_ = false;  // a watched race's car switch held

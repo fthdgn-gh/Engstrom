@@ -149,6 +149,11 @@ const std::vector<OptionSpec>& specs() {
              o.secondView = std::max(0, std::atoi(v.c_str()));
              return std::string();
          }},
+        {"--split", nullptr, 2, kDriving, "(testing) a split-screen race: player 2 on the second pad",
+         [](Options& o, const std::string&) {
+             o.split = true;
+             return std::string();
+         }},
         {"--no-merge", nullptr, 2, kAll, "draw each track object on its own (not merged with its like: to compare)",
          [](Options& o, const std::string&) {
              o.noMerge = true;
