@@ -186,6 +186,7 @@ RaceSpec buildCustomRace(const CustomChoices& c, const std::vector<std::string>&
     player.paint = c.paint;
     player.hasColour = c.paint < 0 && c.hasColour;
     player.colour = c.colour;
+    player.dialColour = c.dialColour;
     race.cars.push_back(player);
     if (groupCars.empty()) return race;
 

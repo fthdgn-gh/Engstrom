@@ -28,6 +28,9 @@ struct RaceSpecCar {
     // arcadecollection.txt colour).
     bool hasColour = false;
     assets::Paint colour;
+    // Its HUD colours, a [DialColour] of cardefs.txt (a custom race's car
+    // repainted on the car screen); -1: the car record's own.
+    int dialColour = -1;
 };
 
 struct RaceSpec {

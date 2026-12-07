@@ -33,7 +33,10 @@ struct CustomChoices {
     int paint = -1;   // the palette's colour (cardefs.txt), the car screen's UP / DOWN; -1: `colour`
     bool hasColour = false;
     assets::Paint colour;  // the car's own (arcadecollection.txt), shown until UP / DOWN
-    int modLevel = 0;      // 0 stock, 2 AUTO-MOD (parts of level 2), 4 PROTOTYPE-MOD (the best)
+    // The HUD colours (a [DialColour] of cardefs.txt) each UP / DOWN draws
+    // at random for the car; -1: its record's own (entry 5, the blue).
+    int dialColour = -1;
+    int modLevel = 0;  // 0 stock, 2 AUTO-MOD (parts of level 2), 4 PROTOTYPE-MOD (the best)
     CustomType type = CustomType::Race;
     std::string district;  // a track archive's name, e.g. "Engstrom District"
     std::string route;     // its world without .wld

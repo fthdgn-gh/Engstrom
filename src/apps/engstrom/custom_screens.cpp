@@ -168,8 +168,7 @@ void CustomScreens::openCar(play::FrontEndWindow& w) {
     }
     for (const char* id : {"MODDING_BOX", "MODDING_TEXT", "COUNTDOWN"}) s.setVisible(id, false);
     if (!turntable_) turntable_ = std::make_unique<play::TurntableView>(device_, installDir_, widescreen_);
-    s.setView("FRAME_CAR3D",
-              [this](gfx::Device& d, const scene::UiScreen::ViewRect& r) {
+    s.setView("FRAME_CAR3D", [this](gfx::Device& d, const scene::UiScreen::ViewRect& r) {
         if (turntable_) turntable_->draw(d, r);  // (releaseViews() may have let it go)
     });
     turntable_->restart();
@@ -266,6 +265,8 @@ void CustomScreens::showCar(play::FrontEndWindow& w) {
     // own (arcadecollection.txt).
     const auto chosen = paint_.find(choices_.car);
     choices_.paint = chosen != paint_.end() ? chosen->second : -1;
+    const auto dial = dials_.find(choices_.car);
+    choices_.dialColour = dial != dials_.end() ? dial->second : -1;
     const auto own = collection_.find(core::toLower(choices_.car));
     choices_.hasColour = own != collection_.end();
     if (choices_.hasColour) choices_.colour = own->second;
@@ -312,9 +313,11 @@ CustomScreens::Choice CustomScreens::stepCar(play::FrontEndWindow& w, frontend::
         case C::Up:
         case C::Down:
             // The screen's one index through the palette (0 as it opens), the
-            // car taking the entry.
+            // car taking the entry and HUD colours drawn at random (the
+            // game's every repaint; docs/formats/game-modes.md, "Custom race").
             colourIndex_ = (colourIndex_ + (code == C::Up ? 1 : paints - 1)) % paints;
             paint_[choices_.car] = colourIndex_;
+            if (!cars_.dialColours.empty()) dials_[choices_.car] = int(random_() % cars_.dialColours.size());
             sounds.play("CLICK");
             break;
         case C::Left:
@@ -584,7 +587,8 @@ void CustomScreens::build() {
     std::string grid;
     for (const game::RaceSpecCar& c : race_->cars) grid += " " + c.car;
     core::logInfo("custom race: " + race_->type + " " + race_->location + ", " + std::to_string(race_->laps) +
-                  " laps," + grid);
+                  " laps," + grid + "; HUD colours " +
+                  (choices_.dialColour >= 0 ? std::to_string(choices_.dialColour) : std::string("the car's own")));
 }
 
 void CustomScreens::stepViews(play::FrontEndWindow& w, float seconds) {

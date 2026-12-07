@@ -118,6 +118,8 @@ private:
     // The colour shown, by car (kept for the session): a palette entry once
     // UP / DOWN chose one, else the car's own (collection_).
     std::map<std::string, int> paint_;
+    // The HUD colours drawn with each repaint, by car (kept as the colour).
+    std::map<std::string, int> dials_;
     std::map<std::string, assets::Paint> collection_;  // arcadecollection.txt
     int colourIndex_ = 0;                              // UP / DOWN's place in the palette (0 as the screen opens)
     std::map<std::string, int> mods_;                  // the mod level, by car (stock when the groups open)

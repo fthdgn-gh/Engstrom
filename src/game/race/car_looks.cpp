@@ -110,6 +110,12 @@ std::vector<CarLook> arcadeLooks(const RaceSpec& race, const std::vector<RaceEnt
         const bool ownPaint = line && line->paint >= 0 && size_t(line->paint) < defs.paints.size();
         if (ownPaint) look.paint = defs.paints[size_t(line->paint)];
         if (!ownPaint && line && line->hasColour) look.paint = line->colour;
+        if (line && line->dialColour >= 0 && size_t(line->dialColour) < defs.dialColours.size()) {
+            const assets::DialColour& dial = defs.dialColours[size_t(line->dialColour)];
+            look.dials = true;
+            std::copy(dial.panel, dial.panel + 3, look.dialPanel);
+            std::copy(dial.text, dial.text + 3, look.dialText);
+        }
         if (e.player && !race.custom) {
             // The race's livery and a bonnet by its number.
             if (race.hasPaint) look.paint = race.paint;
