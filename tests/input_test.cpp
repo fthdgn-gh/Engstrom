@@ -473,6 +473,10 @@ Control KEY_W
         d.keyboard = false;
         d.gamepads.resize(1);
         check(!input::splitScreenPossible(d), "split screen: a console needs two pads");
+        d.controllersSplittable = true;
+        check(input::splitScreenPossible(d), "split screen: a Joy-Con pair that can be split offers it");
+        d.gamepads[0].buttons[size_t(platform::GamepadButton::Start)] = true;
+        check(input::splitClaim(d) == -1, "split screen: a pair not split yet cannot be claimed by player 2");
     }
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }

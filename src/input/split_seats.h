@@ -5,7 +5,9 @@
 // keyboard and a pad or two pads. Player 1 keeps the keyboard, the wheels
 // and the first pad; player 2 claims a pad with START: any pad but the
 // first when there are two or more, the only one when there is one (player
-// 1 then has the keyboard and the wheels).
+// 1 then has the keyboard and the wheels). A controller the system can
+// split (the Switch's Joy-Con pair) offers it too: choosing it arranges them
+// first (platform::Window::arrangeControllers).
 
 #include "input/actions.h"
 #include "platform/platform.h"

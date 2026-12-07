@@ -175,7 +175,9 @@ race N.
 - The game writes `MPH1` / `MPH2` but `hud_split` has no such element, so
   no units label shows (as in the game); speeds follow player 1's UNITS.
 - Player 2's controls (the game has no way to change them): their own,
-  CLASSIC by default, kept in player 1's profile (`engstrom.dat`'s
+  the platform's preset by default (CLASSIC on a computer, NINTENDO SWITCH
+  on the Switch 2, PLAYSTATION on the PS5, MODERN for the Vita's paired PS3
+  pad: `config/defaults/<target>.toml`'s `[player-2]`), kept in player 1's profile (`engstrom.dat`'s
   `Controls2`; without a driver, settings.toml's `[player-2]` and
   `controls-2.toml`). Player 2's in-race OPTIONS list shows CONTROLS (only
   when player 2 paused); the page always edits player 2's, reads their
@@ -189,6 +191,13 @@ race N.
   `split_selcar` player 2 joins with START on a pad (the second pad when
   there are two); player 1 keeps the keyboard and the other pads. Player
   2's BACK while not ready lets their pad go again, covering their half.
+- The Switch 2: a pair of Joy-Cons off the console also offers SPLITSCREEN.
+  Choosing it shows the system's controller screen for two players (each
+  holds a Joy-Con sideways and presses SL + SR), or, where it cannot be
+  shown, splits the pair itself (the right Joy-Con player 2's); BACK out
+  of MULTIPLAY, and quitting, make them one controller again (the
+  `platform::Window::arrangeControllers` pair;
+  [docs/port/switch2.md](../port/switch2.md#controllers)).
 - Player 2's AUTO-GEARS and USE FORCE FEEDBACK are read from and kept in
   player 1's profile (`settings.dat` 0x034, 0x221, 0x231; settings.toml's
   `[player-2]`); their USE FORCE FEEDBACK turns their pad's rumble on or

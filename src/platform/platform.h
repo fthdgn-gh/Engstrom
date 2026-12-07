@@ -95,6 +95,9 @@ struct Devices {
     std::array<bool, size_t(Key::Count)> keys{};
     std::vector<Gamepad> gamepads;
     std::vector<Joystick> joysticks;
+    // One controller that can become two players' (the Switch: a pair of
+    // Joy-Cons, each held sideways): Window::arrangeControllers splits it.
+    bool controllersSplittable = false;
 };
 
 // Force feedback on a wheel, in the game's own vocabulary (DirectInput's
@@ -149,6 +152,17 @@ public:
 
     // The first force-feedback wheel or joystick, or nullptr if there is none.
     virtual ForceFeedback* forceFeedback() = 0;
+
+    // Controllers for `players` players, where the system arranges them
+    // (the Switch: its controller screen, or a Joy-Con pair split in two);
+    // true when that many are there after. Elsewhere nothing to do: false.
+    virtual bool arrangeControllers(int players) {
+        (void)players;
+        return false;
+    }
+    // Back to one player's after arrangeControllers (the Switch: the
+    // Joy-Cons it split made one controller again).
+    virtual void rejoinControllers() {}
 
     // A folder for the user's settings (e.g. their controls file), created on
     // demand; ends with a path separator. Empty if the system offers none.

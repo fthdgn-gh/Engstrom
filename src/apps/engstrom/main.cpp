@@ -326,6 +326,8 @@ int run(int argc, char** argv) {
     // maps for each player's own devices.
     frontEnd.setDevices(&window->devices());
     frontEnd.setUiControls([&] { return playerControls.load(files); });
+    frontEnd.setControllerArranger([&](int players) { return window->arrangeControllers(players); },
+                                   [&] { window->rejoinControllers(); });
     // OPTIONS' DISPLAY: the window changed at once; drawn at its new size.
     int desktopWidth = 0, desktopHeight = 0;
     platform::desktopSize(desktopWidth, desktopHeight);

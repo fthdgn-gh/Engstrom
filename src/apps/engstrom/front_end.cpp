@@ -2306,9 +2306,17 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             if (!item || !item->enabled) return;
             action = item->action;
         }
-        // One player's custom race, or split screen's two.
+        // One player's custom race, or split screen's two (a Joy-Con pair
+        // split first: the system's controller screen).
         if (action == "custom") custom_.setPlayers(1);
-        if (kind == "multimenu" && action == "split") custom_.setPlayers(2);
+        if (kind == "multimenu" && action == "split") {
+            if (devices_ && devices_->controllersSplittable && arrange_ && !arrange_(2)) {
+                sounds_.play("NO");
+                return;
+            }
+            custom_.setPlayers(2);
+        }
+        if (kind == "multimenu" && action == "back" && rejoin_) rejoin_();
         // (BACK out of the options into the autosave makes no sound, as the game.)
         if (!(kind == "optionsmenu" && action == "back" && saveProgress_)) sounds_.play("CLICK");
         // The hub's DEALERSHIP and WORKSHOP mark the money: leaving them

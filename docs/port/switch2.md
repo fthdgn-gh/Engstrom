@@ -22,7 +22,10 @@ default `/opt/devkitpro`), from the exact revisions in
      (OunceVK's Vulkan in place of the Switch's deko3d; SDL's CPU and memory
      queries through the kernel, not `sysctl`, which belongs to the network
      service and hangs a program that has not started it; the pads named as
-     a Pro Controller, so prompts and buttons follow Nintendo's layout),
+     a Pro Controller, so prompts and buttons follow Nintendo's layout; a
+     lone Joy-Con's stick read as an analogue stick, turned for the
+     sideways hold; no controller screen opened by SDL itself: see
+     "Controllers"),
      into `$ENGSTROM_SWITCH2_DEPS/prefix` (default `~/engstrom-switch2-deps`).
 2. `tools/switch2/build_ffmpeg.sh`: FFmpeg (movies, music) for the
    Switch 2's CPU, into `build/deps/ffmpeg-switch2`.
@@ -70,6 +73,33 @@ same name (building.md, "Releases").
   thumb free, as in those games.
 - The program gets about 6.8 GiB and six CPU cores.
 
+## Controllers
+
+SDL (sdl3-nx) always lists eight pads, one per player slot; Engstrom takes
+those with a controller attached (`src/platform/sdl3/switch_controllers.cpp`;
+slot 1 is also the Joy-Cons on the console). What each slot is, and any
+change, goes to `engstrom.log` ("switch pads: ...").
+
+- **A pair of Joy-Cons** (on the console, or off it as one controller) is
+  one player's pad: the NINTENDO SWITCH preset.
+- **A lone Joy-Con held sideways** (one player each in split screen): its
+  four buttons take the face buttons' places as seen sideways, SL and SR
+  are ZL and ZR (brake and gas), its stick is the left stick (turned with
+  the hold: up on the stick is left on a left Joy-Con, right on a right
+  one), its click the left stick's click, its own + or - is START. So the
+  NINTENDO SWITCH preset drives it place for place: SR gas, SL brake, the
+  bottom button nitro, the right handbrake, the left reverse, the top
+  change view. It has no L / R (gears: AUTO-GEARS is on for player 2 by
+  default), no D-pad (crew orders), no second stick (glance) and no BACK
+  (RESET CAR).
+- **Split screen**: with one pair of Joy-Cons off the console and nothing
+  else, SPLITSCREEN is offered; choosing it shows the system's controller
+  screen for two players (hold a Joy-Con sideways, press SL + SR). If that
+  screen cannot be shown (not run as an application), the pair is split
+  in two by Engstrom itself, the right Joy-Con player 2's. BACK out of
+  MULTIPLAY, and quitting, join the two Joy-Cons into one controller again.
+  Player 2 then joins on the car screen with their Joy-Con's + or -.
+
 ## Licences
 
 libounce (ISC and MIT), OunceVK (Mesa: MIT) and sdl3-nx (zlib) allow
@@ -79,3 +109,8 @@ GPL-3.0 code cannot be combined with) is not linked.
 ## Open
 
 - **Open:** speed and memory in a full race, measured on the console.
+- **Open (not yet run on the console):** the lone Joy-Con's stick turn and
+  buttons, SL / SR as the pedals, the controller screen from hbmenu (or the
+  split without it), the join afterwards, a Joy-Con 2's style as the
+  system reports it, and whether SDL reports a keyboard (which would offer
+  SPLITSCREEN with one pad).

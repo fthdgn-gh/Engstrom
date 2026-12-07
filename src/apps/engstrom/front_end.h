@@ -102,6 +102,13 @@ public:
     // menus read, and, for a split-screen race, the players' seats.
     void setDevices(const platform::Devices* devices) { devices_ = devices; }
     void setUiControls(std::function<std::vector<input::ActionMap>()> controls) { uiControls_ = std::move(controls); }
+    // Where the system arranges the controllers (the Switch's Joy-Con pair):
+    // SPLITSCREEN asks for two players' (false: it stays), leaving MULTIPLAY
+    // gives them back to one (platform::Window::arrangeControllers).
+    void setControllerArranger(std::function<bool(int)> arrange, std::function<void()> rejoin) {
+        arrange_ = std::move(arrange);
+        rejoin_ = std::move(rejoin);
+    }
     std::optional<std::pair<input::Seat, input::Seat>> raceSeats() const {
         if (!raceWanted_ || !customRace_ || custom_.players() < 2 || splitPad_ < 0 || !devices_) return std::nullopt;
         return input::splitSeats(*devices_, splitPad_);
@@ -272,6 +279,8 @@ private:
     // Split screen: the devices, the UI maps, player 2's pad (-1 none
     // claimed) and each player's menu input on split_selcar.
     const platform::Devices* devices_ = nullptr;
+    std::function<bool(int)> arrange_;
+    std::function<void()> rejoin_;
     std::function<std::vector<input::ActionMap>()> uiControls_;
     int splitPad_ = -1;
     std::array<std::unique_ptr<input::Actions>, 2> splitUi_;

@@ -19,6 +19,8 @@
 #include <vector>
 
 #ifdef __SWITCH__
+#include "switch_controllers.h"
+
 #include <switch.h>
 
 // The Switch 2 (homebrew; docs/port/switch2.md), before main (libounce's
@@ -317,6 +319,7 @@ public:
     }
 
     ~Sdl3Window() override {
+        rejoinControllers();  // (the Joy-Cons as they were, for the next program)
         forceFeedback_.reset();
         for (auto& [id, pad] : gamepads_) SDL_CloseGamepad(pad);
         for (auto& [id, stick] : joysticks_) SDL_CloseJoystick(stick);
@@ -410,6 +413,17 @@ public:
 
     ForceFeedback* forceFeedback() override { return forceFeedback_.get(); }
 
+#ifdef __SWITCH__
+    bool arrangeControllers(int players) override {
+        arranged_ = true;
+        return switch_pads::arrange(players);
+    }
+    void rejoinControllers() override {
+        if (arranged_) switch_pads::rejoin();
+        arranged_ = false;
+    }
+#endif
+
     std::string settingsFolder() const override { return platform::settingsFolder(); }
     void pixelSize(int& width, int& height) const override {
         if (!SDL_GetWindowSizeInPixels(window_, &width, &height)) width = height = 0;
@@ -463,6 +477,9 @@ private:
     std::array<bool, size_t(Key::Count)> scripted_{};                      // held by scriptKey
     Gamepad scriptedPad_{"scripted pad", GamepadFamily::Letters, {}, {}};  // scriptPadButton / scriptPadAxis
     bool scriptedPadUsed_ = false;
+#ifdef __SWITCH__
+    bool arranged_ = false;  // arrangeControllers changed them
+#endif
 
     void refreshDevices() {
         const bool* keys = SDL_GetKeyboardState(nullptr);
@@ -473,7 +490,16 @@ private:
 
         devices_.gamepads.clear();
         padOrder_.clear();
+#ifdef __SWITCH__
+        // sdl3-nx lists all eight of the Switch's pads: those with a
+        // controller attached only.
+        switch_pads::logChanges();
+        devices_.controllersSplittable = switch_pads::pairSplittable();
+#endif
         for (auto& [id, pad] : gamepads_) {
+#ifdef __SWITCH__
+            if (!switch_pads::attached(int(id) - 1)) continue;
+#endif
             padOrder_.push_back(pad);
             Gamepad g;
             const char* name = SDL_GetGamepadName(pad);
@@ -592,7 +618,6 @@ std::string executableFolder() {
     const char* path = SDL_GetBasePath();  // owned by SDL
     return path ? std::string(path) : std::string();
 }
-
 
 std::string memoryNote() {
 #ifdef __PROSPERO__
