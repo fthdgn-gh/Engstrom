@@ -70,7 +70,7 @@ jobs:
             git ca-certificates curl wget xz-utils zstd unzip rsync util-linux bsdextrautils cmake ninja-build make pkg-config \
             python3 python3-mako nasm meson bison flex glslang-tools \
             clang lld llvm llvm-dev libclang-dev libclang-cpp21-dev libclang-rt-21-dev libclc-21 libclc-21-dev \
-            libllvmspirvlib-21-dev llvm-spirv-21 spirv-tools spirv-tools-dev ccache
+            libllvmspirvlib-21-dev llvm-spirv-21 spirv-tools spirv-tools-dev ccache g++
 
       - uses: actions/checkout@v7
 
@@ -127,6 +127,11 @@ jobs:
           ccache --show-stats || true
           bash tools/ci_cache_prune.sh "ccache-ps5-"
 
+      # The debug package (FPKG) of the same title, made by Alembic built from its
+      # repository, with the pinned key files (tools/ps5/make_pkg.sh).
+      - name: Package
+        run: bash tools/ps5/make_pkg.sh
+
       # The title's folder (PPSA98371/, to copy to /data/homebrew/).
       - name: Upload
         id: upload
@@ -143,6 +148,19 @@ jobs:
         with:
           subject-name: engstrom-${{ steps.version.outputs.name }}-ps5.zip
           subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
+
+      # The package for the console's installer, on its own (the release takes it out).
+      - name: Upload the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: engstrom-${{ steps.version.outputs.name }}-ps5-pkg
+          path: build/ps5-release/pkg/engstrom-ps5.pkg
+
+      - name: Attest the package
+        if: github.event_name != 'pull_request' && !github.event.repository.private
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: build/ps5-release/pkg/engstrom-ps5.pkg
 
   vita:
     name: vita
@@ -359,11 +377,14 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "release/$file"
           done
           cd release
-          [ "$(ls *.zip | wc -l)" -eq 9 ] || { echo "expected 9 files" >&2; exit 1; }
+          [ "$(ls *.zip | wc -l)" -eq 10 ] || { echo "expected 10 files" >&2; exit 1; }
           # The Vita's VPK on its own too, from its zip (attested by the vita
           # job as well): the stores' downloaders (VitaDB) install a VPK.
           unzip -p "engstrom-$VERSION-vita.zip" engstrom-vita.vpk > "engstrom-$VERSION-vita.vpk"
-          sha256sum *.zip *.vpk > SHA256SUMS
+          # The PS5 package only on its own (attested by the ps5 job).
+          unzip -p "engstrom-$VERSION-ps5-pkg.zip" engstrom-ps5.pkg > "engstrom-$VERSION-ps5.pkg"
+          rm "engstrom-$VERSION-ps5-pkg.zip"
+          sha256sum *.zip *.vpk *.pkg > SHA256SUMS
           cat SHA256SUMS
 
       - name: Draft release
@@ -381,4 +402,4 @@ jobs:
           Every file is an artifact of [this tag's Build run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID), byte for byte, each with a build attestation: \`gh attestation verify <file> -R $GITHUB_REPOSITORY\`. Checksums in \`SHA256SUMS\`.
           EOF
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Engstrom $VERSION" \
-            --notes-file notes.md release/*.zip release/*.vpk release/SHA256SUMS
+            --notes-file notes.md release/*.zip release/*.vpk release/*.pkg release/SHA256SUMS

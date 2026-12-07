@@ -57,6 +57,33 @@ keeps the dependencies (about 1 GiB) until the pins change; its artifact is
 - **The PC game's saves**, to bring its profiles over: its `SAVE` folder
   copied as `/data/engstrom/game-saves/` (read, never written).
 
+## The package
+
+`tools/ps5/make_pkg.sh` (after `build.sh`, on Linux or WSL) makes the same
+title folder into a debug package, `build/ps5-release/pkg/engstrom-ps5.pkg`,
+for the console's package installer (etaHEN's, or any that hands a `.pkg`
+to the system). The package is made by Alembic's command-line tool
+(fthdgn-gh/Alembic, GPL-3.0), built from its repository at a pinned
+revision on the first run. The key files a debug package is made with are
+never in this repository: the script fetches them at pinned commits of the
+projects that publish them and checks each by its SHA-256, as Alembic's own
+CI does: ProsperoPkgTool's public key moduli, LibOrbisPkg's `Keys.cs` (the
+debug licence; without one the title shows a lock) and LibProsperoPKG's
+`Keys.cs` (the keystone, which a homebrew title has none of). Alembic also
+makes `sce_sys/icon0.dds` from `icon0.png`. `eboot.bin` and `libc.prx` are
+fake-signed already and go in unchanged. The outer seed is taken from
+`eboot.bin`'s digest, so a build packs to the same bytes each time. CI
+makes it in the `ps5` job; a release carries it as
+`engstrom-<version>-ps5.pkg`.
+
+Installed, the title lives where the system keeps installed games (its own
+files read-only, as in a folder title); the game's files and Engstrom's
+own stay in `/data/engstrom/` either way. The folder title and the package
+have the same title ID: use one or the other.
+
+**Open:** not installed on a console yet. Installing debug packages needs
+a console whose firmware and kernel patches (kstuff) allow them.
+
 ## The console's specifics
 
 - **First-run options**: `config/defaults/ps5.toml`, every graphics option
