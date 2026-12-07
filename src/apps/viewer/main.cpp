@@ -135,6 +135,7 @@ int run(Options& opt, const char* argv0) {
         c.motionBlur = opt.motionBlur;
         c.depthOfField = opt.depthOfField;
         c.forceDepthOfField = opt.forceDepthOfField;
+        c.secondView = opt.secondView;
         c.widescreen = opt.widescreen;
         c.sound = !opt.mute;
         c.xboxEffects = opt.xboxEffects;

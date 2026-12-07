@@ -50,6 +50,7 @@ struct Options {
     bool motionBlur = true;                      // --no-motion-blur: the game's MOBLUR option off
     bool depthOfField = true;                    // --no-depth-of-field: the game's DOF option off
     bool forceDepthOfField = false;              // --force-depth-of-field: the game's -rf switch
+    int secondView = -1;                         // --second-view N: (testing) a split screen, its lower view on car N
     int reflection = 2;  // --reflection 0..3: the game's REFLECTION option (how often the cars' reflections update)
     gfx::DebugView debugView = gfx::DebugView::Shaded;  // --debug normals|uv|colour|shadow|uv2
     bool uiAnchored = false;    // --ui-anchored: the window's 4:3 layout kept to the screen edges

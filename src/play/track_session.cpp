@@ -83,6 +83,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         track_->setDistanceCulling(true);  // as the game draws
         chasing_ = true;
         chase_.setWidescreen(c.widescreen);
+        secondChase_.setWidescreen(c.widescreen);
         driving_ = true;
         // The frame's capture (the motion blur, the exposure and the
         // camera cuts' transition take it).
@@ -982,6 +983,15 @@ void TrackSession::cameras(float seconds, bool openingEnded) {
     in.crash = driver_->session().car(target).crash;  // the crash jolt
     const core::Vec3 v = car.velocity();
     chase_.update(driver_->placement(target), std::sqrt(core::dot(v, v)), seconds, in, collision_.get());
+    if (splitting()) {
+        const physics::Vehicle& other = *driver_->session().car(config_.secondView).vehicle;
+        game::ChaseCamera::Inputs o;
+        o.nitro = other.nitroOn();
+        o.forwardSpeed = other.forwardSpeed();
+        const core::Vec3 ov = other.velocity();
+        secondChase_.update(driver_->placement(config_.secondView), std::sqrt(core::dot(ov, ov)), seconds, o,
+                            collision_.get());
+    }
     {
         const core::Mat4 p = driver_->placement(target);
         followedPoint_ = {p.m[3], p.m[7], p.m[11]};
@@ -1081,8 +1091,88 @@ TrackSession::Outcome TrackSession::outcome() const {
     return o;
 }
 
+bool TrackSession::splitting() const {
+    return chasing_ && driver_ && config_.secondView >= 0 && config_.secondView < driver_->session().carCount();
+}
+
+void TrackSession::drawSplit(float seconds, float elapsed, bool showHud) {
+    const float width = float(config_.screen.windowWidth), height = float(config_.screen.windowHeight);
+    track_->update(elapsed);
+    const bool frozen = pause_ && pause_->frozen();
+    const float sceneSeconds = frozen ? 0.0f : seconds;
+    track_->animate(sceneSeconds);
+    if (weather_) weather_->update(sceneSeconds);
+    // The two cameras, each drawn into its half (y down: the top first).
+    struct Half {
+        const game::ChaseCamera* camera;
+        float rect[4];
+    };
+    const Half halves[2] = {{&chase_, {0.0f, 0.0f, 1.0f, 0.5f}}, {&secondChase_, {0.0f, 0.5f, 1.0f, 0.5f}}};
+    gfx::FrameParams frame;
+    frame.debugView = config_.debugView;
+    frame.zFar = 2000000.0f;
+    frame.zNear = frame.zFar / 100000.0f;
+    frame.environmentMap = car_ ? environment_ : 0;
+    frame.view = chase_.viewMatrix();
+    frame.cameraPosition = chase_.position();
+    track_->setupFrame(frame);
+    if (effects_) effects_->hideCar(-1);
+    if (effects_ && !frozen) effects_->renderShadows(chase_.position(), config_.widescreen);
+    const bool sheltered = config_.weather.wet && zones_.inside(game::TrackZones::Kind::Tunnel, chase_.position());
+    core::Jobs::Ticket soundJob;
+    if (sound_) {
+        std::vector<bool> bursts = effects_ ? effects_->crashBursts() : std::vector<bool>{};
+        const core::Vec3 eye = chase_.position();
+        const core::Mat4 view = chase_.viewMatrix();
+        soundJob = core::jobs().start([this, eye, view, sheltered, bursts = std::move(bursts)] {
+            sound_->update(eye, view, weather_.get(), sheltered, bursts);
+        });
+    }
+    if (!device_.beginFrame(frame)) {
+        soundJob.wait();
+        return;
+    }
+    for (int i = 0; i < 2; ++i) {
+        const Half& h = halves[i];
+        gfx::FrameParams v = frame;
+        v.view = h.camera->viewMatrix();
+        v.cameraPosition = h.camera->position();
+        const float w = width * h.rect[2], ht = height * h.rect[3];
+        const game::CameraLens lens = game::CameraLens::of(h.camera->lensScale(), w, ht, config_.widescreen);
+        v.fovX = lens.horizontal;
+        v.fovY = lens.vertical;
+        track_->setupFrame(v);
+        device_.beginView(v, h.rect);
+        track_->draw(device_);
+        if (car_) car_->draw(device_);
+        driver_->drawOpponents(device_, -1);
+        if (effects_) {
+            TrackEffects::View ev;
+            ev.eye = v.cameraPosition;
+            ev.matrix = v.view;
+            ev.fovX = v.fovX;
+            ev.width = w;
+            ev.height = ht;
+            ev.sheltered = sheltered;
+            // (The effects move once a frame: with the first view.)
+            effects_->draw(device_, ev, i == 0 ? sceneSeconds : 0.0f, driver_->time(),
+                           weather_ ? weather_->rain() : 0.0f, weather_ ? weather_->wetness() : 0.0f);
+        }
+        device_.endView();
+    }
+    soundJob.wait();
+    const bool inIntro = opening_ && opening_->inIntro();
+    if (!pause_ || pause_->hudShown()) screen_->draw(device_, showHud, inIntro && !hudInIntro_, elapsed);
+    if (pause_) pause_->draw(device_, width, height, elapsed, seconds);
+    device_.endFrame();
+}
+
 void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool showHud) {
     const FrameStats::Timer timer(frameStats_, FrameStats::Part::Draw);
+    if (splitting() && !replayScreen_) {
+        drawSplit(seconds, elapsed, showHud);
+        return;
+    }
     const float width = float(config_.screen.windowWidth), height = float(config_.screen.windowHeight);
     track_->update(elapsed);
     // Paused, the scene stands still with the race: its animations, the

@@ -88,6 +88,9 @@ public:
         // The game's -rf switch: the depth of field on every camera, the
         // chase camera's too (a check of the effect, not a setting).
         bool forceDepthOfField = false;
+        // (Testing) the screen split in two, the lower view following this
+        // car (-1: one view).
+        int secondView = -1;
         bool xboxEffects = false, showCollision = false, record = false;
         int reflection = 3;      // the game's REFLECTION option, 0-3
         float sfxVolume = 1.0f;  // the AUDIO page's SFX, 0..1
@@ -252,8 +255,11 @@ private:
     void updateFeedback(float seconds, bool racing);
     void takeOptions();
     void applyOptions();
-    void drawMirror();            // (testing) Config::showMirror
-    void drawBlack();             // the whole view black (the TV road shot's)
+    void drawMirror();  // (testing) Config::showMirror
+    void drawBlack();   // the whole view black (the TV road shot's)
+    // (Testing) Config::secondView: the two views, top and bottom.
+    bool splitting() const;
+    void drawSplit(float seconds, float elapsed, bool showHud);
     float lastForwardSpeed_ = 0;  // the followed car's, last frame (the in-car lean)
     int lastFollowed_ = -1;
     gfx::MeshId blackQuad_ = 0;
@@ -311,6 +317,7 @@ private:
     bool selectWaits_ = false;  // resumed with SELECT: the opening does not take it as a skip until let go
     std::function<void(gfx::Device&)> drawCollision_;  // the viewer's collision overlay, if any
     game::ChaseCamera chase_;
+    game::ChaseCamera secondChase_;  // (testing) Config::secondView's
     game::TvCamera tv_;
     bool chasing_ = false, finishCut_ = false;
     bool driving_ = false;       // the player drives (the motion blur is made then)

@@ -144,6 +144,11 @@ const std::vector<OptionSpec>& specs() {
              o.forceDepthOfField = true;
              return std::string();
          }},
+        {"--second-view", "N", 2, kAll, "(testing) split the screen, the lower view following car N",
+         [](Options& o, const std::string& v) {
+             o.secondView = std::max(0, std::atoi(v.c_str()));
+             return std::string();
+         }},
         {"--no-merge", nullptr, 2, kAll, "draw each track object on its own (not merged with its like: to compare)",
          [](Options& o, const std::string&) {
              o.noMerge = true;
