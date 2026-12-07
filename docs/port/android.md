@@ -2,8 +2,10 @@
 
 Engstrom on Android is the same game in SDL's Android shell: SDL's Java
 activity, and the game built by the NDK as the native library it loads.
-In progress: the build is set up; nothing has run on a phone or the
-emulator yet, and there are no touch controls (a pad works through SDL).
+In progress: on the emulator (Android 15, x86_64) it reaches the front end
+with sound, sideways and full screen; nothing has run on a phone yet, and
+there are no touch controls (a pad works through SDL; a tap closes the
+error screen).
 
 ## How it is built
 
@@ -69,7 +71,12 @@ instead (`device_sdl_gpu.cpp`, `createDevice`; the log says so).
 
 ## Open
 
-- Run it: the emulator first, then a phone.
+- Phones: the Galaxy Z Flip7 (Xclipse 950, AMD RDNA) first, then the
+  Galaxy S25 Ultra (Adreno 830).
+- The first start on the emulator once logged "Failed to bind memory for
+  buffer" for every upload (the error screen fell back to its pixel
+  font); the later starts did not. Cause unknown.
+- The error screen says "Press any key or button": a phone should say tap.
 - Touch controls: a layout per race type (Sprint and the others), as a
   device of the action layer.
 - Leaving the app (the home button) and coming back: the window's surface
