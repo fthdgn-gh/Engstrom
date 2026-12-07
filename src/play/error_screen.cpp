@@ -143,7 +143,8 @@ std::vector<std::string> wrap(const Pen& pen, const std::string& text, bool titl
 }
 
 // The problem in `language`, laid out for a frame `width` wide.
-std::vector<Line> layout(const Problem& p, const ErrorLanguage& language, const Pen& pen, float width, float margin) {
+std::vector<Line> layout(const Problem& p, const ErrorLanguage& language, const Pen& pen, float width, float margin,
+                         bool chooseFolder) {
     std::vector<Line> lines;
     const float body = pen.line(false);
     const auto text = [&](const Message& m) { return formatMessage(m, language); };
@@ -176,7 +177,7 @@ std::vector<Line> layout(const Problem& p, const ErrorLanguage& language, const 
     const std::string settings = platform::settingsFolder();
     if (!settings.empty()) add(text(Message::text("footer_log", {Message::plain(settings + "engstrom.log")})), kDim);
     gap();
-    add(text(Message::text("footer_quit")), kHeading);
+    add(text(Message::text(chooseFolder ? "footer_choose" : "footer_quit")), kHeading);
     return lines;
 }
 
@@ -212,7 +213,7 @@ std::vector<const ErrorLanguage*> languageOrder(const std::vector<std::string>& 
     return order;
 }
 
-bool run(const Problem& problem, const ErrorScreenOptions& options) {
+ProblemEnd run(const Problem& problem, const ErrorScreenOptions& options) {
     std::unique_ptr<platform::Window> window;
     std::unique_ptr<gfx::Device> device;
     try {
@@ -220,7 +221,7 @@ bool run(const Problem& problem, const ErrorScreenOptions& options) {
         device = gfx::createDevice(*window);
     } catch (const std::exception& e) {
         core::logError(std::string("no window for the problem: ") + e.what());
-        return false;
+        return ProblemEnd::NoWindow;
     }
     int frameW = options.width, frameH = options.height;
     window->pixelSize(frameW, frameH);
@@ -243,7 +244,7 @@ bool run(const Problem& problem, const ErrorScreenOptions& options) {
         pages.clear();
         float tallest = 0;
         for (const ErrorLanguage* l : order) {
-            pages.push_back(layout(problem, *l, *pen, W, margin));
+            pages.push_back(layout(problem, *l, *pen, W, margin, options.chooseFolder));
             tallest = std::max(tallest, heightOf(pages.back(), *pen));
         }
         return tallest;
@@ -257,13 +258,28 @@ bool run(const Problem& problem, const ErrorScreenOptions& options) {
     bool released = false;
     size_t shot = 0;
     int frames = 0;
+    bool picking = false;  // the system's folder picker is open
     for (;;) {
         platform::InputState input;
         window->pollEvents(input);
-        if (input.quitRequested || input.touched) break;
+        if (input.quitRequested) break;
         const bool held = anyHeld(window->devices());
         if (!held) released = true;
-        if (released && held) break;
+        if (options.chooseFolder) {
+            // A tap or a button opens the picker; Back quits.
+            if (picking) {
+                const platform::FolderPick pick = platform::folderPickState();
+                if (pick == platform::FolderPick::Chosen) return ProblemEnd::FolderChosen;
+                if (pick == platform::FolderPick::Cancelled) picking = false, released = false;
+            } else if (input.keyEscape) {
+                break;
+            } else if (input.touched || (released && held)) {
+                platform::pickGameFolder();
+                picking = true;
+            }
+        } else if (input.touched || (released && held)) {
+            break;
+        }
 
         const float t = std::chrono::duration<float>(std::chrono::steady_clock::now() - start).count();
         size_t page = size_t(t / options.seconds) % pages.size();
@@ -304,12 +320,12 @@ bool run(const Problem& problem, const ErrorScreenOptions& options) {
             if (++shot >= pages.size()) break;
         }
     }
-    return true;
+    return ProblemEnd::Quit;
 }
 
 } // namespace
 
-bool showProblem(const Problem& problem, const ErrorScreenOptions& options) noexcept {
+ProblemEnd showProblem(const Problem& problem, const ErrorScreenOptions& options) noexcept {
     try {
         core::logError(problem.text());
         return run(problem, options);
@@ -318,7 +334,7 @@ bool showProblem(const Problem& problem, const ErrorScreenOptions& options) noex
     } catch (...) {
         core::logError("the error screen failed");
     }
-    return false;
+    return ProblemEnd::NoWindow;
 }
 
 } // namespace play

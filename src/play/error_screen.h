@@ -22,11 +22,20 @@ struct ErrorScreenOptions {
     float seconds = 12.0f;  // each language's turn
     // (Testing) a folder: problem-<language>.png of each language, then it quits.
     std::string shots;
+    // A tap or button opens the system's folder picker instead of quitting
+    // (Back quits): the problem's chooseFolder, where there is a picker.
+    bool chooseFolder = false;
 };
 
-// Shows `problem` until the player quits; logs it first. Returns false when
-// no window could be opened (the log has it then). Never throws.
-bool showProblem(const Problem& problem, const ErrorScreenOptions& options = {}) noexcept;
+enum class ProblemEnd {
+    Quit,          // the player left the screen
+    FolderChosen,  // a folder was chosen (chooseFolder): start again with it
+    NoWindow,      // none could be opened (the log has it)
+};
+
+// Shows `problem` until the player quits (or chooses a folder); logs it
+// first. Never throws.
+ProblemEnd showProblem(const Problem& problem, const ErrorScreenOptions& options = {}) noexcept;
 
 // A problem from an exception's own words (anything else that stopped
 // Engstrom; a ProblemError carries its own: ProblemError::problem()).

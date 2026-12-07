@@ -36,6 +36,9 @@ struct Problem {
     };
     std::vector<Place> looked;  // where Engstrom looked
     std::vector<Message> todo;  // what to do, a step each
+    // The game's folder is the problem: the system's folder picker
+    // (platform::canPickGameFolder) can fix it from the error screen.
+    bool chooseFolder = false;
 
     // The whole problem as text in English (the log's copy, what()).
     std::string text() const;

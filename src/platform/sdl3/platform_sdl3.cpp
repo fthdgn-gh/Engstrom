@@ -20,6 +20,7 @@
 
 #ifdef SDL_PLATFORM_ANDROID
 #include "android_files.h"
+#include "android_picked_folder.h"
 #endif
 
 #ifdef __SWITCH__
@@ -369,7 +370,8 @@ public:
                         if (kScancodes[k] == e.key.scancode) tapped_[k] = true;
                     }
                     if (e.key.repeat) break;
-                    if (e.key.key == SDLK_ESCAPE) input.keyEscape = true;
+                    // (Android's Back: the same, the game's BACK.)
+                    if (e.key.key == SDLK_ESCAPE || e.key.key == SDLK_AC_BACK) input.keyEscape = true;
                     if (e.key.key == SDLK_RIGHT || e.key.key == SDLK_PAGEDOWN) input.keyNext = true;
                     if (e.key.key == SDLK_LEFT || e.key.key == SDLK_PAGEUP) input.keyPrevious = true;
                     if (e.key.key == SDLK_R) input.keyReset = true;
@@ -673,6 +675,44 @@ std::vector<std::string> preferredLanguages() {
         SDL_free(locales);
     }
     return out;
+}
+
+bool canPickGameFolder() {
+#ifdef SDL_PLATFORM_ANDROID
+    return true;
+#else
+    return false;
+#endif
+}
+
+std::string pickedGameFolder(bool& readable) {
+    readable = true;
+#ifdef SDL_PLATFORM_ANDROID
+    return android_picked::folder(readable);
+#else
+    return {};
+#endif
+}
+
+void pickGameFolder() {
+#ifdef SDL_PLATFORM_ANDROID
+    android_picked::pick();
+#endif
+}
+
+FolderPick folderPickState() {
+#ifdef SDL_PLATFORM_ANDROID
+    switch (android_picked::pickState()) {
+        case 1:
+            return FolderPick::Chosen;
+        case 2:
+            return FolderPick::Cancelled;
+        default:
+            return FolderPick::Open;
+    }
+#else
+    return FolderPick::Cancelled;
+#endif
 }
 
 std::vector<std::string> gameFolderHints() {

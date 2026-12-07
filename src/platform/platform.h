@@ -221,6 +221,16 @@ std::string target();
 // in the order to try (the PS5's /data/engstrom...); none on a
 // desktop, where the player names the folder or Engstrom finds it.
 std::vector<std::string> gameFolderHints();
+// Backend: choosing the game's folder with the system's own picker (Android,
+// whose apps cannot read other folders by path): whether there is one.
+bool canPickGameFolder();
+// The folder chosen with it before: its path (served through core::storage),
+// "" when none was. `readable` false: one was, but can no longer be read.
+std::string pickedGameFolder(bool& readable);
+// Opens the picker over Engstrom; folderPickState says how it went.
+void pickGameFolder();
+enum class FolderPick { Open, Chosen, Cancelled };
+FolderPick folderPickState();
 // The system's languages, most preferred first, as ISO 639 codes ("en",
 // "fr", ...); empty when it does not say.
 std::vector<std::string> preferredLanguages();

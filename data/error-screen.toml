@@ -44,6 +44,10 @@ todo_stopped_check = "Check that your Juiced install is complete and that Engstr
 todo_stopped_report = "If it keeps happening, report it with the log below attached."
 footer_log = "The log: {0}"
 footer_quit = "Press any key or button to quit."
+place_picked = "the folder you chose"
+verdict_no_access = "can no longer be read (choose it again)"
+todo_pick = "Or choose the folder your Juiced files are in, wherever it is on the device: the Juiced folder itself (the one with scripts.dat in it)."
+footer_choose = "Tap the screen or press a button to choose the folder. Back quits."
 
 [[language]]
 id = "french"
@@ -84,6 +88,10 @@ todo_stopped_check = "Vérifiez que votre installation de Juiced est complète e
 todo_stopped_report = "Si le problème persiste, signalez-le en joignant le journal ci-dessous."
 footer_log = "Le journal : {0}"
 footer_quit = "Appuyez sur une touche ou un bouton pour quitter."
+place_picked = "le dossier que vous avez choisi"
+verdict_no_access = "n'est plus lisible (choisissez-le à nouveau)"
+todo_pick = "Ou choisissez le dossier où se trouvent vos fichiers de Juiced, où qu'il soit sur l'appareil : le dossier de Juiced lui-même (celui qui contient scripts.dat)."
+footer_choose = "Touchez l'écran ou appuyez sur un bouton pour choisir le dossier. Retour pour quitter."
 
 [[language]]
 id = "german"
@@ -124,6 +132,10 @@ todo_stopped_check = "Prüfen Sie, ob Ihre Juiced-Installation vollständig ist 
 todo_stopped_report = "Wenn es wieder passiert, melden Sie es und hängen Sie das unten genannte Protokoll an."
 footer_log = "Das Protokoll: {0}"
 footer_quit = "Zum Beenden eine beliebige Taste oder einen Knopf drücken."
+place_picked = "der von Ihnen gewählte Ordner"
+verdict_no_access = "nicht mehr lesbar (wählen Sie ihn erneut)"
+todo_pick = "Oder wählen Sie den Ordner mit Ihren Juiced-Dateien, wo auch immer er auf dem Gerät liegt: den Juiced-Ordner selbst (den mit scripts.dat darin)."
+footer_choose = "Tippen Sie auf den Bildschirm oder drücken Sie einen Knopf, um den Ordner zu wählen. Zurück beendet."
 
 [[language]]
 id = "italian"
@@ -164,6 +176,10 @@ todo_stopped_check = "Controlla che l'installazione di Juiced sia completa e che
 todo_stopped_report = "Se continua a succedere, segnalalo allegando il log qui sotto."
 footer_log = "Il log: {0}"
 footer_quit = "Premi un tasto o un pulsante per uscire."
+place_picked = "la cartella che hai scelto"
+verdict_no_access = "non è più leggibile (sceglila di nuovo)"
+todo_pick = "Oppure scegli la cartella in cui si trovano i file di Juiced, ovunque sia sul dispositivo: proprio la cartella di Juiced (quella che contiene scripts.dat)."
+footer_choose = "Tocca lo schermo o premi un pulsante per scegliere la cartella. Indietro per uscire."
 
 [[language]]
 id = "spanish"
@@ -204,6 +220,10 @@ todo_stopped_check = "Comprueba que tu instalación de Juiced esté completa y q
 todo_stopped_report = "Si sigue ocurriendo, infórmalo adjuntando el registro de abajo."
 footer_log = "El registro: {0}"
 footer_quit = "Pulsa cualquier tecla o botón para salir."
+place_picked = "la carpeta que elegiste"
+verdict_no_access = "ya no se puede leer (elígela de nuevo)"
+todo_pick = "O elige la carpeta donde están tus archivos de Juiced, esté donde esté en el dispositivo: la propia carpeta de Juiced (la que contiene scripts.dat)."
+footer_choose = "Toca la pantalla o pulsa un botón para elegir la carpeta. Atrás para salir."
 
 [[language]]
 id = "czech"
@@ -244,6 +264,10 @@ todo_stopped_check = "Zkontrolujte, že je instalace hry Juiced úplná a že ve
 todo_stopped_report = "Pokud se to opakuje, nahlaste to a přiložte níže uvedený protokol."
 footer_log = "Protokol: {0}"
 footer_quit = "Stiskněte libovolnou klávesu nebo tlačítko pro ukončení."
+place_picked = "složka, kterou jste vybrali"
+verdict_no_access = "už ji nelze číst (vyberte ji znovu)"
+todo_pick = "Nebo vyberte složku se soubory hry Juiced, ať je v zařízení kdekoli: přímo složku Juiced (tu, ve které je scripts.dat)."
+footer_choose = "Klepněte na obrazovku nebo stiskněte tlačítko a vyberte složku. Zpět ukončí."
 
 [[language]]
 id = "polish"
@@ -284,6 +308,10 @@ todo_stopped_check = "Sprawdź, czy instalacja gry Juiced jest kompletna i czy f
 todo_stopped_report = "Jeśli to się powtarza, zgłoś to i załącz poniższy dziennik."
 footer_log = "Dziennik: {0}"
 footer_quit = "Naciśnij dowolny klawisz lub przycisk, aby wyjść."
+place_picked = "wybrany przez ciebie folder"
+verdict_no_access = "nie można go już odczytać (wybierz go ponownie)"
+todo_pick = "Albo wybierz folder z plikami gry Juiced, gdziekolwiek jest na urządzeniu: sam folder Juiced (ten, w którym jest scripts.dat)."
+footer_choose = "Dotknij ekranu lub naciśnij przycisk, aby wybrać folder. Wstecz kończy."
 
 [[language]]
 id = "russian"
@@ -324,3 +352,7 @@ todo_stopped_check = "Проверьте, что установка Juiced по�
 todo_stopped_report = "Если это повторяется, сообщите об ошибке и приложите журнал, указанный ниже."
 footer_log = "Журнал: {0}"
 footer_quit = "Нажмите любую клавишу или кнопку, чтобы выйти."
+place_picked = "выбранная вами папка"
+verdict_no_access = "больше не читается (выберите её снова)"
+todo_pick = "Или выберите папку с файлами Juiced, где бы она ни была на устройстве: саму папку Juiced (ту, в которой есть scripts.dat)."
+footer_choose = "Коснитесь экрана или нажмите кнопку, чтобы выбрать папку. «Назад» — выход."

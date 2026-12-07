@@ -826,8 +826,8 @@ int run(int argc, char** argv) {
 namespace {
 
 // Whatever stopped Engstrom, told on screen in a window of its own
-// (play::showProblem) and in the log.
-int showStopped(int argc, char** argv, const play::Problem& problem) {
+// (play::showProblem) and in the log: how the screen ended.
+play::ProblemEnd showStopped(int argc, char** argv, const play::Problem& problem) {
     Args args;
     parseArgs(argc, argv, args);
     play::ErrorScreenOptions screen;
@@ -847,21 +847,29 @@ int showStopped(int argc, char** argv, const play::Problem& problem) {
         screen.shots = args.shots;
     }
 #endif
-    play::showProblem(problem, screen);
+    screen.chooseFolder = problem.chooseFolder && platform::canPickGameFolder();
+    const play::ProblemEnd end = play::showProblem(problem, screen);
     core::flushLog();  // (on Android the process outlives main: nothing flushes at exit)
-    return 1;
+    return end;
 }
 
 } // namespace
 
 int main(int argc, char** argv) {
-    try {
-        const int code = run(argc, argv);
-        core::flushLog();
-        return code;
-    } catch (const play::ProblemError& e) {
-        return showStopped(argc, argv, e.problem());
-    } catch (const std::exception& e) {
-        return showStopped(argc, argv, play::problemFrom(e));
+    // Again from the start when the error screen's folder picker gave a
+    // folder (Android): the search then finds it.
+    for (;;) {
+        play::ProblemEnd end;
+        try {
+            const int code = run(argc, argv);
+            core::flushLog();
+            return code;
+        } catch (const play::ProblemError& e) {
+            end = showStopped(argc, argv, e.problem());
+        } catch (const std::exception& e) {
+            end = showStopped(argc, argv, play::problemFrom(e));
+        }
+        if (end != play::ProblemEnd::FolderChosen) return 1;
+        core::logInfo("starting again with the folder chosen");
     }
 }

@@ -59,6 +59,18 @@ What the build does:
   (settings, saves, the log): the app's external files folder,
   `Android/data/com.fthdgn.engstrom/files/`, reachable over USB from a PC
   and with `adb push`. Their names never clash.
+- **Or a folder the player chooses**, anywhere on the device (Download, a
+  memory card): when Engstrom cannot find Juiced, the error screen's tap
+  or button opens Android's folder picker (`ACTION_OPEN_DOCUMENT_TREE`;
+  Back quits), and Engstrom starts again with the chosen folder. Android
+  lets apps read such a folder only through its documents provider, not by
+  path: `EngstromActivity.java` keeps the permission, lists the tree once a
+  run (about 1.5 s for the 1750 entries of an install, on the emulator)
+  and opens files as descriptors; `src/platform/sdl3/android_picked_folder.cpp`
+  serves that list as a `core::storage` tree at `/@picked/` (descriptors
+  kept for the next read, read with `pread`). The folder's address is kept
+  in `picked-folder.txt` in Engstrom's own folder; it is tried first at
+  every start, and the error screen says so when it can no longer be read.
 
 ## The GPU
 
@@ -76,12 +88,11 @@ instead (`device_sdl_gpu.cpp`, `createDevice`; the log says so).
 - The first start on the emulator once logged "Failed to bind memory for
   buffer" for every upload (the error screen fell back to its pixel
   font); the later starts did not. Cause unknown.
-- The error screen says "Press any key or button": a phone should say tap.
+- The error screen's other problems say "Press any key or button": a
+  phone should say tap.
 - Touch controls: a layout per race type (Sprint and the others), as a
   device of the action layer.
-- Leaving the app (the home button) and coming back: the window's surface
-  goes away; the frame loop must stop until it returns.
-- FFmpeg for Android (movies, music).
-- Choosing the game's folder with Android's file picker instead of
-  copying it into the app's folder.
+- FFmpeg for Android (movies, music). It opens files by path: for a
+  chosen folder it must read through `core::storage` (an AVIO context of
+  its own).
 - Release signing and the store.

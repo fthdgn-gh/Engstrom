@@ -44,9 +44,14 @@ std::string verdict(const std::string& folder) {
     return {};
 }
 
-// What to do, by platform: the consoles' own places, else the desktop's.
+// What to do, by platform: a phone's (copy, or choose the folder), the
+// consoles' own places, else the desktop's.
 std::vector<Message> whatToDo() {
     const std::vector<std::string> hints = platform::gameFolderHints();
+    if (platform::canPickGameFolder() && !hints.empty()) {
+        return {Message::text("todo_console_copy", {Message::plain(hints.front())}), Message::text("todo_pick"),
+                Message::text("todo_console_own")};
+    }
     if (!hints.empty()) {
         return {Message::text("todo_console_copy", {Message::plain(hints.front())}), Message::text("todo_console_own")};
     }
@@ -81,6 +86,7 @@ void checkComplete(const std::string& folder, const char* where) {
     p.looked.push_back({Message::text(where), folder, Message::text("verdict_missing", {Message::list(missing)})});
     p.todo = whatToDo();
     p.todo.insert(p.todo.begin(), Message::text("todo_copy_missing", {Message::plain(folder)}));
+    p.chooseFolder = platform::canPickGameFolder();
     throw ProblemError(std::move(p));
 }
 
@@ -117,10 +123,14 @@ std::string resolveGameFolder(const std::string& given, const std::string& execu
         std::getline(in, rememberedFolder);
     }
     const GameRegistry registry = readGameRegistry();
-    std::vector<std::pair<std::string, const char*>> candidates = {
-        {rememberedFolder, "place_remembered"},
-        {executableFolder, "place_own"},
-    };
+    std::vector<std::pair<std::string, const char*>> candidates;
+    // The folder chosen with the system's picker (Android) first.
+    bool pickedReadable = true;
+    if (platform::canPickGameFolder()) {
+        candidates.push_back({platform::pickedGameFolder(pickedReadable), "place_picked"});
+    }
+    candidates.push_back({rememberedFolder, "place_remembered"});
+    candidates.push_back({executableFolder, "place_own"});
     for (const std::string& hint : platform::gameFolderHints()) candidates.push_back({hint, "place_system"});
 #ifdef _WIN32
     candidates.push_back({registry.appPath, "place_registry"});
@@ -132,7 +142,10 @@ std::string resolveGameFolder(const std::string& given, const std::string& execu
     p.title = Message::text("title_not_found");
     p.what = {Message::text("what_searched")};
     for (const auto& [folder, where] : candidates) {
-        const std::string v = searchNothing ? std::string("verdict_testing") : verdict(folder);
+        const bool lost = std::string(where) == "place_picked" && !pickedReadable;
+        const std::string v = searchNothing ? std::string("verdict_testing")
+                              : lost        ? "verdict_no_access"
+                                            : verdict(folder);
         if (v.empty()) {
             core::logInfo("game folder " + normal(folder) + " (" + where + ")");
             checkComplete(normal(folder), where);
@@ -142,6 +155,7 @@ std::string resolveGameFolder(const std::string& given, const std::string& execu
         core::logInfo("game folder: " + (folder.empty() ? std::string("(none)") : folder) + " (" + where + "): " + v);
     }
     p.todo = whatToDo();
+    p.chooseFolder = platform::canPickGameFolder();
     throw ProblemError(std::move(p));
 }
 
