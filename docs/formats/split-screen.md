@@ -151,3 +151,24 @@ Which devices make SPLITSCREEN available; player 2's name; motion blur and
 depth of field; render-to-texture passes per view; the rain drops per
 view; the countdown's position for player 2; the WINNER box's motion;
 music and speech.
+
+## In Engstrom
+
+How the port runs the mode (`game::RaceSession`'s seats, `play::RaceDriver`,
+`play::TrackSession::drawSplit`, `game::RaceHud` with `splitSeat` and
+`game::SeatWindow`); the viewer's `--split` races two players on arcade
+race N.
+
+- The open points, as the port settles them for now: no motion blur or
+  depth of field in split screen; one environment cube and one set of
+  projected shadows, from player 1's camera; each player's countdown in
+  their own half (their `COUNTDOWN` element's middle); the WINNER box
+  appears over the half at once; the pre-start sweep is player 1's in both
+  halves.
+- The game writes `MPH1` / `MPH2` but `hud_split` has no such element, so
+  no units label shows (as in the game); speeds follow player 1's UNITS.
+- Player 2's controls (the game has no way to change them): the preset
+  for their device by default, kept per seat in player 1's profile
+  (`engstrom.dat`), changed from player 2's pause menu.
+- Three or four players are not the game's and are not offered.
+
