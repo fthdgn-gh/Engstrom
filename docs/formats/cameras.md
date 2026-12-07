@@ -79,8 +79,8 @@ The camera trails the car at an offset given in the car's frame:
 | 1 | 210 up, 630 behind | 200 up, 830 behind |
 | 2 | 270 up, 830 behind | 220 up, 980 behind |
 
-(The test is on a game setting being 1; that it
-counts the players is inferred, as the split screen is its other use.)
+(The test is on the count of local players: one, or two in split screen,
+[split-screen.md](split-screen.md); the pitch is −0.10 with two.)
 Looking back puts the offset in front (z negated). The distance is also
 scaled by `(2 + z)/(3·z)` with the zoom `z` (last frame's, capped
 at 1.3 looking back), and in widescreen the camera sits 70 cm

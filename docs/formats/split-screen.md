@@ -1,0 +1,153 @@
+# Split screen (two players on one machine)
+
+The console versions' two-player split screen is still in the PC game,
+whole, but no PC menu leads to it: the main menu's MULTIPLAY goes straight
+to the LAN game search, and the menu that offers SPLITSCREEN (`multi`)
+opens only from inside the mode itself. Everything below is how the game's
+code runs the mode; what is not proven is marked **Open**.
+
+The mode is the game's mode 3 with two local players; the code tests the
+one or the other, and they always go together.
+
+## Setup
+
+1. **`multi`** ("SPLITSCREEN: play a splitscreen game on one console",
+   "SYSTEM LINK PLAY"). SPLITSCREEN can be chosen only with at least two
+   input devices; otherwise it is greyed and the selection moves off it.
+   (Open: which devices count, so whether one pad and the keyboard are
+   enough.) Choosing it: two players, mode 3, race type RACE, then the
+   car groups. BACK: the main menu.
+2. **`instant_manu`** (the custom race's car groups): the group chosen is
+   **both** players' group. It goes straight on to the route set-up (the
+   one-player car screen is skipped); BACK goes back to `multi`.
+3. **`instant_setup`** (the custom race's route wizard): district, route,
+   laps (1-6; skipped on a point-to-point route), time of day, weather. With
+   two players the opponents page never shows and the race has **no AI
+   opponents**. BACK from the district page returns to the car groups.
+   Offered: the routes the one-player custom race offers; no race type
+   (always RACE), no opponents, no time limit.
+4. **`split_selcar`** (`split_selcar.ui`): player 1 on the left half,
+   player 2 on the right; each has a turntable, car name, logo, BHP, drive
+   type, READY and LOCKED marks, and arrows.
+   - Player 2 joins with **PRESS START** (the cover over the right half):
+     the first input device not player 1's with any button down becomes
+     player 2's (if several in the same frame, the last in the device
+     list).
+   - Each player, with their own device: LEFT / RIGHT the previous / next
+     car of the shared group (a locked car shows LOCKED and cannot be made
+     ready), UP / DOWN the colour, SELECT2 AUTO-MOD, SELECT3 CLEAR MODS,
+     SELECT ready. All refused while ready.
+   - BACK: un-ready; not ready, player 1 goes back to the route set-up,
+     and player 2's device is let go (either player's BACK does that).
+   - Each player's car, colour and mods are their own profile's car list
+     (player 2's is a second profile object the game keeps, which nothing
+     loads from a save: Open, what its name is).
+   - Both ready: the race loads.
+
+## The race
+
+- **Two cars**, player 1 on the grid's first place, player 2 on the
+  second; no AI. Race type RACE.
+- A restart repairs the cars partly (as the career does), not fully.
+- Each player's car follows their own AUTO-GEARS (player 2's is a second
+  value in player 1's profile, below).
+- A player who finishes is driven on by the AI and their half switches to
+  the TV director cameras (the other half races on); the race goes on
+  until **both** have finished.
+- There is no race complete screen ("WINNER" / "RACE OVER") per player:
+  once both have finished, the results table (`hud_race_results`) opens at
+  the next camera cut, two rows, its TEAM column empty. Only player 1's
+  input works it.
+- A new best lap is saved under **player 1's** profile name, whoever set
+  it.
+- After the race the front end opens on `multi`.
+
+## The screen
+
+- **Two views, top and bottom, full width**: player 1's is the top half
+  (0, 0)-(W, H/2), player 2's the bottom (0, H/2)-(W, H) of the screen.
+  Each half shows the **same horizontal field of view** as one player's
+  whole screen; the vertical one follows the half's own shape (half as
+  tall).
+- Each frame view 1 is updated and drawn after view 0, each drawing the
+  whole scene with its own camera.
+- **Off in split screen**: the glow and the exposure; the name tags; the
+  intro's cut transitions; the skid smoke, the wheels' sand and spray and
+  the wheel-spin effects (and so their sounds; the skid marks stay).
+- The track's detail is halved: no mirrored track in the puddles, the
+  light flares fade at half the distance, the track's level of detail
+  lower (the detail scale 0.5 of [effects.md](effects.md) and
+  [track.md](track.md)).
+- Open: whether motion blur and depth of field run in split screen (nothing
+  in their code tests the mode); whether the environment cube, the cars'
+  projected shadows and the puddle mirror are made per view; whether every
+  view draws every view's drops on the screen in the rain.
+- A TV shot with a car right over the camera blacks out only that view's
+  half.
+
+## Cameras
+
+Each player has their own camera, its mode (kept per player), CHANGE VIEW,
+look back and pan from their own device. The chase camera sits higher and
+further back in split screen ([cameras.md](cameras.md#chase-camera):
+170/700, 200/830, 220/980 cm up/behind for modes 0-2) and pitches −0.10
+(−0.12 with one player). The in-car view hides the player's own car from
+their view only. Both views play the track intro together.
+
+## HUD
+
+- During the intro and the pre-start hold (player 1's camera), `blank_split`:
+  only the black divider bar across the middle (y 0.496, 0.008 high).
+- Racing, `hud_split`: the divider, and per player in their half: lap
+  (LAP / LAPNUM / LAPS), position (POS / POSTH / POSNUM, of 2), race time,
+  the rev dial with speed and gear, the gear light, the nitro meter (hidden
+  without nitrous), WRONG WAY, a message line (each player has their own
+  messages) and the countdown; the curve warning arrow (the driving aids,
+  as player 1's option says, for both) at (0.445, 0.148) for player 1 and
+  (0.445, 0.604) for player 2, 0.1 × 0.077.
+- Not in `hud_split`: the track map, respect, the crew panel, the cars
+  ahead / behind, the driving aids' text, split times, the units label,
+  best lap and records, turbo. No "behind you" triangles and no race feed
+  ("HAS FINISHED", new leader...).
+- Speeds in player 1's UNITS for both.
+- When a player finishes, their WINNER box (the caption "WINNER",
+  whatever the place) comes over their half. (Open: its motion.)
+- One countdown clock for both halves, switching on the same frame. (Open:
+  whether each player's countdown shows in their own half, as the layout
+  places it, or both in the top half.)
+
+## Input and options
+
+- Each player drives with the `DRIVER1` map on their own device (the
+  controls files have only that map).
+- Shared from player 1's profile: USE STEERING WHEEL, speed-dependent
+  steering, UNITS, DRIVER AIDS, and the gear change's rumble kick.
+- Per player, **all kept in player 1's profile** (its `settings.dat`, a
+  second value after player 1's: [saves.md](saves.md)): AUTO-GEARS, the
+  camera mode, USE FORCE FEEDBACK and its strength. The PC options pages
+  have no row for player 2's (the console ones had AUTO-GEARS and
+  VIBRATION for player 2).
+
+## Pause
+
+- Either player pauses with their own PAUSE, until both have finished.
+- The pause menu shows "Player 1" / "Player 2" (who paused) and takes both
+  players' input. Player 2 paused: no RESTART (CONTINUE, OPTIONS, ABANDON
+  RACE).
+- CONTINUE gives both players their driving controls back; BACK, the one
+  who pressed it.
+- In-race OPTIONS: the GAME page opened by player 2 is player 2's (on PC,
+  DONE only: its one row, VIBRATION, is hidden); player 2 pausing leaves
+  out VOICE. The MAP row shows NO and cannot change with two players.
+
+## Sound
+
+One listener per view: every sound is heard from the nearer of the two
+cameras, in one mix. (Open: anything in music or speech that differs.)
+
+## Open, in short
+
+Which devices make SPLITSCREEN available; player 2's name; motion blur and
+depth of field; render-to-texture passes per view; the rain drops per
+view; the countdown's position for player 2; the WINNER box's motion;
+music and speech.

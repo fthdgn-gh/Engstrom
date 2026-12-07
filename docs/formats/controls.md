@@ -186,7 +186,7 @@ combine both pedals on one axis); `inputcheck` shows which axis moves.
 Each player reads their own devices: player 1 the keyboard, wheels and
 the first gamepad; player 2 the second gamepad (`inputcheck --player 2`).
 This is for the game's hidden split-screen mode
-([startup.md](startup.md#hidden-split-screen-mode)).
+([split-screen.md](split-screen.md)).
 
 ## Actions
 

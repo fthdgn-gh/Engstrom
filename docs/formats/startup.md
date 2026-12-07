@@ -139,22 +139,5 @@ game window forward instead of starting twice.
 ## Hidden split-screen mode
 
 The console versions' two-player split screen is still in the PC game,
-unreachable from its menus:
-
-- `multi.ui` ("SPLITSCREEN: play a splitscreen game on one console",
-  "SYSTEM LINK PLAY"): choosing split screen sets the game mode to 3 and
-  the player count to 2, then opens the quick-race setup (`instant_manu`).
-- Downstream: a two-player car select (`split_selcar.ui`: `CAR3D2`,
-  `CARNAME2`, `READY2`, `PLAYER2LOGO`), the quick race routing mode 3 to it
-  and back to `multi`, and a split-screen race HUD (`hud_split.ui`). All
-  are translated into the five languages.
-- The PC options screen still lists "VIBRATION (PLAYER 2)" and
-  "AUTO-GEARS (PLAYER 2)".
-- On PC the main menu's multiplayer entry sets mode 1 and goes straight to
-  `link_search` (LAN games), so the `multi` menu never opens. The
-  `controls_dx9_*.txt` files define only `DRIVER1`, so a second player has
-  no bindings (`controls_xbox.txt`'s `DRIVER2`/`DRIVER3` are alternative
-  pad layouts, not a second player).
-
-**Open:** whether the race renderer still draws two viewports on PC. The
-port's input layer reads devices per player so the mode can be revived.
+whole, but unreachable from its menus (the main menu's MULTIPLAY goes to
+the LAN search). How it runs: [split-screen.md](split-screen.md).

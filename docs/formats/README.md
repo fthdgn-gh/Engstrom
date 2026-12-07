@@ -10,7 +10,8 @@ page), *identified* (purpose known from code or content, layout not yet
 written up), or *unknown*.
 
 How the game starts, where it keeps its settings, its command-line switches
-and its hidden split-screen mode: [startup.md](startup.md). The player's
+and its hidden split-screen mode: [startup.md](startup.md),
+[split-screen.md](split-screen.md). The player's
 profiles (`juicey.dat`) and the arcade progress in them:
 [saves.md](saves.md). The career mode's rules and data:
 [career.md](career.md). What a force-feedback wheel and a pad feel:
