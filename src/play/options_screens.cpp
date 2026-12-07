@@ -124,8 +124,10 @@ void OptionsScreens::openPage(const std::string& kind, FrontEndWindow& w) {
             s.setText("VIB_BUT", assets::language().label);
             language_ = assets::language().id;
         } else {
-            focus_->setNeighbour("AUTO_BUT", frontend::UiCode::Up, "DON_BUT");
-            focus_->setNeighbour("DON_BUT", frontend::UiCode::Down, "AUTO_BUT");
+            // (The race's page has no AUTO-GEARS row: TRACK MAP is its top.)
+            const std::string top = s.window().find("AUTO_BUT") ? "AUTO_BUT" : "MAP_BUT";
+            focus_->setNeighbour(top, frontend::UiCode::Up, "DON_BUT");
+            focus_->setNeighbour("DON_BUT", frontend::UiCode::Down, top);
         }
         focus_->focus("DON_BUT");
         steering_ = options_.steeringSensitivity;
