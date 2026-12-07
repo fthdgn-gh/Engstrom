@@ -57,6 +57,7 @@ int RaceSession::addCar(const std::string& name, const assets::CarDynamics& dyna
     Car car;
     car.name = name;
     car.player = player;
+    if (player) car.seat = seats();  // the next player
     car.vehicle = std::make_unique<physics::Vehicle>(dynamics, upgrades, std::move(shapes));
     car.topTorqueRpm = dynamics.torqueCurveRpm.empty() ? 0.0f : dynamics.torqueCurveRpm.back();
     car.parts = parts;
@@ -103,10 +104,34 @@ void RaceSession::placeOnGrid(int heat) {
 }
 
 int RaceSession::playerIndex() const {
+    return seatIndex(0);
+}
+
+int RaceSession::seatIndex(int seat) const {
     for (size_t i = 0; i < cars_.size(); ++i) {
-        if (cars_[i].player) return int(i);
+        if (cars_[i].player && cars_[i].seat == seat) return int(i);
     }
     return -1;
+}
+
+int RaceSession::seats() const {
+    int n = 0;
+    for (const Car& car : cars_) n += car.player ? 1 : 0;
+    return n;
+}
+
+void RaceSession::seatSteps() {
+    // The other players (split screen): their gearbox as their own
+    // AUTO-GEARS says (a sprint manual only; the AI's automatic once
+    // finished), their reset. Player 1's are playerStep's.
+    for (int seat = 1; seat < kSeats; ++seat) {
+        const int i = seatIndex(seat);
+        if (i < 0) continue;
+        Car& car = cars_[size_t(i)];
+        car.vehicle->automatic = (seatAutoGears_[size_t(seat)] && !sprint_) || car.finished;
+        if (recoverRequested_[size_t(seat)]) recover(i);
+        recoverRequested_[size_t(seat)] = false;
+    }
 }
 
 void RaceSession::update(float seconds, const physics::VehicleControls& playerControls) {
@@ -161,7 +186,7 @@ void RaceSession::playerStep() {
     if (autopilot_) {
         // The AI drives it (step()): nothing to feed, nothing to put back on
         // the line; a recording keeps the count of steps and the flag.
-        recoverRequested_ = false;
+        recoverRequested_[0] = false;
         playerControls_ = s.controls();  // none (the grid's revving included)
         if (playing_ && stepIndex_ < playing_->steps.size()) {
             hardAi_ = (playing_->steps[stepIndex_].flags & ReplayStep::kHardAi) != 0;
@@ -194,7 +219,7 @@ void RaceSession::playerStep() {
         // game's option still holds then is not decoded).
         car.automatic = (autoGears_ && !sprint_) || cars_[size_t(player)].finished;
         s = ReplayStep::from(playerControls_);
-        if (recoverRequested_) {
+        if (recoverRequested_[0]) {
             s.flags |= ReplayStep::kRecover;
             recover(player);
         }
@@ -203,7 +228,7 @@ void RaceSession::playerStep() {
         if (hardAi_) s.flags |= ReplayStep::kHardAi;
         if (recording_) recording_->steps.push_back(s);
     }
-    recoverRequested_ = false;
+    recoverRequested_[0] = false;
     playerControls_ = s.controls();
     ++stepIndex_;
 }
@@ -241,6 +266,7 @@ void RaceSession::step() {
         for (Car& car : cars_) car.startDistance = car.race.distanceFromStart();
     }
     playerStep();
+    seatSteps();
 
     // On the grid every car waits in neutral: the engine revs, the car stays.
     // First gear goes in at the start. (A stand-in: how the game holds cars
@@ -288,11 +314,13 @@ void RaceSession::step() {
 
         if (!car.player) car.ai.watchBehind(s, kStep);
         physics::VehicleControls c;
+        // A player's: theirs, live (player 1's) or set (the others').
+        const physics::VehicleControls& mine = car.seat > 0 ? seatControls_[size_t(car.seat)] : playerControls_;
         if (car.player) {
             car.ai.chooseLine(*car.vehicle, s, true);  // its line still shapes its progress
-            advisorySpeed_ = car.ai.advisorySpeed(*car.vehicle, s);
-            cornerWarning_.update(bends_, progressLines_[0], car.race.next(), car.race.lapDistance(),
-                                  car.vehicle->forwardSpeed());
+            advisorySpeed_[size_t(car.seat)] = car.ai.advisorySpeed(*car.vehicle, s);
+            cornerWarning_[size_t(car.seat)].update(bends_, progressLines_[0], car.race.next(), car.race.lapDistance(),
+                                                    car.vehicle->forwardSpeed());
         }
         if (phase_ == Phase::Countdown) {
             // On the grid (docs/formats/opponents.md, "The grid"): every car
@@ -304,15 +332,15 @@ void RaceSession::step() {
             const float left = -clock_;
             c.handbrake = 1.0f;
             if (car.player && left < 10.0f) {
-                c.throttle = playerControls_.throttle;
-                c.brake = playerControls_.brake;
-                c.steering = playerControls_.steering;
+                c.throttle = mine.throttle;
+                c.brake = mine.brake;
+                c.steering = mine.steering;
             } else {
                 c.throttle = car.ai.gridThrottle(left, kStep);
                 c.brake = car.gridCrept ? 1.0f : 0.0f;
             }
         } else if (car.player && !car.finished && !autopilot_) {
-            c = playerControls_;
+            c = mine;
         } else {
             // The AI drives the rest, and the player's car once it has
             // finished (the game then ignores its input; at most 50 m/s, no
@@ -422,8 +450,11 @@ void RaceSession::step() {
         beforeFinish_ = standings();
         beforeFinishTime_ = raceTime();
     }
-    const int player = playerIndex();
-    if (player >= 0 && cars_[size_t(player)].finished) phase_ = Phase::Finished;
+    // Over once every player has finished (split screen: both,
+    // docs/formats/split-screen.md).
+    bool all = seats() > 0;
+    for (const Car& car : cars_) all = all && (!car.player || car.finished);
+    if (all) phase_ = Phase::Finished;
 }
 
 std::vector<RaceSession::Standing> RaceSession::standings() const {
@@ -505,7 +536,7 @@ void RaceSession::finishNow() {
         car->finishTime = time;
         car->place = ++finishers_;
         car->race.finishAt(time);
-        if (car->player) finishReason_ = Completed;
+        if (car->seat == 0) finishReason_ = Completed;
     }
 }
 
@@ -513,7 +544,7 @@ void RaceSession::finishCar(Car& car, int reason) {
     car.finished = true;
     car.finishTime = clock_;
     car.place = ++finishers_;  // its place in the finishing order
-    if (car.player) finishReason_ = reason;
+    if (car.seat == 0) finishReason_ = reason;
 }
 
 void RaceSession::challengeStep(Car& car) {
@@ -564,15 +595,16 @@ void RaceSession::padStep(Car& car, bool human) {
     p.crash = car.crash;
     p.touchdown = touchdown;
     p.upshift = upshift;
-    p.autoGearsOption = autoGears_;
+    p.autoGearsOption = autoGears_;  // player 1's for every player (split-screen.md)
     p.steeringDamaged = car.damage.steeringDamaged();
     p.nitro = v.nitroOn();
     p.extremeNitro = extremeNitro_;
     p.joltChance = car.offroad.joltChance();
     p.jolt = car.offroad.jolted();
-    const PadRumble r = padRules_.step(p, kStep);
-    padRumble_.low = std::max(padRumble_.low, r.low);
-    padRumble_.high = std::max(padRumble_.high, r.high);
+    const size_t seat = size_t(std::max(car.seat, 0));
+    const PadRumble r = padRules_[seat].step(p, kStep);
+    padRumble_[seat].low = std::max(padRumble_[seat].low, r.low);
+    padRumble_[seat].high = std::max(padRumble_[seat].high, r.high);
 }
 
 void RaceSession::knock(Car& car, bool human) {

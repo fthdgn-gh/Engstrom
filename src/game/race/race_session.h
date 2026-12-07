@@ -46,6 +46,9 @@ public:
     struct Car {
         std::string name;  // car id
         bool player = false;
+        // A player's car: which player drives it (0; 1 the second in split
+        // screen, docs/formats/split-screen.md). -1: the AI's.
+        int seat = -1;
         std::unique_ptr<physics::Vehicle> vehicle;
         RaceProgress race;        // laps, place and finish, as the game counts them
         float startDistance = 0;  // distanceFromStart at the start (its grid place; finishNow's pace)
@@ -113,11 +116,13 @@ public:
 
     // The player's pad motors (game::PadRumbleRules, stepped with the race):
     // the most of each since the last call.
-    PadRumble takePadRumble() {
-        const PadRumble r = padRumble_;
-        padRumble_ = {};
+    PadRumble takePadRumble(int seat = 0) {
+        const PadRumble r = padRumble_[size_t(seat)];
+        padRumble_[size_t(seat)] = {};
         return r;
     }
+    // The players racing (split screen: two, each a car of their own).
+    static constexpr int kSeats = 2;
 
     // `laps` of the route's loop; on a route with a ROUTETYPE POINT2POINT
     // finish, one run out to that finish whatever `laps` says, as the game
@@ -203,8 +208,9 @@ public:
     const ProgressLine& progressLine() const { return progressLines_[0]; }  // FAST: what distances count on
     // The driving aids for the player's car: the curve arrow's bend type
     // (0 none; game::CornerWarning) and the speed the line ahead allows (m/s).
-    int cornerWarning() const { return cornerWarning_.type(); }
-    float advisorySpeed() const { return advisorySpeed_; }
+    // `seat`: which player's car (split screen).
+    int cornerWarning(int seat = 0) const { return cornerWarning_[size_t(seat)].type(); }
+    float advisorySpeed(int seat = 0) const { return advisorySpeed_[size_t(seat)]; }
 
     // A Sprint (drag) race, the game's mode 6: the AI steers round the car
     // ahead there and does not back off. (Place the cars after it.)
@@ -224,6 +230,8 @@ public:
     // while it is on, except in a Sprint (manual only). The game sets it
     // every frame; with it on the gear buttons do nothing.
     void setAutoGears(bool on) { autoGears_ = on; }
+    // The second player's (split screen: their own AUTO-GEARS).
+    void setSeatAutoGears(int seat, bool on) { seatAutoGears_[size_t(seat)] = on; }
     // The A.I. DIFFICULTY option HARD (docs/formats/opponents.md); a replay
     // plays it back as recorded.
     void setHardAi(bool on) { hardAi_ = on; }
@@ -302,7 +310,13 @@ public:
     float drawnLift(int car, int wheel) const;
     float drawnSteer(int car, int wheel) const;
     physics::Vehicle& vehicle(int i) { return *cars_[size_t(i)].vehicle; }
-    int playerIndex() const;
+    int playerIndex() const;  // player 1's car (-1: none)
+    // Player `seat`'s car (-1: none), and how many players race.
+    int seatIndex(int seat) const;
+    int seats() const;
+    // A player's controls after the first's (split screen), for the next
+    // steps (player 1's come with update()). Not recorded in a replay.
+    void setSeatControls(int seat, const physics::VehicleControls& c) { seatControls_[size_t(seat)] = c; }
     // Every car onto its grid point for the start, as the game places them
     // (docs/formats/game-modes.md, "The grid"): in entry order the player
     // first takes the last point, the last car the first; in a Sprint
@@ -336,7 +350,7 @@ public:
     void recover(int car);
     // The player's reset: done at the start of the next step, where a
     // recording notes it and a replay repeats it.
-    void requestRecover() { recoverRequested_ = true; }
+    void requestRecover(int seat = 0) { recoverRequested_[size_t(seat)] = true; }
 
     // Records the player's input of every step into `replay` (kept by the
     // caller), or, with play(), takes it from `replay` instead of update()'s
@@ -386,8 +400,8 @@ private:
     void padStep(Car& car, bool human);
     void knock(Car& car, bool human);      // the damage of this step's knock
     void placeAt(Car& car, size_t point);  // on grid point `point` (or queued behind)
-    CornerWarning cornerWarning_;
-    float advisorySpeed_ = 500.0f;
+    std::array<CornerWarning, kSeats> cornerWarning_;
+    std::array<float, kSeats> advisorySpeed_{500.0f, 500.0f};
     bool sprint_ = false;
     bool wet_ = false;
     bool extremeNitro_ = false;
@@ -410,6 +424,7 @@ private:
     std::vector<Standing> beforeFinish_;
     float beforeFinishTime_ = 0;
     bool autoGears_ = true, hardAi_ = false;
+    std::array<bool, kSeats> seatAutoGears_{true, true};  // seat 0 uses autoGears_
     std::vector<assets::GridPoint> grid_;
     const physics::CollisionMesh* ground_;
     int laps_;
@@ -428,11 +443,13 @@ private:
     std::vector<Car> cars_;
     Phase phase_ = Phase::Countdown;
     float clock_;  // race time; negative during the countdown
-    PadRumbleRules padRules_;
-    PadRumble padRumble_;
+    std::array<PadRumbleRules, kSeats> padRules_;
+    std::array<PadRumble, kSeats> padRumble_;
     float accumulator_ = 0;
     physics::VehicleControls playerControls_;
-    bool recoverRequested_ = false;
+    std::array<physics::VehicleControls, kSeats> seatControls_{};  // seat 0's: playerControls_
+    std::array<bool, kSeats> recoverRequested_{};
+    void seatSteps();        // the other players' gearbox and resets for the step
     bool launched_ = false;  // first gear went in at the start
     Replay* recording_ = nullptr;
     const ReplayFile* keys_ = nullptr;

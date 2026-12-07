@@ -591,6 +591,35 @@ int main() {
               "finishers keep their place in the finishing order");
     }
 
+    {
+        // Split screen (docs/formats/split-screen.md): two players, each
+        // car driven by its own controls; the race goes on until both have
+        // finished.
+        game::RaceSession session(route, &ground, 1);
+        session.setCareerGrid(true);  // player 1 on the first point, player 2 the second
+        session.addCar("p1", makeCar(), true);
+        session.addCar("p2", makeCar(), true);
+        session.placeOnGrid();
+        check(session.seats() == 2 && session.seatIndex(0) == 0 && session.seatIndex(1) == 1 &&
+                  session.playerIndex() == 0,
+              "split screen: two players, seats 0 and 1");
+        physics::VehicleControls go;
+        go.throttle = 1.0f;
+        for (int frame = 0; frame < 600; ++frame) {  // 6 s of countdown, then 4 s: player 2 only drives
+            session.setSeatControls(1, frame < 360 ? physics::VehicleControls{} : go);
+            session.update(1.0f / 60.0f, physics::VehicleControls{});
+        }
+        const float p1 = std::fabs(session.car(0).vehicle->forwardSpeed());
+        const float p2 = std::fabs(session.car(1).vehicle->forwardSpeed());
+        check(p1 < 1.0f && p2 > 5.0f, "split screen: each car takes its own player's controls");
+        const bool racing = session.phase() == game::RaceSession::Phase::Racing;
+        session.finishNow();
+        session.update(1.0f / 60.0f, physics::VehicleControls{});
+        check(racing && session.car(0).finished && session.car(1).finished &&
+                  session.phase() == game::RaceSession::Phase::Finished,
+              "split screen: over once both players have finished");
+    }
+
     // The race HUD (game::RaceHud): its time format, and what it shows
     // through the countdown and the first seconds of a race.
     check(game::formatRaceTime(83.456f) == "01:23:45" && game::formatRaceTime(-2.0f) == "00:00:00" &&
