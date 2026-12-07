@@ -367,8 +367,13 @@ int run(int argc, char** argv) {
         if (current.empty()) return;
         const auto before = profiles.settings(current);
         if (!before) return;
-        std::vector<uint8_t> after = *before;
-        if (game::storeGameSettings(options, after) && after != *before) profiles.writeSettings(current, after);
+        // The profile's options as the port reads them, written the same
+        // way: a byte the reading evens out (a flag of 2, an empty voice)
+        // is no change.
+        game::Options held = options;
+        std::vector<uint8_t> was = *before, after = *before;
+        if (!game::applyGameSettings(*before, held) || !game::storeGameSettings(held, was)) return;
+        if (game::storeGameSettings(options, after) && after != was) profiles.writeSettings(current, after);
     };
     engstrom::FrontEnd::ProfileActions actions;
     actions.names = [&] { return profiles.names(); };
