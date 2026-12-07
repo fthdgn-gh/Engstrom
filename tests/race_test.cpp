@@ -620,6 +620,41 @@ int main() {
               "split screen: over once both players have finished");
     }
 
+    check(game::SeatWindow::seatId("SPEED1") == "SPEED2" && game::SeatWindow::seatId("NOSBG") == "NOSBG2" &&
+              game::SeatWindow::seatId("CURVEWARNING") == "CURVEWARNING2" &&
+              game::SeatWindow::seatId("DPADCONTROL01") == "DPADCONTROL01" &&
+              game::SeatWindow::seatId("RIVAL1") == "RIVAL2" && game::SeatWindow::seatId("DIVIDER") == "DIVIDER",
+          "split HUD: player 2's element ids");
+    {
+        // Split screen's HUD (docs/formats/split-screen.md, "HUD"): player
+        // 2's half writes its own ids; WINNER over the half at the finish;
+        // no "behind you" triangles.
+        game::RaceSession session(route, &ground, 1);
+        session.addCar("p1", makeCar(), true);
+        session.addCar("p2", makeCar(), true);
+        FakeHudWindow window;
+        std::vector<std::string> strings(1500);
+        game::RaceHud::Options o;
+        o.splitSeat = 1;
+        o.feed = false;
+        game::SeatWindow half(window);
+        game::RaceHud hud(half, strings, o);
+        hud.open(session, session.seatIndex(1));
+        check(!window.visible["WINNER2"] && !window.visible["WINNERBOX2"] && !window.text.count("RIVAL0") &&
+                  !window.visible.count("RIVAL0"),
+              "split HUD opens: WINNER hidden, no triangles");
+        for (int frame = 0; frame < 400; ++frame) {
+            session.update(1.0f / 60.0f, physics::VehicleControls{});
+            hud.update(session, session.seatIndex(1), 1.0f / 60.0f);
+        }
+        session.finishNow();
+        session.update(1.0f / 60.0f, physics::VehicleControls{});
+        hud.update(session, session.seatIndex(1), 1.0f / 60.0f);
+        check(window.text.count("SPEED2") && !window.text.count("SPEED1") && window.visible["WINNER2"] &&
+                  window.visible["WINNERBOX2"],
+              "split HUD: player 2's own readouts; WINNER once finished");
+    }
+
     // The race HUD (game::RaceHud): its time format, and what it shows
     // through the countdown and the first seconds of a race.
     check(game::formatRaceTime(83.456f) == "01:23:45" && game::formatRaceTime(-2.0f) == "00:00:00" &&

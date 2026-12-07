@@ -26,6 +26,9 @@ constexpr float kSplitTime = 2.0f, kGapTime = 3.0f;  // seconds shown
 // The curve arrow, made when the HUD opens, and its colours by bend
 // size; the text's thresholds (m/s over the advisory speed).
 constexpr float kArrowX = 0.45f, kArrowY = 0.185f, kArrowWidth = 0.1f, kArrowHeight = 0.1333f;
+constexpr float kSplitLowerY = 0.502f, kSplitHalf = 0.496f;  // the WINNER box's place in the lower half, its height
+// Split screen's, per half (docs/formats/split-screen.md, "HUD").
+constexpr float kSplitArrowX = 0.445f, kSplitArrowY1 = 0.148f, kSplitArrowY2 = 0.604f, kSplitArrowHeight = 0.077f;
 constexpr float kArrowAlpha = 0.5f;
 constexpr uint32_t kArrowColours[3] = {0xff159b02, 0xffe8e003, 0xffb90505};
 constexpr float kAidMinSpeed = 10.0f, kAidRange = 30.0f, kBrakeNow = 28.5f;
@@ -283,18 +286,28 @@ void RaceHud::open(const RaceSession& session, int player) {
         window_.setVisible("NOSMETER1", false);
     }
 
-    for (int i = 0; i < kRivals; ++i) {
+    const bool split = options_.splitSeat >= 0;
+    for (int i = 0; i < kRivals && !split; ++i) {
         const std::string id = "RIVAL" + std::to_string(i);
         window_.addBox(id, 0, kRivalY, kRivalWidth, kRivalHeight, "ui_behindyou");
         window_.setVisible(id, false);
     }
+    // Split screen: WINNER and its box wait for the finish.
+    winnerShown_ = false;
+    window_.setVisible("WINNER1", false);
+    window_.setVisible("WINNERBOX1", false);
 
     splitsSeen_ = session.car(player).splits;
     aheadSeen_ = session.car(player).gapsAhead;
     behindSeen_ = session.car(player).gapsBehind;
     splitLeft_ = aheadLeft_ = behindLeft_ = 0;
 
-    window_.addBox("CURVEWARNING", kArrowX, kArrowY, kArrowWidth, kArrowHeight, "ui_arrow01");
+    if (split) {  // in the player's half
+        window_.addBox("CURVEWARNING", kSplitArrowX, options_.splitSeat == 0 ? kSplitArrowY1 : kSplitArrowY2,
+                       kArrowWidth, kSplitArrowHeight, "ui_arrow01");
+    } else {
+        window_.addBox("CURVEWARNING", kArrowX, kArrowY, kArrowWidth, kArrowHeight, "ui_arrow01");
+    }
     window_.setVisible("CURVEWARNING", false);
     arrowTimer_ = arrowAlpha_ = aidFade_ = 0;
     brakeNow_ = aidFlash_ = false;
@@ -533,7 +546,7 @@ void RaceHud::update(const RaceSession& session, int player, float seconds) {
         if (line.pointToPoint() && (r.next() == 0 || r.next() > line.finish() || r.laps() == 0)) return 0.0f;
         return r.raceDistance();
     };
-    for (int i = 0; i < kRivals; ++i) {
+    for (int i = 0; i < kRivals && options_.splitSeat < 0; ++i) {
         const std::string id = "RIVAL" + std::to_string(i);
         bool shown = false;
         if (size_t(i) < around.size()) {
@@ -569,6 +582,28 @@ void RaceHud::update(const RaceSession& session, int player, float seconds) {
 
     splitTexts(session, player, seconds);
     drivingAids(session, player, seconds);
+
+    // Split screen: the player's WINNER box over their half once they
+    // finish, whatever the place (its caption the .ui's). How it moves
+    // there is open (docs/formats/split-screen.md): it appears.
+    if (options_.splitSeat >= 0 && me.finished && !winnerShown_) {
+        winnerShown_ = true;
+        window_.setRect("WINNERBOX1", 0.0f, options_.splitSeat == 0 ? 0.0f : kSplitLowerY, 1.0f, kSplitHalf);
+        window_.setVisible("WINNERBOX1", true);
+        window_.setVisible("WINNER1", true);
+    }
+}
+
+std::string SeatWindow::seatId(const std::string& id) {
+    // Player 1's numbered ids end in 1 (SPEED1, MSG1; not RIVAL10 or
+    // DPADCONTROL01); a few have no number.
+    if (id == "NOSBG" || id == "CURVEWARNING" || id == "LAPSTXT" || id == "NEWBOX" || id == "CURRENT") {
+        return id + "2";
+    }
+    if (id.size() >= 2 && id.back() == '1' && !std::isdigit(static_cast<unsigned char>(id[id.size() - 2]))) {
+        return id.substr(0, id.size() - 1) + "2";
+    }
+    return id;
 }
 
 void RaceHud::respect(RespectFeed& feed, float seconds) {

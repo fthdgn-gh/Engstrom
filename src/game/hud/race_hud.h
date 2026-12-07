@@ -44,6 +44,47 @@ public:
     virtual void setSelected(const std::string& id, int item) = 0;
 };
 
+// Player 2's half of hud_split (docs/formats/split-screen.md): the HUD's
+// ids for player 1 (SPEED1, MSG1, NOSBG, CURVEWARNING...) turned into
+// player 2's (SPEED2, MSG2, NOSBG2, CURVEWARNING2), the rest as they are.
+class SeatWindow : public HudWindow {
+public:
+    explicit SeatWindow(HudWindow& window) : window_(window) {}
+    static std::string seatId(const std::string& id);
+
+    bool has(const std::string& id) const override { return window_.has(seatId(id)); }
+    void setText(const std::string& id, const std::string& text) override { window_.setText(seatId(id), text); }
+    void setVisible(const std::string& id, bool visible) override { window_.setVisible(seatId(id), visible); }
+    void setValue(const std::string& id, float value) override { window_.setValue(seatId(id), value); }
+    void setTexture(const std::string& id, const std::string& texture) override {
+        window_.setTexture(seatId(id), texture);
+    }
+    void setColour(const std::string& id, const float rgba[4]) override { window_.setColour(seatId(id), rgba); }
+    void setTextColour(const std::string& id, const float rgba[4]) override { window_.setTextColour(seatId(id), rgba); }
+    void setNeedleColour(const std::string& id, const float rgba[4]) override {
+        window_.setNeedleColour(seatId(id), rgba);
+    }
+    void setAlpha(const std::string& id, float alpha) override { window_.setAlpha(seatId(id), alpha); }
+    void setRect(const std::string& id, float x, float y, float width, float height) override {
+        window_.setRect(seatId(id), x, y, width, height);
+    }
+    void setUVs(const std::string& id, float u0, float u1, float v0, float v1) override {
+        window_.setUVs(seatId(id), u0, u1, v0, v1);
+    }
+    void setFixedWidth(const std::string& id, float units) override { window_.setFixedWidth(seatId(id), units); }
+    void addBox(const std::string& id, float x, float y, float width, float height,
+                const std::string& texture) override {
+        window_.addBox(seatId(id), x, y, width, height, texture);
+    }
+    void setMenuItems(const std::string& id, std::vector<std::string> items) override {
+        window_.setMenuItems(seatId(id), std::move(items));
+    }
+    void setSelected(const std::string& id, int item) override { window_.setSelected(seatId(id), item); }
+
+private:
+    HudWindow& window_;
+};
+
 // A race time as the HUD prints it: "mm:ss:hh", the last
 // field frac(seconds) x 99 (0..98, as the game), truncated; negative as 0.
 std::string formatRaceTime(float seconds);
@@ -76,6 +117,11 @@ public:
         bool sprint = false;
         int heat = 0, heats = 1;
         bool aidArrow = true, aidText = true;
+        // Split screen's hud_split (docs/formats/split-screen.md, "HUD"):
+        // the player (0 top, 1 bottom; -1 not split). Their curve arrow in
+        // their half, no "behind you" triangles, WINNER over their half once
+        // they finish. (Player 2's element ids: SeatWindow.)
+        int splitSeat = -1;
     };
 
     // `strings`: the game's string table (english.txt lines).
@@ -126,7 +172,9 @@ private:
     RaceSession::Challenge challenge_ = RaceSession::Challenge::None;
     bool speedReachedSeen_ = false;  // the Speed challenge's target reached, as last seen
     bool steeringSeen_ = false, turboSeen_ = false, leakSeen_ = false;  // the damage messages shown
-    int lastGear_ = -1;  // the player's gear last frame (a sprint's shift messages)
+    int lastGear_ = -1;
+    bool winnerShown_ = false;  // split screen: WINNER over this player's half  // the player's gear last frame (a
+                                // sprint's shift messages)
     // Messages waiting for MSG1 (the game's queue).
     struct Queued {
         std::string text;

@@ -37,11 +37,21 @@ public:
           session_(route, ground, laps, countdown ? game::RaceSession::kCountdown : 0.0f),
           playerModel_(playerModel) {
         const game::PartsData parts = game::loadPartsData(installDir);
+        int seat = 0;  // the players' entries in order: player 1, then 2 (split screen)
         for (size_t i = 0; i < entries.size(); ++i) {
             const game::RaceEntry& e = entries[i];
             cars_.push_back({e, game::loadRaceCar(installDir, e.car, e.parts, &parts)});
-            if (e.player) {
-                steeringFactor_ = cars_.back().car.dynamics.steeringFactor;
+            if (e.player && seat > 0) {
+                // Player 2's car (split screen): drawn here, as the opponents'.
+                if (seat < game::RaceSession::kSeats) {
+                    steeringFactors_[size_t(seat)] = cars_.back().car.dynamics.steeringFactor;
+                }
+                ++seat;
+                const assets::CarLook* look = looks && i < looks->size() ? &(*looks)[i] : nullptr;
+                models_.push_back(std::make_unique<scene::CarModel>(device, installDir, e.car, nullptr, look));
+            } else if (e.player) {
+                ++seat;
+                steeringFactors_[0] = cars_.back().car.dynamics.steeringFactor;
                 // Its suspension and nitro parts' DATAVALs (the force feedback's).
                 using C = assets::PartCategory;
                 const auto value = [&](C c) {
@@ -58,12 +68,14 @@ public:
             }
         }
         addCars();
+        session_.setCareerGrid(session_.seats() > 1);  // split screen: player 1 on pole, player 2 next
+        careerGrid_ = session_.seats() > 1;
         session_.placeOnGrid(heat_);
         // The models bin their body's vertices as the damage bins its hits.
         for (size_t i = 0; i < models_.size(); ++i) {
             if (scene::CarModel* m = models_[i] ? models_[i].get() : playerModel_) m->enableDents(game::dentCell);
         }
-        input_ = std::make_unique<game::PlayerInput>(steeringFactor_);
+        makeInputs();
         place();
     }
 
@@ -104,9 +116,7 @@ public:
         recording_ = false;
         if (replay) session_.play(replay);
         setAutopilot(autopilot);
-        input_ = std::make_unique<game::PlayerInput>(steeringFactor_, stickSensitivity_);
-        input_->setWheel(wheel_, speedDependent_);
-        input_->setBrakeReverses(brakeReverses_);
+        makeInputs();
         lastCount_ = -1;
         reportedFinish_ = false;
         reportTimer_ = 0.0f;
@@ -127,18 +137,29 @@ public:
         physics::VehicleControls controls;
         if (player >= 0 && !replaying_) {  // a replay drives the player's car itself
             if (a.active("RESET")) session_.requestRecover();
-            game::PlayerInput::Raw raw;
-            raw.throttle = a.value("THROTTLE");
-            raw.brake = a.value("BRAKE");
-            raw.reverse = a.value("REVERSE");
-            raw.handbrake = a.value("HANDBRAKE");
-            raw.steering = a.value("STEERING");
-            raw.nitro = a.value("NITRO") > 0.5f;
-            raw.gearUp = a.active("GEAR_UP");
-            raw.gearDown = a.active("GEAR_DOWN");
-            controls = input_->update(raw, session_.vehicle(player), seconds);
+            controls = inputs_[0]->update(rawControls(a), session_.vehicle(player), seconds);
         }
         return controls;
+    }
+    // Another player's controls (split screen) from their own actions, for
+    // the next simulate().
+    void takeSeatControls(int seat, const input::Actions& a, float seconds) {
+        const int car = session_.seatIndex(seat);
+        if (car < 0 || replaying_ || seat >= game::RaceSession::kSeats) return;
+        if (a.active("RESET")) session_.requestRecover(seat);
+        session_.setSeatControls(seat, inputs_[size_t(seat)]->update(rawControls(a), session_.vehicle(car), seconds));
+    }
+    static game::PlayerInput::Raw rawControls(const input::Actions& a) {
+        game::PlayerInput::Raw raw;
+        raw.throttle = a.value("THROTTLE");
+        raw.brake = a.value("BRAKE");
+        raw.reverse = a.value("REVERSE");
+        raw.handbrake = a.value("HANDBRAKE");
+        raw.steering = a.value("STEERING");
+        raw.nitro = a.value("NITRO") > 0.5f;
+        raw.gearUp = a.active("GEAR_UP");
+        raw.gearDown = a.active("GEAR_DOWN");
+        return raw;
     }
     void simulate(const physics::VehicleControls& controls, float seconds) {
         session_.update(seconds, controls);
@@ -262,15 +283,23 @@ public:
     void setWheel(bool wheel, bool speedDependent) {
         wheel_ = wheel;
         speedDependent_ = speedDependent;
-        input_->setWheel(wheel, speedDependent);
+        for (auto& in : inputs_) in->setWheel(wheel, speedDependent);
     }
     void setStickSensitivity(float s) {
         stickSensitivity_ = s;
-        input_->setStickSensitivity(s);
+        for (auto& in : inputs_) in->setStickSensitivity(s);
     }
     void setBrakeReverses(bool on) {
         brakeReverses_ = on;
-        input_->setBrakeReverses(on);
+        inputs_[0]->setBrakeReverses(on);
+    }
+    // Player 2's (split screen): their own AUTO-GEARS and HOLD BRAKE TO
+    // REVERSE; the steering wheel's settings are player 1's for both.
+    void setSecondPlayer(bool autoGears, bool brakeReverses) {
+        secondAutoGears_ = autoGears;
+        secondBrakeReverses_ = brakeReverses;
+        session_.setSeatAutoGears(1, autoGears);
+        inputs_[1]->setBrakeReverses(brakeReverses);
     }
     bool replaying() const { return replaying_; }
     const game::RaceSession& session() const { return session_; }
@@ -287,7 +316,7 @@ public:
     game::RaceSession::Phase phase() const { return session_.phase(); }
 
     // The player's pad motors since the last call (game::PadRumbleRules).
-    game::PadRumble takePadRumble() { return session_.takePadRumble(); }
+    game::PadRumble takePadRumble(int seat = 0) { return session_.takePadRumble(seat); }
     // The player's car as the force feedback reads it (game::WheelFeedback).
     game::FeedbackCar feedbackCar() const {
         const game::RaceSession::Car& car = session_.car(viewedIndex());
@@ -446,6 +475,15 @@ private:
     }
 
     // The session's cars from the race's entries (again on a restart).
+    void makeInputs() {
+        for (size_t s = 0; s < inputs_.size(); ++s) {
+            inputs_[s] = std::make_unique<game::PlayerInput>(steeringFactors_[s], stickSensitivity_);
+            inputs_[s]->setWheel(wheel_, speedDependent_);
+        }
+        inputs_[0]->setBrakeReverses(brakeReverses_);
+        inputs_[1]->setBrakeReverses(secondBrakeReverses_);
+        session_.setSeatAutoGears(1, secondAutoGears_);
+    }
     void addCars() {
         roll_.clear();
         for (const Car& c : cars_) {
@@ -465,10 +503,11 @@ private:
     int laps_;
     bool countdown_;
     std::vector<Car> cars_;
-    float steeringFactor_ = 1.0f;
+    std::array<float, game::RaceSession::kSeats> steeringFactors_{1.0f, 1.0f};
     float suspensionPart_ = 0, nitroPart_ = 0;  // the player's parts' DATAVALs (0: none)
     float stickSensitivity_ = game::PlayerInput::kDefaultStickSensitivity;
-    bool brakeReverses_ = false;  // HOLD BRAKE TO REVERSE
+    bool brakeReverses_ = false;                                 // HOLD BRAKE TO REVERSE
+    bool secondAutoGears_ = true, secondBrakeReverses_ = false;  // player 2's (split screen)
     bool autopilot_ = false, sprint_ = false, wet_ = false, extremeNitro_ = false, testDrive_ = false;
     float aiLevel_ = 0.0f;
     float aiLevelThrottle_ = 0.25f;
@@ -483,9 +522,9 @@ private:
 
     game::RaceSession session_;
     bool replaying_ = false, recording_ = false, headlights_ = false;
-    std::unique_ptr<game::PlayerInput> input_;
+    std::array<std::unique_ptr<game::PlayerInput>, game::RaceSession::kSeats> inputs_;  // by seat
     scene::CarModel* playerModel_;
-    std::vector<std::unique_ptr<scene::CarModel>> models_;  // null for the player's
+    std::vector<std::unique_ptr<scene::CarModel>> models_;  // null for player 1's
     std::vector<std::array<float, 4>> roll_;                // wheel rolling angles, for drawing
     int viewed_ = 0;                                        // viewedIndex's pick
     int lastCount_ = -1;
