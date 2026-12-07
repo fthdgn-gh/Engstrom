@@ -34,6 +34,8 @@ RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene
     // The HUD window by race type (race-hud.md, "Who fills it"): sprints
     // hud_sprint, the challenges (TimedLap, PerfectLap, Speed) and a custom
     // race's SOLO run hud_solo.
+    // Split screen: hud_split, a half for each player (docs/formats/split-screen.md).
+    if (window.empty() && driver && !o.debugHud && driver->session().seats() > 1) window = "hud_split";
     if (window.empty() && driver && !o.debugHud) {
         const bool challenge = race && game::RaceSession::challengeOf(race->type) != game::RaceSession::Challenge::None;
         window = race && race->type == "Sprint"    ? "hud_sprint"
@@ -91,6 +93,7 @@ bool RaceScreen::aidText(bool driverAids) const {
 void RaceScreen::setOptions(bool kph, bool trackMap, bool driverAids) {
     if (raceHud_ && driver_ && (kph != options_.kph || driverAids != options_.driverAids)) {
         raceHud_->setPlayerOptions(driver_->session(), !kph, aidArrow(driverAids), aidText(driverAids));
+        if (secondHud_) secondHud_->setPlayerOptions(driver_->session(), !kph, aidArrow(driverAids), false);
     }
     // TRACK MAP back on shows what turning it off hid (what the game does
     // mid-race: open).
@@ -163,9 +166,24 @@ void RaceScreen::openRaceHud(const ScreenSettings& o, const scene::TrackModel& t
         }
     }
     hudWindow_ = std::make_unique<HudWindow>(*screen_);
+    if (split()) {
+        // Each player their half, player 1's units and aids for both; no
+        // race feed, split times or aid text (docs/formats/split-screen.md).
+        hud.feed = hud.splits = hud.aidText = false;
+        hud.fadeRecords = false;
+        hud.splitSeat = 1;
+        secondWindow_ = std::make_unique<game::SeatWindow>(*hudWindow_);
+        secondHud_ = std::make_unique<game::RaceHud>(*secondWindow_, strings, hud);
+        secondHud_->open(driver_->session(), driver_->session().seatIndex(1));
+        hud.splitSeat = 0;
+    }
     raceHud_ = std::make_unique<game::RaceHud>(*hudWindow_, std::move(strings), hud);
     for (int i = 0; i < driver_->session().carCount(); ++i) raceHud_->setCarColour(i, driver_->carColour(i));
     raceHud_->open(driver_->session(), driver_->viewedIndex());
+}
+
+bool RaceScreen::split() const {
+    return driver_ && driver_->session().seats() > 1;
 }
 
 namespace {
@@ -510,6 +528,7 @@ void RaceScreen::draw(gfx::Device& device, bool showHud, bool hideWindow, float 
     if (raceHud_) {
         const float seconds = std::max(0.0f, driver_->time() - hudTime_);
         raceHud_->update(driver_->session(), driver_->viewedIndex(), seconds);
+        if (secondHud_) secondHud_->update(driver_->session(), driver_->session().seatIndex(1), seconds);
         // A career race's respect, while the race's own HUD is up.
         if (respect_ && !complete_ && !results_ && !driver_->replaying()) {
             respect_->update(driver_->session(), series_ ? &series_->points : nullptr, seconds);

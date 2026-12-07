@@ -115,6 +115,10 @@ private:
     std::unique_ptr<scene::RaceMap> raceMap_;
     std::unique_ptr<HudWindow> hudWindow_;
     std::unique_ptr<game::RaceHud> raceHud_;
+    // Split screen: player 2's half of hud_split (raceHud_ is player 1's).
+    std::unique_ptr<game::SeatWindow> secondWindow_;
+    std::unique_ptr<game::RaceHud> secondHud_;
+    bool split() const;
     std::unique_ptr<Hud> debugHud_;
     float hudTime_ = 0;  // the race time the HUD last saw
     // The finish: its windows, when the player finished (race time), and

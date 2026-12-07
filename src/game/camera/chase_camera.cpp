@@ -11,9 +11,9 @@ namespace {
 
 constexpr float kPi = 3.14159265f;
 
-// The offset behind the car per view, car frame, cm (one
-// player; the split screen uses: 170/700, 200/830, 220/980).
+// The offset behind the car per view, car frame, cm: one player's, split screen's.
 constexpr core::Vec3 kOffsets[3] = {{0, 180, -530}, {0, 210, -630}, {0, 270, -830}};
+constexpr core::Vec3 kSplitOffsets[3] = {{0, 170, -700}, {0, 200, -830}, {0, 220, -980}};
 constexpr float kMinHeight = 0.7f;                             // the offset never drops below 70% of its height
 constexpr float kFollow = 2.4f;                                // turn and distance follow rate
 constexpr float kSlowSpeed = 10.0f;                            // m/s: below it the camera follows more slowly
@@ -21,7 +21,7 @@ constexpr float kPanRate = 3.0f;                               // pan smoothing 
 constexpr float kWallReach = 1.1f;                             // the wall test looks 10% beyond the camera
 constexpr float kWallLift = 150.0f;                            // cm the camera rises when pulled in all the way
 constexpr float kWallTilt = -0.25f;                            // ... and how much more it looks down
-constexpr float kPitch = -0.12f;                               // one player (split screen -0.10)
+constexpr float kPitch = -0.12f, kSplitPitch = -0.10f;         // one player; split screen
 constexpr float kWideNearer = 70.0f, kWideNearerBack = 50.0f;  // cm, widescreen
 
 float length(core::Vec3 v) {
@@ -112,7 +112,7 @@ void ChaseCamera::update(const core::Mat4& car, float speed, float seconds, cons
         rearView_ = in.rearView;
         snap_ = true;
     }
-    core::Vec3 local = kOffsets[int(view_)];
+    core::Vec3 local = (split_ ? kSplitOffsets : kOffsets)[int(view_)];
     const float z = lensScale();
     local.z = local.z * (2.0f + z) / (3.0f * z);
     if (widescreen_) local.z += rearView_ ? kWideNearerBack : kWideNearer;
@@ -148,7 +148,7 @@ void ChaseCamera::update(const core::Mat4& car, float speed, float seconds, cons
     }
 
     heading_ = std::atan2(offset_.x, -offset_.z);  // facing the car
-    pitch_ = kPitch;
+    pitch_ = split_ ? kSplitPitch : kPitch;
     position_ = car0 + offset_;
 
     // A wall between the car and a point 10% beyond the camera pulls the

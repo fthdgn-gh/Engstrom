@@ -62,6 +62,8 @@ public:
     // The game's widescreen option: the camera sits 70 cm
     // nearer (50 looking back), and the zoom's excess shrinks each frame.
     void setWidescreen(bool on) { widescreen_ = on; }
+    // Split screen's offsets and pitch (docs/formats/split-screen.md, "Views").
+    void setSplit(bool on) { split_ = on; }
     // The lens scale for game::CameraLens: 1 at rest, wider
     // with speed (to 1.5) and with nitro (towards 1.8).
     float lensScale() const { return rearView_ ? std::min(zoom_, 1.3f) : zoom_; }
@@ -76,7 +78,7 @@ private:
     void crashJolt(float crash, float scale, float dt);
     float joltClock_ = 0;  // s since the last jolt
 
-    bool widescreen_ = false;
+    bool widescreen_ = false, split_ = false;
     bool nitro_ = false;
     float zoom_ = 1.0f;  // the field of view's scale
     float blur_ = 0.0f;  // the eased blur amount
