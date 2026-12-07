@@ -28,7 +28,8 @@ public:
 
     // OPTIONS (opts_menu, opts_ingame_menu): CONTROLLER reads CONTROLS, and
     // is not there in a race; STEERING WHEEL and VOICE come in before DONE;
-    // DISPLAY (Engstrom's, config/display.toml) after GRAPHICS, not in a race.
+    // DISPLAY (Engstrom's, config/display.toml) after GRAPHICS, not in a race
+    // and not on a device whose display cannot change.
     void openMenu(FrontEndWindow& w, bool inRace = false);
 
     // The languages the GAME page offers (the front end's; the race's GAME
@@ -39,6 +40,9 @@ public:
     // The desktop's size, for the DISPLAY page (its full screen, and the
     // largest window it offers).
     void setDesktop(int width, int height) { desktopWidth_ = width, desktopHeight_ = height; }
+    // Whether the device can change its display at all; when not, OPTIONS
+    // has no DISPLAY row (default: it can).
+    void setDisplayChangeable(bool changeable) { displayChangeable_ = changeable; }
     // The DISPLAY page's own words (config/strings.toml "display.<key>").
     std::string displayText(const std::string& key) const;
     // The DISPLAY page's DONE changed the display (the front end applies it
@@ -97,6 +101,7 @@ private:
     std::vector<assets::Language> languages_;       // the GAME page's LANGUAGE row (none: no row)
     std::string language_;                          // its choice until DONE
     int desktopWidth_ = 0, desktopHeight_ = 0;
+    bool displayChangeable_ = true;
     std::vector<std::pair<int, int>> resolutions_;  // the DISPLAY page's
     size_t resolution_ = 0;                         // its choice until DONE
     bool fullscreen_ = false, widescreen_ = true;   // the same

@@ -552,6 +552,14 @@ bool desktopSize(int& width, int& height) {
     return true;
 }
 
+bool displayChangeable() {
+#if defined(__vita__) || defined(__SWITCH__) || defined(__PROSPERO__) || defined(__ORBIS__) ||     defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS)
+    return false;
+#else
+    return true;
+#endif
+}
+
 std::string defaultSettingsFolder() {
 #ifdef __PROSPERO__
     // The PS5 (homebrew): beside the game files, outside the title's folder,

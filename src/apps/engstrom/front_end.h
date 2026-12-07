@@ -180,9 +180,13 @@ public:
     void loadArcadeSave(const assets::ArcadeSave& save);
     // OPTIONS' DISPLAY: how the app changes the window (size, full screen,
     // the widescreen lenses), and the desktop's size the page offers.
-    void setDisplay(std::function<void(const game::Options&)> apply, int desktopWidth, int desktopHeight) {
+    // `changeable`: false on a device that always draws its whole screen (no
+    // DISPLAY page).
+    void setDisplay(std::function<void(const game::Options&)> apply, int desktopWidth, int desktopHeight,
+                    bool changeable) {
         applyDisplay_ = std::move(apply);
         optionsScreens_.setDesktop(desktopWidth, desktopHeight);
+        optionsScreens_.setDisplayChangeable(changeable);
     }
     // The prompts' device (docs/port/frontend.md, "Prompts"): with a pad,
     // the windows' captions that have a pad line take it (PRESS START).

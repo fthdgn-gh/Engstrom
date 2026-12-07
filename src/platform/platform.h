@@ -177,6 +177,10 @@ std::unique_ptr<Window> createWindow(const std::string& title, int width, int he
 
 // The main display's desktop size in pixels; false when not known.
 bool desktopSize(int& width, int& height);
+// Whether the display can be changed (a window's size, a window or the full
+// screen): only on desktop systems; consoles, handhelds and phones always
+// draw the whole screen at its own size.
+bool displayChangeable();
 
 // The user's folder (settings, controls, Engstrom's profile copies; as
 // Window::settingsFolder), usable before a window exists. In order: the one

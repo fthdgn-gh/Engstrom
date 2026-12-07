@@ -49,7 +49,7 @@ void OptionsScreens::openMenu(FrontEndWindow& w, bool inRace) {
     if (inRace) w.eraseMenuItem("MENU", "control");
     // CONTROLLER reads CONTROLS; STEERING WHEEL and VOICE come in before
     // DONE, each with a bar behind it; DISPLAY (Engstrom's) after GRAPHICS,
-    // not in a race.
+    // not in a race, and only where the display can change.
     std::vector<std::string> captions = w.screen().menuCaptions("MENU");
     std::vector<frontend::MenuItem> items = menu->items();
     for (size_t i = 0; i < items.size() && i < captions.size(); ++i) {
@@ -63,7 +63,7 @@ void OptionsScreens::openMenu(FrontEndWindow& w, bool inRace) {
     captions.resize(std::max(captions.size(), at));
     captions.insert(captions.begin() + std::ptrdiff_t(at), {line(kSteeringWheel), line(kVoice)});
     size_t display = items.size();  // the DISPLAY row's place; none
-    if (!inRace) {
+    if (!inRace && displayChangeable_) {
         for (size_t i = 0; i < items.size() && i < captions.size(); ++i) {
             if (core::toLower(items[i].action) != "graph") continue;
             display = i + 1;

@@ -267,7 +267,10 @@ decode to do before the page is built.
 ### Display (built)
 
 The first part of it is the OPTIONS menu's **DISPLAY** row (after
-GRAPHICS; not in a race's OPTIONS), a page of the port's laid out from the
+GRAPHICS; not in a race's OPTIONS, and not on a device that always draws
+its whole screen at its own size: the Vita, the consoles, phones;
+`platform::displayChangeable`; WIDESCREEN keeps its setting there, on by
+default), a page of the port's laid out from the
 GRAPHICS page's window (`opts_display`, `ui = "opts_graphics"` in
 config/frontend.toml: three of its rows moved up, the others away). Its
 rows: **RESOLUTION** (the window's size: config/display.toml's list, those

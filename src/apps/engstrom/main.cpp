@@ -329,7 +329,7 @@ int run(int argc, char** argv) {
             core::logInfo("display: " + std::to_string(args.width) + " x " + std::to_string(args.height) +
                           (o.fullscreen ? ", full screen" : ", a window"));
         },
-        desktopWidth, desktopHeight);
+        desktopWidth, desktopHeight, platform::displayChangeable());
     frontEnd.setLanguages(assets::installedLanguages(files));
     // The player's arcade progress, read from the original game's profile
     // (the one last chosen, or the only one), and the profile manager's.
