@@ -1210,6 +1210,7 @@ void TrackSession::drawSplit(float seconds, float elapsed, bool showHud) {
         float lensScale;
         int hidden;  // the car not drawn (its own, in the in-car view), -1 none
         float rect[4];
+        bool black = false;  // its TV shot with a car right over the camera (cameras.md, "TV shots")
     };
     const int targets[2] = {followed_ >= 0 ? followed_ : driver_->viewedIndex(), secondTarget()};
     // The opening (the track intro, the pre-start): its camera in both
@@ -1230,7 +1231,8 @@ void TrackSession::drawSplit(float seconds, float elapsed, bool showHud) {
                      shot ? cams.tv.position() : cams.chase.position(),
                      shot ? cams.tv.lensScale() : cams.chase.lensScale(),
                      !shot && cams.chase.inCar() ? targets[i] : -1,
-                     {0.0f, i * 0.5f, 1.0f, 0.5f}};
+                     {0.0f, i * 0.5f, 1.0f, 0.5f},
+                     shot && cams.tv.black()};
     }
     gfx::FrameParams frame;
     frame.debugView = config_.debugView;
@@ -1284,6 +1286,7 @@ void TrackSession::drawSplit(float seconds, float elapsed, bool showHud) {
             effects_->draw(device_, ev, i == 0 ? sceneSeconds : 0.0f, driver_->time(),
                            weather_ ? weather_->rain() : 0.0f, weather_ ? weather_->wetness() : 0.0f);
         }
+        if (h.black) drawBlack();  // that half alone (split-screen.md)
         device_.endView();
     }
     soundJob.wait();

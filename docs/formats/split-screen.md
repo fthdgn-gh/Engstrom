@@ -187,6 +187,11 @@ race N.
   off.
 - Sound: each car, crash and track sound is placed for the nearer of the
   two views' cameras; the rain's fade with height follows player 1's.
+- A restart repairs the cars fully: the game's partial repair differs only
+  in keeping damage from before the race, which the port's custom-race
+  cars never have (they are built new for the race).
+- A TV shot's black (a car right over the camera) covers that view's half
+  alone.
 - The results open as soon as both players are in, not at the next camera
   cut; the NAME column stays empty (player 2's name is open).
 - Three or four players are not the game's and are not offered.
