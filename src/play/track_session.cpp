@@ -105,6 +105,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
             // (None given: player 1's files, on player 2's device.)
             const auto& theirs = c.secondPlayer->controls.empty() ? controls : c.secondPlayer->controls;
             secondActions_ = std::make_unique<input::Actions>(theirs, "DRIVER1", c.secondPlayer->seat);
+            secondUi_ = std::make_unique<input::Actions>(theirs, "UI", c.secondPlayer->seat);
         }
         uiActions_ = std::make_unique<input::Actions>(controls, "UI");
         auto cld = track_->readRouteFile(".cld");
@@ -724,7 +725,7 @@ void TrackSession::applyOptions() {
 
 bool TrackSession::paused(float seconds, Event& event) {
     // The pause menu, while it is up (docs/formats/race-hud.md, "The pause").
-    switch (pause_->update(*uiActions_, seconds)) {
+    switch (pause_->update(*uiActions_, seconds, secondUi_.get())) {
         case PauseMenu::Command::Leave:
             if (!replayScreen_ && !config_.replay) submitBestLap();  // ABANDON's YES
             event = Event::Leave;
@@ -758,6 +759,7 @@ TrackSession::Event TrackSession::update(float seconds) {
     actions_->update(window_.devices(), seconds);
     uiActions_->update(window_.devices(), seconds);
     if (secondActions_) secondActions_->update(window_.devices(), seconds);
+    if (secondUi_) secondUi_->update(window_.devices(), seconds);
     // A track at its end: the next, at once.
     if (config_.music && config_.music->update()) config_.music->next();
     // The pause: nothing of the race moves while it is up (the race, its
@@ -788,8 +790,11 @@ TrackSession::Event TrackSession::update(float seconds) {
     // included.
     const bool requested = pauseRequested_;
     pauseRequested_ = false;
-    if (pause_ && live && config_.race && !finished && (actions_->active("PAUSE") || requested)) {
-        pause_->open(*uiActions_);
+    // Split screen: either player's PAUSE, until both have finished.
+    const bool secondPaused = secondActions_ && secondActions_->active("PAUSE");
+    if (pause_ && live && config_.race && !finished && (actions_->active("PAUSE") || requested || secondPaused)) {
+        const bool byFirst = actions_->active("PAUSE") || requested;
+        pause_->open(*uiActions_, driver_->session().seats(), byFirst ? 0 : 1, secondUi_.get());
         if (sound_) sound_->setMuted(true);
         if (speech_) speech_->setMuted(true);
         if (config_.music) config_.music->setPaused(true);

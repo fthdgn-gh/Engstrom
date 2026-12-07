@@ -48,7 +48,10 @@ public:
 
     // PAUSE in a race: CLICK, hud_pause with CONTINUE selected. `ui`: the
     // keys down now wait to be let go (the ESC that paused is not a BACK).
-    void open(const input::Actions& ui);
+    // Split screen (docs/formats/split-screen.md, "Pause"): `players` 2,
+    // `player` the one who paused (0, 1): "Player  n" shown, and player
+    // 2's menu has no RESTART; `second` player 2's menu keys.
+    void open(const input::Actions& ui, int players = 1, int player = 0, const input::Actions* second = nullptr);
     // The replay's EXIT: "Quit Replay?" over the stopped replay, NO first.
     void askQuitReplay(const input::Actions& ui);
 
@@ -65,7 +68,8 @@ public:
     // NO to "Quit Replay?"); Restart: the race again from its start, now
     // (the screen then fades in from black); Leave: back to the front end.
     enum class Command { None, Resume, Restart, Leave };
-    Command update(const input::Actions& ui, float seconds);
+    // `second`: split screen's player 2's menu keys, which act on it too.
+    Command update(const input::Actions& ui, float seconds, const input::Actions* second = nullptr);
 
     // Over the race's frame (after its HUD).
     void draw(gfx::Device& device, float width, float height, float elapsed, float frameSeconds);
@@ -91,7 +95,9 @@ private:
     frontend::UiSounds sounds_;
     frontend::Navigator navigator_;  // the menus' remembered selections
     MoviePlayer movies_;             // (none of its windows plays one)
-    UiKeyReader keys_;
+    UiKeyReader keys_, secondKeys_;
+    int pausedBy_ = 0;           // the player whose pause the window was made for
+    void makePause(int player);  // hud_pause, as player `player` sees it
     frontend::UiInput input_;
     frontend::UiKeys latched_;  // this frame's presses, until a step takes them
     float pending_ = 0;         // seconds not yet stepped

@@ -19,6 +19,8 @@ constexpr float kFrame = 1.0f / 60.0f;
 constexpr int kClosedownUpdates = 3, kRestartUpdates = 4;
 constexpr float kFadeIn = 1.0f;
 
+constexpr size_t kPlayerLine = 167;  // english.txt "Player"
+
 } // namespace
 
 PauseMenu::PauseMenu(gfx::Device& device, const ScreenSettings& settings, std::vector<std::string> strings,
@@ -37,13 +39,7 @@ PauseMenu::PauseMenu(gfx::Device& device, const ScreenSettings& settings, std::v
             if (optionsHooks_.changed) optionsHooks_.changed();
         });
     }
-    pause_ = std::make_unique<FrontEndWindow>(device_, settings_, "hud_pause");
-    // Offline there are no FRIENDS and PLAYERS rows: the game erases them.
-    pause_->eraseMenuItem("MENU", "friends");
-    pause_->eraseMenuItem("MENU", "players");
-    // One player: no player number; offline: no countdown.
-    pause_->screen().setVisible("PLAYER", false);
-    pause_->screen().setText("COUNTDOWN", "");
+    makePause(0);
     loading_ = std::make_unique<FrontEndWindow>(device_, settings_, "restart_race");
     closedown_ = std::make_unique<FrontEndWindow>(device_, settings_, "closedown");
     fade_ = std::make_unique<scene::UiScreen>(device_, settings_.gameDir, "closedown");
@@ -60,14 +56,35 @@ std::string PauseMenu::lines(std::initializer_list<int> ids) const {
     return out;
 }
 
+void PauseMenu::makePause(int player) {
+    pause_ = std::make_unique<FrontEndWindow>(device_, settings_, "hud_pause");
+    pausedBy_ = player;
+    // Offline there are no FRIENDS and PLAYERS rows: the game erases them.
+    pause_->eraseMenuItem("MENU", "friends");
+    pause_->eraseMenuItem("MENU", "players");
+    // Player 2's pause has no RESTART; a test drive none either.
+    if (player > 0 || testDrive_) pause_->eraseMenuItem("MENU", "restart");
+    // One player: no player number (open() shows it); offline: no countdown.
+    pause_->screen().setVisible("PLAYER", false);
+    pause_->screen().setText("COUNTDOWN", "");
+}
+
 void PauseMenu::setTestDrive() {
     testDrive_ = true;
     pause_->eraseMenuItem("MENU", "restart");
 }
 
-void PauseMenu::open(const input::Actions& ui) {
+void PauseMenu::open(const input::Actions& ui, int players, int player, const input::Actions* second) {
+    if (player != pausedBy_) makePause(player);
+    if (players > 1) {
+        // english.txt 167 "Player", then " " and " %d", as the game builds it.
+        const std::string word = kPlayerLine < strings_.size() ? strings_[kPlayerLine] : "Player";
+        pause_->screen().setText("PLAYER", word + "  " + std::to_string(player + 1));
+        pause_->screen().setVisible("PLAYER", true);
+    }
     sounds_.play("CLICK");
     keys_.holdAll(ui);
+    if (second) secondKeys_.holdAll(*second);
     input_ = {};
     latched_ = {};
     pending_ = 0.0f;
@@ -165,11 +182,18 @@ void PauseMenu::ask(Asking what, const std::string& text, MsgBox::Choices choice
     state_ = State::Box;
 }
 
-PauseMenu::Command PauseMenu::update(const input::Actions& ui, float seconds) {
+PauseMenu::Command PauseMenu::update(const input::Actions& ui, float seconds, const input::Actions* second) {
     if (state_ == State::Closed) return Command::None;
     // Presses wait for the next step, so none is lost on a frame without
-    // one; directions are as held now.
-    const frontend::UiKeys keys = keys_.read(ui);
+    // one; directions are as held now. Split screen: either player's.
+    frontend::UiKeys keys = keys_.read(ui);
+    if (second) {
+        const frontend::UiKeys k = secondKeys_.read(*second);
+        keys.left = keys.left || k.left, keys.right = keys.right || k.right;
+        keys.up = keys.up || k.up, keys.down = keys.down || k.down;
+        keys.start = keys.start || k.start, keys.select = keys.select || k.select, keys.back = keys.back || k.back;
+        for (size_t i = 0; i < keys.extra.size(); ++i) keys.extra[i] = keys.extra[i] || k.extra[i];
+    }
     latched_.left = keys.left, latched_.right = keys.right, latched_.up = keys.up, latched_.down = keys.down;
     latched_.start = latched_.start || keys.start;
     latched_.select = latched_.select || keys.select;

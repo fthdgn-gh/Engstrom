@@ -288,9 +288,8 @@ private:
     gfx::TextureId environment_ = 0;
     std::unique_ptr<PuddleMirror> puddleMirror_;
     std::unique_ptr<physics::CollisionMesh> collision_;
-    std::unique_ptr<input::Actions> actions_, uiActions_;
-    std::unique_ptr<input::Actions>
-        secondActions_;  // split screen's player 2's DRIVER1  // DRIVER1 (racing), UI (the results menu)
+    std::unique_ptr<input::Actions> actions_, uiActions_;       // DRIVER1 (racing), UI (the results menu)
+    std::unique_ptr<input::Actions> secondActions_, secondUi_;  // split screen's player 2's DRIVER1 and UI
     std::unique_ptr<RaceDriver> driver_;
     game::Replay recording_, lastRace_;  // the race as driven; what REPLAY plays
     SprintSeries sprintSeries_;
