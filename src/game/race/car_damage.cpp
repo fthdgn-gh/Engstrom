@@ -64,9 +64,10 @@ int dentCell(core::Vec3 p) {
     constexpr int kSide = 16;  // cells round the car and over it
     // Yaw round the car picks the column: 0..7 the left side back to front,
     // 8..15 the right side front to back. Roll picks the row, counted on
-    // from the left side's on the right. Both rounded to the nearest.
-    int yaw = int(std::nearbyint((std::atan2(p.x, p.z) + kPi) * kYawCells));
-    int roll = int(std::nearbyint((std::atan2(p.x, p.y) + kPi) * kRollCells));
+    // from the left side's on the right. Both cut to whole cells (the game's
+    // conversion chops: a Poor car's saved cells show it).
+    int yaw = int((std::atan2(p.x, p.z) + kPi) * kYawCells);
+    int roll = int((std::atan2(p.x, p.y) + kPi) * kRollCells);
     if (yaw < 0) {
         yaw = 0;
     } else if (yaw >= kSide / 2) {

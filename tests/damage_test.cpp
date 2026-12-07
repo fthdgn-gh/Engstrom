@@ -123,7 +123,8 @@ bool replayChecks() {
     CarDamage damage;
     damage.setShape(carShape(true));
     std::array<float, game::DentGrid::kCells> cells{};
-    const int nose = game::dentCell({0, 10, 225});
+    const core::Vec3 noseAt{20, 10, 225};  // off the seam between the sides: cell (8, 5), the bumper's
+    const int nose = game::dentCell(noseAt);
     cells[size_t(nose)] = 20.0f;  // full
     damage.replaySaved(cells);
     const std::vector<game::Dent> dents = damage.takeDents();
@@ -138,7 +139,7 @@ bool replayChecks() {
     // A knock on the full cell dents nothing more there.
     CarDamage::Knock k;
     k.impulse = 4000.0f;
-    k.point = {0, 10, 225};
+    k.point = noseAt;
     k.normal = {0, 0, -1};
     damage.knock(k, false, nullptr);
     for (const game::Dent& d : damage.takeDents()) ok &= d.cell != nose;

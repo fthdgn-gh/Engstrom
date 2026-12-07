@@ -21,11 +21,13 @@ same impulse as the crash sounds (audio-banks.md, "Effect sounds"):
 
 ## The deformer
 
-A 16 × 16 grid of cells binned by angle round the car's origin (rounded):
+A 16 × 16 grid of cells binned by angle round the car's origin (cut to
+whole cells: a Poor car's saved cells sit where truncation puts them, not
+rounding):
 
 ```
-i = round((atan2(x, z) + pi) * 8/pi)     # 22.5-degree yaw wedges: 0..7 the left side back to front, 8..15 the right front to back
-j = round((atan2(x, y) + pi) * 16/pi)    # 11.25-degree roll wedges; on the right (i >= 8) j -= 16
+i = trunc((atan2(x, z) + pi) * 8/pi)     # 22.5-degree yaw wedges: 0..7 the left side back to front, 8..15 the right front to back
+j = trunc((atan2(x, y) + pi) * 16/pi)    # 11.25-degree roll wedges; on the right (i >= 8) j -= 16
 i < 0 -> 0;  i >= 8 -> min(i, 15);  j clamped to 0..15
 ```
 
@@ -185,10 +187,11 @@ through the save's byte). The save's cells run in the grid's
 order (yaw × 16 + roll), as the game's code reads and writes them. Its
 random draws are the port's own C runtime sequence (the game's shared
 stream cannot be matched draw for draw; it moves only the vertices, not
-any amount). **Open (a live read):** whether the save byte is rounded to
-nearest (the game converts in the FPU's current mode, which Direct3D
-sets to nearest; the port truncates) and whether the binning truncates
-rather than rounds (one saved Poor car settles both); that the purchase
+any amount). A saved Poor car confirms the cells' order and that the
+binning truncates. **Open (a live read):** whether the save byte is rounded
+to nearest (the game converts in the FPU's current mode, which Direct3D
+sets to nearest; the port truncates; the Poor car's cells, 8, 16 and 20,
+convert exactly either way); that the purchase
 screen's car is the one the damage went to (the code's order shows the
 set-up after it); the neon's slot that
 the repair puts back. The tyre and brake
