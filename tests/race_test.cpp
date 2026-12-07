@@ -1372,11 +1372,17 @@ int main() {
         const bool notYet = car.gear() == 2;  // a short press only brakes
         for (int i = 0; i < 10; ++i) c = on.update(brake, car, 1.0f / 60.0f);
         const bool reversing = car.gear() == 0 && c.brake == 0.0f && c.throttle > 0.9f;
+        // Let go in reverse, then BRAKE again: it drives backwards again.
+        c = on.update(game::PlayerInput::Raw{}, car, 1.0f / 60.0f);
+        const bool released = car.gear() == 0 && c.throttle == 0.0f;
+        c = on.update(brake, car, 1.0f / 60.0f);
+        const bool again = car.gear() == 0 && c.brake == 0.0f && c.throttle > 0.9f;
         game::PlayerInput::Raw go;
         go.throttle = 1.0f;
         on.update(go, car, 1.0f / 60.0f);
-        check(offKept && notYet && reversing && car.gear() == 2,
-              "HOLD BRAKE TO REVERSE: held at a standstill, BRAKE reverses; THROTTLE goes forward");
+        check(offKept && notYet && reversing && released && again && car.gear() == 2,
+              "HOLD BRAKE TO REVERSE: held at a standstill, BRAKE reverses (again after a let go); THROTTLE goes "
+              "forward");
     }
 
     {

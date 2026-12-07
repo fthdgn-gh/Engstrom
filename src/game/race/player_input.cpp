@@ -29,6 +29,9 @@ physics::VehicleControls PlayerInput::update(const Raw& raw, physics::Vehicle& c
         brakeHeld_ = 0.0f;
         brakeReversing_ = true;
     }
+    // Already in reverse (BRAKE let go and pressed again): it drives
+    // backwards again, unless the car still rolls forwards (then it brakes).
+    if (brakeReverses_ && braking && car.gear() == 0 && speed < 1.0f) brakeReversing_ = true;
     if (car.gear() != 0 || !braking) brakeReversing_ = false;
     float pedal = car.gear() == 0 ? raw.reverse : raw.throttle;
     if (brakeReversing_) {
