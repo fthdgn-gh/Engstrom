@@ -169,6 +169,6 @@ race N.
   no units label shows (as in the game); speeds follow player 1's UNITS.
 - Player 2's controls (the game has no way to change them): the preset
   for their device by default, kept per seat in player 1's profile
-  (`engstrom.dat`), changed from player 2's pause menu.
+  (`engstrom.dat`), changed from player 2's pause menu (to come).
 - Three or four players are not the game's and are not offered.
 
