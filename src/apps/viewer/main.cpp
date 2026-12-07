@@ -98,6 +98,7 @@ int run(Options& opt, const char* argv0) {
     auto window = platform::createWindow("Engstrom viewer", opt.windowWidth, opt.windowHeight);
     auto device = gfx::createDevice(*window);
     device->setBrightness(opt.brightness);
+    device->setAreaAspect(16.0f / 9.0f);  // as the game's (play::ScreenSettings::layoutAspect)
     if (!opt.language.empty()) assets::setLanguage(assets::findLanguage(assets::loadLanguages(), opt.language));
     // A car alone reflects the garage; on a track everything is the
     // session's (play::TrackSession).

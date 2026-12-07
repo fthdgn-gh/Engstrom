@@ -433,6 +433,7 @@ play::ScreenSettings screenSettings(const Options& o) {
     s.gameDir = o.gameDir;
     s.windowWidth = o.windowWidth;
     s.windowHeight = o.windowHeight;
+    s.layoutAspect = 16.0f / 9.0f;  // as the game's (a wider window: the races widened)
     s.uiWindow = o.uiWindow;
     s.uiAnchored = o.uiAnchored;
     s.uiScaledText = o.uiScaledText;
