@@ -131,7 +131,17 @@ void Actions::update(const platform::Devices& devices, double seconds) {
     }
     for (Bound& bound : bindings_) {
         const Binding& b = bound.binding;
-        bound.ramp = advance(bound.ramp, b, devices, seat_, menus_, seconds);
+        if (b.hold > 0.0f || b.tap > 0.0f) {
+            // Held long enough, or let go soon enough: on for one update.
+            const bool down = read(b.control, devices, seat_, menus_) > 0.5f;
+            const double before = bound.heldFor;
+            bound.heldFor = down ? before + seconds : 0.0;
+            const bool held = down && b.hold > 0.0f && before < b.hold && bound.heldFor >= b.hold;
+            const bool tapped = !down && b.tap > 0.0f && before > 0.0 && before < b.tap;
+            bound.ramp = held || tapped ? 1.0f : 0.0f;
+        } else {
+            bound.ramp = advance(bound.ramp, b, devices, seat_, menus_, seconds);
+        }
         State& s = states_[b.action];
         if (std::fabs(bound.ramp) > std::fabs(s.value)) s.value = bound.ramp;
         if (std::fabs(bound.ramp) >= 0.5f) s.held = true;

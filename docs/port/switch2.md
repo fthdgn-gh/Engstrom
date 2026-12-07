@@ -82,16 +82,25 @@ change, goes to `engstrom.log` ("switch pads: ...").
 
 - **A pair of Joy-Cons** (on the console, or off it as one controller) is
   one player's pad: the NINTENDO SWITCH preset.
-- **A lone Joy-Con held sideways** (one player each in split screen): its
-  four buttons take the face buttons' places as seen sideways, SL and SR
-  are ZL and ZR (brake and gas), its stick is the left stick (turned with
-  the hold: up on the stick is left on a left Joy-Con, right on a right
-  one), its click the left stick's click, its own + or - is START. So the
-  NINTENDO SWITCH preset drives it place for place: SR gas, SL brake, the
-  bottom button nitro, the right handbrake, the left reverse, the top
-  change view. It has no L / R (gears: AUTO-GEARS is on for player 2 by
-  default), no D-pad (crew orders), no second stick (glance) and no BACK
-  (RESET CAR).
+- **A lone Joy-Con held sideways** (one player each in split screen): the
+  SDL port gives its four buttons the face buttons' places as seen
+  sideways, SL and SR as ZL and ZR, its stick as the left stick (turned
+  with the hold: up on the stick is left on a left Joy-Con, right on a
+  right one), its click as the left stick's click, its own + or - as START.
+  It drives with a layout of its own whatever the preset
+  (`config/controls-switch-joycon.toml`, `play::applySidewaysLayout`):
+
+  | Control | Action |
+  |---|---|
+  | Stick | steer |
+  | SR / SL | gas / brake (held at a standstill: reverse) |
+  | bottom / right button | nitro / handbrake |
+  | top / left button | gear up / down (a Sprint's gears are manual) |
+  | stick click | horn |
+  | + or - | a tap pauses; held a second, RESET CAR |
+
+  No CHANGE VIEW, look back, glance or crew orders: no button is left for
+  them that a thumb on the stick would not catch.
 - **Split screen**: with one pair of Joy-Cons off the console and nothing
   else, SPLITSCREEN is offered; choosing it shows the system's controller
   screen for two players (hold a Joy-Con sideways, press SL + SR). If that

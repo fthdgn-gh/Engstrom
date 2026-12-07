@@ -7,7 +7,9 @@
 // "Control mapping".
 
 #include "core/game_files.h"
+#include "input/actions.h"
 #include "input/controls.h"
+#include "platform/platform.h"
 
 #include <string>
 #include <vector>
@@ -39,5 +41,12 @@ std::string userControlsPath(const std::string& settingsFolder);
 std::vector<input::ActionMap> loadPlayerControls(core::GameFiles& files, const std::string& name,
                                                  const std::string& settingsFolder,
                                                  const std::string& explicitFile = {});
+
+// A seat whose pad is a lone Joy-Con held sideways drives with that
+// controller's own layout, whatever the preset (too few buttons for any):
+// config/controls-switch-joycon.toml laid over `maps`. True when it was (the
+// layout then reverses on a held brake: it has no REVERSE).
+bool applySidewaysLayout(std::vector<input::ActionMap>& maps, const platform::Devices& devices,
+                         const input::Seat& seat);
 
 } // namespace play

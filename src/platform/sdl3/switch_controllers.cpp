@@ -48,6 +48,12 @@ bool attached(int slot) {
     return slot == 0 && hidGetNpadStyleSet(HidNpadIdType_Handheld) != 0;
 }
 
+bool sideways(int slot) {
+    if (slot < 0 || slot >= kSlots) return false;
+    const u32 style = hidGetNpadStyleSet(idOf(slot));
+    return lone(style, HidNpadStyleTag_NpadJoyLeft) || lone(style, HidNpadStyleTag_NpadJoyRight);
+}
+
 bool pairSplittable() {
     if (hidGetNpadStyleSet(HidNpadIdType_Handheld) != 0) return false;  // on the console: one player's
     int pairs = 0, others = 0;

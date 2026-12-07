@@ -473,6 +473,35 @@ Control KEY_W
         d.keyboard = false;
         d.gamepads.resize(1);
         check(!input::splitScreenPossible(d), "split screen: a console needs two pads");
+        {
+            // A lone Joy-Con's + / -: a tap pauses, held a second resets.
+            const auto two = input::parseControlsToml(R"([DRIVER1]
+PAUSE = [ { control = "GAMEPAD_START", tap = 1.0 } ]
+RESET = [ { control = "GAMEPAD_START", hold = 1.0 } ]
+)",
+                                                      "test", nullptr);
+            input::Actions a(two, "DRIVER1");
+            platform::Devices pad;
+            pad.gamepads.resize(1);
+            bool& start = pad.gamepads[0].buttons[size_t(platform::GamepadButton::Start)];
+            start = true;
+            a.update(pad, 0.1);
+            check(!a.active("PAUSE") && !a.active("RESET"), "tap / hold: nothing while pressed");
+            start = false;
+            a.update(pad, 0.016);
+            check(a.active("PAUSE") && !a.active("RESET"), "tap / hold: let go soon, PAUSE");
+            a.update(pad, 0.016);
+            check(!a.active("PAUSE"), "tap / hold: once");
+            start = true;
+            a.update(pad, 0.6);
+            a.update(pad, 0.6);
+            check(a.active("RESET") && !a.active("PAUSE"), "tap / hold: held a second, RESET");
+            a.update(pad, 0.5);
+            check(!a.active("RESET"), "tap / hold: RESET once per hold");
+            start = false;
+            a.update(pad, 0.016);
+            check(!a.active("PAUSE"), "tap / hold: let go after a hold, no PAUSE");
+        }
         d.controllersSplittable = true;
         check(input::splitScreenPossible(d), "split screen: a Joy-Con pair that can be split offers it");
         d.gamepads[0].buttons[size_t(platform::GamepadButton::Start)] = true;

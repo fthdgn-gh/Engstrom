@@ -96,10 +96,12 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         // The player's preset (the CONTROLS page) in the game; the viewer
         // takes its --controls file, or the user's controls.toml.
         const std::string folder = c.settingsFolder.empty() ? window_.settingsFolder() : c.settingsFolder;
-        const auto controls = c.playerControls && c.controls.empty() ? c.playerControls->load(files)
-                              : c.options ? loadPlayerControls(files, c.options->controlsPreset, folder, c.controls)
-                                          : input::loadControls(files, input::userControlsFile(c.controls, folder),
-                                                                assets::language().letter);
+        auto controls = c.playerControls && c.controls.empty() ? c.playerControls->load(files)
+                        : c.options ? loadPlayerControls(files, c.options->controlsPreset, folder, c.controls)
+                                    : input::loadControls(files, input::userControlsFile(c.controls, folder),
+                                                          assets::language().letter);
+        // (A lone Joy-Con: its own layout, over whatever the preset.)
+        firstSideways_ = applySidewaysLayout(controls, window_.devices(), c.seat);
         actions_ = std::make_unique<input::Actions>(controls, "DRIVER1", c.seat);
         if (c.secondPlayer) {
             // Their own (SecondPlayer::playerControls), else as given; none:
@@ -108,7 +110,10 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
                 config_.secondPlayer->controls = c.secondPlayer->playerControls->load(files);
                 config_.secondPlayer->brakeReverses = c.secondPlayer->playerControls->brakeReverses();
             }
-            const auto& theirs = c.secondPlayer->controls.empty() ? controls : c.secondPlayer->controls;
+            if (config_.secondPlayer->controls.empty()) config_.secondPlayer->controls = controls;
+            if (applySidewaysLayout(config_.secondPlayer->controls, window_.devices(), c.secondPlayer->seat))
+                config_.secondPlayer->brakeReverses = true;
+            const auto& theirs = config_.secondPlayer->controls;
             secondActions_ = std::make_unique<input::Actions>(theirs, "DRIVER1", c.secondPlayer->seat);
             secondUi_ = std::make_unique<input::Actions>(theirs, "UI", c.secondPlayer->seat);
         }
@@ -199,7 +204,8 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         driver_->setHeadlights(track_->night() || c.wet);
         driver_->setStickSensitivity(c.stickSensitivity);
         driver_->setWheel(c.steeringWheel, c.speedDependentSteering);
-        driver_->setBrakeReverses(c.playerControls ? c.playerControls->brakeReverses() : c.brakeReverses);
+        driver_->setBrakeReverses(firstSideways_ ||
+                                  (c.playerControls ? c.playerControls->brakeReverses() : c.brakeReverses));
         // Recorded (to save it, and in a race for the results menu's REPLAY).
         // (A SOLO run records nothing: it has no results to replay from.)
         // (Nor does a career test drive: it has no results and no end.)
@@ -649,6 +655,7 @@ void TrackSession::secondControlsSaved() {
     Config::SecondPlayer& p2 = *config_.secondPlayer;
     p2.controls = p2.playerControls->load(*secondFiles_);
     p2.brakeReverses = p2.playerControls->brakeReverses();
+    if (applySidewaysLayout(p2.controls, window_.devices(), p2.seat)) p2.brakeReverses = true;
     secondActions_ = std::make_unique<input::Actions>(p2.controls, "DRIVER1", p2.seat);
     secondUi_ = std::make_unique<input::Actions>(p2.controls, "UI", p2.seat);
     secondActions_->update(window_.devices(), 0.0);
@@ -750,7 +757,8 @@ void TrackSession::applyOptions() {
     if (driver_) {
         driver_->setStickSensitivity(c.stickSensitivity);
         driver_->setWheel(c.steeringWheel, c.speedDependentSteering);
-        driver_->setBrakeReverses(c.playerControls ? c.playerControls->brakeReverses() : c.brakeReverses);
+        driver_->setBrakeReverses(firstSideways_ ||
+                                  (c.playerControls ? c.playerControls->brakeReverses() : c.brakeReverses));
         driver_->setAutoGears(c.autoGears);
         if (!driver_->replaying()) driver_->setHardAi(c.hardAi);  // (a replay plays its own back)
     }

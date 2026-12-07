@@ -291,6 +291,10 @@ std::vector<ActionMap> parseControlsToml(const std::string& text, const std::str
                         b.attack = number();
                     } else if (k == "decay") {
                         b.decay = number();
+                    } else if (k == "hold") {
+                        b.hold = number();
+                    } else if (k == "tap") {
+                        b.tap = number();
                     } else {
                         core::configError(value, source, "unknown binding field " + k);
                     }
@@ -361,6 +365,8 @@ std::string writeControlsToml(const std::vector<ActionMap>& maps) {
                 if (b.oneShot) out << ", one_shot = true";
                 if (b.attack != 0.0f) out << ", attack = " << number(b.attack);
                 if (b.decay != 0.0f) out << ", decay = " << number(b.decay);
+                if (b.hold != 0.0f) out << ", hold = " << number(b.hold);
+                if (b.tap != 0.0f) out << ", tap = " << number(b.tap);
                 out << " },\n";
             }
             out << "]\n";

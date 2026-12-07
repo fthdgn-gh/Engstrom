@@ -284,6 +284,9 @@ int run(int argc, char** argv) {
     // show its pictures (docs/port/frontend.md, "Prompts").
     input::PromptDeviceTracker promptTracker;
     size_t padsBefore = 0;  // the pads connected at the last frame
+    // When the controllers were last arranged or joined again (the Switch's
+    // Joy-Cons): fewer pads for a moment then is not a pad lost.
+    double arrangedAt = -100.0;
     input::PromptDevice forcedPrompts;
     const bool promptsForced = !args.padPrompts.empty();
     if (promptsForced) {
@@ -326,8 +329,17 @@ int run(int argc, char** argv) {
     // maps for each player's own devices.
     frontEnd.setDevices(&window->devices());
     frontEnd.setUiControls([&] { return playerControls.load(files); });
-    frontEnd.setControllerArranger([&](int players) { return window->arrangeControllers(players); },
-                                   [&] { window->rejoinControllers(); });
+    frontEnd.setControllerArranger(
+        [&](int players) {
+            arrangedAt = window->timeSeconds();
+            const bool arranged = window->arrangeControllers(players);
+            arrangedAt = window->timeSeconds();  // (the controller screen takes a while)
+            return arranged;
+        },
+        [&] {
+            window->rejoinControllers();
+            arrangedAt = window->timeSeconds();
+        });
     // OPTIONS' DISPLAY: the window changed at once; drawn at its new size.
     int desktopWidth = 0, desktopHeight = 0;
     platform::desktopSize(desktopWidth, desktopHeight);
@@ -576,7 +588,7 @@ int run(int argc, char** argv) {
         // The pad in use gone (fewer pads, the prompts a pad's): a race
         // pauses, the menus ask for it back.
         const size_t pads = window->devices().gamepads.size();
-        if (promptTracker.device().pad && pads < padsBefore) {
+        if (promptTracker.device().pad && pads < padsBefore && window->timeSeconds() - arrangedAt > 2.0) {
             if (race) {
                 race->requestPause();
             } else {

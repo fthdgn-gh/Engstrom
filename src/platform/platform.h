@@ -79,6 +79,9 @@ struct Gamepad {
     GamepadFamily family = GamepadFamily::Other;
     std::array<float, size_t(GamepadAxis::Count)> axes{};
     std::array<bool, size_t(GamepadButton::Count)> buttons{};
+    // A lone Joy-Con held sideways (the Switch): few buttons, its own layout
+    // (config/controls-switch-joycon.toml).
+    bool sideways = false;
 };
 
 // Any other game controller: wheels, pedals, flight sticks. Raw axes (-1..1)

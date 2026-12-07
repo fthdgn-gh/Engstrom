@@ -10,6 +10,9 @@ namespace platform::switch_pads {
 // attached; slot 0 is also the console's own (handheld) Joy-Cons.
 bool attached(int slot);
 
+// Pad `slot` is a lone Joy-Con (held sideways).
+bool sideways(int slot);
+
 // Exactly one controller attached, and it is a pair of Joy-Cons off the
 // console (each could be a player's, held sideways).
 bool pairSplittable();

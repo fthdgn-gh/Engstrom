@@ -151,6 +151,7 @@ bindings. A binding's fields:
 | `deadzone` | as the game's `Deadzone` |
 | `one_shot` | `true`: fires once per press |
 | `attack`, `decay` | keys driving an analogue action: rise and fall per second |
+| `hold`, `tap` | a button with two uses (Engstrom's): fires once when held `hold` seconds, or when let go within `tap` seconds of the press (a lone Joy-Con's + / -: tap PAUSE, hold RESET) |
 
 Example: throttle and brake on separate pedals (a wheel's second and
 third axes), the handbrake on the keyboard's space bar:

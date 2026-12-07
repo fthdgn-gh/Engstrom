@@ -1,0 +1,50 @@
+# A lone Joy-Con held sideways (the Switch 2: split screen's Joy-Con each),
+# laid over the player's preset whatever it is: the controller has too few
+# buttons for any (docs/port/switch2.md, "Controllers"). The SDL port gives it
+# a pad's names by place: its stick the left stick, SL / SR the left / right
+# triggers, its four buttons the face buttons as they sit sideways (A the
+# bottom, B the right, X the left, Y the top), its click the left stick's,
+# its own + or - START. The NINTENDO SWITCH preset's places where it can
+# (SR gas, SL brake, the bottom button nitro, the right handbrake).
+#
+# The top and left buttons are the gears (a Sprint's are manual); with no
+# REVERSE the brake held at a standstill reverses. + / -: a tap pauses, held
+# a second it resets the car. The stick click sounds the horn. No CHANGE
+# VIEW, look back or glance: no button is left for them that a thumb on the
+# stick would not catch.
+
+[DRIVER1]
+STEERING = [
+    { control = "GAMEPAD_LEFT_THUMB_X", analogue = true },
+]
+THROTTLE = [
+    { control = "GAMEPAD_RIGHT_TRIGGER", analogue = true },
+]
+BRAKE = [
+    { control = "GAMEPAD_LEFT_TRIGGER", analogue = true },
+]
+NITRO = [
+    { control = "GAMEPAD_A" },
+]
+HANDBRAKE = [
+    { control = "GAMEPAD_B", analogue = true },
+]
+GEAR_UP = [
+    { control = "GAMEPAD_Y", one_shot = true },
+]
+GEAR_DOWN = [
+    { control = "GAMEPAD_X", one_shot = true },
+]
+DRIVER_HORN = [
+    { control = "GAMEPAD_LEFT_THUMB" },
+]
+RESET = [
+    { control = "GAMEPAD_START", hold = 1.0 },
+]
+PAUSE = [
+    { control = "GAMEPAD_START", tap = 1.0 },
+]
+REVERSE = []
+CHANGE_CAMERA = []
+REAR_VIEW = []
+DRIVER_CAMERA_PAN = []

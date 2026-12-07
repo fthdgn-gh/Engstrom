@@ -540,6 +540,9 @@ private:
             for (size_t b = 0; b < size_t(GamepadButton::Count); ++b) {
                 g.buttons[b] = SDL_GetGamepadButton(pad, kGamepadButtons[b]);
             }
+#ifdef __SWITCH__
+            g.sideways = switch_pads::sideways(int(id) - 1);
+#endif
             devices_.gamepads.push_back(std::move(g));
         }
         // A script's virtual pad is player 1, ahead of any real pad connected.

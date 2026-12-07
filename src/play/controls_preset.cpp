@@ -1,6 +1,7 @@
 #include "play/controls_preset.h"
 
 #include "assets/frontend/languages.h"
+#include "core/byte_reader.h"
 #include "core/config_file.h"
 #include "core/log.h"
 #include "input/actions.h"
@@ -81,6 +82,26 @@ std::vector<input::ActionMap> loadPlayerControls(core::GameFiles& files, const s
         core::logWarning("controls preset " + name + ": no " + p.file);
     }
     return input::loadControls(files, {}, letter);
+}
+
+bool applySidewaysLayout(std::vector<input::ActionMap>& maps, const platform::Devices& devices,
+                         const input::Seat& seat) {
+    if (seat.gamepad < 0 || size_t(seat.gamepad) >= devices.gamepads.size()) return false;
+    if (!devices.gamepads[size_t(seat.gamepad)].sideways) return false;
+    static const char* const kFile = "controls-switch-joycon.toml";
+    const auto data = core::GameFiles::readConfig(kFile);
+    if (!data) {
+        core::logWarning(std::string("controls: no ") + kFile);
+        return false;
+    }
+    try {
+        input::applyUserControls(maps, input::parseControlsToml({data->begin(), data->end()}, kFile, nullptr));
+    } catch (const core::ParseError& e) {
+        core::logWarning(e.what());
+        return false;
+    }
+    core::logInfo("controls: a lone Joy-Con's layout on pad " + std::to_string(seat.gamepad));
+    return true;
 }
 
 } // namespace play

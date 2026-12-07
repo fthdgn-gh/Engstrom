@@ -65,7 +65,8 @@ private:
     };
     struct Bound {
         Binding binding;
-        float ramp = 0.0f;  // the binding's value at the last update
+        float ramp = 0.0f;     // the binding's value at the last update
+        double heldFor = 0.0;  // a hold / tap binding's button: seconds down
     };
 
     Seat seat_;

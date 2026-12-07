@@ -40,6 +40,11 @@ struct Binding {
     bool oneShot = false;  // fires once per press
     float attack = 0.0f;   // keys driving an analogue action: rise per second (0: at once)
     float decay = 0.0f;    // ... and fall per second
+    // A button with two uses (Engstrom's, for a lone Joy-Con's + / -): the
+    // action fires once when the button has been held `hold` seconds, or
+    // when it is let go within `tap` seconds of the press (0: not used).
+    float hold = 0.0f;
+    float tap = 0.0f;
 };
 
 struct ActionMap {

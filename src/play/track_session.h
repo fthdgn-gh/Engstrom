@@ -299,6 +299,7 @@ private:
     // Player 2's CONTROLS page in their pause (with SecondPlayer::playerControls)
     // and the game's files it reads; their controls again after its DONE.
     std::unique_ptr<core::GameFiles> secondFiles_;
+    bool firstSideways_ = false;  // player 1's pad a lone Joy-Con (applySidewaysLayout)
     std::unique_ptr<ControlsScreen> secondControls_;
     void secondControlsSaved();
     std::unique_ptr<RaceDriver> driver_;

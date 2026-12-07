@@ -4,9 +4,11 @@
 // player 1's engstrom.dat, player 1's section untouched).
 
 #include "play/player_controls.h"
+#include "core/layers.h"
 #include "game/options/options.h"
 #include "input/controls.h"
 #include "input/controls_section.h"
+#include "play/controls_preset.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -93,6 +95,41 @@ int main() {
         check(second.choice().preset == "custom" && first.choice().preset == "classic" &&
                   options.secondControlsPreset == "classic",
               "each player's from their own section, the machine's untouched");
+    }
+    {
+        // A lone Joy-Con held sideways: its own layout over the preset, the
+        // other pads' left alone (config/controls-switch-joycon.toml).
+        core::Layers layers;
+        layers.portDir = fs::path(ENGSTROM_CONFIG_DIR).parent_path().string();
+        core::setLayers(layers);
+        const auto same = [](const input::Control& a, const char* name) {
+            const input::Control b = input::parseControl(name);
+            return a.kind == b.kind && a.index == b.index;
+        };
+        input::ActionMap driver;
+        driver.name = "DRIVER1";
+        input::Binding camera;
+        camera.action = "CHANGE_CAMERA";
+        camera.control = input::parseControl("GAMEPAD_Y");
+        driver.bindings.push_back(camera);
+        std::vector<input::ActionMap> maps{driver};
+        platform::Devices d;
+        d.gamepads.resize(2);
+        d.gamepads[1].sideways = true;
+        input::Seat pad0, pad1;
+        pad1.gamepad = 1;
+        std::vector<input::ActionMap> mine = maps;
+        check(!play::applySidewaysLayout(mine, d, pad0) && mine[0].bindings.size() == 1,
+              "a pad held normally keeps the preset");
+        check(play::applySidewaysLayout(maps, d, pad1), "a lone Joy-Con takes its own layout");
+        int gearUpOnY = 0, cameras = 0, startBindings = 0;
+        for (const input::Binding& b : maps[0].bindings) {
+            if (b.action == "GEAR_UP" && same(b.control, "GAMEPAD_Y")) ++gearUpOnY;
+            if (b.action == "CHANGE_CAMERA") ++cameras;
+            if (same(b.control, "GAMEPAD_START") && (b.hold > 0.0f || b.tap > 0.0f)) ++startBindings;
+        }
+        check(gearUpOnY == 1 && cameras == 0 && startBindings == 2,
+              "its top button shifts up, no CHANGE VIEW, + / - tap and hold");
     }
     fs::remove_all(dir);
     if (failures == 0) std::printf("player controls: all passed\n");
