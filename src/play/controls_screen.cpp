@@ -41,15 +41,9 @@ std::string rowId(const char* what, size_t row) {
 
 } // namespace
 
-ControlsScreen::ControlsScreen(core::GameFiles& files, std::string settingsFolder, const platform::Devices& devices,
-                               const std::vector<std::string>& strings, game::Options& options)
-    : files_(files),
-      settingsFolder_(std::move(settingsFolder)),
-      userFile_(userControlsPath(settingsFolder_)),
-      devices_(devices),
-      strings_(strings),
-      options_(options),
-      presets_(controlsPresets()) {
+ControlsScreen::ControlsScreen(core::GameFiles& files, PlayerControls& controls, const platform::Devices& devices,
+                               const std::vector<std::string>& strings)
+    : files_(files), controls_(controls), devices_(devices), strings_(strings), presets_(controlsPresets()) {
     readText(strings);
 }
 
@@ -104,7 +98,7 @@ void ControlsScreen::load(const std::string& preset, std::vector<input::Binding>
     // DRIVER1's bindings as the preset has them, the game's maps of it
     // together (keyboard and game devices from controls_dx9, pads from
     // controls_xbox).
-    const std::vector<input::ActionMap> maps = loadPlayerControls(files_, preset, settingsFolder_);
+    const std::vector<input::ActionMap> maps = controls_.load(files_, preset);
     out.clear();
     for (const input::ActionMap& m : maps) {
         if (m.name == kMap) out.insert(out.end(), m.bindings.begin(), m.bindings.end());
@@ -120,8 +114,9 @@ int ControlsScreen::presetIndex() const {
 
 void ControlsScreen::open(FrontEndWindow& w) {
     preset_ = presets_[0].name;
+    const std::string chosen = controls_.choice().preset;
     for (const ControlsPreset& p : presets_) {
-        if (p.name == options_.controlsPreset) preset_ = p.name;
+        if (p.name == chosen) preset_ = p.name;
     }
     load(preset_, bindings_);
     load(presets_[0].name, defaults_);  // the game's own (CLASSIC)
@@ -354,19 +349,10 @@ bool ControlsScreen::save() const {
     // The user's file: its other maps and actions as they were, the rows'
     // actions with every binding they now have (the user's bindings of an
     // action replace the game's: input::applyUserControls).
-    std::vector<input::ActionMap> user;
-    // (or an older controls.txt, which this rewrites as controls.toml).
-    if (const std::string old = input::userControlsFile({}, settingsFolder_); !old.empty()) {
-        if (std::ifstream in(old, std::ios::binary); in) {
-            std::stringstream text;
-            text << in.rdbuf();
-            try {
-                user = input::parseControlsFile(text.str(), old);
-            } catch (const std::exception& e) {
-                core::logWarning(std::string("controls: ") + e.what());
-            }
-        }
-    }
+    input::ControlsChoice kept = controls_.choice();
+    kept.preset = preset_;
+    if (preset_ != kCustomPreset) return controls_.save(kept);  // CUSTOM's bindings as they were
+    std::vector<input::ActionMap> user = kept.hasCustom ? kept.custom : std::vector<input::ActionMap>{};
     // The page's actions, and any other the preset it started from changed
     // (MODERN moves the crew orders off WASD).
     const auto same = [](const input::Binding& a, const input::Binding& b) {
@@ -425,17 +411,9 @@ bool ControlsScreen::save() const {
             driver->cleared.push_back(g.action);
         }
     }
-    std::ofstream out(userFile_, std::ios::binary);
-    out << "# Engstrom's controls over the game's (its CONTROLS page writes the driving\n"
-           "# actions here): per map, per action, the bindings that replace the game's.\n"
-           "# docs/formats/controls.md, \"Your own bindings\".\n\n"
-        << input::writeControlsToml(user);
-    if (!out) {
-        core::logWarning("controls: cannot write " + userFile_);
-        return false;
-    }
-    core::logInfo("controls: saved " + userFile_);
-    return true;
+    kept.hasCustom = true;
+    kept.custom = std::move(user);
+    return controls_.save(kept);
 }
 
 ControlsScreen::Result ControlsScreen::step(FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds,
@@ -478,8 +456,7 @@ ControlsScreen::Result ControlsScreen::step(FrontEndWindow& w, frontend::UiCode 
                 // of its own starts from what was on show.
                 const int n = int(presets_.size());
                 preset_ = presets_[size_t((presetIndex() + (code == UiCode::Right ? 1 : n - 1)) % n)].name;
-                if (preset_ != kCustomPreset || !input::userControlsFile({}, settingsFolder_).empty())
-                    load(preset_, bindings_);
+                if (preset_ != kCustomPreset || controls_.choice().hasCustom) load(preset_, bindings_);
                 sounds.play("SELECT");
                 show(w);
             } else if (onRow) {
@@ -497,8 +474,7 @@ ControlsScreen::Result ControlsScreen::step(FrontEndWindow& w, frontend::UiCode 
                 preset_ = presets_[0].name;
             } else if (focus_ == int(rows_.size()) + 1) {
                 // DONE: the preset kept; CUSTOM's bindings written.
-                options_.controlsPreset = preset_;
-                if (preset_ == kCustomPreset) save();
+                save();
                 return Result::Done;
             }
             show(w);

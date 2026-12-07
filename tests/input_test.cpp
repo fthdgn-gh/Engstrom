@@ -5,6 +5,7 @@
 
 #include "core/text.h"
 #include "input/actions.h"
+#include "input/controls_section.h"
 #include "input/prompt_device.h"
 
 #include <algorithm>
@@ -118,11 +119,64 @@ void testPromptDevice() {
     check(console.device().pad, "prompts: no keyboard, a pad there: the pad from the start");
 }
 
+// A driver's Controls section (engstrom.dat): written and read back whole.
+void testControlsSection() {
+    input::ControlsChoice c;
+    c.preset = "custom";
+    c.hasCustom = true;
+    input::Binding steer;
+    steer.action = "STEERING";
+    steer.analogue = true;
+    steer.control = input::parseControl("KEY_LEFT");
+    steer.control2 = input::parseControl("KEY_RIGHT");
+    steer.attack = 1.5f;
+    steer.decay = 3.0f;
+    input::Binding gas;
+    gas.action = "THROTTLE";
+    gas.analogue = true;
+    gas.control = input::parseControl("GAMEPAD_RIGHT_TRIGGER");
+    gas.sign = 1;
+    gas.deadzone = 0.1f;
+    gas.saturation = 0.9f;
+    input::Binding wheel;
+    wheel.action = "GEAR_UP";
+    wheel.control = input::parseControl("BUTTON_5");
+    wheel.oneShot = true;
+    input::Binding axis;
+    axis.action = "BRAKE";
+    axis.analogue = true;
+    axis.control = input::parseControl("AXIS_RZ");
+    axis.sign = -1;
+    c.custom = {{"DRIVER1", {steer, gas, wheel, axis}, {"HORN"}}, {"UI", {}, {}}};
+    const std::vector<uint8_t> bytes = input::writeControlsSection(c);
+    const auto back = input::parseControlsSection(bytes);
+    bool same = back && back->preset == "custom" && back->hasCustom && back->custom.size() == 2 &&
+                back->custom[0].name == "DRIVER1" && back->custom[0].bindings.size() == 4 &&
+                back->custom[0].cleared == std::vector<std::string>{"HORN"} && back->custom[1].name == "UI";
+    for (size_t i = 0; same && i < 4; ++i) {
+        const input::Binding& a = c.custom[0].bindings[i];
+        const input::Binding& b = back->custom[0].bindings[i];
+        same = a.action == b.action && a.analogue == b.analogue && a.control.kind == b.control.kind &&
+               a.control.index == b.control.index && a.control2.kind == b.control2.kind &&
+               a.control2.index == b.control2.index && a.sign == b.sign && a.deadzone == b.deadzone &&
+               a.saturation == b.saturation && a.oneShot == b.oneShot && a.attack == b.attack && a.decay == b.decay;
+    }
+    check(same && c.custom[0].bindings[0].control.valid() && c.custom[0].bindings[2].control.valid() &&
+              c.custom[0].bindings[3].control.valid(),
+          "Controls section: keys, a trigger, a wheel button and axis, the unbound kept");
+    std::vector<uint8_t> later = bytes;
+    later[0] = 2;
+    check(!input::parseControlsSection(later) &&
+              !input::parseControlsSection(std::vector<uint8_t>(bytes.begin(), bytes.end() - 3)),
+          "Controls section: a later version or a cut one is not read");
+}
+
 int main() {
     using platform::GamepadAxis;
     using platform::Key;
 
     testPromptDevice();
+    testControlsSection();
 
     std::vector<std::string> unknown;
     const auto maps = input::parseControls(kControls, &unknown);

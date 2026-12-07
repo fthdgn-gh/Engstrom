@@ -270,5 +270,29 @@ port's copy only (`ProfileStore::readOwn` / `writeOwn`). It is
 both; the game never opens it, so a copy put back in the game's folder
 still loads there. Each section begins with its own 32-bit version
 (little-endian), so a later port can read an older one; a section the
-port does not know is kept as it is.
+port does not know is kept as it is. A file that does not check out is
+set aside as `engstrom.dat.unreadable` before a new one is written, so
+its sections are never written over.
+
+Only what `settings.dat` has no place for goes here; what it keeps (the
+wheel, force feedback and steering options, the controller action-map
+numbers) stays there. The sections:
+
+**`Controls`** (`input::writeControlsSection` / `parseControlsSection`):
+the driver's controls from the CONTROLS page. Little-endian; a text is its
+length (32 bits) and its bytes (UTF-8):
+
+| Field | Contents |
+|---|---|
+| version | 1 |
+| preset | text: `classic`, `modern`, `custom`, ... (config/controls.toml `presets`) |
+| CUSTOM kept | byte: 1 when the driver has CUSTOM bindings |
+| maps | count, then per map: its name (`DRIVER1`, `UI`, ...), its bindings' count and each binding, then the actions it leaves unbound (count, names) |
+| a binding | the action (text), analogue (byte), the control and the second control of a pair by name (texts: `KEY_A`, `GAMEPAD_A`, `AXIS_RZ`, `BUTTON_5`; empty: none), sign (32 bits: +1 / −1 half an axis, 0 all of it), dead zone, saturation (floats), one-shot (byte), attack, decay (floats) |
+
+Controls are kept by name, so a profile reads the same on every system
+and build. A driver with no `Controls` section, or no driver in use,
+drives with the machine's (`settings.toml`'s preset and `controls.toml`);
+the first DONE on the CONTROLS page with a driver in use writes the
+section, starting from those (`play::PlayerControls`).
 

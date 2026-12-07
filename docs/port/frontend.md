@@ -216,11 +216,15 @@ Built as `play::ControlsScreen` (window kind `OptionsControls`):
   (`config/controls-modern.toml`, in the port's controls syntax: WASD,
   SPACE handbrake, SHIFT nitro, E / Q gears; on a pad RT / LT, A handbrake,
   X nitro, B reverse, RB / LB gears; the crew orders moved to 1-4); and
-  **CUSTOM**, the player's `controls.toml`. Changing a binding makes the
+  **CUSTOM**, the player's own bindings. Changing a binding makes the
   page CUSTOM, starting from the preset on show; RESET TO DEFAULTS goes
-  back to CLASSIC. The preset is kept in `settings.toml` (`[controls]
-  preset`) and races load it (`play::loadPlayerControls`). A mod can add a
-  preset with its own file.
+  back to CLASSIC. The preset and CUSTOM's bindings are the driver's: kept
+  in their profile's `engstrom.dat` (the `Controls` section,
+  [formats/saves.md](../formats/saves.md#engstromdat)); with no driver in
+  use, or one who has not left this page with DONE yet, the machine's
+  (`settings.toml`'s `[controls] preset` and `controls.toml`). Races load
+  them as they start (`play::PlayerControls`). A mod can add a preset with
+  its own file.
 
 - **Rows**: `config/controls.toml`, the driving actions in order, steering
   as two rows (left, right). Each row's name is the game's own for that
@@ -238,12 +242,13 @@ Built as `play::ControlsScreen` (window kind `OptionsControls`):
   one-way action takes a stick in the direction pushed, a trigger, or a
   button. A control already driving another action moves: that action
   loses it (a steering pair loses both sides), on the page or not.
-- **DONE** keeps the preset and, for CUSTOM, writes the file
-  (`controls.toml` in the settings folder): the user file's other maps and
-  actions kept, and for every action on the page, or that the preset
+- **DONE** keeps the preset and, for CUSTOM, the bindings (the driver's
+  section, else `controls.toml` in the settings folder): their other maps
+  and actions kept, and for every action on the page, or that the preset
   changed, all its bindings, since a user binding of an action replaces all
   the game's for it. **BACK** leaves without writing. Races read them as
-  they start.
+  they start; the menus' own (the UI map) as a driver is taken up and as
+  OPTIONS is left.
 - The keyboard horn: the game binds H only in its DirectInput section,
   which the port does not read, so the horn has no key until one is bound
   here.

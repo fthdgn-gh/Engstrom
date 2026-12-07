@@ -3,6 +3,7 @@
 #include "assets/frontend/languages.h"
 
 #include "play/controls_preset.h"
+#include "play/player_controls.h"
 
 #include "assets/track/track_collision.h"
 #include "core/game_files.h"
@@ -94,9 +95,10 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         // The player's preset (the CONTROLS page) in the game; the viewer
         // takes its --controls file, or the user's controls.toml.
         const std::string folder = c.settingsFolder.empty() ? window_.settingsFolder() : c.settingsFolder;
-        const auto controls = c.options ? loadPlayerControls(files, c.options->controlsPreset, folder, c.controls)
-                                        : input::loadControls(files, input::userControlsFile(c.controls, folder),
-                                                              assets::language().letter);
+        const auto controls = c.playerControls && c.controls.empty() ? c.playerControls->load(files)
+                              : c.options ? loadPlayerControls(files, c.options->controlsPreset, folder, c.controls)
+                                          : input::loadControls(files, input::userControlsFile(c.controls, folder),
+                                                                assets::language().letter);
         actions_ = std::make_unique<input::Actions>(controls, "DRIVER1");
         uiActions_ = std::make_unique<input::Actions>(controls, "UI");
         auto cld = track_->readRouteFile(".cld");

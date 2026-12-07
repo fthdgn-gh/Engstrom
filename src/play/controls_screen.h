@@ -18,6 +18,7 @@
 #include "platform/platform.h"
 #include "play/controls_preset.h"
 #include "play/front_end_window.h"
+#include "play/player_controls.h"
 
 #include <array>
 #include <set>
@@ -29,13 +30,12 @@ namespace play {
 class ControlsScreen {
 public:
     // `files`: the game's (scripts.dat mounted: its controls files);
-    // `userFile`: where the user's controls are kept (read if there);
-    // `devices`: the platform's, read while waiting for a press; `strings`:
-    // english.txt (DONE, RESET TO DEFAULTS).
-    // `options`: the player's (its controls preset; DONE sets it, the front
-    // end then saves them).
-    ControlsScreen(core::GameFiles& files, std::string settingsFolder, const platform::Devices& devices,
-                   const std::vector<std::string>& strings, game::Options& options);
+    // `controls`: where the player's controls are kept (DONE keeps the
+    // preset and CUSTOM's bindings there; the front end then saves the
+    // options); `devices`: the platform's, read while waiting for a press;
+    // `strings`: english.txt (DONE, RESET TO DEFAULTS).
+    ControlsScreen(core::GameFiles& files, PlayerControls& controls, const platform::Devices& devices,
+                   const std::vector<std::string>& strings);
 
     void open(FrontEndWindow& w);
     // The rows and the page's words read again (a new language).
@@ -73,10 +73,9 @@ private:
     platform::GamepadFamily family() const;
 
     core::GameFiles& files_;
-    std::string settingsFolder_, userFile_;
+    PlayerControls& controls_;
     const platform::Devices& devices_;
     std::vector<std::string> strings_;
-    game::Options& options_;
     std::vector<ControlsPreset> presets_;
     std::string preset_;  // on show
     std::string presetText_ = "PRESET";

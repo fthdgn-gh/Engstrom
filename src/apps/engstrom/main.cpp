@@ -25,6 +25,7 @@
 #include "menu_stats.h"
 #include "platform/platform.h"
 #include "play/controls_preset.h"
+#include "play/player_controls.h"
 #include "play/prompt_pictures.h"
 #include "play/showroom_view.h"
 #include "scene/ui/ui_screen.h"
@@ -274,9 +275,9 @@ int run(int argc, char** argv) {
         }
     }
     const std::vector<std::string> strings = assets::readGameText(files);
-    const auto controls =
-        input::loadControls(files, input::userControlsFile("", settingsDir), assets::language().letter);
-    input::Actions ui(controls, "UI");
+    // The menus' bindings: the machine's until the driver's are known (below).
+    input::Actions ui(input::loadControls(files, input::userControlsFile("", settingsDir), assets::language().letter),
+                      "UI");
     // The prompts' device: the last used, keyboard or a pad (or, testing,
     // a pad of the layout --pad-prompts names); the windows' key prompts
     // show its pictures (docs/port/frontend.md, "Prompts").
@@ -293,18 +294,25 @@ int run(int argc, char** argv) {
     const auto promptDevice = [&]() -> const input::PromptDevice& {
         return promptsForced ? forcedPrompts : promptTracker.device();
     };
+    // The player's controls: the driver's own (their profile's engstrom.dat),
+    // else the machine's.
+    play::PlayerControls playerControls(settingsDir, options);
     // From the player's controls (the preset's driving keys for the crew
     // panel's pictures); again as each race starts (OPTIONS may change it).
     std::unique_ptr<play::PromptPictures> promptPictures;
     const auto makePromptPictures = [&] {
-        promptPictures = std::make_unique<play::PromptPictures>(
-            play::loadPlayerControls(files, options.controlsPreset, settingsDir), programFolder);
+        promptPictures = std::make_unique<play::PromptPictures>(playerControls.load(files), programFolder);
     };
     makePromptPictures();
     scene::UiScreen::setPromptPictures(
         [&](const std::string& texture) { return promptPictures->picture(texture, promptDevice()); });
-    const auto saveOptions = [&] { engstrom::saveOptions(settingsDir, options); };
-    play::ControlsScreen controlsScreen(files, settingsDir, window->devices(), strings, options);
+    // The options saved; the menus' bindings read again (the driver, or
+    // their controls, may have changed).
+    const auto saveOptions = [&] {
+        engstrom::saveOptions(settingsDir, options);
+        ui = input::Actions(playerControls.load(files), "UI");
+    };
+    play::ControlsScreen controlsScreen(files, playerControls, window->devices(), strings);
     engstrom::FrontEnd frontEnd(*device, settings, std::move(flow), std::move(strings), args.first, options,
                                 saveOptions);
     frontEnd.setControlsScreen(&controlsScreen);
@@ -373,6 +381,18 @@ int run(int argc, char** argv) {
         return true;
     };
     frontEnd.setProfiles(std::move(actions), current);
+    // The driver's own controls: their profile's engstrom.dat.
+    playerControls.setProfile({
+        [&] { return !current.empty() && profiles.exists(current); },
+        [&]() -> std::optional<std::vector<uint8_t>> {
+            const auto own = profiles.readOwn(current);
+            if (!own) return std::nullopt;
+            const auto it = own->find("Controls");
+            return it == own->end() ? std::nullopt : std::optional<std::vector<uint8_t>>(it->second);
+        },
+        [&](const std::vector<uint8_t>& section) { return profiles.writeOwn(current, "Controls", section); },
+    });
+    ui = input::Actions(playerControls.load(files), "UI");
     // The arcade's progress, after each arcade race, into the profile in
     // use (its Engstrom copy).
     frontEnd.setRecordsPath([&] { return profiles.recordsPath(); });
@@ -534,6 +554,7 @@ int run(int argc, char** argv) {
                     c.screen = settings;
                     c.widescreen = settings.widescreen;
                     c.options = &options;
+                    c.playerControls = &playerControls;
                     c.intro = false;
                     c.settingsFolder = settingsDir;
                     c.exposure = args.exposure;
@@ -568,6 +589,7 @@ int run(int argc, char** argv) {
                 c.widescreen = settings.widescreen;
                 // The options: the race takes them, and the pause's OPTIONS changes them.
                 c.options = &options;
+                c.playerControls = &playerControls;
                 c.optionsChanged = [&frontEnd] { frontEnd.optionsChanged(); };
                 c.saveOptions = saveOptions;
                 // The lap records: shown from Engstrom's copy (else the game's

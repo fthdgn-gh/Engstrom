@@ -55,6 +55,8 @@
 
 namespace play {
 
+class PlayerControls;
+
 class TrackSession {
 public:
     struct Config {
@@ -122,6 +124,9 @@ public:
         // takes them at its start and as the pause's OPTIONS changes them
         // (then `optionsChanged`; `saveOptions` as a page is left).
         game::Options* options = nullptr;
+        // Where the player's controls are kept (the game's races): its
+        // preset and CUSTOM's; none: options' preset and controls.toml.
+        const PlayerControls* playerControls = nullptr;
         std::function<void()> optionsChanged, saveOptions;
         std::function<void(const std::string&)> uiSound;  // its menus' sounds (null: none)
         // Money as the game writes it (the name tags' stakes; null: "$1,000").

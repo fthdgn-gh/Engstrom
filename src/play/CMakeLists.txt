@@ -5,6 +5,7 @@
 add_library(engstrom_play STATIC
     car_visuals.cpp
     controls_preset.cpp
+    player_controls.cpp
     controls_screen.cpp
     error_screen.cpp
     error_texts.cpp

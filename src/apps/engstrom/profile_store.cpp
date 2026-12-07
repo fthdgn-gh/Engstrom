@@ -462,6 +462,18 @@ bool ProfileStore::writeOwn(const std::string& name, const std::string& section,
     if (!sections) return false;
     const auto folder = ownCopy(name);
     if (!folder) return false;
+    // A file there that does not check out is set aside, not written over
+    // (its other sections would be lost): engstrom.dat.unreadable.
+    const fs::path file = *folder / "engstrom.dat";
+    std::error_code ec;
+    if (sections->empty() && fs::exists(file, ec)) {
+        fs::rename(file, *folder / "engstrom.dat.unreadable", ec);
+        if (ec) {
+            core::logWarning("profile " + name + ": engstrom.dat cannot be read nor set aside; not written");
+            return false;
+        }
+        core::logWarning("profile " + name + ": engstrom.dat could not be read; kept as engstrom.dat.unreadable");
+    }
     (*sections)[section] = data;
     if (!writeFile(*folder / "engstrom.dat", assets::writeSaveSet(*sections))) {
         core::logWarning("profile " + name + ": cannot write " + (*folder / "engstrom.dat").string());

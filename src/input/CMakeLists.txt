@@ -3,6 +3,7 @@
 add_library(engstrom_input STATIC
     actions.cpp
     controls.cpp
+    controls_section.cpp
     prompt_device.cpp
 )
 target_link_libraries(engstrom_input PUBLIC engstrom_core engstrom_platform)
