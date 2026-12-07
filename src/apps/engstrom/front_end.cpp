@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <utility>
 
 namespace engstrom {
 
@@ -158,6 +159,13 @@ void FrontEnd::opened(const std::string& name) {
             arcadeTutorialAsked_ = false;  // the question comes again on this visit
         }
         if (kind == "arcaderaces") arcade_.openRaces(w);
+        // A win since: the game's autosave, AUTOSAVING... on top of the list
+        // (docs/formats/saves.md, "The port").
+        if ((kind == "arcadeseries" || kind == "arcaderaces") && arcadeAutosave_) {
+            arcadeAutosave_ = false;
+            autosaveNotice_ = true;
+            navigator_.request(frontend::Navigator::Move::Open, "autosave");
+        }
         if (kind == "arcadeloading") arcade_.openLoading(w, afterRace_, loadingTips_);
         // Custom race's screens.
         if (kind == "customgroups") custom_.openGroups(w);
@@ -339,12 +347,16 @@ void FrontEnd::opened(const std::string& name) {
             audio_.setMovieVolume(options_.speech);
         }
         if (kind == "profiles") openProfiles(w);
-        // EXTRAS' SAVE: "SAVING..." (english.txt 1611) while the profile is written.
+        // EXTRAS' SAVE: "SAVING..." (english.txt 1611) while the profile is
+        // written; the arcade's notice: the window's own AUTOSAVING....
         if (kind == "saving") {
             constexpr size_t kSaving = 1611;
-            if (kSaving < strings_.size()) w.screen().setText("TEXT", strings_[kSaving]);
+            if (autosaveNotice_)
+                w.screen().setText("TEXT", w.screen().caption(0));
+            else if (kSaving < strings_.size())
+                w.screen().setText("TEXT", strings_[kSaving]);
             w.screen().setVisible("PROGRESS_BAR", false);
-            savePending_ = true;
+            savePending_ = !autosaveNotice_;
         }
         if (kind == "keyboard") profileScreens_.openKeyboard(w);
         if (kind == "chooselogo") profileScreens_.openLogo(w);
@@ -1477,6 +1489,16 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         followCustom(name, c);
     } else if (kind == "tutorial") {
         stepTutorial(window(name), code);
+    } else if (kind == "saving" && autosaveNotice_) {
+        // The arcade's notice: up as long as the game's save took (measured).
+        if (s.time >= e->number("notice", 0.0f)) {
+            autosaveNotice_ = false;
+            // (The way on closes it with the rest, or it closes alone.)
+            if (afterNotice_)
+                follow(*std::exchange(afterNotice_, std::nullopt));
+            else
+                navigator_.request(frontend::Navigator::Move::Close, {});
+        }
     } else if (kind == "saving") {
         // The write once the window has been up `hold` seconds (the port's
         // choice: the game's own save job is not decoded), then away.
@@ -2188,7 +2210,8 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             if (!item || !item->enabled) return;
             action = item->action;
         }
-        sounds_.play("CLICK");
+        // (BACK out of the options into the autosave makes no sound, as the game.)
+        if (!(kind == "optionsmenu" && action == "back" && saveProgress_)) sounds_.play("CLICK");
         // The hub's DEALERSHIP and WORKSHOP mark the money: leaving them
         // saves only when it changed.
         if (kind == "careerhub" && (action == "Dealership" || action == "Workshop") && career_.career())
@@ -2237,6 +2260,14 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         if (auto route = flow_.route(name, action)) {
             // The tutorial videos go back to the window they were opened from.
             if (route->target == "vid_tutorial") tutorialReturn_ = name;
+            // Leaving the options (DONE or BACK) with a profile in use: the
+            // game's autosave, AUTOSAVING... on top, then on.
+            if (kind == "optionsmenu" && (action == "done" || action == "back") && saveProgress_) {
+                afterNotice_ = *route;
+                autosaveNotice_ = true;
+                navigator_.request(frontend::Navigator::Move::Open, "autosave");
+                return;
+            }
             follow(*route);
         }
     }
@@ -2342,6 +2373,8 @@ void FrontEnd::raceEnded(const std::vector<game::ArcadeProgress::Result>& result
     scriptedRace_ = 0;
     afterRaceNews_ = judged && arcade_.finishRace(results).any();
     if (judged) saveArcadeProgress();
+    // (The game autosaves a win's progress as the lists come back.)
+    if (judged && arcade_.won() && saveProgress_) arcadeAutosave_ = true;
     afterRace_ = true;
     opened(navigator_.top());
 }

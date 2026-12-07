@@ -209,7 +209,11 @@ chosen profile's copy (`ArcadeUnlock.sav`, the other sections as they
 were): each race's locked and completed, the special series, and the
 cars and routes unlocked (the save's and the progress's; nothing is locked
 again). (The game autosaves on the race list after a win, showing
-AUTOSAVING...; the port saves as the race ends, without the notice.)
+AUTOSAVING... over the series or race list as it next opens: 7 frames at
+30 fps in a capture, the time its save took. The port writes the save as
+the race ends, so a win is kept whatever happens on the way back, and shows
+the notice as the list opens, for as long as the game's: the `autosave`
+window's `notice` in config/frontend.toml.)
 The lap records go the same way: the port's copy of `SAVE\HS\USERDATA` in
 `profiles\HS`, written when a race sets a new one
 ([race-hud.md](race-hud.md#lap-records)).

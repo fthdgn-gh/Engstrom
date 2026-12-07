@@ -128,8 +128,7 @@ void ArcadeScreens::openRaces(play::FrontEndWindow& w) {
     // The turntable: made once, drawn in CAR3D; each opening starts it from
     // its first fade (the car comes in again).
     if (!turntable_) turntable_ = std::make_unique<play::TurntableView>(device_, installDir_, widescreen_);
-    w.screen().setView("CAR3D",
-                       [this](gfx::Device& d, const scene::UiScreen::ViewRect& r) {
+    w.screen().setView("CAR3D", [this](gfx::Device& d, const scene::UiScreen::ViewRect& r) {
         if (turntable_) turntable_->draw(d, r);  // (releaseViews() may have let it go)
     });
     turntable_->restart();
@@ -302,6 +301,7 @@ game::ArcadeProgress::News ArcadeScreens::finishRace(const std::vector<game::Arc
     // Each finish is judged as it came (the first run, each retry); the news
     // of all of them.
     news_ = {};
+    won_ = false;
     const assets::ArcadeRace* r = chosenRace();
     // With the win-all cheat, the race is won whatever came of it (the
     // game's pass rule, and ABANDON calling it with a win).
@@ -310,6 +310,7 @@ game::ArcadeProgress::News ArcadeScreens::finishRace(const std::vector<game::Arc
     for (const game::ArcadeProgress::Result& result : judged) {
         if (!r || !(winAll_ || game::ArcadeProgress::passed(*r, result))) continue;
         const game::ArcadeProgress::News n = progress_->won(series_, race_);
+        won_ = true;
         news_.seriesComplete = news_.seriesComplete || n.seriesComplete;
         news_.finalRaceUnlocked = news_.finalRaceUnlocked || n.finalRaceUnlocked;
         news_.newSeries = news_.newSeries || n.newSeries;

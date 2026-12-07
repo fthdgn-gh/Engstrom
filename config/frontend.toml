@@ -677,6 +677,9 @@ on.yes  = "open autosave"
 [window.autosave]
 kind = "Saving"
 hold = 1.0
+# The arcade's AUTOSAVING... after a win, as long as the game's showed in a
+# capture (7 frames at 30 fps).
+notice = 0.23
 
 [message.save_failed]
 choices   = "ok"

@@ -67,6 +67,8 @@ public:
     // The results window (`arcade_results`): the news's title and comment.
     void openResults(play::FrontEndWindow& w);
     const game::ArcadeProgress::News& news() const { return news_; }
+    // The last finishRace() won the race (at least one of its finishes).
+    bool won() const { return won_; }
 
     int series() const { return series_; }
     int race() const { return race_; }
@@ -90,6 +92,7 @@ private:
     std::vector<int> listed_;          // the series list's entries: series indices
     int series_ = 0, race_ = 0;
     game::ArcadeProgress::News news_;
+    bool won_ = false;
     std::string installDir_;
     std::unique_ptr<game::PartsData> parts_;  // read when first needed
     std::map<int, int> bhp_;                  // by race number

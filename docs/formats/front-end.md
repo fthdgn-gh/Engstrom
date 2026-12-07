@@ -412,6 +412,11 @@ wraps). AUDIO and GRAPHICS change at once; BACK reverts them (GAME reverts
 all but the difficulty; STEERING WHEEL and VOICE only change on DONE).
 The graphics defaults come from a table by the graphics card (the port
 starts from medium reflections, the others on, detail 0.75).
+Leaving OPTIONS in the front end (DONE or BACK) with the profile's autosave
+on, the game opens `autosave` on top ("AUTOSAVING...", its own caption, on a
+dark box; no progress bar) while it saves the profile, then goes back to the
+main menu: in a capture it stayed 6 frames at 30 fps. Leaving them in a race
+goes back to the pause menu without it.
 
 The port keeps the options in its own `settings.toml` (the settings
 folder: `%APPDATA%\Engstrom` on Windows). The first time, it starts from
@@ -434,6 +439,8 @@ menu and from the pause menu ([race-hud.md](race-hud.md#the-pause)),
 AUDIO, GAME, GRAPHICS, STEERING WHEEL and VOICE with the rules above; the
 file is written as a page is left; CONTROLS is the port's own mapping
 page ([port/frontend.md](../port/frontend.md#control-mapping-a-screen-of-our-own)).
+Leaving OPTIONS with a profile in use shows AUTOSAVING... for 0.2 s, as the
+capture (the settings themselves were written as each page was left).
 SOUNDTRACKS is its own page (`play::SoundtrackScreen`: ticks and the
 audition; leaving makes a new playlist). Not yet: voice devices (None),
 the pages' help ticker.

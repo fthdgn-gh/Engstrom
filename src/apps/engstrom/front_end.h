@@ -312,6 +312,11 @@ private:
     std::function<bool(const assets::ArcadeSave&)> saveProgress_;
     bool promptPad_ = false;    // the prompts show a pad's buttons
     bool savePending_ = false;  // EXTRAS' SAVE: the write the SAVING... window does
+    // An arcade win since the lists were last open: AUTOSAVING... over the
+    // next one to open (the save itself was written as the race ended).
+    bool arcadeAutosave_ = false;
+    bool autosaveNotice_ = false;                       // the window up now is that notice, not a save
+    std::optional<frontend::Flow::Route> afterNotice_;  // where the notice leads (the options' way out)
     std::function<void(const game::Options&)> applyDisplay_;
     game::Options displayBefore_;  // as the DISPLAY page opened: what NO (or no answer) goes back to
     float displayAsked_ = 0;       // seconds the keep question has been up
