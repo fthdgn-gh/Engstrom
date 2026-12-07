@@ -8,6 +8,7 @@ add_library(engstrom_core STATIC
     dat_archive.cpp
     folders.cpp
     game_files.cpp
+    storage.cpp
     jobs.cpp
     layers.cpp
     log.cpp

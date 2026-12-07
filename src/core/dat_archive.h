@@ -3,13 +3,17 @@
 // Reader for Juiced .dat archives. Format: docs/formats/dat-archive.md
 
 #include <cstdint>
-#include <fstream>
+#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 namespace core {
+
+namespace storage {
+class File;
+}
 
 // Hash used to key archive entries: computed over the lower-case path with
 // backslash separators, e.g. "mesh\\mats\\black2.pmd".
@@ -48,7 +52,7 @@ private:
     };
 
     std::vector<uint8_t> readEntry(const Entry& entry);
-    std::ifstream open() const;
+    std::unique_ptr<storage::File> open() const;
 
     // The file is open only while it is read: a game keeps dozens of
     // archives mounted (the track's, every car's), more than the PS Vita lets

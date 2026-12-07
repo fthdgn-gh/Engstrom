@@ -1,6 +1,7 @@
 #include "core/game_files.h"
 
 #include "core/layers.h"
+#include "core/storage.h"
 #include "core/text.h"
 
 #include <algorithm>
@@ -20,9 +21,7 @@ GameFiles::GameFiles(std::string installDir) : installDir_(std::move(installDir)
 }
 
 std::optional<std::vector<uint8_t>> GameFiles::readFile(const std::string& path) {
-    std::ifstream file(path, std::ios::binary);
-    if (!file) return std::nullopt;
-    return std::vector<uint8_t>(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+    return storage::readAll(path);
 }
 
 std::vector<GameFiles::ModFile> GameFiles::modFiles(const std::string& folder) {
@@ -75,12 +74,12 @@ std::optional<std::vector<uint8_t>> GameFiles::modFile(const std::string& name, 
     for (auto mod = mods.rbegin(); mod != mods.rend(); ++mod) {
         if (!fromArchive) {
             const std::string path = findIgnoringCase(mod->folder, name);
-            if (!path.empty() && std::filesystem::is_regular_file(path)) return readFile(path);
+            if (!path.empty() && storage::isFile(path)) return readFile(path);
             continue;
         }
         for (auto folder = archiveFolders_.rbegin(); folder != archiveFolders_.rend(); ++folder) {
             const std::string path = findIgnoringCase(mod->folder, *folder + "/" + name);
-            if (!path.empty() && std::filesystem::is_regular_file(path)) return readFile(path);
+            if (!path.empty() && storage::isFile(path)) return readFile(path);
         }
     }
     return std::nullopt;
@@ -150,7 +149,7 @@ std::optional<std::string> GameFiles::findLayered(const std::string& relativePat
     const auto& mods = layers().mods;
     for (auto mod = mods.rbegin(); mod != mods.rend(); ++mod) {
         const std::string path = findIgnoringCase(mod->folder, relativePath);
-        if (!path.empty() && std::filesystem::is_regular_file(path)) return path;
+        if (!path.empty() && storage::isFile(path)) return path;
     }
     return findLoose(relativePath);
 }

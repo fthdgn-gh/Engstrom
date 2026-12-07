@@ -4,6 +4,7 @@
 #include "assets/graphics/ddt_texture.h"
 #include "assets/track/atmosphere.h"
 #include "core/log.h"
+#include "core/storage.h"
 #include "core/text.h"
 #include "scene/environment.h"
 #include "scene/gpu_upload.h"
@@ -204,12 +205,12 @@ bool isLate(gfx::BlendMode m) {
 } // namespace
 
 std::vector<std::string> listTracks(const std::string& installDir) {
-    namespace fs = std::filesystem;
     std::vector<std::string> tracks;
     const auto folder = core::GameFiles(installDir).findLoose("tracks");
     if (!folder) return tracks;
-    for (const auto& entry : fs::directory_iterator(*folder)) {
-        if (core::toLower(entry.path().extension().string()) == ".dat") tracks.push_back(entry.path().stem().string());
+    for (const std::string& name : core::storage::list(*folder)) {
+        if (name.size() > 4 && core::toLower(name.substr(name.size() - 4)) == ".dat")
+            tracks.push_back(name.substr(0, name.size() - 4));
     }
     std::sort(tracks.begin(), tracks.end());
     return tracks;

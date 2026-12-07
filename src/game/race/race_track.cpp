@@ -2,6 +2,7 @@
 
 #include "assets/track/track_files.h"
 #include "core/game_files.h"
+#include "core/storage.h"
 #include "core/text.h"
 
 #include <algorithm>
@@ -14,12 +15,12 @@ namespace game {
 namespace {
 
 std::vector<std::string> trackArchives(const std::string& installDir) {
-    namespace fs = std::filesystem;
     std::vector<std::string> tracks;
     const auto folder = core::GameFiles(installDir).findLoose("tracks");
     if (!folder) return tracks;
-    for (const auto& entry : fs::directory_iterator(*folder)) {
-        if (core::toLower(entry.path().extension().string()) == ".dat") tracks.push_back(entry.path().stem().string());
+    for (const std::string& name : core::storage::list(*folder)) {
+        if (name.size() > 4 && core::toLower(name.substr(name.size() - 4)) == ".dat")
+            tracks.push_back(name.substr(0, name.size() - 4));
     }
     std::sort(tracks.begin(), tracks.end());
     return tracks;

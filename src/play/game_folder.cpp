@@ -2,6 +2,7 @@
 
 #include "core/folders.h"
 #include "core/log.h"
+#include "core/storage.h"
 #include "platform/platform.h"
 #include "play/game_install.h"
 #include "play/problem.h"
@@ -25,16 +26,21 @@ const char* const kFolders[] = {"cars", "tracks"};
 const char* const kOptionalFolders[] = {"audio", "movies"};
 
 std::string normal(const std::string& folder) {
+    if (core::storage::inTree(folder)) return folder;  // (a platform's own place: not on the file system)
     return core::absolutePath(fs::path(folder)).string();
+}
+
+// `name` in `folder`.
+std::string below(const std::string& folder, const std::string& name) {
+    return !folder.empty() && (folder.back() == '/' || folder.back() == '\\') ? folder + name : folder + "/" + name;
 }
 
 // What a candidate folder holds: a verdict's id, "" when it holds Juiced
 // (scripts.dat).
 std::string verdict(const std::string& folder) {
     if (folder.empty()) return "verdict_not_set";
-    std::error_code ec;
-    if (!fs::is_directory(fs::path(folder), ec)) return "verdict_no_folder";
-    if (!fs::exists(fs::path(folder) / "scripts.dat", ec)) return "verdict_no_scripts";
+    if (!core::storage::isFolder(folder)) return "verdict_no_folder";
+    if (core::storage::kind(below(folder, "scripts.dat")) == core::storage::Kind::None) return "verdict_no_scripts";
     return {};
 }
 
@@ -53,19 +59,18 @@ std::vector<Message> whatToDo() {
 void checkComplete(const std::string& folder, const char* where) {
     std::vector<Message> missing;
     std::string logged;
-    std::error_code ec;
     for (const char* name : kArchives) {
-        if (fs::exists(fs::path(folder) / name, ec)) continue;
+        if (core::storage::kind(below(folder, name)) != core::storage::Kind::None) continue;
         missing.push_back(Message::plain(name));
         logged += std::string(logged.empty() ? "" : ", ") + name;
     }
     for (const char* name : kFolders) {
-        if (fs::is_directory(fs::path(folder) / name, ec)) continue;
+        if (core::storage::isFolder(below(folder, name))) continue;
         missing.push_back(Message::text("folder_name", {Message::plain(name)}));
         logged += std::string(logged.empty() ? "" : ", ") + name + "/";
     }
     for (const char* name : kOptionalFolders) {
-        if (!fs::is_directory(fs::path(folder) / name, ec))
+        if (!core::storage::isFolder(below(folder, name)))
             core::logWarning("game folder " + folder + " has no " + name + " folder: Engstrom goes on without it");
     }
     if (missing.empty()) return;

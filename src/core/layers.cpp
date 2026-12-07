@@ -3,6 +3,7 @@
 #include "core/byte_reader.h"
 #include "core/config_file.h"
 #include "core/folders.h"
+#include "core/storage.h"
 #include "core/text.h"
 
 #include <algorithm>
@@ -53,19 +54,21 @@ constexpr bool kFilesIgnoreCase = true;
 constexpr bool kFilesIgnoreCase = false;
 #endif
 
-bool findParts(const fs::path& path, const std::vector<std::string>& parts, size_t index, fs::path& out) {
+// (Through core::storage: the game's folder may be a tree a platform serves.)
+bool findParts(const std::string& path, const std::vector<std::string>& parts, size_t index, std::string& out) {
     if (index == parts.size()) {
         out = path;
         return true;
     }
-    std::error_code ec;
     const std::string& part = parts[index];
-    if (fs::exists(path / part, ec) && findParts(path / part, parts, index + 1, out)) return true;
-    if (kFilesIgnoreCase) return false;
+    const auto below = [&](const std::string& name) {
+        return path.empty() || path.back() == '/' || path.back() == '\\' ? path + name : path + "/" + name;
+    };
+    if (storage::kind(below(part)) != storage::Kind::None && findParts(below(part), parts, index + 1, out)) return true;
+    if (kFilesIgnoreCase && !storage::inTree(path)) return false;
     const std::string wanted = toLower(part);
-    for (fs::directory_iterator it(path, ec), endIt; !ec && it != endIt; it.increment(ec)) {
-        const std::string name = it->path().filename().string();
-        if (name != part && toLower(name) == wanted && findParts(it->path(), parts, index + 1, out)) return true;
+    for (const std::string& name : storage::list(path)) {
+        if (name != part && toLower(name) == wanted && findParts(below(name), parts, index + 1, out)) return true;
     }
     return false;
 }
@@ -81,8 +84,8 @@ std::string findIgnoringCase(const std::string& base, const std::string& relativ
         if (end > start) parts.push_back(relativePath.substr(start, end - start));
         start = end + 1;
     }
-    fs::path found;
-    return findParts(fs::path(base), parts, 0, found) ? found.string() : std::string();
+    std::string found;
+    return findParts(base, parts, 0, found) ? found : std::string();
 }
 
 bool parseModManifest(const std::string& text, Mod& mod, std::string* error) {
