@@ -49,6 +49,7 @@
 #include <ctime>
 #include <exception>
 #include <filesystem>
+#include <functional>
 #include <string>
 
 namespace {
@@ -306,10 +307,12 @@ int run(int argc, char** argv) {
     makePromptPictures();
     scene::UiScreen::setPromptPictures(
         [&](const std::string& texture) { return promptPictures->picture(texture, promptDevice()); });
-    // The options saved; the menus' bindings read again (the driver, or
-    // their controls, may have changed).
+    // The options saved (and into the driver's profile, below); the menus'
+    // bindings read again (the driver, or their controls, may have changed).
+    std::function<void()> storeProfileOptions;
     const auto saveOptions = [&] {
         engstrom::saveOptions(settingsDir, options);
+        if (storeProfileOptions) storeProfileOptions();
         ui = input::Actions(playerControls.load(files), "UI");
     };
     play::ControlsScreen controlsScreen(files, playerControls, window->devices(), strings);
@@ -347,10 +350,25 @@ int run(int argc, char** argv) {
     std::string current = options.profile;
     if (current.empty() && profiles.names().size() == 1) current = profiles.names()[0];
     if (const auto save = profiles.readArcade(current)) frontEnd.loadArcadeSave(*save);
+    // A driver taken up: their options, as the game's profile load reads
+    // them (docs/formats/saves.md, "settings.dat").
     const auto takeUp = [&](const std::string& name) {
         current = name;
         options.profile = name;
+        if (const auto own = profiles.settings(name); own && game::applyGameSettings(*own, options)) {
+            frontEnd.optionsChanged();
+        }
         saveOptions();
+    };
+    // ... and written back into their profile when they change (the game
+    // saves the profile as OPTIONS is left): only what changed, so a
+    // profile of the game's is copied only then.
+    storeProfileOptions = [&] {
+        if (current.empty()) return;
+        const auto before = profiles.settings(current);
+        if (!before) return;
+        std::vector<uint8_t> after = *before;
+        if (game::storeGameSettings(options, after) && after != *before) profiles.writeSettings(current, after);
     };
     engstrom::FrontEnd::ProfileActions actions;
     actions.names = [&] { return profiles.names(); };
@@ -381,6 +399,13 @@ int run(int argc, char** argv) {
         return true;
     };
     frontEnd.setProfiles(std::move(actions), current);
+    // The driver in use from the last run: their options as their profile
+    // has them now (the game may have changed them since).
+    if (const auto own = current.empty() ? std::nullopt : profiles.settings(current);
+        own && game::applyGameSettings(*own, options)) {
+        frontEnd.optionsChanged();
+        engstrom::saveOptions(settingsDir, options);
+    }
     // The driver's own controls: their profile's engstrom.dat.
     playerControls.setProfile({
         [&] { return !current.empty() && profiles.exists(current); },

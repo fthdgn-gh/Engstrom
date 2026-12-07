@@ -334,6 +334,20 @@ bool ProfileStore::writeCareer(const std::string& name, const std::vector<uint8_
     return true;
 }
 
+std::optional<std::vector<uint8_t>> ProfileStore::settings(const std::string& name) const {
+    const auto sections = read(name);
+    if (!sections) return std::nullopt;
+    const auto it = sections->find("settings.dat");
+    if (it == sections->end() || it->second.size() < assets::kSettingsSize) return std::nullopt;
+    return it->second;
+}
+
+bool ProfileStore::writeSettings(const std::string& name, const std::vector<uint8_t>& section) {
+    if (!writeSection(name, "settings.dat", section)) return false;
+    core::logInfo("profile " + name + ": options saved");
+    return true;
+}
+
 namespace {
 constexpr size_t kSchemeAt = 0x245, kSchemeSize = 0x44;
 } // namespace

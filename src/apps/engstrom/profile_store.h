@@ -71,6 +71,11 @@ public:
     std::optional<std::vector<uint8_t>> readCareer(const std::string& name) const;
     // Its CMSGlobal.sav replaced in Engstrom's copy, as writeArcade.
     bool writeCareer(const std::string& name, const std::vector<uint8_t>& section);
+    // Its options (settings.dat, docs/formats/saves.md); none when it has
+    // none (a profile Engstrom made before it wrote them).
+    std::optional<std::vector<uint8_t>> settings(const std::string& name) const;
+    // Its settings.dat replaced in Engstrom's copy, as writeArcade.
+    bool writeSettings(const std::string& name, const std::vector<uint8_t>& section);
     // The crew's car scheme: settings.dat's 0x44 bytes at 0x245
     // (docs/formats/saves.md); none when the profile has no settings.dat
     // (one Engstrom made).

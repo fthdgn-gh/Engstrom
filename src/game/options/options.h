@@ -72,5 +72,9 @@ bool applyGameGraphics(const std::string& regCf1, Options& options);
 // GAME page, the STEERING WHEEL page, VOICE. False (and nothing changed)
 // when the data is too short to be one.
 bool applyGameSettings(const std::vector<uint8_t>& settingsDat, Options& options);
+// The same fields of `options` written into a profile's settings.dat, the
+// rest of it kept (a text field's leftovers too, when its text is the
+// same). False (and nothing changed) when the data is too short to be one.
+bool storeGameSettings(const Options& options, std::vector<uint8_t>& settingsDat);
 
 } // namespace game

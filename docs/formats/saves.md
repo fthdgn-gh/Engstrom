@@ -260,6 +260,16 @@ the GAME and STEERING WHEEL pages, VOICE: `game::applyGameSettings`), as
 the graphics do from `reg.cf1`; then the language's default units are not
 applied.
 
+The driver's options are theirs, as in the game: when a driver is taken
+up (and at start, for the one in use) the port takes the volumes, the
+GAME and STEERING WHEEL pages and VOICE from their `settings.dat`, and
+whenever the options are saved (leaving OPTIONS, a race's pause) it
+writes any that changed back into it (`game::storeGameSettings`: the
+same fields, every other byte kept), in the port's copy. A profile of the
+game's is copied only when an option of theirs changes. `settings.toml`
+keeps the rest (the graphics, the display, the language) and the last
+driver's options, for when no profile is in use.
+
 ### `engstrom.dat`
 
 What a profile needs that the game's `juicey.dat` has no place for (the

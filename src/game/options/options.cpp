@@ -194,4 +194,33 @@ bool applyGameSettings(const std::vector<uint8_t>& d, Options& o) {
     return true;
 }
 
+bool storeGameSettings(const Options& o, std::vector<uint8_t>& d) {
+    // The fields applyGameSettings reads, where it reads them.
+    constexpr size_t kSize = 0x30d;
+    if (d.size() < kSize) return false;
+    const auto i32 = [&](size_t at, int32_t v) { std::memcpy(d.data() + at, &v, 4); };
+    const auto f32 = [&](size_t at, float v) { std::memcpy(d.data() + at, &v, 4); };
+    const auto text = [&](size_t at, size_t size, const std::string& v) {
+        if (core::fixedText(reinterpret_cast<const char*>(d.data() + at), size) == v) return;
+        std::fill(d.begin() + std::ptrdiff_t(at), d.begin() + std::ptrdiff_t(at + size), uint8_t(0));
+        std::memcpy(d.data() + at, v.data(), std::min(v.size(), size - 1));
+    };
+    f32(0x000, o.music);
+    f32(0x004, o.sfx);
+    f32(0x008, o.speech);
+    i32(0x024, o.useWheel ? 1 : 0);
+    i32(0x028, o.trackMap ? 1 : 0);
+    i32(0x02c, o.driverAids ? 1 : 0);
+    i32(0x030, o.autoGears ? 1 : 0);
+    i32(0x040, o.kph ? 0 : 1);
+    i32(0x21d, o.forceFeedback ? 1 : 0);
+    i32(0x225, o.speedDependentSteering ? 0 : 1);
+    f32(0x22d, o.forceFeedbackStrength);
+    f32(0x23d, o.steeringSensitivity);
+    i32(0x289, o.aiDifficulty != 0 ? 1 : 0);
+    text(0x28d, 0x40, o.voiceInput);
+    text(0x2cd, 0x40, o.voiceOutput);
+    return true;
+}
+
 } // namespace game

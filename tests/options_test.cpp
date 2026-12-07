@@ -103,6 +103,23 @@ int main() {
           "settings.dat: the game's options");
     game::Options t;
     check(!game::applyGameSettings(std::vector<uint8_t>(16), t) && t.music == 0.9f, "settings.dat: too short, ignored");
+    // ... and written back: the same fields where they were read, the rest kept.
+    game::Options w;
+    w.music = 0.5f;
+    w.autoGears = false;
+    w.kph = true;
+    w.aiDifficulty = 1;
+    w.speedDependentSteering = false;
+    w.voiceInput = "Mic";
+    std::vector<uint8_t> back = dat;
+    back[0x100] = 0x7e;  // a byte no option is written to (the GameSpy e-mail)
+    game::Options r;
+    check(game::storeGameSettings(w, back) && game::applyGameSettings(back, r) && r.music == 0.5f && !r.autoGears &&
+              r.kph && r.aiDifficulty == 1 && !r.speedDependentSteering && r.voiceInput == "Mic" &&
+              r.voiceOutput == "none" && back[0x100] == 0x7e,
+          "settings.dat written back: the options in, the rest kept");
+    std::vector<uint8_t> same = back;
+    check(game::storeGameSettings(r, same) && same == back, "settings.dat: the same options change no byte");
 
     std::printf("%s (%d failure(s))\n", failures ? "FAILED" : "passed", failures);
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;
