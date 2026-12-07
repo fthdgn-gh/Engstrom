@@ -25,6 +25,8 @@
 //                                               the triggers pulled)
 //   pad_unplug, pad_plug                        the virtual pad disconnected,
 //                                               connected again
+//   tap:<x>:<y>                                 a finger's tap there (fractions
+//                                               of the window: tap:0.5:0.25)
 //   <key or pad word>:<seconds>                 hold it that long (up:20 drives)
 //   until:<screen>                              wait until that screen is up (a front
 //                                               end window's name, or `race`), then
@@ -61,19 +63,22 @@ public:
 
 private:
     struct Step {
-        enum class Kind { Key, Pad, PadConnected, Wait, Until, Shot, Quit, Command } kind = Kind::Wait;
+        enum class Kind { Key, Pad, PadConnected, Tap, Wait, Until, Shot, Quit, Command } kind = Kind::Wait;
         std::string screen;      // Until
         std::string onlyOn;      // if:<screen>: the step only on that screen
         bool connected = false;  // PadConnected
         platform::Key key = platform::Key::Count;
         int padButton = -1, padAxis = -1;  // Pad: a button, or an axis (a trigger) pulled
         double seconds = 0;                // Wait: the wait; Key, Pad: the hold
+        float x = 0, y = 0;                // Tap: where
     };
     std::vector<Step> steps_;
     size_t next_ = 0;
     double readyAt_ = 0;  // when the next step may run
     platform::Key held_ = platform::Key::Count;
     int heldButton_ = -1, heldAxis_ = -1;  // the virtual pad's, held by a Pad step
+    bool fingerDown_ = false;              // a Tap step's finger, lifted at releaseAt_
+    float fingerX_ = 0, fingerY_ = 0;
     double releaseAt_ = 0;
     double untilSince_ = -1;  // when the Until step began
 };

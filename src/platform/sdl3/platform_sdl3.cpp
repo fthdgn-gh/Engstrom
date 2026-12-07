@@ -350,6 +350,7 @@ public:
                     if (e.motion.state & SDL_BUTTON_LMASK) {
                         input.dragX += e.motion.xrel;
                         input.dragY += e.motion.yrel;
+                        mousePointer(PointerEvent::Kind::Move, e.motion.which, e.motion.x, e.motion.y);
                     }
                     if (e.motion.state & SDL_BUTTON_RMASK) {
                         input.panX += e.motion.xrel;
@@ -359,9 +360,24 @@ public:
                 case SDL_EVENT_MOUSE_WHEEL:
                     input.wheel += e.wheel.y;
                     break;
-                case SDL_EVENT_FINGER_DOWN:
-                    input.touched = true;
+                case SDL_EVENT_MOUSE_BUTTON_DOWN:
+                case SDL_EVENT_MOUSE_BUTTON_UP:
+                    if (e.button.button == SDL_BUTTON_LEFT) {
+                        mousePointer(e.button.down ? PointerEvent::Kind::Down : PointerEvent::Kind::Up, e.button.which,
+                                     e.button.x, e.button.y);
+                    }
                     break;
+                case SDL_EVENT_FINGER_DOWN:
+                case SDL_EVENT_FINGER_MOTION:
+                case SDL_EVENT_FINGER_UP:
+                case SDL_EVENT_FINGER_CANCELED: {
+                    if (e.type == SDL_EVENT_FINGER_DOWN) input.touched = true;
+                    const PointerEvent::Kind kind = e.type == SDL_EVENT_FINGER_DOWN     ? PointerEvent::Kind::Down
+                                                    : e.type == SDL_EVENT_FINGER_MOTION ? PointerEvent::Kind::Move
+                                                                                        : PointerEvent::Kind::Up;
+                    pointerEvents_.push_back({kind, {uint64_t(e.tfinger.fingerID), e.tfinger.x, e.tfinger.y}});
+                    break;
+                }
                 case SDL_EVENT_KEY_DOWN:
                     // A key pressed this frame counts as down for it, even if
                     // it was let go again before the state is read (a quick
@@ -369,8 +385,9 @@ public:
                     for (size_t k = 0; k < size_t(Key::Count); ++k) {
                         if (kScancodes[k] == e.key.scancode) tapped_[k] = true;
                     }
+                    // Android's Back: Escape, the game's BACK.
+                    if (e.key.scancode == SDL_SCANCODE_AC_BACK) tapped_[size_t(Key::Escape)] = true;
                     if (e.key.repeat) break;
-                    // (Android's Back: the same, the game's BACK.)
                     if (e.key.key == SDLK_ESCAPE || e.key.key == SDLK_AC_BACK) input.keyEscape = true;
                     if (e.key.key == SDLK_RIGHT || e.key.key == SDLK_PAGEDOWN) input.keyNext = true;
                     if (e.key.key == SDLK_LEFT || e.key.key == SDLK_PAGEUP) input.keyPrevious = true;
@@ -486,8 +503,23 @@ public:
         scriptedPadUsed_ = connected;
         if (!connected) scriptedPad_.buttons = {}, scriptedPad_.axes = {};
     }
+    void scriptPointer(PointerEvent::Kind kind, float x, float y) override {
+        pointerEvents_.push_back({kind, {kScriptedPointer, x, y}});
+    }
 
 private:
+    static constexpr uint64_t kScriptedPointer = Pointer::kMouse - 1;
+
+    // The mouse's left button as a finger: at x, y (pixels of the window).
+    // Not the mouse SDL makes of a finger (the finger is there already).
+    void mousePointer(PointerEvent::Kind kind, SDL_MouseID which, float x, float y) {
+        if (which == SDL_TOUCH_MOUSEID) return;
+        int w = 0, h = 0;
+        if (!SDL_GetWindowSize(window_, &w, &h) || w <= 0 || h <= 0) return;
+        pointerEvents_.push_back({kind, {Pointer::kMouse, x / float(w), y / float(h)}});
+    }
+
+    std::vector<PointerEvent> pointerEvents_;                              // since the devices were last refreshed
     std::array<bool, size_t(Key::Count)> tapped_{};                        // keys pressed since the state was last read
     std::array<bool, size_t(Key::Count)> scripted_{};                      // held by scriptKey
     Gamepad scriptedPad_{"scripted pad", GamepadFamily::Letters, {}, {}};  // scriptPadButton / scriptPadAxis
@@ -500,8 +532,24 @@ private:
         const bool* keys = SDL_GetKeyboardState(nullptr);
         for (size_t k = 0; k < size_t(Key::Count); ++k)
             devices_.keys[k] = keys[kScancodes[k]] || tapped_[k] || scripted_[k];
+        devices_.keys[size_t(Key::Escape)] = devices_.keys[size_t(Key::Escape)] || keys[SDL_SCANCODE_AC_BACK];
         tapped_ = {};
         devices_.keyboard = SDL_HasKeyboard();
+
+        // The pointers: this frame's events, and those down after them.
+        devices_.pointerEvents = std::move(pointerEvents_);
+        pointerEvents_.clear();
+        for (const PointerEvent& ev : devices_.pointerEvents) {
+            auto& down = devices_.pointers;
+            const auto it = std::find_if(down.begin(), down.end(), [&](const Pointer& p) { return p.id == ev.at.id; });
+            if (ev.kind == PointerEvent::Kind::Up) {
+                if (it != down.end()) down.erase(it);
+            } else if (it != down.end()) {
+                *it = ev.at;
+            } else if (ev.kind == PointerEvent::Kind::Down) {
+                down.push_back(ev.at);
+            }
+        }
 
         devices_.gamepads.clear();
         padOrder_.clear();

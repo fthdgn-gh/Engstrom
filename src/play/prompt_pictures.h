@@ -31,11 +31,15 @@ public:
     // binding or no glyph for it). A pair's: its two glyphs, "a|b"
     // (scene::UiScreen lays them side by side).
     std::string picture(const std::string& texture, const input::PromptDevice& device) const;
+    // The UI action a prompt texture stands for (SELECT, BACK...); empty:
+    // none (a touch on it does what that key does).
+    std::string action(const std::string& texture) const;
 
 private:
     std::string portDir_;
-    std::map<std::string, std::string> places_;  // texture (lower case) -> the control's place (south, lt...)
-    std::map<std::string, std::string> keys_;    // texture (lower case) -> its key (return, escape...)
+    std::map<std::string, std::string> places_;   // texture (lower case) -> the control's place (south, lt...)
+    std::map<std::string, std::string> keys_;     // texture (lower case) -> its key (return, escape...)
+    std::map<std::string, std::string> actions_;  // texture (lower case) -> its UI action
     struct Pair {
         std::string keys[2], places[2];  // the keyboard keys' names (lower case), the pad controls' places
     };

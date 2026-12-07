@@ -94,6 +94,19 @@ struct Joystick {
 };
 
 // The current state of every input device.
+// A finger on the screen, or the mouse while its left button is held (a
+// finger of its own): where, as fractions of the window (0..1 across, down).
+struct Pointer {
+    static constexpr uint64_t kMouse = ~uint64_t(0);  // the mouse's id
+    uint64_t id = 0;
+    float x = 0, y = 0;
+};
+struct PointerEvent {
+    enum class Kind : uint8_t { Down, Move, Up };
+    Kind kind = Kind::Down;
+    Pointer at;
+};
+
 struct Devices {
     bool keyboard = true;  // one is attached (a console or a handheld may have none)
     std::array<bool, size_t(Key::Count)> keys{};
@@ -102,6 +115,8 @@ struct Devices {
     // One controller that can become two players' (the Switch: a pair of
     // Joy-Cons, each held sideways): Window::arrangeControllers splits it.
     bool controllersSplittable = false;
+    std::vector<Pointer> pointers;            // down now
+    std::vector<PointerEvent> pointerEvents;  // since the last pollEvents(), in order
 };
 
 // Force feedback on a wheel, in the game's own vocabulary (DirectInput's
@@ -148,6 +163,9 @@ public:
     virtual void scriptPadAxis(GamepadAxis axis, float value) = 0;
     // The virtual pad plugged in or out (out: no longer listed).
     virtual void scriptPadConnected(bool connected) = 0;
+    // A finger of the script's (one) put down, moved or lifted at x, y
+    // (fractions of the window).
+    virtual void scriptPointer(PointerEvent::Kind kind, float x, float y) = 0;
 
     // Rumbles gamepad `index` (as in devices().gamepads): low- and
     // high-frequency motors 0..1, for `milliseconds`. Ignored when the pad

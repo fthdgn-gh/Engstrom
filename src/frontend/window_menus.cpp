@@ -69,6 +69,13 @@ void WindowMenus::closing(Navigator& remember, const std::string& window) const 
     for (size_t i = 0; i < menus_.size(); ++i) remember.remember(window, ids_[i], menus_[i].selected());
 }
 
+std::string WindowMenus::leaderOf(const std::string& id) const {
+    for (const auto& [follower, leader] : follows_) {
+        if (core::toLower(follower) == core::toLower(id)) return leader;
+    }
+    return id;
+}
+
 void WindowMenus::follow(const std::string& follower, const std::string& leader) {
     follows_.emplace_back(follower, leader);
 }

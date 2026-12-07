@@ -33,6 +33,8 @@ public:
     // after its MENU): after every step its selection and position are the
     // leader's, without easing.
     void follow(const std::string& follower, const std::string& leader);
+    // The menu `id` follows (a bar list's text list), else `id` itself.
+    std::string leaderOf(const std::string& id) const;
 
     // One step for every menu; the moves and swooshes added up. A menu
     // `shown` says is hidden takes no input (its time still passes).

@@ -78,6 +78,14 @@ public:
     void step(frontend::UiCode code, const frontend::UiKeys& held, bool anyPressed, bool anyHeld, float seconds);
     void draw(gfx::Device& device, float width, float height, float seconds, float frameSeconds);
     bool quit() const { return quit_; }
+    // A tap at x, y (in the pixels the front end is drawn at;
+    // docs/port/touch.md): on a menu's row, that row is chosen as a move
+    // would (the next step's); else the keys it stands for, to add to the
+    // next step's: the selected row's SELECT, a horizontal menu's LEFT or
+    // RIGHT, a key prompt's key. `promptAction` and `reach`: as
+    // play::FrontEndWindow::touched takes them.
+    frontend::UiKeys tap(float x, float y, const std::function<std::string(const std::string&)>& promptAction,
+                         float reach);
 
     // A race to run: its loading screen is up (the app loads and runs it,
     // then calls raceEnded).
@@ -369,7 +377,14 @@ private:
     play::OptionsScreens optionsScreens_;
     play::ControlsScreen* controls_ = nullptr;
     std::unique_ptr<play::SoundtrackScreen> songs_;
-    bool lastMoved_ = false;  // this step's menus moved
+    bool lastMoved_ = false;   // this step's menus moved
+    bool touchMoved_ = false;  // a tap chose a row: the next step's move
+    // A tap on a slider's - or +: the direction held this long (s).
+    frontend::UiKeys touchHold_;
+    float touchHoldSeconds_ = 0.0f;
+    // A tap on a button: true when the window's focus has it (focused now,
+    // or SELECT if it was already).
+    bool tapButton(play::FrontEndWindow& w, const std::string& id, frontend::UiKeys& keys);
     std::function<void()> saveOptions_;
     frontend::UiKeys held_;  // this step's held directions
     frontend::UiSounds sounds_;

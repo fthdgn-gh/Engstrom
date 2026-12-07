@@ -215,6 +215,19 @@ public:
     // (ui_selecta, ui_back...), a picture file of the port's to show instead
     // (a PNG); empty: the game's own. For every screen.
     static void setPromptPictures(std::function<std::string(const std::string&)> resolve);
+    // What the last draw put where, in the pixels it was drawn at: each
+    // menu row in view, and each element showing a texture (a key prompt
+    // among them), front to back as drawn. For a touch to find what it is
+    // on (docs/port/touch.md).
+    struct Drawn {
+        float x = 0, y = 0, w = 0, h = 0;
+        std::string element;  // its id as written
+        int row = -1;         // a menu's row; -1: the element itself
+        bool across = false;  // a horizontal menu's row (LEFT / RIGHT between them)
+        std::string texture;  // lower case; "" none
+        bool button = false;  // a Button element (focus among them: frontend::ButtonFocus)
+    };
+    const std::vector<Drawn>& drawn() const { return drawn_; }
     // A menu whose rows the code fits to its box (the high scores' names):
     // a row too wide loses its last character and gains "..." until it fits.
     void setMenuFit(const std::string& id, bool on) { state(id).fitRows = on; }
@@ -350,6 +363,7 @@ private:
     std::map<std::string, State> states_;        // by lower-case id
     std::vector<ElementLook> looks_;             // by element index; empty: the window's own fade-ins
     std::map<std::string, MenuView> menuViews_;  // by lower-case id
+    std::vector<Drawn> drawn_;                   // by the last draw
     bool framesOnly_ = false;
     std::vector<Line> lines_;
     float clip_[4] = {0, 0, 0, 0};              // the scissor of the menu being drawn (fractions; width 0: none)

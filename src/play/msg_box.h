@@ -30,6 +30,12 @@ public:
     enum class Answer { None, Yes, No, Ok };
     Answer step(frontend::UiCode code, float seconds, frontend::UiSounds& sounds);
 
+    // A tap at x, y (as FrontEndWindow::touched takes it): the keys it
+    // stands for. An OK box: anywhere, SELECT; YES / NO: the other row, a
+    // move to it; the chosen one or a prompt, its key.
+    frontend::UiKeys tap(float x, float y, const std::function<std::string(const std::string&)>& promptAction,
+                         float reach) const;
+
     void draw(gfx::Device& device, MoviePlayer& movies, float width, float height, float seconds, float frameSeconds) {
         window_.draw(device, movies, width, height, seconds, frameSeconds);
     }

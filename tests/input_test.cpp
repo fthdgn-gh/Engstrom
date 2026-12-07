@@ -8,6 +8,7 @@
 #include "input/controls_section.h"
 #include "input/prompt_device.h"
 #include "input/split_seats.h"
+#include "input/touch_gestures.h"
 
 #include <algorithm>
 #include <cmath>
@@ -520,6 +521,33 @@ RESET = [ { control = "GAMEPAD_START", hold = 1.0 } ]
         check(input::splitScreenPossible(d), "split screen: a Joy-Con pair that can be split offers it");
         d.gamepads[0].buttons[size_t(platform::GamepadButton::Start)] = true;
         check(input::splitClaim(d) == -1, "split screen: a pair not split yet cannot be claimed by player 2");
+    }
+    {
+        // Touch gestures, on a 2:1 screen (x distances count double).
+        using K = platform::PointerEvent::Kind;
+        const auto ev = [](K k, uint64_t id, float x, float y) { return platform::PointerEvent{k, {id, x, y}}; };
+        input::Gestures g;
+        auto out = g.update({ev(K::Down, 1, 0.5f, 0.5f)}, 0.0, 2.0f);
+        check(out.empty(), "gestures: a finger down is nothing yet");
+        out = g.update({ev(K::Move, 1, 0.505f, 0.51f), ev(K::Up, 1, 0.505f, 0.51f)}, 0.2, 2.0f);
+        check(out.size() == 1 && out[0].kind == input::Gesture::Kind::Tap && out[0].x == 0.5f,
+              "gestures: down and up close by, soon: a tap where it went down");
+        g.update({ev(K::Down, 2, 0.5f, 0.5f)}, 1.0, 2.0f);
+        out = g.update({ev(K::Up, 2, 0.5f, 0.5f)}, 2.0, 2.0f);
+        check(out.empty(), "gestures: held too long, no tap");
+        g.update({ev(K::Down, 3, 0.5f, 0.5f)}, 3.0, 2.0f);
+        out = g.update({ev(K::Move, 3, 0.47f, 0.5f)}, 3.1, 2.0f);  // 0.06 heights left: not yet
+        check(out.empty(), "gestures: a short slide is no swipe yet");
+        out = g.update({ev(K::Move, 3, 0.45f, 0.51f), ev(K::Move, 3, 0.40f, 0.52f)}, 3.2, 2.0f);
+        check(out.size() == 1 && out[0].kind == input::Gesture::Kind::Swipe && out[0].dx == -1 && out[0].dy == 0,
+              "gestures: further, one swipe left");
+        out = g.update({ev(K::Up, 3, 0.40f, 0.52f)}, 3.3, 2.0f);
+        check(out.empty(), "gestures: a swiped finger lifted taps nothing");
+        g.update({ev(K::Down, 4, 0.2f, 0.2f), ev(K::Down, 5, 0.8f, 0.8f)}, 4.0, 2.0f);
+        out = g.update({ev(K::Move, 4, 0.2f, 0.32f), ev(K::Up, 5, 0.8f, 0.8f)}, 4.1, 2.0f);
+        check(out.size() == 2 && out[0].kind == input::Gesture::Kind::Swipe && out[0].dy == 1 &&
+                  out[1].kind == input::Gesture::Kind::Tap && out[1].x == 0.8f,
+              "gestures: two fingers, a swipe down and a tap");
     }
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }

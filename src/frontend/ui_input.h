@@ -5,6 +5,7 @@
 // (docs/formats/front-end.md, "Input").
 
 #include <array>
+#include <string>
 
 namespace frontend {
 
@@ -31,6 +32,10 @@ struct UiKeys {
     bool start = false, select = false, back = false;
     std::array<bool, 6> extra{};  // SELECT2 .. SELECT7
 };
+
+// The keys a UI action (SELECT, START, BACK, BACK2, SELECT2..SELECT7) is:
+// a key prompt's, as a touch on it presses it.
+UiKeys keysFor(const std::string& action);
 
 class UiInput {
 public:

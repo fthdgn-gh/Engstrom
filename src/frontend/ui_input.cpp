@@ -11,6 +11,15 @@ constexpr float kNextRepeat = 0.075f;  // the same direction again
 
 } // namespace
 
+UiKeys keysFor(const std::string& action) {
+    UiKeys keys;
+    keys.select = action == "SELECT";
+    keys.start = action == "START";
+    keys.back = action == "BACK" || action == "BACK2";
+    for (size_t i = 0; i < keys.extra.size(); ++i) keys.extra[i] = action == "SELECT" + std::to_string(i + 2);
+    return keys;
+}
+
 UiCode UiInput::step(const UiKeys& keys, float seconds) {
     UiCode code = UiCode::None;
     // Directions, in the game's order of precedence: left, right, up, down.

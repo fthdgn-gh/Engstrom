@@ -2,9 +2,35 @@
 
 #include "core/text.h"
 
+#include <algorithm>
+
 namespace frontend {
 
+namespace {
+
+// The live focuses by window, the last made first.
+std::vector<std::pair<const assets::UiWindow*, ButtonFocus*>>& registry() {
+    static std::vector<std::pair<const assets::UiWindow*, ButtonFocus*>> live;
+    return live;
+}
+
+} // namespace
+
+ButtonFocus* ButtonFocus::of(const assets::UiWindow& window) {
+    for (auto it = registry().rbegin(); it != registry().rend(); ++it) {
+        if (it->first == &window) return it->second;
+    }
+    return nullptr;
+}
+
+ButtonFocus::~ButtonFocus() {
+    auto& live = registry();
+    live.erase(std::remove_if(live.begin(), live.end(), [this](const auto& p) { return p.second == this; }),
+               live.end());
+}
+
 ButtonFocus::ButtonFocus(const assets::UiWindow& window) {
+    registry().emplace_back(&window, this);
     const std::pair<const char*, UiCode> keys[] = {{"upbutton", UiCode::Up},
                                                    {"downbutton", UiCode::Down},
                                                    {"leftbutton", UiCode::Left},
@@ -33,6 +59,11 @@ ButtonFocus::Button* ButtonFocus::find(const std::string& id) {
 
 bool ButtonFocus::focused(const std::string& id) const {
     return !focused_.empty() && core::toLower(focused_) == core::toLower(id);
+}
+
+bool ButtonFocus::shown(const std::string& id) const {
+    const auto it = buttons_.find(core::toLower(id));
+    return it != buttons_.end() && !it->second.hidden;
 }
 
 void ButtonFocus::focus(const std::string& id) {

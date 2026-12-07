@@ -113,6 +113,7 @@ PromptPictures::PromptPictures(const std::vector<input::ActionMap>& controls, st
             if (const toml::table* textures = t["textures"].as_table()) {
                 for (const auto& [name, action] : *textures) {
                     const std::string texture = core::toLower(std::string(name.str()));
+                    actions_[texture] = core::configText(action);
                     const auto it = byAction.find(core::configText(action));
                     if (it != byAction.end()) places_[texture] = it->second;
                     const auto k = uiKey.find(core::configText(action));
@@ -143,6 +144,11 @@ std::string PromptPictures::glyph(const std::string& sheet, const std::string& n
     if (s == glyphs_.end()) return {};
     const auto g = s->second.find(name);
     return g == s->second.end() ? std::string() : g->second;
+}
+
+std::string PromptPictures::action(const std::string& texture) const {
+    const auto it = actions_.find(core::toLower(texture));
+    return it == actions_.end() ? std::string() : it->second;
 }
 
 std::string PromptPictures::picture(const std::string& texture, const input::PromptDevice& device) const {

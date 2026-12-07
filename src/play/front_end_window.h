@@ -12,6 +12,7 @@
 #include "play/screen_settings.h"
 #include "scene/ui/ui_screen.h"
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -58,6 +59,27 @@ public:
     // Movie elements play through `movies` (one movie at a time: the last
     // window drawn with one wins).
     void draw(gfx::Device& device, MoviePlayer& movies, float width, float height, float seconds, float frameSeconds);
+
+    // What a touch at x, y (in the pixels it was last drawn at) is on: the
+    // topmost menu row or key prompt there (docs/port/touch.md).
+    struct Touched {
+        std::string menu;     // a row's menu (a bar list's leader); "" none
+        int row = -1;         // ... its row
+        bool across = false;  // ... a horizontal menu's
+        int selected = -1;    // ... the menu's selected row
+        std::string action;   // a prompt's UI action (SELECT, BACK...); "" none
+        int arrow = 0;        // an option's arrow, a slider's -/+: -1 left, 1 right (its row
+                              // above, -1 if none at its height, or its button below)
+        bool slider = false;  // ... a slider's -/+ (it moves while held)
+        std::string button;   // a Button element touched (or the arrow's at its height); "" none
+    };
+    // `promptAction`: the UI action of a prompt texture ("" none);
+    // `reach`: how tall a prompt is to a finger at least (pixels).
+    Touched touched(float x, float y, const std::function<std::string(const std::string&)>& promptAction,
+                    float reach) const;
+    // The textures drawn within `reach` of height y, as "element/texture@x,y,wxh"
+    // (for the log, when a touch finds nothing).
+    std::string texturesNear(float y, float reach) const;
 
 private:
     std::string name_;

@@ -2,10 +2,10 @@
 
 Engstrom on Android is the same game in SDL's Android shell: SDL's Java
 activity, and the game built by the NDK as the native library it loads.
-In progress: on the emulator (Android 15, x86_64) it reaches the front end
-with sound, sideways and full screen; nothing has run on a phone yet, and
-there are no touch controls (a pad works through SDL; a tap closes the
-error screen).
+In progress: on the emulator (Android 15, x86_64) and a Galaxy Z Flip7 it
+reaches the front end with movies and sound, sideways and full screen. The
+menus answer taps (docs/port/touch.md); races need a pad until the touch
+keys come.
 
 ## How it is built
 
@@ -100,6 +100,6 @@ instead (`device_sdl_gpu.cpp`, `createDevice`; the log says so).
   font); the later starts did not. Cause unknown.
 - The error screen's other problems say "Press any key or button": a
   phone should say tap.
-- Touch controls: a layout per race type (Sprint and the others), as a
-  device of the action layer.
+- Touch controls in races: a layout per race type (docs/port/touch.md,
+  "Open").
 - Release signing and the store.

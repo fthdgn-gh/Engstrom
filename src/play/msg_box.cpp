@@ -50,4 +50,17 @@ MsgBox::Answer MsgBox::step(frontend::UiCode code, float seconds, frontend::UiSo
     return item && core::toLower(item->action) == "yes" ? Answer::Yes : Answer::No;
 }
 
+frontend::UiKeys MsgBox::tap(float x, float y, const std::function<std::string(const std::string&)>& promptAction,
+                             float reach) const {
+    const FrontEndWindow::Touched t = window_.touched(x, y, promptAction, reach);
+    if (!t.action.empty()) return frontend::keysFor(t.action);
+    frontend::UiKeys keys;
+    if (choices_ == Choices::Ok || (t.row >= 0 && t.row == t.selected)) {
+        keys.select = true;
+    } else if (t.row >= 0) {
+        (t.row < t.selected ? keys.up : keys.down) = true;  // (the two rows: one move)
+    }
+    return keys;
+}
+
 } // namespace play

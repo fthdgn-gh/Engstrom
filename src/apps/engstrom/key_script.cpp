@@ -69,6 +69,18 @@ KeyScript::KeyScript(const std::string& script) {
             s.onlyOn = word.substr(3, colon - 3);
             word = word.substr(colon + 1);
         }
+        // "tap:<x>:<y>": a finger's tap there.
+        if (word.rfind("tap:", 0) == 0) {
+            char* end = nullptr;
+            s.kind = Step::Kind::Tap;
+            s.x = std::strtof(word.c_str() + 4, &end);
+            if (!end || *end != ':') throw std::invalid_argument("--keys: bad tap '" + word + "'");
+            s.y = std::strtof(end + 1, &end);
+            if (!end || *end != '\0') throw std::invalid_argument("--keys: bad tap '" + word + "'");
+            s.seconds = 0.08;
+            steps_.push_back(s);
+            continue;
+        }
         // "word:seconds": a key or pad button held that long ("arcade:<n>"
         // is a command).
         if (const size_t colon = word.find(':'); colon != std::string::npos && word.rfind("arcade:", 0) != 0) {
@@ -116,7 +128,11 @@ KeyScript::Due KeyScript::update(double now, platform::Window& window, const std
         if (heldAxis_ >= 0) window.scriptPadAxis(platform::GamepadAxis(heldAxis_), 0.0f);
         heldButton_ = heldAxis_ = -1;
     }
-    while (next_ < steps_.size() && held_ == platform::Key::Count && heldButton_ < 0 && heldAxis_ < 0 &&
+    if (fingerDown_ && now >= releaseAt_) {
+        window.scriptPointer(platform::PointerEvent::Kind::Up, fingerX_, fingerY_);
+        fingerDown_ = false;
+    }
+    while (next_ < steps_.size() && held_ == platform::Key::Count && heldButton_ < 0 && heldAxis_ < 0 && !fingerDown_ &&
            now >= readyAt_) {
         const Step& s = steps_[next_];
         if (s.kind == Step::Kind::Until) {
@@ -159,6 +175,12 @@ KeyScript::Due KeyScript::update(double now, platform::Window& window, const std
                 break;
             case Step::Kind::PadConnected:
                 window.scriptPadConnected(s.connected);
+                break;
+            case Step::Kind::Tap:
+                window.scriptPointer(platform::PointerEvent::Kind::Down, s.x, s.y);
+                fingerDown_ = true, fingerX_ = s.x, fingerY_ = s.y;
+                releaseAt_ = now + s.seconds;
+                readyAt_ = releaseAt_ + kGap;
                 break;
             case Step::Kind::Until:
                 break;

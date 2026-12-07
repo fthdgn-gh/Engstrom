@@ -1,0 +1,42 @@
+#pragma once
+
+// Taps and swipes from the screen's pointers (platform::PointerEvent): how
+// a phone works the game's menus (docs/port/touch.md). Distances are in
+// screen heights, so a gesture is the same size on any screen.
+
+#include "platform/platform.h"
+
+#include <cstdint>
+#include <map>
+#include <vector>
+
+namespace input {
+
+struct Gesture {
+    enum class Kind : uint8_t { Tap, Swipe };
+    Kind kind = Kind::Tap;
+    float x = 0, y = 0;  // where the finger went down (fractions of the window)
+    int dx = 0, dy = 0;  // a swipe's direction: one of them -1 or 1 (dy 1: down)
+};
+
+class Gestures {
+public:
+    static constexpr float kTapSlop = 0.04f;      // a tap moves less (screen heights)
+    static constexpr float kSwipeLength = 0.08f;  // a swipe moves this far
+    static constexpr double kTapSeconds = 0.5;    // a tap is let go sooner
+
+    // This frame's events at `now` (seconds) on a screen `aspect` (width
+    // over height) wide: the gestures they end or make. A swipe is given
+    // once, as soon as it is long enough; that finger then taps no more.
+    std::vector<Gesture> update(const std::vector<platform::PointerEvent>& events, double now, float aspect);
+
+private:
+    struct Track {
+        float x0 = 0, y0 = 0;
+        double since = 0;
+        bool swiped = false;
+    };
+    std::map<uint64_t, Track> tracks_;
+};
+
+} // namespace input

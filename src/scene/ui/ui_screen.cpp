@@ -960,6 +960,22 @@ void UiScreen::drawMenu(gfx::Device& device, const assets::UiElement& e, State& 
         } else {
             x = x - float(count) * 0.5f * W * ih + float(i) * (W * ih + 3.0f) + 0.5f * ih * W;
         }
+        // The row's place, for a touch: in view (inside a clipped menu's
+        // box) and slid in.
+        if (v.revealed - float(i) >= 1.0f) {
+            const bool textured = !it.unselected.empty() || !it.selected.empty();
+            Drawn row{bx, 0, bw, 0, e.id, i, !vertical, {}};
+            if (vertical) {
+                const float tall = centred ? ih * H + 2.0f : pitch;
+                row.y = y - tall * 0.5f, row.h = tall;
+            } else {
+                const float wide = centred && widest != 0.0f && W * ih < widest ? widest * 1.2f : W * ih;
+                const float mid = textured ? x : x + capWidth * 0.5f;  // (a caption is drawn from x)
+                row.x = mid - wide * 0.5f, row.w = wide, row.y = by, row.h = bh;
+            }
+            const bool seen = !clip || !vertical || (row.y + row.h * 0.5f >= by && row.y + row.h * 0.5f <= by + bh);
+            if (seen) drawn_.push_back(row);
+        }
 
         // A textured item: the box's width and a row high (vertical), or an
         // item wide and the box's height (horizontal).
@@ -1101,7 +1117,8 @@ float UiScreen::textStep(float width, float height, const std::string& fontName,
     const Font* drawn = font(fontName, nativeFontWidth(width, height));
     const Font* base = font(fontName, 800);
     if (!drawn || !base || base->data.lineHeight() <= 0) return pixels * textScale(width, height);
-    const float size = float(drawn->data.lineHeight()) * nativeDrawScale(width, height) / float(base->data.lineHeight());
+    const float size =
+        float(drawn->data.lineHeight()) * nativeDrawScale(width, height) / float(base->data.lineHeight());
     return pixels * std::max(size, 1.0f);
 }
 
@@ -1117,6 +1134,7 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
     lastDraw_ = seconds;
     width_ = std::max(width, 1.0f);
     height_ = std::max(height, 1.0f);
+    drawn_.clear();
     const float full[4] = {0, 0, 1, 1};
     // Text set by code goes to the first element of an id only, as the
     // game's lookup by name finds (hud_cruise has two SCORE elements: the
@@ -1156,6 +1174,7 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
             sp.width = w;
         }
         const bool additive = e.find("Additive") != nullptr;
+        if (type == "button") drawn_.push_back({x, y, w, h, e.id, -1, false, "", true});
 
         if (type == "movie") {
             // The movie's picture across the element (its Colour is not used).
@@ -1193,6 +1212,7 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
         colour[3] *= alpha;
         const assets::UiProperty* tp = e.find("Texture");
         const std::string texName = !s.texture.empty() ? s.texture : tp && !tp->values.empty() ? tp->values[0] : "";
+        if (!texName.empty() && type != "menu") drawn_.push_back({x, y, w, h, e.id, -1, false, core::toLower(texName)});
         const assets::UiProperty* uvs = e.find("UVs");
         float uv[4] = {number(uvs, 0, 0.0f), number(uvs, 2, 0.0f), number(uvs, 1, 1.0f), number(uvs, 3, 1.0f)};
         if (s.hasUVs) {  // (u0, v0, u1, v1) from u0 u1 v0 v1

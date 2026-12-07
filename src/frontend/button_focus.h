@@ -20,10 +20,18 @@ namespace frontend {
 class ButtonFocus {
 public:
     explicit ButtonFocus(const assets::UiWindow& window);
+    ~ButtonFocus();
+    ButtonFocus(const ButtonFocus&) = delete;
+    ButtonFocus& operator=(const ButtonFocus&) = delete;
+
+    // The focus last made for that window and still alive (a touch on a
+    // button focuses it), else null.
+    static ButtonFocus* of(const assets::UiWindow& window);
 
     // The focused button's id as the file writes it; empty when none.
     const std::string& focused() const { return focused_; }
     bool focused(const std::string& id) const;  // any case
+    bool shown(const std::string& id) const;    // a button of its, not hidden (any case)
     void focus(const std::string& id);          // any case; unknown ids are ignored
     void setHidden(const std::string& id, bool hidden);
     // The button `id` now moves to `to` on `direction` (Up, Down, Left, Right).

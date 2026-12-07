@@ -32,6 +32,10 @@ public:
 
     // Selects `index` at once (no easing), clamped to the items.
     void select(int index);
+    // Moves the selection to `index` as a step's move does (the highlight
+    // eases there): a touch on that row. False when it is not an enabled
+    // row other than the selected one.
+    bool moveTo(int index);
     int selected() const { return selected_; }
     const MenuItem* selectedItem() const;       // null when empty
     int find(const std::string& action) const;  // the first item with that action word (any case), -1 none

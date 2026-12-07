@@ -22,6 +22,7 @@
 #include "gfx/device.h"
 #include "input/actions.h"
 #include "input/prompt_device.h"
+#include "input/touch_gestures.h"
 #include "menu_stats.h"
 #include "platform/platform.h"
 #include "play/controls_preset.h"
@@ -514,6 +515,7 @@ int run(int argc, char** argv) {
     bool latchedPress = false;
     frontend::UiInput uiInput;
     play::UiKeyReader keyReader;
+    input::Gestures gestures;  // a phone's taps and swipes on the menus
     float nextShot = 0.0f;
     int shotCount = 0;
     if (!args.shots.empty()) std::filesystem::create_directories(args.shots);
@@ -776,7 +778,36 @@ int run(int argc, char** argv) {
         const bool down = anyDown(window->devices());
         const bool pressed = down && !wasDown;
         wasDown = down;
+        // A finger on the screen holds as a key does (the Juice Games logo
+        // skips while one is held); its press is its tap, below.
+        const bool held = down || !window->devices().pointers.empty();
         frontend::UiKeys keys = keyReader.read(ui);
+        // Touch (docs/port/touch.md): a tap on a row or a key prompt does
+        // what the keys would, and counts as a key pressed; a swipe is a
+        // direction. The menus are drawn in the centred layout area.
+        {
+            const float sw = float(settings.windowWidth), sh = float(settings.windowHeight);
+            const float left = (sw - settings.layoutWidth()) * 0.5f;
+            const auto action = [&](const std::string& texture) { return promptPictures->action(texture); };
+            for (const input::Gesture& g :
+                 gestures.update(window->devices().pointerEvents, window->timeSeconds(), sw / std::max(sh, 1.0f))) {
+                if (g.kind == input::Gesture::Kind::Tap) {
+                    const frontend::UiKeys t = frontEnd.tap(g.x * sw - left, g.y * sh, action, 0.09f * sh);
+                    latched.left = latched.left || t.left;
+                    latched.right = latched.right || t.right;
+                    latched.start = latched.start || t.start;
+                    latched.select = latched.select || t.select;
+                    latched.back = latched.back || t.back;
+                    for (size_t i = 0; i < t.extra.size(); ++i) latched.extra[i] = latched.extra[i] || t.extra[i];
+                    latchedPress = true;
+                } else {
+                    latched.left = latched.left || g.dx < 0;
+                    latched.right = latched.right || g.dx > 0;
+                    latched.up = latched.up || g.dy < 0;
+                    latched.down = latched.down || g.dy > 0;
+                }
+            }
+        }
         // The right stick turns the menus' car views (the dealer's, the
         // workshop's).
         play::ShowroomView::setStick(ui.value("AXIS2_X"), ui.value("AXIS2_Y"));
@@ -795,7 +826,7 @@ int run(int argc, char** argv) {
         while (pending >= kStep) {
             ++steps;
             const frontend::UiKeys stepKeys = latched;
-            frontEnd.step(uiInput.step(stepKeys, kStep), keys, latchedPress, down, kStep);
+            frontEnd.step(uiInput.step(stepKeys, kStep), keys, latchedPress, held, kStep);
             // Taps are used up; held directions carry on into the next step.
             latched = {};
             latched.left = keys.left, latched.right = keys.right, latched.up = keys.up, latched.down = keys.down;

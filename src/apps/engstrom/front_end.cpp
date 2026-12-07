@@ -10,6 +10,7 @@
 #include "core/log.h"
 #include "core/sections.h"
 #include "core/text.h"
+#include "frontend/button_focus.h"
 #include "game/career/career_cheats.h"
 #include "platform/platform.h"
 #include "video/decoder.h"
@@ -1327,6 +1328,11 @@ void FrontEnd::step(frontend::UiCode code, const frontend::UiKeys& held, bool an
     static core::Section& windowStep = core::section("menu step: window");
     static core::Section& screenStep = core::section("menu step: screen");
     held_ = held;
+    if (touchHoldSeconds_ > 0.0f) {
+        held_.left = held_.left || touchHold_.left;
+        held_.right = held_.right || touchHold_.right;
+        touchHoldSeconds_ -= seconds;
+    }
     clock_ += seconds;
     stepSoundtrack(seconds);
     {
@@ -1352,11 +1358,95 @@ void FrontEnd::step(frontend::UiCode code, const frontend::UiKeys& held, bool an
         const core::SectionTimer timer(windowStep);
         m = w.step(code, seconds);
     }
-    lastMoved_ = m.moved;
-    if (m.moved) sounds_.play("SELECT");
+    lastMoved_ = m.moved || touchMoved_;
+    touchMoved_ = false;
+    if (lastMoved_) sounds_.play("SELECT");
     for (int i = 0; i < m.swooshes; ++i) sounds_.play("SWOOSH");
     const core::SectionTimer timer(screenStep);
     stepScreen(name, code, anyPressed, anyHeld, seconds);
+}
+
+frontend::UiKeys FrontEnd::tap(float x, float y, const std::function<std::string(const std::string&)>& promptAction,
+                               float reach) {
+    frontend::UiKeys keys;
+    const std::string name = navigator_.top();
+    if (navigator_.frozen()) return keys;
+    if (navigator_.message()) return messageBox_ ? messageBox_->tap(x, y, promptAction, reach) : keys;
+    if (name.empty()) return keys;
+    play::FrontEndWindow& w = window(name);
+    play::FrontEndWindow::Touched t = w.touched(x, y, promptAction, reach);
+    // A key prompt may be another window's: the overlay's, or one below
+    // the top (the footer); only its prompts answer, not its rows.
+    if (t.row < 0 && t.action.empty()) {
+        std::vector<std::string> others;
+        if (!navigator_.overlay().empty()) others.push_back(navigator_.overlay());
+        const std::vector<std::string>& stack = navigator_.stack();
+        for (auto it = stack.rbegin(); it != stack.rend(); ++it) {
+            if (*it != name) others.push_back(*it);
+        }
+        for (const std::string& other : others) {
+            const play::FrontEndWindow::Touched o = window(other).touched(x, y, promptAction, reach);
+            if (!o.action.empty()) {
+                t = o;
+                break;
+            }
+        }
+    }
+    if (t.arrow != 0) {
+        // The arrow's row or button chosen (if another), then its value
+        // stepped; a slider's for a moment (it moves while held: 10%).
+        if (t.row >= 0 && t.row != t.selected) {
+            if (frontend::Menu* menu = w.menus().find(t.menu); menu && menu->moveTo(t.row)) touchMoved_ = true;
+        }
+        if (!t.button.empty()) {
+            frontend::UiKeys ignored;
+            tapButton(w, t.button, ignored);
+        }
+        (t.arrow < 0 ? keys.left : keys.right) = true;
+        if (t.slider) {
+            touchHold_ = {};
+            (t.arrow < 0 ? touchHold_.left : touchHold_.right) = true;
+            touchHoldSeconds_ = 0.2f;
+        }
+        return keys;
+    }
+    if (!t.button.empty() && tapButton(w, t.button, keys)) return keys;
+    if (t.row < 0 && t.action.empty()) {
+        // (On a phone the log is the only way to see what was missed; a tap
+        // where nothing is drawn, as on a movie, is no miss.)
+        std::string near;
+        for (const std::string& n : navigator_.stack()) near += window(n).texturesNear(y, reach);
+        if (!navigator_.overlay().empty()) near += window(navigator_.overlay()).texturesNear(y, reach);
+        if (!near.empty()) {
+            core::logInfo("touch: nothing at " + std::to_string(int(x)) + "," + std::to_string(int(y)) + " on " + name +
+                          "; textures at that height:" + near);
+        }
+        return keys;
+    }
+    if (t.row >= 0) {
+        if (t.across && t.row != t.selected) {
+            (t.row < t.selected ? keys.left : keys.right) = true;
+        } else if (t.row == t.selected) {
+            keys.select = true;
+        } else if (frontend::Menu* menu = w.menus().find(t.menu); menu && menu->moveTo(t.row)) {
+            touchMoved_ = true;
+        }
+        return keys;
+    }
+    return frontend::keysFor(t.action);
+}
+
+bool FrontEnd::tapButton(play::FrontEndWindow& w, const std::string& id, frontend::UiKeys& keys) {
+    frontend::ButtonFocus* focus = frontend::ButtonFocus::of(w.screen().window());
+    if (!focus || !focus->shown(id)) return false;
+    if (focus->focused(id)) {
+        keys.select = true;
+        return true;
+    }
+    focus->focus(id);
+    for (const std::string& b : focus->buttons()) w.screen().setHighlighted(b, focus->focused(b));
+    touchMoved_ = true;
+    return true;
 }
 
 void FrontEnd::stepInfo(const std::string& name, const std::string& kind, frontend::UiCode code, float seconds) {

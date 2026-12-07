@@ -37,6 +37,13 @@ void Menu::select(int index) {
     scrolling_ = false;
 }
 
+bool Menu::moveTo(int index) {
+    if (index < 0 || index >= int(items_.size()) || index == selected_ || !items_[size_t(index)].enabled) return false;
+    selected_ = index;
+    scrollTo(selected_);
+    return true;
+}
+
 const MenuItem* Menu::selectedItem() const {
     return items_.empty() ? nullptr : &items_[size_t(selected_)];
 }
