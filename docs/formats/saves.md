@@ -165,33 +165,46 @@ section.
 
 The profile's options (the graphics are in `reg.cf1` instead,
 [startup.md](startup.md)), 0x30d bytes of fields; 32-bit values unless
-said:
+said, with a new driver's values (the game's defaults, then the player's
+choices):
 
-| Offset | Contents |
-|---|---|
-| 0x000, 0x004, 0x008 | MUSIC, SFX, SPEECH (floats 0..1) |
-| 0x00c | sound mode |
-| 0x020 | the crew's logo (0..18, the order of CREATE NEW DRIVER's choice) |
-| 0x010, 0x014, 0x018 | custom race: time limit (float, minutes), laps, cars |
-| 0x024 | USE STEERING WHEEL |
-| 0x028, 0x02c, 0x030, 0x034 | TRACK MAP, DRIVER AID INFO, AUTO-GEARS, AUTO-GEARS (player 2) |
-| 0x038, 0x03c | the race camera, players 1 and 2 |
-| 0x040 | UNITS: 0 KPH |
-| 0x048 | four controller action-map numbers |
-| 0x058, 0x05c | custom race: the last time of day (1..4), weather (1 clear, 2 wet) |
-| 0x060 | the crew's name (15 bytes of text) |
-| 0x151 | 16 bytes: the SOUNDTRACKS ticks (**Open:** which bit is which track) |
-| 0x161 | the number of soundtracks seen |
-| 0x21d | USE FORCE FEEDBACK (0x221: a second value, not decoded) |
-| 0x225 | SPEED DEPENDENT STEERING, 0 = ticked (0x229: a second value) |
-| 0x22d | FORCE FEEDBACK strength (a float; 0x231: a second one) |
-| 0x23d | STEERING SENSITIVITY (a float; 0x241: a second one) |
-| 0x245 | the crew's car scheme, 17 values: base, metallic, pearlescent colours, metallic and pearlescent shine (floats), the dials' two colours, tint (float 0..1), sponsor decals shown, their colour, the decal, its colour, rim colour, rim coloured, rim, neon, its colour (docs/formats/career.md, "The crew's scheme"; **Open:** a new profile's) |
-| 0x289 | A.I. DIFFICULTY: 0 normal, 1 hard |
-| 0x28d, 0x2cd | VOICE: the input and output devices' names (64 bytes each, 0-ended) |
+| Offset | Contents | New driver |
+|---|---|---|
+| 0x000, 0x004, 0x008 | MUSIC, SFX, SPEECH (floats 0..1) | 0.9, 0.75, 1.0 |
+| 0x00c | sound mode | 1 |
+| 0x010, 0x014, 0x018 | custom race: time limit (float, minutes), laps, cars | 3.0, 3, 2 |
+| 0x01c | not decoded (**Open:** no reader found) | 1 |
+| 0x020 | the crew's logo (0..18, the order of CREATE NEW DRIVER's choice) | as chosen |
+| 0x024 | USE STEERING WHEEL | 0 |
+| 0x028, 0x02c, 0x030, 0x034 | TRACK MAP, DRIVER AID INFO, AUTO-GEARS, AUTO-GEARS (player 2) | 1 each |
+| 0x038, 0x03c | the race camera, players 1 and 2 | 0, 0 |
+| 0x040 | UNITS: 0 KPH, 1 MPH | 1 in English, 0 in the other languages |
+| 0x044 | online: the local user shown as online (0: "Offline") | 1 |
+| 0x048 | four controller action-map numbers | 0 each |
+| 0x058, 0x05c | custom race: the last time of day (1..4), weather (1 clear, 2 wet) | 2, 1 |
+| 0x060 | the crew's name (15 bytes of text; 0-ended when shorter) | as typed |
+| 0x06f, 0x0ad, 0x113 | GameSpy nick, e-mail, password (UTF-16; 0x3e, 0x66, 0x3e bytes) | empty |
+| 0x151 | 16 bytes: the SOUNDTRACKS ticks (**Open:** which bit is which track) | all set |
+| 0x161 | the number of soundtracks seen | not written by the game (any value acts the same while every tick is set; the port writes 25, which the first SOUNDTRACKS page writes) |
+| 0x165 | online, arcade CREATE: access, the lobby name (UTF-16, 32 bytes), two values no reader reaches, LEVEL (0..7, 9999 any), MODS (0..2), COLLISION | 0, empty, 0, –, 9999, 1, 1 |
+| 0x19d | online, arcade SEARCH: MIN PLAYERS, then STATUS, LEVEL, MODS, COLLISION (9999 any) | 1, 9999 × 4 |
+| 0x1b1 | online, career CREATE: access, the lobby name, two values no reader reaches, TEAM RACE, the lower and upper classes, CRITERIA TYPE, CRITERIA, PINK SLIP, COLLISION | 0, empty, 0, –, 1, 7, 0, 0, 0, 0, 1 |
+| 0x1f9 | online, career SEARCH: MIN PLAYERS, STATUS, TEAM RACE, the lower and upper classes, CRITERIA TYPE, CRITERIA, PINK SLIP, COLLISION | 1, 9999, 9999, 7, 0, 9999, 9999, 0, 9999 |
+| 0x21d | USE FORCE FEEDBACK (0x221: a second value, not decoded) | 1, 1 |
+| 0x225 | SPEED DEPENDENT STEERING, 0 = ticked (0x229: a second value) | 0, 0 |
+| 0x22d | FORCE FEEDBACK strength (a float; 0x231: a second one) | 0.5, 0.5 |
+| 0x235 | two values not decoded (**Open:** no reader found) | 1, 1 |
+| 0x23d | STEERING SENSITIVITY (a float; 0x241: a second one) | 0.5, 0.5 |
+| 0x245 | the crew's car scheme, 17 values: base, metallic, pearlescent colours, metallic and pearlescent shine (floats), the dials' two colours, tint (float 0..1), sponsor decals shown, their colour, the decal, its colour, rim colour, rim coloured, rim, neon, its colour (docs/formats/career.md, "The crew's scheme") | white, black, white, 0.5, 0.1, −1, −1, 0.0, 0, −1, −1, −1, −1, 0, −1, −1, −1 |
+| 0x289 | A.I. DIFFICULTY: 0 normal, 1 hard | 0 |
+| 0x28d, 0x2cd | VOICE: the input and output devices' names (64 bytes each, 0-ended) | "none", "none" |
 
-The rest holds fields not decoded yet; text fields keep leftover bytes
-after their 0.
+The game's reader checks nothing. Text fields keep leftover bytes after
+their 0, and so do the two lobby values marked – (the game's new driver
+leaves them as memory held them); the port writes 0 there. The scheme's
+first five values come from a profile's construction only, so a driver
+the game makes after another profile was loaded in the same session
+takes that profile's colours and shines.
 
 ## The port
 
@@ -229,13 +242,15 @@ unread (a warning in the log).
 CREATE NEW DRIVER makes the profile in the port's folder
 (`profiles\P<name>`): `USERDATA`, and a `juicey.dat` with the new
 profile's `ArcadeUnlock.sav` and `UIHelp.sav` (byte for byte the game's
-for a new profile) and a `CMSGlobal.sav` made as the game's driver save
-makes one: a new career (its draws the port's), its intro flag 0, the
-phone chosen. That is enough: the game's reader checks nothing, and
-CAREER on a profile whose flag is 0 resets the whole career before it is
-used, keeping only the phone's model. Its `settings.dat` is not written
-yet, so the game cannot load a profile made by the port until it is; the
-crew's name and logo wait in `profile.toml` beside it.
+for a new profile), a `CMSGlobal.sav` made as the game's driver save
+makes one (a new career, its draws the port's, its intro flag 0, the
+phone chosen: enough, as the game's reader checks nothing and CAREER on a
+profile whose flag is 0 resets the whole career before it is used,
+keeping only the phone's model) and a `settings.dat` with a new driver's
+values (above; the game's own for every byte it reads), so the game loads
+it as one of its own. Profiles Engstrom made before then have no
+`settings.dat`; their crew's name, logo and scheme are read from the
+`profile.toml` beside them.
 The new profile is then the one in use. DELETE removes the port's copy;
 a profile of the game's (the copy's source or the profile itself) is
 hidden from the port's list (`profiles\hidden.toml`), its files left as

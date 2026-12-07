@@ -56,4 +56,11 @@ std::string profileFolderName(const std::string& name);
 // all 0 (docs/formats/saves.md).
 inline constexpr size_t kUiHelpSize = 13 * 4;
 
+// settings.dat: the profile's options, 0x30d bytes (docs/formats/saves.md).
+inline constexpr size_t kSettingsSize = 0x30d;
+// A new driver's: the game's defaults, with the crew's name (up to 15
+// characters), its logo (0..18) and UNITS (KPH or MPH, the game's default
+// for the language); the bytes no reader reaches are 0.
+std::vector<uint8_t> newProfileSettings(const std::string& crew, int logo, bool kph);
+
 } // namespace assets

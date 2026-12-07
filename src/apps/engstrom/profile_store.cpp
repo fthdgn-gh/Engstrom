@@ -165,15 +165,9 @@ bool ProfileStore::create(const NewProfile& profile, const assets::ArcadeSave& a
         {"UIHelp.sav", std::vector<uint8_t>(assets::kUiHelpSize, 0)},
     };
     if (!profile.career.empty()) sections["CMSGlobal.sav"] = profile.career;
-    const std::string details =
-        "# Engstrom: what this profile's juicey.dat cannot hold yet (its\n"
-        "# settings.dat and CMSGlobal.sav are not written; docs/formats/saves.md).\n"
-        "crew = \"" +
-        profile.crew + "\"\nlogo = " + std::to_string(profile.logo) +
-        "  # 0..18\nphone = " + std::to_string(profile.phone) + "  # 0..5\n";
+    sections["settings.dat"] = assets::newProfileSettings(profile.crew, profile.logo, profile.kph);
     if (!writeFile(folder / "USERDATA", assets::writeProfileName(profile.name)) ||
-        !writeFile(folder / "juicey.dat", assets::writeSaveSet(sections)) ||
-        !writeFile(folder / "profile.toml", {details.begin(), details.end()})) {
+        !writeFile(folder / "juicey.dat", assets::writeSaveSet(sections))) {
         core::logWarning("profile " + profile.name + ": cannot write " + folder.string());
         return false;
     }

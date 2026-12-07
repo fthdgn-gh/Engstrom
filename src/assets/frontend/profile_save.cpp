@@ -156,6 +156,75 @@ std::vector<uint8_t> writeProfileName(const std::string& name) {
     return out;
 }
 
+std::vector<uint8_t> newProfileSettings(const std::string& crew, int logo, bool kph) {
+    // docs/formats/saves.md, "settings.dat": the game's defaults for a new
+    // driver, field by field.
+    std::vector<uint8_t> out(kSettingsSize, 0);
+    const auto i32 = [&](size_t at, int32_t v) {
+        for (int k = 0; k < 4; ++k) out[at + size_t(k)] = uint8_t(uint32_t(v) >> (8 * k));
+    };
+    const auto f32 = [&](size_t at, float v) {
+        int32_t bits = 0;
+        std::memcpy(&bits, &v, 4);
+        i32(at, bits);
+    };
+    f32(0x000, 0.9f);   // MUSIC
+    f32(0x004, 0.75f);  // SFX
+    f32(0x008, 1.0f);   // SPEECH
+    i32(0x00c, 1);      // sound mode
+    f32(0x010, 3.0f);   // custom race: time limit (minutes), laps, cars
+    i32(0x014, 3);
+    i32(0x018, 2);
+    i32(0x01c, 1);     // (not decoded)
+    i32(0x020, logo);  // the crew's logo
+    i32(0x028, 1);     // TRACK MAP, DRIVER AID INFO, AUTO-GEARS (players 1, 2)
+    i32(0x02c, 1);
+    i32(0x030, 1);
+    i32(0x034, 1);
+    i32(0x040, kph ? 0 : 1);  // UNITS
+    i32(0x044, 1);            // online: the local user shown as online
+    i32(0x058, 2);            // custom race: time of day, weather
+    i32(0x05c, 1);
+    // The crew's name: 15 bytes, a 0 after it when shorter (the game reads
+    // the 15 into a zeroed buffer of 16).
+    for (size_t k = 0; k < crew.size() && k < 15; ++k) out[0x060 + k] = uint8_t(crew[k]);
+    for (size_t k = 0x151; k < 0x161; ++k) out[k] = 0xff;  // SOUNDTRACKS: every track
+    i32(0x161, 25);                                        // the tracks seen (the game leaves it unset)
+    // The online lobbies' choices: arcade CREATE (LEVEL any, MODS 1,
+    // COLLISION) and SEARCH (MIN_PLAYERS 1, the rest any); career CREATE
+    // (TEAM_RACE, classes 7..0, COLLISION) and SEARCH.
+    constexpr int32_t kAny = 9999;
+    i32(0x191, kAny);
+    i32(0x195, 1);
+    i32(0x199, 1);
+    i32(0x19d, 1);
+    for (size_t at = 0x1a1; at < 0x1b1; at += 4) i32(at, kAny);
+    i32(0x1dd, 1);
+    i32(0x1e1, 7);
+    i32(0x1f5, 1);
+    const int32_t careerSearch[9] = {1, kAny, kAny, 7, 0, kAny, kAny, 0, kAny};
+    for (size_t k = 0; k < 9; ++k) i32(0x1f9 + 4 * k, careerSearch[k]);
+    i32(0x21d, 1);  // USE FORCE FEEDBACK (and its second value)
+    i32(0x221, 1);
+    f32(0x22d, 0.5f);  // FORCE FEEDBACK strength
+    f32(0x231, 0.5f);
+    i32(0x235, 1);  // (not decoded)
+    i32(0x239, 1);
+    f32(0x23d, 0.5f);  // STEERING SENSITIVITY
+    f32(0x241, 0.5f);
+    // The crew's car scheme: white base and pearl, black metallic, shines
+    // 0.5 and 0.1, the rest unset (-1) or 0.
+    const uint32_t scheme[17] = {0xffffffffu, 0xff000000u, 0xffffffffu, 0,           0,           0xffffffffu,
+                                 0xffffffffu, 0,           0,           0xffffffffu, 0xffffffffu, 0xffffffffu,
+                                 0xffffffffu, 0,           0xffffffffu, 0xffffffffu, 0xffffffffu};
+    for (size_t k = 0; k < 17; ++k) i32(0x245 + 4 * k, int32_t(scheme[k]));
+    f32(0x245 + 4 * 3, 0.5f);
+    f32(0x245 + 4 * 4, 0.1f);
+    // VOICE: no input or output device.
+    for (const size_t at : {size_t(0x28d), size_t(0x2cd)}) std::memcpy(&out[at], "none", 4);
+    return out;
+}
+
 std::string profileFolderName(const std::string& name) {
     std::string folder = "P" + name;
     for (char& c : folder) {

@@ -356,7 +356,9 @@ int run(int argc, char** argv) {
     actions.exists = [&](const std::string& name) { return profiles.exists(name); };
     actions.create = [&](const std::string& name, const std::string& crew, int logo, int phone,
                          const assets::ArcadeSave& arcade, const std::vector<uint8_t>& career) {
-        if (!profiles.create({name, crew, logo, phone, career}, arcade)) return false;
+        // UNITS as the game sets a new driver's: MPH in English, else KPH.
+        const bool kph = assets::language().id != "english";
+        if (!profiles.create({name, crew, logo, phone, career, kph}, arcade)) return false;
         frontEnd.loadArcadeSave(arcade);
         takeUp(name);
         return true;

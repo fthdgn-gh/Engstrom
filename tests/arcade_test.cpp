@@ -281,6 +281,18 @@ void testSave() {
           "USERDATA: 1.38, the name in UTF-16, then 0");
     check(assets::profileFolderName("my crew") == "Pmy_crew" && assets::profileFolderName("abc") == "Pabc",
           "a profile's folder: P and the name, spaces as _");
+    // A new driver's settings.dat: the game's defaults, the choices in place.
+    const std::vector<uint8_t> settings = assets::newProfileSettings("Fifteen letters", 3, false);
+    const auto at = [&](size_t k) {
+        return uint32_t(settings[k]) | uint32_t(settings[k + 1]) << 8 | uint32_t(settings[k + 2]) << 16 |
+               uint32_t(settings[k + 3]) << 24;
+    };
+    check(settings.size() == 0x30d && at(0x000) == 0x3f666666 && at(0x018) == 2 && at(0x020) == 3 && at(0x040) == 1 &&
+              std::string(settings.begin() + 0x60, settings.begin() + 0x6f) == "Fifteen letters" && at(0x191) == 9999 &&
+              at(0x23d) == 0x3f000000 && at(0x245) == 0xffffffffu && at(0x249) == 0xff000000u &&
+              at(0x255) == 0x3dcccccd && std::string(reinterpret_cast<const char*>(&settings[0x28d])) == "none",
+          "a new driver's settings.dat: volumes, cars, logo, MPH, crew name, lobbies, steering, scheme, voice");
+    check(assets::newProfileSettings("x", 0, true)[0x040] == 0, "UNITS 0 (KPH) for a language other than English");
 }
 
 int main() {

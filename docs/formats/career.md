@@ -1489,9 +1489,11 @@ pays (not counted in the car's investment) and the car keeps the look.
 "THIS SCHEME IS ALREADY APPLIED" (1920) when nothing differs (a crew PROTO
 decal matching any). Before either, the scheme's tint and shines within
 0.05 of the car's are taken as the car's. BACK puts the car's own look
-back. The scheme's other readers (crew races?) are **Open**, and so is a
-new profile's scheme (the port: all 0). A profile Engstrom made, which
-has no `settings.dat` yet, keeps it in its `profile.toml` (`crew-scheme`).
+back. The scheme's other readers (crew races?) are **Open**. A new
+profile's scheme: white base and pearl, black metallic, shines 0.5 and
+0.1, the rest unset ([saves.md](saves.md#settingsdat)). A profile Engstrom
+made before it wrote `settings.dat` keeps it in its `profile.toml`
+(`crew-scheme`).
 
 ## Dynamometer
 

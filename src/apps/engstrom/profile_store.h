@@ -31,17 +31,18 @@ public:
     bool exists(const std::string& name) const;  // any case
 
     // A new profile (CREATE NEW DRIVER): its name, its crew's name, logo
-    // (0..18) and phone (0..5), and its career section (none: not written).
+    // (0..18) and phone (0..5, in its career), its career section (none: not
+    // written), and UNITS (the game's default for the language).
     struct NewProfile {
         std::string name, crew;
         int logo = 0, phone = 0;
         std::vector<uint8_t> career;
+        bool kph = false;
     };
-    // Made in Engstrom's folders (one of the same name replaced): USERDATA,
-    // juicey.dat with `arcade` and an empty UIHelp.sav, and profile.toml
-    // with what juicey.dat cannot hold yet (the crew; its settings.dat and
-    // CMSGlobal.sav are not written: docs/formats/saves.md). False when it
-    // cannot be written.
+    // Made in Engstrom's folders (one of the same name replaced): USERDATA
+    // and juicey.dat, all four sections as the game writes a new driver's
+    // (`arcade`, an empty UIHelp.sav, the career and settings.dat;
+    // docs/formats/saves.md). False when it cannot be written.
     bool create(const NewProfile& profile, const assets::ArcadeSave& arcade);
     // DELETE: Engstrom's copy removed; a profile of the game's is hidden
     // (its files untouched). False when it cannot be done.
