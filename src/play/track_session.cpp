@@ -599,6 +599,7 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
         // The replay opens on a new TV shot if the director was running
         // (the first frame's cut), following the player.
         if (director) tv_.cut();
+        if (director && splitting()) views_[1].tv.cut();  // the director starts in both views
         if (!replayScreen_) {
             replayScreen_ = std::make_unique<ReplayScreen>(device_, config_.screen, screen_->strings(),
                                                            driver_->session().carCount());
@@ -889,14 +890,18 @@ TrackSession::Event TrackSession::update(float seconds) {
                 waitForReplay("restart_replay");
                 return Event::None;
             case ReplayScreen::Command::ChangeView:
-                // TV shots -> near chase -> far chase -> TV shots.
-                if (tv_.active()) {
-                    tv_.stop();
-                    chase_.setView(game::ChaseCamera::View::Near);
-                } else if (chase_.view() == game::ChaseCamera::View::Near) {
-                    chase_.setView(game::ChaseCamera::View::Far);
-                } else {
-                    tv_.cut();
+                // TV shots -> near chase -> far chase -> TV shots; split
+                // screen: both views (split-screen.md, "Replay").
+                for (int i = 0; i < (splitting() ? 2 : 1); ++i) {
+                    ViewCameras& v = views_[size_t(i)];
+                    if (v.tv.active()) {
+                        v.tv.stop();
+                        v.chase.setView(game::ChaseCamera::View::Near);
+                    } else if (v.chase.view() == game::ChaseCamera::View::Near) {
+                        v.chase.setView(game::ChaseCamera::View::Far);
+                    } else {
+                        v.tv.cut();
+                    }
                 }
                 break;
             case ReplayScreen::Command::NextCar: {
@@ -1016,8 +1021,9 @@ void TrackSession::cameras(float seconds, bool openingEnded) {
               openingEnded);
     if (split) {
         const int second = secondTarget();
-        followCar(views_[1], second, secondActions_.get(), session.seats() > 1 && session.car(second).finished, seconds,
-                  openingEnded);
+        // (A replay is player 1's to work.)
+        followCar(views_[1], second, replayScreen_ ? nullptr : secondActions_.get(),
+                  session.seats() > 1 && session.car(second).finished, seconds, openingEnded);
     }
     const core::Mat4 p = driver_->placement(target);
     followedPoint_ = {p.m[3], p.m[7], p.m[11]};
@@ -1290,15 +1296,24 @@ void TrackSession::drawSplit(float seconds, float elapsed, bool showHud) {
         device_.endView();
     }
     soundJob.wait();
-    // The HUD waits for the opening's end (blank_split till then).
-    if (!pause_ || pause_->hudShown()) screen_->draw(device_, showHud, opening && !hudInIntro_, elapsed);
+    // The HUD waits for the opening's end (blank_split till then). A replay
+    // keeps the two views under its one screen (split-screen.md, "Replay").
+    if (!pause_ || pause_->hudShown()) {
+        if (replayScreen_) {
+            const float total = std::max(lastRace_.seconds(), game::RaceSession::kStep);
+            replayScreen_->draw(device_, width, height, elapsed, seconds, driver_->time() / total);
+        } else {
+            screen_->draw(device_, showHud, opening && !hudInIntro_, elapsed);
+        }
+    }
     if (pause_) pause_->draw(device_, width, height, elapsed, seconds);
+    if (replayWait_) replayWait_->draw(device_, width, height, replayWaitTime_);
     device_.endFrame();
 }
 
 void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool showHud) {
     const FrameStats::Timer timer(frameStats_, FrameStats::Part::Draw);
-    if (splitting() && !replayScreen_) {
+    if (splitting()) {
         drawSplit(seconds, elapsed, showHud);
         return;
     }

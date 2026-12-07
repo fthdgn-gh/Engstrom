@@ -140,6 +140,13 @@ their view only. Both views play the track intro together.
   DONE only: its one row, VIBRATION, is hidden); player 2 pausing leaves
   out VOICE. The MAP row shows NO and cannot change with two players.
 
+## Replay
+
+A replay from the results stays split: one `hud_replay` over the two views
+(the replay is chosen before the split HUD). CHANGE VIEW changes both
+views' cameras, and the TV director, started in view 0, starts in view 1
+too. (Which pads the game reads in it is Open; Engstrom: player 1's.)
+
 ## Sound
 
 One listener per view: every sound is heard from the nearer of the two
