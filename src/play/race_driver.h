@@ -268,8 +268,8 @@ public:
         session_.setAiLevel(level, throttle);
     }
     void setCareerGrid(bool on) {
-        careerGrid_ = on;
-        session_.setCareerGrid(on);
+        careerGrid_ = on || session_.seats() > 1;  // split screen: player 1 on pole, player 2 beside, always
+        session_.setCareerGrid(careerGrid_);
     }
     void setAutoGears(bool on) {
         autoGears_ = on;

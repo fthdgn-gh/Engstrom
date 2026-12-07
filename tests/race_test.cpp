@@ -619,6 +619,38 @@ int main() {
                   session.phase() == game::RaceSession::Phase::Finished,
               "split screen: over once both players have finished");
     }
+    {
+        // A split race's recording keeps player 2's steps and plays them back
+        // (and survives the file).
+        game::Replay recorded;
+        const auto run = [&](const game::Replay* play, game::Replay* record) {
+            game::RaceSession session(route, &ground, 1);
+            session.setCareerGrid(true);
+            session.addCar("p1", makeCar(), true);
+            session.addCar("p2", makeCar(), true);
+            session.placeOnGrid();
+            if (record) session.record(record);
+            if (play) session.play(play);
+            physics::VehicleControls go;
+            go.throttle = 1.0f;
+            go.steering = 0.3f;
+            for (int frame = 0; frame < 600; ++frame) {
+                session.setSeatControls(1, frame < 360 ? physics::VehicleControls{} : go);
+                session.update(1.0f / 60.0f, physics::VehicleControls{});
+            }
+            return session.drawnPlacement(1);
+        };
+        const core::Mat4 live = run(nullptr, &recorded);
+        const std::string path = "split_replay_test.jrp";
+        check(recorded.save(path), "split replay saves");
+        const auto loaded = game::Replay::load(path);
+        std::remove(path.c_str());
+        check(loaded && loaded->secondSteps.size() == recorded.steps.size() && !recorded.secondSteps.empty(),
+              "split replay: player 2's steps kept, one per step");
+        const core::Mat4 again = run(loaded ? &*loaded : nullptr, nullptr);
+        check(live.m[3] == again.m[3] && live.m[11] == again.m[11] && std::fabs(live.m[11]) > 0.0f,
+              "split replay: player 2's car where it was");
+    }
 
     check(game::SeatWindow::seatId("SPEED1") == "SPEED2" && game::SeatWindow::seatId("NOSBG") == "NOSBG2" &&
               game::SeatWindow::seatId("CURVEWARNING") == "CURVEWARNING2" &&

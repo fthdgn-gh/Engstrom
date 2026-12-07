@@ -121,16 +121,41 @@ int RaceSession::seats() const {
 }
 
 void RaceSession::seatSteps() {
-    // The other players (split screen): their gearbox as their own
-    // AUTO-GEARS says (a sprint manual only; the AI's automatic once
-    // finished), their reset. Player 1's are playerStep's.
+    // The other players (split screen), as playerStep does player 1's:
+    // their gearbox as their own AUTO-GEARS says (a sprint manual only; the
+    // AI's automatic once finished), their reset, their controls quantized
+    // as a recording keeps them; a replay's instead. (Run after playerStep:
+    // this step is stepIndex_ - 1.)
+    if (autopilot_) return;  // the AI drives every car
+    const size_t index = stepIndex_ - 1;
     for (int seat = 1; seat < kSeats; ++seat) {
         const int i = seatIndex(seat);
         if (i < 0) continue;
         Car& car = cars_[size_t(i)];
-        car.vehicle->automatic = (seatAutoGears_[size_t(seat)] && !sprint_) || car.finished;
-        if (recoverRequested_[size_t(seat)]) recover(i);
+        ReplayStep s;
+        if (playing_) {
+            if (index < playing_->secondSteps.size()) {
+                s = playing_->secondSteps[index];
+            } else {  // past the end: no input
+                s.gear = int8_t(car.vehicle->gear());
+                if (car.vehicle->automatic) s.flags |= ReplayStep::kAutomatic;
+            }
+            if (s.flags & ReplayStep::kRecover) recover(i);
+            car.vehicle->automatic = (s.flags & ReplayStep::kAutomatic) != 0;
+            car.vehicle->setGear(s.gear);
+        } else {
+            car.vehicle->automatic = (seatAutoGears_[size_t(seat)] && !sprint_) || car.finished;
+            s = ReplayStep::from(seatControls_[size_t(seat)]);
+            if (recoverRequested_[size_t(seat)]) {
+                s.flags |= ReplayStep::kRecover;
+                recover(i);
+            }
+            s.gear = int8_t(car.vehicle->gear());
+            if (car.vehicle->automatic) s.flags |= ReplayStep::kAutomatic;
+            if (recording_ && seat == 1) recording_->secondSteps.push_back(s);
+        }
         recoverRequested_[size_t(seat)] = false;
+        seatControls_[size_t(seat)] = s.controls();
     }
 }
 

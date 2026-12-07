@@ -101,6 +101,9 @@ public:
             bool autoGears = true, brakeReverses = false, rumble = true;
         };
         std::optional<SecondPlayer> secondPlayer;
+        // Player 1's devices (split screen: what PRESS START left them, e.g.
+        // the keyboard and wheel alone when player 2 took the only pad).
+        input::Seat seat;
         bool xboxEffects = false, showCollision = false, record = false;
         int reflection = 3;      // the game's REFLECTION option, 0-3
         float sfxVolume = 1.0f;  // the AUDIO page's SFX, 0..1

@@ -100,14 +100,14 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
                               : c.options ? loadPlayerControls(files, c.options->controlsPreset, folder, c.controls)
                                           : input::loadControls(files, input::userControlsFile(c.controls, folder),
                                                                 assets::language().letter);
-        actions_ = std::make_unique<input::Actions>(controls, "DRIVER1");
+        actions_ = std::make_unique<input::Actions>(controls, "DRIVER1", c.seat);
         if (c.secondPlayer) {
             // (None given: player 1's files, on player 2's device.)
             const auto& theirs = c.secondPlayer->controls.empty() ? controls : c.secondPlayer->controls;
             secondActions_ = std::make_unique<input::Actions>(theirs, "DRIVER1", c.secondPlayer->seat);
             secondUi_ = std::make_unique<input::Actions>(theirs, "UI", c.secondPlayer->seat);
         }
-        uiActions_ = std::make_unique<input::Actions>(controls, "UI");
+        uiActions_ = std::make_unique<input::Actions>(controls, "UI", c.seat);
         auto cld = track_->readRouteFile(".cld");
         if (!cld) throw std::runtime_error("the route has no collision (.cld)");
         collision_ = std::make_unique<physics::CollisionMesh>(assets::parseTrackCollision(*cld, "cld"));
@@ -665,7 +665,8 @@ void TrackSession::updateFeedback(float seconds, bool racing) {
     // version drops them).
     if (!driving) return;
     const game::PadRumble r = driver_->takePadRumble();
-    if (r.low > 0.0f || r.high > 0.0f) window_.rumble(0, r.low, r.high, 100);
+    const int pad = config_.seat.gamepad;  // player 1's (none: no rumble)
+    if (pad >= 0 && (r.low > 0.0f || r.high > 0.0f)) window_.rumble(size_t(pad), r.low, r.high, 100);
     // Split screen's player 2: their own pad, as their option says.
     const game::PadRumble second = driver_->takePadRumble(1);
     const auto& p2 = config_.secondPlayer;

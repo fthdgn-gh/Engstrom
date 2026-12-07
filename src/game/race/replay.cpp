@@ -80,14 +80,17 @@ float Replay::seconds() const {
 }
 
 bool Replay::save(const std::string& path) const {
-    // Runs of equal steps: a count, then the step.
+    // Runs of equal steps: a count, then the step; player 1's, then
+    // player 2's.
     std::vector<uint8_t> body;
-    for (size_t i = 0; i < steps.size();) {
-        size_t n = 1;
-        while (i + n < steps.size() && steps[i + n] == steps[i] && n < 0xFFFFFFFFu) ++n;
-        put32(body, uint32_t(n));
-        putStep(body, steps[i]);
-        i += n;
+    for (const std::vector<ReplayStep>* list : {&steps, &secondSteps}) {
+        for (size_t i = 0; i < list->size();) {
+            size_t n = 1;
+            while (i + n < list->size() && (*list)[i + n] == (*list)[i] && n < 0xFFFFFFFFu) ++n;
+            put32(body, uint32_t(n));
+            putStep(body, (*list)[i]);
+            i += n;
+        }
     }
     std::vector<uint8_t> file(kMagic, kMagic + 4);
     put32(file, kVersion);
@@ -98,6 +101,7 @@ bool Replay::save(const std::string& path) const {
     std::memcpy(&hold, &startHold, 4);
     put32(file, hold);
     put32(file, (autopilot ? 1u : 0u) | uint32_t(heat & 3) << 1);
+    put32(file, uint32_t(secondSteps.size()));
     const std::vector<uint8_t> packed = core::deflate(body);
     file.insert(file.end(), packed.begin(), packed.end());
     std::ofstream out(path, std::ios::binary);
@@ -116,7 +120,7 @@ std::optional<Replay> Replay::load(const std::string& path, std::string* error) 
     if (file.size() < 20 || std::memcmp(file.data(), kMagic, 4) != 0) return fail("not a replay");
     const uint32_t version = get32(&file[4]);
     if (version < 1 || version > kVersion) return fail("replay version " + std::to_string(version));
-    const size_t header = version == 1 ? 20 : version == 2 ? 24 : 28;
+    const size_t header = version == 1 ? 20 : version == 2 ? 24 : version == 3 ? 28 : 32;
     if (file.size() < header) return fail("not a replay");
     Replay r;
     r.race = int(get32(&file[8]));
@@ -131,15 +135,19 @@ std::optional<Replay> Replay::load(const std::string& path, std::string* error) 
         r.autopilot = (flags & 1u) != 0;
         r.heat = int(flags >> 1 & 3u);
     }
+    const uint32_t secondCount = version >= 4 ? get32(&file[28]) : 0;
     const auto body = core::inflate(std::vector<uint8_t>(file.begin() + ptrdiff_t(header), file.end()), bodySize);
     if (!body) return fail("damaged");
-    for (size_t p = 0; p + 4 + kStepBytes <= body->size(); p += 4 + kStepBytes) {
-        const uint32_t n = get32(&(*body)[p]);
-        const ReplayStep s = getStep(&(*body)[p + 4]);
-        if (r.steps.size() + n > count) return fail("more steps than its header says");
-        r.steps.insert(r.steps.end(), n, s);
+    size_t p = 0;
+    for (auto [list, total] : {std::pair{&r.steps, count}, std::pair{&r.secondSteps, secondCount}}) {
+        for (; list->size() < total && p + 4 + kStepBytes <= body->size(); p += 4 + kStepBytes) {
+            const uint32_t n = get32(&(*body)[p]);
+            const ReplayStep s = getStep(&(*body)[p + 4]);
+            if (list->size() + n > total) return fail("more steps than its header says");
+            list->insert(list->end(), n, s);
+        }
+        if (list->size() != total) return fail("fewer steps than its header says");
     }
-    if (r.steps.size() != count) return fail("fewer steps than its header says");
     return r;
 }
 

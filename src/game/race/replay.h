@@ -39,8 +39,8 @@ struct ReplayStep {
 };
 
 struct Replay {
-    // 1: no start hold (6 s); 2 adds it; 3 the flags.
-    static constexpr uint32_t kVersion = 3;
+    // 1: no start hold (6 s); 2 adds it; 3 the flags; 4 player 2's steps.
+    static constexpr uint32_t kVersion = 4;
 
     int race = 0;  // arcaderaces.txt number
     // Seconds from the race's setup to the go: 6 after the track intro, 4
@@ -49,6 +49,8 @@ struct Replay {
     bool autopilot = false;  // the AI drove the player's car (RaceSession::setAutopilot)
     int heat = 0;            // a Sprint's heat (0..3), which sets the grid
     std::vector<ReplayStep> steps;
+    // Split screen's player 2, step for step with `steps` (empty: one player).
+    std::vector<ReplayStep> secondSteps;
 
     float seconds() const;  // steps x the session's step
     bool save(const std::string& path) const;
