@@ -160,10 +160,11 @@ bool ProfileStore::create(const NewProfile& profile, const assets::ArcadeSave& a
         core::logWarning("profile " + profile.name + ": cannot make " + folder.string());
         return false;
     }
-    const std::map<std::string, std::vector<uint8_t>> sections = {
+    std::map<std::string, std::vector<uint8_t>> sections = {
         {"ArcadeUnlock.sav", assets::writeArcadeSave(arcade)},
         {"UIHelp.sav", std::vector<uint8_t>(assets::kUiHelpSize, 0)},
     };
+    if (!profile.career.empty()) sections["CMSGlobal.sav"] = profile.career;
     const std::string details =
         "# Engstrom: what this profile's juicey.dat cannot hold yet (its\n"
         "# settings.dat and CMSGlobal.sav are not written; docs/formats/saves.md).\n"

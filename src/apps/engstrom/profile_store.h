@@ -31,10 +31,11 @@ public:
     bool exists(const std::string& name) const;  // any case
 
     // A new profile (CREATE NEW DRIVER): its name, its crew's name, logo
-    // (0..18) and phone (0..5).
+    // (0..18) and phone (0..5), and its career section (none: not written).
     struct NewProfile {
         std::string name, crew;
         int logo = 0, phone = 0;
+        std::vector<uint8_t> career;
     };
     // Made in Engstrom's folders (one of the same name replaced): USERDATA,
     // juicey.dat with `arcade` and an empty UIHelp.sav, and profile.toml

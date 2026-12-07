@@ -124,7 +124,9 @@ the advice read the last one.
 
 In this order:
 
-1. The phone is reset; the first message waits 5 + 10·r seconds (one draw).
+1. The phone is reset, keeping its model (the one chosen as the driver was
+   made, or bought since); the first message waits 5 + 10·r seconds (one
+   draw).
 2. The rival car pool is built (its draws).
 3. The garage is filled from `cmsplayerscrewcollection.txt`, each car with
    the file's colours and otherwise the record's defaults; then the first

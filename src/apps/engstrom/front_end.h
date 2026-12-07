@@ -153,8 +153,11 @@ public:
         std::function<bool(const std::string&)> load;  // read and taken up; false: it could not be read
         std::function<bool(const std::string&)> exists;
         // CREATE NEW DRIVER's: the name, the crew's name, logo and phone, the
-        // fresh arcade progress; taken up as the profile in use.
-        std::function<bool(const std::string&, const std::string&, int, int, const assets::ArcadeSave&)> create;
+        // fresh arcade progress and the new career section; taken up as the
+        // profile in use.
+        std::function<bool(const std::string&, const std::string&, int, int, const assets::ArcadeSave&,
+                           const std::vector<uint8_t>&)>
+            create;
         std::function<bool(const std::string&)> remove;  // DELETE
     };
     void setProfiles(ProfileActions actions, std::string chosen) {

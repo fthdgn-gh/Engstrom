@@ -51,6 +51,11 @@ public:
     Entry enter();
     // NEW GAME confirmed.
     void newGame();
+    // A new driver's career section (CMSGlobal.sav): a new career with its
+    // intro not begun and the phone chosen; empty when the career's files
+    // cannot be read. (The game makes one again when CAREER is chosen:
+    // docs/formats/saves.md.)
+    std::vector<uint8_t> newProfileCareer(const std::string& name, const game::career::PlayerCrew& crew, int phone);
     // The career into the profile; false when it could not be written.
     bool save();
     // A cheat (game::career::cheatMoney...) on the profile's career: the one

@@ -1040,8 +1040,11 @@ void FrontEnd::saveNewProfile() {
     const std::vector<std::string> routeTable = assets::readRouteList();
     game::ArcadeUnlocks(fresh, arcade_.races()).store(save, carTable, routeTable);
     const std::string& name = profileScreens_.name();
-    if (profileActions_.create &&
-        profileActions_.create(name, profileScreens_.crew(), profileScreens_.logo(), profileScreens_.phone(), save)) {
+    // ... and its career, as the game's driver save resets one.
+    const std::vector<uint8_t> career =
+        career_.newProfileCareer(name, {profileScreens_.crew(), profileScreens_.logo()}, profileScreens_.phone());
+    if (profileActions_.create && profileActions_.create(name, profileScreens_.crew(), profileScreens_.logo(),
+                                                         profileScreens_.phone(), save, career)) {
         chosenProfile_ = name;
         if (profileActions_.names) profiles_ = profileActions_.names();
         showMessage("profile_saved");

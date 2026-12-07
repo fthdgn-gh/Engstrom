@@ -99,6 +99,18 @@ void CareerScreens::newGame() {
     core::logInfo("career: a new career");
 }
 
+std::vector<uint8_t> CareerScreens::newProfileCareer(const std::string& name, const game::career::PlayerCrew& crew,
+                                                     int phone) {
+    if (!loadData()) return {};
+    game::career::Career career(data_, random_);
+    career.setPlayerCrew(crew);
+    career.state().phone.model = phone;
+    career.startNew(name);
+    // As the driver is saved: the intro not begun (CAREER then starts it).
+    career.state().introDone = 0;
+    return game::career::writeCareerSave(career.state());
+}
+
 bool CareerScreens::save() {
     if (!career_ || !profile_.write) return false;
     return profile_.write(game::career::writeCareerSave(career_->state()));

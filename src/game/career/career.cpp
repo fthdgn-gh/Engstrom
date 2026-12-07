@@ -32,8 +32,11 @@ Career::Career(std::shared_ptr<const CareerData> data, core::CrtRandom& random)
 // ---------------------------------------------------------------- a new career
 
 void Career::startNew(const std::string& playerName) {
-    // docs/formats/career.md, "A new career", in its order.
+    // docs/formats/career.md, "A new career", in its order. The phone's
+    // model, chosen as the driver was made, is kept.
+    const int32_t phoneModel = state_.phone.model;
     state_ = CareerState{};
+    state_.phone.model = phoneModel;
     advice = AdviceSession{};
     messages_.clear();
     firstMessageWait_ = float(random_.next()) * 10.0f / 32767.0f + 5.0f;

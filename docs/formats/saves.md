@@ -229,10 +229,13 @@ unread (a warning in the log).
 CREATE NEW DRIVER makes the profile in the port's folder
 (`profiles\P<name>`): `USERDATA`, and a `juicey.dat` with the new
 profile's `ArcadeUnlock.sav` and `UIHelp.sav` (byte for byte the game's
-for a new profile). Its `settings.dat` and `CMSGlobal.sav` are not written
-yet (part of the career section is not decoded, and a new career's is
-partly random), so the game cannot load a profile made by the port until
-they are; the crew's name, logo and phone wait in `profile.toml` beside it.
+for a new profile) and a `CMSGlobal.sav` made as the game's driver save
+makes one: a new career (its draws the port's), its intro flag 0, the
+phone chosen. That is enough: the game's reader checks nothing, and
+CAREER on a profile whose flag is 0 resets the whole career before it is
+used, keeping only the phone's model. Its `settings.dat` is not written
+yet, so the game cannot load a profile made by the port until it is; the
+crew's name and logo wait in `profile.toml` beside it.
 The new profile is then the one in use. DELETE removes the port's copy;
 a profile of the game's (the copy's source or the profile itself) is
 hidden from the port's list (`profiles\hidden.toml`), its files left as
