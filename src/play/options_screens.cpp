@@ -43,10 +43,10 @@ void OptionsScreens::slide(float& value, const frontend::UiKeys& held, float sec
     value = std::clamp(value + (held.right ? kSlideRate : -kSlideRate) * seconds, 0.0f, 1.0f);
 }
 
-void OptionsScreens::openMenu(FrontEndWindow& w, bool inRace, bool voice) {
+void OptionsScreens::openMenu(FrontEndWindow& w, bool inRace, bool voice, bool controls) {
     frontend::Menu* menu = w.menus().find("MENU");
     if (!menu || menu->find("wheel") >= 0) return;  // made once; the window is kept
-    if (inRace) w.eraseMenuItem("MENU", "control");
+    if (inRace && !controls) w.eraseMenuItem("MENU", "control");
     // CONTROLLER reads CONTROLS; STEERING WHEEL and VOICE come in before
     // DONE, each with a bar behind it; DISPLAY (Engstrom's) after GRAPHICS,
     // not in a race, and only where the display can change.

@@ -30,8 +30,9 @@ public:
     // is not there in a race; STEERING WHEEL and VOICE come in before DONE;
     // DISPLAY (Engstrom's, config/display.toml) after GRAPHICS, not in a race
     // and not on a device whose display cannot change.
-    // `voice`: the VOICE row (none for split screen's player 2's pause).
-    void openMenu(FrontEndWindow& w, bool inRace = false, bool voice = true);
+    // `voice`: the VOICE row (none for split screen's player 2's pause);
+    // `controls`: CONTROLS in a race too (Engstrom's, for player 2).
+    void openMenu(FrontEndWindow& w, bool inRace = false, bool voice = true, bool controls = false);
 
     // The languages the GAME page offers (the front end's; the race's GAME
     // window has no LANGUAGE row). Its row sits where the game's VIBRATION

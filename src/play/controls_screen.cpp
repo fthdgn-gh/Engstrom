@@ -178,7 +178,8 @@ ControlsScreen::Cell ControlsScreen::cell(const Row& row, Column column) const {
 }
 
 platform::GamepadFamily ControlsScreen::family() const {
-    return devices_.gamepads.empty() ? platform::GamepadFamily::Letters : devices_.gamepads.front().family;
+    const size_t pad = seat_ && seat_->gamepad > 0 ? size_t(seat_->gamepad) : 0;
+    return pad < devices_.gamepads.size() ? devices_.gamepads[pad].family : platform::GamepadFamily::Letters;
 }
 
 std::string ControlsScreen::cellText(const Row& row, Column column) const {
@@ -246,6 +247,7 @@ bool ControlsScreen::capture(input::Control& got, int& sign) {
     }
     sign = 0;
     if (column_ == Column::Keyboard) {
+        if (seat_ && !seat_->keyboard) return false;  // not this player's
         for (size_t k = 0; k < devices_.keys.size(); ++k) {
             if (!devices_.keys[k] || heldKeys_.count(int(k))) continue;
             const input::Control c{K::Key, int(k)};
@@ -257,6 +259,7 @@ bool ControlsScreen::capture(input::Control& got, int& sign) {
     }
     const bool steering = rows_[size_t(focus_)].half != 0;
     for (size_t p = 0; p < devices_.gamepads.size(); ++p) {
+        if (seat_ && int(p) != seat_->gamepad) continue;  // another player's pad
         const platform::Gamepad& pad = devices_.gamepads[p];
         for (size_t b = 0; b < pad.buttons.size(); ++b) {
             if (!pad.buttons[b]) {

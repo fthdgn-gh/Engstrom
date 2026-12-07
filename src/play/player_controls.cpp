@@ -10,15 +10,20 @@
 
 namespace play {
 
-PlayerControls::PlayerControls(std::string settingsFolder, game::Options& options)
-    : settingsFolder_(std::move(settingsFolder)), options_(options) {}
+PlayerControls::PlayerControls(std::string settingsFolder, game::Options& options, int seat)
+    : settingsFolder_(std::move(settingsFolder)), options_(options), seat_(seat) {}
+
+std::string PlayerControls::customFile() const {
+    if (seat_ == 0) return input::userControlsFile({}, settingsFolder_);  // controls.toml, or an older controls.txt
+    const std::string file = settingsFolder_ + "controls-" + std::to_string(seat_ + 1) + ".toml";
+    return std::ifstream(file).good() ? file : std::string();
+}
 
 input::ControlsChoice PlayerControls::machine() const {
     input::ControlsChoice c;
-    c.preset = options_.controlsPreset;
-    c.brakeReverses = options_.brakeReverses;
-    // controls.toml (or an older controls.txt).
-    const std::string file = input::userControlsFile({}, settingsFolder_);
+    c.preset = seat_ == 0 ? options_.controlsPreset : options_.secondControlsPreset;
+    c.brakeReverses = seat_ == 0 ? options_.brakeReverses : options_.secondBrakeReverses;
+    const std::string file = customFile();
     if (file.empty()) return c;
     std::ifstream in(file, std::ios::binary);
     if (!in) return c;
@@ -52,10 +57,11 @@ bool PlayerControls::save(const input::ControlsChoice& choice) {
         core::logInfo("controls: saved in the profile (" + choice.preset + ")");
         return true;
     }
-    options_.controlsPreset = choice.preset;
-    options_.brakeReverses = choice.brakeReverses;
+    (seat_ == 0 ? options_.controlsPreset : options_.secondControlsPreset) = choice.preset;
+    (seat_ == 0 ? options_.brakeReverses : options_.secondBrakeReverses) = choice.brakeReverses;
     if (!choice.hasCustom) return true;
-    const std::string file = userControlsPath(settingsFolder_);
+    const std::string file = seat_ == 0 ? userControlsPath(settingsFolder_)
+                                        : settingsFolder_ + "controls-" + std::to_string(seat_ + 1) + ".toml";
     std::ofstream out(file, std::ios::binary);
     out << "# Engstrom's controls over the game's (its CONTROLS page writes the driving\n"
            "# actions here): per map, per action, the bindings that replace the game's.\n"

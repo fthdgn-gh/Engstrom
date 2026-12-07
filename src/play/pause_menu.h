@@ -13,6 +13,7 @@
 #include "frontend/ui_sounds.h"
 #include "game/options/options.h"
 #include "input/actions.h"
+#include "play/controls_screen.h"
 #include "play/front_end_window.h"
 #include "play/movie_player.h"
 #include "play/msg_box.h"
@@ -38,6 +39,10 @@ public:
     struct OptionsHooks {
         game::Options* options = nullptr;
         std::function<void()> changed, save;
+        // Split screen: player 2's CONTROLS page (Engstrom's; their OPTIONS
+        // list shows CONTROLS), and what follows their DONE on it.
+        ControlsScreen* secondControls = nullptr;
+        std::function<void()> secondControlsSaved;
     };
     PauseMenu(gfx::Device& device, const ScreenSettings& settings, std::vector<std::string> strings,
               std::function<void(const std::string&)> sound, std::string notYet, OptionsHooks options);

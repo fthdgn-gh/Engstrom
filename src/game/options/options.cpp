@@ -96,6 +96,8 @@ Options parseOptions(const std::string& text, const std::string& source, const O
     read(file, "player-2", "auto-gears", o.secondAutoGears);
     read(file, "player-2", "force-feedback", o.secondForceFeedback);
     read(file, "player-2", "force-feedback-strength", o.secondForceFeedbackStrength, 0.0f, 1.0f);
+    read(file, "player-2", "controls-preset", o.secondControlsPreset);
+    if (const auto reverses = file["player-2"]["brake-reverses"].value<bool>()) o.secondBrakeReverses = *reverses;
     read(file, "controls", "preset", o.controlsPreset);
     if (const auto reverses = file["controls"]["brake-reverses"].value<bool>()) o.brakeReverses = *reverses;
     read(file, "game", "language", o.language);
@@ -132,7 +134,10 @@ std::string writeOptions(const Options& o) {
         << "\n\n";
     out << "[player-2]  # split screen's second player\nauto-gears = " << yes(o.secondAutoGears)
         << "\nforce-feedback = " << yes(o.secondForceFeedback)
-        << "  # their pad's rumble\nforce-feedback-strength = " << o.secondForceFeedbackStrength << "\n\n";
+        << "  # their pad's rumble\nforce-feedback-strength = " << o.secondForceFeedbackStrength
+        << "\ncontrols-preset = " << quoted(o.secondControlsPreset) << "  # their CONTROLS page's\n";
+    if (o.secondBrakeReverses) out << "brake-reverses = " << yes(*o.secondBrakeReverses) << "\n";
+    out << "\n";
     out << "[controls]\npreset = " << quoted(o.controlsPreset) << "  # the CONTROLS page's\n";
     if (o.brakeReverses) out << "brake-reverses = " << yes(*o.brakeReverses) << "  # HOLD BRAKE TO REVERSE\n";
     out << "\n";

@@ -167,9 +167,13 @@ race N.
   halves.
 - The game writes `MPH1` / `MPH2` but `hud_split` has no such element, so
   no units label shows (as in the game); speeds follow player 1's UNITS.
-- Player 2's controls (the game has no way to change them): the preset
-  for their device by default, kept per seat in player 1's profile
-  (`engstrom.dat`), changed from player 2's pause menu (to come).
+- Player 2's controls (the game has no way to change them): their own,
+  CLASSIC by default, kept in player 1's profile (`engstrom.dat`'s
+  `Controls2`; without a driver, settings.toml's `[player-2]` and
+  `controls-2.toml`). Player 2's in-race OPTIONS list shows CONTROLS (only
+  when player 2 paused); the page always edits player 2's, reads their
+  pad alone and waits for presses on it alone. Its DONE applies them at
+  once.
 - The menus: MULTIPLAY opens `multi` (the PC game's goes to the LAN
   search); SPLITSCREEN is greyed until two devices are connected (the
   keyboard and a pad, or two pads; `input::splitScreenPossible`), the

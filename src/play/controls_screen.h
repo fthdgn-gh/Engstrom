@@ -14,6 +14,7 @@
 #include "frontend/ui_input.h"
 #include "frontend/ui_sounds.h"
 #include "game/options/options.h"
+#include "input/actions.h"
 #include "input/controls.h"
 #include "platform/platform.h"
 #include "play/controls_preset.h"
@@ -21,6 +22,7 @@
 #include "play/player_controls.h"
 
 #include <array>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -38,6 +40,9 @@ public:
                    const std::vector<std::string>& strings);
 
     void open(FrontEndWindow& w);
+    // Presses waited for only on these devices (split screen's player 2:
+    // their pad); none: any.
+    void setSeat(std::optional<input::Seat> seat) { seat_ = seat; }
     // The rows and the page's words read again (a new language).
     void readText(const std::vector<std::string>& strings);
     enum class Result { None, Done, Back };
@@ -76,6 +81,7 @@ private:
     PlayerControls& controls_;
     const platform::Devices& devices_;
     std::vector<std::string> strings_;
+    std::optional<input::Seat> seat_;
     std::vector<ControlsPreset> presets_;
     std::string preset_;  // on show
     std::string presetText_ = "PRESET";

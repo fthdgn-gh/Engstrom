@@ -298,6 +298,8 @@ int run(int argc, char** argv) {
     // The player's controls: the driver's own (their profile's engstrom.dat),
     // else the machine's.
     play::PlayerControls playerControls(settingsDir, options);
+    // Split screen's player 2's, kept apart (their own section of player 1's profile).
+    play::PlayerControls secondControls(settingsDir, options, 1);
     // From the player's controls (the preset's driving keys for the crew
     // panel's pictures); again as each race starts (OPTIONS may change it).
     std::unique_ptr<play::PromptPictures> promptPictures;
@@ -425,6 +427,19 @@ int run(int argc, char** argv) {
             return it == own->end() ? std::nullopt : std::optional<std::vector<uint8_t>>(it->second);
         },
         [&](const std::vector<uint8_t>& section) { return profiles.writeOwn(current, "Controls", section); },
+    });
+    const std::string secondSection = play::PlayerControls::profileSection(1);
+    secondControls.setProfile({
+        [&] { return !current.empty() && profiles.exists(current); },
+        [&, secondSection]() -> std::optional<std::vector<uint8_t>> {
+            const auto own = profiles.readOwn(current);
+            if (!own) return std::nullopt;
+            const auto it = own->find(secondSection);
+            return it == own->end() ? std::nullopt : std::optional<std::vector<uint8_t>>(it->second);
+        },
+        [&, secondSection](const std::vector<uint8_t>& section) {
+            return profiles.writeOwn(current, secondSection, section);
+        },
     });
     ui = input::Actions(playerControls.load(files), "UI");
     // The arcade's progress, after each arcade race, into the profile in
@@ -621,6 +636,7 @@ int run(int argc, char** argv) {
                     c.secondPlayer->seat = seats->second;
                     c.secondPlayer->autoGears = options.secondAutoGears;
                     c.secondPlayer->rumble = options.secondForceFeedback;
+                    c.secondPlayer->playerControls = &secondControls;  // their own, and their pause's CONTROLS
                 }
                 c.looks = frontEnd.raceLooks();
                 c.spectated = frontEnd.raceSpectated();

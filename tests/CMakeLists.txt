@@ -122,3 +122,8 @@ add_executable(error_screen_test error_screen_test.cpp)
 target_link_libraries(error_screen_test PRIVATE engstrom_play)
 target_compile_options(error_screen_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME error_screen COMMAND error_screen_test)
+
+add_executable(player_controls_test player_controls_test.cpp)
+target_link_libraries(player_controls_test PRIVATE engstrom_play)
+target_compile_options(player_controls_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME player_controls COMMAND player_controls_test)

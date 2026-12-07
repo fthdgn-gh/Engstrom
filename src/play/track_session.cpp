@@ -102,7 +102,12 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
                                                                 assets::language().letter);
         actions_ = std::make_unique<input::Actions>(controls, "DRIVER1", c.seat);
         if (c.secondPlayer) {
-            // (None given: player 1's files, on player 2's device.)
+            // Their own (SecondPlayer::playerControls), else as given; none:
+            // player 1's files, on player 2's device.
+            if (c.secondPlayer->playerControls && c.secondPlayer->controls.empty()) {
+                config_.secondPlayer->controls = c.secondPlayer->playerControls->load(files);
+                config_.secondPlayer->brakeReverses = c.secondPlayer->playerControls->brakeReverses();
+            }
             const auto& theirs = c.secondPlayer->controls.empty() ? controls : c.secondPlayer->controls;
             secondActions_ = std::make_unique<input::Actions>(theirs, "DRIVER1", c.secondPlayer->seat);
             secondUi_ = std::make_unique<input::Actions>(theirs, "UI", c.secondPlayer->seat);
@@ -276,6 +281,15 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
                 if (config_.optionsChanged) config_.optionsChanged();
             };
             hooks.save = config_.saveOptions;
+        }
+        if (c.secondPlayer && c.secondPlayer->playerControls) {
+            secondFiles_ = std::make_unique<core::GameFiles>(c.gameDir);
+            secondFiles_->mount("scripts.dat");  // the controls files
+            secondControls_ = std::make_unique<ControlsScreen>(*secondFiles_, *c.secondPlayer->playerControls,
+                                                               window_.devices(), screen_->strings());
+            secondControls_->setSeat(c.secondPlayer->seat);
+            hooks.secondControls = secondControls_.get();
+            hooks.secondControlsSaved = [this] { secondControlsSaved(); };
         }
         pause_ = std::make_unique<PauseMenu>(device_, c.screen, screen_->strings(), c.uiSound, c.notYet, hooks);
         if (c.race && c.race->type == "TestDrive") pause_->setTestDrive();
@@ -627,6 +641,19 @@ void TrackSession::submitBestLap() {
         }
     }
     if (best > 0.0f) config_.submitRecord(config_.race->location, car, best);
+}
+
+void TrackSession::secondControlsSaved() {
+    // Player 2's CONTROLS page's DONE: their controls again, from now on.
+    Config::SecondPlayer& p2 = *config_.secondPlayer;
+    p2.controls = p2.playerControls->load(*secondFiles_);
+    p2.brakeReverses = p2.playerControls->brakeReverses();
+    secondActions_ = std::make_unique<input::Actions>(p2.controls, "DRIVER1", p2.seat);
+    secondUi_ = std::make_unique<input::Actions>(p2.controls, "UI", p2.seat);
+    secondActions_->update(window_.devices(), 0.0);
+    secondUi_->update(window_.devices(), 0.0);
+    driver_->setSecondPlayer(p2.autoGears, p2.brakeReverses);
+    core::logInfo("split screen: player 2's controls changed");
 }
 
 void TrackSession::submitShowOff(float score) {

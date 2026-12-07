@@ -112,7 +112,7 @@ void PauseMenu::openOptions() {
     const int forPlayer = players_ > 1 ? pausedBy_ : 0;
     if (!optionsMenu_ || optionsFor_ != forPlayer) {
         optionsMenu_ = std::make_unique<FrontEndWindow>(device_, settings_, "opts_ingame_menu");
-        options_->openMenu(*optionsMenu_, true, forPlayer != 1);
+        options_->openMenu(*optionsMenu_, true, forPlayer != 1, forPlayer == 1 && optionsHooks_.secondControls);
         optionsFor_ = forPlayer;
     }
     optionsBg_->opened(navigator_);
@@ -148,6 +148,7 @@ void PauseMenu::stepOptions(frontend::UiCode code) {
     if (action == "graph") openPage("opts_graphics", "OptionsGraphics");
     if (action == "wheel") openPage("opts_wheel_dx9", "OptionsWheel");
     if (action == "voice") openPage("opts_voice", "OptionsVoice");
+    if (action == "control" && optionsHooks_.secondControls) openPage("opts_ctl_pc", "Controls2");
     if (action == "done") {
         optionsMenu_->closing(navigator_);
         showPause();
@@ -165,6 +166,8 @@ void PauseMenu::openPage(const std::string& window, const std::string& kind) {
         for (const assets::UiElement& e : page_->screen().window().elements) {
             if (e.id.find("VIB") != std::string::npos) page_->screen().setVisible(e.id, false);
         }
+    } else if (kind == "Controls2") {
+        optionsHooks_.secondControls->open(*page_);
     } else {
         options_->openPage(kind, *page_);
     }
@@ -174,6 +177,19 @@ void PauseMenu::openPage(const std::string& window, const std::string& kind) {
 void PauseMenu::stepPage(frontend::UiCode code) {
     page_->step(code, kFrame);  // (its transitions)
     OptionsScreens::Result r = OptionsScreens::Result::None;
+    if (pageKind_ == "Controls2") {
+        // Player 2's controls: DONE keeps them (their profile's), BACK not.
+        const ControlsScreen::Result c = optionsHooks_.secondControls->step(*page_, code, sounds_, kFrame);
+        if (c == ControlsScreen::Result::None) return;
+        if (c == ControlsScreen::Result::Done) {
+            if (optionsHooks_.save) optionsHooks_.save();  // (without a driver: the options keep the preset)
+            if (optionsHooks_.secondControlsSaved) optionsHooks_.secondControlsSaved();
+        }
+        page_->closing(navigator_);
+        optionsMenu_->opened(navigator_);
+        state_ = State::Options;
+        return;
+    }
     if (pageKind_ == "OptionsGameSecond") {
         // DONE alone: SELECT or BACK leaves it.
         if (code == frontend::UiCode::Select || code == frontend::UiCode::Back) {
@@ -216,6 +232,9 @@ PauseMenu::Command PauseMenu::update(const input::Actions& ui, float seconds, co
     // one; directions are as held now. Split screen: either player's.
     frontend::UiKeys keys = keys_.read(ui);
     if (keys.select || keys.start) selectedBy_ = 0;
+    // Player 2's CONTROLS page: their keys alone (player 1's ENTER is not
+    // theirs to press).
+    if (second && state_ == State::OptionsPage && pageKind_ == "Controls2") keys = {};
     if (second) {
         const frontend::UiKeys k = secondKeys_.read(*second);
         if ((k.select || k.start) && !keys.select && !keys.start) selectedBy_ = 1;

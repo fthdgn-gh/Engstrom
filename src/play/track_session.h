@@ -96,6 +96,9 @@ public:
         // bottom. Their DRIVER1 controls on their device, their AUTO-GEARS,
         // HOLD BRAKE TO REVERSE and pad rumble; the rest is player 1's.
         struct SecondPlayer {
+            // Their controls (none: player 1's files on their device); with
+            // `playerControls`, from there, changed on their pause's CONTROLS.
+            PlayerControls* playerControls = nullptr;
             std::vector<input::ActionMap> controls;
             input::Seat seat = input::Seat::player(1);
             bool autoGears = true, brakeReverses = false, rumble = true;
@@ -293,6 +296,11 @@ private:
     std::unique_ptr<physics::CollisionMesh> collision_;
     std::unique_ptr<input::Actions> actions_, uiActions_;       // DRIVER1 (racing), UI (the results menu)
     std::unique_ptr<input::Actions> secondActions_, secondUi_;  // split screen's player 2's DRIVER1 and UI
+    // Player 2's CONTROLS page in their pause (with SecondPlayer::playerControls)
+    // and the game's files it reads; their controls again after its DONE.
+    std::unique_ptr<core::GameFiles> secondFiles_;
+    std::unique_ptr<ControlsScreen> secondControls_;
+    void secondControlsSaved();
     std::unique_ptr<RaceDriver> driver_;
     game::Replay recording_, lastRace_;  // the race as driven; what REPLAY plays
     SprintSeries sprintSeries_;

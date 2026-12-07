@@ -50,6 +50,10 @@ struct Options {
     bool secondAutoGears = true;
     bool secondForceFeedback = true;
     float secondForceFeedbackStrength = 0.5f;
+    // Player 2's CONTROLS without a driver in use (with one: player 1's
+    // profile keeps them): the preset and HOLD BRAKE TO REVERSE.
+    std::string secondControlsPreset = "classic";
+    std::optional<bool> secondBrakeReverses;
     // The language (config/languages.toml's id); empty: as the game is set
     // up (its own setting), else English.
     std::string language;

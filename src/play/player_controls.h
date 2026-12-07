@@ -21,8 +21,15 @@ namespace play {
 class PlayerControls {
 public:
     // `settingsFolder`: the machine's (its controls.toml); `options`: the
-    // machine's preset (settings.toml's).
-    PlayerControls(std::string settingsFolder, game::Options& options);
+    // machine's preset (settings.toml's). `seat` 1: split screen's player
+    // 2's, kept apart from player 1's (settings.toml's [player-2] preset,
+    // controls-2.toml; in a profile its own section, profileSection).
+    PlayerControls(std::string settingsFolder, game::Options& options, int seat = 0);
+    // The engstrom.dat section a seat's controls are kept in: Controls,
+    // Controls2...
+    static std::string profileSection(int seat) {
+        return seat == 0 ? std::string("Controls") : "Controls" + std::to_string(seat + 1);
+    }
 
     // The driver in use (asked at each call: the profile manager changes
     // it): whether there is one, their Controls section (none: not made
@@ -53,8 +60,11 @@ private:
     bool driver() const { return profile_.inUse && profile_.inUse(); }
     input::ControlsChoice machine() const;
 
+    std::string customFile() const;  // CUSTOM's bindings without a driver
+
     std::string settingsFolder_;
     game::Options& options_;
+    int seat_ = 0;
     Profile profile_;
 };
 

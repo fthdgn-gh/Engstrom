@@ -307,3 +307,8 @@ drives with the machine's (`settings.toml`'s preset and `controls.toml`);
 the first DONE on the CONTROLS page with a driver in use writes the
 section, starting from those (`play::PlayerControls`).
 
+**`Controls2`**: split screen's player 2's controls in player 1's profile,
+the same layout as `Controls`, written by player 2's CONTROLS page (their
+pause menu's OPTIONS). Without it, or with no driver in use, player 2
+drives with `settings.toml`'s `[player-2]` preset and `controls-2.toml`.
+
