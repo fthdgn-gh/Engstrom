@@ -37,6 +37,7 @@ gfx::DrawCall overlay(gfx::MeshId mesh, uint32_t indices, gfx::TextureId texture
     call.blend = blend;
     call.shading = gfx::Shading::Prelit;
     call.overlay = true;
+    call.wholeFrame = true;  // over all of the 3D, not only the layout area
     call.fog = false;
     call.doubleSided = true;
     call.vertexAlpha = true;  // the fan's alpha, not the kept frame's (the game's SELECTARG2 DIFFUSE)

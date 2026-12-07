@@ -7,6 +7,7 @@
 // separately, and the "widescreen" option (registry) widens
 // both: then the picture is not square-pixel. Docs: docs/formats/cameras.md.
 
+#include <algorithm>
 #include <cmath>
 
 namespace game {
@@ -19,12 +20,22 @@ struct CameraLens {
     static constexpr float kWideVertical = 1.15f;
 
     // `scale`: the camera's FOV scale; `width`, `height`: the screen.
-    static CameraLens of(float scale, float width, float height, bool widescreen) {
+    // `widen` (Engstrom's, for screens wider than the game knew): the lens
+    // of a screen 1/widen as wide, widened to all of `width` at the same
+    // vertical angle, so a wider screen shows more at the sides.
+    static CameraLens of(float scale, float width, float height, bool widescreen, float widen = 1.0f) {
         CameraLens l;
         l.horizontal = scale * kScaleToRadians * (widescreen ? kWideHorizontal : 1.0f);
-        l.vertical = 2.0f * std::atan(std::tan(l.horizontal * 0.5f) * height / width);
+        l.vertical = 2.0f * std::atan(std::tan(l.horizontal * 0.5f) * height * widen / width);
         if (widescreen) l.vertical *= kWideVertical;
+        if (widen > 1.0f) l.horizontal = 2.0f * std::atan(std::tan(l.horizontal * 0.5f) * widen);
         return l;
+    }
+
+    // How much wider than `areaAspect` (the layout area's width over
+    // height) a `width` x `height` screen is: `widen` for its races.
+    static float widening(float width, float height, float areaAspect) {
+        return areaAspect > 0.0f && height > 0.0f ? std::max(1.0f, width / (height * areaAspect)) : 1.0f;
     }
 };
 

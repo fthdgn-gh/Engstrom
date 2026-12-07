@@ -176,6 +176,7 @@ void ScreenDrops::draw(gfx::Device& device, const EffectFrame& frame) {
     call.blend = gfx::BlendMode::AlphaBlend;
     call.shading = gfx::Shading::Prelit;
     call.overlay = true;
+    call.wholeFrame = true;  // over all of the 3D, not only the layout area
     call.fog = false;
     call.doubleSided = true;
     device.draw(call);

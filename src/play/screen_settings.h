@@ -5,6 +5,7 @@
 // screen, and the player's display choices. The viewer fills it from its
 // command line, the game from its settings.
 
+#include <cmath>
 #include <string>
 
 namespace play {
@@ -12,7 +13,17 @@ namespace play {
 struct ScreenSettings {
     std::string gameDir;                         // the install
     int windowWidth = 1280, windowHeight = 720;  // pixels
-    std::string uiWindow;                        // a window to show instead of the race's HUD (viewer)
+    // A screen wider than this (width over height; 0: none) keeps the menus
+    // and the HUD to its centred part this wide (gfx::Device::setAreaAspect)
+    // and widens the race's lens to the rest (game::CameraLens::widening).
+    float layoutAspect = 0.0f;
+    // The width the menus and the HUD lay out in (pixels): the window's, or
+    // its centred part `layoutAspect` wide.
+    float layoutWidth() const {
+        const float w = float(windowWidth), h = float(windowHeight);
+        return layoutAspect > 0.0f && w > h * layoutAspect ? std::round(h * layoutAspect) : w;
+    }
+    std::string uiWindow;       // a window to show instead of the race's HUD (viewer)
     bool uiAnchored = false;    // the window's 4:3 layout kept to the screen edges (not the game's stretch)
     bool uiScaledText = false;  // text stretched with the layout, not at its own size
     bool kph = false;           // the HUD's speed in km/h (default mph, as the game)

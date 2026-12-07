@@ -81,6 +81,7 @@ void Exposure::measure(gfx::TextureId scene, float seconds) {
     call.blend = gfx::BlendMode::Opaque;
     call.shading = gfx::Shading::Unlit;
     call.overlay = true;
+    call.wholeFrame = true;  // over all of the 3D, not only the layout area
     call.fog = false;
     call.doubleSided = true;
     device_.draw(call);

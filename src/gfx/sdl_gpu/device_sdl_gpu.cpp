@@ -472,13 +472,27 @@ public:
             aspect = height ? float(width) / float(height) : 1.0f;
         }
 
-        if (!params.target.cube && !params.target.texture) frameAspect_ = aspect;
+        // The layout area: the window's frame (here, or first in a render
+        // texture of its size) narrowed to areaAspect_; otherwise all of it.
+        const bool windowFrame = cube == renderCubeSizes_.end() &&
+                                 (texture == renderTextureSizes_.end() ||
+                                  (params.target.main && targetWidth_ == frameSize_[0] &&
+                                   targetHeight_ == frameSize_[1]));
+        area_[0] = area_[1] = 0.0f;
+        area_[2] = float(frameSize_[0]);
+        area_[3] = float(frameSize_[1]);
+        if (windowFrame && areaAspect_ > 0.0f && area_[2] > areaAspect_ * area_[3]) {
+            area_[2] = std::round(areaAspect_ * area_[3]);
+            area_[0] = std::floor((float(frameSize_[0]) - area_[2]) * 0.5f);
+        }
+        if (!params.target.cube && !params.target.texture) frameAspect_ = area_[2] / area_[3];
         applyView(params, aspect);
         frameParams_ = params;
         frameViewAspect_ = aspect;
         viewport_[0] = viewport_[1] = 0.0f;
         viewport_[2] = float(frameSize_[0]);
         viewport_[3] = float(frameSize_[1]);
+        inView_ = false;
 
         passColour_ = colourTarget;
         passLayer_ = layer;
@@ -531,12 +545,17 @@ public:
         viewForward_[2] = params.view.m[10];
     }
 
+    void setAreaAspect(float aspect) override { areaAspect_ = std::max(0.0f, aspect); }
+
     void beginView(const FrameParams& params, const float rect[4]) override {
         if (!pass_) return;
-        viewport_[0] = rect[0] * float(frameSize_[0]);
-        viewport_[1] = rect[1] * float(frameSize_[1]);
-        viewport_[2] = std::max(1.0f, rect[2] * float(frameSize_[0]));
-        viewport_[3] = std::max(1.0f, rect[3] * float(frameSize_[1]));
+        const float whole[4] = {0.0f, 0.0f, float(frameSize_[0]), float(frameSize_[1])};
+        const float* in = params.wholeFrame ? whole : area_;
+        viewport_[0] = in[0] + rect[0] * in[2];
+        viewport_[1] = in[1] + rect[1] * in[3];
+        viewport_[2] = std::max(1.0f, rect[2] * in[2]);
+        viewport_[3] = std::max(1.0f, rect[3] * in[3]);
+        inView_ = true;
         applyView(params, viewport_[2] / viewport_[3]);
         viewMainFrame_ = mainFrame_;
         mainFrame_ = false;  // the flares' occlusion test reads the frame's depth: not in a view
@@ -548,6 +567,7 @@ public:
         viewport_[0] = viewport_[1] = 0.0f;
         viewport_[2] = float(frameSize_[0]);
         viewport_[3] = float(frameSize_[1]);
+        inView_ = false;
         applyView(frameParams_, frameViewAspect_);
         mainFrame_ = viewMainFrame_;
         beginPass(false, false, true);
@@ -575,8 +595,15 @@ public:
         pass_ = SDL_BeginGPURenderPass(cmd_, &colour, 1, withDepth ? &depth : nullptr);
         bound_ = {};
         depthAttached_ = withDepth;
-        const SDL_GPUViewport viewport{viewport_[0], viewport_[1], viewport_[2], viewport_[3], 0.0f, 1.0f};
+        setViewport(viewport_);
+    }
+
+    void setViewport(const float rect[4]) {
+        if (bound_.viewportSet && std::memcmp(bound_.viewport, rect, sizeof bound_.viewport) == 0) return;
+        const SDL_GPUViewport viewport{rect[0], rect[1], rect[2], rect[3], 0.0f, 1.0f};
         SDL_SetGPUViewport(pass_, &viewport);
+        SDL_memcpy(bound_.viewport, rect, sizeof bound_.viewport);
+        bound_.viewportSet = true;
     }
 
     Cost takeCost() override {
@@ -635,14 +662,18 @@ public:
             bound_.pipeline = drawPipeline;
         }
 
-        // The scissor rectangle: the view's (the whole frame outside one)
-        // unless an overlay sets one.
-        SDL_Rect scissor{int(viewport_[0]), int(viewport_[1]), int(std::ceil(viewport_[2])),
-                         int(std::ceil(viewport_[3]))};
+        // Where the draw goes: a view's rectangle; outside one, an overlay's
+        // layout area (or the whole frame), the 3D the whole frame.
+        const float whole[4] = {0.0f, 0.0f, float(frameSize_[0]), float(frameSize_[1])};
+        const float* layout = call.wholeFrame ? whole : area_;  // overlays' scissor and ellipse
+        setViewport(inView_ || !call.overlay ? viewport_ : layout);
+
+        // The scissor rectangle: the viewport's, unless an overlay sets one.
+        const float* vp = bound_.viewport;
+        SDL_Rect scissor{int(vp[0]), int(vp[1]), int(std::ceil(vp[2])), int(std::ceil(vp[3]))};
         if (call.overlay && call.scissor[2] > 0.0f) {
-            scissor = {int(call.scissor[0] * float(frameSize_[0])), int(call.scissor[1] * float(frameSize_[1])),
-                       int(std::ceil(call.scissor[2] * float(frameSize_[0]))),
-                       int(std::ceil(call.scissor[3] * float(frameSize_[1])))};
+            scissor = {int(layout[0] + call.scissor[0] * layout[2]), int(layout[1] + call.scissor[1] * layout[3]),
+                       int(std::ceil(call.scissor[2] * layout[2])), int(std::ceil(call.scissor[3] * layout[3]))};
         }
         // Inside the frame: a view or overlay reaching past its edges (the
         // custom race's map starts a pixel or two above the screen) would
@@ -764,11 +795,11 @@ public:
         fu.secondUvScale[0] = call.secondUvScale[0];
         fu.secondUvScale[1] = call.secondUvScale[1];
         if (call.overlay && call.scissorEllipse && call.scissor[2] > 0.0f) {
-            const float w = float(frameSize_[0]), h = float(frameSize_[1]);
-            fu.clipEllipse[0] = (call.scissor[0] + call.scissor[2] * 0.5f) * w;
-            fu.clipEllipse[1] = (call.scissor[1] + call.scissor[3] * 0.5f) * h;
-            fu.clipEllipse[2] = call.scissor[2] * 0.5f * w;
-            fu.clipEllipse[3] = call.scissor[3] * 0.5f * h;
+            const float* in = call.wholeFrame ? whole : area_;
+            fu.clipEllipse[0] = in[0] + (call.scissor[0] + call.scissor[2] * 0.5f) * in[2];
+            fu.clipEllipse[1] = in[1] + (call.scissor[1] + call.scissor[3] * 0.5f) * in[3];
+            fu.clipEllipse[2] = call.scissor[2] * 0.5f * in[2];
+            fu.clipEllipse[3] = call.scissor[3] * 0.5f * in[3];
         }
         SDL_memcpy(fu.cameraPosition, cameraPosition_, sizeof cameraPosition_);
         if (hasAtmosphere_) {
@@ -1242,7 +1273,12 @@ private:
         SDL_GPUGraphicsPipeline* pipeline = nullptr;
         SDL_Rect scissor{};
         bool scissorSet = false;
+        float viewport[4] = {};
+        bool viewportSet = false;
     } bound_;
+    float areaAspect_ = 0.0f;  // setAreaAspect
+    float area_[4] = {0, 0, 1, 1};  // the layout area of the frame being drawn, pixels
+    bool inView_ = false;           // between beginView and endView
     RememberedSampler drawSampler_, secondSampler_;  // the draws' own (rememberedSampler)
     SDL_GPUSampler* wrapSampler_ = nullptr;   // linear, wrapped: the road noise, the clouds
     SDL_GPUSampler* clampSampler_ = nullptr;  // linear, clamped: the cube maps, the puddles' mirror

@@ -9,6 +9,7 @@
 #include "game/ai/ai_temperament.h"
 #include "game/audio/car_sounds.h"
 #include "game/audio/engine_sound.h"
+#include "game/camera/camera_lens.h"
 #include "game/camera/chase_camera.h"
 #include "game/camera/track_intro.h"
 #include "game/camera/tv_camera.h"
@@ -170,6 +171,21 @@ struct FakeHudWindow : game::HudWindow {
 } // namespace
 
 // The force feedback's formulas (docs/formats/force-feedback.md).
+// The lens past 16:9: as the game's at 16:9, widened at the same vertical angle.
+void testWideLens() {
+    using game::CameraLens;
+    const CameraLens plain = CameraLens::of(1.0f, 1280, 720, true);
+    const CameraLens same = CameraLens::of(1.0f, 1280, 720, true, CameraLens::widening(1280, 720, 16.0f / 9.0f));
+    check(same.horizontal == plain.horizontal && same.vertical == plain.vertical, "wide lens: 16:9 unchanged");
+    const float widen = CameraLens::widening(2520, 1080, 16.0f / 9.0f);
+    check(std::fabs(widen - 1.3125f) < 1e-4f, "wide lens: 21:9 is 1.3125 times 16:9");
+    const CameraLens wide = CameraLens::of(1.0f, 2520, 1080, true, widen);
+    check(std::fabs(wide.vertical - plain.vertical) < 1e-5f, "wide lens: the 16:9 vertical angle kept");
+    check(std::fabs(std::tan(wide.horizontal * 0.5f) - std::tan(plain.horizontal * 0.5f) * widen) < 1e-5f,
+          "wide lens: widened across");
+    check(CameraLens::widening(1280, 1024, 16.0f / 9.0f) == 1.0f, "wide lens: narrower screens not widened");
+}
+
 void testCrewSpeech() {
     // docs/formats/audio-banks.md, "Race speech".
     using S = game::CrewSpeech;
@@ -444,6 +460,7 @@ int main() {
     testForceFeedback();
     testCrewSpeech();
     testCrewOrders();
+    testWideLens();
     // The line: a stadium of 2 x 150 m + 2 x pi x 40 m.
     const assets::RouteSpline route = makeRoute();
     const game::RouteLine line(route, "FAST");

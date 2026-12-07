@@ -238,8 +238,13 @@ struct DrawCall {
     bool vertexAlpha = false;
     float cornerColours[4][4] = {};
     // Overlays only: draws only inside this rectangle (x, y, width, height
-    // as fractions of the frame, y down). A width of 0: the whole frame.
+    // as fractions of the layout area, y down; Device::setAreaAspect). A
+    // width of 0: the whole area.
     float scissor[4] = {0, 0, 0, 0};
+    // Overlays outside a view: -1..1 (and `scissor`) span the whole frame,
+    // not the layout area: the full-screen effects over the 3D (motion blur,
+    // depth of field, fades, raindrops on the screen).
+    bool wholeFrame = false;
     // ...and only inside the ellipse inscribed in that rectangle, as a
     // 32-sided polygon: the game's round 3D views (the race map), which it
     // clips by filling the rectangle's corners into the stencil.
@@ -401,6 +406,9 @@ struct FrameParams {
         TextureId texture = 0;
         bool main = false;
     } target;
+    // beginView: its rectangle is fractions of the whole frame, not of the
+    // layout area (a race's split-screen halves, which fill the width).
+    bool wholeFrame = false;
 };
 
 // A frame read back from the GPU: RGBA8, rows top to bottom.
@@ -452,16 +460,25 @@ public:
     // frames as drawn. captureFrame() reads them before it.
     virtual void setBrightness(float brightness) = 0;
 
+    // The layout area: on a window (or the window's frame drawn elsewhere
+    // first, Target::main) wider than `aspect` (width over height), the
+    // overlays (-1..1 spans it) and views are laid out in its centred part
+    // that wide, the rest left to the frame's own 3D or its clear colour
+    // (side bars). 0 (the default): the whole frame. Kept until changed.
+    virtual void setAreaAspect(float aspect) = 0;
+
     // A 3D view inside the frame being drawn (a UI window's 3d element):
     // from beginView on, draws go to `rect` (x, y, width, height as
-    // fractions of the frame, y down) as `params` see them (camera, lens,
+    // fractions of the layout area, or of the frame with params.wholeFrame;
+    // y down) as `params` see them (camera, lens,
     // atmosphere; the rectangle's own aspect), over what the frame holds
     // (the depth buffer is cleared, the colour kept; `params`' target and
     // clear colour are not used). endView goes back to the frame's own view.
     virtual void beginView(const FrameParams& params, const float rect[4]) = 0;
     virtual void endView() = 0;
 
-    // Width over height of the window frame last begun (for overlays).
+    // Width over height of the layout area of the window frame last begun
+    // (what an overlay's -1..1 spans).
     virtual float frameAspect() const = 0;
 
     // The most recently finished frame (waits for the GPU). For screenshots

@@ -637,6 +637,10 @@ public:
 
     float frameAspect() const override { return frameAspect_; }
 
+    // The screen (960x544) is narrower than the area Engstrom asks for
+    // (16:9): the layout area is always the whole frame here.
+    void setAreaAspect(float) override {}
+
     // The frame on the display (the last one swapped), rows top first.
     Image captureFrame() override {
         sceDisplayWaitVblankStart();

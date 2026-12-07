@@ -21,7 +21,7 @@ RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene
                        const game::RaceSpec* race, const SprintSeries* series, game::RespectFeed* respect)
     : respect_(respect),
       driver_(driver),
-      width_(float(o.windowWidth)),
+      width_(o.layoutWidth()),
       height_(float(o.windowHeight)),
       device_(&device),
       gameDir_(o.gameDir),

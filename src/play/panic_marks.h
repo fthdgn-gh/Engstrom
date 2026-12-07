@@ -26,8 +26,9 @@ struct PanicView {
     core::Mat4 view;  // world to camera (left-handed, z ahead)
     float fovX = 0;   // radians
     float fovY = 0;   // radians
-    float width = 0;  // the screen, pixels
+    float width = 0;  // the layout area (ScreenSettings::layoutWidth), pixels
     float height = 0;
+    float across = 0;  // the whole screen's width, the view's (0: `width`)
 };
 
 // Draws the marks over the scene with `screen`'s fonts (the race HUD's).

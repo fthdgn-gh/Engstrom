@@ -267,7 +267,12 @@ int run(int argc, char** argv) {
     settings.windowWidth = args.width;
     settings.windowHeight = args.height;
     settings.widescreen = options.widescreen;
+    // The game was made for 4:3 and 16:9: a wider screen (a phone's, an
+    // ultrawide monitor) shows its menus and HUD at 16:9 in the middle, its
+    // races widened to the edges.
+    settings.layoutAspect = 16.0f / 9.0f;
     auto device = gfx::createDevice(*window);
+    device->setAreaAspect(settings.layoutAspect);
     core::GameFiles files(settings.gameDir);
     files.mount("scripts.dat");
     // The language everything is read in: the options', else the original
@@ -803,7 +808,7 @@ int run(int argc, char** argv) {
         frame.clearColour[0] = frame.clearColour[1] = frame.clearColour[2] = 0.0f;  // behind the windows: black
         if (device->beginFrame(frame)) {
             const float t = std::chrono::duration<float>(now - start).count();
-            frontEnd.draw(*device, float(args.width), float(args.height), t, seconds);
+            frontEnd.draw(*device, settings.layoutWidth(), float(args.height), t, seconds);
             device->setBrightness(options.brightness);  // live, as the GRAPHICS page moves it
             device->endFrame();
             menuStats.lap(engstrom::MenuStats::Part::Draw);

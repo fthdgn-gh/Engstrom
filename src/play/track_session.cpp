@@ -1219,6 +1219,7 @@ int TrackSession::secondTarget() const {
 
 void TrackSession::drawSplit(float seconds, float elapsed, bool showHud) {
     const float width = float(config_.screen.windowWidth), height = float(config_.screen.windowHeight);
+    const float uiWidth = config_.screen.layoutWidth();  // the menus' and the HUD's (the 3D's is `width`)
     track_->update(elapsed);
     const bool frozen = pause_ && pause_->frozen();
     const float sceneSeconds = frozen ? 0.0f : seconds;
@@ -1288,10 +1289,13 @@ void TrackSession::drawSplit(float seconds, float elapsed, bool showHud) {
         v.view = h.view;
         v.cameraPosition = h.eye;
         const float w = width * h.rect[2], ht = height * h.rect[3];
-        const game::CameraLens lens = game::CameraLens::of(h.lensScale, w, ht, config_.widescreen);
+        const game::CameraLens lens =
+            game::CameraLens::of(h.lensScale, w, ht, config_.widescreen,
+                                 game::CameraLens::widening(width, height, config_.screen.layoutAspect));
         v.fovX = lens.horizontal;
         v.fovY = lens.vertical;
         track_->setupFrame(v);
+        v.wholeFrame = true;  // the halves span the screen's width, as its 3D does
         device_.beginView(v, h.rect);
         track_->draw(device_);
         if (car_ && h.hidden != driver_->session().playerIndex()) car_->draw(device_);
@@ -1317,13 +1321,13 @@ void TrackSession::drawSplit(float seconds, float elapsed, bool showHud) {
     if (!pause_ || pause_->hudShown()) {
         if (replayScreen_) {
             const float total = std::max(lastRace_.seconds(), game::RaceSession::kStep);
-            replayScreen_->draw(device_, width, height, elapsed, seconds, driver_->time() / total);
+            replayScreen_->draw(device_, uiWidth, height, elapsed, seconds, driver_->time() / total);
         } else {
             screen_->draw(device_, showHud, opening && !hudInIntro_, elapsed);
         }
     }
-    if (pause_) pause_->draw(device_, width, height, elapsed, seconds);
-    if (replayWait_) replayWait_->draw(device_, width, height, replayWaitTime_);
+    if (pause_) pause_->draw(device_, uiWidth, height, elapsed, seconds);
+    if (replayWait_) replayWait_->draw(device_, uiWidth, height, replayWaitTime_);
     device_.endFrame();
 }
 
@@ -1334,6 +1338,7 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
         return;
     }
     const float width = float(config_.screen.windowWidth), height = float(config_.screen.windowHeight);
+    const float uiWidth = config_.screen.layoutWidth();  // the menus' and the HUD's (the 3D's is `width`)
     track_->update(elapsed);
     // Paused, the scene stands still with the race: its animations, the
     // weather and the effects.
@@ -1352,7 +1357,9 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     frame.cameraPosition = eye;
     frame.fovY = 45.0f * kPi / 180.0f;
     if (chasing_ || openingCamera) {
-        const game::CameraLens lens = game::CameraLens::of(lensScale, width, height, config_.widescreen);
+        const game::CameraLens lens =
+            game::CameraLens::of(lensScale, width, height, config_.widescreen,
+                                 game::CameraLens::widening(width, height, config_.screen.layoutAspect));
         frame.fovX = lens.horizontal;
         frame.fovY = lens.vertical;
     }
@@ -1488,7 +1495,7 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     if (!pause_ || pause_->hudShown()) {
         if (replayScreen_) {
             const float total = std::max(lastRace_.seconds(), game::RaceSession::kStep);
-            replayScreen_->draw(device_, width, height, elapsed, seconds, driver_->time() / total);
+            replayScreen_->draw(device_, uiWidth, height, elapsed, seconds, driver_->time() / total);
         } else {
             // The marks over opponents under pressure, under the HUD (not
             // in replays, the intro or with the HUD hidden).
@@ -1498,8 +1505,9 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
                 pv.fovY = frame.fovY;
                 pv.fovX =
                     frame.fovX > 0.0f ? frame.fovX : 2.0f * std::atan(std::tan(frame.fovY * 0.5f) * width / height);
-                pv.width = width;
+                pv.width = uiWidth;
                 pv.height = height;
+                pv.across = width;
                 if (nameTagTimer_ >= 0.0f && !nameTags_.empty())
                     drawNameTags(device_, *screen_->window(), driver_->session(), pv, nameTags_);
                 else
@@ -1507,10 +1515,10 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
             }
             screen_->draw(device_, showHud, inIntro && !hudInIntro_, elapsed);
         }
-        if (inIntro && screen_->window()) opening_->drawCaption(device_, *screen_->window(), width, height);
+        if (inIntro && screen_->window()) opening_->drawCaption(device_, *screen_->window(), uiWidth, height);
     }
-    if (pause_) pause_->draw(device_, width, height, elapsed, seconds);
-    if (replayWait_) replayWait_->draw(device_, width, height, replayWaitTime_);
+    if (pause_) pause_->draw(device_, uiWidth, height, elapsed, seconds);
+    if (replayWait_) replayWait_->draw(device_, uiWidth, height, replayWaitTime_);
     device_.endFrame();
 }
 
@@ -1564,6 +1572,7 @@ void TrackSession::drawBlack() {
     call.shading = gfx::Shading::Prelit;
     call.blend = gfx::BlendMode::Opaque;
     call.overlay = true;
+    call.wholeFrame = true;  // the whole screen (a split half's: its view)
     call.fog = false;
     call.doubleSided = true;
     device_.draw(call);

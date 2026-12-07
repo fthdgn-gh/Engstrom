@@ -29,7 +29,8 @@ bool project(const game::RaceSession& session, int i, float above, float fade, c
     z = m[8] * w[0] + m[9] * w[1] + m[10] * w[2] + m[11];
     if (z <= 0.0f || z >= fade) return false;
     const float tx = std::tan(v.fovX * 0.5f), ty = std::tan(v.fovY * 0.5f);
-    sx = (x / (z * tx) * 0.5f + 0.5f) * v.width;
+    const float across = v.across > 0.0f ? v.across : v.width;
+    sx = (x / (z * tx) * 0.5f + 0.5f) * across - (across - v.width) * 0.5f;
     sy = (0.5f - y / (z * ty) * 0.5f) * v.height;
     return true;
 }
