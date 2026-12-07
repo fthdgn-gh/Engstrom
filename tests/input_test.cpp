@@ -7,6 +7,7 @@
 #include "input/actions.h"
 #include "input/controls_section.h"
 #include "input/prompt_device.h"
+#include "input/split_seats.h"
 
 #include <algorithm>
 #include <cmath>
@@ -452,5 +453,26 @@ Control KEY_W
     }
 
     std::printf("%s (%d failure(s))\n", failures ? "FAILED" : "passed", failures);
+    {
+        // Split screen's devices (input/split_seats.h): the keyboard and a
+        // pad, or two pads; player 2 claims a pad with START.
+        platform::Devices d;
+        d.keyboard = true;
+        check(!input::splitScreenPossible(d), "split screen: the keyboard alone is one player");
+        d.gamepads.resize(1);
+        check(input::splitScreenPossible(d) && input::splitClaim(d) == -1, "split screen: keyboard and a pad");
+        d.gamepads[0].buttons[size_t(platform::GamepadButton::Start)] = true;
+        const auto [p1, p2] = input::splitSeats(d, input::splitClaim(d));
+        check(input::splitClaim(d) == 0 && p1.keyboard && p1.gamepad == -1 && p2.gamepad == 0 && !p2.keyboard,
+              "split screen: the only pad's START makes it player 2's, player 1 keeps the keyboard");
+        d.gamepads.resize(2);
+        check(input::splitClaim(d) == -1, "split screen: with two pads the first is player 1's");
+        d.gamepads[1].buttons[size_t(platform::GamepadButton::Start)] = true;
+        const auto [q1, q2] = input::splitSeats(d, input::splitClaim(d));
+        check(input::splitClaim(d) == 1 && q1.gamepad == 0 && q2.gamepad == 1, "split screen: the second pad's START");
+        d.keyboard = false;
+        d.gamepads.resize(1);
+        check(!input::splitScreenPossible(d), "split screen: a console needs two pads");
+    }
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }

@@ -35,6 +35,8 @@
 #include "frontend/ui_input.h"
 #include "frontend/ui_sounds.h"
 #include "game/options/options.h"
+#include "input/actions.h"
+#include "input/split_seats.h"
 #include "play/controls_screen.h"
 #include "play/front_end_audio.h"
 #include "play/front_end_window.h"
@@ -45,8 +47,10 @@
 #include "play/screen_fade.h"
 #include "play/screen_settings.h"
 #include "play/soundtrack_screen.h"
+#include "play/ui_keys.h"
 #include "profile_screens.h"
 
+#include <array>
 #include <cstdlib>
 #include <functional>
 #include <map>
@@ -54,6 +58,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace engstrom {
@@ -92,6 +97,15 @@ public:
         return careerRace_ && events_.race() ? &events_.race()->looks : nullptr;
     }
     bool careerRaceRunning() const { return raceWanted_ && careerRace_; }
+    // Split screen (docs/formats/split-screen.md): the devices each frame
+    // (SPLITSCREEN's grey, player 2's PRESS START), the UI maps the players'
+    // menus read, and, for a split-screen race, the players' seats.
+    void setDevices(const platform::Devices* devices) { devices_ = devices; }
+    void setUiControls(std::function<std::vector<input::ActionMap>()> controls) { uiControls_ = std::move(controls); }
+    std::optional<std::pair<input::Seat, input::Seat>> raceSeats() const {
+        if (!raceWanted_ || !customRace_ || custom_.players() < 2 || splitPad_ < 0 || !devices_) return std::nullopt;
+        return input::splitSeats(*devices_, splitPad_);
+    }
     bool testDriveRunning() const { return raceWanted_ && testDrive_ != nullptr; }
     // A test drive left: the car keeps its wear and what is left in its
     // nitro tank (docs/formats/career.md, "Test drive").
@@ -255,6 +269,19 @@ private:
     play::MoviePlayer movies_;
     ArcadeScreens arcade_;
     CustomScreens custom_;
+    // Split screen: the devices, the UI maps, player 2's pad (-1 none
+    // claimed) and each player's menu input on split_selcar.
+    const platform::Devices* devices_ = nullptr;
+    std::function<std::vector<input::ActionMap>()> uiControls_;
+    int splitPad_ = -1;
+    std::array<std::unique_ptr<input::Actions>, 2> splitUi_;
+    std::array<play::UiKeyReader, 2> splitKeys_;
+    std::array<frontend::UiInput, 2> splitInput_;
+    void splitPlayersInput();  // the players' actions for their seats now
+    void stepSplitCar(play::FrontEndWindow& w);
+    void greySplit(play::FrontEndWindow& w);  // SPLITSCREEN only with two devices
+    // A flow route; split screen's own (split_<action>) first while two play.
+    std::optional<frontend::Flow::Route> customRoute(const std::string& name, const std::string& action) const;
     game::LoadingTips loadingTips_{[] { return std::rand(); }};  // every loading screen's tip
     ExtrasScreens extras_;
     CareerScreens career_;

@@ -3,8 +3,10 @@
 // Custom race's screens (docs/formats/game-modes.md, "Custom race"): the
 // car group (`instant_manu`), the car (`instant_selcar`), the race type
 // (`instant_seltype`), the setup wizard (`instant_setup`) and the loading
-// screen (`custom_loader`). The choices build the race (game::buildCustomRace);
-// what is unlocked follows the arcade's progress (game::ArcadeUnlocks).
+// screen (`custom_loader`); for split screen's two players the same group
+// and setup, then their cars (`split_selcar`, custom_split_car.cpp). The
+// choices build the race (game::buildCustomRace); what is unlocked follows
+// the arcade's progress (game::ArcadeUnlocks).
 
 #include "assets/car/car_defs.h"
 #include "assets/frontend/arcade_races.h"
@@ -20,6 +22,7 @@
 #include "play/route_preview.h"
 #include "play/turntable_view.h"
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -49,13 +52,30 @@ public:
     // What a screen's step asks of the front end.
     enum class Choice {
         None,
-        Back,    // the screen before
-        Enter,   // on to the next screen
-        Locked,  // the NO sound
-        AskMod,  // the car screen asks AUTO-MOD CAR? (answerMod)
-        NotYet,  // a choice the port does not have (SOLO)
-        Go,      // the setup is done: the race
+        Back,        // the screen before
+        Enter,       // on to the next screen
+        Locked,      // the NO sound
+        AskMod,      // the car screen asks AUTO-MOD CAR? (answerMod)
+        NotYet,      // a choice the port does not have (SOLO)
+        Go,          // the setup is done: the race
+        SecondLeft,  // split screen: player 2 let their device go (BACK while not ready)
     };
+
+    // Two players (the multi menu's SPLITSCREEN) or one (the main menu's
+    // CUSTOM RACE): split screen's setup and race (docs/formats/split-screen.md).
+    void setPlayers(int players) {
+        choices_.players = players;
+        if (players > 1) choices_.type = game::CustomType::Race;  // always a race
+    }
+    int players() const { return choices_.players; }
+    // Split screen's car screen: each player's car of the shared group,
+    // colour, mods and READY; player 2's half covered (PRESS START) until
+    // they join. Back: player 1's BACK while not ready; Go: both ready.
+    void openSplitCar(play::FrontEndWindow& w);
+    Choice stepSplitCar(play::FrontEndWindow& w, int player, frontend::UiCode code, frontend::UiSounds& sounds);
+    void setSecondJoined(play::FrontEndWindow& w, bool joined);
+    bool secondJoined() const { return joined_; }
+    void stepSplitViews(play::FrontEndWindow& w, float seconds);
 
     // The player's save (its own car and route locks besides the rules).
     void setSave(const assets::ArcadeSave* save) { save_ = save; }
@@ -89,13 +109,14 @@ private:
     bool carLocked(const std::string& car) const;
     std::unique_ptr<game::ArcadeUnlocks> makeUnlocks() const;
     int carBhp(const std::string& car, int modLevel, int partsLevel);
-    int driveClass(const std::string& car);                 // 0 FWD, 1 RWD, 2 4WD
-    std::string flagFor(const std::string& country);        // config/car-flags.toml (read once)
-    bool hasLogo(const std::string& maker);                 // ui.dat has ui_<maker> (looked up once)
-    void showPage(play::FrontEndWindow& w);                 // the setup page's items
-    void pageChanged(play::FrontEndWindow& w);              // the highlighted item taken as the choice
+    int driveClass(const std::string& car);           // 0 FWD, 1 RWD, 2 4WD
+    std::string flagFor(const std::string& country);  // config/car-flags.toml (read once)
+    bool hasLogo(const std::string& maker);           // ui.dat has ui_<maker> (looked up once)
+    void showPage(play::FrontEndWindow& w);           // the setup page's items
+    void pageChanged(play::FrontEndWindow& w);        // the highlighted item taken as the choice
     const std::vector<std::string>& districtRoutes(int district);
     assets::CarLook carLook();
+    assets::CarLook lookOf(const game::CustomChoices::Car& car, uint32_t seed);  // as the race will dress it
     void build();
 
     gfx::Device& device_;
@@ -107,13 +128,13 @@ private:
     const assets::ArcadeSave* save_ = nullptr;
     assets::CarGroups groups_;
     assets::CarDefs cars_;
-    std::vector<std::string> districts_;              // track archives (config/custom-race.toml)
-    std::map<int, std::vector<std::string>> routes_;  // by district: its .tdf's worlds
-    std::unique_ptr<game::ArcadeUnlocks> unlocks_;    // as the group screen opens
-    std::unique_ptr<game::PartsData> parts_;          // read when first needed
-    std::map<std::string, int> bhp_;                  // by car and parts
-    std::map<std::string, int> classes_;              // by car (driveClass)
-    std::map<std::string, bool> logos_;               // by maker (hasLogo)
+    std::vector<std::string> districts_;                       // track archives (config/custom-race.toml)
+    std::map<int, std::vector<std::string>> routes_;           // by district: its .tdf's worlds
+    std::unique_ptr<game::ArcadeUnlocks> unlocks_;             // as the group screen opens
+    std::unique_ptr<game::PartsData> parts_;                   // read when first needed
+    std::map<std::string, int> bhp_;                           // by car and parts
+    std::map<std::string, int> classes_;                       // by car (driveClass)
+    std::map<std::string, bool> logos_;                        // by maker (hasLogo)
     std::optional<std::map<std::string, std::string>> flags_;  // by country (flagFor)
     // The colour shown, by car (kept for the session): a palette entry once
     // UP / DOWN chose one, else the car's own (collection_).
@@ -138,6 +159,21 @@ private:
     std::minstd_rand random_;
     core::GameFiles uiFiles_;  // ui.dat (the logos)
     std::unique_ptr<game::RaceSpec> race_;
+    // Split screen's car screen, each player's (their own colours and mods
+    // by car, as each has their own car list in the game).
+    struct SplitPlayer {
+        size_t slot = 0;
+        int colourIndex = 0;
+        bool ready = false;
+        std::map<std::string, int> paint, dials, mods;
+        uint32_t seed = 1;
+        game::CustomChoices::Car pick;
+        std::unique_ptr<play::TurntableView> turntable;
+        std::string shown;
+    };
+    std::array<SplitPlayer, 2> split_;
+    bool joined_ = false;
+    void showSplitCar(play::FrontEndWindow& w, int player);
     bool tutorialAsked_ = false;
     size_t carSlot_ = 0;  // the car shown, in its group (kept when the group changes; 0 past its end)
     uint32_t seed_ = 1;   // the player's car's draws (its dress and parts), new with each mod

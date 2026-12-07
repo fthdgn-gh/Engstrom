@@ -29,6 +29,7 @@ add_executable(engstrom
     career_screens.cpp
     career_text.cpp
     custom_screens.cpp
+    custom_split_car.cpp
     extras_screens.cpp
     profile_screens.cpp
     profile_store.cpp

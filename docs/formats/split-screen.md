@@ -170,5 +170,12 @@ race N.
 - Player 2's controls (the game has no way to change them): the preset
   for their device by default, kept per seat in player 1's profile
   (`engstrom.dat`), changed from player 2's pause menu (to come).
+- The menus: MULTIPLAY opens `multi` (the PC game's goes to the LAN
+  search); SPLITSCREEN is greyed until two devices are connected (the
+  keyboard and a pad, or two pads; `input::splitScreenPossible`), the
+  selection moving off it; SYSTEM LINK PLAY is not ported yet. On
+  `split_selcar` player 2 joins with START on a pad (the second pad when
+  there are two); player 1 keeps the keyboard and the other pads. Player
+  2's BACK while not ready lets their pad go again, covering their half.
 - Three or four players are not the game's and are not offered.
 

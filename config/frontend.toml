@@ -158,7 +158,7 @@ on.career_new      = "goto demoflyby"
 on.career_failed   = "message career_failed"
 on.instant = "goto arcade_championship"
 on.custom  = "goto instant_manu"
-on.multi   = "message not_yet"
+on.multi   = "goto multi"
 on.online  = "message not_yet"
 on.options = "goto opts_bg"
 on.extras  = "goto extras"
@@ -574,6 +574,25 @@ kind        = "ArcadeResults"
 on.ok       = "goto arcade_race"
 on.complete = "goto arcade_championship"
 
+# --- Multiplayer ------------------------------------------------------------------
+# The console versions' menu (docs/formats/split-screen.md; the PC game's
+# MULTIPLAY goes straight to the LAN search, the port opens this instead):
+# SPLITSCREEN, greyed without two devices (the keyboard and a pad, or two
+# pads), then the custom race's groups and setup for two players and their
+# cars (split_selcar); SYSTEM LINK PLAY, the LAN game, is not ported yet.
+[window.multi]
+kind     = "MultiMenu"
+menu     = "MENU"
+follow   = "BACKMENU"
+on.split = "goto instant_manu"
+on.link  = "message not_yet"
+on.back  = "goto menu"
+
+[window.split_selcar]
+kind    = "SplitCar"
+on.go   = "goto custom_loader"
+on.back = "goto instant_setup"
+
 # --- Custom race ------------------------------------------------------------------
 # docs/formats/game-modes.md, "Custom race": the car group, the car, the race
 # type, the setup pages, the loading screen; back from the race: the groups.
@@ -583,6 +602,9 @@ menu      = "MENU"
 follow    = "BACKMENU"
 on.select = "goto instant_selcar"
 on.back   = "goto menu"
+# Split screen's: the group is both players', on to the route setup.
+on.split_select = "goto instant_setup"
+on.split_back   = "goto multi"
 
 [window.instant_selcar]
 kind      = "CustomCar"
@@ -604,6 +626,8 @@ on.back   = "goto instant_selcar"
 kind    = "CustomSetup"
 on.go   = "goto custom_loader"
 on.back = "goto instant_seltype"
+on.split_go   = "goto split_selcar"
+on.split_back = "goto instant_manu"
 
 # VIEW SHOWOFF TUTORIAL? (the arcade's Show Off races, the custom race's
 # SHOWOFF) and the videos: what each item plays, and the way back, are the
@@ -620,6 +644,7 @@ menu = "MENU"
 kind    = "CustomLoading"
 overlay = "custom_loader_anim"
 on.done = "goto instant_manu"
+on.split_done = "goto multi"  # after a split-screen race
 
 # --- Extras --------------------------------------------------------------------------
 # docs/formats/front-end.md, "Extras": the game's code takes the REPLAYS row

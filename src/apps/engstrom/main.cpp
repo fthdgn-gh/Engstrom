@@ -320,6 +320,10 @@ int run(int argc, char** argv) {
                                 saveOptions);
     frontEnd.setControlsScreen(&controlsScreen);
     frontEnd.setPromptPad(promptDevice().pad);
+    // Split screen: the devices (SPLITSCREEN, PRESS START) and the menus'
+    // maps for each player's own devices.
+    frontEnd.setDevices(&window->devices());
+    frontEnd.setUiControls([&] { return playerControls.load(files); });
     // OPTIONS' DISPLAY: the window changed at once; drawn at its new size.
     int desktopWidth = 0, desktopHeight = 0;
     platform::desktopSize(desktopWidth, desktopHeight);
@@ -610,6 +614,12 @@ int run(int argc, char** argv) {
             play::TrackSession::Config c;
             if (play::arcadeRaceConfig(settings.gameDir, wanted, wanted.number, c)) {
                 c.entries = frontEnd.raceEntries();  // a career race's grid
+                // Split screen: the two players on the devices split_selcar gave them.
+                if (const auto seats = frontEnd.raceSeats()) {
+                    c.seat = seats->first;
+                    c.secondPlayer.emplace();
+                    c.secondPlayer->seat = seats->second;
+                }
                 c.looks = frontEnd.raceLooks();
                 c.spectated = frontEnd.raceSpectated();
                 c.respect = frontEnd.raceRespect();

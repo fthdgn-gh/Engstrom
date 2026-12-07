@@ -169,6 +169,16 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "arcadeloading") arcade_.openLoading(w, afterRace_, loadingTips_);
         // Custom race's screens.
         if (kind == "customgroups") custom_.openGroups(w);
+        // Split screen's menu: no player 2 yet; SPLITSCREEN with two devices.
+        if (kind == "multimenu") {
+            splitPad_ = -1;
+            greySplit(w);
+        }
+        if (kind == "splitcar") {
+            custom_.openSplitCar(w);
+            custom_.setSecondJoined(w, splitPad_ >= 0);
+            splitPlayersInput();
+        }
         if (kind == "customcar") custom_.openCar(w);
         if (kind == "customtype") custom_.openType(w);
         if (kind == "customsetup") {
@@ -1125,7 +1135,86 @@ void FrontEnd::followCustom(const std::string& name, CustomScreens::Choice c) {
     }
     sounds_.play("CLICK");
     const char* action = c == C::Back ? "back" : c == C::Go ? "go" : "select";
-    if (auto route = flow_.route(name, action)) follow(*route);
+    if (auto route = customRoute(name, action)) follow(*route);
+}
+
+std::optional<frontend::Flow::Route> FrontEnd::customRoute(const std::string& name, const std::string& action) const {
+    if (custom_.players() > 1) {
+        if (auto route = flow_.route(name, "split_" + action)) return route;
+    }
+    return flow_.route(name, action);
+}
+
+void FrontEnd::greySplit(play::FrontEndWindow& w) {
+    frontend::Menu* menu = w.menus().find("MENU");
+    if (!menu) return;
+    const int split = menu->find("split");
+    if (split < 0) return;
+    const bool possible = devices_ && input::splitScreenPossible(*devices_);
+    menu->setEnabled(split, possible);
+    // Greyed, the selection moves off it.
+    if (!possible && menu->selected() == split) menu->select(split + 1 < int(menu->items().size()) ? split + 1 : 0);
+}
+
+void FrontEnd::splitPlayersInput() {
+    // Each player's UI map on their own devices: before player 2 claims a
+    // pad, player 1's are all of them (as the menus').
+    if (!uiControls_ || !devices_) return;
+    const std::vector<input::ActionMap> maps = uiControls_();
+    const auto [first, second] = input::splitSeats(*devices_, splitPad_);
+    splitUi_[0] = std::make_unique<input::Actions>(maps, "UI", splitPad_ >= 0 ? first : input::Seat{});
+    splitUi_[1] = splitPad_ >= 0 ? std::make_unique<input::Actions>(maps, "UI", second) : nullptr;
+    for (size_t p = 0; p < 2; ++p) {
+        if (!splitUi_[p]) continue;
+        splitUi_[p]->update(*devices_, 0.0);
+        splitKeys_[p].holdAll(*splitUi_[p]);  // the START that joined is not a READY
+        splitInput_[p] = {};
+    }
+}
+
+void FrontEnd::stepSplitCar(play::FrontEndWindow& w) {
+    if (!devices_) return;
+    // PRESS START: player 2 claims a pad.
+    if (splitPad_ < 0) {
+        const int pad = input::splitClaim(*devices_);
+        if (pad >= 0) {
+            splitPad_ = pad;
+            sounds_.play("CLICK");
+            custom_.setSecondJoined(w, true);
+            splitPlayersInput();
+            core::logInfo("split screen: player 2 on pad " + std::to_string(pad));
+            return;
+        }
+    } else if (size_t(splitPad_) >= devices_->gamepads.size()) {
+        // Player 2's pad unplugged: their half covered again.
+        splitPad_ = -1;
+        custom_.setSecondJoined(w, false);
+        splitPlayersInput();
+        return;
+    }
+    if (!splitUi_[0]) splitPlayersInput();
+    constexpr float kStep = 1.0f / 60.0f;
+    for (int p = 0; p < 2; ++p) {
+        if (!splitUi_[size_t(p)]) continue;
+        splitUi_[size_t(p)]->update(*devices_, kStep);
+        const frontend::UiCode code =
+            splitInput_[size_t(p)].step(splitKeys_[size_t(p)].read(*splitUi_[size_t(p)]), kStep);
+        if (code == frontend::UiCode::None) continue;
+        const CustomScreens::Choice c = custom_.stepSplitCar(w, p, code, sounds_);
+        if (c == CustomScreens::Choice::SecondLeft) {
+            splitPad_ = -1;
+            custom_.setSecondJoined(w, false);
+            splitPlayersInput();
+            return;
+        }
+        if (c == CustomScreens::Choice::Locked) sounds_.play("NO");
+        if (c == CustomScreens::Choice::Back || c == CustomScreens::Choice::Go) {
+            if (c == CustomScreens::Choice::Back) splitPad_ = -1;
+            const std::string& name = navigator_.top();
+            if (auto route = customRoute(name, c == CustomScreens::Choice::Back ? "back" : "go")) follow(*route);
+            return;
+        }
+    }
 }
 
 void FrontEnd::applyCheat(const std::string& effect) {
@@ -1490,6 +1579,8 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                                         : kind == "customtype" ? custom_.stepType(w, code, sounds_)
                                                                : custom_.stepSetup(w, code, sounds_);
         followCustom(name, c);
+    } else if (kind == "splitcar") {
+        stepSplitCar(window(name));  // each player's own input (the step's code is the menus')
     } else if (kind == "tutorial") {
         stepTutorial(window(name), code);
     } else if (kind == "saving" && autosaveNotice_) {
@@ -1555,7 +1646,7 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             if (s.time < 3.0f / 60.0f || window(name).transitions().running()) return;
             afterRace_ = false;
             audio_.startMusic();
-            if (auto route = flow_.route(name, afterRaceNews_ ? "news" : "done")) follow(*route);
+            if (auto route = customRoute(name, afterRaceNews_ ? "news" : "done")) follow(*route);
             return;
         }
         if (s.time > 0.1f) {
@@ -2204,7 +2295,9 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         if (code != frontend::UiCode::Select) return;
         sounds_.play("CLICK");
         navigator_.request(frontend::Navigator::Move::Close, {});
-    } else if (kind == "menu" || kind == "optionsmenu" || kind == "careerhub" || kind == "careermeeting") {
+    } else if (kind == "menu" || kind == "optionsmenu" || kind == "careerhub" || kind == "careermeeting" ||
+               kind == "multimenu") {
+        if (kind == "multimenu") greySplit(window(name));  // a pad plugged in or out
         if (code != frontend::UiCode::Select && code != frontend::UiCode::Back) return;
         std::string action = "back";
         if (code == frontend::UiCode::Select) {
@@ -2213,6 +2306,9 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             if (!item || !item->enabled) return;
             action = item->action;
         }
+        // One player's custom race, or split screen's two.
+        if (action == "custom") custom_.setPlayers(1);
+        if (kind == "multimenu" && action == "split") custom_.setPlayers(2);
         // (BACK out of the options into the autosave makes no sound, as the game.)
         if (!(kind == "optionsmenu" && action == "back" && saveProgress_)) sounds_.play("CLICK");
         // The hub's DEALERSHIP and WORKSHOP mark the money: leaving them
@@ -2415,6 +2511,7 @@ void FrontEnd::draw(gfx::Device& device, float width, float height, float second
     if (topKind == "careergridwalk") gridWalk_.animate(window(top), frameSeconds);
     if (topKind == "careerbet" || topKind == "careerbetafter") betScene_.animate(window(top), frameSeconds);
     if (topKind == "customcar" || topKind == "customsetup") custom_.stepViews(window(top), frameSeconds);
+    if (topKind == "splitcar") custom_.stepSplitViews(window(top), frameSeconds);
     const bool boxOpen = messageBox_ != nullptr;
     static core::Section& windows = core::section("menu draw: windows");
     const core::SectionTimer timer(windows);

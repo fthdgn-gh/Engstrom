@@ -178,17 +178,27 @@ void CustomScreens::openCar(play::FrontEndWindow& w) {
 
 assets::CarLook CustomScreens::carLook() {
     // The player's car as the race will dress it: the same draws (seed_).
+    game::CustomChoices::Car car;
+    car.car = choices_.car;
+    car.modLevel = choices_.modLevel;
+    car.paint = choices_.paint;
+    car.hasColour = choices_.hasColour;
+    car.colour = choices_.colour;
+    return lookOf(car, seed_);
+}
+
+assets::CarLook CustomScreens::lookOf(const game::CustomChoices::Car& car, uint32_t seed) {
     game::RaceSpec one;
     game::RaceSpecCar player;
-    player.car = choices_.car;
-    player.modLevel = choices_.modLevel;
-    player.paint = choices_.paint;
-    player.hasColour = choices_.hasColour;
-    player.colour = choices_.colour;
+    player.car = car.car;
+    player.modLevel = car.modLevel;
+    player.paint = car.paint;
+    player.hasColour = car.hasColour;
+    player.colour = car.colour;
     one.cars.push_back(player);
     one.decal = one.wheel = -1;  // the car's own
     one.custom = true;
-    one.seed = seed_;
+    one.seed = seed;
     if (!parts_) parts_ = std::make_unique<game::PartsData>(game::loadPartsData(installDir_));
     const std::vector<game::RaceEntry> entries = game::arcadeEntries(one, {}, &parts_->catalogue);
     const std::vector<assets::CarLook> looks =
@@ -559,7 +569,7 @@ CustomScreens::Choice CustomScreens::stepSetup(play::FrontEndWindow& w, frontend
     if (!menu || !menu->selectedItem()) return Choice::None;
     sounds.play("CLICK");
     const bool p2p = game::routeKind(choices_.route) == game::RouteKind::PointToPoint;
-    const CustomPage next = game::nextCustomPage(choices_.type, page_, p2p);
+    const CustomPage next = game::nextCustomPage(choices_.type, page_, p2p, choices_.players);
     if (next != CustomPage::Go) {
         page_ = next;
         showPage(w);
@@ -616,6 +626,7 @@ void CustomScreens::openLoading(play::FrontEndWindow& w, game::LoadingTips& tips
 void CustomScreens::releaseViews() {
     turntable_.reset();
     map_.reset();
+    for (SplitPlayer& p : split_) p.turntable.reset();
 }
 
 } // namespace engstrom
