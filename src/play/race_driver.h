@@ -137,7 +137,8 @@ public:
         physics::VehicleControls controls;
         if (player >= 0 && !replaying_) {  // a replay drives the player's car itself
             if (a.active("RESET")) session_.requestRecover();
-            controls = inputs_[0]->update(rawControls(a), session_.vehicle(player), seconds);
+            lastRaw_[0] = rawControls(a);
+            controls = inputs_[0]->update(lastRaw_[0], session_.vehicle(player), seconds);
         }
         return controls;
     }
@@ -147,7 +148,9 @@ public:
         const int car = session_.seatIndex(seat);
         if (car < 0 || replaying_ || seat >= game::RaceSession::kSeats) return;
         if (a.active("RESET")) session_.requestRecover(seat);
-        session_.setSeatControls(seat, inputs_[size_t(seat)]->update(rawControls(a), session_.vehicle(car), seconds));
+        lastRaw_[size_t(seat)] = rawControls(a);
+        session_.setSeatControls(seat,
+                                 inputs_[size_t(seat)]->update(lastRaw_[size_t(seat)], session_.vehicle(car), seconds));
     }
     static game::PlayerInput::Raw rawControls(const input::Actions& a) {
         game::PlayerInput::Raw raw;
@@ -458,7 +461,28 @@ private:
                       std::to_string(session_.laps()) + ", position " + std::to_string(session_.position(player)) +
                       "/" + std::to_string(session_.carCount()) + ", " +
                       std::to_string(int(std::fabs(me.vehicle->forwardSpeed()) * 3.6f)) + " km/h, " +
-                      std::to_string(int(session_.raceTime())) + " s" + damageReport(me.damage));
+                      std::to_string(int(session_.raceTime())) + " s" + damageReport(me.damage) + pedalsReport(0) +
+                      secondReport());
+    }
+    // Split screen: player 2's car, and each player's pedals as read (a
+    // console's controllers can only be checked from the log).
+    std::string pedalsReport(int seat) const {
+        if (session_.seats() < 2) return "";
+        char text[64];
+        const auto& r = lastRaw_[size_t(seat)];
+        std::snprintf(text, sizeof text, " (gas %.2f brake %.2f)", double(r.throttle), double(r.brake));
+        return text;
+    }
+    std::string secondReport() const {
+        const int car = session_.seatIndex(1);
+        if (car < 0) return "";
+        const physics::Vehicle& v = *session_.car(car).vehicle;
+        const int g = v.gear();
+        return "; player 2 " + std::to_string(int(std::fabs(v.forwardSpeed()) * 3.6f)) + " km/h, gear " +
+               (g == 0   ? std::string("R")
+                : g == 1 ? std::string("N")
+                         : std::to_string(g - 1)) +
+               pedalsReport(1);
     }
     // The damage so far, if any: each part's value (1 about crushed) and what failed.
     static std::string damageReport(const game::CarDamage& d) {
@@ -506,6 +530,7 @@ private:
     std::array<float, game::RaceSession::kSeats> steeringFactors_{1.0f, 1.0f};
     float suspensionPart_ = 0, nitroPart_ = 0;  // the player's parts' DATAVALs (0: none)
     float stickSensitivity_ = game::PlayerInput::kDefaultStickSensitivity;
+    std::array<game::PlayerInput::Raw, 2> lastRaw_{};            // each seat's controls as last read (the log)
     bool brakeReverses_ = false;                                 // HOLD BRAKE TO REVERSE
     bool secondAutoGears_ = true, secondBrakeReverses_ = false;  // player 2's (split screen)
     bool autopilot_ = false, sprint_ = false, wet_ = false, extremeNitro_ = false, testDrive_ = false;

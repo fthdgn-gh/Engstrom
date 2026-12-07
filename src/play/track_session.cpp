@@ -162,7 +162,12 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         driver_->setViewed(c.spectated);
         driver_->setAutoGears(c.autoGears);
         driver_->setHardAi(c.hardAi);
-        if (c.secondPlayer) driver_->setSecondPlayer(c.secondPlayer->autoGears, c.secondPlayer->brakeReverses);
+        if (c.secondPlayer) {
+            driver_->setSecondPlayer(c.secondPlayer->autoGears, c.secondPlayer->brakeReverses);
+            core::logInfo(std::string("split screen: player 2 on pad ") + std::to_string(c.secondPlayer->seat.gamepad) +
+                          ", auto gears " + (c.secondPlayer->autoGears ? "on" : "off") + ", brake reverses " +
+                          (c.secondPlayer->brakeReverses ? "on" : "off"));
+        }
         if (driver_->session().seats() > 1) {  // the split view's camera offsets (split-screen.md)
             for (ViewCameras& v : views_) v.chase.setSplit(true);
         }
