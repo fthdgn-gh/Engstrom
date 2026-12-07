@@ -195,6 +195,12 @@ const EngineBank* RaceAudio::loadBank(const std::string& name) {
 }
 
 void RaceAudio::place(core::Vec3 emitter) {
+    // The nearest listener (ties to the first).
+    listener_ = listeners_[0];
+    if (listenerCount_ > 1) {
+        const core::Vec3 a = emitter - listeners_[0].position, b = emitter - listeners_[1].position;
+        if (core::dot(b, b) < core::dot(a, a)) listener_ = listeners_[1];
+    }
     const core::Vec3 rel = emitter - listener_.position;
     distance_ = std::sqrt(core::dot(rel, rel));
     pan_ = distance_ > 1.0f ? std::clamp(core::dot(rel, listener_.right) / distance_, -1.0f, 1.0f) : 0.0f;
@@ -318,8 +324,10 @@ void RaceAudio::effectSounds(Car& c, const RaceSession::Car& car, bool crashHeld
     }
 }
 
-void RaceAudio::update(const RaceSession& session, const Listener& listener, float dt) {
-    listener_ = listener;
+void RaceAudio::update(const RaceSession& session, const Listener& listener, float dt, const Listener* second) {
+    listener_ = listeners_[0] = listener;
+    listenerCount_ = second ? 2 : 1;
+    if (second) listeners_[1] = *second;
     const bool preStart = session.phase() == RaceSession::Phase::Countdown;
 
     // The start's airhorn: a count, or the go.

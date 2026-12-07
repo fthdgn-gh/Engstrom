@@ -1221,8 +1221,10 @@ void TrackSession::drawSplit(float seconds, float elapsed, bool showHud) {
         std::vector<bool> bursts = effects_ ? effects_->crashBursts() : std::vector<bool>{};
         const core::Vec3 eye = halves[0].eye;
         const core::Mat4 view = halves[0].view;
-        soundJob = core::jobs().start([this, eye, view, sheltered, bursts = std::move(bursts)] {
-            sound_->update(eye, view, weather_.get(), sheltered, bursts);
+        // Both views' cameras: each sound from the nearer (split-screen.md, "Sound").
+        const RaceSound::Camera second{halves[1].eye, halves[1].view};
+        soundJob = core::jobs().start([this, eye, view, second, sheltered, bursts = std::move(bursts)] {
+            sound_->update(eye, view, weather_.get(), sheltered, bursts, &second);
         });
     }
     if (!device_.beginFrame(frame)) {

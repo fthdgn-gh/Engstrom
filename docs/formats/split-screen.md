@@ -181,6 +181,8 @@ race N.
   player 1's profile (`settings.dat` 0x034, 0x221, 0x231; settings.toml's
   `[player-2]`); their USE FORCE FEEDBACK turns their pad's rumble on or
   off.
+- Sound: each car, crash and track sound is placed for the nearer of the
+  two views' cameras; the rain's fade with height follows player 1's.
 - The results open as soon as both players are in, not at the next camera
   cut; the NAME column stays empty (player 2's name is open).
 - Three or four players are not the game's and are not offered.

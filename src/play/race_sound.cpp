@@ -52,13 +52,19 @@ RaceSound::RaceSound(const std::string& installDir, RaceDriver& driver, const ga
 }
 
 void RaceSound::update(const core::Vec3& eye, const core::Mat4& view, const game::Weather* weather, bool sheltered,
-                       const std::vector<bool>& crashBursts) {
+                       const std::vector<bool>& crashBursts, const Camera* second) {
     if (!raceAudio_) return;
     raceAudio_->setCrashBursts(crashBursts);
-    game::RaceAudio::Listener listener;
-    listener.position = eye;
-    listener.right = {view.m[0], view.m[1], view.m[2]};
-    listener.forward = {view.m[8], view.m[9], view.m[10]};
+    const auto listenerOf = [](const core::Vec3& at, const core::Mat4& m) {
+        game::RaceAudio::Listener l;
+        l.position = at;
+        l.right = {m.m[0], m.m[1], m.m[2]};
+        l.forward = {m.m[8], m.m[9], m.m[10]};
+        return l;
+    };
+    const game::RaceAudio::Listener listener = listenerOf(eye, view);
+    game::RaceAudio::Listener other;
+    if (second) other = listenerOf(second->eye, second->view);
     if (weather) raceAudio_->setWeather(weather->rain(), weather->wetness());
     raceAudio_->setSheltered(sheltered);
     // The topmost surface under the camera (the game looks down from y = 1e6;
@@ -68,7 +74,8 @@ void RaceSound::update(const core::Vec3& eye, const core::Mat4& view, const game
     for (const auto& [placed, index] : movingSounds_) {
         raceAudio_->moveTrackSound(index, track_->placedEffects()[placed].transform.transformPoint({0, 0, 0}));
     }
-    raceAudio_->update(driver_.session(), listener, std::max(0.0f, driver_.time() - audioTime_));
+    raceAudio_->update(driver_.session(), listener, std::max(0.0f, driver_.time() - audioTime_),
+                       second ? &other : nullptr);
     audioTime_ = driver_.time();
 }
 

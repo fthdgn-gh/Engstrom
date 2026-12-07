@@ -30,8 +30,14 @@ public:
     // The listener is the camera (the game's: one per view).
     // `crashBursts`: each car's crash sparks in a burst (CarVisuals), which
     // holds off its crash sound; empty: none drawn, no hold.
+    // Split screen: `second` the second view's camera (its eye and view);
+    // each sound is heard from the nearer camera.
+    struct Camera {
+        core::Vec3 eye;
+        core::Mat4 view;
+    };
     void update(const core::Vec3& eye, const core::Mat4& view, const game::Weather* weather, bool sheltered,
-                const std::vector<bool>& crashBursts = {});
+                const std::vector<bool>& crashBursts = {}, const Camera* second = nullptr);
     // The track's puddle map (game::RaceAudio::setPuddles).
     void setPuddles(const assets::ByteMap* puddles) {
         if (raceAudio_) raceAudio_->setPuddles(puddles);
