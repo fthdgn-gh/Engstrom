@@ -180,11 +180,15 @@ public:
     void setAutopilot(bool on) { autopilot_ = on || (playing_ && playing_->autopilot); }
     // How many cars have finished; the one that finished last, -1 if none.
     int finishers() const { return finishers_; }
-    // The race is over for whoever watches it: the player's car in, or with
-    // no player (a watched career race) every car.
+    // The race is over for whoever watches it: the player's car in (split
+    // screen: both players'), or with no player (a watched career race)
+    // every car.
     bool over() const {
-        const int me = playerIndex();
-        return me >= 0 ? cars_[size_t(me)].finished : finishers_ >= int(cars_.size());
+        if (playerIndex() < 0) return finishers_ >= int(cars_.size());
+        for (const Car& car : cars_) {
+            if (car.player && !car.finished) return false;
+        }
+        return true;
     }
     int lastFinisher() const;
     // Names a car's driver and crew (see Car::crew).

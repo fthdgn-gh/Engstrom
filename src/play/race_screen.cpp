@@ -234,6 +234,11 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
         fillSprintResults();
         return;
     }
+    if (finishedAt_ < 0.0f && session.seats() > 1) {
+        // Split screen has no hud_race_complete: once both players are in,
+        // the results (docs/formats/split-screen.md, "Race end").
+        finishedAt_ = now - 5.0f;
+    }
     if (finishedAt_ < 0.0f) {
         finishedAt_ = now;
         completeOpened_ = opened;
@@ -514,7 +519,9 @@ void RaceScreen::fillResults() {
         const game::RaceSession::Car& c = session.car(who);
         const assets::CarDef* def = carDefs_ ? carDefs_->find(c.name) : nullptr;
         results_->setText("NAME" + n, c.driverName);  // (the player's own name is in the save: not read)
-        results_->setText("TEAM" + n, c.crew <= 0 && !options_.crewName.empty()
+        // (Split screen leaves the TEAM column empty.)
+        results_->setText("TEAM" + n, session.seats() > 1 ? std::string()
+                                      : c.crew <= 0 && !options_.crewName.empty()
                                           ? options_.crewName
                                           : line(strings_, 108 + size_t(std::max(0, c.crew))));
         results_->setText("CAR" + n, def ? def->displayName : c.name);

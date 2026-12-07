@@ -610,12 +610,23 @@ void TrackSession::applySceneOptions() {
 }
 
 void TrackSession::submitBestLap() {
-    // The player's best lap (none: 0, never a record).
+    // The player's best lap (none: 0, never a record). Split screen: the
+    // faster of the two players' with the car that set it, under player
+    // 1's name (docs/formats/split-screen.md).
     if (!config_.submitRecord || !config_.race || !driver_) return;
     const game::RaceSession& s = driver_->session();
     if (s.playerIndex() < 0) return;
-    const float best = s.car(s.playerIndex()).race.bestLap();
-    if (best > 0.0f) config_.submitRecord(config_.race->location, config_.car, best);
+    float best = 0.0f;
+    std::string car = config_.car;
+    for (int seat = 0; seat < s.seats(); ++seat) {
+        const int i = s.seatIndex(seat);
+        const float lap = s.car(i).race.bestLap();
+        if (lap > 0.0f && (best <= 0.0f || lap < best)) {
+            best = lap;
+            if (seat > 0) car = s.car(i).name;
+        }
+    }
+    if (best > 0.0f) config_.submitRecord(config_.race->location, car, best);
 }
 
 void TrackSession::submitShowOff(float score) {

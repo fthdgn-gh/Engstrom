@@ -612,11 +612,11 @@ int main() {
         const float p1 = std::fabs(session.car(0).vehicle->forwardSpeed());
         const float p2 = std::fabs(session.car(1).vehicle->forwardSpeed());
         check(p1 < 1.0f && p2 > 5.0f, "split screen: each car takes its own player's controls");
-        const bool racing = session.phase() == game::RaceSession::Phase::Racing;
+        const bool racing = session.phase() == game::RaceSession::Phase::Racing && !session.over();
         session.finishNow();
         session.update(1.0f / 60.0f, physics::VehicleControls{});
         check(racing && session.car(0).finished && session.car(1).finished &&
-                  session.phase() == game::RaceSession::Phase::Finished,
+                  session.phase() == game::RaceSession::Phase::Finished && session.over(),
               "split screen: over once both players have finished");
     }
     {
