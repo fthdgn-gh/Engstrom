@@ -44,6 +44,12 @@ struct Options {
     bool speedDependentSteering = true;
     bool forceFeedback = true;
     float forceFeedbackStrength = 0.5f;
+    // Split screen's player 2 (kept beside player 1's in their profile,
+    // docs/formats/split-screen.md): AUTO-GEARS, and USE FORCE FEEDBACK
+    // with its strength (their pad's rumble). No PC page shows them.
+    bool secondAutoGears = true;
+    bool secondForceFeedback = true;
+    float secondForceFeedbackStrength = 0.5f;
     // The language (config/languages.toml's id); empty: as the game is set
     // up (its own setting), else English.
     std::string language;

@@ -118,6 +118,20 @@ int main() {
               r.kph && r.aiDifficulty == 1 && !r.speedDependentSteering && r.voiceInput == "Mic" &&
               r.voiceOutput == "none" && back[0x100] == 0x7e,
           "settings.dat written back: the options in, the rest kept");
+    // Split screen's player 2: their own AUTO-GEARS and force feedback, beside player 1's.
+    std::vector<uint8_t> two(0x30d, 0);
+    two[0x030] = 1;  // player 1 AUTO-GEARS on
+    game::Options p2;
+    p2.secondAutoGears = false;
+    p2.secondForceFeedback = false;
+    p2.secondForceFeedbackStrength = 0.25f;
+    game::Options q2;
+    check(game::storeGameSettings(p2, two) && two[0x034] == 0 && two[0x030] == 1 && game::applyGameSettings(two, q2) &&
+              !q2.secondAutoGears && q2.autoGears && !q2.secondForceFeedback && q2.secondForceFeedbackStrength == 0.25f,
+          "settings.dat: player 2's AUTO-GEARS and force feedback at 0x034, 0x221, 0x231");
+    const game::Options parsed = game::parseOptions(game::writeOptions(p2), "test", game::Options{});
+    check(!parsed.secondAutoGears && !parsed.secondForceFeedback && parsed.secondForceFeedbackStrength == 0.25f,
+          "settings.toml: player 2's options round trip");
     std::vector<uint8_t> same = back;
     check(game::storeGameSettings(r, same) && same == back, "settings.dat: the same options change no byte");
 

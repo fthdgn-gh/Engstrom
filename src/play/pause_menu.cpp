@@ -76,6 +76,9 @@ void PauseMenu::setTestDrive() {
 
 void PauseMenu::open(const input::Actions& ui, int players, int player, const input::Actions* second) {
     if (player != pausedBy_) makePause(player);
+    players_ = players;
+    selectedBy_ = player;
+    if (options_) options_->setSplitScreen(players > 1);
     if (players > 1) {
         // english.txt 167 "Player", then " " and " %d", as the game builds it.
         const std::string word = kPlayerLine < strings_.size() ? strings_[kPlayerLine] : "Player";
@@ -103,10 +106,14 @@ void PauseMenu::showPause() {
 // and a page in the list's place; DONE or BACK on the list is the pause
 // again, CONTINUE selected (docs/formats/race-hud.md, "The pause").
 void PauseMenu::openOptions() {
-    if (!optionsBg_) {
-        optionsBg_ = std::make_unique<FrontEndWindow>(device_, settings_, "opts_ingame_bg");
+    if (!optionsBg_) optionsBg_ = std::make_unique<FrontEndWindow>(device_, settings_, "opts_ingame_bg");
+    // Split screen: the list has no VOICE when player 2 paused
+    // (docs/formats/split-screen.md, "Pause"); made again for the other player.
+    const int forPlayer = players_ > 1 ? pausedBy_ : 0;
+    if (!optionsMenu_ || optionsFor_ != forPlayer) {
         optionsMenu_ = std::make_unique<FrontEndWindow>(device_, settings_, "opts_ingame_menu");
-        options_->openMenu(*optionsMenu_, true);
+        options_->openMenu(*optionsMenu_, true, forPlayer != 1);
+        optionsFor_ = forPlayer;
     }
     optionsBg_->opened(navigator_);
     optionsMenu_->opened(navigator_);
@@ -131,7 +138,13 @@ void PauseMenu::stepOptions(frontend::UiCode code) {
     // front end's.
     const std::string action = core::toLower(item->action);
     if (action == "audio") openPage("opts_ingame_audio", "OptionsAudio");
-    if (action == "game") openPage("opts_ingame_game", "OptionsGame");
+    // Split screen: GAME is the page of the player who pressed SELECT;
+    // player 2's has DONE alone on PC (its VIBRATION row hidden).
+    if (action == "game" && players_ > 1 && selectedBy_ == 1) {
+        openPage("opts_ingame_game_ply2", "OptionsGameSecond");
+    } else if (action == "game") {
+        openPage("opts_ingame_game", "OptionsGame");
+    }
     if (action == "graph") openPage("opts_graphics", "OptionsGraphics");
     if (action == "wheel") openPage("opts_wheel_dx9", "OptionsWheel");
     if (action == "voice") openPage("opts_voice", "OptionsVoice");
@@ -148,13 +161,28 @@ void PauseMenu::openPage(const std::string& window, const std::string& kind) {
     page_ = w.get();
     pageKind_ = kind;
     page_->opened(navigator_);
-    options_->openPage(kind, *page_);
+    if (kind == "OptionsGameSecond") {
+        for (const assets::UiElement& e : page_->screen().window().elements) {
+            if (e.id.find("VIB") != std::string::npos) page_->screen().setVisible(e.id, false);
+        }
+    } else {
+        options_->openPage(kind, *page_);
+    }
     state_ = State::OptionsPage;
 }
 
 void PauseMenu::stepPage(frontend::UiCode code) {
     page_->step(code, kFrame);  // (its transitions)
-    const OptionsScreens::Result r = options_->stepPage(pageKind_, *page_, code, latched_, kFrame, sounds_);
+    OptionsScreens::Result r = OptionsScreens::Result::None;
+    if (pageKind_ == "OptionsGameSecond") {
+        // DONE alone: SELECT or BACK leaves it.
+        if (code == frontend::UiCode::Select || code == frontend::UiCode::Back) {
+            sounds_.play("CLICK");
+            r = OptionsScreens::Result::Done;
+        }
+    } else {
+        r = options_->stepPage(pageKind_, *page_, code, latched_, kFrame, sounds_);
+    }
     if (r == OptionsScreens::Result::None) return;
     if (r == OptionsScreens::Result::Songs) {  // no song list in a race
         sounds_.play("NO");
@@ -187,8 +215,10 @@ PauseMenu::Command PauseMenu::update(const input::Actions& ui, float seconds, co
     // Presses wait for the next step, so none is lost on a frame without
     // one; directions are as held now. Split screen: either player's.
     frontend::UiKeys keys = keys_.read(ui);
+    if (keys.select || keys.start) selectedBy_ = 0;
     if (second) {
         const frontend::UiKeys k = secondKeys_.read(*second);
+        if ((k.select || k.start) && !keys.select && !keys.start) selectedBy_ = 1;
         keys.left = keys.left || k.left, keys.right = keys.right || k.right;
         keys.up = keys.up || k.up, keys.down = keys.down || k.down;
         keys.start = keys.start || k.start, keys.select = keys.select || k.select, keys.back = keys.back || k.back;

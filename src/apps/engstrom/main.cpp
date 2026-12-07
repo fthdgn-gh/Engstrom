@@ -619,6 +619,8 @@ int run(int argc, char** argv) {
                     c.seat = seats->first;
                     c.secondPlayer.emplace();
                     c.secondPlayer->seat = seats->second;
+                    c.secondPlayer->autoGears = options.secondAutoGears;
+                    c.secondPlayer->rumble = options.secondForceFeedback;
                 }
                 c.looks = frontEnd.raceLooks();
                 c.spectated = frontEnd.raceSpectated();

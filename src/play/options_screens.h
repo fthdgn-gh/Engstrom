@@ -30,7 +30,8 @@ public:
     // is not there in a race; STEERING WHEEL and VOICE come in before DONE;
     // DISPLAY (Engstrom's, config/display.toml) after GRAPHICS, not in a race
     // and not on a device whose display cannot change.
-    void openMenu(FrontEndWindow& w, bool inRace = false);
+    // `voice`: the VOICE row (none for split screen's player 2's pause).
+    void openMenu(FrontEndWindow& w, bool inRace = false, bool voice = true);
 
     // The languages the GAME page offers (the front end's; the race's GAME
     // window has no LANGUAGE row). Its row sits where the game's VIBRATION
@@ -43,6 +44,9 @@ public:
     // Whether the device can change its display at all; when not, OPTIONS
     // has no DISPLAY row (default: it can).
     void setDisplayChangeable(bool changeable) { displayChangeable_ = changeable; }
+    // A split-screen race's pages: the GAME page's MAP row shows NO and
+    // does not change (docs/formats/split-screen.md, "Pause").
+    void setSplitScreen(bool on) { split_ = on; }
     // The DISPLAY page's own words (config/strings.toml "display.<key>").
     std::string displayText(const std::string& key) const;
     // The DISPLAY page's DONE changed the display (the front end applies it
@@ -102,6 +106,7 @@ private:
     std::string language_;                          // its choice until DONE
     int desktopWidth_ = 0, desktopHeight_ = 0;
     bool displayChangeable_ = true;
+    bool split_ = false;
     std::vector<std::pair<int, int>> resolutions_;  // the DISPLAY page's
     size_t resolution_ = 0;                         // its choice until DONE
     bool fullscreen_ = false, widescreen_ = true;   // the same

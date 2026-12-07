@@ -43,7 +43,7 @@ void OptionsScreens::slide(float& value, const frontend::UiKeys& held, float sec
     value = std::clamp(value + (held.right ? kSlideRate : -kSlideRate) * seconds, 0.0f, 1.0f);
 }
 
-void OptionsScreens::openMenu(FrontEndWindow& w, bool inRace) {
+void OptionsScreens::openMenu(FrontEndWindow& w, bool inRace, bool voice) {
     frontend::Menu* menu = w.menus().find("MENU");
     if (!menu || menu->find("wheel") >= 0) return;  // made once; the window is kept
     if (inRace) w.eraseMenuItem("MENU", "control");
@@ -56,12 +56,20 @@ void OptionsScreens::openMenu(FrontEndWindow& w, bool inRace) {
         if (core::toLower(items[i].action) == "control") captions[i] = line(kControls);
     }
     const size_t at = items.empty() ? 0 : items.size() - 1;
-    frontend::MenuItem wheel, voice;
+    frontend::MenuItem wheel, voiceRow;
     wheel.action = "wheel";
-    voice.action = "voice";
-    items.insert(items.begin() + std::ptrdiff_t(at), {wheel, voice});
+    voiceRow.action = "voice";
+    if (voice) {
+        items.insert(items.begin() + std::ptrdiff_t(at), {wheel, voiceRow});
+    } else {
+        items.insert(items.begin() + std::ptrdiff_t(at), wheel);
+    }
     captions.resize(std::max(captions.size(), at));
-    captions.insert(captions.begin() + std::ptrdiff_t(at), {line(kSteeringWheel), line(kVoice)});
+    if (voice) {
+        captions.insert(captions.begin() + std::ptrdiff_t(at), {line(kSteeringWheel), line(kVoice)});
+    } else {
+        captions.insert(captions.begin() + std::ptrdiff_t(at), line(kSteeringWheel));
+    }
     size_t display = items.size();  // the DISPLAY row's place; none
     if (!inRace && displayChangeable_) {
         for (size_t i = 0; i < items.size() && i < captions.size(); ++i) {
@@ -79,7 +87,7 @@ void OptionsScreens::openMenu(FrontEndWindow& w, bool inRace) {
     if (frontend::Menu* bars = w.menus().find("BACKMENU"); bars && !bars->items().empty()) {
         std::vector<frontend::MenuItem> barItems = bars->items();
         const size_t bar = barItems.size() >= 2 ? barItems.size() - 2 : 0;
-        for (int k = 0; k < 2; ++k) {
+        for (int k = 0; k < (voice ? 2 : 1); ++k) {  // a bar for each row added
             w.screen().duplicateMenuItem("BACKMENU", bar);
             barItems.insert(barItems.begin() + std::ptrdiff_t(bar), barItems[bar]);
         }
@@ -197,7 +205,7 @@ OptionsScreens::Result OptionsScreens::stepAudio(FrontEndWindow& w, frontend::Ui
 void OptionsScreens::showGame(FrontEndWindow& w) {
     scene::UiScreen& s = w.screen();
     s.setText("AUTO", yesNo(options_.autoGears));
-    s.setText("MAP", yesNo(options_.trackMap));
+    s.setText("MAP", yesNo(options_.trackMap && !split_));
     s.setText("UNITS", line(options_.kph ? kKph : kMph));
     s.setText("AIDS", yesNo(options_.driverAids));
     s.setText("DIFF", line(options_.aiDifficulty == 0 ? kNormal : kHard));
@@ -220,6 +228,9 @@ OptionsScreens::Result OptionsScreens::stepGame(FrontEndWindow& w, frontend::UiC
         bool flipped = true;
         if (focus_->focused("AUTO_BUT")) {
             options_.autoGears = !options_.autoGears;
+        } else if (focus_->focused("MAP_BUT") && split_) {
+            sounds.play("NO");  // no map with two players
+            flipped = false;
         } else if (focus_->focused("MAP_BUT")) {
             options_.trackMap = !options_.trackMap;
         } else if (focus_->focused("UNITS_BUT")) {

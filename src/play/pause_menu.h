@@ -97,6 +97,9 @@ private:
     MoviePlayer movies_;             // (none of its windows plays one)
     UiKeyReader keys_, secondKeys_;
     int pausedBy_ = 0;           // the player whose pause the window was made for
+    int players_ = 1;            // split screen: 2
+    int selectedBy_ = 0;         // the player whose SELECT came last (split screen's GAME page)
+    int optionsFor_ = -1;        // the player paused when the OPTIONS list was made
     void makePause(int player);  // hud_pause, as player `player` sees it
     frontend::UiInput input_;
     frontend::UiKeys latched_;  // this frame's presses, until a step takes them

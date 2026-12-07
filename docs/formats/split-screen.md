@@ -177,6 +177,10 @@ race N.
   `split_selcar` player 2 joins with START on a pad (the second pad when
   there are two); player 1 keeps the keyboard and the other pads. Player
   2's BACK while not ready lets their pad go again, covering their half.
+- Player 2's AUTO-GEARS and USE FORCE FEEDBACK are read from and kept in
+  player 1's profile (`settings.dat` 0x034, 0x221, 0x231; settings.toml's
+  `[player-2]`); their USE FORCE FEEDBACK turns their pad's rumble on or
+  off.
 - The results open as soon as both players are in, not at the next camera
   cut; the NAME column stays empty (player 2's name is open).
 - Three or four players are not the game's and are not offered.
