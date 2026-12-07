@@ -71,7 +71,14 @@ Boxes with `VertexColour TOPLEFT|TOPRIGHT|BOTLEFT|BOTRIGHT a r g b` shade
 across their corners, and `UVScroll du dv` drifts their texture (screen
 widths of texture a second): the footers' animated stripe (`don_ui_ani`)
 fades from transparent on the left. The port blends all four corners
-across the box and scrolls u (v's drift not yet).
+across the box and scrolls u. No window of the game drifts in v: all 325
+`UVScroll` lines are `du 0` (du 0.1, 0.6, 0.75, 1 or 2), so the port draws
+no v drift. **Open:** the code's rule samples a whole texture width from
+`du·T` (wrapped every 16) and ignores the element's `UVs`, where the port
+shifts the `UVs` range the other way (by `−du·T`); a capture of a moving
+stripe settles the direction (in the 2005 recording the options' scrolling
+bands look the same frame to frame, likely a texture that hardly changes
+along u).
 Language-specific textures (`ui_selecta_e`, the PC key prompts) are found
 from the plain name. Each texture is sampled as its `.ddt` says: the HUD panels
 (`ui_hud_pan`) are point sampled, so their borders stay crisp when stretched.
@@ -342,8 +349,8 @@ starts again once its last line has gone past the top (the port: the 30
 scaled as the text is past the game's 800 font files, as tickers).
 Lines the window's code draws over it (graphs) are 3-pixel strokes with a
 1-pixel shadow 1 right and 3 down; the port scales those pixels the same way.
-Not drawn yet: `UVScroll`'s v drift (3D views, movies, tickers, sliders
-and colour charts are drawn by their owners' code or as above).
+(3D views, movies, tickers, sliders and colour charts are drawn by their
+owners' code or as above.)
 
 ## The race map
 
