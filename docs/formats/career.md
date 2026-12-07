@@ -61,8 +61,8 @@ which every line of the shipped file does). The difficulty column, the
 
 Crew names (for `WillAttendAt`): `Players Crew` 0, `Urban Maulerz` 1,
 `Angel West Brotherhood` 2, `Vixens` 3, `The Wild Cats` 4, `Omega Tau` 5,
-`Public Chaos` 6, `The Lordz` 7, `Legion` 8. **Open:** the game compares the
-last two through hidden code; 7 and 8 are their places in the file. The names
+`Public Chaos` 6, `The Lordz` 7, `Legion` 8 (the last two compared in the
+game's protected code, with these numbers). The names
 the screens show are the game's own short forms ("Player's crew", "A.W.B",
 …; `config/career.toml`).
 
@@ -164,15 +164,15 @@ A circuit hosted by Urban Maulerz on day 0 of month 0, attended by the
 player's crew and Urban Maulerz: no fee, no criteria, made by "The race of
 an event" and then given 2 laps of `Engstrom_R1`, prizes 5000 / 0 / 0,
 time of day 4 and weather 1. Its purse keeps the sum the race step gave it
-(plus 5000). **Open:** its car class (taken from the player's crew's cars
-by a rule not decoded; the port uses the class of the garage's best car).
+(plus 5000). Its car class is that of the garage's highest bhp (the lent
+cars as just randomised; an empty garage gives 7).
 
 ## Time
 
 A day passes only when the player skips a day on the calendar or goes to an
 event (the clock then walks day by day to the event's date). Racing,
-opening screens or declining calls do not pass time. **Open:** whether a
-race's results pass a day (a live check; none found in the code read).
+opening screens or declining calls do not pass time; a race's results pass
+none either (read live: the day the same before and after a race).
 
 Each day that passes:
 
@@ -241,10 +241,14 @@ From a date, "from the calendar" or not:
 3. **Parts prize** (only when the garage is not empty): one `rand() & 7`;
    on 1, and if the open events with a parts prize are no more than 5 (when
    races judged > 12) or no more than 3 (when races judged is 6..12;
-   none below that): a car of the garage is chosen (**Open:** which), then a
-   random category `rand() % 10` is drawn until the category has parts and
-   the car's unlock for it is 2 (at most 51 draws), and a random part of it
-   `rand() % parts`. The event's class becomes that car's class.
+   none below that): a car of the garage is chosen: up to 20 rounds, each
+   drawing a class `rand() & 7` and then up to 50 cars `rand() % cars`; the
+   first car of that class with any category's unlock at 2 is taken (none
+   in 20 rounds: no parts prize). Then a random category `rand() % 10` is
+   drawn until the category has parts and the car's unlock for it is 2 (at
+   most 51 draws), and a random part of it `rand() % parts`. The event's
+   class becomes that car's class. (**Open:** whether a call the game's
+   protection makes between the two draws also draws a number.)
 4. **Prototype**: with no parts prize, when the host owns cars with more
    than 3 prototype parts: one *r*; prototype when *r* > 0.8.
 5. **Type**: circuit by default; *r* < the host's ProbP2P → point-to-point;
@@ -329,8 +333,10 @@ it attends the host's events **and** one *r* > 0.25.
 
 A pink slip: time 3 + `rand() & 1`; weather 2 if `rand() % 5` is 2, else 1.
 A Show Off or crew challenge: weather 1, time `rand() % 3 + 1`. Otherwise
-weather 1 on `rand() & 1`, else 2; time `(rand() & 3) + 1`. **Open:** what
-the values select (the race setup reads them).
+weather 1 on `rand() & 1`, else 2; time `(rand() & 3) + 1`. The race loads
+the district's atmosphere by them: time 1 morning, 3 evening, 4 night, any
+other (2, or a 0 the race start leaves) afternoon; weather 2 wet, any other
+dry.
 
 ### Entering
 
@@ -368,8 +374,9 @@ not a host challenge or pink slip. Beside the flyer: the host's logo,
 leader and name (117 + host; the player's crew name for the player's own),
 the district of the location crew's first circuit, the first prize ("
 $5,000", " NA" when none) and the route (" 2" for a circuit's second
-route, " Point-to-point" with " Reversed", " Showoff", " Sprint"; **Open:**
-the label's format and a reversed circuit's), over the route's map. Opening
+route, " 1 Reversed" .. " 4 Reversed" for a reversed one, " Point-to-point"
+with " Reversed", " Showoff", " Sprint"; the reversed format is 1.0's,
+**Open** in 1.1), under "ROUTE:", over the route's map. Opening
 the meeting clears its money and race counters (the bets' respect reads
 them) and puts the player's crew name in place of "Player's crew".
 
@@ -395,9 +402,10 @@ within 6 (4 in a sprint), else it takes the first rival crew's place. The
 prizes stay as the event was made, for the crews racing then (no code found
 that works them out again): a race made for 4 crews and joined by the player
 pays 4 crews' prizes with 5 racing. One car in all starts the race at
-once; otherwise the grid walk. The port starts the list on its first car
-each time (**Open:** the row the game starts on when the screen opens
-again; the row left on before may be the greyed OK).
+once; otherwise the grid walk. Each time the screen opens the list starts
+on its first row (the first car, or the greyed OK when none can race),
+sliding there from the row left before; back from CAR SPEC or a message
+the row stays.
 
 ### The grid
 
@@ -491,8 +499,10 @@ One side bet per race, with one rival crew's leader, in the leader's scene
 the next clip and what follows it; the step runs when the clip ends, and
 SELECT skips a clip (a 1 s fade from black on each skip). Many clips the
 game asks for are missing from the data (every leader's
-`COMMENT_CAR_*3`, `YES3`, …); a missing clip is skipped at once (**Open:**
-the game may wait for SELECT instead). The scene shows the leader's crew,
+`COMMENT_CAR_*3`, `YES3`, …): a missing clip whose name ends in a digit
+plays take 1 or 2 in its place (in a random order; the shipped data has one
+of them for every clip asked for), one with neither is skipped. The scene
+shows the leader's crew,
 name, SKILL and COMPOSURE, the PREFERRED BET (the crew's side-bet stake,
 2000 in the intro) and the player's cash; the two cars (the leader's and the
 player's, still, yaw 3.74, zoom 0.82, eye (0, 110, −560), on the
@@ -609,7 +619,8 @@ other stakes are lost. Nothing counts as raced: no places, wins, unlocks or
 crew-mate learning. Leaving the grid (BACK, "QUIT RACE AND LOSE BET?" when
 staked) runs no race: every stake is lost and no results show; the pause's
 ABANDON RACE asks "QUIT RACE AND LOSE BET?" / "ALL GAME PROGRESS WILL BE
-LOST." / "ARE YOU SURE?" and judges the race as it stands.
+LOST." / "ARE YOU SURE?" and judges the race with the player last (read
+live: a loss of 40 respect, the last place the pause's estimate gives).
 
 ### The race's settings
 
@@ -731,7 +742,7 @@ eight rivals of each term above, truncated per crew:
   on the live score (the target is not doubled), a sprint its Sprint term,
   any other its Circuit term, at the player's crew's **live place**;
 - the Crew term only in a race the player drives without having entered it
-  (**Open:** which races those are; none in Engstrom yet);
+  (offline only the intro, where the estimate is not shown);
 - the Damage term on the knocks so far;
 - a side bet (not a pink slip), with the seventh crew's factor and level
   alone, as the bet stands: the player's crew ahead of the rival crew
@@ -748,9 +759,11 @@ it is behind the last rival when last (up to 1000), else 0. Its bonus is
 −20 per whole 100 m of it in a circuit or point-to-point, −20 per whole 20
 m in a sprint: +20 per 100 m of lead, −20 per 100 m behind. It follows the
 race until the first car (any car) finishes and then holds, and the
-results' Circuit and Sprint terms take that held bonus too (Engstrom: 0 in
-a race where it never started, as the intro's; **Open** what the game
-holds there, the value of an earlier race).
+results' Circuit and Sprint terms take that held bonus too. The held value
+is the game's for the whole session (not reset, not saved): opening the
+pause also recomputes it, so a race where it never started (the intro)
+holds the last pause's or an earlier race's (Engstrom: 0; the intro shows
+no estimate).
 
 The best car and the car collection join the estimate at the finish
 (race-hud.md, "Respect at the finish"); a sprint's as its results close.
@@ -788,7 +801,7 @@ else "No way man." (329).
 **Booked events** go on the first free day after today; the phone's close
 takes the player there (the days pass up to it). A host challenge or pink
 slip with crew *h*: the player's crew and *h* attend, no fee, no criteria,
-the class of the garage's best car (**Open:** the game's rule), a circuit,
+the class of the garage's highest bhp (as the intro's), a circuit,
 or a point-to-point on *r* < ProbP2P, or a sprint on *r* < ProbSprint; the
 race and its conditions as any event's ("The race of an event"; a pink slip
 pays no prizes). A crew challenge: type 0, its car as the model criterion,
@@ -828,8 +841,7 @@ shows: the UI speech bank's (`audio/speech/ui<letter>`) entry (crew − 1) ×
 order T.K., Biggi, Sue Yen, Maria, Jack, Melody, Poppa, Carlos). Crew mates
 and the dealer are silent. Closing the phone stops it.
 
-**Open:** what gives ANSWER its focus (the port takes it as focused).
-Under an advice the phone dials by itself (see "Advice").
+ANSWER has the focus (the window's first button). Under an advice the phone dials by itself (see "Advice").
 
 ## Advice
 
@@ -967,7 +979,8 @@ focused another way (the mouse).
 **Who comes**: crews 1 and 2 always; crews 3..8 with their RACE right, when
 they attend the location crew's events and own a car meeting the criterion
 at the class; crews 5..8 not to the same meet type as the player's last
-hosted one. **Open:** a further test in hidden code.
+hosted one. Nothing more is tested. Which crews come therefore depends on
+where the event is hosted (read live at the first location: crews 1 and 2).
 
 **The event**: on the chosen day, hosted by the player (host 0, fee 5000),
 the location crew's district; one race of the chosen settings (a sprint
@@ -1007,8 +1020,8 @@ in grid order, fixed for the race.
   speech line for its new mode. The keys also show the name tags
   (opponents.md, "Name tags").
 
-**Open:** row 3's cap in 1.1 (2 in 1.0); whether a held key repeats an
-order (the port: once a press).
+An order fires once a press (a held key repeats nothing). **Open:** row
+3's cap in 1.1 (2 in 1.0).
 
 ## A rival crew's look
 
@@ -1033,10 +1046,15 @@ Body kits, the other parts, tint, ride height and stickers stay the
 car's. A pink slip won keeps the look. The game's pool keeps the last
 crew's look between uses, which also changes those cars' values (the
 vinyl, neon and rim count in a car's value); the port dresses a copy at
-each use instead. **Open:** what reads the pool between uses (the value's
-change), whether the leader scenes can apply crew 0's look to the garage
-outside the intro (in the intro they pass the host crew, so nothing dresses
-the player's car; the race itself never dresses crew 0's).
+each use instead. Two things read the pool between uses: the grid's order
+(each car's value, so the last crew's look moves it) and the results' VIEW
+WINNING CAR (the pool car itself: an AI winner shows the look of the last
+crew the race's set-up dressed that car for, its own crew's unless another
+crew races the same pool car after it); the port shows it in the winner's
+crew's look. **Open:** whether the leader
+scenes can apply crew 0's look to the garage outside the intro (no path
+found; in the intro they pass the host crew, so nothing dresses the
+player's car; the race itself never dresses crew 0's).
 
 ## The rival car pool
 

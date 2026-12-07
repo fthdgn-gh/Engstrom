@@ -122,7 +122,8 @@ void CareerEventScreens::meetingPanel(play::FrontEndWindow& w) {
     s.setText("LOCATION", line(575 + (place.circuits.empty() ? 0 : d.districtOf(place.circuits[0].track))));
     const int prize = e.race.prizes[0];
     s.setText("PRIZE", " " + (prize != 0 ? careerMoney(prize) : line(432)));
-    // The route: its number (a reversed one: Open, its format), or the type.
+    // The route: its number (a reversed one " 1 Reversed" .. " 4 Reversed",
+    // 1.0's format; 1.1's is Open), or the type. ROUTE is the layout's "ROUTE:".
     const int type = e.race.type, index = e.race.routeIndex;
     std::string route = " ";
     if (type == int(EventType::Circuit) || type == int(EventType::CrewChallenge)) {
@@ -275,8 +276,7 @@ void CareerEventScreens::openCars(play::FrontEndWindow& w) {
     if (!meeting_) return;
     chosen_.clear();
     if (!turntable_) turntable_ = std::make_unique<play::TurntableView>(device_, gameDir_, widescreen_);
-    w.screen().setView("CAR3D",
-                       [this](gfx::Device& d, const scene::UiScreen::ViewRect& r) {
+    w.screen().setView("CAR3D", [this](gfx::Device& d, const scene::UiScreen::ViewRect& r) {
         if (turntable_) turntable_->draw(d, r);  // (releaseViews() may have let it go)
     });
     turntable_->restart();

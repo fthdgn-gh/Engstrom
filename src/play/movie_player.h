@@ -14,6 +14,7 @@
 // never opens on the last one's.
 
 #include "audio/stream.h"
+#include "core/crt_random.h"
 #include "core/thread.h"
 #include "gfx/device.h"
 #include "video/decoder.h"
@@ -69,6 +70,7 @@ private:
     // another is asked for (windows ask every frame; the search is slow on
     // a console's memory card).
     std::string failed_;
+    core::CrtRandom random_;                   // a missing take's stand-in (whose stream the game draws from is Open)
     std::unique_ptr<video::Decoder> decoder_;  // the decoding thread's, once it runs
     double length_ = 0;
     video::Frame frame_;  // the picture last uploaded
@@ -83,9 +85,9 @@ private:
     core::Thread thread_;
     std::mutex mutex_;
     std::condition_variable wake_;
-    double wanted_ = -1.0;   // the time a picture is wanted for (-1: none new)
-    video::Frame decoded_;   // the newest picture decoded
-    bool fresh_ = false;     // decoded_ not yet taken
+    double wanted_ = -1.0;  // the time a picture is wanted for (-1: none new)
+    video::Frame decoded_;  // the newest picture decoded
+    bool fresh_ = false;    // decoded_ not yet taken
     bool quit_ = false;
 };
 

@@ -93,8 +93,10 @@ CareerRace careerRace(const Career& career, const Meeting& meeting, const Meetin
     spec.location =
         settings.routeId > 0 && size_t(settings.routeId) < routes.size() ? routes[size_t(settings.routeId)] : "";
     spec.laps = spec.type == "ShowOff" ? 9999 : settings.laps;
-    static const char* const kTimes[5] = {"Morning", "Morning", "Afternoon", "Evening", "Night"};
-    spec.time = kTimes[std::clamp(settings.timeOfDay, 0, 4)];
+    // 1 morning, 3 evening, 4 night; anything else (2, and a 0 the race
+    // start's redraw can leave) the afternoon.
+    const int t = settings.timeOfDay;
+    spec.time = t == 1 ? "Morning" : t == 3 ? "Evening" : t == 4 ? "Night" : "Afternoon";
     spec.weather = settings.weather == 2 ? "Wet" : "Dry";
     spec.challenge = float(settings.challengeTarget);
     // The rivals' career level: their skill offset, the throttle by a

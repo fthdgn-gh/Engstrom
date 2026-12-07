@@ -247,6 +247,27 @@ void Career::sampleHistory() {
     h.next = (h.next + 1) % kHistorySamples;
 }
 
+const CarRecord* Career::pickPartsPrizeCar() {
+    // Up to 20 rounds: a class drawn, then up to 50 garage cars drawn; the
+    // first of that class with a category unlocked for parts (2) wins. A
+    // class no garage car has costs a whole round (docs/formats/career.md,
+    // "Making an event").
+    const int n = int(state_.garage.size());
+    if (n == 0) return nullptr;
+    for (int round = 0; round < 20; ++round) {
+        const int carClass = random_.next() & 7;
+        for (int tries = 0; tries < 50; ++tries) {
+            const CarRecord& car = state_.garage[size_t(random_.below(n))];
+            if (data_->classOf(car.bhp) != carClass) continue;
+            const auto& unlocks = state_.player.partUnlocks[size_t(recordCar(car, *data_))];
+            for (int k = 0; k < kSlots; ++k) {
+                if (unlocks[size_t(k)] == 2) return &car;
+            }
+        }
+    }
+    return nullptr;
+}
+
 void Career::setUpIntro() {
     // "The intro event".
     PlayerState& p = state_.player;
@@ -256,8 +277,8 @@ void Career::setUpIntro() {
     e.host = e.location = 1;
     e.type = int32_t(EventType::Circuit);
     e.attending[0] = e.attending[1] = 1;
-    // Open: the game's rule for the intro's class; the port takes the
-    // garage's best car's.
+    // The class of the garage's highest bhp (the lent cars, as just
+    // randomised); an empty garage gives 7.
     float best = 0;
     for (const CarRecord& r : state_.garage) best = std::max(best, r.bhp);
     e.carClass = data_->classOf(best);
@@ -657,12 +678,17 @@ bool Career::tryAddEvent(Date date, bool fromCalendar) {
     const CrewData& hc = data_->crews[size_t(host)];
     const int judged = state_.player.racesJudged;
 
-    // Parts prize. Open: which garage car the game takes; the port, the first.
+    // Parts prize: a garage car with a category unlocked for parts
+    // (pickPartsPrizeCar), then one of its categories.
     if (!state_.garage.empty() && (random_.next() & 7) == 1) {
         int parts = 0;
         for (const Event& o : state_.events) parts += o.open() && o.partsPrizeOn ? 1 : 0;
+        const CarRecord* picked = nullptr;
         if ((judged > 12 && parts <= 5) || (judged > 5 && judged <= 12 && parts <= 3)) {
-            const CarRecord& car = state_.garage.front();
+            picked = pickPartsPrizeCar();
+        }
+        if (picked) {
+            const CarRecord& car = *picked;
             const int index = recordCar(car, *data_);
             const auto& catalogue = data_->parts->catalogue;
             int category = random_.below(kSlots);
@@ -809,7 +835,8 @@ int Career::addSpecialEvent(Special kind, int host, Date date, int challenge) {
         } else {
             e.pinkSlip = 1;
         }
-        // Open: the class (as the intro's); the port, the garage's best car's.
+        // The class of the player's garage's highest bhp, as the intro's
+        // (not the host's).
         float best = 0;
         for (const CarRecord& r : state_.garage) best = std::max(best, r.bhp);
         e.carClass = data_->classOf(best);

@@ -6,6 +6,7 @@
 #include "core/text.h"
 #include "play/streamed_sound.h"
 
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -34,15 +35,31 @@ bool MoviePlayer::play(const std::string& name, bool looped) {
     const Clock::time_point start = Clock::now();
     double findMs = 0.0;
     core::GameFiles files(installDir_);
-    for (const char* ext : {".webm", ".ogv", ".mkv", ".mp4", ".m4v", ".mov", ".bik"}) {
-        Clock::time_point t = Clock::now();
-        const auto path = files.findLayered("movies/" + name + ext);
-        findMs += msSince(t);
-        if (!path) continue;
-        decoder_ = video::open(*path);
-        if (!decoder_) continue;
-        path_ = *path;
-        break;
+    const auto open = [&](const std::string& file) {
+        for (const char* ext : {".webm", ".ogv", ".mkv", ".mp4", ".m4v", ".mov", ".bik"}) {
+            Clock::time_point t = Clock::now();
+            const auto path = files.findLayered("movies/" + file + ext);
+            findMs += msSince(t);
+            if (!path) continue;
+            decoder_ = video::open(*path);
+            if (!decoder_) continue;
+            path_ = *path;
+            return true;
+        }
+        return false;
+    };
+    if (!open(name) && !name.empty() && std::isdigit(static_cast<unsigned char>(name.back()))) {
+        // A missing numbered take: take 1 or 2 in its place, in a random
+        // order (the game's movie open; the leaders' clips lack many takes).
+        const int r = random_.next() & 1;
+        for (const int take : {r, 1 - r}) {
+            std::string other = name;
+            other.back() = char('1' + take);
+            if (other != name && open(other)) {
+                core::logInfo("movie " + name + ": missing, " + other + " instead");
+                break;
+            }
+        }
     }
     if (!decoder_) {
         if (video::available()) core::logWarning("movie " + name + ": cannot play");

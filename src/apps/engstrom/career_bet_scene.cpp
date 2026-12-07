@@ -212,7 +212,8 @@ CareerBetScene::Choice CareerBetScene::step(play::FrontEndWindow& w, play::Movie
     if (talk_->takeCarStats()) return Choice::CarStats;
     if (talk_->end() != Talk::End::None) return Choice::End;
 
-    // The clip: ended (or missing: the port goes on at once), the next step.
+    // The clip: ended (a missing take plays take 1 or 2 in its place,
+    // MoviePlayer; one with none at all goes on at once), the next step.
     ++clipFrames_;
     const bool playing = !clip_.empty() && core::toLower(movies.name()) == core::toLower(clip_);
     const bool ended = clip_.empty() || (clipFrames_ > 2 && (!playing || movies.finished()));
@@ -292,7 +293,8 @@ void CareerBetScene::openAftermath(play::FrontEndWindow& w, game::career::Career
 bool CareerBetScene::stepAftermath(play::FrontEndWindow& w, play::MoviePlayer& movies, frontend::UiCode code,
                                    frontend::UiSounds& sounds) {
     if (!after_) return true;
-    // The clip: the reaction, then idle ones (a missing one: the next).
+    // The clip: the reaction, then idle ones (a missing one with no other
+    // take: the next).
     ++clipFrames_;
     const bool playing = !clip_.empty() && core::toLower(movies.name()) == core::toLower(clip_);
     if (clip_.empty() || (clipFrames_ > 2 && (!playing || movies.finished()))) {

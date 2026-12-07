@@ -241,6 +241,8 @@ private:
     void restock();
     StockCar makeStockCar(int car);
     void setUpIntro();
+    // A new event's parts prize: the garage car it is for, or none.
+    const CarRecord* pickPartsPrizeCar();
     void topUp();
     void dailyMateCheck();
     void applyRights(int crew);
