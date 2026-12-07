@@ -18,13 +18,18 @@
 
 namespace play {
 
+namespace {
+constexpr float kSplitDetail = 0.5f;  // split screen's renderer detail (docs/formats/split-screen.md)
+} // namespace
+
 TrackEffects::TrackEffects(gfx::Device& device, const std::string& installDir, const std::string& track,
                            const scene::TrackModel& trackModel, const game::WeatherPreset& weather,
                            const physics::CollisionMesh* ground, const RaceDriver* driver,
-                           std::vector<const scene::CarModel*> cars, int seed, bool xboxEffects)
+                           std::vector<const scene::CarModel*> cars, int seed, bool xboxEffects, bool split)
     : device_(device), installDir_(installDir), track_(trackModel), ground_(ground), driver_(driver) {
     materials_ = std::make_unique<scene::EffectMaterials>(device, installDir);
     lightFlares_ = std::make_unique<scene::LightFlares>(device, *materials_);
+    if (split) lightFlares_->setDetail(kSplitDetail);
     for (size_t i = 0; i < trackModel.lightFlares().size(); ++i) {
         const scene::TrackModel::PlacedFlare& flare = trackModel.lightFlares()[i];
         const size_t index = lightFlares_->add(flare.desc, flare.transform);
@@ -32,6 +37,7 @@ TrackEffects::TrackEffects(gfx::Device& device, const std::string& installDir, c
     }
     createEffects(track, weather, seed, xboxEffects);
     CarVisuals::Shared shared{device, installDir, trackModel, *materials_, defs_, *lightFlares_, ground};
+    shared.wheelEffects = !split;
     cars_ = std::make_unique<CarVisuals>(shared, driver, std::move(cars), weather, seed);
 }
 

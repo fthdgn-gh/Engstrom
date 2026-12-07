@@ -494,9 +494,9 @@ void TrackModel::draw(gfx::Device& device) const {
         if (!d.mainView || !frustum_.mayShow(d.centre, d.viewRadius)) return false;
         if (culling_ && d.farSq >= 0.0f) {
             // To the bounding sphere's centre, as the game measures (times
-            // the camera's LOD factor, taken as 1), the pair scaled by
-            // TRACK DETAIL.
-            const core::Vec3 v = d.centre - camera_;
+            // the LOD factor: setRendererDetail), the pair scaled by TRACK
+            // DETAIL.
+            const core::Vec3 v = (d.centre - camera_) * lodFactor_;
             const float sq = core::dot(v, v);
             if (sq < d.nearSq * detailScale_ || sq > d.farSq * detailScale_) return false;
         }

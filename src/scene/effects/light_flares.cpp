@@ -11,13 +11,11 @@ namespace scene {
 namespace {
 
 constexpr float kDegrees = 0.017452778f;  // the loader's degrees to radians
-// The renderer's detail scale, 1 normally: it scales the
-// fade distances.
-constexpr float kDetail = 1.0f;
-constexpr float kFullTo = 20000.0f * kDetail;    // full strength within 200 m
-constexpr float kFadeOver = 10000.0f * kDetail;  // then gone 100 m later
-constexpr float kReflectedWithin = 5000.0f;      // lamps reflect within 50 m
-constexpr float kStreaksWithin = 20000.0f;       // streaks show within 200 m
+// Times the renderer's detail (LightFlares::setDetail; 1 normally).
+constexpr float kFullTo = 20000.0f;          // full strength within 200 m
+constexpr float kFadeOver = 10000.0f;        // then gone 100 m later
+constexpr float kReflectedWithin = 5000.0f;  // lamps reflect within 50 m
+constexpr float kStreaksWithin = 20000.0f;   // streaks show within 200 m
 
 // A flare vertex; `test` is the occlusion test's point (carried in the
 // normal, gfx::DrawCall::occlusion), or none.
@@ -109,7 +107,7 @@ void LightFlares::draw(const core::Vec3& eye, const core::Vec3& right, const cor
             f.cosMax != f.cosMin ? (core::dot(toEye * (1.0f / d), f.beam) - f.cosMin) / (f.cosMax - f.cosMin) : 0.0f;
         t = std::max(t, 0.0f);
         if (t > 1.0f) continue;
-        const float fade = std::clamp(1.0f - (d - kFullTo) / kFadeOver, 0.0f, 1.0f);
+        const float fade = std::clamp(1.0f - (d - kFullTo * detail_) / (kFadeOver * detail_), 0.0f, 1.0f);
         if (fade <= 1.0f / 255.0f) continue;
         // About SIZE across far away (shrinking on screen as 1/d); near the
         // camera 1/s (up to x5) keeps it from vanishing.

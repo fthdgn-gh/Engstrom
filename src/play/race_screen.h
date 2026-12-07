@@ -112,6 +112,9 @@ private:
     RaceDriver* driver_;
     float width_, height_;
     std::unique_ptr<scene::UiScreen> screen_;
+    // Split screen's blank_split: the divider alone, while the HUD is hidden
+    // (the intro and the pre-start; docs/formats/split-screen.md, "HUD").
+    std::unique_ptr<scene::UiScreen> blank_;
     std::unique_ptr<scene::RaceMap> raceMap_;
     std::unique_ptr<HudWindow> hudWindow_;
     std::unique_ptr<game::RaceHud> raceHud_;

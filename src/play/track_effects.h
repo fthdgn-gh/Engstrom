@@ -27,11 +27,13 @@ public:
     // the car models whose lights flare (a race's, or the one on a track).
     // `seed` is the arcade race number (1 without one): it picks the leaves'
     // patches and the neon colours. `xboxEffects` adds what only the Xbox
-    // game draws (the camera's ground rush).
+    // game draws (the camera's ground rush). `split`: split screen's
+    // (docs/formats/split-screen.md): no wheel smoke, sand or spray, the
+    // flares' distances halved.
     TrackEffects(gfx::Device& device, const std::string& installDir, const std::string& track,
                  const scene::TrackModel& trackModel, const game::WeatherPreset& weather,
                  const physics::CollisionMesh* ground, const RaceDriver* driver,
-                 std::vector<const scene::CarModel*> cars, int seed, bool xboxEffects = false);
+                 std::vector<const scene::CarModel*> cars, int seed, bool xboxEffects = false, bool split = false);
 
     // The camera this frame: where it is, its view matrix and horizontal
     // field of view.

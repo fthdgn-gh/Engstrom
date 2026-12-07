@@ -77,6 +77,9 @@ public:
     // The TRACK DETAIL option's scale on the distance pairs (squared
     // distances): 0.66 + 1.5 x the slider (docs/formats/track.md, "`.d8g`").
     void setDetailScale(float scale) { detailScale_ = scale; }
+    // The renderer's detail (1; split screen 0.5, docs/formats/split-screen.md):
+    // the main view's distances times the LOD factor 2 / (detail + 1).
+    void setRendererDetail(float detail) { lodFactor_ = 2.0f / (detail + 1.0f); }
     // Whether tracks made from now on merge their objects that share all
     // their drawing state (TrackBatches; on by default): off to compare.
     static void setMerging(bool on);
@@ -262,8 +265,8 @@ private:
     float reflectionDistance_ = 0;  // see reflectionDistance()
     std::optional<assets::ByteMap> puddles_, lightMap_;
     mutable gfx::TextureId frameEnvironment_ = 0;  // the frame's cube (setupFrame)
-    gfx::TextureId staticEnvironment_ = 0;  // renderStaticEnvironment's cube (BuildingOpaque by day)
-    gfx::TextureId testEnvironment_ = 0;    // testenv.dds: what glass reflects inside environment renders
+    gfx::TextureId staticEnvironment_ = 0;         // renderStaticEnvironment's cube (BuildingOpaque by day)
+    gfx::TextureId testEnvironment_ = 0;           // testenv.dds: what glass reflects inside environment renders
     // Where the static environment is seen from: the route's env_camera
     // node, else the game's default, 100 m over the origin.
     core::Vec3 environmentCamera_{0.0f, 10000.0f, 0.0f};
@@ -356,6 +359,7 @@ public:
 private:
     bool culling_ = false;
     float detailScale_ = 1.0f;
+    float lodFactor_ = 1.0f;
     mutable core::Vec3 camera_;  // from setupFrame
     mutable Frustum frustum_;    // ... and its view's sides
     bool hasAtmosphere_ = false;

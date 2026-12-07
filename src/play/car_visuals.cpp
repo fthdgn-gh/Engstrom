@@ -23,7 +23,7 @@ CarVisuals::CarVisuals(const Shared& shared, const RaceDriver* driver, std::vect
     if (driver_) {
         createGroundDecals(seed);
         if (!wet_) createSkidMarks(seed);  // dry races only (effects.md, "Skid marks")
-        createWheelSmoke();
+        if (shared_.wheelEffects) createWheelSmoke();
         createSparks();
     }
     createFlares();
@@ -378,7 +378,7 @@ void CarVisuals::createSparks() {
         car.crashSparks = make("explode_sparks");
         car.crashSmoke = make("explode_smoke");
         car.flakes = make(column("FLAKES", "chassis_flakes"));
-        for (auto& w : car.wheels) w = make(wet_ ? "wheel_spray" : "wheel_sand");
+        for (auto& w : car.wheels) w = shared_.wheelEffects ? make(wet_ ? "wheel_spray" : "wheel_sand") : nullptr;
         // A nitro flame per exhaust, in the car's paint: each channel at
         // least 96, alpha 191 fading to 0, made with the car's effects.
         if (const scene::CarModel* model = driver_->model(i)) {

@@ -42,6 +42,9 @@ public:
         const assets::EffectDefs& defs;
         scene::LightFlares& flares;
         const physics::CollisionMesh* ground = nullptr;
+        // The wheels' smoke, sand and spray (split screen: none,
+        // docs/formats/split-screen.md; the skid marks stay).
+        bool wheelEffects = true;
     };
     // `driver` may be null (a car standing on a track: its flares only).
     // `cars`: the car models whose lights flare. `seed`: the arcade race

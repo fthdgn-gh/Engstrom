@@ -272,6 +272,7 @@ private:
     // two views, top and bottom; the lower one's car.
     bool splitting() const;
     int secondTarget() const;
+    bool splitRace() const;  // two players (not the testing secondView)
     static void splitGrid(std::vector<game::RaceEntry>& entries, std::vector<assets::CarLook>& looks);
     void drawSplit(float seconds, float elapsed, bool showHud);
     gfx::MeshId blackQuad_ = 0;

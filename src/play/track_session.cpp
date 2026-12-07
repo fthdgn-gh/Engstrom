@@ -350,7 +350,7 @@ void TrackSession::makeEffects() {
     if (!driver_ && car_) cars.push_back(car_.get());
     effects_ = std::make_unique<TrackEffects>(device_, config_.gameDir, config_.track, *track_, config_.weather,
                                               collision_.get(), driver_.get(), std::move(cars),
-                                              std::max(1, config_.raceNumber), config_.xboxEffects);
+                                              std::max(1, config_.raceNumber), config_.xboxEffects, splitRace());
     applySceneOptions();
     // The car's reflection again, now with the flares' reflections in it.
     if (car_) renderCarEnvironment(scene::kAllFaces);
@@ -603,6 +603,7 @@ void TrackSession::applySceneOptions() {
     // TRACK DETAIL (docs/formats/track.md, "`.d8g`"): the distance pairs'
     // scale, and no leaves below 0.1; SHADOWS: the projected shadows.
     track_->setDetailScale(0.66f + 1.5f * config_.trackDetail);
+    track_->setRendererDetail(splitRace() ? 0.5f : 1.0f);  // split screen's half detail
     if (effects_) effects_->setLeaves(config_.trackDetail >= 0.1f);
     if (effects_) effects_->setShadows(config_.shadows);
 }
@@ -1141,6 +1142,10 @@ bool TrackSession::splitting() const {
     return chasing_ && driver_ && secondTarget() >= 0;
 }
 
+bool TrackSession::splitRace() const {
+    return driver_ && driver_->session().seats() > 1;
+}
+
 int TrackSession::secondTarget() const {
     if (!driver_) return -1;
     const game::RaceSession& session = driver_->session();
@@ -1165,8 +1170,18 @@ void TrackSession::drawSplit(float seconds, float elapsed, bool showHud) {
         float rect[4];
     };
     const int targets[2] = {followed_ >= 0 ? followed_ : driver_->viewedIndex(), secondTarget()};
+    // The opening (the track intro, the pre-start): its camera in both
+    // halves, the two views playing it together, with no cut transition.
+    core::Mat4 openingView;
+    core::Vec3 openingEye;
+    float openingLens = 1.0f;
+    const bool opening = opening_ && opening_->camera(openingView, openingEye, openingLens);
     Half halves[2];
     for (int i = 0; i < 2; ++i) {
+        if (opening) {
+            halves[i] = {openingView, openingEye, openingLens, -1, {0.0f, i * 0.5f, 1.0f, 0.5f}};
+            continue;
+        }
         const ViewCameras& cams = views_[size_t(i)];
         const bool shot = cams.tv.active() && cams.tv.mode() != 0;
         halves[i] = {shot ? cams.tv.viewMatrix() : cams.chase.viewMatrix(),
@@ -1228,8 +1243,8 @@ void TrackSession::drawSplit(float seconds, float elapsed, bool showHud) {
         device_.endView();
     }
     soundJob.wait();
-    const bool inIntro = opening_ && opening_->inIntro();
-    if (!pause_ || pause_->hudShown()) screen_->draw(device_, showHud, inIntro && !hudInIntro_, elapsed);
+    // The HUD waits for the opening's end (blank_split till then).
+    if (!pause_ || pause_->hudShown()) screen_->draw(device_, showHud, opening && !hudInIntro_, elapsed);
     if (pause_) pause_->draw(device_, width, height, elapsed, seconds);
     device_.endFrame();
 }

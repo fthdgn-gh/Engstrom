@@ -42,6 +42,8 @@ public:
     void place(size_t index, const core::Mat4& world);
     // Switches it on or off (the flare's enabled flag, on at first).
     void enable(size_t index, bool on) { flares_[index].enabled = on; }
+    // The renderer's detail (1; split screen 0.5): the fade distances' scale.
+    void setDetail(float detail) { detail_ = detail; }
 
     // A quad for every flare, then one draw per texture.
     // `right` and `up` are the camera's axes; `sinFov` the sine of its
@@ -93,6 +95,7 @@ private:
     std::vector<Flare> flares_;
     std::vector<Batch> batches_;
     std::vector<std::string> batchTextures_;
+    float detail_ = 1.0f;
 };
 
 } // namespace scene

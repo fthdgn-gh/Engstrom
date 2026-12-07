@@ -66,6 +66,7 @@ RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene
         }
     }
     if (screen_ && driver && track) openRaceHud(o, *track, race);
+    if (screen_ && split()) blank_ = std::make_unique<scene::UiScreen>(device, o.gameDir, "blank_split");
     // TRACK MAP off: the game hides every element whose name has "MAP".
     if (!o.trackMap) hideMap();
     if (driver && (o.debugHud || !raceHud_)) debugHud_ = std::make_unique<Hud>(device);
@@ -546,6 +547,7 @@ void RaceScreen::draw(gfx::Device& device, bool showHud, bool hideWindow, float 
         return;
     }
     if (screen_ && (showHud || !raceHud_) && !hideWindow) screen_->draw(device, width_, height_, opened);
+    if (blank_ && hideWindow) blank_->draw(device, width_, height_, opened);
 }
 
 RaceScreen::Choice RaceScreen::menu(const input::Actions& ui) {
