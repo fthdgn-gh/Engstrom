@@ -133,6 +133,8 @@ int run(Options& opt, const char* argv0) {
         c.autopilot = opt.autopilot;
         c.intro = opt.intro;
         c.motionBlur = opt.motionBlur;
+        c.depthOfField = opt.depthOfField;
+        c.forceDepthOfField = opt.forceDepthOfField;
         c.widescreen = opt.widescreen;
         c.sound = !opt.mute;
         c.xboxEffects = opt.xboxEffects;

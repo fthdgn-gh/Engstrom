@@ -202,6 +202,10 @@ struct DrawCall {
     // false: drawn over everything (the game's light flares, their
     // reflections and streaks, which leave occlusion to the query below).
     bool depthTest = true;
+    // Depth-tested draws: passes only where the surface lies behind what the
+    // frame's depth already holds (Direct3D's GREATER), writing no depth (the
+    // depth of field's near planes). Always double-sided.
+    bool depthGreater = false;
     // Shading::TarmacNight: NightRoadShininess.
     float roadShine = 0.0f;
     // The flares' occlusion test (docs/formats/effects.md, "Light flares"):
@@ -229,7 +233,8 @@ struct DrawCall {
     // Shading::Prelit: the alpha is the vertex colour's alone, not times the
     // texture's (D3D's ALPHAOP SELECTARG2 DIFFUSE): drawing a frame kept in a
     // render texture, whose alpha is what the materials wrote, by an alpha
-    // of the draw's own (the motion blur, the cut transition).
+    // of the draw's own (the motion blur, the cut transition, the depth of
+    // field). Overlays and Shading::Prelit draws.
     bool vertexAlpha = false;
     float cornerColours[4][4] = {};
     // Overlays only: draws only inside this rectangle (x, y, width, height

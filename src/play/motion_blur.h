@@ -34,6 +34,9 @@ public:
     // The texture holding this frame's image (after blend()); 0 when the
     // frame went to the window.
     gfx::TextureId image() const { return active_ ? targets_[current_] : 0; }
+    // The previous frame's image (as this frame's begin() found it), or 0
+    // when there is none (the frame before was not kept).
+    gfx::TextureId previous() const { return active_ && havePrevious_ ? targets_[1 - current_] : 0; }
     // Inside the scene's frame, after the scene: the previous image over it.
     void blend();
     // In the window's frame, first: the blurred image, full screen, times

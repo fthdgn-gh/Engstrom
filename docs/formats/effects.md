@@ -785,6 +785,57 @@ not the kept image's, which holds what the materials wrote to alpha.
 Open: the code's streaking at speed against a video judged sharp at
 210 km/h without nitro (the research's camera note).
 
+### Depth of field
+
+With the DEPTH OF FIELD option on (`DOF_BUT`; forced off on the
+fixed-function tier), the game softens the picture by depth, but only on two
+cameras: the TV director's **trackside shot** (after the finish and in
+replays, [cameras.md](cameras.md), "TV shots") and the replay's one-frame
+**NEXT CAR hold**. The chase and in-car views, the other TV shots, the intro
+and the menus' 3D views never get it. A command-line switch (`-rf`) forces it
+on every view; the release game does not use it.
+
+It runs after the motion blur and before the exposure, on the frame's scene
+image, and is not a smooth blur. The previous frame's image (the one the
+motion blur reads) is drawn into a 512 × 256 buffer, and that small image is
+laid back over the scene four times, as screen-filling quads at four depths,
+each blending by an alpha of its own (source alpha over inverse, RGB only),
+depth-tested against the scene and writing no depth. Each sampling is
+1/256 of the image up and to the left (`Material_2DBlur` with its four
+taps at offset 0).
+
+The focus is the followed car's point 1 m up (with no car, 30 m ahead of
+the eye). With `Df` its view depth and the game's near plane `n` (15 cm), the
+quad for step `k` lies at the depth where a pixel's depth value equals the
+focus's moved by `k/Df`: `d = Df × n / (n − k)`. In the game's order:
+
+| Step `k` | Plane | Alpha (of 255) | Touches |
+|---|---|---|---|
+| +10 | 3.0 × Df | 63 | what lies beyond it |
+| +4.5 | 1.43 × Df | 30 | what lies beyond it |
+| −12 | 0.556 × Df | 30 | what lies nearer (depth test GREATER) |
+| −20 | 0.429 × Df | 102 | what lies nearer |
+
+So a pixel takes 0.336 of the small image beyond 3 × Df, 0.118 from 1.43 to
+3 × Df, nothing between 0.556 and 1.43 × Df, 0.118 from 0.429 to 0.556 × Df
+and 0.471 nearer than that. A plane nearer than the near plane (a focus
+under 35 cm away) touches nothing. The alphas are those of the game's x87
+path; its SSE path rounds them to 64, 31, 31 and 102. As the result feeds the
+next frame's image, the softening builds up over a few frames of a shot.
+
+Open: whether the blur program's vertex shader runs for the game's
+pre-transformed quads (the taps are then the four corner-dependent sets
+of a 1/256 spread, not one); the race camera's own near plane (the steps
+move with it); the depth test the first two quads inherit (taken as the
+game's usual LESSEQUAL).
+
+The port: `play::DepthOfField`, on the motion blur's targets: the small
+image made before the scene's frame begins, the four quads placed in world
+space at the planes' view depths (the port's own depth range differs, so the
+planes are placed by distance, as above), drawn with `DrawCall::depthGreater`
+for the steps in front. The viewer's `--no-depth-of-field` turns it off and
+`--force-depth-of-field` is the game's `-rf`.
+
 ### Exposure and glow
 
 After the motion blur, with the GLOW option on and a shader card, the game

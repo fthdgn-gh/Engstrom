@@ -580,10 +580,12 @@ public:
         // Fixed-function state.
         setBlend(probe_ == Probe::NoBlending && !call.overlay ? BlendMode::Opaque : blend, call.overlay);
         const bool depthTested = !call.overlay && !overDepth && probe_ != Probe::NoDepthTest;
-        setDepth(depthTested, depthTested && (blend == BlendMode::Opaque || blend == BlendMode::AlphaTest));
+        const bool greater = depthTested && call.depthGreater;
+        setDepth(depthTested, depthTested && !greater && (blend == BlendMode::Opaque || blend == BlendMode::AlphaTest),
+                 greater);
         // Direct3D's rule: clockwise triangles face the viewer; a mirrored
         // frame (or draw) reverses that, and so does an upside-down one.
-        const bool culled = !call.doubleSided && !call.lines;
+        const bool culled = !call.doubleSided && !call.lines && !call.depthGreater;
         const bool flipWinding = (mirrored_ != call.mirrored) != target_.upsideDown;
         setCull(culled && probe_ != Probe::NoCulling ? (flipWinding ? 2 : 1) : 0);
 
@@ -707,6 +709,7 @@ private:
         int alphaWrite = -1;
         int depthTest = -1;
         int depthWrite = -1;
+        int depthGreater = -1;
         int cull = -1;  // 0 none, 1 back, 2 front
         int scissor[4] = {-1, -1, -1, -1};
     };
@@ -836,7 +839,11 @@ private:
         }
     }
 
-    void setDepth(bool test, bool write) {
+    void setDepth(bool test, bool write, bool greater = false) {
+        if (int(greater) != state_.depthGreater) {
+            glDepthFunc(greater ? GL_GREATER : GL_LEQUAL);
+            state_.depthGreater = greater;
+        }
         if (int(test) != state_.depthTest) {
             if (test)
                 glEnable(GL_DEPTH_TEST);

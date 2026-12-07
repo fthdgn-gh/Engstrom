@@ -134,6 +134,16 @@ const std::vector<OptionSpec>& specs() {
              o.noShadows = true;
              return std::string();
          }},
+        {"--no-depth-of-field", nullptr, 2, kAll, "the game's DEPTH OF FIELD option off (the trackside TV shots)",
+         [](Options& o, const std::string&) {
+             o.depthOfField = false;
+             return std::string();
+         }},
+        {"--force-depth-of-field", nullptr, 2, kAll, "the game's -rf switch: depth of field on every camera (to check it)",
+         [](Options& o, const std::string&) {
+             o.forceDepthOfField = true;
+             return std::string();
+         }},
         {"--no-merge", nullptr, 2, kAll, "draw each track object on its own (not merged with its like: to compare)",
          [](Options& o, const std::string&) {
              o.noMerge = true;

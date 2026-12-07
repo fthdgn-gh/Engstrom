@@ -619,6 +619,7 @@ public:
         const int variant = call.overlay                 ? (call.doubleSided ? kOverlay : kOverlayCulled)
                             : occlusion                  ? kSampledDepth
                             : overDepth                  ? kNoDepthTest
+                            : call.depthGreater          ? kDepthGreater
                             : call.lines                 ? 2
                             : call.doubleSided           ? 1
                             : mirrored_ != call.mirrored ? kMirrored
@@ -757,7 +758,7 @@ public:
             fu.seaSky[3] = call.sea.time;
             for (int c = 0; c < 3; ++c) fu.seaSun[c] = std::clamp(2.0f * atmosphere_.unsortedColour[0][c], 0.0f, 1.0f);
         }
-        fu.options[1] = call.overlay ? (call.vertexAlpha ? -1.0f : 0.0f) : debugView_;
+        fu.options[1] = call.vertexAlpha ? -1.0f : call.overlay ? 0.0f : debugView_;
         fu.options[2] = float(call.shading);
         fu.secondUvScale[0] = call.secondUvScale[0];
         fu.secondUvScale[1] = call.secondUvScale[1];
@@ -1090,8 +1091,10 @@ private:
         info.rasterizer_state.front_face = SDL_GPU_FRONTFACE_CLOCKWISE;
         info.depth_stencil_state.enable_depth_test = !overlay && !flare;
         info.depth_stencil_state.enable_depth_write =
-            !overlay && !flare && (blend == BlendMode::Opaque || blend == BlendMode::AlphaTest);
-        info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
+            !overlay && !flare && variant != kDepthGreater &&
+            (blend == BlendMode::Opaque || blend == BlendMode::AlphaTest);
+        info.depth_stencil_state.compare_op =
+            variant == kDepthGreater ? SDL_GPU_COMPAREOP_GREATER : SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
         info.target_info.color_target_descriptions = &target;
         info.target_info.num_color_targets = 1;
         info.target_info.depth_stencil_format = depthFormat_;
@@ -1276,6 +1279,7 @@ private:
     static constexpr int kMirrored = 5;
     static constexpr int kNoDepthTest = 6;   // additive over everything
     static constexpr int kSampledDepth = 7;  // additive in a pass whose depth is sampled (occlusion test)
+    static constexpr int kDepthGreater = 8;  // depth-tested GREATER, no depth writes (DrawCall::depthGreater)
     float lightDirection_[4] = {0, -1, 0, 0};
     float debugView_ = 0.0f;
     float cameraPosition_[4] = {};

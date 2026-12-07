@@ -99,7 +99,7 @@ port draws `Material_TarmacNight`'s `road3` (effects.md, "Tarmac").
 | Exposure | the race frame times a gain that follows its brightness ([formats/effects.md](../formats/effects.md#exposure-and-glow)) | done, on by default (`engstrom --no-exposure` turns it off; whether the game runs it is open); the glow not ported |
 | Sun flare and its reflection | atmosphere `SunFlare`, `SunReflection`, `SunShape` … | flare and the reflection in the cars' env map done |
 | Sky clouds | `sky.dlh` cloud meshes: Unlit ABlend, Standard Alpha Blend, Anim Alpha-Add, Standard Alpha Test and Constant Colour (no track uses Cloud Sprite) | done (by those programs' rows) |
-| Screen effects | `MotionBlur`, `SceneRadialBlur` (nitro?), `SceneColorMatrix`, `Exposure` (atmosphere `ExposureBias`), `2DBlur`, light blur (`LightBlur`), `Antialias` effects in effects.dat | `MotionBlur` done (speed and nitro, effects.md, "Motion blur"); `SceneRadialBlur` unused; `Exposure` done (above); depth of field (`DOF_BUT`) and glow (`GLOW_BUT`, 2DBlur) open |
+| Screen effects | `MotionBlur`, `SceneRadialBlur` (nitro?), `SceneColorMatrix`, `Exposure` (atmosphere `ExposureBias`), `2DBlur`, light blur (`LightBlur`), `Antialias` effects in effects.dat | `MotionBlur` done (speed and nitro, effects.md, "Motion blur"); `SceneRadialBlur` unused; `Exposure` done (above); depth of field (`DOF_BUT`) done ([effects.md](../formats/effects.md#depth-of-field)), its open points there; glow (`GLOW_BUT`, 2DBlur) open |
 
 `.dlh` node types, from the 107 files: 3 lights (the flares), 4 effect
 references (`effect_<name>`), 6 markers (crowds, cruise-mode moves,

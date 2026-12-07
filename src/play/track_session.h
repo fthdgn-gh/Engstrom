@@ -27,6 +27,7 @@
 #include "input/actions.h"
 #include "physics/collision_mesh.h"
 #include "platform/platform.h"
+#include "play/depth_of_field.h"
 #include "play/exposure.h"
 #include "play/frame_stats.h"
 #include "play/motion_blur.h"
@@ -81,6 +82,10 @@ public:
         const game::ReplayFile* attract = nullptr;
         float from = 0;  // a replay simulated up to here first
         bool autopilot = false, intro = true, motionBlur = true, widescreen = false, sound = true;
+        bool depthOfField = true;  // the DOF option (the TV shots' trackside view)
+        // The game's -rf switch: the depth of field on every camera, the
+        // chase camera's too (a check of the effect, not a setting).
+        bool forceDepthOfField = false;
         bool xboxEffects = false, showCollision = false, record = false;
         int reflection = 3;      // the game's REFLECTION option, 0-3
         float sfxVolume = 1.0f;  // the AUDIO page's SFX, 0..1
@@ -292,6 +297,8 @@ private:
     void stepCrewPanel(float seconds);
     std::unique_ptr<RaceOpening> opening_;
     std::unique_ptr<MotionBlur> motionBlur_;
+    std::unique_ptr<DepthOfField> depthOfField_;
+    core::Vec3 followedPoint_;  // the followed car's point, as the cameras last saw it
     std::unique_ptr<Exposure> exposure_;
     std::unique_ptr<PauseMenu> pause_;
     bool pauseRequested_ = false;

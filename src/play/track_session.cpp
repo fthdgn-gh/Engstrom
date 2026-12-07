@@ -88,6 +88,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         motionBlur_ =
             std::make_unique<MotionBlur>(device_, uint32_t(c.screen.windowWidth), uint32_t(c.screen.windowHeight));
         if (exposureOn()) exposure_ = std::make_unique<Exposure>(device_, targetLimits().exposureLate);
+        depthOfField_ = std::make_unique<DepthOfField>(device_);
         core::GameFiles files(c.gameDir);
         files.mount("scripts.dat");
         // The player's preset (the CONTROLS page) in the game; the viewer
@@ -654,6 +655,7 @@ void TrackSession::takeOptions() {
     config_.screen.trackMap = o.trackMap;
     config_.screen.driverAids = o.driverAids;
     config_.motionBlur = o.motionBlur;
+    config_.depthOfField = o.depthOfField;
     config_.reflection = o.reflections;
     config_.stickSensitivity = o.steeringSensitivity;
     config_.steeringWheel = o.useWheel;
@@ -978,6 +980,10 @@ void TrackSession::cameras(float seconds, bool openingEnded) {
     in.crash = driver_->session().car(target).crash;  // the crash jolt
     const core::Vec3 v = car.velocity();
     chase_.update(driver_->placement(target), std::sqrt(core::dot(v, v)), seconds, in, collision_.get());
+    {
+        const core::Mat4 p = driver_->placement(target);
+        followedPoint_ = {p.m[3], p.m[7], p.m[11]};
+    }
     if (tv_.active()) {  // (a watched race: the followed car)
         const game::RaceSession& session = driver_->session();
         game::TvCamera::Inputs t;
@@ -1146,12 +1152,19 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     // A camera cut's transition (the intro's, the TV shots'): the frame is
     // kept from the cut on, the previous one drawn over it.
     const float cut = opening_ && opening_->inIntro() ? opening_->cutTransition() : tv_.cutTransition();
+    // The depth of field (docs/formats/effects.md, "Depth of field"): the
+    // trackside shot and the replay's NEXT CAR hold ask for it.
+    const bool focusing = config_.depthOfField && depthOfField_ && chasing_ && !openingCamera &&
+                          (config_.forceDepthOfField || (tvShot && (tv_.mode() == 11 || tv_.mode() == 8)));
+    bool focused = false;
     if (motionBlur_) {
         const bool blurring = config_.motionBlur && chasing_ && !openingCamera;
         frame.target.texture =
             motionBlur_->begin(blurring ? chase_.blurEdge() : 0.0f, blurring ? chase_.blurCentre() : 0.0f, sceneSeconds,
-                               exposure_ != nullptr || cut >= 0.0f);
+                               exposure_ != nullptr || cut >= 0.0f || focusing);
         frame.target.main = true;
+        // (Its small image made from the previous frame before this one begins.)
+        if (focusing) focused = depthOfField_->prepare(motionBlur_->previous());
     }
     std::optional<FrameStats::Timer> frames(std::in_place, frameStats_, FrameStats::Part::Frames);
     if (!device_.beginFrame(frame)) return;
@@ -1185,6 +1198,16 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     bool drawing = true;
     if (frame.target.texture) {
         motionBlur_->blend();
+        if (focused) {
+            DepthOfField::View dv;
+            dv.matrix = view;
+            dv.fovX = frame.fovX;
+            dv.fovY = frame.fovY;
+            dv.zNear = frame.zNear;
+            dv.zFar = frame.zFar;
+            dv.focus = followedPoint_ + core::Vec3{0.0f, 100.0f, 0.0f};  // the car's point 1 m up
+            depthOfField_->blend(dv);
+        }
         frames.emplace(frameStats_, FrameStats::Part::Frames);
         device_.endFrame();
         // The exposure measures the image before it is shown (the game's

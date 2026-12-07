@@ -15,6 +15,7 @@ add_library(engstrom_play STATIC
     game_folder.cpp
     game_install.cpp
     hud.cpp
+    depth_of_field.cpp
     motion_blur.cpp
     movie_player.cpp
     msg_box.cpp
