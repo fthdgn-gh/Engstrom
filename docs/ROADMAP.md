@@ -116,7 +116,7 @@ the feature they belong to.
 | Aftermarket parts, decals, neon, wheels | done | partial | [formats/car-defs.md](formats/car-defs.md#visual-parts): arcade races dress their cars (kits, vinyls, rims, paint, neon, tint, ride height); the career's workshop sells them all ([formats/career.md](formats/career.md#styling)); the sponsor stickers ([formats/car-defs.md](formats/car-defs.md#sponsor-stickers)); the arcade kits come from the port's own random numbers, not the game's sequence, and the opponents' palette entries are a GUESS |
 | Performance upgrades | done | done | Arcade mod levels; the career's tuning shop (upgrade packs) and workshop (parts by category, level and maker; ride height, engine chip, gear ratios), raced with the record's chip and gears ([formats/career.md](formats/career.md#buying-parts)) |
 | Dyno | partial | partial | The career's dynamometer ([formats/career.md](formats/career.md#dynamometer)): the run on the car's physics, its readouts, curves and last run, the engine's sound; its open points there (the dyno's 3D sound settings, the rollers' place) |
-| Dealership: buying and selling | done | partial | The career's dealer ([formats/career.md](formats/career.md)): the stock list, prices, buying in the showroom, repairs; selling from the workshop; a Poor car's dents not shown in the showroom |
+| Dealership: buying and selling | done | partial | The career's dealer ([formats/career.md](formats/career.md)): the stock list, prices, buying in the showroom (a Poor car dented in the scrapyard), repairs; selling from the workshop |
 
 ## Front end and settings
 

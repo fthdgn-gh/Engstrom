@@ -1095,8 +1095,8 @@ damage.md), capped at 20. With r a draw, k1 = 1/65534 and k2 = 1/32767
   y = r % 100 + 40, z = (r × k2 − 0.5) × 400; the point (±400, y, z); 24
   a hit (so every cell it reaches ends full).
 
-**Open:** whether the scrapyard shows the dents (the port does not yet);
-whether the draws share the career's `rand()` sequence (the port's do).
+The purchase screen's scrapyard shows the dents, replayed at half as a
+saved car's ([damage.md](damage.md)). **Open:** whether the draws share the career's `rand()` sequence (the port's do).
 
 **The dealership** (`CMSCarDealership`, "MR. JEFFS MOTORS"; the DEALERSHIP
 of the hub, and after the intro race): the stock as a list, one row per

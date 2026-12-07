@@ -5,6 +5,7 @@
 #include "game/career/career_race.h"
 
 #include <algorithm>
+#include <array>
 
 namespace engstrom {
 
@@ -238,10 +239,14 @@ void CareerDealer::openBuy(play::FrontEndWindow& w) {
     const play::ShowroomView::Kind kind = !c.used            ? play::ShowroomView::Kind::New
                                           : c.condition == 2 ? play::ShowroomView::Kind::Poor
                                                              : play::ShowroomView::Kind::Used;
-    // Open: a Poor car's dents (its damage pattern) are not shown yet.
     showroom_ = std::make_unique<play::ShowroomView>(device_, gameDir_, widescreen_, kind,
                                                      career_->data().cars[size_t(c.car)].id,
                                                      game::career::recordLook(r, career_->data()));
+    // ... its dents: the car is set up after the damage is drawn, which
+    // replays it at half as for a garage car (docs/formats/damage.md,
+    // "Between races").
+    const std::array<float, 256>& cells = career_->viewedDamage().cells;
+    if (std::any_of(cells.begin(), cells.end(), [](float v) { return v != 0.0f; })) showroom_->showDamage(cells);
     scene::UiScreen& s = w.screen();
     s.setView("FRAME_CAR3D", [this](gfx::Device& dev, const scene::UiScreen::ViewRect& rect) {
         if (showroom_) showroom_->draw(dev, rect);  // (releaseViews() may have let it go)

@@ -142,6 +142,8 @@ public:
     // The purchase screen opened on stock car `stock`: a Poor car's damage
     // is drawn now (again at every opening), before it is bought.
     void viewStock(int stock);
+    // The damage drawn by the last viewStock() (none for a car not Poor).
+    const RaceDamage& viewedDamage() const { return viewedDamage_; }
     // Stock car `stock` bought: into the garage (a Poor car with the damage
     // drawn as it was viewed), the stock one fewer.
     Deal buyCar(int stock);

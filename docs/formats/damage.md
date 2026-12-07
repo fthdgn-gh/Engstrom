@@ -178,15 +178,19 @@ the car dented at half its damage.
 Port: `game::CarDamage::cellDents` gives each cell's damage this race, and
 the career adds it to the record after the race (`addRaceDamage`); the
 replay is `game::CarDamage::replaySaved`, used by the workshop's car menu
-(`play::ShowroomView::showDamage`). The save's cells run in the grid's
+and the dealer's purchase screen (`play::ShowroomView::showDamage`): the
+game sets the purchase screen's car up after a Poor car's damage is drawn,
+so it shows that damage's dents at half too (the drawn values, not yet
+through the save's byte). The save's cells run in the grid's
 order (yaw × 16 + roll), as the game's code reads and writes them. Its
 random draws are the port's own C runtime sequence (the game's shared
 stream cannot be matched draw for draw; it moves only the vertices, not
 any amount). **Open (a live read):** whether the save byte is rounded to
 nearest (the game converts in the FPU's current mode, which Direct3D
 sets to nearest; the port truncates) and whether the binning truncates
-rather than rounds (one saved Poor car settles both); whether the
-dealer's purchase screen draws a Poor car's dents; the neon's slot that
+rather than rounds (one saved Poor car settles both); that the purchase
+screen's car is the one the damage went to (the code's order shows the
+set-up after it); the neon's slot that
 the repair puts back. The tyre and brake
 wear and the nitro used are kept too ([car-dynamics.md](car-dynamics.md#wear)).
 
