@@ -78,6 +78,16 @@ public:
     // when the profile has none or it cannot be written.
     bool writeCrewScheme(const std::string& name, const std::vector<uint8_t>& scheme);
 
+    // Engstrom's own per-profile sections, for what juicey.dat has no place
+    // for: engstrom.dat beside juicey.dat in Engstrom's copy, in juicey.dat's
+    // container (docs/formats/saves.md, "engstrom.dat"). Each section begins
+    // with its own 32-bit version. None when there is no such profile; no
+    // sections when it has no file yet (or one that does not check out).
+    std::optional<Sections> readOwn(const std::string& name) const;
+    // One section replaced (the others kept), Engstrom's copy made first if
+    // needed. False when it cannot be written.
+    bool writeOwn(const std::string& name, const std::string& section, const std::vector<uint8_t>& data);
+
     // The lap records (SAVE\HS\USERDATA): Engstrom's copy if there is one,
     // else the game's; empty when there is neither.
     std::string recordsPath() const;
@@ -94,8 +104,10 @@ private:
         bool own = false;  // Engstrom's copy
     };
     std::vector<Profile> profiles() const;
-    // One section of the profile's juicey.dat replaced in Engstrom's copy
-    // (made from the game's files the first time).
+    // Engstrom's copy of the profile: its folder, made from the game's
+    // files the first time; none when it cannot be made.
+    std::optional<std::filesystem::path> ownCopy(const std::string& name);
+    // One section of the profile's juicey.dat replaced in Engstrom's copy.
     bool writeSection(const std::string& name, const std::string& section, const std::vector<uint8_t>& data);
     std::optional<Profile> find(const std::string& name) const;
     std::filesystem::path ownFolder() const;

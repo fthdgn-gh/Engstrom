@@ -413,28 +413,64 @@ bool ProfileStore::writeCrewScheme(const std::string& name, const std::vector<ui
     return true;
 }
 
-bool ProfileStore::writeSection(const std::string& name, const std::string& section, const std::vector<uint8_t>& data) {
+std::optional<std::filesystem::path> ProfileStore::ownCopy(const std::string& name) {
     const auto profile = find(name);
-    if (!profile) return false;
+    if (!profile) return std::nullopt;
+    if (profile->own) return profile->folder;
+    // The game's folder copied the first time (its USERDATA and juicey.dat
+    // as they are), never the game's own written.
+    const fs::path folder = ownFolder() / profile->folder.filename();
+    std::error_code ec;
+    fs::create_directories(folder, ec);
+    const auto userData = core::GameFiles::readFile((profile->folder / "USERDATA").string());
+    const auto saves = core::GameFiles::readFile((profile->folder / "juicey.dat").string());
+    if (ec || !userData || !saves || !writeFile(folder / "USERDATA", *userData) ||
+        !writeFile(folder / "juicey.dat", *saves)) {
+        core::logWarning("profile " + name + ": cannot make Engstrom's copy in " + folder.string());
+        return std::nullopt;
+    }
+    core::logInfo("profile " + name + ": Engstrom's copy made in " + folder.string());
+    return folder;
+}
+
+bool ProfileStore::writeSection(const std::string& name, const std::string& section, const std::vector<uint8_t>& data) {
     auto sections = read(name);
     if (!sections) return false;
-    // Engstrom's copy: the game's folder copied the first time (its USERDATA
-    // as it is), never the game's own written.
-    fs::path folder = profile->folder;
-    if (!profile->own) {
-        folder = ownFolder() / profile->folder.filename();
-        std::error_code ec;
-        fs::create_directories(folder, ec);
-        const auto userData = core::GameFiles::readFile((profile->folder / "USERDATA").string());
-        if (ec || !userData || !writeFile(folder / "USERDATA", *userData)) {
-            core::logWarning("profile " + name + ": cannot make Engstrom's copy in " + folder.string());
-            return false;
-        }
-        core::logInfo("profile " + name + ": Engstrom's copy made in " + folder.string());
-    }
+    const auto folder = ownCopy(name);
+    if (!folder) return false;
     (*sections)[section] = data;
-    if (!writeFile(folder / "juicey.dat", assets::writeSaveSet(*sections))) {
-        core::logWarning("profile " + name + ": cannot write " + (folder / "juicey.dat").string());
+    if (!writeFile(*folder / "juicey.dat", assets::writeSaveSet(*sections))) {
+        core::logWarning("profile " + name + ": cannot write " + (*folder / "juicey.dat").string());
+        return false;
+    }
+    return true;
+}
+
+std::optional<ProfileStore::Sections> ProfileStore::readOwn(const std::string& name) const {
+    const auto profile = find(name);
+    if (!profile) return std::nullopt;
+    // Only Engstrom's copy has one; none yet: no sections.
+    if (!profile->own) return Sections{};
+    const fs::path file = profile->folder / "engstrom.dat";
+    std::error_code ec;
+    if (!fs::exists(file, ec)) return Sections{};
+    const auto data = core::GameFiles::readFile(file.string());
+    try {
+        if (data) return assets::parseSaveSet(*data);
+    } catch (const std::exception& e) {
+        core::logWarning("profile " + name + ": engstrom.dat: " + e.what());
+    }
+    return Sections{};
+}
+
+bool ProfileStore::writeOwn(const std::string& name, const std::string& section, const std::vector<uint8_t>& data) {
+    auto sections = readOwn(name);
+    if (!sections) return false;
+    const auto folder = ownCopy(name);
+    if (!folder) return false;
+    (*sections)[section] = data;
+    if (!writeFile(*folder / "engstrom.dat", assets::writeSaveSet(*sections))) {
+        core::logWarning("profile " + name + ": cannot write " + (*folder / "engstrom.dat").string());
         return false;
     }
     return true;

@@ -244,3 +244,16 @@ profile, its options start from the profile's `settings.dat` (the volumes,
 the GAME and STEERING WHEEL pages, VOICE: `game::applyGameSettings`), as
 the graphics do from `reg.cf1`; then the language's default units are not
 applied.
+
+### `engstrom.dat`
+
+What a profile needs that the game's `juicey.dat` has no place for (the
+port's own options and state) goes into `engstrom.dat` beside it, in the
+port's copy only (`ProfileStore::readOwn` / `writeOwn`). It is
+`juicey.dat`'s container (the section count, the data, the directory of
+0x80-byte names and sizes, the checksum; above), so the same code reads
+both; the game never opens it, so a copy put back in the game's folder
+still loads there. Each section begins with its own 32-bit version
+(little-endian), so a later port can read an older one; a section the
+port does not know is kept as it is.
+
