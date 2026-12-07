@@ -501,6 +501,20 @@ RESET = [ { control = "GAMEPAD_START", hold = 1.0 } ]
             start = false;
             a.update(pad, 0.016);
             check(!a.active("PAUSE"), "tap / hold: let go after a hold, no PAUSE");
+            // The press that closed the pause menu: spent, neither on.
+            start = true;
+            a.update(pad, 0.016);
+            a.spendPresses();
+            a.update(pad, 1.5);
+            check(!a.active("RESET"), "spent: held on, no RESET");
+            start = false;
+            a.update(pad, 0.016);
+            check(!a.active("PAUSE"), "spent: let go, no PAUSE");
+            start = true;
+            a.update(pad, 0.1);
+            start = false;
+            a.update(pad, 0.016);
+            check(a.active("PAUSE"), "spent: the next tap pauses again");
         }
         d.controllersSplittable = true;
         check(input::splitScreenPossible(d), "split screen: a Joy-Con pair that can be split offers it");

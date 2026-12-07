@@ -154,6 +154,13 @@ float Actions::value(const std::string& action) const {
     return it == states_.end() ? 0.0f : it->second.value;
 }
 
+void Actions::spendPresses() {
+    for (Bound& bound : bindings_) {
+        const Binding& b = bound.binding;
+        if (bound.heldFor > 0.0) bound.heldFor = std::max(b.hold, b.tap);
+    }
+}
+
 bool Actions::active(const std::string& action) const {
     auto it = states_.find(action);
     if (it == states_.end()) return false;

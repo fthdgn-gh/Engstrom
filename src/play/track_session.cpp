@@ -792,6 +792,9 @@ bool TrackSession::paused(float seconds, Event& event) {
             if (replayScreen_) replayScreen_->holdKeys(*uiActions_);  // the NO's SELECT is not an icon's
             if (opening_ && opening_->inIntro()) hudInIntro_ = true;
             selectWaits_ = true;
+            // A lone Joy-Con's + / - closed it: let go, it is no new PAUSE.
+            actions_->spendPresses();
+            if (secondActions_) secondActions_->spendPresses();
             return true;
         case PauseMenu::Command::None:
             break;

@@ -53,6 +53,10 @@ public:
     // Digital actions: held now. One-shot actions: true only on the frame
     // the press starts.
     bool active(const std::string& action) const;
+    // A press under way is spent: a hold / tap binding's button down now
+    // fires neither its hold nor, let go, its tap (the press that closed a
+    // menu is not the next PAUSE).
+    void spendPresses();
 
     // Every action name of the map, sorted.
     std::vector<std::string> names() const;
