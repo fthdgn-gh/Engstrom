@@ -44,11 +44,24 @@ struct CustomChoices {
     int timeOfDay = 1;     // 1 morning, 2 afternoon, 3 evening, 4 night
     bool wet = false;
     int opponents = 5;  // race 1..5, sprint 1..3
+    // Split screen (docs/formats/split-screen.md, "Setup"): two players,
+    // always RACE, no opponents; `car` .. `modLevel` above are player 1's,
+    // `second` player 2's.
+    int players = 1;
+    struct Car {
+        std::string car;
+        int paint = -1;
+        bool hasColour = false;
+        assets::Paint colour;
+        int dialColour = -1;
+        int modLevel = 0;
+    };
+    Car second;
 };
 
 // The page SELECT moves to from `page`; a race on a point-to-point route
-// skips its laps.
-CustomPage nextCustomPage(CustomType type, CustomPage page, bool pointToPoint);
+// skips its laps; two players have no opponents page.
+CustomPage nextCustomPage(CustomType type, CustomPage page, bool pointToPoint, int players = 1);
 // The page BACK moves to; none: back to the race-type screen.
 std::optional<CustomPage> previousCustomPage(CustomType type, CustomPage page);
 
@@ -70,7 +83,8 @@ std::vector<std::string> customRoutes(const std::vector<std::string>& worlds, Cu
 // Sprint and Show Off take the district's first route of their kind.
 std::optional<std::string> firstRouteOf(const std::vector<std::string>& worlds, RouteKind kind);
 
-// The race the choices make, as an arcade race (number 0, `custom`; a
+// The race the choices make, as an arcade race (number 0, `custom`; two
+// players: their two cars alone, both the players' (driver 0); a
 // show off always morning and dry; SOLO type "Solo", 99999 laps, alone):
 // the player's
 // car, then the opponents, each a random car of `groupCars` (any lock

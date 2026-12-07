@@ -1128,20 +1128,18 @@ TrackSession::Outcome TrackSession::outcome() const {
 void TrackSession::splitGrid(std::vector<game::RaceEntry>& entries, std::vector<assets::CarLook>& looks) {
     // Split screen's race (docs/formats/split-screen.md, "The race"): the
     // two players' cars alone, player 1 on pole, player 2 beside: player
-    // 1's entry and the next one, made player 2's.
-    std::vector<game::RaceEntry> two;
-    std::vector<assets::CarLook> dressed;
-    for (int pass = 0; pass < 2; ++pass) {
-        for (size_t i = 0; i < entries.size() && two.size() < size_t(pass + 1); ++i) {
-            if (entries[i].player != (pass == 0)) continue;
-            two.push_back(entries[i]);
-            two.back().player = true;
-            if (i < looks.size()) dressed.push_back(looks[i]);
-        }
-    }
+    // 1's entry and the next one (a custom race's player 2's; an arcade
+    // race's first opponent in the viewer's test), made player 2's.
+    size_t first = 0;
+    while (first < entries.size() && !entries[first].player) ++first;
+    if (first >= entries.size() || entries.size() < 2) return;
+    const size_t second = first + 1 < entries.size() ? first + 1 : 0;
+    std::vector<game::RaceEntry> two = {entries[first], entries[second]};
+    two[1].player = true;
+    two[1].driver = 0;
+    if (looks.size() == entries.size()) looks = {looks[first], looks[second]};
     entries = std::move(two);
-    if (dressed.size() == entries.size()) looks = std::move(dressed);
-    core::logInfo("split screen: " + std::to_string(entries.size()) + " players");
+    core::logInfo("split screen: two players");
 }
 
 bool TrackSession::splitting() const {

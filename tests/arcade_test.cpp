@@ -188,6 +188,21 @@ void testCustomRace() {
     check(slowOnly && race.cars[0].driver == 0 && race.type == "Circuit" && race.laps == 3,
           "the grid: crews 1..n, faster cars drawn again, parts of a level 0..2 behind a modded car");
 
+    // Split screen (docs/formats/split-screen.md, "Setup"): two players, no
+    // opponents page, their two cars alone, a race whatever the type.
+    check(game::nextCustomPage(CustomType::Race, CustomPage::Weather, false, 2) == CustomPage::Go &&
+              game::nextCustomPage(CustomType::Race, CustomPage::Route, true, 2) == CustomPage::TimeOfDay,
+          "split screen pages: no opponents, laps skipped on a point-to-point");
+    game::CustomChoices two = c;
+    two.players = 2;
+    two.type = CustomType::Sprint;
+    two.second.car = "fast";
+    two.second.modLevel = 4;
+    const game::RaceSpec split = game::buildCustomRace(two, {"slow", "fast"}, 30, bhp, random);
+    check(split.cars.size() == 2 && split.cars[0].car == "slow" && split.cars[1].car == "fast" &&
+              split.cars[1].driver == 0 && split.cars[1].modLevel == 4 && split.type == "Circuit",
+          "split screen race: the two players' cars, no opponents");
+
     const assets::CarGroups groups =
         assets::parseCarGroups("; list\nLevel ; H\nCar punto\nCar corsa\n\nLevel\nCar golf ; comment\n", "test");
     check(groups.size() == 2 && groups[0].size() == 2 && groups[1] == std::vector<std::string>{"golf"},

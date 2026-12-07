@@ -27,8 +27,12 @@ bool routeReversed(const std::string& world) {
     return contains(world, "_rev");
 }
 
-CustomPage nextCustomPage(CustomType type, CustomPage page, bool pointToPoint) {
+CustomPage nextCustomPage(CustomType type, CustomPage page, bool pointToPoint, int players) {
     using P = CustomPage;
+    if (players > 1) {  // split screen: a race, no opponents page
+        const CustomPage next = nextCustomPage(CustomType::Race, page, pointToPoint);
+        return next == P::Cars ? P::Go : next;
+    }
     switch (type) {
         case CustomType::Race:
             switch (page) {
@@ -166,7 +170,8 @@ RaceSpec buildCustomRace(const CustomChoices& c, const std::vector<std::string>&
     race.number = 0;
     race.custom = true;
     race.seed = uint32_t(random());
-    race.type = c.type == CustomType::Sprint    ? "Sprint"
+    race.type = c.players > 1                   ? "Circuit"  // split screen: always a race
+                : c.type == CustomType::Sprint  ? "Sprint"
                 : c.type == CustomType::ShowOff ? "ShowOff"
                 : c.type == CustomType::Solo    ? "Solo"
                                                 : "Circuit";
@@ -188,6 +193,19 @@ RaceSpec buildCustomRace(const CustomChoices& c, const std::vector<std::string>&
     player.colour = c.colour;
     player.dialColour = c.dialColour;
     race.cars.push_back(player);
+    if (c.players > 1) {
+        // Split screen: player 2's car beside, no opponents.
+        RaceSpecCar second;
+        second.driver = 0;
+        second.car = c.second.car;
+        second.modLevel = c.second.modLevel;
+        second.paint = c.second.paint;
+        second.hasColour = c.second.paint < 0 && c.second.hasColour;
+        second.colour = c.second.colour;
+        second.dialColour = c.second.dialColour;
+        race.cars.push_back(second);
+        return race;
+    }
     if (groupCars.empty()) return race;
 
     const int playerBhp = bhp(c.car, c.modLevel, -1);
