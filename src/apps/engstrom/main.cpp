@@ -843,6 +843,7 @@ int showStopped(int argc, char** argv, const play::Problem& problem) {
     }
 #endif
     play::showProblem(problem, screen);
+    core::flushLog();  // (on Android the process outlives main: nothing flushes at exit)
     return 1;
 }
 

@@ -19,6 +19,7 @@ namespace platform {
 struct InputState {
     bool quitRequested = false;  // the window was closed
     bool keyEscape = false;      // Esc pressed this frame (the viewer quits on it; the game reads it as BACK)
+    bool touched = false;        // a finger went down on the screen this frame (a phone's only "any key")
     // Mouse movement in pixels while the left / right button is held.
     float dragX = 0, dragY = 0;
     float panX = 0, panY = 0;

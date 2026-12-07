@@ -260,7 +260,7 @@ bool run(const Problem& problem, const ErrorScreenOptions& options) {
     for (;;) {
         platform::InputState input;
         window->pollEvents(input);
-        if (input.quitRequested) break;
+        if (input.quitRequested || input.touched) break;
         const bool held = anyHeld(window->devices());
         if (!held) released = true;
         if (released && held) break;

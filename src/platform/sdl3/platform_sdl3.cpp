@@ -308,6 +308,12 @@ public:
             throw std::runtime_error(std::string("SDL_Init failed: ") + SDL_GetError());
         }
         SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS)
+        // A phone: always the whole screen (no system bars), held sideways
+        // either way round (SDL allows any orientation unless told).
+        fullscreen = true;
+        SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+#endif
         if (fullscreen) flags |= SDL_WINDOW_FULLSCREEN;  // no mode set: the desktop's, borderless
         window_ = SDL_CreateWindow(title.c_str(), width, height, flags);
         if (!window_) {
@@ -351,6 +357,9 @@ public:
                     break;
                 case SDL_EVENT_MOUSE_WHEEL:
                     input.wheel += e.wheel.y;
+                    break;
+                case SDL_EVENT_FINGER_DOWN:
+                    input.touched = true;
                     break;
                 case SDL_EVENT_KEY_DOWN:
                     // A key pressed this frame counts as down for it, even if
