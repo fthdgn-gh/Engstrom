@@ -6,11 +6,14 @@
 
 #include "core/log.h"
 #include "core/sections.h"
+#include "core/storage.h"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
+#include <libavformat/avio.h>
 #include <libavutil/imgutils.h>
+#include <libavutil/mem.h>
 #include <libswscale/swscale.h>
 }
 
@@ -18,6 +21,7 @@ extern "C" {
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <memory>
 #include <mutex>
 
 namespace video {
@@ -50,6 +54,72 @@ std::mutex& ffmpegLock() {
 std::string fileUrl(const std::string& path) {
     return "file:" + path;
 }
+
+// A file FFmpeg reads through core::storage (one in a folder a platform
+// serves, such as Android's chosen folder, which has no path FFmpeg could
+// open), or by its path with FFmpeg's own file protocol.
+class Input {
+public:
+    ~Input() {
+        if (io_) av_freep(&io_->buffer);
+        avio_context_free(&io_);
+    }
+
+    // Opens `path` into `format` (avformat_open_input's).
+    int open(AVFormatContext*& format, const std::string& path) {
+        if (!core::storage::inTree(path)) return avformat_open_input(&format, fileUrl(path).c_str(), nullptr, nullptr);
+        file_ = core::storage::open(path);
+        if (!file_) return AVERROR(ENOENT);
+        constexpr int kBuffer = 64 * 1024;
+        auto* buffer = static_cast<unsigned char*>(av_malloc(kBuffer));
+        io_ = buffer ? avio_alloc_context(buffer, kBuffer, 0, this, &Input::read, nullptr, &Input::seek) : nullptr;
+        if (!io_) {
+            av_free(buffer);
+            return AVERROR(ENOMEM);
+        }
+        format = avformat_alloc_context();
+        if (!format) return AVERROR(ENOMEM);
+        format->pb = io_;  // (avformat_close_input leaves it: freed here)
+        return avformat_open_input(&format, nullptr, nullptr, nullptr);
+    }
+
+private:
+    static int read(void* opaque, uint8_t* out, int size) {
+        auto& in = *static_cast<Input*>(opaque);
+        const uint64_t left = in.file_->size() - std::min(in.at_, in.file_->size());
+        const size_t n = size_t(std::min<uint64_t>(uint64_t(size), left));
+        if (n == 0) return AVERROR_EOF;
+        if (!in.file_->readAt(in.at_, out, n)) return AVERROR(EIO);
+        in.at_ += n;
+        return int(n);
+    }
+
+    static int64_t seek(void* opaque, int64_t offset, int whence) {
+        auto& in = *static_cast<Input*>(opaque);
+        const auto size = int64_t(in.file_->size());
+        switch (whence & ~AVSEEK_FORCE) {
+            case AVSEEK_SIZE:
+                return size;
+            case SEEK_SET:
+                break;
+            case SEEK_CUR:
+                offset += int64_t(in.at_);
+                break;
+            case SEEK_END:
+                offset += size;
+                break;
+            default:
+                return AVERROR(EINVAL);
+        }
+        if (offset < 0) return AVERROR(EINVAL);
+        in.at_ = uint64_t(offset);
+        return offset;
+    }
+
+    std::unique_ptr<core::storage::File> file_;
+    AVIOContext* io_ = nullptr;
+    uint64_t at_ = 0;
+};
 
 // One decoded block of sound, appended to `out` as 16-bit samples of
 // `channels` (the first two of the block's).
@@ -97,7 +167,7 @@ public:
     bool open(const std::string& path) {
         const std::lock_guard<std::mutex> lock(ffmpegLock());
         path_ = path;
-        if (const int e = avformat_open_input(&format_, fileUrl(path).c_str(), nullptr, nullptr); e < 0) {
+        if (const int e = input_.open(format_, path); e < 0) {
             return failed("opening", path, e);
         }
         if (const int e = avformat_find_stream_info(format_, nullptr); e < 0) return failed("reading streams", path, e);
@@ -196,6 +266,7 @@ private:
     }
 
     std::string path_;
+    Input input_;  // format_'s source (outlives it: closed in the destructor's body)
     AVFormatContext* format_ = nullptr;
     AVCodecContext* codec_ = nullptr;
     SwsContext* sws_ = nullptr;
@@ -225,7 +296,7 @@ public:
         const std::lock_guard<std::mutex> lock(ffmpegLock());
         path_ = path;
         av_log_set_level(AV_LOG_ERROR);  // not ASF's notes on its timestamps
-        if (const int e = avformat_open_input(&format_, fileUrl(path).c_str(), nullptr, nullptr); e < 0) {
+        if (const int e = input_.open(format_, path); e < 0) {
             return failed("opening", path, e);
         }
         packet_ = av_packet_alloc();
@@ -334,6 +405,7 @@ private:
     }
 
     std::string path_;
+    Input input_;  // format_'s source (outlives it: closed in the destructor's body)
     AVFormatContext* format_ = nullptr;
     AVCodecContext* codec_ = nullptr;
     AVPacket* packet_ = nullptr;

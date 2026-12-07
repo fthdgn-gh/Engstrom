@@ -31,6 +31,15 @@ if(_ffmpeg_found)
         target_link_libraries(engstrom_video PRIVATE m)
     elseif(WIN32)
         target_link_libraries(engstrom_video PRIVATE bcrypt)  # libavutil's random seed
+    elseif(ANDROID)
+        # The game is a shared library there (libmain.so): FFmpeg's names
+        # kept inside it, as its arm64 assembly reaches its tables directly
+        # (a name another library could replace cannot be reached so).
+        list(TRANSFORM _ffmpeg_libs PREPEND lib OUTPUT_VARIABLE _ffmpeg_archives)
+        list(TRANSFORM _ffmpeg_archives APPEND .a)
+        list(JOIN _ffmpeg_archives ":" _ffmpeg_archives)
+        target_link_options(engstrom_video INTERFACE "-Wl,--exclude-libs,${_ffmpeg_archives}")
+        target_link_libraries(engstrom_video PRIVATE m)
     else()
         target_link_libraries(engstrom_video PRIVATE m)
     endif()

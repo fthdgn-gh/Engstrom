@@ -17,7 +17,7 @@
 #   tools/build_ffmpeg.sh [install-dir]   default: build/deps/ffmpeg-<target>
 # Toolchain: CC, AR, NM, RANLIB from the environment; FFMPEG_CONFIGURE_EXTRA
 # for cross builds (e.g. --target-os=mingw32 --arch=x86_64 --enable-cross-compile;
-# the PS Vita's: tools/vita/build_ffmpeg.sh;
+# the PS Vita's: tools/vita/build_ffmpeg.sh; Android's: tools/android/build_ffmpeg.sh;
 # an Intel Mac build on Apple silicon: CC="cc -arch x86_64" with
 # --arch=x86_64 --enable-cross-compile).
 # FFMPEG_PATCHES: patch files for the target (the Vita's).
@@ -44,6 +44,7 @@ esac
 case "$machine" in
     *ps5* | *prospero*) platform=ps5 ;;
     *vita*) platform=vita ;;
+    *android*) platform=android ;;
     *mingw* | *windows*) platform=windows ;;
     *apple* | *darwin*) platform=macos ;;
     *linux*) platform=linux ;;

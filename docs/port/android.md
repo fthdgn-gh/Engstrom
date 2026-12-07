@@ -43,7 +43,17 @@ What the build does:
    `arm64-v8a` (phones) and `x86_64` (the emulator). `main.cpp` includes
    `SDL_main.h` there: SDL's activity calls the game's `main`. The CMake
    build lives in `build/android/` (short paths: the dependencies' source
-   trees nest deep). No FFmpeg yet (no movies or music).
+   trees nest deep). Don't delete only its `CMakeCache.txt`: Ninja then
+   re-runs CMake without Gradle's Android settings and configures a build
+   for the PC; to configure again, delete all of `build/android/` and
+   `android/app/build/intermediates/cxx/`.
+   FFmpeg (movies, music): `tools/android/build_ffmpeg.sh` builds it with
+   the NDK for both ABIs into `build/deps/ffmpeg-android-<arch>`, where
+   CMake finds it (on Windows from MSYS2's shell, which has make). Its
+   names are kept inside `libmain.so` (`--exclude-libs`): its arm64
+   assembly reaches its tables directly. Files in a chosen folder reach
+   FFmpeg through `core::storage` (an AVIO context of its own,
+   `decoder_ffmpeg.cpp`).
 3. **Engstrom's own files**: `config/` and `data/` go into the APK's
    assets with a list of them, `engstrom-files.txt` (the version, then each
    file's MD5 and path).
@@ -92,7 +102,4 @@ instead (`device_sdl_gpu.cpp`, `createDevice`; the log says so).
   phone should say tap.
 - Touch controls: a layout per race type (Sprint and the others), as a
   device of the action layer.
-- FFmpeg for Android (movies, music). It opens files by path: for a
-  chosen folder it must read through `core::storage` (an AVIO context of
-  its own).
 - Release signing and the store.
