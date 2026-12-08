@@ -8,6 +8,7 @@
 #include "core/config_file.h"
 #include "game/race/weather.h"
 #include "input/controls.h"
+#include "input/touch_driving.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -70,6 +71,13 @@ int main() {
                   throw core::ParseError("record-routes.toml: not the 108 routes");
           }),
           "config/record-routes.toml: 108 routes by slot");
+    check(parses([] {
+              const auto touch = input::parseTouchSettings(readConfig("touch.toml"), "touch.toml");
+              if (touch.layouts.size() != 3 || touch.layoutFor("Sprint")->name != "sprint" ||
+                  touch.layoutFor("ShowOff")->name != "show-off" || touch.layoutFor("Circuit")->name != "race")
+                  throw core::ParseError("touch.toml: not the race, sprint and show-off layouts");
+          }),
+          "config/touch.toml: a layout per race type");
     check(parses([] {
               const auto districts = assets::parseByTrack(readConfig("districts.toml"), "districts.toml");
               if (districts.size() != 9 || districts.at("engstrom district") != "San Ricardo")

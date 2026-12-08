@@ -535,6 +535,7 @@ void UiScreen::quad(gfx::Device& device, const float c[4][2], gfx::TextureId tex
     call.shading = gfx::Shading::Unlit;
     call.blend = additive ? gfx::BlendMode::Additive : gfx::BlendMode::AlphaBlend;
     call.overlay = true;
+    call.wholeFrame = wholeFrame_;
     std::copy(clip_, clip_ + 4, call.scissor);
     call.fog = false;
     call.uvOffset[0] = uv[0];

@@ -48,6 +48,10 @@ public:
     // to its right, as Anchored parts them, at their 16:9 shapes; the rest
     // stay centred.
     void setWideEdges(bool on) { wideEdges_ = on; }
+    // Draws over the whole frame, not the layout area (gfx::DrawCall::
+    // wholeFrame): drawText's pixels are then the window's (the race's touch
+    // keys, in the side strips past 16:9).
+    void setWholeFrame(bool on) { wholeFrame_ = on; }
 
     // How big text is. Native: as the game, the font file for the screen
     // (the largest of 640, 800, 1024, 1280 and 1600 whose 4:3 size the
@@ -378,6 +382,7 @@ private:
     float width_ = 1280, height_ = 720;  // the screen being drawn, pixels
     Layout layout_ = Layout::Stretched;
     bool wideEdges_ = false;
+    bool wholeFrame_ = false;
     TextSize textSize_ = TextSize::Native;
 };
 

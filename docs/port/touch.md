@@ -49,13 +49,46 @@ A tap near pictures that finds nothing is logged ("touch: nothing at...",
 with the textures at that height), the way to see on a phone what a screen
 draws where.
 
+## Races
+
+The race's touch keys (play::TouchKeys over input::TouchDriving) are
+player 1's, in a race on one screen:
+
+- **When**: while touch is the device in use. A finger landing (not the
+  mouse) makes it touch; a key, a pad's button or a stick pushed past half
+  way hides the keys again. A screen that takes fingers with no pad
+  connected starts on touch. They show while the player drives: not in the
+  intro, the pause, a replay or after the finish.
+- **What they give**: their actions, fed to player 1's DRIVER1 actions
+  (input::Actions::feed) as one more binding: the strongest value wins, and
+  a one-shot action (a gear) fires once a press, as for a pad. Nothing on
+  the game's side knows they are touch.
+- **Layouts**: config/touch.toml, one per race type: Circuit, point to point
+  and the challenges; Sprint (GEAR UP the biggest key under the left thumb);
+  Show Off (the handbrake as big as the gas, BURNOUT the gas and the brake
+  together). Places are in pixels of a screen 540 tall, anchored to the left
+  or right edge (or the middle), moved in by the safe area (a camera
+  cutout), clear of the HUD's map and dials.
+- **Steering** (settings.toml `[touch] steering`): `tilt` (the default: the
+  phone turned like a wheel, 28 degrees full lock, a 2 degree dead zone,
+  smoothed over 0.06 s), `pad` (a finger landing in the steering area is the
+  centre; sliding steers, `pad-range` pixels a full lock; it keeps its
+  finger until let go) or `buttons` (‹ ›). With no accelerometer, `tilt`
+  steers by the pad.
+- **Reversing**: there is no REVERSE key; Android starts with HOLD BRAKE TO
+  REVERSE on (config/defaults/android-arm64.toml).
+- **Keys hidden**: a tap is the UI's SELECT: it skips the intro, takes the
+  pause's and the results' highlighted row.
+- **The Vita**: its front screen works the same; the rear touchpad is not
+  read. Its keys show once the screen is touched (its own controls are a
+  pad), steering by the pad.
+
 ## Open
 
-- The race keys: the layouts per race type (tilt steering by default, the
-  slide pad and ‹ › buttons as choices; Sprint's GEAR UP under the left
-  thumb; Show Off's BURNOUT key), shown while touch is in use and hidden
-  when a pad or key is pressed.
-- The race's own menus (pause, results) take the same taps.
+- The race keys: the tilt's sign and feel, the keys' sizes, checked on the
+  phone; the edge swipes the system takes (Back, the bars) near the keys.
+- The race's own menus (pause, results): taps on their rows, not just
+  SELECT.
 - Screens that are not menus: the name keyboard, buttons (`button_focus`),
   the colour chart, the dealer's lists.
 - Sliders and LEFT / RIGHT options by swiping on the row.

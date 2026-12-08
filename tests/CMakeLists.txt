@@ -5,6 +5,11 @@ target_link_libraries(input_test PRIVATE engstrom_input)
 target_compile_options(input_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME input COMMAND input_test)
 
+add_executable(touch_driving_test touch_driving_test.cpp)
+target_link_libraries(touch_driving_test PRIVATE engstrom_input)
+target_compile_options(touch_driving_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME touch_driving COMMAND touch_driving_test)
+
 add_executable(tyre_test tyre_test.cpp)
 target_link_libraries(tyre_test PRIVATE engstrom_physics)
 target_compile_options(tyre_test PRIVATE ${ENGSTROM_WARNINGS})

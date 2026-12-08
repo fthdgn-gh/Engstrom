@@ -20,6 +20,11 @@ widescreen = true
 [controls]
 preset = "vita"
 
+# The front touchscreen's race keys (shown once it is touched): steering
+# by the slide pad, the console's sticks being there too.
+[touch]
+steering = "pad"
+
 # Split screen's player 2: a paired PS3 pad, which has L2 / R2 and stick
 # clicks (the Vita's own layout has neither): MODERN.
 [player-2]

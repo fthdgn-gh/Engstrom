@@ -42,6 +42,7 @@
 #include "play/race_speech.h"
 #include "play/replay_screen.h"
 #include "play/screen_settings.h"
+#include "play/touch_keys.h"
 #include "play/track_effects.h"
 #include "scene/car/car_model.h"
 #include "scene/track/track_model.h"
@@ -338,6 +339,7 @@ private:
     core::Vec3 followedPoint_;  // the followed car's point, as the cameras last saw it
     std::unique_ptr<Exposure> exposure_;
     std::unique_ptr<PauseMenu> pause_;
+    std::unique_ptr<TouchKeys> touchKeys_;  // player 1's touch keys (a phone's, the Vita's)
     bool pauseRequested_ = false;
     bool hudInIntro_ = false;   // resumed during the intro: the driving HUD shows over the rest of it
     bool selectWaits_ = false;  // resumed with SELECT: the opening does not take it as a skip until let go

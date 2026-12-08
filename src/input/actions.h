@@ -46,6 +46,11 @@ public:
 
     // Reads the devices and advances keyboard ramps by `seconds`.
     void update(const platform::Devices& devices, double seconds);
+    // Values from outside the bindings (the touch keys, input::TouchDriving),
+    // taken by the next update() as one more binding each: the strongest
+    // still wins, and a one-shot action fires once per press of them too.
+    // Actions the map does not have are left out.
+    void feed(const std::map<std::string, float>& values) { fed_ = values; }
 
     // Analogue actions: the strongest binding's value; -1..1 for steering,
     // 0..1 for pedals. Digital actions: 1 while held.
@@ -77,6 +82,7 @@ private:
     bool menus_ = false;  // the UI map: pad buttons through menuButton
     std::vector<Bound> bindings_;
     std::map<std::string, State> states_;
+    std::map<std::string, float> fed_;  // feed(), for the next update
 };
 
 // Loads the game's controls from the install's scripts.dat:

@@ -147,6 +147,14 @@ void Actions::update(const platform::Devices& devices, double seconds) {
         if (std::fabs(bound.ramp) >= 0.5f) s.held = true;
         if (b.oneShot) s.oneShot = true;
     }
+    for (const auto& [action, v] : fed_) {
+        const auto it = states_.find(action);
+        if (it == states_.end()) continue;
+        State& s = it->second;
+        if (std::fabs(v) > std::fabs(s.value)) s.value = v;
+        if (std::fabs(v) >= 0.5f) s.held = true;
+    }
+    fed_.clear();
 }
 
 float Actions::value(const std::string& action) const {

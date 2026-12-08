@@ -90,6 +90,8 @@ Options parseOptions(const std::string& text, const std::string& source, const O
     read(file, "display", "fullscreen", o.fullscreen);
     read(file, "display", "widescreen", o.widescreen);
     read(file, "display", "side-glow", o.sideGlow);
+    read(file, "touch", "keys", o.touchKeys);
+    read(file, "touch", "steering", o.touchSteering);
     read(file, "wheel", "use-wheel", o.useWheel);
     read(file, "wheel", "speed-dependent-steering", o.speedDependentSteering);
     read(file, "wheel", "force-feedback", o.forceFeedback);
@@ -131,6 +133,9 @@ std::string writeOptions(const Options& o) {
         << "  # the desktop's resolution\nwidescreen = " << yes(o.widescreen)
         << "  # the game's 16:9 lenses\nside-glow = " << yes(o.sideGlow)
         << "  # wider screens: the menus' side bars glow (no: black)\n\n";
+    out << "[touch]\nkeys = " << yes(o.touchKeys)
+        << "  # races: the keys on screen while touch is in use\nsteering = " << quoted(o.touchSteering)
+        << "  # tilt, pad or buttons\n\n";
     out << "[wheel]\nuse-wheel = " << yes(o.useWheel)
         << "\nspeed-dependent-steering = " << yes(o.speedDependentSteering)
         << "\nforce-feedback = " << yes(o.forceFeedback) << "\nforce-feedback-strength = " << o.forceFeedbackStrength

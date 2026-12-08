@@ -42,6 +42,11 @@ struct Options {
     // Engstrom's: on a screen wider than 16:9, the menus' side bars glow
     // with the colours of the menu between them (false: black).
     bool sideGlow = true;
+    // Races by touch (docs/port/touch.md): the keys on screen while touch
+    // is in use; steering by "tilt" (the phone turned like a wheel), a
+    // slide "pad" or "buttons" (input::TouchSteering).
+    bool touchKeys = true;
+    std::string touchSteering = "tilt";
     // STEERING WHEEL.
     bool useWheel = false;
     bool speedDependentSteering = true;

@@ -117,6 +117,16 @@ struct Devices {
     bool controllersSplittable = false;
     std::vector<Pointer> pointers;            // down now
     std::vector<PointerEvent> pointerEvents;  // since the last pollEvents(), in order
+    bool touchscreen = false;                 // the screen takes fingers (a phone's, a tablet's, the Vita's)
+    // The way up as the screen sees it (a phone's accelerometer: gravity
+    // reversed, in g), x right, y up, z out of the screen; `tilt` false
+    // when there is none.
+    bool tilt = false;
+    float up[3] = {0, 1, 0};
+    // The window's edges nothing should be drawn under (a phone's camera
+    // cutout, rounded corners): left, top, right, bottom, as fractions of
+    // the window.
+    float safeInsets[4] = {0, 0, 0, 0};
 };
 
 // Force feedback on a wheel, in the game's own vocabulary (DirectInput's

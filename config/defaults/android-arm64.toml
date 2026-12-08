@@ -1,0 +1,11 @@
+# Android phones' and tablets' own options (over Engstrom's defaults;
+# docs/port/android.md): a fresh settings.toml's, and what an older one
+# leaves out; the player's own choices are kept.
+
+# The touch keys have no REVERSE: the brake held at a standstill reverses.
+[controls]
+brake-reverses = true
+
+[touch]
+keys = true
+steering = "tilt"  # the phone turned like a wheel

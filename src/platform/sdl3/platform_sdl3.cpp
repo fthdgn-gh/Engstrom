@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <map>
 #include <stdexcept>
+#include <string_view>
 #include <vector>
 
 #ifdef SDL_PLATFORM_ANDROID
@@ -305,8 +306,28 @@ public:
         core::placeThisThread(core::CoreUse::Main);
 #endif
         SDL_SetLogOutputFunction(forwardSdlLog, nullptr);
-        if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_JOYSTICK | SDL_INIT_HAPTIC)) {
+        // A phone's accelerometer: a sensor, for tilt steering (Devices::up).
+        SDL_InitFlags init = SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_JOYSTICK | SDL_INIT_HAPTIC;
+#if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS)
+        init |= SDL_INIT_SENSOR;
+#endif
+        if (!SDL_Init(init)) {
             throw std::runtime_error(std::string("SDL_Init failed: ") + SDL_GetError());
+        }
+#if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS)
+        int sensors = 0;
+        if (SDL_SensorID* ids = SDL_GetSensors(&sensors)) {
+            for (int i = 0; i < sensors && !accelerometer_; ++i) {
+                if (SDL_GetSensorTypeForID(ids[i]) == SDL_SENSOR_ACCEL) accelerometer_ = SDL_OpenSensor(ids[i]);
+            }
+            SDL_free(ids);
+        }
+        SDL_Log("input: %s", accelerometer_ ? "accelerometer (tilt steering)" : "no accelerometer");
+#endif
+        {
+            int touchDevices = 0;
+            if (SDL_TouchID* ids = SDL_GetTouchDevices(&touchDevices)) SDL_free(ids);
+            devices_.touchscreen = touchDevices > 0;
         }
         SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS)
@@ -332,6 +353,7 @@ public:
     ~Sdl3Window() override {
         rejoinControllers();  // (the Joy-Cons as they were, for the next program)
         forceFeedback_.reset();
+        if (accelerometer_) SDL_CloseSensor(accelerometer_);
         for (auto& [id, pad] : gamepads_) SDL_CloseGamepad(pad);
         for (auto& [id, stick] : joysticks_) SDL_CloseJoystick(stick);
         SDL_DestroyWindow(window_);
@@ -371,6 +393,11 @@ public:
                 case SDL_EVENT_FINGER_MOTION:
                 case SDL_EVENT_FINGER_UP:
                 case SDL_EVENT_FINGER_CANCELED: {
+                    // The Vita's rear touchpad (SDL's "Back") is under the
+                    // player's fingers holding it: the front screen only.
+                    if (const char* panel = SDL_GetTouchDeviceName(e.tfinger.touchID);
+                        panel && std::string_view(panel) == "Back")
+                        break;
                     if (e.type == SDL_EVENT_FINGER_DOWN) input.touched = true;
                     const PointerEvent::Kind kind = e.type == SDL_EVENT_FINGER_DOWN     ? PointerEvent::Kind::Down
                                                     : e.type == SDL_EVENT_FINGER_MOTION ? PointerEvent::Kind::Move
@@ -622,7 +649,45 @@ private:
                 j.buttons.push_back(SDL_GetJoystickButton(stick, b));
             devices_.joysticks.push_back(std::move(j));
         }
+
+        // The safe area (a phone's cutout, its rounded corners).
+        {
+            int w = 0, h = 0;
+            SDL_Rect safe{};
+            if (SDL_GetWindowSize(window_, &w, &h) && w > 0 && h > 0 && SDL_GetWindowSafeArea(window_, &safe)) {
+                devices_.safeInsets[0] = float(safe.x) / float(w);
+                devices_.safeInsets[1] = float(safe.y) / float(h);
+                devices_.safeInsets[2] = float(w - safe.x - safe.w) / float(w);
+                devices_.safeInsets[3] = float(h - safe.y - safe.h) / float(h);
+            }
+        }
+        // The accelerometer: SDL's axes are the device's own (x right, y up,
+        // z out of the screen, held in its natural orientation), the way up
+        // reading +g; turned here to the screen's as the display is held.
+        devices_.tilt = false;
+        float a[3] = {};
+        if (accelerometer_ && SDL_GetSensorData(accelerometer_, a, 3)) {
+            const float g = SDL_STANDARD_GRAVITY;
+            float x = a[0] / g, y = a[1] / g;
+            switch (SDL_GetCurrentDisplayOrientation(SDL_GetDisplayForWindow(window_))) {
+                case SDL_ORIENTATION_LANDSCAPE:  // the natural right side up
+                    x = -a[1] / g, y = a[0] / g;
+                    break;
+                case SDL_ORIENTATION_LANDSCAPE_FLIPPED:  // the natural left side up
+                    x = a[1] / g, y = -a[0] / g;
+                    break;
+                case SDL_ORIENTATION_PORTRAIT_FLIPPED:
+                    x = -a[0] / g, y = -a[1] / g;
+                    break;
+                default:
+                    break;
+            }
+            devices_.tilt = true;
+            devices_.up[0] = x, devices_.up[1] = y, devices_.up[2] = a[2] / g;
+        }
     }
+
+    SDL_Sensor* accelerometer_ = nullptr;  // a phone's (tilt steering)
 
     SDL_Window* window_ = nullptr;
     Uint64 startTicks_ = 0;

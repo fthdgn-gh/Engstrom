@@ -118,6 +118,13 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
             secondUi_ = std::make_unique<input::Actions>(theirs, "UI", c.secondPlayer->seat);
         }
         uiActions_ = std::make_unique<input::Actions>(controls, "UI", c.seat);
+        // Player 1's touch keys in a race on one screen (docs/port/touch.md).
+        if (c.options && c.options->touchKeys && c.race && !c.secondPlayer && !c.replay && !c.attract) {
+            TouchKeys::Options keys;
+            keys.steering = input::touchSteeringNamed(c.options->touchSteering).value_or(input::TouchSteering::Tilt);
+            keys.manualGears = !c.autoGears;
+            touchKeys_ = std::make_unique<TouchKeys>(device_, c.race->type, keys);
+        }
         auto cld = track_->readRouteFile(".cld");
         if (!cld) throw std::runtime_error("the route has no collision (.cld)");
         collision_ = std::make_unique<physics::CollisionMesh>(assets::parseTrackCollision(*cld, "cld"));
@@ -812,6 +819,16 @@ TrackSession::Event TrackSession::update(float seconds) {
     if (!driver_) return Event::None;
     frameStats_.frame(driver_->session().steps(), device_.takeCost());
     const FrameStats::Timer timer(frameStats_, FrameStats::Part::Update);
+    if (touchKeys_) {
+        // The keys while the player drives: not in the intro, the pause, a
+        // replay or after the finish. Hidden, a tap is the UI's SELECT (the
+        // intro skipped, the results and the pause's row taken).
+        const platform::Devices& devices = window_.devices();
+        const bool driving = !replayScreen_ && !driver_->session().over() && !(pause_ && pause_->frozen()) &&
+                             !(opening_ && opening_->inIntro()) && driver_->session().playerIndex() >= 0;
+        touchKeys_->update(devices, seconds, driving, *actions_);
+        if (!touchKeys_->shown() && touchKeys_->tapped(devices)) uiActions_->feed({{"SELECT", 1.0f}});
+    }
     actions_->update(window_.devices(), seconds);
     uiActions_->update(window_.devices(), seconds);
     if (secondActions_) secondActions_->update(window_.devices(), seconds);
@@ -1517,6 +1534,7 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
         }
         if (inIntro && screen_->window()) opening_->drawCaption(device_, *screen_->window(), uiWidth, height);
     }
+    if (touchKeys_ && screen_->window()) touchKeys_->draw(*screen_->window(), width, height);
     if (pause_) pause_->draw(device_, uiWidth, height, elapsed, seconds);
     if (replayWait_) replayWait_->draw(device_, uiWidth, height, replayWaitTime_);
     device_.endFrame();

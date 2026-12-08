@@ -1,0 +1,87 @@
+# The race's touch keys (docs/port/touch.md, "Races"): a layout per race
+# type, read by input::TouchDriving. The first layout is for any race type
+# no layout names.
+#
+# Places and sizes are pixels of a screen 540 tall, at any width: `x` from
+# the edge the key is anchored to ("left", "right"; "centre": its centre's
+# offset from the screen's middle), `y` from the top. A key moves in from
+# the screen's safe area (a phone's camera cutout). The HUD's map (bottom
+# left) and dials (bottom right) reach 230 from the edges below y 350: the
+# keys keep clear of them there.
+#
+# A key: `actions` its actions' values while a finger is on it (the game's
+# DRIVER1 actions, docs/formats/controls.md); `once`: only as the finger
+# lands (PAUSE, the gears, the camera); `kind = "pad"`: the steering slide
+# pad (the finger's landing point is the centre, `pad-range` pixels of
+# sliding a full lock); `steering`: shown only with that steering ("pad",
+# "buttons"; settings.toml's [touch] steering); `manual-gears`: shown only
+# with AUTO-GEARS off; `round`, `accent` (drawn in the accent colour);
+# `label`: drawn on it, "|" breaking the line.
+
+[tilt]
+max-degrees = 28      # the phone turned this far: full lock
+dead-degrees = 2      # nearer level than this: straight ahead
+smooth-seconds = 0.06 # the reading's time constant
+
+# Circuit, point to point and the crew challenges.
+[[layouts]]
+name = "race"
+race-types = ["Circuit", "P2P", "TimedLap", "PerfectLap", "Speed", "Solo", "TestDrive"]
+pad-range = 110
+keys = [
+    { name = "pause", label = "II", anchor = "centre", x = 0, y = 10, w = 60, h = 44, once = true, actions = { PAUSE = 1 } },
+    { name = "reset", label = "RESET", anchor = "left", x = 18, y = 14, w = 92, h = 48, once = true, actions = { RESET = 1 } },
+    { name = "gear-up", label = "GEAR|+", anchor = "left", x = 18, y = 120, w = 100, h = 84, once = true, manual-gears = true, actions = { GEAR_UP = 1 } },
+    { name = "gear-down", label = "GEAR|-", anchor = "left", x = 18, y = 214, w = 100, h = 72, once = true, manual-gears = true, actions = { GEAR_DOWN = 1 } },
+    { name = "steer", label = "STEER", kind = "pad", steering = "pad", anchor = "left", x = 0, y = 300, w = 215, h = 240 },
+    { name = "left", label = "<", steering = "buttons", anchor = "left", x = 12, y = 390, w = 100, h = 130, actions = { STEERING = -1 } },
+    { name = "right", label = ">", steering = "buttons", anchor = "left", x = 120, y = 390, w = 100, h = 130, actions = { STEERING = 1 } },
+    { name = "view", label = "VIEW", anchor = "right", x = 18, y = 14, w = 92, h = 48, once = true, actions = { CHANGE_CAMERA = 1 } },
+    { name = "rear", label = "REAR", anchor = "right", x = 120, y = 14, w = 92, h = 48, actions = { REAR_VIEW = 1 } },
+    { name = "brake", label = "BRAKE", anchor = "right", x = 18, y = 262, w = 132, h = 104, actions = { BRAKE = 1 } },
+    { name = "gas", label = "GAS", anchor = "right", x = 18, y = 378, w = 132, h = 146, accent = true, actions = { THROTTLE = 1 } },
+    { name = "handbrake", label = "HAND|BRAKE", anchor = "right", x = 164, y = 252, w = 96, h = 96, round = true, actions = { HANDBRAKE = 1 } },
+    { name = "nitro", label = "N2O", anchor = "right", x = 164, y = 146, w = 96, h = 96, round = true, actions = { NITRO = 1 } },
+]
+
+# Sprint: the shifts graded on timing, GEAR UP the biggest key under the
+# left thumb, a short steering pad beside it.
+[[layouts]]
+name = "sprint"
+race-types = ["Sprint"]
+pad-range = 80
+keys = [
+    { name = "pause", label = "II", anchor = "centre", x = 0, y = 10, w = 60, h = 44, once = true, actions = { PAUSE = 1 } },
+    { name = "reset", label = "RESET", anchor = "left", x = 18, y = 14, w = 92, h = 48, once = true, actions = { RESET = 1 } },
+    { name = "gear-down", label = "GEAR|-", anchor = "left", x = 18, y = 228, w = 150, h = 84, once = true, actions = { GEAR_DOWN = 1 } },
+    { name = "gear-up", label = "GEAR|UP", anchor = "left", x = 18, y = 324, w = 150, h = 196, once = true, accent = true, actions = { GEAR_UP = 1 } },
+    { name = "steer", label = "STEER", kind = "pad", steering = "pad", anchor = "left", x = 180, y = 140, w = 200, h = 200 },
+    { name = "left", label = "<", steering = "buttons", anchor = "left", x = 180, y = 220, w = 95, h = 120, actions = { STEERING = -1 } },
+    { name = "right", label = ">", steering = "buttons", anchor = "left", x = 285, y = 220, w = 95, h = 120, actions = { STEERING = 1 } },
+    { name = "view", label = "VIEW", anchor = "right", x = 18, y = 14, w = 92, h = 48, once = true, actions = { CHANGE_CAMERA = 1 } },
+    { name = "brake", label = "BRAKE", anchor = "right", x = 18, y = 262, w = 132, h = 104, actions = { BRAKE = 1 } },
+    { name = "gas", label = "GAS", anchor = "right", x = 18, y = 378, w = 132, h = 146, accent = true, actions = { THROTTLE = 1 } },
+    { name = "nitro", label = "N2O", anchor = "right", x = 164, y = 146, w = 96, h = 96, round = true, actions = { NITRO = 1 } },
+]
+
+# Show Off: the handbrake as big as the gas beside it, BURNOUT (the gas and
+# the brake together) above them.
+[[layouts]]
+name = "show-off"
+race-types = ["ShowOff"]
+pad-range = 110
+keys = [
+    { name = "pause", label = "II", anchor = "centre", x = 0, y = 10, w = 60, h = 44, once = true, actions = { PAUSE = 1 } },
+    { name = "reset", label = "RESET", anchor = "left", x = 18, y = 14, w = 92, h = 48, once = true, actions = { RESET = 1 } },
+    { name = "gear-up", label = "GEAR|+", anchor = "left", x = 18, y = 120, w = 100, h = 84, once = true, manual-gears = true, actions = { GEAR_UP = 1 } },
+    { name = "gear-down", label = "GEAR|-", anchor = "left", x = 18, y = 214, w = 100, h = 72, once = true, manual-gears = true, actions = { GEAR_DOWN = 1 } },
+    { name = "steer", label = "STEER", kind = "pad", steering = "pad", anchor = "left", x = 0, y = 300, w = 215, h = 240 },
+    { name = "left", label = "<", steering = "buttons", anchor = "left", x = 12, y = 390, w = 100, h = 130, actions = { STEERING = -1 } },
+    { name = "right", label = ">", steering = "buttons", anchor = "left", x = 120, y = 390, w = 100, h = 130, actions = { STEERING = 1 } },
+    { name = "view", label = "VIEW", anchor = "right", x = 18, y = 14, w = 92, h = 48, once = true, actions = { CHANGE_CAMERA = 1 } },
+    { name = "burnout", label = "BURN|OUT", anchor = "right", x = 164, y = 232, w = 120, h = 110, actions = { THROTTLE = 1, BRAKE = 1 } },
+    { name = "brake", label = "BRAKE", anchor = "right", x = 164, y = 110, w = 120, h = 100, actions = { BRAKE = 1 } },
+    { name = "gas", label = "GAS", anchor = "right", x = 18, y = 378, w = 132, h = 146, accent = true, actions = { THROTTLE = 1 } },
+    { name = "handbrake", label = "HAND|BRAKE", anchor = "right", x = 18, y = 222, w = 132, h = 146, actions = { HANDBRAKE = 1 } },
+    { name = "nitro", label = "N2O", anchor = "right", x = 298, y = 246, w = 90, h = 90, round = true, actions = { NITRO = 1 } },
+]
