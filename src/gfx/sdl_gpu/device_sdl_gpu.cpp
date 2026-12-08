@@ -231,6 +231,7 @@ public:
         if (depthTexture_) SDL_ReleaseGPUTexture(device_, depthTexture_);
         for (auto& [size, depth] : offscreenDepths_) SDL_ReleaseGPUTexture(device_, depth);
         if (colourTexture_) SDL_ReleaseGPUTexture(device_, colourTexture_);
+        for (const GlowLevel& level : glowLevels_) SDL_ReleaseGPUTexture(device_, level.texture);
         SDL_ReleaseWindowFromGPUDevice(device_, window_);
         SDL_DestroyGPUDevice(device_);
     }
@@ -864,6 +865,8 @@ public:
     void endFrame() override {
         const CostTimer timer(cost_.submitMs);
         if (pass_) SDL_EndGPURenderPass(pass_);
+        pass_ = nullptr;
+        if (cmd_ && swapchain_ && frameParams_.sideGlow > 0.0f && area_[0] >= 1.0f) glowSides(frameParams_.sideGlow);
         // vkvita (the Vita) blits on the CPU after waiting for the GPU: a
         // draw there always, a blit elsewhere unless the brightness ramps.
 #ifdef __vita__
@@ -1011,6 +1014,110 @@ private:
         SDL_GPUShader* shader = SDL_CreateGPUShader(device_, &info);
         if (!shader) fail("SDL_CreateGPUShader");
         return shader;
+    }
+
+    // FrameParams::sideGlow: the layout area halved again and again by
+    // linear blits (each a 2x2 average) to some 30 pixels across, that
+    // stretched over the bars as the area's picture would lie scaled to the
+    // frame's width (its middle rows), then darkened to `brightness`.
+    void glowSides(float brightness) {
+        const Uint32 areaX = Uint32(area_[0]), areaW = Uint32(area_[2]), areaH = Uint32(area_[3]);
+        if (glowSize_[0] != areaW || glowSize_[1] != areaH) {
+            for (const GlowLevel& level : glowLevels_) SDL_ReleaseGPUTexture(device_, level.texture);
+            glowLevels_.clear();
+            Uint32 w = areaW, h = areaH;
+            while (w > 32 && h > 2) {
+                w = (w + 1) / 2, h = (h + 1) / 2;
+                SDL_GPUTextureCreateInfo info{};
+                info.type = SDL_GPU_TEXTURETYPE_2D;
+                info.format = colourFormat_;
+                info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+                info.width = w;
+                info.height = h;
+                info.layer_count_or_depth = 1;
+                info.num_levels = 1;
+                SDL_GPUTexture* texture = SDL_CreateGPUTexture(device_, &info);
+                if (!texture) fail("SDL_CreateGPUTexture (side glow)");
+                glowLevels_.push_back({texture, w, h});
+            }
+            glowSize_[0] = areaW, glowSize_[1] = areaH;
+        }
+        if (glowLevels_.empty()) return;
+
+        const auto blit = [&](SDL_GPUTexture* from, const float src[4], SDL_GPUTexture* to, const Uint32 dst[4]) {
+            SDL_GPUBlitInfo b{};
+            b.source = {from, 0, 0, Uint32(src[0]), Uint32(src[1]), Uint32(std::max(1.0f, src[2])),
+                        Uint32(std::max(1.0f, src[3]))};
+            b.destination = {to, 0, 0, dst[0], dst[1], dst[2], dst[3]};
+            b.load_op = to == colourTexture_ ? SDL_GPU_LOADOP_LOAD : SDL_GPU_LOADOP_DONT_CARE;
+            b.filter = SDL_GPU_FILTER_LINEAR;
+            SDL_BlitGPUTexture(cmd_, &b);
+        };
+        {
+            const float src[4] = {float(areaX), 0.0f, float(areaW), float(areaH)};
+            const Uint32 dst[4] = {0, 0, glowLevels_[0].width, glowLevels_[0].height};
+            blit(colourTexture_, src, glowLevels_[0].texture, dst);
+        }
+        for (size_t i = 1; i < glowLevels_.size(); ++i) {
+            const GlowLevel& from = glowLevels_[i - 1];
+            const float src[4] = {0.0f, 0.0f, float(from.width), float(from.height)};
+            const Uint32 dst[4] = {0, 0, glowLevels_[i].width, glowLevels_[i].height};
+            blit(from.texture, src, glowLevels_[i].texture, dst);
+        }
+
+        // Frame pixels to the smallest level's: the area's picture scaled by
+        // `s` to the frame's width, its middle rows on the frame's height.
+        const GlowLevel& small = glowLevels_.back();
+        const float frameW = float(frameSize_[0]), frameH = float(frameSize_[1]);
+        const float s = frameW / float(areaW);
+        const float kx = float(small.width) / float(areaW), ky = float(small.height) / float(areaH);
+        const float top = (frameH * (s - 1.0f) * 0.5f) / s * ky, rows = frameH / s * ky;
+        const Uint32 right = areaX + areaW;
+        const float leftSrc[4] = {0.0f, top, std::round(float(areaX) / s * kx), rows};
+        const float rightSrc[4] = {std::floor(float(right) / s * kx), top,
+                                   std::round((frameW - float(right)) / s * kx), rows};
+        const Uint32 leftDst[4] = {0, 0, areaX, frameSize_[1]};
+        const Uint32 rightDst[4] = {right, 0, frameSize_[0] - right, frameSize_[1]};
+        blit(small.texture, leftSrc, colourTexture_, leftDst);
+        if (rightDst[2] > 0) blit(small.texture, rightSrc, colourTexture_, rightDst);
+
+        // Darkened: black over the bars (the overlays' own path).
+        if (brightness >= 1.0f) return;
+        if (!glowQuad_) {
+            const auto corner = [](float x, float y) {
+                Vertex v{};
+                v.position[0] = x * 2.0f - 1.0f;
+                v.position[1] = 1.0f - y * 2.0f;
+                v.normal[2] = 1;
+                v.colour[0] = v.colour[1] = v.colour[2] = v.colour[3] = 255;
+                v.uv[0] = x, v.uv[1] = y;
+                return v;
+            };
+            glowQuad_ = createMesh({corner(0, 0), corner(1, 0), corner(0, 1), corner(1, 1)}, {0, 1, 2, 2, 1, 3});
+        }
+        viewport_[0] = viewport_[1] = 0.0f;
+        viewport_[2] = frameW, viewport_[3] = frameH;
+        inView_ = false;
+        beginPass(false, false, true);
+        DrawCall call;
+        call.mesh = glowQuad_;
+        call.indexCount = 6;
+        call.blend = BlendMode::AlphaBlend;
+        call.shading = Shading::Unlit;
+        call.overlay = true;
+        call.wholeFrame = true;
+        call.fog = false;
+        call.doubleSided = true;
+        call.tint[0] = call.tint[1] = call.tint[2] = 0.0f;
+        call.tint[3] = 1.0f - std::max(brightness, 0.0f);
+        call.scissor[0] = 0.0f, call.scissor[1] = 0.0f;
+        call.scissor[2] = float(areaX) / frameW, call.scissor[3] = 1.0f;
+        draw(call);
+        call.scissor[0] = (float(right) + 0.5f) / frameW;  // not a pixel of the area
+        call.scissor[2] = 1.0f - call.scissor[0];
+        if (call.scissor[2] > 0.0f) draw(call);
+        SDL_EndGPURenderPass(pass_);
+        pass_ = nullptr;
     }
 
     // The frame to the window through the brightness ramp (present.hlsl).
@@ -1331,6 +1438,15 @@ private:
     float spriteX_[4] = {1, 0, 0, 0}, spriteY_[4] = {0, 1, 0, 0};
     float frameAspect_ = 1.0f;
     Uint32 frameSize_[2] = {1, 1};  // the swapchain frame being drawn, pixels
+    // glowSides: the layout area halved, and halved again (largest first),
+    // for an area this size; the quad that darkens the bars.
+    struct GlowLevel {
+        SDL_GPUTexture* texture = nullptr;
+        Uint32 width = 0, height = 0;
+    };
+    std::vector<GlowLevel> glowLevels_;
+    Uint32 glowSize_[2] = {0, 0};
+    MeshId glowQuad_ = 0;
     // Pipeline variants: 0 culled triangles, 1 double-sided, 2 lines, 3 overlay,
     // 4 culled overlay (closed shapes drawn without depth: the map markers).
     static constexpr int kOverlay = 3;

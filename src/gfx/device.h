@@ -409,6 +409,11 @@ struct FrameParams {
     // beginView: its rectangle is fractions of the whole frame, not of the
     // layout area (a race's split-screen halves, which fill the width).
     bool wholeFrame = false;
+    // A window frame whose layout area leaves bars at the sides (wider
+    // than setAreaAspect's): above 0, the bars show the area's picture
+    // scaled to the frame's width, blurred, at this brightness (0..1); 0:
+    // the clear colour. Backends without layout areas leave it out.
+    float sideGlow = 0.0f;
 };
 
 // A frame read back from the GPU: RGBA8, rows top to bottom.

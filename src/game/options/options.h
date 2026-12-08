@@ -39,6 +39,9 @@ struct Options {
     int windowWidth = 0, windowHeight = 0;
     bool fullscreen = false;
     bool widescreen = true;
+    // Engstrom's: on a screen wider than 16:9, the menus' side bars glow
+    // with the colours of the menu between them (false: black).
+    bool sideGlow = true;
     // STEERING WHEEL.
     bool useWheel = false;
     bool speedDependentSteering = true;

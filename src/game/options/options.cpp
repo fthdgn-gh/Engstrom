@@ -89,6 +89,7 @@ Options parseOptions(const std::string& text, const std::string& source, const O
     read(file, "display", "height", o.windowHeight, 0, 16384);
     read(file, "display", "fullscreen", o.fullscreen);
     read(file, "display", "widescreen", o.widescreen);
+    read(file, "display", "side-glow", o.sideGlow);
     read(file, "wheel", "use-wheel", o.useWheel);
     read(file, "wheel", "speed-dependent-steering", o.speedDependentSteering);
     read(file, "wheel", "force-feedback", o.forceFeedback);
@@ -127,7 +128,9 @@ std::string writeOptions(const Options& o) {
         << "\nlight-flares = " << yes(o.lightFlares) << "\ndepth-of-field = " << yes(o.depthOfField) << "\n\n";
     out << "[display]\nwidth = " << o.windowWidth << "\nheight = " << o.windowHeight
         << "  # 0: 1280 x 720\nfullscreen = " << yes(o.fullscreen)
-        << "  # the desktop's resolution\nwidescreen = " << yes(o.widescreen) << "  # the game's 16:9 lenses\n\n";
+        << "  # the desktop's resolution\nwidescreen = " << yes(o.widescreen)
+        << "  # the game's 16:9 lenses\nside-glow = " << yes(o.sideGlow)
+        << "  # wider screens: the menus' side bars glow (no: black)\n\n";
     out << "[wheel]\nuse-wheel = " << yes(o.useWheel)
         << "\nspeed-dependent-steering = " << yes(o.speedDependentSteering)
         << "\nforce-feedback = " << yes(o.forceFeedback) << "\nforce-feedback-strength = " << o.forceFeedbackStrength

@@ -161,9 +161,21 @@ same `Menu`.
 ### Wide screens
 
 The game stretches its windows (laid out in screen fractions) across any
-screen. The port does the same up to 16:9; wider (ultrawide monitors, a
-window pulled wide) it lays every window out in a centred 16:9 area
-instead, so nothing stretches further. Within that:
+screen. The port does the same up to 16:9. On a wider screen (an
+ultrawide monitor, a phone's 20-21:9, a window pulled wide) every window,
+the menus' and the race HUD's, is drawn in a centred 16:9 area of the
+screen (`gfx::Device::setAreaAspect`, `play::ScreenSettings::layoutAspect`);
+a race's 3D still fills the whole width, with a wider lens
+(`game::CameraLens::widening`). The menus' side bars glow: the
+area's picture scaled to the screen's width, blurred and darkened to 45 %
+(`gfx::FrameParams::sideGlow`; the GPU halves the area with blits down
+to some 30 pixels across and stretches that over the bars). `side-glow =
+false` in settings.toml's `[display]` leaves them black. The Vita's
+screen is no wider than 16:9 and has none.
+
+`UiScreen` itself, handed a width wider than 16:9 (which Engstrom no
+longer does: it hands it the area's), lays its window out in a centred
+16:9 area of that width, so nothing stretches further. Within that:
 
 - a box, movie or meter side at the area's edge (within 1 %) goes on to
   the screen's: the frame art, the footer bar and the background movies
@@ -173,7 +185,7 @@ instead, so nothing stretches further. Within that:
 - a movie widened past the area keeps the area's shape, cut at the top and
   bottom.
 
-The race HUD (every `hud_*` window) goes further: its left-hand elements
+The race HUD (every `hud_*` window) then goes further: its left-hand elements
 (centred left of 0.3 in the window file: laps, times, the map) keep to the
 screen's left edge and its right-hand ones (right of 0.7: the position,
 the rev counter) to the right, each group at its 16:9 shapes; the rest

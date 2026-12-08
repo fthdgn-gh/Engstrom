@@ -60,10 +60,11 @@ int main() {
     o.brightness = 0.25f;
     o.motionBlur = false;
     o.controlsPreset = "modern";
+    o.sideGlow = false;
     const game::Options again = game::parseOptions(game::writeOptions(o), "written");
     check(again.music == o.music && again.kph == o.kph && again.reflections == o.reflections &&
               again.voiceOutput == o.voiceOutput && again.brightness == o.brightness && !again.motionBlur &&
-              again.controlsPreset == "modern",
+              again.controlsPreset == "modern" && !again.sideGlow,
           "written and read back");
 
     bool threw = false;

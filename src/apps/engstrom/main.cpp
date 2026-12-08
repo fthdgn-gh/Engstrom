@@ -506,6 +506,7 @@ int run(int argc, char** argv) {
 
     // The front end steps at 1/60 s, as the game's frame; drawing follows the screen.
     constexpr float kStep = 1.0f / 60.0f;
+    constexpr float kSideGlow = 0.45f;  // the menus' side bars: the glow's brightness (gfx::FrameParams::sideGlow)
     const auto start = std::chrono::steady_clock::now();
     auto previous = start;
     float pending = 0.0f;
@@ -837,6 +838,8 @@ int run(int argc, char** argv) {
 
         gfx::FrameParams frame;
         frame.clearColour[0] = frame.clearColour[1] = frame.clearColour[2] = 0.0f;  // behind the windows: black
+        // A screen wider than the layout area: its side bars glow with the menu's colours.
+        frame.sideGlow = options.sideGlow ? kSideGlow : 0.0f;
         if (device->beginFrame(frame)) {
             const float t = std::chrono::duration<float>(now - start).count();
             frontEnd.draw(*device, settings.layoutWidth(), float(args.height), t, seconds);
