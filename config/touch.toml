@@ -20,7 +20,8 @@
 # brake, handbrake, nitro, gear-up, gear-down, left, right, wheel, pause,
 # reset, view, rear, burnout), on a plate in the look settings.toml's
 # [touch] style picks (play::touchLook); the box is where a finger presses
-# it. A key 100 or taller shows its `label` too ("|" a space); a key with
+# it. A key 100 or taller shows its `label` too if it has letters ("|" a
+# space; the JUICED look's); a key with
 # no picture is a box with its label ("|" breaking the line). A key 60 or
 # shorter is a small one (a keycap).
 

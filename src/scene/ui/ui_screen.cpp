@@ -1069,8 +1069,16 @@ void UiScreen::glyphs(gfx::Device& device, const Font& f, float scale, float pen
             const assets::D8fGlyph* g = f.data.find(cp);
             if (g && g->width > 0 && g->height > 0 && g->page < f.pages.size()) {
                 const float uv[4] = {g->u0, g->v0, g->u1, g->v1};
-                rect(device, pen + float(g->xOffset) * scale, baseline + float(g->yOffset) * scale,
-                     float(g->width) * scale, float(g->height) * scale, f.pages[g->page], uv, colour, false);
+                const float x = pen + float(g->xOffset) * scale, y = baseline + float(g->yOffset) * scale;
+                const float w = float(g->width) * scale, h = float(g->height) * scale;
+                if (slant_ != 0.0f) {
+                    // Leaning about the baseline: its top right, its foot left.
+                    const float top = (baseline - y) * slant_, foot = (baseline - y - h) * slant_;
+                    const float c[4][2] = {{x + top, y}, {x + w + top, y}, {x + w + foot, y + h}, {x + foot, y + h}};
+                    quad(device, c, f.pages[g->page], uv, colour, false, nullptr);
+                } else {
+                    rect(device, x, y, w, h, f.pages[g->page], uv, colour, false);
+                }
             }
         }
         const float advance = fixedAdvance > 0.0f && cp != ' ' && cp != '_' ? fixedAdvance : float(f.data.advance(cp));

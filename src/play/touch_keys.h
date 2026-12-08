@@ -28,6 +28,7 @@ public:
         input::TouchSteering steering = input::TouchSteering::Tilt;
         bool manualGears = false;
         TouchStyle style = TouchStyle::Juiced;
+        bool keys = true;  // false: never shown (touch still followed, for the taps)
     };
 
     // The layout for `raceType` (game::RaceSpec::type); none when
@@ -58,6 +59,7 @@ private:
     input::TouchDriving::Options options_;
     input::TouchDriving driving_;
     TouchStyle style_ = TouchStyle::Juiced;
+    bool showKeys_ = true;
     gfx::MeshId square_ = 0, disc_ = 0;
     // Each shown key's look (by its name) and its layers' textures.
     struct Look {

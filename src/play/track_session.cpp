@@ -819,8 +819,10 @@ void TrackSession::makeTouchKeys() {
     if (!touchAllowed_) return;
     const game::Options& o = *config_.options;
     touchMade_ = {o.touchKeys, o.touchSteering, o.touchStyle};
-    if (!o.touchKeys) return;
+    // Keys off: made all the same, never shown, so taps still reach the
+    // pause and the results.
     TouchKeys::Options keys;
+    keys.keys = o.touchKeys;
     keys.steering = input::touchSteeringNamed(o.touchSteering).value_or(input::TouchSteering::Tilt);
     keys.style = touchStyleNamed(o.touchStyle).value_or(TouchStyle::Juiced);
     keys.manualGears = !config_.autoGears;

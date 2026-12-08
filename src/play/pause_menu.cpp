@@ -1,5 +1,7 @@
 #include "play/pause_menu.h"
 
+#include "frontend/button_focus.h"
+
 #include "core/log.h"
 #include "core/text.h"
 
@@ -374,15 +376,29 @@ void PauseMenu::tap(float x, float y, const std::function<std::string(const std:
         if (!w) return;
         FrontEndWindow::Touched t = w->touched(x, y, promptAction, reach);
         // The options' key prompts are their background's.
-        if (t.row < 0 && t.action.empty() && t.arrow == 0 && optionsBg_ &&
+        if (t.row < 0 && t.action.empty() && t.arrow == 0 && t.button.empty() && optionsBg_ &&
             (state_ == State::Options || state_ == State::OptionsPage))
             t = optionsBg_->touched(x, y, promptAction, reach);
+        // A page's button (its rows): a tap takes it, a second chooses it.
+        const auto button = [&](const std::string& id) {
+            frontend::ButtonFocus* focus = frontend::ButtonFocus::of(w->screen().window());
+            if (!focus || !focus->shown(id)) return false;
+            if (focus->focused(id)) return true;
+            focus->focus(id);
+            for (const std::string& b : focus->buttons()) w->screen().setHighlighted(b, focus->focused(b));
+            sounds_.play("SELECT");
+            return false;
+        };
         if (t.arrow != 0) {
-            // The arrow's row chosen (if another), then its value stepped.
+            // The arrow's row or button chosen (if another), then its value
+            // stepped.
             if (t.row >= 0 && t.row != t.selected) {
                 if (frontend::Menu* menu = w->menus().find(t.menu)) menu->moveTo(t.row);
             }
+            if (!t.button.empty()) button(t.button);
             (t.arrow < 0 ? keys.left : keys.right) = true;
+        } else if (!t.button.empty()) {
+            keys.select = button(t.button);
         } else if (t.row >= 0) {
             if (t.across && t.row != t.selected) {
                 (t.row < t.selected ? keys.left : keys.right) = true;

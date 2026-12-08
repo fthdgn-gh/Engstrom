@@ -61,9 +61,10 @@ struct TouchLayer {
 
 struct TouchLook {
     std::vector<TouchLayer> layers;
-    float pressedScale = 1.0f;  // the plate's size while pressed
-    bool label = false;         // the key's label under its picture
-    float labelY = 0.82f;       // the label's middle: a fraction of the plate
+    float pressedScale = 1.0f;            // the plate's size while pressed
+    bool label = false;                   // the key's label under its picture
+    float labelX = 0.5f, labelY = 0.82f;  // the label's middle: fractions of the plate
+    float labelSlant = 0.0f;              // its lean (pixels right a pixel up), as its panel's
 };
 
 constexpr int kTouchMeterSegments = 7;

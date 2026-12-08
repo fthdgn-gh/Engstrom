@@ -4,6 +4,7 @@
 #include "play/touch_shapes.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 
 namespace play {
@@ -144,9 +145,11 @@ Shape roundPolygon(std::vector<P> v, float r) {
 }
 
 // The slanted panel of the game's HUD (its readouts' boxes): its top
-// leaning right, as italic letters do.
+// leaning right, as italic letters do, kSlant a pixel up.
+constexpr float kSlant = 0.25f;
+
 Shape slanted(float x0, float y0, float x1, float y1, float r) {
-    const float lean = (y1 - y0) * 0.25f;
+    const float lean = (y1 - y0) * kSlant;
     return roundPolygon({{x0 + lean, y0}, {x1, y0}, {x1 - lean, y1}, {x0, y1}}, r);
 }
 
@@ -241,8 +244,10 @@ void addIcon(TouchLook& look, int w, int h, const input::TouchKey& key, P c, flo
     look.layers.push_back(i.layer(tint));
 }
 
-// GAS's tribal flame, out to the left of its panel: the menus' flame.
-TouchLayer flame(int plateWidth, int plateHeight, float unit) {
+// The accent key's tribal flame (the menus'), out of its panel's side
+// towards the screen's middle: left of a key on the right, mirrored right
+// of one on the left.
+TouchLayer flame(int plateWidth, int plateHeight, bool mirrored) {
     const float scale = float(plateHeight) / 150.0f;  // the drawing is 70 x 150
     const int w = std::max(8, int(std::lround(70.0f * scale))), h = std::max(8, plateHeight);
     Canvas c(w, h);
@@ -269,13 +274,24 @@ TouchLayer flame(int plateWidth, int plateHeight, float unit) {
                                 2.5f * scale);
     c.fill(lick, hex(0xffc400));
     TouchLayer l = c.layer(Tint::Fixed, When::Down);
-    // Left of the plate, its right edge a little over it.
     const float fw = float(w) / float(plateWidth);
-    l.rect[0] = 0.06f - fw;
     l.rect[1] = -0.04f;
-    l.rect[2] = 0.06f;
     l.rect[3] = 0.96f;
-    (void)unit;
+    if (mirrored) {
+        // Right of the plate (its left edge a little over it), flipped.
+        for (int y = 0; y < h; ++y) {
+            uint8_t* row = &l.rgba[size_t(y) * size_t(w) * 4];
+            for (int x = 0; x < w / 2; ++x) {
+                for (int k = 0; k < 4; ++k) std::swap(row[x * 4 + k], row[(w - 1 - x) * 4 + k]);
+            }
+        }
+        l.rect[0] = 0.94f;
+        l.rect[2] = 0.94f + fw;
+    } else {
+        // Left of the plate, its right edge a little over it.
+        l.rect[0] = 0.06f - fw;
+        l.rect[2] = 0.06f;
+    }
     return l;
 }
 
@@ -357,11 +373,15 @@ TouchLook juiced(const input::TouchKey& key, int w, int h, float unit) {
     rim.fill(stroke(panel, 3.0f * unit), kWhite);
     look.layers.push_back(rim.layer(Tint::Rim));
     // A tall key carries its label under the picture.
-    look.label = key.h >= 100.0f && !key.label.empty();
+    look.label = key.h >= 100.0f &&
+                 std::any_of(key.label.begin(), key.label.end(), [](char c) { return std::isalpha(uint8_t(c)) != 0; });
+    // The label leans with the panel, on its slanted middle line.
+    look.labelSlant = kSlant;
+    look.labelX = 0.5f + kSlant * (H * 0.5f - H * look.labelY) / W;
     const float inner = std::min(W, H) - 2.0f * m;
     const float size = look.label ? std::min(inner * 0.5f, (H - 2.0f * m) * 0.48f) : inner * 0.55f;
     addIcon(look, w, h, key, {W * 0.5f, look.label ? H * 0.43f : H * 0.5f}, size, unit, Tint::Text);
-    if (key.accent) look.layers.push_back(flame(w, h, unit));
+    if (key.accent) look.layers.push_back(flame(w, h, key.anchor == input::TouchKey::Anchor::Left));
     return look;
 }
 

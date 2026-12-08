@@ -52,6 +52,10 @@ public:
     // wholeFrame): drawText's pixels are then the window's (the race's touch
     // keys, in the side strips past 16:9).
     void setWholeFrame(bool on) { wholeFrame_ = on; }
+    // drawText's slant: each glyph leans right this many pixels a pixel up
+    // from the baseline (0: upright; the touch keys' labels on slanted
+    // panels).
+    void setTextSlant(float slant) { slant_ = slant; }
 
     // How big text is. Native: as the game, the font file for the screen
     // (the largest of 640, 800, 1024, 1280 and 1600 whose 4:3 size the
@@ -383,6 +387,7 @@ private:
     Layout layout_ = Layout::Stretched;
     bool wideEdges_ = false;
     bool wholeFrame_ = false;
+    float slant_ = 0.0f;
     TextSize textSize_ = TextSize::Native;
 };
 

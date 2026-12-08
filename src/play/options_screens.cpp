@@ -70,7 +70,7 @@ void OptionsScreens::openMenu(FrontEndWindow& w, bool inRace, bool voice, bool c
     } else {
         captions.insert(captions.begin() + std::ptrdiff_t(at), line(kSteeringWheel));
     }
-    size_t display = items.size();  // the DISPLAY row's place; none
+    size_t display = 0;  // the DISPLAY row's place (0: none; never the first)
     if (!inRace && displayChangeable_) {
         for (size_t i = 0; i < items.size() && i < captions.size(); ++i) {
             if (core::toLower(items[i].action) != "graph") continue;
@@ -84,14 +84,14 @@ void OptionsScreens::openMenu(FrontEndWindow& w, bool inRace, bool voice, bool c
     }
     // TOUCH (Engstrom's) after DISPLAY, else GRAPHICS, where the screen takes
     // fingers (in a race too).
-    size_t touch = items.size();
+    size_t touch = 0;  // the same for TOUCH
     if (touch_) {
         for (size_t i = 0; i < items.size() && i < captions.size(); ++i) {
             const std::string a = core::toLower(items[i].action);
             if (a == "display" || (a == "graph" && (i + 1 >= items.size() || items[i + 1].action != "display")))
                 touch = i + 1;
         }
-        if (touch < items.size()) {
+        if (touch > 0 && touch < items.size()) {
             frontend::MenuItem row;
             row.action = "touch";
             items.insert(items.begin() + std::ptrdiff_t(touch), row);
@@ -108,7 +108,7 @@ void OptionsScreens::openMenu(FrontEndWindow& w, bool inRace, bool voice, bool c
             barItems.insert(barItems.begin() + std::ptrdiff_t(bar), barItems[bar]);
         }
         for (size_t row : {display, touch}) {
-            if (row >= items.size() || row > barItems.size() || row == 0) continue;
+            if (row == 0 || row > barItems.size()) continue;
             const size_t from = row - 1;
             w.screen().duplicateMenuItem("BACKMENU", from);
             barItems.insert(barItems.begin() + std::ptrdiff_t(from), barItems[from]);

@@ -90,6 +90,7 @@ TouchKeys::TouchKeys(gfx::Device& device, const std::string& raceType, const Opt
     options_.steering = options.steering;
     options_.manualGears = options.manualGears;
     style_ = options.style;
+    showKeys_ = options.keys;
     if (layout_) core::logInfo("touch: the " + layout_->name + " keys (" + raceType + ")");
     // A unit square and a unit disc (0..1), placed by the draw's model.
     square_ = device_.createMesh({corner(0, 0), corner(1, 0), corner(0, 1), corner(1, 1)}, {0, 1, 2, 2, 1, 3});
@@ -148,7 +149,7 @@ void TouchKeys::trackDevice(const platform::Devices& d) {
 
 void TouchKeys::update(const platform::Devices& devices, double seconds, bool driving, input::Actions& actions) {
     trackDevice(devices);
-    const bool show = layout_ && inUse_ && driving;
+    const bool show = showKeys_ && layout_ && inUse_ && driving;
     if (!show) {
         if (shown_) driving_.release();
         shown_ = false;
@@ -185,12 +186,13 @@ void TouchKeys::fill(float x, float y, float w, float h, bool round, const float
 
 void TouchKeys::makeLooks(float height) {
     looksMade_ = true;
-    if (!layout_) return;
-    // Each key the options show, its plate at the screen's pixels (at most
-    // kMaxScale a layout unit).
+    if (!layout_ || !showKeys_) return;
+    // Every key of the layout (which show can change: tilt steers by the
+    // pad without an accelerometer), its plate at the screen's pixels (at
+    // most kMaxScale a layout unit).
     const float scale = std::clamp(height / 540.0f, 1.0f, kMaxScale);
     for (const input::TouchKey& k : layout_->keys) {
-        if (!input::TouchDriving::visible(k, options_) || k.icon.empty() || !touchIconShape(k.icon)) continue;
+        if (k.icon.empty() || !touchIconShape(k.icon)) continue;
         const bool square = k.kind == input::TouchKey::Kind::Pad || k.round;
         const float w = square ? std::min(k.w, k.h) * touchPlateShare(k) : k.w;
         const float h = square ? w : k.h;
@@ -211,6 +213,7 @@ void TouchKeys::draw(scene::UiScreen& text, float width, float height, const Tou
         std::string text;
         float x, y;
         float rgba[4];
+        float slant = 0.0f;
     };
     std::vector<Label> labels;
     for (const input::TouchDriving::Shown& s : driving_.shown()) {
@@ -242,7 +245,7 @@ void TouchKeys::draw(scene::UiScreen& text, float width, float height, const Tou
                  found->second.textures[i]);
         }
         if (look.label) {
-            Label l{k.label, p.x + p.w * 0.5f, p.y + p.h * look.labelY, {}};
+            Label l{k.label, p.x + p.w * look.labelX, p.y + p.h * look.labelY, {}, look.labelSlant};
             for (char& c : l.text) {
                 if (c == '|') c = ' ';
             }
@@ -268,15 +271,19 @@ void TouchKeys::draw(scene::UiScreen& text, float width, float height, const Tou
         for (size_t bar; (bar = label.text.find('|', from)) != std::string::npos; from = bar + 1)
             lines.push_back(label.text.substr(from, bar - from));
         lines.push_back(label.text.substr(from));
-        const float cx = label.x * width, cy = label.y * height;
+        const float cy = label.y * height;
         float baseline = cy + step * 0.35f - step * 0.5f * float(lines.size() - 1);
+        text.setTextSlant(label.slant);
         for (const std::string& line : lines) {
+            // Leaning about its baseline: its middle moved back over the line.
+            const float cx = label.x * width - label.slant * (baseline - cy);
             const float w = text.textWidth(width, height, kFont, line);
             text.drawText(device_, width, height, kFont, std::trunc(cx - w * 0.5f), std::trunc(baseline), line,
                           label.rgba);
             baseline += step;
         }
     }
+    text.setTextSlant(0.0f);
     text.setWholeFrame(false);
 }
 

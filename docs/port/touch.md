@@ -91,8 +91,9 @@ player 1's, in a race on one screen:
     RESET, the cameras); bodies in the HUD's panel colour (lighter at the
     top), rims half way to white, pictures and labels in its text colour.
     N2O wears the HUD's segmented meter, lit as far as the nitrous left
-    (none fitted: no meter). Pressed: the panel lights up and glows; GAS
-    (the accent key) throws the menus' tribal flame.
+    (none fitted: no meter); a tall panel's label leans with it. Pressed:
+    the panel lights up and glows; the accent key (GAS, Sprint's GEAR UP)
+    throws the menus' tribal flame towards the screen's middle.
   - `neon`: smoked glass, neon pictures: GAS lime, BRAKE red, the boost
     keys magenta, the rest the HUD's colour at full strength (a grey HUD's
     text colour: the stealth HUD's orange). Pressed: the plate glows.
@@ -122,6 +123,6 @@ player 1's, in a race on one screen:
   steering by the pad (config/defaults/vita.toml). Not yet built or tried:
   the rear touchpad is left out by SDL's name for it, "Back" (SDL2's; to
   check in VitaSDK's SDL3).
-- Screens that are not menus: the name keyboard, buttons (`button_focus`),
-  the colour chart, the dealer's lists.
+- Screens that are not menus: the name keyboard, the colour chart, the
+  dealer's lists (the options pages' buttons and arrows take taps).
 - Sliders and LEFT / RIGHT options by swiping on the row.

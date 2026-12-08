@@ -186,6 +186,19 @@ FrontEndWindow::Touched FrontEndWindow::touched(float x, float y,
                     break;
                 }
             }
+            // An options page's arrows sit on the value's line under their
+            // button's name: the nearest button just above.
+            if (out.row < 0 && out.button.empty()) {
+                float nearest = d.h * 3.0f;
+                for (const scene::UiScreen::Drawn& b : drawn) {
+                    if (!b.button || !screen_->visible(b.element)) continue;
+                    const float gap = cy - (b.y + b.h);
+                    if (gap >= 0.0f && gap < nearest) {
+                        nearest = gap;
+                        out.button = b.element;
+                    }
+                }
+            }
             return out;
         }
     }
