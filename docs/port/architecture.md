@@ -252,11 +252,14 @@ contact, the game's AI, the HUD, sound and the front end (see the
 
 ## Open questions
 
-- Anti-aliasing: the original has its own (registry `Antialiasing` from
-  JuicedConfig; a `Material_Antialias` screen-space pass and an
-  `AntialiasZBuf` resource, presumably supersampling and a filter down,
-  not confirmed). Plan: offer it as an option later, with the original's
-  method alongside the port's MSAA, because it affects the game's look.
+- Anti-aliasing: the original's is plain hardware multisampling of the
+  window's back buffer, its level from the registry's `Antialiasing`
+  (JuicedConfig's "Quality Level n", 0 off; no in-game option). Its
+  `Antialias` and `AntialiasZBuf` materials are never used. Every
+  off-screen target is single-sampled, so a frame drawn through the scene
+  texture (depth of field, motion blur, light flares, the intro's cut) has
+  no anti-aliasing on its 3D; whether light flares (on by default) send
+  every race frame that way is open. Plan: MSAA as a port option.
 
 - Metal shaders for macOS: SDL_shadercross is needed to match SDL's Metal
   binding layout (SPIR-V and DXIL are produced with `dxc` today).
