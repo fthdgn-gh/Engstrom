@@ -6,6 +6,7 @@
 # 26.04 container, its dependencies kept until their pins change.
 # The PS Vita (homebrew) too: tools/vita/build.sh in VitaSDK's image,
 # FFmpeg kept until its scripts change.
+# Android: its Gradle project's debug APK (not in releases until signed).
 #
 # Every artifact is named engstrom-<version>-<target> (tools/ci_version.sh:
 # the version in CMakeLists.txt, plus the commit unless the run is a release
@@ -343,6 +344,91 @@ jobs:
           subject-name: engstrom-${{ steps.version.outputs.name }}-switch2.zip
           subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
 
+  # Android (docs/port/android.md): the Gradle project in android/, its NDK
+  # and CMake at the versions it names. The debug APK, for both ABIs: a
+  # release one needs the release signing (not yet), so it stays out of the
+  # release job. Its debug key is this runner's own: over an APK installed
+  # from another machine it installs only after uninstalling that one.
+  android:
+    name: android
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version
+        id: version
+        shell: bash
+        run: bash tools/ci_version.sh
+
+      - name: JDK
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      # android/app/build.gradle's NDK and CMake, beside the runner's SDK.
+      - name: SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.31.5" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: FFmpeg cache
+        id: ffmpeg
+        uses: actions/cache@v6
+        with:
+          path: |
+            build/deps/ffmpeg-android-arm64
+            build/deps/ffmpeg-android-x64
+          key: ffmpeg-android-${{ hashFiles('tools/build_ffmpeg.sh', 'tools/android/build_ffmpeg.sh') }}
+
+      - name: FFmpeg
+        if: steps.ffmpeg.outputs.cache-hit != 'true'
+        run: bash tools/android/build_ffmpeg.sh
+
+      # The compiled objects (ccache), as the desktops': CMake (run by
+      # Gradle) takes the launcher from the environment.
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@v1
+        with:
+          key: android
+          max-size: 1G
+
+      - name: Build
+        env:
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Older ccache copies
+        if: github.event_name != 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash tools/ci_cache_prune.sh "ccache-android-"
+
+      - name: Package
+        run: |
+          mkdir -p dist/engstrom
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/engstrom/engstrom-android-debug.apk
+          cp LICENSE README.md dist/engstrom/
+
+      - name: Upload
+        id: upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: engstrom-${{ steps.version.outputs.name }}-android
+          path: dist/engstrom
+
+      - name: Attest
+        if: github.event_name != 'pull_request' && !github.event.repository.private
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: engstrom-${{ steps.version.outputs.name }}-android.zip
+          subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
+
   # A release tag (v<version>, checked against CMakeLists.txt by every job):
   # the run's artifacts, byte for byte as uploaded and attested, in a draft
   # release to write the notes on and publish. The PS5's is named after its
@@ -372,6 +458,8 @@ jobs:
           title_id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["titleId"])' cmake/ps5/sce_sys/param.json)
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --paginate -q '.artifacts[] | "\(.id) \(.name)"' |
           while read -r id name; do
+            # Not Android's debug APK (not a release one until it is signed).
+            [ "$name" = "engstrom-$VERSION-android" ] && continue
             file=$name.zip
             [ "$name" = "engstrom-$VERSION-ps5" ] && file=$title_id.zip
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "release/$file"

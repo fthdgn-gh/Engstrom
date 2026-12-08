@@ -31,6 +31,13 @@ Then, in `android/`: `gradlew assembleDebug` (the APK in
 `app/build/outputs/apk/debug/`), or `gradlew installDebug` with a phone or
 the emulator attached.
 
+CI (`.github/workflows/build.yml`, the `android` job) does the same on
+Ubuntu with JDK 21 and uploads the debug APK as
+`engstrom-<version>-android`. Its debug key is the runner's, not yours: a
+phone with an APK from another machine has to uninstall that first, and
+uninstalling deletes `Android/data/com.fthdgn.engstrom/files/` (the game's
+files, if they were copied there; a chosen folder stays).
+
 What the build does:
 
 1. **SDL's Java side**: the `sdlJava` task fetches SDL's

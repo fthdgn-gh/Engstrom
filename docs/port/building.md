@@ -428,7 +428,9 @@ late or failing macOS runner holds up nothing else and is re-run on its
 own (the run's page: that job, "Re-run").
 The PS5 title, the Vita's VPK and the Switch 2's NRO are jobs of their
 own, `-ps5`, `-vita` and `-switch2` ([ps5.md](ps5.md), [vita.md](vita.md),
-[switch2.md](switch2.md)). `<version>` is the project's
+[switch2.md](switch2.md)). Android's job, `-android`, builds the Gradle
+project's debug APK for both ABIs ([android.md](android.md)); it stays
+out of releases until the release APK is signed. `<version>` is the project's
 version, followed by the commit unless the run is a release tag
 (`0.0.2-1a2b3c4`; `tools/ci_version.sh`). A newer push to the same branch
 cancels the run before it.
