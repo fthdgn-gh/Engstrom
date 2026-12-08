@@ -1,7 +1,11 @@
 #include "scene/gpu_upload.h"
 
+#include "assets/graphics/dds_texture.h"
+#include "core/log.h"
+
 #include <cstdint>
 #include <cstring>
+#include <utility>
 
 namespace scene {
 
@@ -74,6 +78,44 @@ std::vector<gfx::Vertex> convertVertices(const std::vector<assets::VertexElement
         }
     }
     return out;
+}
+
+gfx::TextureId uploadDds(gfx::Device& device, const std::vector<uint8_t>& data, const std::string& name,
+                         bool topLevelOnly) {
+    const assets::DdsTexture t = assets::parseDds(data, name);
+    const bool block = t.format == assets::DdtFormat::Dxt1 || t.format == assets::DdtFormat::Dxt3 ||
+                       t.format == assets::DdtFormat::Dxt5;
+    const bool argb = t.format == assets::DdtFormat::A8R8G8B8 || t.format == assets::DdtFormat::X8R8G8B8;
+    if (t.faces.size() != 1 || t.faces[0].empty() || (!block && !argb)) {
+        core::logWarning(name + ": not a DXT1/3/5 or 32-bit 2D texture");
+        return 0;
+    }
+    const size_t count = topLevelOnly ? 1 : t.faces[0].size();
+    std::vector<gfx::TextureLevel> levels;
+    if (argb) {
+        // B, G, R, A bytes to R, G, B, A (the procedural textures).
+        std::vector<std::vector<uint8_t>> rgba;
+        rgba.reserve(count);
+        for (size_t i = 0; i < count; ++i) {
+            const assets::DdtLevel& l = t.faces[0][i];
+            std::vector<uint8_t> px(l.data.begin(), l.data.end());
+            for (size_t k = 0; k + 3 < px.size(); k += 4) {
+                std::swap(px[k], px[k + 2]);
+                if (t.format == assets::DdtFormat::X8R8G8B8) px[k + 3] = 255;
+            }
+            rgba.push_back(std::move(px));
+            levels.push_back({l.width, l.height, rgba.back().data(), rgba.back().size()});
+        }
+        return device.createTexture(gfx::TextureFormat::RGBA8, levels);
+    }
+    for (size_t i = 0; i < count; ++i) {
+        const assets::DdtLevel& l = t.faces[0][i];
+        levels.push_back({l.width, l.height, l.data.data(), l.data.size()});
+    }
+    return device.createTexture(t.format == assets::DdtFormat::Dxt1   ? gfx::TextureFormat::BC1
+                                : t.format == assets::DdtFormat::Dxt3 ? gfx::TextureFormat::BC2
+                                                                      : gfx::TextureFormat::BC3,
+                                levels);
 }
 
 } // namespace scene

@@ -138,7 +138,8 @@ float4 main(float3 normal : TEXCOORD0, half4 colourIn : TEXCOORD1, float2 uv : T
 
 #if KIND == 1
     // Car paint (Material_CarBody_Paint_NoReflect; docs/formats/material-programs.md),
-    // the Scratch texture over the Paint Work by its alpha x the vertex alpha.
+    // the Scratch texture over the Paint Work by its alpha x the vertex alpha;
+    // the reflection jittered by the flake noise (secondTexture) x 0.04.
     {
         half4 scratch = (half4)tex2D(detailTexture, uv);
         half scratched = saturate(scratch.a * colourIn.a);
@@ -154,7 +155,8 @@ float4 main(float3 normal : TEXCOORD0, half4 colourIn : TEXCOORD1, float2 uv : T
         lighting *= lerp(1.0, cloud, (half)cloudOn.x);
         float3 halfVector = normalize(toCamera - lightDirection.xyz);
         half specular = (half)pow(saturate(dot(n, halfVector)), max(paintMetallic.w, 1.0));
-        half4 environment = environmentAt(reflect(-toCamera, n));
+        half3 flakes = (half3)tex2D(secondTexture, uv * 32.0).rgb - 0.5;
+        half4 environment = environmentAt(reflect(-toCamera, n) + (float3)flakes * 0.04);
         half fresnel = saturate(lerp((half)glassFresnel.y, (half)glassFresnel.x, facing));
         fresnel = saturate(fresnel + saturate(environment.a * fresnel * 4.0));
         half3 shaded = base * lighting + environment.rgb * fresnel * lighting + (half3)paintMetallic.rgb * specular;

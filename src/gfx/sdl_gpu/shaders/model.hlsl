@@ -397,7 +397,9 @@ float4 shade(VertexOutput input)
         // a highlight; the Paint Work texture lays panel lines over it by its
         // alpha; the moving cloud shadows scale the light by cloud.g x 0.7 +
         // 0.5; the Scratch texture over the Paint Work by its alpha x the
-        // vertex alpha (the damage). Not yet: flake noise.
+        // vertex alpha (the damage); the reflection's direction is
+        // jittered by the flake noise (DrawCall::secondTexture, tiled 32
+        // times over the UV, no mips): (noise - 0.5) x 0.04.
         float4 scratch = detailTexture.Sample(detailSampler, input.uv);
         float scratched = saturate(scratch.a * input.colour.a);
         texel = float4(lerp(texel.rgb, scratch.rgb, scratched), saturate(texel.a + scratched));
@@ -415,7 +417,8 @@ float4 shade(VertexOutput input)
         }
         float3 halfVector = normalize(toCamera - lightDirection.xyz);
         float specular = pow(saturate(dot(n, halfVector)), max(paintMetallic.w, 1.0));
-        float4 environment = environmentTexture.Sample(environmentSampler, reflect(-toCamera, n));
+        float3 flakes = secondTexture.Sample(secondSampler, input.uv * 32.0).rgb - 0.5;
+        float4 environment = environmentTexture.Sample(environmentSampler, reflect(-toCamera, n) + flakes * 0.04);
         float fresnel = saturate(lerp(glassFresnel.y, glassFresnel.x, facing));
         fresnel = saturate(fresnel + saturate(environment.a * fresnel * 4.0));
         float3 lit = base * lighting + environment.rgb * fresnel * lighting + paintMetallic.rgb * specular;

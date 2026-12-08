@@ -70,7 +70,8 @@ CarModel::CarModel(gfx::Device& device, const std::string& installDir, const std
     static core::Section& building = core::section("load: a car model");
     const core::SectionTimer timer(building);
     // Later mounts are searched first: the car's own archive wins.
-    for (const char* archive : {"scripts.dat", "textures.dat", "cartextures.dat", "mesh.dat", "carmesh.dat"}) {
+    for (const char* archive :
+         {"effects.dat", "scripts.dat", "textures.dat", "cartextures.dat", "mesh.dat", "carmesh.dat"}) {
         files_.mount(archive);
     }
     files_.mount(ownArchive(car_, menuCopy), std::move(own));
@@ -586,6 +587,12 @@ void CarModel::addMesh(const std::string& meshName, const core::Mat4& transform,
         call.texture = m.texture;
         call.sampler = m.sampler;
         call.detailTexture = m.scratch;
+        if (m.flakes) {
+            call.secondTexture = m.flakes;
+            // perturbSampler: wrapped, linear, no mips.
+            call.secondSampler = {gfx::Filter::Linear, gfx::Filter::Linear, gfx::Filter::Nearest,
+                                  gfx::AddressMode::Wrap, gfx::AddressMode::Wrap};
+        }
         call.blend = m.blend;
         call.shading = m.shading;
         call.doubleSided = m.doubleSided;
@@ -668,6 +675,7 @@ const CarModel::Material& CarModel::material(const std::string& name) {
         m.texture = texture(assets::textureBaseName(pmd.get("Paint Work")), m.sampler);
         gfx::Sampler unused;
         m.scratch = texture(assets::textureBaseName(pmd.get("Scratch & Reflect")), unused);
+        m.flakes = flakeNoise();
         m.shading = gfx::Shading::Paint;
         m.blend = gfx::BlendMode::Opaque;
         return materials_[key] = m;
@@ -796,6 +804,33 @@ gfx::TextureId CarModel::texture(const std::string& baseName, gfx::Sampler& samp
         }
     }
     textures_[baseName] = {id, sampler};
+    return id;
+}
+
+gfx::TextureId CarModel::flakeNoise() {
+    static const std::string kName = "noise2_DXT1.dds";
+    const std::string key = "effects.dat/" + kName;  // (no car texture has a slash in its name)
+    if (auto it = textures_.find(key); it != textures_.end()) return it->second.first;
+    if (previous_) {
+        for (auto* list : {&previous_->textures_, &previous_->spareTextures_}) {
+            auto old = list->find(key);
+            if (old == list->end()) continue;
+            textures_[key] = old->second;
+            list->erase(old);
+            return textures_[key].first;
+        }
+    }
+    gfx::TextureId id = 0;
+    try {
+        if (auto data = files_.read(kName)) {
+            id = uploadDds(device_, *data, kName, true);
+        } else {
+            core::logWarning("effects.dat has no " + kName);
+        }
+    } catch (const std::exception& e) {
+        core::logWarning(e.what());
+    }
+    textures_[key] = {id, gfx::Sampler{}};
     return id;
 }
 

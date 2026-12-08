@@ -148,6 +148,7 @@ private:
         gfx::DrawCall::Glass glass;
         gfx::DrawCall::Paint paint;
         gfx::TextureId scratch = 0;  // paint and glass: the Scratch texture (DrawCall::detailTexture)
+        gfx::TextureId flakes = 0;   // paint: the flake noise (DrawCall::secondTexture)
     };
 
     void addNode(const assets::BohNode& node, const core::Mat4& parent);
@@ -181,6 +182,9 @@ private:
     LoosePart looseParts_[5];
     const Material& material(const std::string& name);
     gfx::TextureId texture(const std::string& baseName, gfx::Sampler& sampler);
+    // The paint's flake noise (effects.dat's noise2_DXT1.dds, the paint
+    // effect's perturbSampler): read once, its first level only.
+    gfx::TextureId flakeNoise();
 
     gfx::Device& device_;
     core::GameFiles files_;

@@ -424,37 +424,7 @@ gfx::TextureId TrackModel::effectsTexture(const std::string& name) {
             core::logWarning("effects.dat has no " + name);
             return 0;
         }
-        const assets::DdsTexture t = assets::parseDds(*data, name);
-        const bool block = t.format == assets::DdtFormat::Dxt1 || t.format == assets::DdtFormat::Dxt3 ||
-                           t.format == assets::DdtFormat::Dxt5;
-        const bool argb = t.format == assets::DdtFormat::A8R8G8B8 || t.format == assets::DdtFormat::X8R8G8B8;
-        if (t.faces.size() != 1 || (!block && !argb)) {
-            core::logWarning(name + ": not a DXT1/3/5 or 32-bit 2D texture");
-            return 0;
-        }
-        if (argb) {
-            // B, G, R, A bytes to R, G, B, A (the procedural textures).
-            std::vector<std::vector<uint8_t>> rgba;
-            std::vector<gfx::TextureLevel> levels;
-            for (const assets::DdtLevel& l : t.faces[0]) {
-                std::vector<uint8_t> px(l.data.begin(), l.data.end());
-                for (size_t k = 0; k + 3 < px.size(); k += 4) {
-                    std::swap(px[k], px[k + 2]);
-                    if (t.format == assets::DdtFormat::X8R8G8B8) px[k + 3] = 255;
-                }
-                rgba.push_back(std::move(px));
-                levels.push_back({l.width, l.height, rgba.back().data(), rgba.back().size()});
-            }
-            id = device_.createTexture(gfx::TextureFormat::RGBA8, levels);
-            return id;
-        }
-        std::vector<gfx::TextureLevel> levels;
-        for (const assets::DdtLevel& l : t.faces[0])
-            levels.push_back({l.width, l.height, l.data.data(), l.data.size()});
-        id = device_.createTexture(t.format == assets::DdtFormat::Dxt1   ? gfx::TextureFormat::BC1
-                                   : t.format == assets::DdtFormat::Dxt3 ? gfx::TextureFormat::BC2
-                                                                         : gfx::TextureFormat::BC3,
-                                   levels);
+        id = uploadDds(device_, *data, name);
     } catch (const std::exception& e) {
         core::logWarning(e.what());
     }

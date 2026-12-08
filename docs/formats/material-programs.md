@@ -109,7 +109,10 @@ Texture stages, from the two shader paths:
   (`fresnel + 4 × t2.a × fresnel`).
 - shader model 2.0 (`Material_CarBody_Paint_NoReflect`, ps_2_x): `s0`
   `Paint Work`, `s1` scratches, `s2` the **environment cube map**, `s3` the
-  cloud-shadow texture (`cloudcast.dds`), `s4` flake noise. The cube is
+  cloud-shadow texture (`cloudcast.dds`), `s4` flake noise
+  (`perturbSampler`: the effect's own `Sinus` texture, `noise2_DXT1.dds` of
+  `effects.dat`, a 64 x 64 DXT1; wrapped, linear, no mip filter, so only
+  its first level is read). The cube is
   sampled along the reflection vector perturbed by `(noise(uv × 32) − 0.5) ×
   0.04`; fresnel = `lerp(side, front, facing)`, raised to
   `sat(f + sat(env.a × f × 4))`; colour = `2 × paint × light + env × fresnel
@@ -121,7 +124,7 @@ The viewer implements the pearlescent shift, the metallic highlight, the
 `Paint Work` overlay and the shader model 2.0 reflection with the fresnel
 boost, reflecting the menu's `garage_env.dds` cube. The cloud shadows are applied as on
 the roads (effects.md, "Tarmac"). A car look's paint sets the shininess values from the palette's 0–1
-"shineyness" ([car-defs.md](car-defs.md)); the scratches by the damage ([effects.md](effects.md)). **Open:** flake noise.
+"shineyness" ([car-defs.md](car-defs.md)); the scratches by the damage ([effects.md](effects.md)).
 
 ### Standard Opaque (`0x03`): the shader
 
