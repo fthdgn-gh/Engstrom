@@ -280,7 +280,10 @@ private:
     void takeGestures();   // touch on the pause and the results
     void makeTouchKeys();  // from the options (none: not shown)
     void drawMirror();     // (testing) Config::showMirror
-    void drawBlack();      // the whole view black (the TV road shot's)
+    // The cars' detail scale (scene::CarModel::detailScale): TRACK DETAIL and
+    // the views' LOD factor, as the track's.
+    float carDetail() const { return scene::CarModel::detailScale(track_->detailScale(), track_->lodFactor()); }
+    void drawBlack();  // the whole view black (the TV road shot's)
     // Split screen (Config::secondPlayer, or the testing secondView): the
     // two views, top and bottom; the lower one's car.
     bool splitting() const;

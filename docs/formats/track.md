@@ -221,8 +221,10 @@ away.
 at 0, 1.41 at 0.5, 2.16 at 1; s = 1 at about 0.23), so the distances
 move by √s, near ends too. `k` is the camera's LOD factor (taken as 1; the
 environment cube's is 0.9). The slider also gives mesh LOD switches
-further away (squared distance × `1 − 0.9·clamp((s − 0.5)·2/3, 0, 1)`; the
-port draws the most detailed level always), turns the leaves off below
+further away (a mesh group shows where `lodMinSq ≤ f·k·dist² < lodMaxSq`,
+`dist` from the camera to the group's node, `f = 1 − 0.9·clamp((s − 0.5)·2/3,
+0, 1)`; the port picks the cars' levels so in races, `CarModel::setDetailView`,
+and the menus' close views keep the most detailed), turns the leaves off below
 0.1, and below 0.1 makes effects use their shader-1.1 technique (not
 ported). The game starts a session at s = 1.56 whatever the saved slider
 says, until the GRAPHICS page is closed (open); the port uses the saved

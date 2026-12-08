@@ -82,6 +82,20 @@ public:
     void setPlacement(const core::Mat4& placement);
     const core::Mat4& placement() const { return placement_; }
 
+    // The detail levels as the game's mesh draw picks them (docs/formats/track.md,
+    // "TRACK DETAIL"): each group shows where its lodMinSq <= scale x dist^2 <
+    // lodMaxSq, dist from `eye` to its node. `scale`: the slider's mesh factor
+    // times the camera's LOD factor (detailScale). Until it is set (the menus'
+    // close views) the most detailed level shows.
+    void setDetailView(const core::Vec3& eye, float scale) {
+        detailEye_ = eye;
+        detailScale_ = scale;
+        detailView_ = true;
+    }
+    // The mesh factor of the TRACK DETAIL scale `s` (0.66 + 1.5 x the slider)
+    // times the camera's LOD factor: (1 - 0.9 x clamp((s - 0.5) x 2/3, 0, 1)) x lodFactor.
+    static float detailScale(float s, float lodFactor);
+
     // The body's colour (0-1): the paint's base, or the car's own body
     // colour; white for a car without a body material.
     const float* bodyColour() const { return bodyColour_; }
@@ -225,6 +239,17 @@ private:
     std::vector<gfx::DrawCall> exhaustFlames_[2];
     void addExhaustFlames();
     std::vector<bool> hidden_;  // per draw call
+    // Per draw call: its group's level-of-detail range (squared cm); `ranged`
+    // false: always drawn.
+    struct LodRange {
+        bool ranged = false;
+        float minSq = 0.0f, maxSq = 0.0f;
+    };
+    std::vector<LodRange> lods_;
+    bool shownAt(size_t call, const core::Mat4& model) const;
+    bool detailView_ = false;
+    core::Vec3 detailEye_;
+    float detailScale_ = 1.0f;
     std::vector<gfx::MeshId> meshes_;
     std::map<std::string, Material> materials_;
     std::map<std::string, std::pair<gfx::TextureId, gfx::Sampler>> textures_;

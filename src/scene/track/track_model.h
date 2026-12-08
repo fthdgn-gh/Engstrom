@@ -80,6 +80,8 @@ public:
     // The renderer's detail (1; split screen 0.5, docs/formats/split-screen.md):
     // the main view's distances times the LOD factor 2 / (detail + 1).
     void setRendererDetail(float detail) { lodFactor_ = 2.0f / (detail + 1.0f); }
+    float detailScale() const { return detailScale_; }
+    float lodFactor() const { return lodFactor_; }
     // Whether tracks made from now on merge their objects that share all
     // their drawing state (TrackBatches; on by default): off to compare.
     static void setMerging(bool on);

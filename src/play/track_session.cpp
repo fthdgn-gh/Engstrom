@@ -1347,6 +1347,8 @@ void TrackSession::drawSplit(float seconds, float elapsed, bool showHud) {
         v.wholeFrame = true;  // the halves span the screen's width, as its 3D does
         device_.beginView(v, h.rect);
         track_->draw(device_);
+        driver_->setDetailView(h.eye, carDetail());
+        if (car_) car_->setDetailView(h.eye, carDetail());
         if (car_ && h.hidden != driver_->session().playerIndex()) car_->draw(device_);
         driver_->drawOpponents(device_, h.hidden);
         if (effects_) {
@@ -1486,6 +1488,8 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
         const FrameStats::Timer t(frameStats_, FrameStats::Part::Cars);
         // (A watched race has no player car: its stand-in model stays out.)
         const bool spectating = driver_ && driver_->session().playerIndex() < 0;
+        if (driver_) driver_->setDetailView(frame.cameraPosition, carDetail());
+        if (car_) car_->setDetailView(frame.cameraPosition, carDetail());
         if (car_ && !playerHidden && !spectating) car_->draw(device_);
         if (driver_) driver_->drawOpponents(device_, hidden);
     }

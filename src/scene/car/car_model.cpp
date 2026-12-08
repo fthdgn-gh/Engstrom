@@ -95,10 +95,24 @@ CarModel::CarModel(gfx::Device& device, const std::string& installDir, const std
     addNode(root, core::Mat4::identity());
     addExhaustFlames();
 
-    std::stable_sort(drawCalls_.begin(), drawCalls_.end(), [](const gfx::DrawCall& a, const gfx::DrawCall& b) {
+    {
+        // Opaque first, blended after; each call keeps its detail range.
+        std::vector<size_t> order(drawCalls_.size());
+        for (size_t i = 0; i < order.size(); ++i) order[i] = i;
         auto late = [](gfx::BlendMode m) { return m == gfx::BlendMode::AlphaBlend || m == gfx::BlendMode::Additive; };
-        return !late(a.blend) && late(b.blend);
-    });
+        std::stable_sort(order.begin(), order.end(),
+                         [&](size_t a, size_t b) { return !late(drawCalls_[a].blend) && late(drawCalls_[b].blend); });
+        std::vector<gfx::DrawCall> calls;
+        std::vector<LodRange> lods;
+        calls.reserve(order.size());
+        lods.reserve(order.size());
+        for (size_t i : order) {
+            calls.push_back(drawCalls_[i]);
+            lods.push_back(lods_[i]);
+        }
+        drawCalls_ = std::move(calls);
+        lods_ = std::move(lods);
+    }
     // The wheels' draw calls, found by their meshes now the order is final.
     for (WheelPart& wheel : wheels_) {
         for (size_t i = 0; i < drawCalls_.size(); ++i) {
@@ -158,11 +172,26 @@ CarModel::~CarModel() {
     }
 }
 
+float CarModel::detailScale(float s, float lodFactor) {
+    const float t = std::clamp((s - 0.5f) * (2.0f / 3.0f), 0.0f, 1.0f);
+    return (1.0f - 0.9f * t) * lodFactor;
+}
+
+bool CarModel::shownAt(size_t i, const core::Mat4& model) const {
+    const LodRange& lod = lods_[i];
+    if (!lod.ranged) return true;
+    if (!detailView_) return lod.minSq <= 0.0f;
+    const core::Vec3 d{model.m[3] - detailEye_.x, model.m[7] - detailEye_.y, model.m[11] - detailEye_.z};
+    const float d2 = detailScale_ * (d.x * d.x + d.y * d.y + d.z * d.z);
+    return lod.minSq <= d2 && d2 < lod.maxSq;
+}
+
 void CarModel::draw(gfx::Device& device) const {
     for (size_t i = 0; i < drawCalls_.size(); ++i) {
         if (i < hidden_.size() && hidden_[i]) continue;
         gfx::DrawCall call = drawCalls_[i];
         call.model = placement_ * call.model;
+        if (!shownAt(i, call.model)) continue;
         device.draw(call);
     }
 }
@@ -253,6 +282,7 @@ void CarModel::drawReflection(gfx::Device& device, const core::Mat4& mirror) con
     for (size_t i = 0; i < drawCalls_.size(); ++i) {
         if (i < hidden_.size() && hidden_[i]) continue;
         gfx::DrawCall call = drawCalls_[i];
+        if (!shownAt(i, placement_ * call.model)) continue;
         call.model = mirror * placement_ * call.model;
         call.mirrored = !call.mirrored;
         device.draw(call);
@@ -393,8 +423,13 @@ void CarModel::addExhaustFlames() {
         const core::Vec3 lo = boundsMin_, hi = boundsMax_;
         addMesh("exhaust_flame", *exhausts_[e], false, MeshSource::SharedFirst);
         boundsMin_ = lo, boundsMax_ = hi;
-        exhaustFlames_[e].assign(drawCalls_.begin() + std::ptrdiff_t(first), drawCalls_.end());
+        // (Its most detailed level: the flames are drawn close.)
+        exhaustFlames_[e].clear();
+        for (size_t i = first; i < drawCalls_.size(); ++i) {
+            if (!lods_[i].ranged || lods_[i].minSq <= 0.0f) exhaustFlames_[e].push_back(drawCalls_[i]);
+        }
         drawCalls_.resize(first);
+        lods_.resize(first);
     }
 }
 
@@ -518,10 +553,11 @@ void CarModel::addMesh(const std::string& meshName, const core::Mat4& transform,
     }
 
     for (const assets::D8mGroup& g : mesh.groups) {
-        // Draw only the most detailed level: groups that start at distance 0;
-        // the shadow casters only into the projected shadow's silhouette.
+        // Every level of detail (draw picks one: shownAt); groups flagged 1
+        // are not drawn in the normal pass; the shadow casters only into the
+        // projected shadow's silhouette.
         const bool caster = (g.flags & 2) != 0;
-        if (!caster && g.hasLodRange && g.lodMinSq > 0.0f) continue;
+        if (!caster && (g.flags & 1) != 0) continue;
 
         std::vector<gfx::Vertex> vertices = convertVertices(g.elements, g.stride, g.vertexCount, g.vertices.data());
         std::vector<uint16_t> indices = assets::triangleList(mesh, g);
@@ -606,6 +642,7 @@ void CarModel::addMesh(const std::string& meshName, const core::Mat4& transform,
         // facing it black (the game's car is not: docs/formats/track.md).
         call.unsortedLights = true;
         drawCalls_.push_back(call);
+        lods_.push_back({g.hasLodRange, g.lodMinSq, g.lodMaxSq});
     }
 }
 

@@ -184,6 +184,14 @@ public:
     // Car i's model (the player's is the viewer's).
     const scene::CarModel* model(int i) const { return models_[size_t(i)] ? models_[size_t(i)].get() : playerModel_; }
 
+    // Every car's detail levels picked from `eye` (scene::CarModel::setDetailView).
+    void setDetailView(const core::Vec3& eye, float scale) {
+        for (auto& m : models_) {
+            if (m) m->setDetailView(eye, scale);
+        }
+        if (playerModel_) playerModel_->setDetailView(eye, scale);
+    }
+
     // The AI's cars; `hidden`: one not to draw (the in-car view's own).
     void drawOpponents(gfx::Device& device, int hidden = -1) const {
         for (size_t i = 0; i < models_.size(); ++i) {
