@@ -89,6 +89,18 @@ What the build does:
   in `picked-folder.txt` in Engstrom's own folder; it is tried first at
   every start, and the error screen says so when it can no longer be read.
 
+## Staying alive
+
+Android restarts an activity on any configuration change it does not
+declare as handled (`android:configChanges`), and SDL's activity starting
+again starts the game again from its first screen. The manifest declares
+SDL's own list plus `density`: a foldable's two screens differ in it (the
+Galaxy Z Flip7's main screen 480 dpi, its cover screen 380), so folding
+it restarted the game. Home and back again keeps the process and its
+place (checked on the Flip7: a minute away from the menus). Android may
+still end a game left in the background long enough; nothing is kept for
+that yet.
+
 ## The GPU
 
 SDL_gpu draws with Vulkan. Of the features SDL asks a Vulkan device for by
