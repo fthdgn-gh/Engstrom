@@ -71,7 +71,6 @@ void CareerHostScreens::showMap(play::FrontEndWindow& w, bool route) {
         const game::career::RouteRef* r = chosenRoute(career_->data(), *hosting_);
         const int id = r ? r->id : 0;
         location = id > 0 && size_t(id) < routes.size() ? routes[size_t(id)] : std::string();
-        map_->load({location});
     }
     map_->select(location);
     w.screen().setView("MAP3D", [this](gfx::Device& dev, const scene::UiScreen::ViewRect& r) {

@@ -29,11 +29,11 @@ public:
     RoutePreview(const RoutePreview&) = delete;
     RoutePreview& operator=(const RoutePreview&) = delete;
 
-    // The routes the list offers (their locations, e.g. "Engstrom_R1"), as
-    // the window opens: their models are read.
-    void load(const std::vector<std::string>& locations);
-    // The selected race's route: shown alone, dropping in; the camera turns
-    // about its centre.
+    // The selected race's route (its location, e.g. "Engstrom_R1"): shown
+    // alone, dropping in; the camera turns about its centre. Its model is
+    // read the first time it is selected and kept (a custom race lists
+    // dozens of routes: reading them all as the window opened took seconds
+    // on a PS Vita).
     void select(const std::string& location);
     // A point of the city instead of a route (the career opening's map:
     // docs/formats/career.md, "The opening"): no route drawn, the camera
@@ -52,7 +52,8 @@ private:
         std::unique_ptr<scene::PropModel> model;
         core::Vec3 centre;  // the camera's pivot
     };
-    core::Vec3 orbitCamera() const;  // where the orbit puts the camera now
+    core::Vec3 orbitCamera() const;              // where the orbit puts the camera now
+    const Route* route(const std::string& key);  // made on first use; null if it cannot be
 
     gfx::Device& device_;
     bool widescreen_ = true;

@@ -133,13 +133,8 @@ void ArcadeScreens::openRaces(play::FrontEndWindow& w) {
     });
     turntable_->restart();
     turntableRace_ = -1;
-    // The map: the city and the series' routes, drawn in MAP3D.
+    // The map: the city and the selected race's route, drawn in MAP3D.
     if (!map_) map_ = std::make_unique<play::RoutePreview>(device_, installDir_, widescreen_);
-    std::vector<std::string> locations;
-    for (int i = 0; i < 5; ++i) {
-        if (const assets::ArcadeRace* r = progress_->race(series_, i)) locations.push_back(r->location);
-    }
-    map_->load(locations);
     w.screen().setView("MAP3D", [this](gfx::Device& d, const scene::UiScreen::ViewRect& r) {
         if (map_) map_->draw(d, r);  // (releaseViews() may have let it go)
     });

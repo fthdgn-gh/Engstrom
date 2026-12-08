@@ -412,19 +412,13 @@ void CustomScreens::openSetup(play::FrontEndWindow& w) {
     game::resetCustomSetup(choices_);
     page_ = CustomPage::District;
     w.screen().setVisible("LOCKED_TRACK", false);
-    // The districts with a route of the type; the map shows their routes.
+    // The districts with a route of the type; the map shows the route
+    // selected (its model read then).
     listedDistricts_.clear();
-    std::vector<std::string> shown;
     for (int d = 0; d < int(districts_.size()); ++d) {
-        const std::vector<std::string>& worlds = districtRoutes(d);
-        if (!game::districtOffers(worlds, choices_.type, *unlocks_)) continue;
-        listedDistricts_.push_back(d);
-        for (const std::string& r : worlds) {
-            if (unlocks_->routeUnlocked(r)) shown.push_back(r);
-        }
+        if (game::districtOffers(districtRoutes(d), choices_.type, *unlocks_)) listedDistricts_.push_back(d);
     }
     if (!map_) map_ = std::make_unique<play::RoutePreview>(device_, installDir_, widescreen_);
-    map_->load(shown);
     w.screen().setView("MAP3D", [this](gfx::Device& d, const scene::UiScreen::ViewRect& r) {
         if (map_) map_->draw(d, r);  // (releaseViews() may have let it go)
     });

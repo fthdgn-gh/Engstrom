@@ -143,7 +143,6 @@ void CareerEventScreens::meetingPanel(play::FrontEndWindow& w) {
     const int id = e.race.routeId;
     const std::string location = id > 0 && size_t(id) < routes.size() ? routes[size_t(id)] : std::string();
     if (!map_) map_ = std::make_unique<play::RoutePreview>(device_, gameDir_, widescreen_);
-    map_->load({location});
     map_->select(location);
     s.setView("MAP3D", [this](gfx::Device& dev, const scene::UiScreen::ViewRect& r) {
         if (map_) map_->draw(dev, r);  // (releaseViews() may have let it go)

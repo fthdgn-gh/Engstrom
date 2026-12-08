@@ -49,27 +49,25 @@ RoutePreview::RoutePreview(gfx::Device& device, const std::string& installDir, b
 
 RoutePreview::~RoutePreview() = default;
 
-void RoutePreview::load(const std::vector<std::string>& locations) {
-    for (const std::string& location : locations) {
-        const std::string key = core::toLower(location);
-        if (routes_.count(key)) continue;
-        Route route;
-        try {
-            route.model = std::make_unique<scene::PropModel>(device_, files_, "ui_" + key + "_gui");
-        } catch (const std::exception& e) {
-            core::logWarning(std::string("route map: ") + e.what());
-            continue;
-        }
-        // The pivot: the route's "centre" node, itself not drawn.
-        if (auto centre = route.model->nodeTransform("centre0")) {
-            route.centre = {centre->m[3], centre->m[7], centre->m[11]};
-        } else {
-            const core::Vec3 lo = route.model->boundsMin(), hi = route.model->boundsMax();
-            route.centre = {(lo.x + hi.x) * 0.5f, 0.0f, (lo.z + hi.z) * 0.5f};
-        }
-        route.model->setHidden("centre0", true);
-        routes_[key] = std::move(route);
+const RoutePreview::Route* RoutePreview::route(const std::string& key) {
+    if (key.empty()) return nullptr;
+    if (auto it = routes_.find(key); it != routes_.end()) return it->second.model ? &it->second : nullptr;
+    Route& route = routes_[key];  // (kept empty when it cannot be read: not tried again)
+    try {
+        route.model = std::make_unique<scene::PropModel>(device_, files_, "ui_" + key + "_gui");
+    } catch (const std::exception& e) {
+        core::logWarning(std::string("route map: ") + e.what());
+        return nullptr;
     }
+    // The pivot: the route's "centre" node, itself not drawn.
+    if (auto centre = route.model->nodeTransform("centre0")) {
+        route.centre = {centre->m[3], centre->m[7], centre->m[11]};
+    } else {
+        const core::Vec3 lo = route.model->boundsMin(), hi = route.model->boundsMax();
+        route.centre = {(lo.x + hi.x) * 0.5f, 0.0f, (lo.z + hi.z) * 0.5f};
+    }
+    route.model->setHidden("centre0", true);
+    return &route;
 }
 
 void RoutePreview::select(const std::string& location) {
@@ -78,8 +76,7 @@ void RoutePreview::select(const std::string& location) {
     pitch_ = kPitch;
     turnRate_ = kTurnRate;
     zoom_ = kZoom;
-    const auto it = routes_.find(selected_);
-    if (it != routes_.end()) pivot_ = it->second.centre;
+    if (const Route* r = route(selected_)) pivot_ = r->centre;
 }
 
 void RoutePreview::orbitPoint(core::Vec3 pivot, float turnRate, float zoom) {
@@ -141,7 +138,8 @@ void RoutePreview::draw(gfx::Device& device, const scene::UiScreen::ViewRect& r)
     device.beginView(view, rect);
     city_->draw(device, core::Mat4::identity());
     const auto it = routes_.find(selected_);
-    if (it != routes_.end()) it->second.model->draw(device, core::Mat4::translation({0.0f, drop_, 0.0f}));
+    if (it != routes_.end() && it->second.model)
+        it->second.model->draw(device, core::Mat4::translation({0.0f, drop_, 0.0f}));
     device.endView();
 }
 
