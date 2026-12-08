@@ -35,7 +35,7 @@ public:
         None,
         Leave,     // BACK on the buttons: the question first
         Bet,       // a side bet with the slot's leader: the leader's scene
-        Watch,     // a stake on the slot's crew: the betting slip (not yet)
+        Watch,     // a stake on the slot's crew: the betting slip
         Race,      // START RACE: the race
         Challenge  // START RACE: a leader challenges (or a pink slip): the scene
     };
