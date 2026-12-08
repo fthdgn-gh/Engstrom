@@ -27,7 +27,8 @@ struct TouchKey {
         Pad,     // steering: a finger landing in it is the centre, sliding steers
     };
     std::string name;   // for the log and the tests
-    std::string label;  // drawn on it ("GAS", "N2O"; a "|" breaks the line)
+    std::string label;  // drawn on it when it has no icon ("GAS"; a "|" breaks the line)
+    std::string icon;   // its picture (play::touchIcon: "gas", "brake"...); empty: a box and its label
     Kind kind = Kind::Button;
     Anchor anchor = Anchor::Left;
     float x = 0, y = 0, w = 0, h = 0;  // kLayoutHeight units

@@ -76,6 +76,15 @@ public:
     // `second`: split screen's player 2's menu keys, which act on it too.
     Command update(const input::Actions& ui, float seconds, const input::Actions* second = nullptr);
 
+    // A finger's tap at x, y (pixels of the layout area: the menus' screen)
+    // on what is up: a row taken (or chosen, if it was), an option's arrow
+    // stepped, a key prompt pressed (docs/port/touch.md). `promptAction`:
+    // a prompt texture's UI action; `reach`: a finger's height (pixels).
+    // Taken by the next update.
+    void tap(float x, float y, const std::function<std::string(const std::string&)>& promptAction, float reach);
+    // A swipe: a direction, as the pad's.
+    void swipe(int dx, int dy);
+
     // Over the race's frame (after its HUD).
     void draw(gfx::Device& device, float width, float height, float elapsed, float frameSeconds);
 
@@ -108,6 +117,7 @@ private:
     void makePause(int player);  // hud_pause, as player `player` sees it
     frontend::UiInput input_;
     frontend::UiKeys latched_;  // this frame's presses, until a step takes them
+    frontend::UiKeys touched_;  // tap() and swipe()'s, for the next update
     float pending_ = 0;         // seconds not yet stepped
     std::unique_ptr<FrontEndWindow> pause_, loading_, closedown_;
     std::unique_ptr<MsgBox> box_;

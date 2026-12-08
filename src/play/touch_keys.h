@@ -8,6 +8,7 @@
 #include "gfx/device.h"
 #include "input/touch_driving.h"
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -39,15 +40,13 @@ public:
     void update(const platform::Devices& devices, double seconds, bool driving, input::Actions& actions);
     // Shown: touch in use while driving.
     bool shown() const { return shown_; }
-    // A finger (not the mouse) landed this frame while touch is in use.
-    bool tapped(const platform::Devices& devices) const;
     // Over the frame (a window `width` x `height` pixels); the labels in
     // `text`'s fonts.
     void draw(scene::UiScreen& text, float width, float height);
 
 private:
     void trackDevice(const platform::Devices& devices);
-    void fill(float x, float y, float w, float h, bool round, const float rgba[4]);
+    void fill(float x, float y, float w, float h, bool round, const float rgba[4], gfx::TextureId texture = 0);
 
     gfx::Device& device_;
     input::TouchSettings settings_;
@@ -55,6 +54,7 @@ private:
     input::TouchDriving::Options options_;
     input::TouchDriving driving_;
     gfx::MeshId square_ = 0, disc_ = 0;
+    std::map<std::string, gfx::TextureId> icons_;  // the layout's pictures by name (0: none drawn)
     bool inUse_ = false, shown_ = false, first_ = true;
     float aspect_ = 16.0f / 9.0f;
     std::vector<bool> keys_, buttons_, axes_;  // last frame's, to see new presses

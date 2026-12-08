@@ -41,6 +41,7 @@ add_library(engstrom_play STATIC
     target_limits.cpp
     text_font.cpp
     track_effects.cpp
+    touch_icons.cpp
     touch_keys.cpp
     track_session.cpp
     screen_fade.cpp

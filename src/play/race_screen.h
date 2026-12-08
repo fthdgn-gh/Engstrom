@@ -80,6 +80,11 @@ public:
     std::vector<int> heatPoints() const;
     std::vector<float> heatTimes() const;
     Choice menu(const input::Actions& ui);
+    // A finger's tap at x, y (pixels of the layout area) while the results
+    // are up: a row of their menu taken, or chosen if it was; a sprint's
+    // results (no rows): their OK. Taken by the next menu().
+    void tap(float x, float y);
+    bool resultsUp() const { return results_ != nullptr; }
 
 private:
     void openRaceHud(const ScreenSettings& o, const scene::TrackModel& track, const game::RaceSpec* race);
@@ -137,6 +142,7 @@ private:
     float finishedAt_ = -1.0f, completeOpened_ = 0.0f, resultsOpened_ = 0.0f;
     bool leftHeld_ = true, rightHeld_ = true, upHeld_ = true, downHeld_ = true,
          selectHeld_ = true;  // a press, not a hold
+    bool tapSelect_ = false;  // tap()'s SELECT
     Results resultsJustOpened_ = Results::None;
 };
 

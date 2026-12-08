@@ -32,6 +32,7 @@ TouchKey readKey(const toml::table& t, const std::string& source) {
     TouchKey k;
     if (const toml::node* n = t.get("name")) k.name = core::configText(*n);
     k.label = t.get("label") ? core::configText(*t.get("label")) : k.name;
+    if (const toml::node* n = t.get("icon")) k.icon = core::configText(*n);
     if (const toml::node* n = t.get("kind")) {
         const std::string kind = core::configText(*n);
         if (kind == "pad") {

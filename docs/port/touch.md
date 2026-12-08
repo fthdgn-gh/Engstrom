@@ -78,8 +78,20 @@ player 1's, in a race on one screen:
 - **Reversing**: there is no REVERSE key: while the keys show, the brake
   held at a standstill reverses whatever HOLD BRAKE TO REVERSE says (the
   player's own choice back once a pad or key is used).
-- **Keys hidden**: a tap is the UI's SELECT: it skips the intro, takes the
-  pause's and the results' highlighted row.
+- **Looks**: each key a picture (play::touchIcon: a pedal for GAS and
+  BRAKE, a lever for the handbrake, a bottle for N2O, arrows for the
+  gears, a steering wheel on the pad...), drawn from shapes, white with a
+  dark edge, brighter and a little bigger pressed. Where a finger presses
+  is still the key's box.
+- **Keys hidden**: taps count as the finger lifts, as the menus' do, and
+  not when the system took the finger (Android's back gesture). On the
+  pause (its menu, yes / no boxes, OPTIONS and their pages) a tap takes a
+  row, chooses it if it was taken, steps an option's arrows or presses a
+  key prompt; a swipe is a direction. On the results a tap takes or
+  chooses a row (a sprint's: OK). Elsewhere (the intro) it is the UI's
+  SELECT.
+- **Back during the pause**: it closes it, and the same press is no new
+  PAUSE (it pauses again only once let go).
 
 ## Open
 
@@ -91,8 +103,6 @@ player 1's, in a race on one screen:
   steering by the pad (config/defaults/vita.toml). Not yet built or tried:
   the rear touchpad is left out by SDL's name for it, "Back" (SDL2's; to
   check in VitaSDK's SDL3).
-- The race's own menus (pause, results): taps on their rows, not just
-  SELECT.
 - Screens that are not menus: the name keyboard, buttons (`button_focus`),
   the colour chart, the dealer's lists.
 - Sliders and LEFT / RIGHT options by swiping on the row.

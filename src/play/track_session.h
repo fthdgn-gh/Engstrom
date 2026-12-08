@@ -25,6 +25,7 @@
 #include "game/race/weather.h"
 #include "gfx/device.h"
 #include "input/actions.h"
+#include "input/touch_gestures.h"
 #include "physics/collision_mesh.h"
 #include "platform/platform.h"
 #include "play/depth_of_field.h"
@@ -118,6 +119,9 @@ public:
         // (docs/formats/race-hud.md, "Lap records"): the route's world, the
         // player's car, the score. None: records are not kept.
         std::function<void(const std::string& world, const std::string& car, float score)> submitRecord;
+        // A key prompt texture's UI action (a tap on the pause's prompts);
+        // none: the prompts take no taps.
+        std::function<std::string(const std::string&)> promptAction;
         bool forceFeedback = true;      // USE FORCE FEEDBACK
         float feedbackStrength = 0.5f;  // FORCE FEEDBACK STRENGTH
         bool autoGears = true;          // the GAME page's AUTO-GEARS
@@ -273,6 +277,7 @@ private:
     void updateFeedback(float seconds, bool racing);
     void takeOptions();
     void applyOptions();
+    void takeGestures();  // touch on the pause and the results
     void drawMirror();  // (testing) Config::showMirror
     void drawBlack();   // the whole view black (the TV road shot's)
     // Split screen (Config::secondPlayer, or the testing secondView): the
@@ -340,6 +345,8 @@ private:
     std::unique_ptr<Exposure> exposure_;
     std::unique_ptr<PauseMenu> pause_;
     std::unique_ptr<TouchKeys> touchKeys_;  // player 1's touch keys (a phone's, the Vita's)
+    input::Gestures gestures_;              // taps and swipes on the pause and the results
+    bool pauseWaits_ = false;               // after a resume: PAUSE let go before it pauses again
     bool brakeReverses_ = false;            // player 1's HOLD BRAKE TO REVERSE (the touch keys' aside)
     bool pauseRequested_ = false;
     bool hudInIntro_ = false;   // resumed during the intro: the driving HUD shows over the rest of it

@@ -105,6 +105,9 @@ struct PointerEvent {
     enum class Kind : uint8_t { Down, Move, Up };
     Kind kind = Kind::Down;
     Pointer at;
+    // An Up the system made, not the finger (Android took it for its back
+    // gesture): no tap.
+    bool canceled = false;
 };
 
 struct Devices {

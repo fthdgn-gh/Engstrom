@@ -804,6 +804,7 @@ bool TrackSession::paused(float seconds, Event& event) {
             if (replayScreen_) replayScreen_->holdKeys(*uiActions_);  // the NO's SELECT is not an icon's
             if (opening_ && opening_->inIntro()) hudInIntro_ = true;
             selectWaits_ = true;
+            pauseWaits_ = true;
             // A lone Joy-Con's + / - closed it: let go, it is no new PAUSE.
             actions_->spendPresses();
             if (secondActions_) secondActions_->spendPresses();
@@ -831,8 +832,8 @@ TrackSession::Event TrackSession::update(float seconds) {
         // The keys have no REVERSE: while they show, the brake held at a
         // standstill reverses, whatever the CONTROLS page says.
         if (touchKeys_->shown() != wasShown) driver_->setBrakeReverses(brakeReverses_ || touchKeys_->shown());
-        if (!touchKeys_->shown() && touchKeys_->tapped(devices)) uiActions_->feed({{"SELECT", 1.0f}});
     }
+    takeGestures();
     actions_->update(window_.devices(), seconds);
     uiActions_->update(window_.devices(), seconds);
     if (secondActions_) secondActions_->update(window_.devices(), seconds);
@@ -869,8 +870,13 @@ TrackSession::Event TrackSession::update(float seconds) {
     pauseRequested_ = false;
     // Split screen: either player's PAUSE, until both have finished.
     const bool secondPaused = secondActions_ && secondActions_->active("PAUSE");
-    if (pause_ && live && config_.race && !finished && (actions_->active("PAUSE") || requested || secondPaused)) {
-        const bool byFirst = actions_->active("PAUSE") || requested;
+    // After a resume, the key that closed it (Android's Back is the game's
+    // BACK and its PAUSE) pauses no more until let go.
+    if (pauseWaits_ && actions_->value("PAUSE") < 0.5f && !(secondActions_ && secondActions_->value("PAUSE") >= 0.5f))
+        pauseWaits_ = false;
+    const bool firstPaused = actions_->active("PAUSE") && !pauseWaits_;
+    if (pause_ && live && config_.race && !finished && (firstPaused || requested || (secondPaused && !pauseWaits_))) {
+        const bool byFirst = firstPaused || requested;
         pause_->open(*uiActions_, driver_->session().seats(), byFirst ? 0 : 1, secondUi_.get());
         if (sound_) sound_->setMuted(true);
         if (speech_) speech_->setMuted(true);
@@ -1542,6 +1548,38 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     if (pause_) pause_->draw(device_, uiWidth, height, elapsed, seconds);
     if (replayWait_) replayWait_->draw(device_, uiWidth, height, replayWaitTime_);
     device_.endFrame();
+}
+
+void TrackSession::takeGestures() {
+    // Touch (docs/port/touch.md): with the race keys hidden, a tap on the
+    // pause takes its row or prompt, on the results their row; elsewhere
+    // (the intro) it is the UI's SELECT. A swipe on the pause is a
+    // direction. Taps count as the finger lifts, and not when the system
+    // took the finger (Android's back gesture).
+    const platform::Devices& devices = window_.devices();
+    const float sw = float(config_.screen.windowWidth), sh = float(config_.screen.windowHeight);
+    const auto gestures = gestures_.update(devices.pointerEvents, window_.timeSeconds(), sw / std::max(sh, 1.0f));
+    if (!touchKeys_ || touchKeys_->shown()) return;
+    const float left = (sw - config_.screen.layoutWidth()) * 0.5f;
+    for (const input::Gesture& g : gestures) {
+        if (pause_ && pause_->frozen()) {
+            if (g.kind == input::Gesture::Kind::Swipe) {
+                pause_->swipe(g.dx, g.dy);
+            } else {
+                const auto none = [](const std::string&) { return std::string(); };
+                pause_->tap(
+                    g.x * sw - left, g.y * sh,
+                    config_.promptAction ? config_.promptAction : std::function<std::string(const std::string&)>(none),
+                    0.09f * sh);
+            }
+        } else if (g.kind == input::Gesture::Kind::Tap) {
+            if (screen_ && screen_->resultsUp()) {
+                screen_->tap(g.x * sw - left, g.y * sh);
+            } else {
+                uiActions_->feed({{"SELECT", 1.0f}});
+            }
+        }
+    }
 }
 
 void TrackSession::drawMirror() {

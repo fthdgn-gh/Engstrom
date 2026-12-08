@@ -681,6 +681,8 @@ int run(int argc, char** argv) {
                 c.playerControls = &playerControls;
                 c.optionsChanged = [&frontEnd] { frontEnd.optionsChanged(); };
                 c.saveOptions = saveOptions;
+                // A key prompt's UI action, for a tap on the pause's prompts.
+                c.promptAction = [&](const std::string& texture) { return promptPictures->action(texture); };
                 // The lap records: shown from Engstrom's copy (else the game's
                 // file), a new one written to the copy, held by the profile.
                 c.screen.records = profiles.recordsPath();

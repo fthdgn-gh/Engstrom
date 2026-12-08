@@ -14,6 +14,7 @@
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
+#include <utility>
 
 namespace play {
 
@@ -557,6 +558,23 @@ void RaceScreen::draw(gfx::Device& device, bool showHud, bool hideWindow, float 
     if (blank_ && hideWindow) blank_->draw(device, width_, height_, opened);
 }
 
+void RaceScreen::tap(float x, float y) {
+    if (!results_) return;
+    if (series_) {
+        tapSelect_ = true;
+        return;
+    }
+    for (const scene::UiScreen::Drawn& d : results_->drawn()) {
+        if (d.row < 0 || x < d.x || x >= d.x + d.w || y < d.y || y >= d.y + d.h) continue;
+        if (d.row == results_->selected("MENU")) {
+            tapSelect_ = true;
+        } else {
+            results_->setSelected("MENU", d.row);
+        }
+        return;
+    }
+}
+
 RaceScreen::Choice RaceScreen::menu(const input::Actions& ui) {
     // A press, not a hold: an action counts on the frame it starts (the
     // keys held when the window opens wait to be let go).
@@ -568,7 +586,7 @@ RaceScreen::Choice RaceScreen::menu(const input::Actions& ui) {
     };
     const bool left = pressed("LEFT", leftHeld_), right = pressed("RIGHT", rightHeld_);
     const bool up = pressed("UP", upHeld_), down = pressed("DOWN", downHeld_);
-    const bool select = pressed("SELECT", selectHeld_);
+    const bool select = pressed("SELECT", selectHeld_) || std::exchange(tapSelect_, false);
     if (!results_) return Choice::None;
     if (series_) {
         // hud_sprint_results' OK: NEXT HEAT shows, then the

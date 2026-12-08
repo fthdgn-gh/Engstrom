@@ -10,6 +10,12 @@ target_link_libraries(touch_driving_test PRIVATE engstrom_input)
 target_compile_options(touch_driving_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME touch_driving COMMAND touch_driving_test)
 
+add_executable(touch_icons_test touch_icons_test.cpp)
+target_link_libraries(touch_icons_test PRIVATE engstrom_play)
+target_compile_definitions(touch_icons_test PRIVATE ENGSTROM_CONFIG_DIR="${PROJECT_SOURCE_DIR}/config")
+target_compile_options(touch_icons_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME touch_icons COMMAND touch_icons_test)
+
 add_executable(tyre_test tyre_test.cpp)
 target_link_libraries(tyre_test PRIVATE engstrom_physics)
 target_compile_options(tyre_test PRIVATE ${ENGSTROM_WARNINGS})

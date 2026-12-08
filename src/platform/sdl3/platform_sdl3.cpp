@@ -402,7 +402,9 @@ public:
                     const PointerEvent::Kind kind = e.type == SDL_EVENT_FINGER_DOWN     ? PointerEvent::Kind::Down
                                                     : e.type == SDL_EVENT_FINGER_MOTION ? PointerEvent::Kind::Move
                                                                                         : PointerEvent::Kind::Up;
-                    pointerEvents_.push_back({kind, {uint64_t(e.tfinger.fingerID), e.tfinger.x, e.tfinger.y}});
+                    pointerEvents_.push_back({kind,
+                                              {uint64_t(e.tfinger.fingerID), e.tfinger.x, e.tfinger.y},
+                                              e.type == SDL_EVENT_FINGER_CANCELED});
                     break;
                 }
                 case SDL_EVENT_KEY_DOWN:

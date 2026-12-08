@@ -76,6 +76,7 @@ void PauseMenu::setTestDrive() {
 
 void PauseMenu::open(const input::Actions& ui, int players, int player, const input::Actions* second) {
     if (player != pausedBy_) makePause(player);
+    touched_ = {};
     players_ = players;
     selectedBy_ = player;
     if (options_) options_->setSplitScreen(players > 1);
@@ -215,6 +216,7 @@ void PauseMenu::askQuitReplay(const input::Actions& ui) {
     keys_.holdAll(ui);
     input_ = {};
     latched_ = {};
+    touched_ = {};
     pending_ = 0.0f;
     replay_ = true;
     ask(Asking::QuitReplay, lines({kQuitReplay}), MsgBox::Choices::YesNo);
@@ -243,11 +245,13 @@ PauseMenu::Command PauseMenu::update(const input::Actions& ui, float seconds, co
         keys.start = keys.start || k.start, keys.select = keys.select || k.select, keys.back = keys.back || k.back;
         for (size_t i = 0; i < keys.extra.size(); ++i) keys.extra[i] = keys.extra[i] || k.extra[i];
     }
-    latched_.left = keys.left, latched_.right = keys.right, latched_.up = keys.up, latched_.down = keys.down;
-    latched_.start = latched_.start || keys.start;
-    latched_.select = latched_.select || keys.select;
-    latched_.back = latched_.back || keys.back;
-    for (size_t i = 0; i < keys.extra.size(); ++i) latched_.extra[i] = latched_.extra[i] || keys.extra[i];
+    latched_.left = keys.left || touched_.left, latched_.right = keys.right || touched_.right;
+    latched_.up = keys.up || touched_.up, latched_.down = keys.down || touched_.down;
+    latched_.start = latched_.start || keys.start || touched_.start;
+    latched_.select = latched_.select || keys.select || touched_.select;
+    latched_.back = latched_.back || keys.back || touched_.back;
+    for (size_t i = 0; i < keys.extra.size(); ++i)
+        latched_.extra[i] = latched_.extra[i] || keys.extra[i] || touched_.extra[i];
     pending_ += seconds;
     Command command = Command::None;
     while (pending_ >= kFrame && command == Command::None && state_ != State::Closed) {
@@ -256,6 +260,7 @@ PauseMenu::Command PauseMenu::update(const input::Actions& ui, float seconds, co
         command = step(input_.step(latched_, kFrame));
         latched_.start = latched_.select = latched_.back = false;
         latched_.extra = {};
+        touched_ = {};  // (a tap's direction: one step)
     }
     if (state_ == State::Closed) pending_ = 0.0f;
     return command;
@@ -353,6 +358,51 @@ PauseMenu::Command PauseMenu::answered(MsgBox::Answer answer) {
     }
     state_ = State::Menu;  // NO, or the note's OK: the pause menu again
     return Command::None;
+}
+
+void PauseMenu::tap(float x, float y, const std::function<std::string(const std::string&)>& promptAction, float reach) {
+    frontend::UiKeys keys;
+    if (state_ == State::Box && box_) {
+        keys = box_->tap(x, y, promptAction, reach);
+    } else {
+        FrontEndWindow* w = state_ == State::Menu          ? pause_.get()
+                            : state_ == State::Options     ? optionsMenu_.get()
+                            : state_ == State::OptionsPage ? page_
+                                                           : nullptr;
+        if (!w) return;
+        FrontEndWindow::Touched t = w->touched(x, y, promptAction, reach);
+        // The options' key prompts are their background's.
+        if (t.row < 0 && t.action.empty() && t.arrow == 0 && optionsBg_ &&
+            (state_ == State::Options || state_ == State::OptionsPage))
+            t = optionsBg_->touched(x, y, promptAction, reach);
+        if (t.arrow != 0) {
+            // The arrow's row chosen (if another), then its value stepped.
+            if (t.row >= 0 && t.row != t.selected) {
+                if (frontend::Menu* menu = w->menus().find(t.menu)) menu->moveTo(t.row);
+            }
+            (t.arrow < 0 ? keys.left : keys.right) = true;
+        } else if (t.row >= 0) {
+            if (t.across && t.row != t.selected) {
+                (t.row < t.selected ? keys.left : keys.right) = true;
+            } else if (t.row == t.selected) {
+                keys.select = true;
+            } else if (frontend::Menu* menu = w->menus().find(t.menu); menu && menu->moveTo(t.row)) {
+                sounds_.play("SELECT");
+            }
+        } else if (!t.action.empty()) {
+            keys = frontend::keysFor(t.action);
+        }
+    }
+    touched_.left = touched_.left || keys.left, touched_.right = touched_.right || keys.right;
+    touched_.up = touched_.up || keys.up, touched_.down = touched_.down || keys.down;
+    touched_.start = touched_.start || keys.start, touched_.select = touched_.select || keys.select;
+    touched_.back = touched_.back || keys.back;
+    for (size_t i = 0; i < keys.extra.size(); ++i) touched_.extra[i] = touched_.extra[i] || keys.extra[i];
+}
+
+void PauseMenu::swipe(int dx, int dy) {
+    touched_.left = touched_.left || dx < 0, touched_.right = touched_.right || dx > 0;
+    touched_.up = touched_.up || dy < 0, touched_.down = touched_.down || dy > 0;
 }
 
 void PauseMenu::draw(gfx::Device& device, float width, float height, float elapsed, float frameSeconds) {
