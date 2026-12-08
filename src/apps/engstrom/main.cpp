@@ -51,6 +51,7 @@
 #include <exception>
 #include <filesystem>
 #include <functional>
+#include <stdexcept>
 #include <string>
 
 #ifdef __APPLE__

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <exception>
 #include <random>
+#include <stdexcept>
 
 namespace play {
 
