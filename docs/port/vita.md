@@ -336,6 +336,9 @@ HUD ~90, the effects ~25.
   of 360-660. On the Vita, merging alone (before the pages) took the wet
   race to 20-23 fps (track 7.5-14 ms) and the first career race (dry, 2
   cars) to 29-31 fps.
+- The car paint's flake noise (the reflection's jitter) is left out: unseen
+  at 960 x 544, it cost a second texture and a dependent read in every paint
+  draw (the cars' draw time a frame up 1-4 ms, 2026-12-09).
 - Geometry rebuilt every frame (particles, flares, screen drops, ground
   decals, projected shadows, skid marks) refills one stream mesh each
   (`gfx::Device::createStreamMesh`): vitaGL drew each from a new buffer,
