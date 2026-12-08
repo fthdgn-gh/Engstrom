@@ -184,6 +184,15 @@ public:
     // Car i's model (the player's is the viewer's).
     const scene::CarModel* model(int i) const { return models_[size_t(i)] ? models_[size_t(i)].get() : playerModel_; }
 
+    // Each car's light level (scene::CarModel::setLightLevel), from `level(i)`.
+    template <class Level>
+    void setLightLevels(const Level& level) {
+        for (int i = 0; i < session_.carCount(); ++i) {
+            scene::CarModel* m = models_[size_t(i)] ? models_[size_t(i)].get() : playerModel_;
+            if (m) m->setLightLevel(level(i));
+        }
+    }
+
     // Every car's detail levels picked from `eye` (scene::CarModel::setDetailView).
     void setDetailView(const core::Vec3& eye, float scale) {
         for (auto& m : models_) {

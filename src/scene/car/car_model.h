@@ -96,6 +96,11 @@ public:
     // times the camera's LOD factor: (1 - 0.9 x clamp((s - 0.5) x 2/3, 0, 1)) x lodFactor.
     static float detailScale(float s, float lodFactor);
 
+    // The car's light level by day (docs/formats/effects.md, "The car's light
+    // level"; 1 at night): its parts' directional lights x it, the lamps'
+    // meshes (brake, reverse, headlights) left at 1.
+    void setLightLevel(float level) { lightLevel_ = level; }
+
     // The body's colour (0-1): the paint's base, or the car's own body
     // colour; white for a car without a body material.
     const float* bodyColour() const { return bodyColour_; }
@@ -247,6 +252,8 @@ private:
     };
     std::vector<LodRange> lods_;
     bool shownAt(size_t call, const core::Mat4& model) const;
+    float lightLevel_ = 1.0f;
+    std::vector<bool> lamp_;  // per draw call: a lamp's mesh (lightCalls_)
     bool detailView_ = false;
     core::Vec3 detailEye_;
     float detailScale_ = 1.0f;

@@ -102,6 +102,16 @@ private:
     float lightClock_ = 0.0f;
     void stepLights(float seconds);
     float shade(size_t car) const;  // its light level's shade (1 before the first step)
+
+public:
+    // A car's light level (game::CarLight) for its own lighting: by day only
+    // (1 at night, and before the first step).
+    float lightLevel(int car) const {
+        if (shared_.track.night() || car < 0 || size_t(car) >= lights_.size()) return 1.0f;
+        return lights_[size_t(car)].level();
+    }
+
+private:
     bool shadows_ = true;
     int hidden_ = -1;
     scene::GroundDecal::GroundQuery groundQuery() const;

@@ -4,10 +4,10 @@
 // Frames are drawn into an off-screen RGBA8 colour target and then blitted
 // to the window, so captureFrame() can read them back on every backend.
 
+#include "core/log.h"
 #include "gfx/block_decode.h"
 #include "gfx/device.h"
 #include "gfx/sdl_gpu/gpu_buffers.h"
-#include "core/log.h"
 #include "platform/platform.h"
 
 #include <SDL3/SDL.h>
@@ -204,7 +204,8 @@ public:
         const std::vector<TextureLevel> blackFace = {{1, 1, black, 4}};
         blackCube_ = createCubeTexture(TextureFormat::RGBA8, std::vector<std::vector<TextureLevel>>(6, blackFace));
         blackTexture_ = createTexture(TextureFormat::RGBA8, blackFace);
-        wrapSampler_ = samplerFor({Filter::Linear, Filter::Linear, Filter::Linear, AddressMode::Wrap, AddressMode::Wrap});
+        wrapSampler_ =
+            samplerFor({Filter::Linear, Filter::Linear, Filter::Linear, AddressMode::Wrap, AddressMode::Wrap});
         clampSampler_ =
             samplerFor({Filter::Linear, Filter::Linear, Filter::Linear, AddressMode::Clamp, AddressMode::Clamp});
         pointSampler_ =
@@ -242,8 +243,8 @@ public:
             // Decoded here (its first level only: the GPU keeps no more of a
             // size that is not a power of two).
             const TextureLevel& level = levels[0];
-            std::vector<uint8_t> rgba = decodeBlocks(format, level.width, level.height,
-                                                     static_cast<const uint8_t*>(level.data), level.size);
+            std::vector<uint8_t> rgba =
+                decodeBlocks(format, level.width, level.height, static_cast<const uint8_t*>(level.data), level.size);
             core::logDiagnostic("gfx: a " + std::to_string(level.width) + "x" + std::to_string(level.height) +
                                 " compressed texture decoded (not a power of two)");
             if (rgba.empty()) return 0;
@@ -475,10 +476,10 @@ public:
 
         // The layout area: the window's frame (here, or first in a render
         // texture of its size) narrowed to areaAspect_; otherwise all of it.
-        const bool windowFrame = cube == renderCubeSizes_.end() &&
-                                 (texture == renderTextureSizes_.end() ||
-                                  (params.target.main && targetWidth_ == frameSize_[0] &&
-                                   targetHeight_ == frameSize_[1]));
+        const bool windowFrame =
+            cube == renderCubeSizes_.end() &&
+            (texture == renderTextureSizes_.end() ||
+             (params.target.main && targetWidth_ == frameSize_[0] && targetHeight_ == frameSize_[1]));
         area_[0] = area_[1] = 0.0f;
         area_[2] = float(frameSize_[0]);
         area_[3] = float(frameSize_[1]);
@@ -640,11 +641,11 @@ public:
         const bool overDepth = !call.depthTest && call.blend == BlendMode::Additive && !call.overlay && !queryless;
         // Overlays blend, add (the front end's Additive), or (a full-screen
         // image shown as it is) neither; flares add.
-        const BlendMode blend =
-            call.overlay ? (call.blend == BlendMode::Opaque || call.blend == BlendMode::Additive ? call.blend
-                                                                                                : BlendMode::AlphaBlend)
-            : occlusion || overDepth ? BlendMode::Additive
-                                     : call.blend;
+        const BlendMode blend = call.overlay ? (call.blend == BlendMode::Opaque || call.blend == BlendMode::Additive
+                                                    ? call.blend
+                                                    : BlendMode::AlphaBlend)
+                                : occlusion || overDepth ? BlendMode::Additive
+                                                         : call.blend;
         const int variant = call.overlay                 ? (call.doubleSided ? kOverlay : kOverlayCulled)
                             : occlusion                  ? kSampledDepth
                             : overDepth                  ? kNoDepthTest
@@ -773,6 +774,7 @@ public:
         FragmentUniforms fu{};
         SDL_memcpy(fu.tint, call.tint, sizeof fu.tint);
         SDL_memcpy(fu.lightDirection, lightDirection_, sizeof lightDirection_);
+        fu.lightDirection[3] = call.lightScale;
         fu.options[0] = call.blend == BlendMode::AlphaTest ? 128.0f / 255.0f : 0.0f;
         fu.lightModel[0] = float(call.lighting);
         fu.lightModel[1] = call.highlight;
@@ -811,6 +813,8 @@ public:
                 SDL_memcpy(fu.atmosphereLight[i], a.lights[i].colour, sizeof a.lights[i].colour);
                 if (call.unsortedLights && i < 2)
                     SDL_memcpy(fu.atmosphereLight[i], a.unsortedColour[i], sizeof a.unsortedColour[i]);
+                if (i < 2)
+                    for (int c = 0; c < 3; ++c) fu.atmosphereLight[i][c] *= call.lightScale;
                 const core::Vec3 d = a.lights[i].direction;
                 fu.atmosphereDir[i][0] = d.x;
                 fu.atmosphereDir[i][1] = d.y;
@@ -1046,7 +1050,12 @@ private:
 
         const auto blit = [&](SDL_GPUTexture* from, const float src[4], SDL_GPUTexture* to, const Uint32 dst[4]) {
             SDL_GPUBlitInfo b{};
-            b.source = {from, 0, 0, Uint32(src[0]), Uint32(src[1]), Uint32(std::max(1.0f, src[2])),
+            b.source = {from,
+                        0,
+                        0,
+                        Uint32(src[0]),
+                        Uint32(src[1]),
+                        Uint32(std::max(1.0f, src[2])),
                         Uint32(std::max(1.0f, src[3]))};
             b.destination = {to, 0, 0, dst[0], dst[1], dst[2], dst[3]};
             b.load_op = to == colourTexture_ ? SDL_GPU_LOADOP_LOAD : SDL_GPU_LOADOP_DONT_CARE;
@@ -1074,8 +1083,8 @@ private:
         const float top = (frameH * (s - 1.0f) * 0.5f) / s * ky, rows = frameH / s * ky;
         const Uint32 right = areaX + areaW;
         const float leftSrc[4] = {0.0f, top, std::round(float(areaX) / s * kx), rows};
-        const float rightSrc[4] = {std::floor(float(right) / s * kx), top,
-                                   std::round((frameW - float(right)) / s * kx), rows};
+        const float rightSrc[4] = {std::floor(float(right) / s * kx), top, std::round((frameW - float(right)) / s * kx),
+                                   rows};
         const Uint32 leftDst[4] = {0, 0, areaX, frameSize_[1]};
         const Uint32 rightDst[4] = {right, 0, frameSize_[0] - right, frameSize_[1]};
         blit(small.texture, leftSrc, colourTexture_, leftDst);
@@ -1220,8 +1229,8 @@ private:
             SDL_GPUColorTargetBlendState& b = target.blend_state;
             b.enable_blend = true;
             b.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
-            b.dst_color_blendfactor = blend == BlendMode::Additive ? SDL_GPU_BLENDFACTOR_ONE
-                                                                   : SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+            b.dst_color_blendfactor =
+                blend == BlendMode::Additive ? SDL_GPU_BLENDFACTOR_ONE : SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
             b.color_blend_op = SDL_GPU_BLENDOP_ADD;
             // Alpha as Direct3D 9 blends it (no separate alpha blend):
             // additive adds src.a x src.a; alpha blending does not
@@ -1231,8 +1240,7 @@ private:
             b.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
             if (blend == BlendMode::AlphaBlend && !overlay) {
                 b.enable_color_write_mask = true;
-                b.color_write_mask =
-                    SDL_GPU_COLORCOMPONENT_R | SDL_GPU_COLORCOMPONENT_G | SDL_GPU_COLORCOMPONENT_B;
+                b.color_write_mask = SDL_GPU_COLORCOMPONENT_R | SDL_GPU_COLORCOMPONENT_G | SDL_GPU_COLORCOMPONENT_B;
             }
         }
 
@@ -1250,9 +1258,8 @@ private:
         info.rasterizer_state.front_face = SDL_GPU_FRONTFACE_CLOCKWISE;
         info.rasterizer_state.enable_depth_clip = !depthClamp_;  // clamped where the GPU can
         info.depth_stencil_state.enable_depth_test = !overlay && !flare;
-        info.depth_stencil_state.enable_depth_write =
-            !overlay && !flare && variant != kDepthGreater &&
-            (blend == BlendMode::Opaque || blend == BlendMode::AlphaTest);
+        info.depth_stencil_state.enable_depth_write = !overlay && !flare && variant != kDepthGreater &&
+                                                      (blend == BlendMode::Opaque || blend == BlendMode::AlphaTest);
         info.depth_stencil_state.compare_op =
             variant == kDepthGreater ? SDL_GPU_COMPAREOP_GREATER : SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
         info.target_info.color_target_descriptions = &target;
@@ -1349,7 +1356,7 @@ private:
 
     SDL_Window* window_ = nullptr;
     SDL_GPUDevice* device_ = nullptr;
-    bool depthClamp_ = true;  // the device clamps depth (createDevice)
+    bool depthClamp_ = true;               // the device clamps depth (createDevice)
     std::unique_ptr<GpuBuffers> buffers_;  // the meshes' buffers and their uploads
     SDL_GPUTextureFormat colourFormat_ = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
     SDL_GPUTextureFormat depthFormat_ = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
@@ -1383,15 +1390,15 @@ private:
         float viewport[4] = {};
         bool viewportSet = false;
     } bound_;
-    float areaAspect_ = 0.0f;  // setAreaAspect
-    float area_[4] = {0, 0, 1, 1};  // the layout area of the frame being drawn, pixels
-    bool inView_ = false;           // between beginView and endView
+    float areaAspect_ = 0.0f;                        // setAreaAspect
+    float area_[4] = {0, 0, 1, 1};                   // the layout area of the frame being drawn, pixels
+    bool inView_ = false;                            // between beginView and endView
     RememberedSampler drawSampler_, secondSampler_;  // the draws' own (rememberedSampler)
-    SDL_GPUSampler* wrapSampler_ = nullptr;   // linear, wrapped: the road noise, the clouds
-    SDL_GPUSampler* clampSampler_ = nullptr;  // linear, clamped: the cube maps, the puddles' mirror
-    SDL_GPUSampler* pointSampler_ = nullptr;  // nearest, clamped: the frame's depth
+    SDL_GPUSampler* wrapSampler_ = nullptr;          // linear, wrapped: the road noise, the clouds
+    SDL_GPUSampler* clampSampler_ = nullptr;         // linear, clamped: the cube maps, the puddles' mirror
+    SDL_GPUSampler* pointSampler_ = nullptr;         // nearest, clamped: the frame's depth
     std::map<std::tuple<BlendMode, int, Shading>, SDL_GPUGraphicsPipeline*> pipelines_;  // null: could not be made
-    SDL_GPUShader* vertexShaders_[2] = {};  // plain, the flares'
+    SDL_GPUShader* vertexShaders_[2] = {};                                               // plain, the flares'
     SDL_GPUShader* fragmentShaders_[kShadingKinds] = {};
     std::map<std::tuple<Filter, Filter, Filter, AddressMode, AddressMode, float>, SDL_GPUSampler*> samplers_;
     std::unordered_map<TextureId, SDL_GPUTexture*> textures_;

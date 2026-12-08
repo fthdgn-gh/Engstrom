@@ -64,6 +64,7 @@ public:
     std::vector<bool> crashBursts() const { return cars_->crashBursts(); }
     // The in-car view's own car: none of its decals, shadows or flames (-1: none).
     void hideCar(int car) { cars_->setHidden(car); }
+    float carLightLevel(int car) const { return cars_->lightLevel(car); }
 
     // The leaves or litter on or off: the game draws none with TRACK DETAIL
     // below 0.1 (docs/formats/effects.md, "Leaves and litter").

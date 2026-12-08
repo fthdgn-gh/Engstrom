@@ -18,7 +18,7 @@
 // face), rows top first like every texture here.
 
 uniform float4 tint;
-uniform float4 lightDirection;      // xyz: the direction the light travels (no atmosphere)
+uniform float4 lightDirection;      // xyz: the direction the light travels (no atmosphere), w: DrawCall::lightScale
 uniform float4 cameraPosition;      // xyz: world space
 uniform float4 ambient;             // rgb
 uniform float4 atmosphereLight[3];  // rgb: colour (may be negative)
@@ -151,12 +151,12 @@ float4 main(float3 normal : TEXCOORD0, half4 colourIn : TEXCOORD1, float2 uv : T
         half facing = (half)saturate(dot(n, toCamera));
         half3 base = (half3)tint.rgb;
         if (paintPearl.w > 0.0) base = lerp((half3)paintPearl.rgb, base, pow(facing, (half)paintPearl.w));
-        half lighting = 0.35 + 0.65 * (half)saturate(dot(n, -lightDirection.xyz));
+        half lighting = 0.35 + 0.65 * (half)(saturate(dot(n, -lightDirection.xyz)) * lightDirection.w);
         float2 cloudUv = float2(dot(world, cloudU.xyz) + cloudU.w, dot(world, cloudV.xyz) + cloudV.w);
         half cloud = (half)tex2D(cloudTexture, cloudUv).g * 0.7 + 0.5;
         lighting *= lerp(1.0, cloud, (half)cloudOn.x);
         float3 halfVector = normalize(toCamera - lightDirection.xyz);
-        half specular = (half)pow(saturate(dot(n, halfVector)), max(paintMetallic.w, 1.0));
+        half specular = (half)(pow(saturate(dot(n, halfVector)), max(paintMetallic.w, 1.0)) * lightDirection.w);
         half4 environment = environmentAt(reflect(-toCamera, n));
         half fresnel = saturate(lerp((half)glassFresnel.y, (half)glassFresnel.x, facing));
         fresnel = saturate(fresnel + saturate(environment.a * fresnel * 4.0));

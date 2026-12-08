@@ -140,6 +140,10 @@ CarModel::CarModel(gfx::Device& device, const std::string& installDir, const std
                 lightCalls_[light].push_back(i);
         }
     }
+    lamp_.assign(drawCalls_.size(), false);
+    for (const auto& calls : lightCalls_) {
+        for (size_t i : calls) lamp_[i] = true;
+    }
     if (previous_) {
         // The previous model's leftovers, this model's spares (its own
         // spares go with it).
@@ -192,6 +196,7 @@ void CarModel::draw(gfx::Device& device) const {
         gfx::DrawCall call = drawCalls_[i];
         call.model = placement_ * call.model;
         if (!shownAt(i, call.model)) continue;
+        if (!lamp_[i]) call.lightScale = lightLevel_;
         device.draw(call);
     }
 }

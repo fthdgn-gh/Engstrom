@@ -187,6 +187,10 @@ struct DrawCall {
     // Lit by the atmosphere's lights 1 and 2 in the file's own colours
     // (Atmosphere::unsortedColour) instead of the sorted ones: the cars.
     bool unsortedLights = false;
+    // The directional lights 1 and 2 x this, and Paint's sun and highlight
+    // (the car's light level by day: docs/formats/effects.md, "The car's
+    // light level"); the ambient stays.
+    float lightScale = 1.0f;
     Sampler sampler;
     BlendMode blend = BlendMode::Opaque;
     Shading shading = Shading::Textured;

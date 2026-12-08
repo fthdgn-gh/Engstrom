@@ -13,13 +13,13 @@
 //   shaders that read them at a screen place (the puddles, the night roads)
 //   and overlays showing them then need nothing of their own.
 
+#include "core/log.h"
+#include "core/sections.h"
 #include "gfx/block_decode.h"
 #include "gfx/device.h"
 #include "gfx/vitagl/draw_profile.h"
 #include "gfx/vitagl/programs.h"
 #include "gfx/vitagl/uniforms.h"
-#include "core/log.h"
-#include "core/sections.h"
 #include "platform/platform.h"
 
 #include <psp2/display.h>
@@ -209,15 +209,15 @@ private:
 
 // A GL texture's sampler state before any draw has set it (no draw asks
 // for a lodBias of -1).
-constexpr Sampler kUnsetSampler{Filter::Nearest, Filter::Nearest, Filter::Nearest, AddressMode::Clamp,
-                                AddressMode::Clamp, -1.0f};
+constexpr Sampler kUnsetSampler{Filter::Nearest,    Filter::Nearest,    Filter::Nearest,
+                                AddressMode::Clamp, AddressMode::Clamp, -1.0f};
 
 // A texture as the device keeps it.
 struct Texture {
     GLuint gl = 0;
     uint32_t width = 0, height = 0;
     bool mipmapped = false;
-    uint32_t cubeFace = 0;  // a cube atlas: the side of a face (0: a plain 2D texture)
+    uint32_t cubeFace = 0;   // a cube atlas: the side of a face (0: a plain 2D texture)
     GLuint framebuffer = 0;  // a render texture or render cube
     bool standIn = false;    // a one-colour stand-in: any sampler state does
     uint64_t bytes = 0;      // the pixels it keeps, about (Device::holding)
@@ -307,8 +307,8 @@ public:
             t.mipmapped = true;
             for (size_t i = 1; i < levels.size(); ++i) t.bytes += levels[i].size;
         } else if (format == TextureFormat::RGBA8) {
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, GLsizei(t.width), GLsizei(t.height), 0, GL_RGBA,
-                         GL_UNSIGNED_BYTE, levels[0].data);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, GLsizei(t.width), GLsizei(t.height), 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                         levels[0].data);
         } else if (powerOfTwo(t.width) && powerOfTwo(t.height)) {
             const GLenum gl = format == TextureFormat::BC1   ? GL_COMPRESSED_RGBA_S3TC_DXT1_EXT
                               : format == TextureFormat::BC2 ? GL_COMPRESSED_RGBA_S3TC_DXT3_EXT
@@ -469,12 +469,18 @@ public:
         if (cube && cube->cubeFace) {
             // A face of a render cube: its cell of the atlas, square.
             const int side = int(cube->cubeFace);
-            target = {cube->framebuffer, (params.target.face % 3) * side, (params.target.face / 3) * side, side, side,
-                      int(cube->height), true, true};
+            target = {cube->framebuffer,
+                      (params.target.face % 3) * side,
+                      (params.target.face / 3) * side,
+                      side,
+                      side,
+                      int(cube->height),
+                      true,
+                      true};
             aspect = 1.0f;
         } else if (texture && texture->framebuffer) {
-            target = {texture->framebuffer, 0, 0, int(texture->width), int(texture->height), int(texture->height),
-                      true};
+            target = {texture->framebuffer, 0,   0, int(texture->width), int(texture->height),
+                      int(texture->height), true};
             aspect = texture->height ? float(texture->width) / float(texture->height) : 1.0f;
         } else {
             // The screen; through a kept frame when the brightness ramps.
@@ -560,11 +566,11 @@ public:
         // flares"). Other additive draws without a depth test go over all.
         const bool queryless = call.occlusion;
         const bool overDepth = !call.depthTest && call.blend == BlendMode::Additive && !call.overlay && !queryless;
-        const BlendMode blend =
-            call.overlay ? (call.blend == BlendMode::Opaque || call.blend == BlendMode::Additive ? call.blend
-                                                                                                : BlendMode::AlphaBlend)
-            : overDepth  ? BlendMode::Additive
-                         : call.blend;
+        const BlendMode blend = call.overlay ? (call.blend == BlendMode::Opaque || call.blend == BlendMode::Additive
+                                                    ? call.blend
+                                                    : BlendMode::AlphaBlend)
+                                : overDepth  ? BlendMode::Additive
+                                             : call.blend;
 
         ModelVariant variant = variantOf(call, blend);
         Program* program = programs_->model(variant);
@@ -613,7 +619,8 @@ public:
         profile_->mark(Part::Textures);
         fillUniforms(call, blend, variant);
         profile_->mark(Part::Uniforms);
-        profile_->count(DrawProfile::Counter::UniformsSent, program->set(vertexUniforms_, fragmentUniforms_, viewCount_));
+        profile_->count(DrawProfile::Counter::UniformsSent,
+                        program->set(vertexUniforms_, fragmentUniforms_, viewCount_));
         profile_->mark(Part::Send);
         if (profile_->probe() == DrawProfile::Probe::OnePixel) {
             glScissor(0, 0, 1, 1);
@@ -1046,6 +1053,7 @@ private:
         fu.lightModel[2] = call.fade[0];
         fu.lightModel[3] = call.fade[1] > call.fade[0] ? 1.0f / (call.fade[1] - call.fade[0]) : 0.0f;
         std::memcpy(fu.lightParams, call.lightParams, sizeof fu.lightParams);
+        fu.lightDirection[3] = call.lightScale;
         if (call.shading == Shading::Sea) {
             fu.seaLayer[0] = call.sea.tile[0];
             fu.seaLayer[1] = call.sea.tile[1];
@@ -1059,7 +1067,7 @@ private:
             const Atmosphere& a = atmosphere_;
             for (int i = 0; i < 2; ++i) {
                 const float* colour = call.unsortedLights ? a.unsortedColour[i] : a.lights[i].colour;
-                std::memcpy(fu.atmosphereLight[i], colour, 3 * sizeof(float));
+                for (int c = 0; c < 3; ++c) fu.atmosphereLight[i][c] = colour[c] * call.lightScale;
             }
         }
         // Only unblended draws choose their written alpha: a blended draw's

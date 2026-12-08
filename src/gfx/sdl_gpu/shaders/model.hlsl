@@ -193,7 +193,7 @@ SamplerState reflectionSampler : register(s5, space2);
 cbuffer FragmentUniforms : register(b0, space3)
 {
     float4 tint;
-    float4 lightDirection;  // xyz: direction the light travels
+    float4 lightDirection;  // xyz: direction the light travels, w: DrawCall::lightScale
     float4 options;         // x: alpha-test threshold (0 = off), y: gfx::DebugView (overlays: -1 =
                             // DrawCall::vertexAlpha), z: gfx::Shading,
                             // w: 1 = light with the atmosphere below
@@ -408,7 +408,7 @@ float4 shade(VertexOutput input)
         float facing = saturate(dot(n, toCamera));
         float3 base = tint.rgb;
         if (paintPearl.w > 0.0) base = lerp(paintPearl.rgb, base, pow(facing, paintPearl.w));
-        float diffuse = saturate(dot(n, -lightDirection.xyz));
+        float diffuse = saturate(dot(n, -lightDirection.xyz)) * lightDirection.w;
         float lighting = 0.35 + 0.65 * diffuse;
         if (cloudOn.x == 1.0)
         {
@@ -416,7 +416,7 @@ float4 shade(VertexOutput input)
             lighting *= cloudTexture.Sample(cloudSampler, cloudUv).g * 0.7 + 0.5;
         }
         float3 halfVector = normalize(toCamera - lightDirection.xyz);
-        float specular = pow(saturate(dot(n, halfVector)), max(paintMetallic.w, 1.0));
+        float specular = pow(saturate(dot(n, halfVector)), max(paintMetallic.w, 1.0)) * lightDirection.w;
         float3 flakes = secondTexture.Sample(secondSampler, input.uv * 32.0).rgb - 0.5;
         float4 environment = environmentTexture.Sample(environmentSampler, reflect(-toCamera, n) + flakes * 0.04);
         float fresnel = saturate(lerp(glassFresnel.y, glassFresnel.x, facing));
