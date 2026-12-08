@@ -198,6 +198,9 @@ public:
         bool moving = false;   // on a moving object (an aircraft's lights)
     };
     const std::vector<PlacedFlare>& lightFlares() const { return lightFlares_; }
+    // The lamps: every light node's world position (cm), in load order (the
+    // night shadows' game::LampGrid).
+    const std::vector<core::Vec3>& lamps() const { return lamps_; }
     // Marker nodes (crowds, cruise moves, tunnel and reverb zones), in
     // world space (game::TrackZones reads the zones).
     struct PlacedMarker {
@@ -225,6 +228,7 @@ public:
 private:
     std::string atmosphereText_;
     std::vector<PlacedEffect> placedEffects_;
+    std::vector<core::Vec3> lamps_;
     std::vector<PlacedFlare> lightFlares_;
     std::vector<PlacedMarker> markers_;
     // The moving objects: per spline its mover, the spline's placement and,

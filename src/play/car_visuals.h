@@ -11,6 +11,7 @@
 #include "assets/effects/effect_defs.h"
 #include "assets/effects/surface_effects.h"
 #include "game/race/car_light.h"
+#include "game/race/lamp_grid.h"
 #include "game/race/track_zones.h"
 #include "game/race/weather.h"
 #include "physics/collision_mesh.h"
@@ -95,6 +96,10 @@ private:
     void drawGroundDecals(gfx::Device& device);
     // By day only: the game's night (two shadows from lamps) is not ported.
     std::vector<std::unique_ptr<scene::ProjectedShadow>> projectedShadows_;
+    // At night a second shadow per car: the two fall from the two lamps of
+    // the car's cell of lampGrid_ (the first takes projectedShadows_).
+    std::vector<std::unique_ptr<scene::ProjectedShadow>> secondShadows_;
+    game::LampGrid lampGrid_;
     // Each car's light level (game::CarLight), stepped a game frame (1/60 s)
     // at a time; the tunnels it reads.
     std::vector<game::CarLight> lights_;

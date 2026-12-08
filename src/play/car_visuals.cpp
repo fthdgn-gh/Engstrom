@@ -16,6 +16,7 @@ CarVisuals::CarVisuals(const Shared& shared, const RaceDriver* driver, std::vect
                        const game::WeatherPreset& weather, int seed)
     : shared_(shared), driver_(driver), cars_(std::move(cars)), wet_(weather.wet) {
     for (const auto& m : shared_.track.markers()) zones_.add(m.name, m.shape, m.transform);
+    if (shared_.track.night()) lampGrid_ = game::LampGrid(shared_.track.lamps());
     core::GameFiles scripts(shared_.installDir);
     scripts.mount("scripts.dat");
     if (auto text = scripts.read("surfaceeffects.txt")) {
@@ -107,6 +108,7 @@ void CarVisuals::createGroundDecals(int seed) {
         const scene::CarModel* carModel = driver_->model(i);
         if (!carModel) {
             projectedShadows_.push_back(nullptr);
+            secondShadows_.push_back(nullptr);
             groundDecals_.push_back(nullptr);
             neonColours_.push_back({});
             headlightDecals_.push_back(nullptr);
@@ -116,9 +118,12 @@ void CarVisuals::createGroundDecals(int seed) {
         const bool hasNeon = look ? look->neon : i != driver_->session().playerIndex() && !palette.empty();
         gfx::DrawCall carNeon = neon;
         if (!hasNeon) carNeon.texture = 0;
-        projectedShadows_.push_back(carModel->hasCasters() && !shared_.track.night()
-                                        ? std::make_unique<scene::ProjectedShadow>(shared_.device)
-                                        : nullptr);
+        // One shadow by day (the sun's), two at night (the lamps').
+        const bool night = shared_.track.night();
+        projectedShadows_.push_back(carModel->hasCasters() ? std::make_unique<scene::ProjectedShadow>(shared_.device)
+                                                           : nullptr);
+        secondShadows_.push_back(
+            carModel->hasCasters() && night ? std::make_unique<scene::ProjectedShadow>(shared_.device) : nullptr);
         const core::Vec3 lo = carModel->modelBoundsMin(), hi = carModel->modelBoundsMax();
         groundDecals_.push_back(std::make_unique<scene::GroundDecal>(
             shared_.device, scene::GroundDecal::shadowFootprint(lo, hi), shadow, carNeon));
@@ -188,18 +193,38 @@ float CarVisuals::shade(size_t car) const {
 }
 
 void CarVisuals::renderShadows(const core::Vec3& eye, bool widescreen) {
-    // The sun's way (LightDirection1); as strong as the car's light level
-    // over 0.7 (docs/formats/effects.md, "Car shadow and neon").
+    // By day the sun's way (LightDirection1), as strong as the car's light
+    // level over 0.7; at night from the two lamps of the car's cell, the
+    // first as strong as that, the second at full strength, each fading
+    // with the lamp's distance (docs/formats/effects.md, "Car shadow and
+    // neon" and "Night shadows").
     const gfx::Atmosphere* atmosphere = shared_.track.atmosphere();
     const scene::GroundDecal::GroundQuery query = groundQuery();
+    const bool night = shared_.track.night();
     for (size_t i = 0; driver_ && i < projectedShadows_.size(); ++i) {
         scene::ProjectedShadow* shadow = projectedShadows_[i].get();
+        scene::ProjectedShadow* second = i < secondShadows_.size() ? secondShadows_[i].get() : nullptr;
         const scene::CarModel* model = driver_->model(int(i));
         if (!shadow || !model) continue;
-        if (shadows_ && int(i) != hidden_ && atmosphere && shadow->inRange(*model, eye)) {
+        shadow->clear();
+        if (second) second->clear();
+        if (!shadows_ || int(i) == hidden_ || !atmosphere || !shadow->inRange(*model, eye)) continue;
+        if (!night) {
             shadow->update(*model, atmosphere->lights[0].direction, shade(i), widescreen, query);
-        } else {
-            shadow->clear();
+            continue;
+        }
+        const core::Mat4 p = driver_->placement(int(i));
+        const core::Vec3 car{p.m[3], p.m[7], p.m[11]};
+        const auto [nearest, next] = lampGrid_.lampsAt(car);
+        if (nearest < 0) continue;
+        const int lamps[2] = {nearest, next};
+        scene::ProjectedShadow* shadows[2] = {shadow, second};
+        for (int k = 0; k < 2; ++k) {
+            if (!shadows[k]) continue;
+            const core::Vec3 d = car - lampGrid_.lamps()[size_t(lamps[k])];
+            const float fade = std::max(2.0f - 0.001f * std::sqrt(d.x * d.x + d.z * d.z), 0.0f);
+            const core::Vec3 way = d * (1.0f / (std::sqrt(core::dot(d, d)) + 1e-6f));
+            shadows[k]->update(*model, way, (k == 0 ? shade(i) : 1.0f) * fade, widescreen, query);
         }
     }
 }
@@ -214,6 +239,7 @@ void CarVisuals::drawGroundDecals(gfx::Device& device) {
         const core::Mat4 placement = driver_->placement(int(i));
         // The projected shadow first, as the game's list has it.
         if (i < projectedShadows_.size() && projectedShadows_[i] && shadows_) projectedShadows_[i]->draw(device);
+        if (i < secondShadows_.size() && secondShadows_[i] && shadows_) secondShadows_[i]->draw(device);
         decal->update(placement, query);
         if (decal->hasNeon()) {
             // Full colour at night; by day x (0.4 - 0.1 s), s the car's light

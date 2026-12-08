@@ -62,6 +62,7 @@ add_library(engstrom_game STATIC
     race/replay.cpp
     race/route_line.cpp
     race/car_light.cpp
+    race/lamp_grid.cpp
     race/track_zones.cpp
     race/weather.cpp
 )

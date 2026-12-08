@@ -139,3 +139,8 @@ target_link_libraries(player_controls_test PRIVATE engstrom_play)
 target_compile_options(player_controls_test PRIVATE ${ENGSTROM_WARNINGS})
 target_compile_definitions(player_controls_test PRIVATE ENGSTROM_CONFIG_DIR="${PROJECT_SOURCE_DIR}/config")
 add_test(NAME player_controls COMMAND player_controls_test)
+
+add_executable(lamp_grid_test lamp_grid_test.cpp)
+target_link_libraries(lamp_grid_test PRIVATE engstrom_game)
+target_compile_options(lamp_grid_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME lamp_grid COMMAND lamp_grid_test)

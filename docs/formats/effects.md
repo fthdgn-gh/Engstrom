@@ -527,11 +527,38 @@ option only gates the drawing):
   Whether the shader's tap offset really reaches it on PC is open: if not,
   the four taps coincide.
 
-At night (`Night`) or with `WorldShadowAdditive` the game makes two such
-shadows per car, cast away from the two nearest of some scene objects in a
-grid (what they are is open), fading out 20 m from them. That grid is not
-decoded, so the port has no projected shadows at night. Port:
-`scene::ProjectedShadow`, `CarModel::drawSilhouette`.
+Port: `scene::ProjectedShadow`, `CarModel::drawSilhouette`.
+
+### Night shadows
+
+At night (an atmosphere with `Night` or `WorldShadowAdditive`; shipped,
+the night ones only) each car has two projected shadows instead of the
+sun's, cast away from street lamps.
+
+- **The lamps**: every light node of the `.dlh` files loaded for the race
+  (on shipped tracks the light-flare files, 118 to 373 lamps), at their
+  placements' world positions, in load order: route entry, then placement
+  order.
+- **The grid** (built at load from the lamps' x and z; fewer than two
+  lamps: none): over the lamps' bounding box, with s the smallest
+  horizontal distance between two lamps (at least 2000 cm), the columns
+  are round(x span × 2 / s), the rows likewise in z (Engstrom District:
+  73 × 105). Each cell keeps the two lamps nearest its centre
+  (horizontally) among those within ceil(5000 × 2 / s) cells of their own
+  cell (their index round(span fraction × n − 0.5)); on a tie the earlier
+  lamp stays. Every cell starts as (lamp 0, lamp 1) unreached, so a cell no
+  lamp reaches keeps that, and one only lamp 0 reaches ends as (0, 0).
+- **Each frame**: the cell under the car (its x and z, truncated, clamped
+  to the grid) gives the nearest lamp for the first shadow and the second
+  for the other. Each is cast along the car's position minus the lamp's
+  (in 3-D), with strength × max(2 − 0.001 × horizontal distance in cm, 0):
+  twice the day's darkness under a lamp, gone 20 m from it. The first
+  shadow's strength is the car's light level over 0.7 (as by day), the
+  second's 1.
+
+Open: the game converts with the rounding of the thread that loads the
+race, taken as round to nearest (truncating would make some grids one
+column or row smaller). Port: `game::LampGrid`, `CarVisuals::renderShadows`.
 
 ### Leaves and litter (BASE_TYPE LEAVES)
 

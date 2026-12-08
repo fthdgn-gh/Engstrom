@@ -1207,6 +1207,7 @@ void TrackModel::addPlacement(const assets::DlhFile& file, const assets::DlhPlac
     // (the game keeps inverse(parent) x matrix as the local one).
     const core::Mat4 transform = core::Mat4::fromArray(p.matrix.data());
     const assets::DlhNode& node = file.nodes[p.node];
+    if (node.type == assets::DlhNode::Light) lamps_.push_back({transform.m[3], transform.m[7], transform.m[11]});
     if (node.type == assets::DlhNode::EffectRef) {
         const std::string lower = core::toLower(node.name);
         if (lower.rfind("effect_", 0) == 0) placedEffects_.push_back({node.name.substr(7), transform});
