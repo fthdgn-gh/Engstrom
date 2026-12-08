@@ -340,6 +340,7 @@ private:
     std::unique_ptr<Exposure> exposure_;
     std::unique_ptr<PauseMenu> pause_;
     std::unique_ptr<TouchKeys> touchKeys_;  // player 1's touch keys (a phone's, the Vita's)
+    bool brakeReverses_ = false;            // player 1's HOLD BRAKE TO REVERSE (the touch keys' aside)
     bool pauseRequested_ = false;
     bool hudInIntro_ = false;   // resumed during the intro: the driving HUD shows over the rest of it
     bool selectWaits_ = false;  // resumed with SELECT: the opening does not take it as a skip until let go

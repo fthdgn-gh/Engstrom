@@ -75,18 +75,22 @@ player 1's, in a race on one screen:
   centre; sliding steers, `pad-range` pixels a full lock; it keeps its
   finger until let go) or `buttons` (‹ ›). With no accelerometer, `tilt`
   steers by the pad.
-- **Reversing**: there is no REVERSE key; Android starts with HOLD BRAKE TO
-  REVERSE on (config/defaults/android-arm64.toml).
+- **Reversing**: there is no REVERSE key: while the keys show, the brake
+  held at a standstill reverses whatever HOLD BRAKE TO REVERSE says (the
+  player's own choice back once a pad or key is used).
 - **Keys hidden**: a tap is the UI's SELECT: it skips the intro, takes the
   pause's and the results' highlighted row.
-- **The Vita**: its front screen works the same; the rear touchpad is not
-  read. Its keys show once the screen is touched (its own controls are a
-  pad), steering by the pad.
 
 ## Open
 
 - The race keys: the tilt's sign and feel, the keys' sizes, checked on the
   phone; the edge swipes the system takes (Back, the bars) near the keys.
+- 16:9 screens (the Vita, older phones) have no side strips: the steering
+  pad and GAS sit over the HUD's map and dials. They need their own places.
+- The Vita: its front screen should work the same, keys shown once touched,
+  steering by the pad (config/defaults/vita.toml). Not yet built or tried:
+  the rear touchpad is left out by SDL's name for it, "Back" (SDL2's; to
+  check in VitaSDK's SDL3).
 - The race's own menus (pause, results): taps on their rows, not just
   SELECT.
 - Screens that are not menus: the name keyboard, buttons (`button_focus`),

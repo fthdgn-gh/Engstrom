@@ -216,8 +216,8 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         driver_->setHeadlights(track_->night() || c.wet);
         driver_->setStickSensitivity(c.stickSensitivity);
         driver_->setWheel(c.steeringWheel, c.speedDependentSteering);
-        driver_->setBrakeReverses(firstSideways_ ||
-                                  (c.playerControls ? c.playerControls->brakeReverses() : c.brakeReverses));
+        brakeReverses_ = firstSideways_ || (c.playerControls ? c.playerControls->brakeReverses() : c.brakeReverses);
+        driver_->setBrakeReverses(brakeReverses_ || (touchKeys_ && touchKeys_->shown()));
         // Recorded (to save it, and in a race for the results menu's REPLAY).
         // (A SOLO run records nothing: it has no results to replay from.)
         // (Nor does a career test drive: it has no results and no end.)
@@ -769,8 +769,8 @@ void TrackSession::applyOptions() {
     if (driver_) {
         driver_->setStickSensitivity(c.stickSensitivity);
         driver_->setWheel(c.steeringWheel, c.speedDependentSteering);
-        driver_->setBrakeReverses(firstSideways_ ||
-                                  (c.playerControls ? c.playerControls->brakeReverses() : c.brakeReverses));
+        brakeReverses_ = firstSideways_ || (c.playerControls ? c.playerControls->brakeReverses() : c.brakeReverses);
+        driver_->setBrakeReverses(brakeReverses_ || (touchKeys_ && touchKeys_->shown()));
         driver_->setAutoGears(c.autoGears);
         if (!driver_->replaying()) driver_->setHardAi(c.hardAi);  // (a replay plays its own back)
     }
@@ -826,7 +826,11 @@ TrackSession::Event TrackSession::update(float seconds) {
         const platform::Devices& devices = window_.devices();
         const bool driving = !replayScreen_ && !driver_->session().over() && !(pause_ && pause_->frozen()) &&
                              !(opening_ && opening_->inIntro()) && driver_->session().playerIndex() >= 0;
+        const bool wasShown = touchKeys_->shown();
         touchKeys_->update(devices, seconds, driving, *actions_);
+        // The keys have no REVERSE: while they show, the brake held at a
+        // standstill reverses, whatever the CONTROLS page says.
+        if (touchKeys_->shown() != wasShown) driver_->setBrakeReverses(brakeReverses_ || touchKeys_->shown());
         if (!touchKeys_->shown() && touchKeys_->tapped(devices)) uiActions_->feed({{"SELECT", 1.0f}});
     }
     actions_->update(window_.devices(), seconds);
