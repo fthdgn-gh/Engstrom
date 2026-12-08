@@ -468,12 +468,25 @@ Spec ABlend additive with `gen_neon` in the neon colour.
 Neon: the car record's visual slot 9; when the game randomises a car's
 parts it fits neon to every car, its colour one of
 `cardefs.txt`'s `[NeonColour]` list (six). Each frame: full
-colour at night; by day × (0.4 − 0.1 s), s the car's light level / 0.7
-(the level's source not decoded); × (1 − clamp(4 (1 − up.y), 0, 1)), off
+colour at night; by day × (0.4 − 0.1 s), s = min(the car's light level /
+0.7, 1) (below); × (1 − clamp(4 (1 − up.y), 0, 1)), off
 past about 41° of tilt; alpha 0x80 (the pixel shader takes alpha from the
 texture only). Damage above 0.5 makes it flicker off one frame in four;
-above 0.99 it is gone. Port: `scene::GroundDecal` (s = 1; the player's car
+above 0.99 it is gone. Port: `scene::GroundDecal` (the player's car
 has no neon until the visual parts are decoded).
+
+**The car's light level** L (0..1): how lit the ground round the car is,
+from the track's light map (`.sqh`, "Byte maps" in track.md), stepped once
+a game frame. Once the car is more than 100 cm from where the map was last
+read (and at the start), the target is the mean of four texels at world
+x ± 140 cm and z ± 140 cm round it (the cross does not turn with the car),
+0 in a tunnel zone or with no map. L starts at the target, then moves
+towards it by at most 4·10⁻⁵ × max(speed, 500) a frame (speed in cm/s,
+the last frame's), clamped to 0..1. Its share s = min(L / 0.7, 1) dims
+the neon by day and sets the projected shadow's strength (0.25 × s): a car
+in the map's shade casts almost none. By day the game also scales the
+car's own two directional lights by L (not the ambient), which the port
+does not do yet. Port: `game::CarLight`.
 
 **Headlight beam** (night only, made with the car): a second
 decal of the same kind per car, with no shadow texture and `headlight_b`

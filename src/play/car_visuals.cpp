@@ -15,6 +15,7 @@ namespace play {
 CarVisuals::CarVisuals(const Shared& shared, const RaceDriver* driver, std::vector<const scene::CarModel*> cars,
                        const game::WeatherPreset& weather, int seed)
     : shared_(shared), driver_(driver), cars_(std::move(cars)), wet_(weather.wet) {
+    for (const auto& m : shared_.track.markers()) zones_.add(m.name, m.shape, m.transform);
     core::GameFiles scripts(shared_.installDir);
     scripts.mount("scripts.dat");
     if (auto text = scripts.read("surfaceeffects.txt")) {
@@ -31,6 +32,7 @@ CarVisuals::CarVisuals(const Shared& shared, const RaceDriver* driver, std::vect
 
 void CarVisuals::update(float seconds, float wetness) {
     if (driver_) {
+        stepLights(seconds);
         laySkidMarks();
         driveWheelSmoke(wetness);
         driveSparks(seconds, wetness);
@@ -161,9 +163,33 @@ scene::GroundDecal::GroundQuery CarVisuals::groundQuery() const {
     };
 }
 
+void CarVisuals::stepLights(float seconds) {
+    // The game steps it once a frame at 60 frames a second, its pace per
+    // step (docs/formats/effects.md, "The car's light level").
+    const int cars = driver_->session().carCount();
+    if (lights_.size() != size_t(cars)) {
+        lights_.assign(size_t(cars), {});
+        lightClock_ = 1.0f / 60.0f;  // read at once
+    }
+    lightClock_ += seconds;
+    while (lightClock_ >= 1.0f / 60.0f) {
+        lightClock_ -= 1.0f / 60.0f;
+        for (int i = 0; i < cars; ++i) {
+            const core::Mat4 p = driver_->placement(i);
+            const core::Vec3 v = driver_->session().car(i).vehicle->velocity();  // m/s
+            lights_[size_t(i)].tick(shared_.track.lightMap(), &zones_, {p.m[3], p.m[7], p.m[11]},
+                                    100.0f * std::sqrt(core::dot(v, v)));
+        }
+    }
+}
+
+float CarVisuals::shade(size_t car) const {
+    return car < lights_.size() ? lights_[car].shade() : 1.0f;
+}
+
 void CarVisuals::renderShadows(const core::Vec3& eye, bool widescreen) {
-    // The sun's way (LightDirection1); the car's light level taken as 1, as
-    // the decal's (docs/formats/effects.md, "Car shadow and neon").
+    // The sun's way (LightDirection1); as strong as the car's light level
+    // over 0.7 (docs/formats/effects.md, "Car shadow and neon").
     const gfx::Atmosphere* atmosphere = shared_.track.atmosphere();
     const scene::GroundDecal::GroundQuery query = groundQuery();
     for (size_t i = 0; driver_ && i < projectedShadows_.size(); ++i) {
@@ -171,7 +197,7 @@ void CarVisuals::renderShadows(const core::Vec3& eye, bool widescreen) {
         const scene::CarModel* model = driver_->model(int(i));
         if (!shadow || !model) continue;
         if (shadows_ && int(i) != hidden_ && atmosphere && shadow->inRange(*model, eye)) {
-            shadow->update(*model, atmosphere->lights[0].direction, 1.0f, widescreen, query);
+            shadow->update(*model, atmosphere->lights[0].direction, shade(i), widescreen, query);
         } else {
             shadow->clear();
         }
@@ -191,9 +217,8 @@ void CarVisuals::drawGroundDecals(gfx::Device& device) {
         decal->update(placement, query);
         if (decal->hasNeon()) {
             // Full colour at night; by day x (0.4 - 0.1 s), s the car's light
-            // level over 0.7 (not decoded: s = 1); off as the car tilts past
-            // up.y = 0.75; alpha 0x80.
-            const float day = shared_.track.night() ? 1.0f : 0.4f - 0.1f * 1.0f;
+            // level over 0.7; off as the car tilts past up.y = 0.75; alpha 0x80.
+            const float day = shared_.track.night() ? 1.0f : 0.4f - 0.1f * shade(i);
             const float tilt = std::clamp(4.0f * (1.0f - placement.m[5]), 0.0f, 1.0f);
             float rgba[4] = {0, 0, 0, 128};
             for (int k = 0; k < 3; ++k) {
