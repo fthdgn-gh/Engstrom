@@ -119,10 +119,9 @@ player 1's, in a race on one screen:
   phone; the edge swipes the system takes (Back, the bars) near the keys.
 - 16:9 screens (the Vita, older phones) have no side strips: the steering
   pad and GAS sit over the HUD's map and dials. They need their own places.
-- The Vita: its front screen should work the same, keys shown once touched,
-  steering by the pad (config/defaults/vita.toml). Not yet built or tried:
-  the rear touchpad is left out by SDL's name for it, "Back" (SDL2's; to
-  check in VitaSDK's SDL3).
+- The Vita: the front screen's keys work (tried on a Vita with CI's build,
+  2026-12-09). To check: the rear touchpad stays out (SDL's "Back" panel),
+  and the keys at 16:9 (above).
 - Screens that are not menus: the name keyboard, the colour chart, the
   dealer's lists (the options pages' buttons and arrows take taps).
 - Sliders and LEFT / RIGHT options by swiping on the row.
