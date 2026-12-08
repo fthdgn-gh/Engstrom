@@ -38,6 +38,7 @@ public:
     // change, `save` as a page is left.
     struct OptionsHooks {
         game::Options* options = nullptr;
+        bool touch = false;  // OPTIONS has TOUCH (the screen takes fingers)
         std::function<void()> changed, save;
         // Split screen: player 2's CONTROLS page (Engstrom's; their OPTIONS
         // list shows CONTROLS), and what follows their DONE on it.
@@ -125,7 +126,7 @@ private:
     OptionsHooks optionsHooks_;
     std::unique_ptr<OptionsScreens> options_;
     std::unique_ptr<FrontEndWindow> optionsBg_, optionsMenu_;       // made as first opened
-    std::map<std::string, std::unique_ptr<FrontEndWindow>> pages_;  // by window name, made as first opened
+    std::map<std::string, std::unique_ptr<FrontEndWindow>> pages_;  // by kind, made as first opened
     FrontEndWindow* page_ = nullptr;                                // the open page
     std::string pageKind_;                                          // its kind (OptionsAudio, ...)
     State state_ = State::Closed;

@@ -6,6 +6,8 @@
 // (signed distances), white with a dark edge, so the keys read over any
 // scene; tinted when drawn.
 
+#include "play/touch_shapes.h"
+
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -16,6 +18,9 @@ namespace play {
 // square, as RGBA (4 bytes a pixel, rows from the top); empty for a name
 // there is no picture for.
 std::vector<uint8_t> touchIcon(const std::string& icon, int size);
+
+// The picture's shape in a unit square (null: none of that name).
+const touch_shapes::Shape* touchIconShape(const std::string& icon);
 
 // The names there are pictures for.
 const std::vector<std::string>& touchIconNames();

@@ -25,8 +25,9 @@
 //                                               the triggers pulled)
 //   pad_unplug, pad_plug                        the virtual pad disconnected,
 //                                               connected again
-//   tap:<x>:<y>                                 a finger's tap there (fractions
-//                                               of the window: tap:0.5:0.25)
+//   tap:<x>:<y>[:<seconds>]                     a finger's tap there (fractions
+//                                               of the window: tap:0.5:0.25),
+//                                               held that long (0.08 s)
 //   <key or pad word>:<seconds>                 hold it that long (up:20 drives)
 //   until:<screen>                              wait until that screen is up (a front
 //                                               end window's name, or `race`), then

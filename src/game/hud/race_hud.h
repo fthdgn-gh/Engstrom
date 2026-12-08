@@ -91,6 +91,8 @@ std::string formatRaceTime(float seconds);
 
 class RaceHud {
 public:
+    static constexpr float kNitroTank = 15.0f;  // the N2O meter shows nitro left x 1/15
+
     struct Options {
         bool mph = true;  // speed in mph (the game's option); false: km/h
         // The car's HUD colours (0..1): the panels' and the readouts'.

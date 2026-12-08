@@ -43,6 +43,7 @@ add_library(engstrom_play STATIC
     track_effects.cpp
     touch_icons.cpp
     touch_keys.cpp
+    touch_looks.cpp
     track_session.cpp
     screen_fade.cpp
     showroom_view.cpp

@@ -15,19 +15,61 @@ namespace {
 constexpr const char* kFont = "goodtime11";
 constexpr int kDiscSegments = 32;
 
-// The keys' look: dark glass, lighter while pressed; GAS in the accent.
+// A key without a picture: a box and its label.
 constexpr float kFill[4] = {0.05f, 0.05f, 0.07f, 0.38f};
 constexpr float kPressed[4] = {0.85f, 0.85f, 0.9f, 0.45f};
-constexpr float kAccent[4] = {0.95f, 0.45f, 0.08f, 0.42f};
-constexpr float kAccentPressed[4] = {1.0f, 0.6f, 0.2f, 0.7f};
 constexpr float kLabel[4] = {1.0f, 1.0f, 1.0f, 0.85f};
 constexpr float kThumb[4] = {1.0f, 1.0f, 1.0f, 0.35f};
-// The pictures: white, see-through until pressed; GAS in the accent.
-constexpr float kIcon[4] = {1.0f, 1.0f, 1.0f, 0.62f};
-constexpr float kIconPressed[4] = {1.0f, 1.0f, 1.0f, 0.95f};
-constexpr float kIconAccent[4] = {1.0f, 0.55f, 0.15f, 0.8f};
-constexpr float kIconAccentPressed[4] = {1.0f, 0.72f, 0.35f, 1.0f};
-constexpr int kIconSize = 256;  // the largest level's pixels (then halves)
+// The plates' pixels a layout unit at most (a 540-tall screen's pixel).
+constexpr float kMaxScale = 2.0f;
+
+// A layer's texture with its smaller levels (each half the last, down to 4
+// pixels on its shorter side), the colours weighed by their cover.
+gfx::TextureId layerTexture(gfx::Device& device, const TouchLayer& layer) {
+    std::vector<std::vector<uint8_t>> pixels{layer.rgba};
+    std::vector<std::pair<int, int>> sizes{{layer.width, layer.height}};
+    while (std::min(sizes.back().first, sizes.back().second) >= 8) {
+        const auto [w, h] = sizes.back();
+        const int nw = w / 2, nh = h / 2;
+        const std::vector<uint8_t>& from = pixels.back();
+        std::vector<uint8_t> to(size_t(nw) * size_t(nh) * 4);
+        for (int y = 0; y < nh; ++y) {
+            for (int x = 0; x < nw; ++x) {
+                float sum[4] = {0, 0, 0, 0};
+                for (int dy = 0; dy < 2; ++dy) {
+                    for (int dx = 0; dx < 2; ++dx) {
+                        const uint8_t* p = &from[(size_t(y * 2 + dy) * size_t(w) + size_t(x * 2 + dx)) * 4];
+                        const float a = p[3] / 255.0f;
+                        for (int c = 0; c < 3; ++c) sum[c] += p[c] * a;
+                        sum[3] += a;
+                    }
+                }
+                uint8_t* q = &to[(size_t(y) * size_t(nw) + size_t(x)) * 4];
+                for (int c = 0; c < 3; ++c) q[c] = sum[3] > 0.0f ? uint8_t(std::lround(sum[c] / sum[3])) : 0;
+                q[3] = uint8_t(std::lround(sum[3] / 4.0f * 255.0f));
+            }
+        }
+        pixels.push_back(std::move(to));
+        sizes.emplace_back(nw, nh);
+    }
+    std::vector<gfx::TextureLevel> levels;
+    for (size_t i = 0; i < pixels.size(); ++i)
+        levels.push_back({uint32_t(sizes[i].first), uint32_t(sizes[i].second), pixels[i].data(), pixels[i].size()});
+    return device.createTexture(gfx::TextureFormat::RGBA8, levels);
+}
+
+// A key's plate: its box, or a centred square of it (a disc's).
+struct Plate {
+    float x, y, w, h;
+};
+
+Plate plateOf(const input::TouchDriving::Shown& s, float width, float height) {
+    const input::TouchKey& k = *s.key;
+    if (k.kind != input::TouchKey::Kind::Pad && !k.round) return {s.x, s.y, s.w, s.h};
+    const float side = std::min(s.w * width, s.h * height) * touchPlateShare(k);
+    const float w = side / width, h = side / height;
+    return {s.x + (s.w - w) * 0.5f, s.y + (s.h - h) * 0.5f, w, h};
+}
 
 gfx::Vertex corner(float x, float y) {
     gfx::Vertex v{};
@@ -47,6 +89,7 @@ TouchKeys::TouchKeys(gfx::Device& device, const std::string& raceType, const Opt
     layout_ = settings_.layoutFor(raceType);
     options_.steering = options.steering;
     options_.manualGears = options.manualGears;
+    style_ = options.style;
     if (layout_) core::logInfo("touch: the " + layout_->name + " keys (" + raceType + ")");
     // A unit square and a unit disc (0..1), placed by the draw's model.
     square_ = device_.createMesh({corner(0, 0), corner(1, 0), corner(0, 1), corner(1, 1)}, {0, 1, 2, 2, 1, 3});
@@ -58,33 +101,13 @@ TouchKeys::TouchKeys(gfx::Device& device, const std::string& raceType, const Opt
         if (i > 0) fan.insert(fan.end(), {0, uint16_t(i), uint16_t(i + 1)});
     }
     disc_ = device_.createMesh(disc, fan);
-    // The layout's pictures, each drawn once at its levels' sizes.
-    if (layout_) {
-        for (const input::TouchKey& k : layout_->keys) {
-            if (k.icon.empty() || icons_.count(k.icon)) continue;
-            std::vector<std::vector<uint8_t>> pixels;
-            std::vector<gfx::TextureLevel> levels;
-            for (int size = kIconSize; size >= 16; size /= 2) pixels.push_back(touchIcon(k.icon, size));
-            if (pixels.front().empty()) {
-                core::logWarning("touch.toml: no picture \"" + k.icon + "\" (" + k.name + ")");
-                icons_[k.icon] = 0;
-                continue;
-            }
-            int size = kIconSize;
-            for (const auto& level : pixels) {
-                levels.push_back({uint32_t(size), uint32_t(size), level.data(), level.size()});
-                size /= 2;
-            }
-            icons_[k.icon] = device_.createTexture(gfx::TextureFormat::RGBA8, levels);
-        }
-    }
 }
 
 TouchKeys::~TouchKeys() {
     device_.destroyMesh(square_);
     device_.destroyMesh(disc_);
-    for (const auto& [name, texture] : icons_) {
-        if (texture) device_.destroyTexture(texture);
+    for (const auto& [name, look] : looks_) {
+        for (gfx::TextureId t : look.textures) device_.destroyTexture(t);
     }
 }
 
@@ -160,29 +183,74 @@ void TouchKeys::fill(float x, float y, float w, float h, bool round, const float
     device_.draw(call);
 }
 
-void TouchKeys::draw(scene::UiScreen& text, float width, float height) {
+void TouchKeys::makeLooks(float height) {
+    looksMade_ = true;
+    if (!layout_) return;
+    // Each key the options show, its plate at the screen's pixels (at most
+    // kMaxScale a layout unit).
+    const float scale = std::clamp(height / 540.0f, 1.0f, kMaxScale);
+    for (const input::TouchKey& k : layout_->keys) {
+        if (!input::TouchDriving::visible(k, options_) || k.icon.empty() || !touchIconShape(k.icon)) continue;
+        const bool square = k.kind == input::TouchKey::Kind::Pad || k.round;
+        const float w = square ? std::min(k.w, k.h) * touchPlateShare(k) : k.w;
+        const float h = square ? w : k.h;
+        Look& look = looks_[k.name];
+        look.look = touchLook(style_, k, int(std::lround(w * scale)), int(std::lround(h * scale)));
+        for (const TouchLayer& layer : look.look.layers) look.textures.push_back(layerTexture(device_, layer));
+    }
+    core::logInfo(std::string("touch: the keys drawn (") + touchStyleName(style_) + ")");
+}
+
+void TouchKeys::draw(scene::UiScreen& text, float width, float height, const TouchColours& colours, float nitro) {
     if (height > 0.0f) aspect_ = width / height;
+    if (!looksMade_ && height > 0.0f) makeLooks(height);
     if (!shown_) return;
-    // A key's picture, square, as big as fits in its box (a little bigger
-    // pressed); a key with none: a box and its label.
-    std::vector<const input::TouchDriving::Shown*> labelled;
+    // A key's layers over its plate (smaller pressed, in some looks); a
+    // key with none: a box and its label.
+    struct Label {
+        std::string text;
+        float x, y;
+        float rgba[4];
+    };
+    std::vector<Label> labels;
     for (const input::TouchDriving::Shown& s : driving_.shown()) {
         const input::TouchKey& k = *s.key;
         const bool pressed = s.pressed || (k.kind == input::TouchKey::Kind::Pad && driving_.padHeld());
-        const auto icon = icons_.find(k.icon);
-        if (icon == icons_.end() || !icon->second) {
-            const float* colour = k.accent ? (pressed ? kAccentPressed : kAccent) : (pressed ? kPressed : kFill);
-            fill(s.x, s.y, s.w, s.h, k.round, colour);
-            labelled.push_back(&s);
+        const auto found = looks_.find(k.name);
+        if (found == looks_.end()) {
+            fill(s.x, s.y, s.w, s.h, k.round, pressed ? kPressed : kFill);
+            Label l{k.label, s.x + s.w * 0.5f, s.y + s.h * 0.5f, {}};
+            std::copy(kLabel, kLabel + 4, l.rgba);
+            labels.push_back(l);
             continue;
         }
-        // The pad's wheel: half its box.
-        const float share = k.kind == input::TouchKey::Kind::Pad ? 0.5f : pressed ? 1.0f : 0.92f;
-        const float side = std::min(s.w * width, s.h * height) * share;
-        const float w = side / width, h = side / height;
-        const float* colour =
-            k.accent ? (pressed ? kIconAccentPressed : kIconAccent) : (pressed ? kIconPressed : kIcon);
-        fill(s.x + (s.w - w) * 0.5f, s.y + (s.h - h) * 0.5f, w, h, false, colour, icon->second);
+        const TouchLook& look = found->second.look;
+        Plate p = plateOf(s, width, height);
+        if (pressed && look.pressedScale != 1.0f) {
+            const float w = p.w * look.pressedScale, h = p.h * look.pressedScale;
+            p = {p.x + (p.w - w) * 0.5f, p.y + (p.h - h) * 0.5f, w, h};
+        }
+        for (size_t i = 0; i < look.layers.size(); ++i) {
+            const TouchLayer& layer = look.layers[i];
+            if ((layer.when == TouchLayer::When::Down && !pressed) || (layer.when == TouchLayer::When::Up && pressed))
+                continue;
+            float rgba[4];
+            touchTint(style_, layer, k, pressed, colours, nitro, rgba);
+            if (rgba[3] <= 0.0f) continue;
+            const float x0 = p.x + p.w * layer.rect[0], y0 = p.y + p.h * layer.rect[1];
+            fill(x0, y0, p.x + p.w * layer.rect[2] - x0, p.y + p.h * layer.rect[3] - y0, false, rgba,
+                 found->second.textures[i]);
+        }
+        if (look.label) {
+            Label l{k.label, p.x + p.w * 0.5f, p.y + p.h * look.labelY, {}};
+            for (char& c : l.text) {
+                if (c == '|') c = ' ';
+            }
+            TouchLayer text;
+            text.tint = TouchLayer::Tint::Text;
+            touchTint(style_, text, k, pressed, colours, nitro, l.rgba);
+            labels.push_back(l);
+        }
     }
     // The pad's thumb: where the finger landed, and where it is now.
     if (driving_.padHeld()) {
@@ -190,21 +258,22 @@ void TouchKeys::draw(scene::UiScreen& text, float width, float height) {
         fill(driving_.padOriginX() - rx * 0.5f, driving_.padOriginY() - r * 0.5f, rx, r, true, kFill);
         fill(driving_.padNowX() - rx * 0.5f, driving_.padNowY() - r * 0.5f, rx, r, true, kThumb);
     }
-    if (labelled.empty()) return;
+    if (labels.empty()) return;
     // The labels, centred; a "|" breaks the line.
     text.setWholeFrame(true);
     const float step = text.textStep(width, height, kFont, 14.0f);
-    for (const input::TouchDriving::Shown* s : labelled) {
+    for (const Label& label : labels) {
         std::vector<std::string> lines;
         size_t from = 0;
-        for (size_t bar; (bar = s->key->label.find('|', from)) != std::string::npos; from = bar + 1)
-            lines.push_back(s->key->label.substr(from, bar - from));
-        lines.push_back(s->key->label.substr(from));
-        const float cx = (s->x + s->w * 0.5f) * width, cy = (s->y + s->h * 0.5f) * height;
+        for (size_t bar; (bar = label.text.find('|', from)) != std::string::npos; from = bar + 1)
+            lines.push_back(label.text.substr(from, bar - from));
+        lines.push_back(label.text.substr(from));
+        const float cx = label.x * width, cy = label.y * height;
         float baseline = cy + step * 0.35f - step * 0.5f * float(lines.size() - 1);
         for (const std::string& line : lines) {
             const float w = text.textWidth(width, height, kFont, line);
-            text.drawText(device_, width, height, kFont, std::trunc(cx - w * 0.5f), std::trunc(baseline), line, kLabel);
+            text.drawText(device_, width, height, kFont, std::trunc(cx - w * 0.5f), std::trunc(baseline), line,
+                          label.rgba);
             baseline += step;
         }
     }

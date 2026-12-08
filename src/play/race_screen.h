@@ -61,6 +61,9 @@ public:
     void setSound(std::function<void(const std::string&)> sound) { sound_ = std::move(sound); }
     // english.txt's lines (empty if missing).
     const std::vector<std::string>& strings() const { return strings_; }
+    // The HUD's colours (0..1): its panels' and its readouts' (the car's).
+    const float* hudPanel() const { return hudPanel_; }
+    const float* hudText() const { return hudText_; }
     // The window, if there is one (the intro's caption is drawn with it).
     scene::UiScreen* window() { return screen_.get(); }
 
@@ -123,6 +126,8 @@ private:
     std::unique_ptr<scene::RaceMap> raceMap_;
     std::unique_ptr<HudWindow> hudWindow_;
     std::unique_ptr<game::RaceHud> raceHud_;
+    float hudPanel_[3] = {38 / 255.0f, 39 / 255.0f, 194 / 255.0f},
+          hudText_[3] = {182 / 255.0f, 182 / 255.0f, 253 / 255.0f};
     // Split screen: player 2's half of hud_split (raceHud_ is player 1's).
     std::unique_ptr<game::SeatWindow> secondWindow_;
     std::unique_ptr<game::RaceHud> secondHud_;

@@ -1,78 +1,16 @@
 #include "play/touch_icons.h"
 
+#include "play/touch_shapes.h"
+
 #include <algorithm>
 #include <cmath>
-#include <functional>
 #include <map>
 
 namespace play {
 
 namespace {
 
-// Shapes in a unit square (x right, y down): a distance, negative inside.
-struct P {
-    float x, y;
-};
-using Shape = std::function<float(P)>;
-
-constexpr float kPi = 3.14159265f;
-
-float length(float x, float y) {
-    return std::sqrt(x * x + y * y);
-}
-
-Shape circle(P c, float r) {
-    return [=](P p) { return length(p.x - c.x, p.y - c.y) - r; };
-}
-
-Shape box(P c, P half, float round) {
-    return [=](P p) {
-        const float qx = std::fabs(p.x - c.x) - half.x + round, qy = std::fabs(p.y - c.y) - half.y + round;
-        return length(std::max(qx, 0.0f), std::max(qy, 0.0f)) + std::min(std::max(qx, qy), 0.0f) - round;
-    };
-}
-
-Shape capsule(P a, P b, float r) {
-    return [=](P p) {
-        const float px = p.x - a.x, py = p.y - a.y, bx = b.x - a.x, by = b.y - a.y;
-        const float h = std::clamp((px * bx + py * by) / (bx * bx + by * by), 0.0f, 1.0f);
-        return length(px - bx * h, py - by * h) - r;
-    };
-}
-
-// A simple polygon (its corners in order), rounded by `round`.
-Shape polygon(std::vector<P> v, float round = 0.0f) {
-    return [=](P p) {
-        float d = (p.x - v[0].x) * (p.x - v[0].x) + (p.y - v[0].y) * (p.y - v[0].y);
-        float s = 1.0f;
-        for (size_t i = 0, j = v.size() - 1; i < v.size(); j = i, ++i) {
-            const float ex = v[j].x - v[i].x, ey = v[j].y - v[i].y;
-            const float wx = p.x - v[i].x, wy = p.y - v[i].y;
-            const float h = std::clamp((wx * ex + wy * ey) / (ex * ex + ey * ey), 0.0f, 1.0f);
-            const float bx = wx - ex * h, by = wy - ey * h;
-            d = std::min(d, bx * bx + by * by);
-            const bool c1 = p.y >= v[i].y, c2 = p.y<v[j].y, c3 = ex * wy> ey * wx;
-            if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) s = -s;
-        }
-        return s * std::sqrt(d) - round;
-    };
-}
-
-Shape ring(P c, float r, float width) {
-    return [=](P p) { return std::fabs(length(p.x - c.x, p.y - c.y) - r) - width * 0.5f; };
-}
-
-Shape join(std::vector<Shape> parts) {
-    return [=](P p) {
-        float d = 1e9f;
-        for (const Shape& s : parts) d = std::min(d, s(p));
-        return d;
-    };
-}
-
-Shape cut(Shape from, Shape hole) {
-    return [=](P p) { return std::max(from(p), -hole(p)); };
-}
+using namespace touch_shapes;
 
 // Seen from the driver's seat: the pedal's plate with its grip ridges.
 Shape pedal(float halfWidth, float top, float bottom) {
@@ -165,6 +103,11 @@ const std::map<std::string, Shape>& shapes() {
 }
 
 } // namespace
+
+const touch_shapes::Shape* touchIconShape(const std::string& icon) {
+    const auto it = shapes().find(icon);
+    return it == shapes().end() ? nullptr : &it->second;
+}
 
 const std::vector<std::string>& touchIconNames() {
     static const std::vector<std::string> names = [] {

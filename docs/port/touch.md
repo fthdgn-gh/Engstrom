@@ -78,11 +78,30 @@ player 1's, in a race on one screen:
 - **Reversing**: there is no REVERSE key: while the keys show, the brake
   held at a standstill reverses whatever HOLD BRAKE TO REVERSE says (the
   player's own choice back once a pad or key is used).
-- **Looks**: each key a picture (play::touchIcon: a pedal for GAS and
+- **Looks** (settings.toml `[touch] style`, play::touchLook): each key as
+  layers (its plate, rim, glow, picture, label), painted once from shapes
+  as the race starts (the pictures play::touchIcon: a pedal for GAS and
   BRAKE, a lever for the handbrake, a bottle for N2O, arrows for the
-  gears, a steering wheel on the pad...), drawn from shapes, white with a
-  dark edge, brighter and a little bigger pressed. Where a finger presses
-  is still the key's box.
+  gears, a wheel on the pad...), tinted as drawn: the HUD's colours (the
+  car's, docs/formats/car-defs.md "HUD colours") come in then, so the keys
+  follow the garage's choice.
+  - `juiced` (the default): the game's HUD. Slanted panels like its
+    readouts' boxes (GAS, BRAKE, the gears), discs like its map (N2O, the
+    handbrake, the pad), white keycaps like the menus' key prompts (pause,
+    RESET, the cameras); bodies in the HUD's panel colour (lighter at the
+    top), rims half way to white, pictures and labels in its text colour.
+    N2O wears the HUD's segmented meter, lit as far as the nitrous left
+    (none fitted: no meter). Pressed: the panel lights up and glows; GAS
+    (the accent key) throws the menus' tribal flame.
+  - `neon`: smoked glass, neon pictures: GAS lime, BRAKE red, the boost
+    keys magenta, the rest the HUD's colour at full strength (a grey HUD's
+    text colour: the stealth HUD's orange). Pressed: the plate glows.
+  - `tuner`: drilled aluminium pedals, alloy shift paddles, carbon buttons
+    with anodised rims in the HUD's colour, a suede wheel. Pressed: the
+    part sinks and glows.
+  Where a finger presses is still the key's box. The OPTIONS list's TOUCH
+  row (where the screen takes fingers, in the pause too) sets the look,
+  the steering and whether the keys show; a race takes a change at once.
 - **Keys hidden**: taps count as the finger lifts, as the menus' do, and
   not when the system took the finger (Android's back gesture). On the
   pause (its menu, yes / no boxes, OPTIONS and their pages) a tap takes a

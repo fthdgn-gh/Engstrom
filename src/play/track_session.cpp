@@ -1,5 +1,7 @@
 #include "play/track_session.h"
 
+#include "game/hud/race_hud.h"
+
 #include "assets/frontend/languages.h"
 
 #include "play/controls_preset.h"
@@ -119,12 +121,8 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         }
         uiActions_ = std::make_unique<input::Actions>(controls, "UI", c.seat);
         // Player 1's touch keys in a race on one screen (docs/port/touch.md).
-        if (c.options && c.options->touchKeys && c.race && !c.secondPlayer && !c.replay && !c.attract) {
-            TouchKeys::Options keys;
-            keys.steering = input::touchSteeringNamed(c.options->touchSteering).value_or(input::TouchSteering::Tilt);
-            keys.manualGears = !c.autoGears;
-            touchKeys_ = std::make_unique<TouchKeys>(device_, c.race->type, keys);
-        }
+        touchAllowed_ = c.options && c.race && !c.secondPlayer && !c.replay && !c.attract;
+        makeTouchKeys();
         auto cld = track_->readRouteFile(".cld");
         if (!cld) throw std::runtime_error("the route has no collision (.cld)");
         collision_ = std::make_unique<physics::CollisionMesh>(assets::parseTrackCollision(*cld, "cld"));
@@ -299,6 +297,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
                 if (config_.optionsChanged) config_.optionsChanged();
             };
             hooks.save = config_.saveOptions;
+            hooks.touch = touchAllowed_ && window_.devices().touchscreen;
         }
         if (c.secondPlayer && c.secondPlayer->playerControls) {
             secondFiles_ = std::make_unique<core::GameFiles>(c.gameDir);
@@ -815,9 +814,30 @@ bool TrackSession::paused(float seconds, Event& event) {
     return pause_->frozen();
 }
 
+void TrackSession::makeTouchKeys() {
+    touchKeys_.reset();
+    if (!touchAllowed_) return;
+    const game::Options& o = *config_.options;
+    touchMade_ = {o.touchKeys, o.touchSteering, o.touchStyle};
+    if (!o.touchKeys) return;
+    TouchKeys::Options keys;
+    keys.steering = input::touchSteeringNamed(o.touchSteering).value_or(input::TouchSteering::Tilt);
+    keys.style = touchStyleNamed(o.touchStyle).value_or(TouchStyle::Juiced);
+    keys.manualGears = !config_.autoGears;
+    touchKeys_ = std::make_unique<TouchKeys>(device_, config_.race->type, keys);
+}
+
 TrackSession::Event TrackSession::update(float seconds) {
     ++frameNumber_;
     if (!driver_) return Event::None;
+    // The touch keys again when the pause's TOUCH page changed them.
+    if (touchAllowed_) {
+        const game::Options& o = *config_.options;
+        if (TouchMade{o.touchKeys, o.touchSteering, o.touchStyle} != touchMade_) {
+            makeTouchKeys();
+            driver_->setBrakeReverses(brakeReverses_ || (touchKeys_ && touchKeys_->shown()));
+        }
+    }
     frameStats_.frame(driver_->session().steps(), device_.takeCost());
     const FrameStats::Timer timer(frameStats_, FrameStats::Part::Update);
     if (touchKeys_) {
@@ -1544,7 +1564,18 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
         }
         if (inIntro && screen_->window()) opening_->drawCaption(device_, *screen_->window(), uiWidth, height);
     }
-    if (touchKeys_ && screen_->window()) touchKeys_->draw(*screen_->window(), width, height);
+    if (touchKeys_ && screen_->window()) {
+        TouchColours colours;
+        std::copy(screen_->hudPanel(), screen_->hudPanel() + 3, colours.panel);
+        std::copy(screen_->hudText(), screen_->hudText() + 3, colours.text);
+        float nitro = -1.0f;  // none fitted
+        if (const int me = driver_->session().playerIndex(); me >= 0) {
+            const physics::Vehicle& v = *driver_->session().car(me).vehicle;
+            if (v.upgrades().nitroAmount > 0.0f)
+                nitro = std::clamp(v.nitroLeft() / game::RaceHud::kNitroTank, 0.0f, 1.0f);
+        }
+        touchKeys_->draw(*screen_->window(), width, height, colours, nitro);
+    }
     if (pause_) pause_->draw(device_, uiWidth, height, elapsed, seconds);
     if (replayWait_) replayWait_->draw(device_, uiWidth, height, replayWaitTime_);
     device_.endFrame();

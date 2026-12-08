@@ -50,6 +50,10 @@ public:
     void setSplitScreen(bool on) { split_ = on; }
     // The DISPLAY page's own words (config/strings.toml "display.<key>").
     std::string displayText(const std::string& key) const;
+    // Whether the screen takes fingers: OPTIONS then has a TOUCH row (the
+    // touch keys' look, steering, and whether they show; Engstrom's).
+    void setTouch(bool on) { touch_ = on; }
+    std::string touchText(const std::string& key) const;
     // The DISPLAY page's DONE changed the display (the front end applies it
     // and asks to keep it).
     bool takeDisplayChanged() {
@@ -90,8 +94,12 @@ private:
     size_t languageIndex() const;
     void showGraphics(FrontEndWindow& w);
     void showWheel(FrontEndWindow& w);
-    // DISPLAY: the GRAPHICS page's layout, three of its rows.
+    // DISPLAY and TOUCH: the GRAPHICS page's layout, three of its rows.
+    void threeRows(FrontEndWindow& w);
     void openDisplay(FrontEndWindow& w);
+    void openTouch(FrontEndWindow& w);
+    void showTouch(FrontEndWindow& w);
+    Result stepTouch(FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
     void showDisplay(FrontEndWindow& w);
     Result stepDisplay(FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
 
@@ -112,6 +120,9 @@ private:
     size_t resolution_ = 0;                         // its choice until DONE
     bool fullscreen_ = false, widescreen_ = true;   // the same
     bool displayChanged_ = false;
+    bool touch_ = false;                      // a TOUCH row
+    std::string touchStyle_, touchSteering_;  // the TOUCH page's choices until DONE
+    bool touchKeys_ = true;
 };
 
 } // namespace play

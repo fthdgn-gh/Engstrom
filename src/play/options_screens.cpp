@@ -82,6 +82,22 @@ void OptionsScreens::openMenu(FrontEndWindow& w, bool inRace, bool voice, bool c
             break;
         }
     }
+    // TOUCH (Engstrom's) after DISPLAY, else GRAPHICS, where the screen takes
+    // fingers (in a race too).
+    size_t touch = items.size();
+    if (touch_) {
+        for (size_t i = 0; i < items.size() && i < captions.size(); ++i) {
+            const std::string a = core::toLower(items[i].action);
+            if (a == "display" || (a == "graph" && (i + 1 >= items.size() || items[i + 1].action != "display")))
+                touch = i + 1;
+        }
+        if (touch < items.size()) {
+            frontend::MenuItem row;
+            row.action = "touch";
+            items.insert(items.begin() + std::ptrdiff_t(touch), row);
+            captions.insert(captions.begin() + std::ptrdiff_t(touch), touchText("menu"));
+        }
+    }
     w.screen().setMenuItems("MENU", captions);
     menu->setItems(items);
     if (frontend::Menu* bars = w.menus().find("BACKMENU"); bars && !bars->items().empty()) {
@@ -91,8 +107,9 @@ void OptionsScreens::openMenu(FrontEndWindow& w, bool inRace, bool voice, bool c
             w.screen().duplicateMenuItem("BACKMENU", bar);
             barItems.insert(barItems.begin() + std::ptrdiff_t(bar), barItems[bar]);
         }
-        if (display < items.size() && display <= barItems.size()) {
-            const size_t from = display - 1;
+        for (size_t row : {display, touch}) {
+            if (row >= items.size() || row > barItems.size() || row == 0) continue;
+            const size_t from = row - 1;
             w.screen().duplicateMenuItem("BACKMENU", from);
             barItems.insert(barItems.begin() + std::ptrdiff_t(from), barItems[from]);
         }
@@ -134,6 +151,8 @@ void OptionsScreens::openPage(const std::string& kind, FrontEndWindow& w) {
         showGame(w);
     } else if (k == "optionsdisplay") {
         openDisplay(w);
+    } else if (k == "optionstouch") {
+        openTouch(w);
     } else if (k == "optionsgraphics") {
         s.setText("RESET_BUT", line(kResetToDefaults));
         detail_ = options_.trackDetail;
@@ -164,6 +183,7 @@ OptionsScreens::Result OptionsScreens::stepPage(const std::string& kind, FrontEn
     if (k == "optionsgame") return stepGame(w, code, held, seconds, sounds);
     if (k == "optionsgraphics") return stepGraphics(w, code, held, seconds, sounds);
     if (k == "optionsdisplay") return stepDisplay(w, code, sounds);
+    if (k == "optionstouch") return stepTouch(w, code, sounds);
     if (k == "optionswheel") return stepWheel(w, code, held, seconds, sounds);
     if (k == "optionsvoice") return stepVoice(w, code, sounds);
     return Result::None;
@@ -283,11 +303,11 @@ std::string OptionsScreens::displayText(const std::string& key) const {
     return assets::portText("display." + key);
 }
 
-void OptionsScreens::openDisplay(FrontEndWindow& w) {
+void OptionsScreens::threeRows(FrontEndWindow& w) {
     scene::UiScreen& s = w.screen();
     // The GRAPHICS layout once laid out again: SHADOWS, REFLECTIONS and
-    // MOTION BLUR's rows become RESOLUTION, DISPLAY and WIDESCREEN at the
-    // top, DONE under them; the other rows off the screen.
+    // MOTION BLUR's rows at the top, DONE under them; the other rows off
+    // the screen.
     if (const assets::UiElement* top = s.window().find("BRIGHT_BUT"); top && top->y < 1.0f) {
         s.moveElements(0.19f, 0.34f, 2.0f);     // BRIGHTNESS, TRACK DETAIL
         s.moveElements(0.58f, 0.78f, 2.0f);     // LIGHT FLARES, DEPTH OF FIELD, RESET TO DEFAULTS
@@ -301,6 +321,12 @@ void OptionsScreens::openDisplay(FrontEndWindow& w) {
     focus_->setNeighbour("DONE_BUT", C::Up, "MOBLUR_BUT");
     focus_->setNeighbour("DONE_BUT", C::Down, "SHADOWS_BUT");
     focus_->focus("DONE_BUT");
+}
+
+void OptionsScreens::openDisplay(FrontEndWindow& w) {
+    scene::UiScreen& s = w.screen();
+    // RESOLUTION, DISPLAY and WIDESCREEN.
+    threeRows(w);
     s.setText("TITLE", displayText("title"));
     s.setText("SHADOWS_BUT", displayText("resolution"));
     s.setText("REFLECTION_BUT", displayText("mode"));
@@ -386,6 +412,74 @@ OptionsScreens::Result OptionsScreens::stepDisplay(FrontEndWindow& w, frontend::
         options_.widescreen = widescreen_;
         displayChanged_ = before.windowWidth != options_.windowWidth || before.windowHeight != options_.windowHeight ||
                           before.fullscreen != options_.fullscreen || before.widescreen != options_.widescreen;
+        return Result::Done;
+    }
+    if (code == C::Back) return Result::Back;
+    return Result::None;
+}
+
+// --- TOUCH (Engstrom's) -------------------------------------------------------------
+
+namespace {
+const std::vector<std::string> kTouchStyles = {"juiced", "neon", "tuner"};
+const std::vector<std::string> kTouchSteerings = {"tilt", "pad", "buttons"};
+
+// The next name in `names` after `now` (the first for one not there).
+std::string cycle(const std::vector<std::string>& names, const std::string& now, bool right) {
+    const auto it = std::find(names.begin(), names.end(), now);
+    const size_t i = it == names.end() ? 0 : size_t(it - names.begin());
+    return names[(i + (right ? 1 : names.size() - 1)) % names.size()];
+}
+} // namespace
+
+std::string OptionsScreens::touchText(const std::string& key) const {
+    return assets::portText("touch." + key);
+}
+
+void OptionsScreens::openTouch(FrontEndWindow& w) {
+    // KEY STYLE, STEERING and TOUCH KEYS; DONE keeps them, BACK not.
+    threeRows(w);
+    scene::UiScreen& s = w.screen();
+    s.setText("TITLE", touchText("title"));
+    s.setText("SHADOWS_BUT", touchText("style"));
+    s.setText("REFLECTION_BUT", touchText("steering"));
+    s.setText("MOBLUR_BUT", touchText("keys"));
+    touchStyle_ = options_.touchStyle;
+    touchSteering_ = options_.touchSteering;
+    touchKeys_ = options_.touchKeys;
+    showTouch(w);
+}
+
+void OptionsScreens::showTouch(FrontEndWindow& w) {
+    scene::UiScreen& s = w.screen();
+    s.setText("SHADOWS", touchText("style." + touchStyle_));
+    s.setText("REFLECTION", touchText("steering." + touchSteering_));
+    s.setText("MOBLUR", yesNo(touchKeys_));
+    showFocus(w);
+}
+
+OptionsScreens::Result OptionsScreens::stepTouch(FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds) {
+    using C = frontend::UiCode;
+    if (code == C::Left || code == C::Right) {
+        const bool right = code == C::Right;
+        if (focus_->focused("SHADOWS_BUT")) {
+            touchStyle_ = cycle(kTouchStyles, touchStyle_, right);
+            sounds.play("CLICK");
+        } else if (focus_->focused("REFLECTION_BUT")) {
+            touchSteering_ = cycle(kTouchSteerings, touchSteering_, right);
+            sounds.play("CLICK");
+        } else if (focus_->focused("MOBLUR_BUT")) {
+            touchKeys_ = !touchKeys_;
+            sounds.play("CLICK");
+        }
+    }
+    showTouch(w);
+    if (code == C::Select && focus_->focused("DONE_BUT")) {
+        sounds.play("CLICK");
+        options_.touchStyle = touchStyle_;
+        options_.touchSteering = touchSteering_;
+        options_.touchKeys = touchKeys_;
+        if (changed_) changed_();
         return Result::Done;
     }
     if (code == C::Back) return Result::Back;

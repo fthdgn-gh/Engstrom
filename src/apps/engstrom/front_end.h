@@ -217,6 +217,8 @@ public:
         optionsScreens_.setDesktop(desktopWidth, desktopHeight);
         optionsScreens_.setDisplayChangeable(changeable);
     }
+    // OPTIONS' TOUCH row: where the screen takes fingers.
+    void setTouch(bool on) { optionsScreens_.setTouch(on); }
     // The prompts' device (docs/port/frontend.md, "Prompts"): with a pad,
     // the windows' captions that have a pad line take it (PRESS START).
     void setPromptPad(bool pad);

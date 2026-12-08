@@ -343,6 +343,7 @@ int run(int argc, char** argv) {
     // Split screen: the devices (SPLITSCREEN, PRESS START) and the menus'
     // maps for each player's own devices.
     frontEnd.setDevices(&window->devices());
+    frontEnd.setTouch(window->devices().touchscreen);
     frontEnd.setUiControls([&] { return playerControls.load(files); });
     frontEnd.setControllerArranger(
         [&](int players) {

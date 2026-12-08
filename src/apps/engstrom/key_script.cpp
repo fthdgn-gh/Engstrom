@@ -69,15 +69,16 @@ KeyScript::KeyScript(const std::string& script) {
             s.onlyOn = word.substr(3, colon - 3);
             word = word.substr(colon + 1);
         }
-        // "tap:<x>:<y>": a finger's tap there.
+        // "tap:<x>:<y>[:<seconds>]": a finger's tap there (held that long).
         if (word.rfind("tap:", 0) == 0) {
             char* end = nullptr;
             s.kind = Step::Kind::Tap;
             s.x = std::strtof(word.c_str() + 4, &end);
             if (!end || *end != ':') throw std::invalid_argument("--keys: bad tap '" + word + "'");
             s.y = std::strtof(end + 1, &end);
-            if (!end || *end != '\0') throw std::invalid_argument("--keys: bad tap '" + word + "'");
             s.seconds = 0.08;
+            if (end && *end == ':') s.seconds = std::strtod(end + 1, &end);  // ":<seconds>": held that long
+            if (!end || *end != '\0' || s.seconds <= 0) throw std::invalid_argument("--keys: bad tap '" + word + "'");
             steps_.push_back(s);
             continue;
         }

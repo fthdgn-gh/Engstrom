@@ -488,6 +488,7 @@ on.game    = "replace opts_game_pc"
 on.control = "replace opts_ctl_pc"
 on.graph   = "replace opts_graphics"
 on.display = "replace opts_display"
+on.touch   = "replace opts_touch"
 on.wheel   = "replace opts_wheel_dx9"
 on.voice   = "replace opts_voice"
 on.done    = "goto menu"
@@ -527,6 +528,14 @@ on.back = "replace opts_menu"
 # keep it; NO, or no answer in `timeout` seconds, goes back.
 [window.opts_display]
 kind    = "OptionsDisplay"
+ui      = "opts_graphics"
+on.done = "replace opts_menu"
+on.back = "replace opts_menu"
+
+# TOUCH (Engstrom's page, where the screen takes fingers): the touch keys'
+# look, the steering and whether the keys show; the GRAPHICS layout too.
+[window.opts_touch]
+kind    = "OptionsTouch"
 ui      = "opts_graphics"
 on.done = "replace opts_menu"
 on.back = "replace opts_menu"

@@ -38,6 +38,7 @@ PauseMenu::PauseMenu(gfx::Device& device, const ScreenSettings& settings, std::v
         options_ = std::make_unique<OptionsScreens>(*optionsHooks_.options, strings_, [this] {
             if (optionsHooks_.changed) optionsHooks_.changed();
         });
+        options_->setTouch(optionsHooks_.touch);
     }
     makePause(0);
     loading_ = std::make_unique<FrontEndWindow>(device_, settings_, "restart_race");
@@ -147,6 +148,7 @@ void PauseMenu::stepOptions(frontend::UiCode code) {
         openPage("opts_ingame_game", "OptionsGame");
     }
     if (action == "graph") openPage("opts_graphics", "OptionsGraphics");
+    if (action == "touch") openPage("opts_graphics", "OptionsTouch");
     if (action == "wheel") openPage("opts_wheel_dx9", "OptionsWheel");
     if (action == "voice") openPage("opts_voice", "OptionsVoice");
     if (action == "control" && optionsHooks_.secondControls) openPage("opts_ctl_pc", "Controls2");
@@ -157,7 +159,7 @@ void PauseMenu::stepOptions(frontend::UiCode code) {
 }
 
 void PauseMenu::openPage(const std::string& window, const std::string& kind) {
-    std::unique_ptr<FrontEndWindow>& w = pages_[window];
+    std::unique_ptr<FrontEndWindow>& w = pages_[kind];  // (TOUCH lays GRAPHICS' window out its own way)
     if (!w) w = std::make_unique<FrontEndWindow>(device_, settings_, window);
     optionsMenu_->closing(navigator_);
     page_ = w.get();

@@ -179,6 +179,8 @@ void RaceScreen::openRaceHud(const ScreenSettings& o, const scene::TrackModel& t
         secondHud_->open(driver_->session(), driver_->session().seatIndex(1));
         hud.splitSeat = 0;
     }
+    std::copy(hud.panel, hud.panel + 3, hudPanel_);
+    std::copy(hud.text, hud.text + 3, hudText_);
     raceHud_ = std::make_unique<game::RaceHud>(*hudWindow_, std::move(strings), hud);
     for (int i = 0; i < driver_->session().carCount(); ++i) raceHud_->setCarColour(i, driver_->carColour(i));
     raceHud_->open(driver_->session(), driver_->viewedIndex());

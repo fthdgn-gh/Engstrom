@@ -15,11 +15,14 @@
 # pad (the finger's landing point is the centre, `pad-range` pixels of
 # sliding a full lock); `steering`: shown only with that steering ("pad",
 # "buttons"; settings.toml's [touch] steering); `manual-gears`: shown only
-# with AUTO-GEARS off; `round`, `accent` (drawn in the accent colour);
-# `icon`: its picture (play::touchIcon: gas, brake, handbrake, nitro,
-# gear-up, gear-down, left, right, wheel, pause, reset, view, rear, burnout),
-# drawn as big as fits its box, which is where a finger presses it; with
-# none, the box is drawn with its `label` ("|" breaking the line).
+# with AUTO-GEARS off; `round` (a disc); `accent` (the key that stands out:
+# the JUICED look's flame); `icon`: its picture (play::touchIcon: gas,
+# brake, handbrake, nitro, gear-up, gear-down, left, right, wheel, pause,
+# reset, view, rear, burnout), on a plate in the look settings.toml's
+# [touch] style picks (play::touchLook); the box is where a finger presses
+# it. A key 100 or taller shows its `label` too ("|" a space); a key with
+# no picture is a box with its label ("|" breaking the line). A key 60 or
+# shorter is a small one (a keycap).
 
 [tilt]
 max-degrees = 28      # the phone turned this far: full lock

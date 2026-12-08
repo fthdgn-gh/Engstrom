@@ -92,6 +92,7 @@ Options parseOptions(const std::string& text, const std::string& source, const O
     read(file, "display", "side-glow", o.sideGlow);
     read(file, "touch", "keys", o.touchKeys);
     read(file, "touch", "steering", o.touchSteering);
+    read(file, "touch", "style", o.touchStyle);
     read(file, "wheel", "use-wheel", o.useWheel);
     read(file, "wheel", "speed-dependent-steering", o.speedDependentSteering);
     read(file, "wheel", "force-feedback", o.forceFeedback);
@@ -135,7 +136,8 @@ std::string writeOptions(const Options& o) {
         << "  # wider screens: the menus' side bars glow (no: black)\n\n";
     out << "[touch]\nkeys = " << yes(o.touchKeys)
         << "  # races: the keys on screen while touch is in use\nsteering = " << quoted(o.touchSteering)
-        << "  # tilt, pad or buttons\n\n";
+        << "  # tilt, pad or buttons\nstyle = " << quoted(o.touchStyle)
+        << "  # the keys' look: juiced, neon or tuner\n\n";
     out << "[wheel]\nuse-wheel = " << yes(o.useWheel)
         << "\nspeed-dependent-steering = " << yes(o.speedDependentSteering)
         << "\nforce-feedback = " << yes(o.forceFeedback) << "\nforce-feedback-strength = " << o.forceFeedbackStrength

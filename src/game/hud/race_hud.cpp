@@ -41,7 +41,6 @@ constexpr float kAidFlashStep = 1.0f / 60.0f;
 
 constexpr float kMphPerMs = 2.235f;
 constexpr float kKphPerMs = 3.6f;
-constexpr float kNitroTank = 15.0f;  // the meter shows nitro left x 1/15
 constexpr float kDriveFasterTime = 1.5f;
 constexpr float kDriveFasterMargin = 15.0f;  // mph over the target it warns within
 // The countdown image: grows by kCountGrowth screen fractions a second from
@@ -469,7 +468,7 @@ void RaceHud::update(const RaceSession& session, int player, float seconds) {
 
     // Nitro left, and its warnings.
     if (car.upgrades().nitroAmount > 0.0f) {
-        window_.setValue("NOSMETER1", car.nitroLeft() / kNitroTank);
+        window_.setValue("NOSMETER1", car.nitroLeft() / RaceHud::kNitroTank);
         if (car.nitroLeft() < 2.0f && !nitroLow_) {
             nitroLow_ = true;
             message(text(kTextNitroLow));

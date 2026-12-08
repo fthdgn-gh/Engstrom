@@ -44,9 +44,11 @@ struct Options {
     bool sideGlow = true;
     // Races by touch (docs/port/touch.md): the keys on screen while touch
     // is in use; steering by "tilt" (the phone turned like a wheel), a
-    // slide "pad" or "buttons" (input::TouchSteering).
+    // slide "pad" or "buttons" (input::TouchSteering); their look
+    // "juiced", "neon" or "tuner" (play::TouchStyle).
     bool touchKeys = true;
     std::string touchSteering = "tilt";
+    std::string touchStyle = "juiced";
     // STEERING WHEEL.
     bool useWheel = false;
     bool speedDependentSteering = true;
