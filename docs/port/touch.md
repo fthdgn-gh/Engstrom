@@ -93,7 +93,9 @@ player 1's, in a race on one screen:
     N2O wears the HUD's segmented meter, lit as far as the nitrous left
     (none fitted: no meter); a tall panel's label leans with it. Pressed:
     the panel lights up and glows; the accent key (GAS, Sprint's GEAR UP)
-    throws the menus' tribal flame towards the screen's middle.
+    throws the menus' tribal flame as it is pressed, out from behind its
+    panel towards the screen's middle, gone within 0.55 s (a held GAS
+    leaves the dials clear).
   - `neon`: smoked glass, neon pictures: GAS lime, BRAKE red, the boost
     keys magenta, the rest the HUD's colour at full strength (a grey HUD's
     text colour: the stealth HUD's orange). Pressed: the plate glows.

@@ -55,6 +55,7 @@ struct TouchLayer {
     float alpha = 1.0f;
     float rect[4] = {0, 0, 1, 1};  // left, top, right, bottom: fractions of the key's plate
     int meter = -1;                // Meter: its segment, from the empty end
+    float burst = 0.0f;            // > 0: shown this many seconds after a press, fading
     int width = 0, height = 0;     // the picture's pixels
     std::vector<uint8_t> rgba;     // RGBA8, rows from the top
 };
@@ -77,9 +78,9 @@ float touchPlateShare(const input::TouchKey& key);
 // `key`'s look in `style`, its plate `width` x `height` pixels.
 TouchLook touchLook(TouchStyle style, const input::TouchKey& key, int width, int height);
 
-// A layer's colour (RGBA, 0..1) as drawn: `pressed` the key; `nitro` the
-// N2O left (0..1; below 0: no nitrous fitted).
+// A layer's colour (RGBA, 0..1) as drawn: `pressed` the key, `held` how
+// long (seconds); `nitro` the N2O left (0..1; below 0: no nitrous fitted).
 void touchTint(TouchStyle style, const TouchLayer& layer, const input::TouchKey& key, bool pressed,
-               const TouchColours& colours, float nitro, float out[4]);
+               const TouchColours& colours, float nitro, float out[4], float held = 0.0f);
 
 } // namespace play

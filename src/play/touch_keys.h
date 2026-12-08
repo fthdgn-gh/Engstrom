@@ -67,6 +67,7 @@ private:
         std::vector<gfx::TextureId> textures;
     };
     std::map<std::string, Look> looks_;
+    std::map<std::string, float> held_;  // each pressed key's seconds held
     bool looksMade_ = false;
     bool inUse_ = false, shown_ = false, first_ = true;
     float aspect_ = 16.0f / 9.0f;

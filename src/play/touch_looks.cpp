@@ -244,10 +244,14 @@ void addIcon(TouchLook& look, int w, int h, const input::TouchKey& key, P c, flo
     look.layers.push_back(i.layer(tint));
 }
 
-// The accent key's tribal flame (the menus'), out of its panel's side
-// towards the screen's middle: left of a key on the right, mirrored right
-// of one on the left.
-TouchLayer flame(int plateWidth, int plateHeight, bool mirrored) {
+// The accent key's tribal flame (the menus'): a burst as it is pressed,
+// out from behind its panel's side towards the screen's middle (left of a
+// key on the right, mirrored right of one on the left), fading within
+// kBurst seconds, so a held GAS leaves the HUD's dials clear.
+constexpr float kBurst = 0.55f;
+constexpr float kFlameOut = 0.4f;  // the share of the flame out past the panel
+
+TouchLayer flame(int plateWidth, int plateHeight, float margin, bool mirrored) {
     const float scale = float(plateHeight) / 150.0f;  // the drawing is 70 x 150
     const int w = std::max(8, int(std::lround(70.0f * scale))), h = std::max(8, plateHeight);
     Canvas c(w, h);
@@ -274,7 +278,8 @@ TouchLayer flame(int plateWidth, int plateHeight, bool mirrored) {
                                 2.5f * scale);
     c.fill(lick, hex(0xffc400));
     TouchLayer l = c.layer(Tint::Fixed, When::Down);
-    const float fw = float(w) / float(plateWidth);
+    l.burst = kBurst;
+    const float fw = float(w) / float(plateWidth), edge = margin / float(plateWidth);
     l.rect[1] = -0.04f;
     l.rect[3] = 0.96f;
     if (mirrored) {
@@ -285,12 +290,12 @@ TouchLayer flame(int plateWidth, int plateHeight, bool mirrored) {
                 for (int k = 0; k < 4; ++k) std::swap(row[x * 4 + k], row[(w - 1 - x) * 4 + k]);
             }
         }
-        l.rect[0] = 0.94f;
-        l.rect[2] = 0.94f + fw;
+        l.rect[0] = 1.0f - edge - fw * (1.0f - kFlameOut);
+        l.rect[2] = l.rect[0] + fw;
     } else {
         // Left of the plate, its right edge a little over it.
-        l.rect[0] = 0.06f - fw;
-        l.rect[2] = 0.06f;
+        l.rect[2] = edge + fw * (1.0f - kFlameOut);
+        l.rect[0] = l.rect[2] - fw;
     }
     return l;
 }
@@ -381,7 +386,9 @@ TouchLook juiced(const input::TouchKey& key, int w, int h, float unit) {
     const float inner = std::min(W, H) - 2.0f * m;
     const float size = look.label ? std::min(inner * 0.5f, (H - 2.0f * m) * 0.48f) : inner * 0.55f;
     addIcon(look, w, h, key, {W * 0.5f, look.label ? H * 0.43f : H * 0.5f}, size, unit, Tint::Text);
-    if (key.accent) look.layers.push_back(flame(w, h, key.anchor == input::TouchKey::Anchor::Left));
+    // (Under the panel: drawn first.)
+    if (key.accent)
+        look.layers.insert(look.layers.begin(), flame(w, h, m, key.anchor == input::TouchKey::Anchor::Left));
     return look;
 }
 
@@ -614,7 +621,7 @@ TouchLook touchLook(TouchStyle style, const input::TouchKey& key, int width, int
 }
 
 void touchTint(TouchStyle style, const TouchLayer& layer, const input::TouchKey& key, bool pressed,
-               const TouchColours& colours, float nitro, float out[4]) {
+               const TouchColours& colours, float nitro, float out[4], float held) {
     const Rgb panel{colours.panel[0], colours.panel[1], colours.panel[2]};
     const Rgb text{colours.text[0], colours.text[1], colours.text[2]};
     Rgb c = kWhite;
@@ -664,6 +671,11 @@ void touchTint(TouchStyle style, const TouchLayer& layer, const input::TouchKey&
                 a *= nitro * float(kTouchMeterSegments) > float(layer.meter) + 0.5f ? 1.0f : 0.25f;
             }
             break;
+    }
+    if (layer.burst > 0.0f) {
+        // Full for its first quarter, then fading out.
+        const float t = std::clamp((held - layer.burst * 0.25f) / (layer.burst * 0.75f), 0.0f, 1.0f);
+        a *= 1.0f - t * t;
     }
     (void)style;
     out[0] = c.r, out[1] = c.g, out[2] = c.b, out[3] = a;

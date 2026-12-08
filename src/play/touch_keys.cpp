@@ -153,12 +153,20 @@ void TouchKeys::update(const platform::Devices& devices, double seconds, bool dr
     if (!show) {
         if (shown_) driving_.release();
         shown_ = false;
+        held_.clear();
         return;
     }
     shown_ = true;
     options_.aspect = aspect_;
     driving_.update(devices, *layout_, settings_, options_, seconds);
     actions.feed(driving_.actions());
+    for (const input::TouchDriving::Shown& s : driving_.shown()) {
+        if (s.pressed) {
+            held_[s.key->name] += float(seconds);
+        } else {
+            held_.erase(s.key->name);
+        }
+    }
 }
 
 void TouchKeys::fill(float x, float y, float w, float h, bool round, const float rgba[4], gfx::TextureId texture) {
@@ -238,7 +246,8 @@ void TouchKeys::draw(scene::UiScreen& text, float width, float height, const Tou
             if ((layer.when == TouchLayer::When::Down && !pressed) || (layer.when == TouchLayer::When::Up && pressed))
                 continue;
             float rgba[4];
-            touchTint(style_, layer, k, pressed, colours, nitro, rgba);
+            const auto held = held_.find(k.name);
+            touchTint(style_, layer, k, pressed, colours, nitro, rgba, held == held_.end() ? 0.0f : held->second);
             if (rgba[3] <= 0.0f) continue;
             const float x0 = p.x + p.w * layer.rect[0], y0 = p.y + p.h * layer.rect[1];
             fill(x0, y0, p.x + p.w * layer.rect[2] - x0, p.y + p.h * layer.rect[3] - y0, false, rgba,
