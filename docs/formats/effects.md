@@ -486,11 +486,10 @@ the last frame's), clamped to 0..1. Its share s = min(L / 0.7, 1) dims
 the neon by day and sets the projected shadow's strength (0.25 × s): a car
 in the map's shade casts almost none. By day the game also scales the
 car's own two directional lights by L (the paint's highlight with them; not
-the ambient, and not on the lamps' meshes: brake, reverse, headlights); at
-night it does not. Port: `game::CarLight`, `scene::CarModel::setLightLevel`
-(`gfx::DrawCall::lightScale`). Open: the sponsor decal's node stays at 1 in
-the game (the port scales it); the wheels take one sample at their own
-place (the port uses the car's).
+the ambient, and not on the lamps' meshes: brake, reverse, headlights, nor the sponsor
+decal); at night it does not. Port: `game::CarLight`,
+`scene::CarModel::setLightLevel` (`gfx::DrawCall::lightScale`). Open: the
+wheels take one sample at their own place (the port uses the car's).
 
 **Headlight beam** (night only, made with the car): a second
 decal of the same kind per car, with no shadow texture and `headlight_b`

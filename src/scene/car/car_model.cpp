@@ -141,8 +141,9 @@ CarModel::CarModel(gfx::Device& device, const std::string& installDir, const std
         }
     }
     lamp_.assign(drawCalls_.size(), false);
-    for (const auto& calls : lightCalls_) {
-        for (size_t i : calls) lamp_[i] = true;
+    for (size_t i = 0; i < drawCalls_.size(); ++i) {
+        const auto& full = fullLightMeshes_;
+        lamp_[i] = std::find(full.begin(), full.end(), drawCalls_[i].mesh) != full.end();
     }
     if (previous_) {
         // The previous model's leftovers, this model's spares (its own
@@ -368,6 +369,10 @@ void CarModel::addNode(const assets::BohNode& node, const core::Mat4& parent) {
             dentRole_ = DentRole::None;
             const int light = endsWith("_brklight") ? 0 : endsWith("_revlight") ? 1 : endsWith("lightson") ? 2 : -1;
             for (size_t i = first; light >= 0 && i < meshes_.size(); ++i) lightMeshes_[light].push_back(meshes_[i]);
+            // Nodes the game leaves at full light by day: the lamps and the
+            // sponsor decal (setLightLevel).
+            if (light >= 0 || endsWith("_spons"))
+                for (size_t i = first; i < meshes_.size(); ++i) fullLightMeshes_.push_back(meshes_[i]);
         }
     } else if (node.type == assets::BohNode::Type::Light) {
         addFlareNode(node, transform);

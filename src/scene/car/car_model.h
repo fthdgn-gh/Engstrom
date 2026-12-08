@@ -98,7 +98,7 @@ public:
 
     // The car's light level by day (docs/formats/effects.md, "The car's light
     // level"; 1 at night): its parts' directional lights x it, the lamps'
-    // meshes (brake, reverse, headlights) left at 1.
+    // meshes (brake, reverse, headlights) and the sponsor decal left at 1.
     void setLightLevel(float level) { lightLevel_ = level; }
 
     // The body's colour (0-1): the paint's base, or the car's own body
@@ -253,7 +253,8 @@ private:
     std::vector<LodRange> lods_;
     bool shownAt(size_t call, const core::Mat4& model) const;
     float lightLevel_ = 1.0f;
-    std::vector<bool> lamp_;  // per draw call: a lamp's mesh (lightCalls_)
+    std::vector<bool> lamp_;                   // per draw call: on a full-light node
+    std::vector<gfx::MeshId> fullLightMeshes_;  // the lamps' and the sponsor decal's meshes
     bool detailView_ = false;
     core::Vec3 detailEye_;
     float detailScale_ = 1.0f;
