@@ -32,6 +32,10 @@ uint64_t saveChecksum(const uint8_t* data, size_t size);
 // config/record-routes.toml), and whether the developer and Extreme
 // Nitrous series are open. Throws core::ParseError when its size does not
 // fit a whole number of series.
+// The car table's places the save locks (0 = NONE .. 52): a car a mod
+// puts past them has no lock of its own and is never locked.
+inline constexpr size_t kSavedCars = 53;
+
 struct ArcadeSave {
     struct Race {
         bool locked = true, completed = false;

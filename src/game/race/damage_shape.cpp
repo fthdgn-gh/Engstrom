@@ -100,7 +100,7 @@ DamageShape loadDamageShape(core::GameFiles& files, const std::string& car) {
     DamageShape shape;
     const std::string lower = core::toLower(car);
     assets::CarDefs defs;
-    if (auto text = files.read("cardefs.txt")) defs = assets::parseCarDefs(*text);
+    if (auto text = assets::readCarDefsText(files)) defs = assets::parseCarDefs(*text);
     const std::string modelName = "models\\" + lower + "_stock.boh";
     const auto data = files.read(modelName);
     if (!data) return shape;

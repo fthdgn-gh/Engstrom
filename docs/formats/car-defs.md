@@ -57,15 +57,20 @@ ENGINE_SOUND 350z
 | `CUSTOM <slot> <mesh> [brand]` | An optional part and its brand (`WINGS`, `KAMINARI`, `VEILSIDE`, `NUUK`, `AERO`, ...) |
 | `ALLOW_NONE <slot>` | The slot may be left empty |
 | `ENGINE_SOUND <bank>` | Audio bank under `audio/cars/` |
+| `BORROW <car>` | (Engstrom's own, for mods) `cars/<car>.dat` searched after the car's own archive, for meshes and textures it lacks; that car's `_PRIMER` and `_BODY` materials take this car's paint |
 
 The first car is a placeholder, `none`; the other 52 are the game's roster.
 
 Two car archives have no entry:
 
-- `cars/commodore.dat`: a complete Holden Commodore model, cut from the
-  final roster (the Holden Monaro CV8 is in the game instead). It renders
-  without stock parts. **Planned:** make it a selectable car, with an entry
-  written for it.
+- `cars/commodore.dat`: a Holden Commodore cut from the final roster (the
+  Holden Monaro CV8 is in the game instead), with no `_ui` archive. It has
+  its body (every detail level, glass, interior, lights), its collision
+  meshes and `dynamic_commodore.txt` (1590 kg, 304 Nm, five gears), but no
+  part meshes: no bonnet, bumpers, skirts, spoilers or wheels, no
+  reverse-light or sponsor mesh, no `DECAL` node. EX's Holden Commodore mod
+  revives it: its entry borrows the Monaro's bonnet, bumpers and wheels
+  (`BORROW monaro`; the Monaro is built on the Commodore).
 - `cars/xrx8.dat`: a set-aside copy of the RX-8 (the `x` prefix marks
   development leftovers, as in `xxxcontrols_dx9.txt`).
 

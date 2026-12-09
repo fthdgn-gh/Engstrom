@@ -10,6 +10,7 @@
 #include "game/race/damage_shape.h"
 
 #include <cstdint>
+#include <optional>
 #include <stdexcept>
 
 namespace game {
@@ -30,24 +31,28 @@ PartsData loadPartsData(const std::string& installDir) {
             core::logWarning(e.what());
         }
     }
-    if (auto defs = files.read("cardefs.txt")) d.carDefs = assets::parseCarDefs(*defs);
+    if (auto defs = assets::readCarDefsText(files)) d.carDefs = assets::parseCarDefs(*defs);
     return d;
 }
 
 float carCornering(const std::string& car, const assets::CarDynamics& dynamics) {
-    if (auto data = core::GameFiles::readConfig("car-classes.toml")) {
+    // Every layer's table, the port's first: a mod's car-classes.toml sets
+    // its own cars (or the game's) without a copy of the rest.
+    std::optional<float> found;
+    for (const core::GameFiles::ConfigText& layer : core::GameFiles::readConfigLayers("car-classes.toml")) {
         try {
-            const toml::table config = core::parseConfig({data->begin(), data->end()}, "car-classes.toml");
+            const toml::table config = core::parseConfig(layer.text, layer.source);
             if (const toml::table* table = config["cornering"].as_table()) {
                 for (const auto& [key, value] : *table) {
                     if (core::toLower(std::string(key.str())) != core::toLower(car)) continue;
-                    if (auto f = value.value<double>()) return float(*f);
+                    if (auto f = value.value<double>()) found = float(*f);
                 }
             }
         } catch (const std::exception& e) {
             core::logWarning(e.what());
         }
     }
+    if (found) return *found;
     // Not listed: by which wheels drive (front 0, 1; rear 2, 3).
     bool front = false, rear = false;
     for (const assets::DynamicsWheel& w : dynamics.wheels) {

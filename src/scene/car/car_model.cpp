@@ -43,11 +43,19 @@ gfx::BlendMode blendModeFor(const assets::PmdMaterial& m) {
 
 } // namespace
 
+std::string CarModel::paintedAs(const std::string& material) const {
+    // A part's primer (its own car's, or a borrowed car's, or the borrowed
+    // car's paint): the car's paint.
+    if (!partMesh_) return material;
+    const std::string lower = core::toLower(material);
+    return std::find(primers_.begin(), primers_.end(), lower) != primers_.end() ? car_ + "_body" : material;
+}
+
 std::vector<assets::Paint> loadPaints(const std::string& installDir) {
     try {
         core::GameFiles files(installDir);
         files.mount("scripts.dat");
-        if (auto data = files.read("cardefs.txt")) return assets::parseCarDefs(*data).paints;
+        if (auto data = assets::readCarDefsText(files)) return assets::parseCarDefs(*data).paints;
     } catch (const std::exception& e) {
         core::logWarning(e.what());
     }
@@ -56,7 +64,11 @@ std::vector<assets::Paint> loadPaints(const std::string& installDir) {
 
 std::shared_ptr<const core::ArchiveContents> CarModel::readAhead(const std::string& installDir, const std::string& car,
                                                                  bool menuCopy) {
-    return core::GameFiles(installDir).readAhead(ownArchive(core::toLower(car), menuCopy));
+    core::GameFiles files(installDir);
+    auto own = files.readAhead(ownArchive(core::toLower(car), menuCopy));
+    // No menus' copy (a car cut before it had one): the car itself.
+    if (!own && menuCopy) own = files.readAhead(ownArchive(core::toLower(car), false));
+    return own;
 }
 
 CarModel::CarModel(gfx::Device& device, const std::string& installDir, const std::string& car,
@@ -74,7 +86,6 @@ CarModel::CarModel(gfx::Device& device, const std::string& installDir, const std
          {"effects.dat", "scripts.dat", "textures.dat", "cartextures.dat", "mesh.dat", "carmesh.dat"}) {
         files_.mount(archive);
     }
-    files_.mount(ownArchive(car_, menuCopy), std::move(own));
     if (look) look_ = *look;
 
     if (previous_) {
@@ -82,11 +93,38 @@ CarModel::CarModel(gfx::Device& device, const std::string& installDir, const std
         carDefs_ = std::move(previous_->carDefs_);
         previous_->definition_ = nullptr;
         definition_ = carDefs_.find(car_);
-    } else if (auto defs = files_.read("cardefs.txt")) {
+    } else if (auto defs = assets::readCarDefsText(files_)) {
         carDefs_ = assets::parseCarDefs(*defs);
         definition_ = carDefs_.find(car_);
     }
     if (!definition_) core::logWarning("cardefs.txt has no entry for " + car_ + "; no stock parts");
+    // The cars it borrows from, under its own archive (searched after it).
+    if (definition_) {
+        for (const std::string& other : definition_->borrow) {
+            try {
+                files_.mount(ownArchive(core::toLower(other), false));
+            } catch (const std::exception& e) {
+                core::logWarning(car_ + ": BORROW " + other + ": " + e.what());
+            }
+        }
+    }
+    // A borrowed part's primer or paint takes this car's paint, as its own
+    // primer does.
+    primers_ = {car_ + "_primer"};
+    if (definition_) {
+        for (const std::string& other : definition_->borrow) {
+            primers_.push_back(core::toLower(other) + "_primer");
+            primers_.push_back(core::toLower(other) + "_body");
+        }
+    }
+    // Its own archive, searched first; the menus' copy, else (a car cut
+    // before it had one) the car itself.
+    try {
+        files_.mount(ownArchive(car_, menuCopy), std::move(own));
+    } catch (const std::exception&) {
+        if (!menuCopy) throw;
+        files_.mount(ownArchive(car_, false));
+    }
 
     const std::string modelName = "models\\" + car_ + "_stock.boh";
     auto data = files_.read(modelName);
@@ -574,10 +612,7 @@ void CarModel::addMesh(const std::string& meshName, const core::Mat4& transform,
         if (indices.empty()) continue;
         // Paint or glass without a colour element: its damage byte starts at
         // 0 (no scratches), as the game's meshes carry it.
-        const gfx::Shading shading =
-            caster ? gfx::Shading::Unlit
-                   : material(partMesh_ && core::toLower(g.material) == car_ + "_primer" ? car_ + "_body" : g.material)
-                         .shading;
+        const gfx::Shading shading = caster ? gfx::Shading::Unlit : material(paintedAs(g.material)).shading;
         if ((shading == gfx::Shading::Paint || shading == gfx::Shading::Glass) &&
             std::none_of(g.elements.begin(), g.elements.end(),
                          [](const assets::VertexElement& e) { return e.usage == assets::VertexElement::ColorUsage; })) {
@@ -626,7 +661,7 @@ void CarModel::addMesh(const std::string& meshName, const core::Mat4& transform,
         }
 
         const std::string lowerMaterial = core::toLower(g.material);
-        const Material& m = material(partMesh_ && lowerMaterial == car_ + "_primer" ? car_ + "_body" : g.material);
+        const Material& m = material(paintedAs(g.material));
         gfx::DrawCall call;
         call.mesh = id;
         call.indexCount = uint32_t(indices.size());

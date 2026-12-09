@@ -1,5 +1,6 @@
 #include "assets/car/car_defs.h"
 
+#include "core/game_files.h"
 #include "core/text.h"
 
 #include <algorithm>
@@ -153,10 +154,38 @@ CarDefs parseCarDefs(const std::vector<uint8_t>& data) {
                 car->stockTurbo = true;
             } else if (key == "ENGINE_SOUND" && w.size() > 1) {
                 car->engineSound = w[1];
+            } else if (key == "BORROW" && w.size() > 1) {
+                car->borrow.push_back(w[1]);
             }
         }
     }
+    // A car again (a mod's, after the game's): it replaces the first, in
+    // the first's place.
+    std::vector<CarDef> cars;
+    for (CarDef& c : defs.cars) {
+        auto same = std::find_if(cars.begin(), cars.end(),
+                                 [&](const CarDef& o) { return core::toLower(o.id) == core::toLower(c.id); });
+        if (same != cars.end() && !c.id.empty()) {
+            *same = std::move(c);
+        } else {
+            cars.push_back(std::move(c));
+        }
+    }
+    defs.cars = std::move(cars);
     return defs;
+}
+
+std::optional<std::vector<uint8_t>> readCarDefsText(core::GameFiles& files) {
+    std::optional<std::vector<uint8_t>> text = files.read("cardefs.txt");
+    if (!text) return text;
+    for (const core::GameFiles::ModFile& f : core::GameFiles::modFiles("cardefs")) {
+        const auto more = core::GameFiles::readFile(f.path);
+        if (!more) continue;
+        text->push_back('\n');
+        text->insert(text->end(), more->begin(), more->end());
+        text->push_back('\n');
+    }
+    return text;
 }
 
 const char* const kVisualSlotNames[kVisualSlots] = {"FBUMP",      "RBUMP",      "BONNET",  "SPOILER", "SKIRT",

@@ -12,7 +12,7 @@ namespace {
 
 constexpr size_t kEntry = 0x84;  // a directory entry: 0x80 bytes of name, then the size
 constexpr size_t kNameBytes = 0x80;
-constexpr int kCarLocks = 53, kLocationLocks = 109;
+constexpr int kCarLocks = int(kSavedCars), kLocationLocks = 109;
 
 uint32_t u32(const std::vector<uint8_t>& d, size_t at) {
     uint32_t v;

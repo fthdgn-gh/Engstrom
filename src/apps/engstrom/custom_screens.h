@@ -28,6 +28,7 @@
 #include <memory>
 #include <optional>
 #include <random>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -127,6 +128,7 @@ private:
     const assets::ArcadeRaces& races_;
     const assets::ArcadeSave* save_ = nullptr;
     assets::CarGroups groups_;
+    std::set<std::string> unsaved_;  // mods' cars past the save's places (never locked), lower case
     assets::CarDefs cars_;
     std::vector<std::string> districts_;                       // track archives (config/custom-race.toml)
     std::map<int, std::vector<std::string>> routes_;           // by district: its .tdf's worlds

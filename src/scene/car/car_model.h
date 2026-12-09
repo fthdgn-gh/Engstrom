@@ -215,6 +215,8 @@ private:
     // While adding a part node's mesh: its <id>_PRIMER material becomes the
     // body's, as the game swaps it.
     bool partMesh_ = false;
+    std::vector<std::string> primers_;  // <id>_primer, its BORROW cars' _primer and _body, lower case
+    std::string paintedAs(const std::string& material) const;
     std::string decalMaterial_;  // the fitted vinyl's material (DECAL_<NAME>), lower case
     std::string rim_;            // a custom rim's mesh, lower case ("" stock)
     // A visual slot's mesh by the look (or the stock part), "" for none.
@@ -253,7 +255,7 @@ private:
     std::vector<LodRange> lods_;
     bool shownAt(size_t call, const core::Mat4& model) const;
     float lightLevel_ = 1.0f;
-    std::vector<bool> lamp_;                   // per draw call: on a full-light node
+    std::vector<bool> lamp_;                    // per draw call: on a full-light node
     std::vector<gfx::MeshId> fullLightMeshes_;  // the lamps' and the sponsor decal's meshes
     bool detailView_ = false;
     core::Vec3 detailEye_;

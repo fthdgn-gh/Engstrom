@@ -61,6 +61,23 @@ arcade's random parts are drawn from all of them by level. A mod can still
 replace a whole part file (`scripts/turbos.txt`). Ids for parts in the
 port's own saves are still to come.
 
+**Built for cars** (custom race so far): a mod adds a car the player's
+install has (a cut one) or replaces one's entry:
+
+- `cardefs/*.txt`: `[BeginCar]` blocks, read after the game's
+  `cardefs.txt` (`assets::readCarDefsText`); an id again replaces the
+  game's entry in its place. `BORROW <car>` (docs/formats/car-defs.md)
+  finds parts and wheels in another car of the player's install.
+- `config/car-table.toml`: its place, past the game's 52 (the numbered
+  list layers); the game's saves keep no lock there, so it is never locked.
+- `config/car-groups.toml`: custom race's groups it is in
+  (`[[car]] id, groups = ["B", "ALL"]`, `assets::addModCarGroups`).
+- `config/car-classes.toml`: its cornering class (layers merge by key).
+- A car without a `_ui` archive uses its own on the menus.
+
+The career and arcade lists stop at the game's 52 cars (their saves'
+fixed places): a mod's car is not offered there yet.
+
 Kinds: cars, paints, tracks and routes, races, parts (and horns), crews,
 districts, HUD windows, music, game modes. The port's own `config/` tables
 (`districts.toml`, `record-routes.toml`) are the base layer of theirs.

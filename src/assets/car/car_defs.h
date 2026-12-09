@@ -6,9 +6,14 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
+
+namespace core {
+class GameFiles;
+}
 
 namespace assets {
 
@@ -31,6 +36,10 @@ struct CarDef {
     std::vector<CarPart> customParts;
     std::set<std::string> allowNone;  // slots that may be left empty
     std::string engineSound;
+    // BORROW <car> (Engstrom's own, for a mod's car): that car's archive
+    // searched after this one's, for meshes and textures it lacks (a
+    // revived car on another's wheels), from the player's own install.
+    std::vector<std::string> borrow;
     bool stockTurbo = false;     // STOCKTURBO: a turbo as standard
     float maxDropHeight = 6.0f;  // MAXDROPHEIGHT: the body's drop at full ride height, cm
 };
@@ -75,7 +84,14 @@ struct CarDefs {
     const CarDef* find(const std::string& id) const;
 };
 
+// A car whose id comes again replaces the first, in its place.
 CarDefs parseCarDefs(const std::vector<uint8_t>& data);
+
+// cardefs.txt (scripts.dat must be mounted) and after it every mod's
+// cardefs/*.txt, in load order: a mod's [BeginCar] adds a car, or replaces
+// the game's of that id, without a copy of the game's file
+// (docs/port/modding.md, "Registries and ids"). Null without cardefs.txt.
+std::optional<std::vector<uint8_t>> readCarDefsText(core::GameFiles& files);
 
 // arcadecollection.txt: each car's own colour, the one custom race's car
 // screen first shows (docs/formats/car-defs.md, "Default colours"), by

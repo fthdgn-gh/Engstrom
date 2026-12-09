@@ -16,4 +16,14 @@ using CarGroups = std::vector<std::vector<std::string>>;  // car ids, by group
 // Throws core::ParseError on a Car before any Level or an unknown keyword.
 CarGroups parseCarGroups(const std::string& text, const std::string& name);
 
+// Cars mods add to the groups, without a copy of the game's file: each
+// mod's config/car-groups.toml (docs/port/modding.md, "Adding a car"):
+//
+//   [[car]]
+//   id     = "commodore"
+//   groups = ["B", "ALL"]   # the menu's GROUP G .. GROUP A, ALL CARS
+//
+// A car already in a group is not added again. Problems are logged.
+void addModCarGroups(CarGroups& groups);
+
 } // namespace assets

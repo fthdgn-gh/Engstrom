@@ -132,7 +132,7 @@ void RaceScreen::openRaceHud(const ScreenSettings& o, const scene::TrackModel& t
         hud.heat = series_->heat;
         hud.heats = series_->heats;
     }
-    if (auto defs = files.read("cardefs.txt")) {
+    if (auto defs = assets::readCarDefsText(files)) {
         carDefs_ = std::make_unique<assets::CarDefs>(assets::parseCarDefs(*defs));
         const assets::CarDefs& carDefs = *carDefs_;
         if (o.hudColour >= 0 && size_t(o.hudColour) < carDefs.dialColours.size()) {

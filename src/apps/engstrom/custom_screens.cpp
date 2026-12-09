@@ -1,6 +1,8 @@
 #include "custom_screens.h"
 
+#include "assets/frontend/car_groups.h"
 #include "assets/frontend/high_scores.h"
+#include "assets/frontend/profile_save.h"
 #include "core/config_file.h"
 #include "core/game_files.h"
 #include "core/log.h"
@@ -47,7 +49,10 @@ CustomScreens::CustomScreens(gfx::Device& device, const std::string& installDir,
         if (auto text = files.read("arcadeunlock.txt")) {
             groups_ = assets::parseCarGroups(std::string(text->begin(), text->end()), "arcadeunlock.txt");
         }
-        if (auto defs = files.read("cardefs.txt")) cars_ = assets::parseCarDefs(*defs);
+        assets::addModCarGroups(groups_);
+        const std::vector<std::string> table = assets::readNumberedList("car-table.toml");
+        for (size_t i = assets::kSavedCars; i < table.size(); ++i) unsaved_.insert(core::toLower(table[i]));
+        if (auto defs = assets::readCarDefsText(files)) cars_ = assets::parseCarDefs(*defs);
         if (auto data = files.read("arcadecollection.txt")) collection_ = assets::parseCarCollection(*data);
         if (auto data = core::GameFiles::readConfig("custom-race.toml")) {
             const toml::table config = core::parseConfig({data->begin(), data->end()}, "custom-race.toml");
@@ -78,6 +83,8 @@ std::unique_ptr<game::ArcadeUnlocks> CustomScreens::makeUnlocks() const {
 }
 
 bool CustomScreens::carLocked(const std::string& car) const {
+    // A mod's car past the game's places: the save has no lock for it.
+    if (unsaved_.count(core::toLower(car))) return false;
     return !unlocks_ || !unlocks_->carUnlocked(car);
 }
 

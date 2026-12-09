@@ -94,7 +94,7 @@ void CarVisuals::createGroundDecals(int seed) {
     core::GameFiles scripts(shared_.installDir);
     scripts.mount("scripts.dat");
     std::vector<std::array<float, 3>> palette;
-    if (auto cardefs = scripts.read("cardefs.txt")) palette = assets::parseNeonColours(*cardefs);
+    if (auto cardefs = assets::readCarDefsText(scripts)) palette = assets::parseNeonColours(*cardefs);
     gfx::DrawCall shadow;  // Unlit ABlend, gen_shadow
     shadow.texture = shared_.materials.texture("gen_shadow", shadow.sampler);
     shadow.blend = gfx::BlendMode::AlphaBlend;

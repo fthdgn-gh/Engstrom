@@ -992,6 +992,20 @@ int main() {
               "car defs: dial colours");
     }
 
+    // A mod's car after the game's: a new id adds, an id again replaces the
+    // first in its place; BORROW lists the cars it borrows from.
+    {
+        const std::string text = "[BeginCar] A \"AY\"\nVALUE 1\n[EndCar]\n[BeginCar] B \"BEE\"\n[EndCar]\n"
+                                 "[BeginCar] a \"MOD AY\"\nVALUE 2\nBORROW monaro\n[EndCar]\n"
+                                 "[BeginCar] commodore \"COMMODORE\"\nBORROW monaro\n[EndCar]\n";
+        const assets::CarDefs defs = assets::parseCarDefs(std::vector<uint8_t>(text.begin(), text.end()));
+        check(defs.cars.size() == 3 && defs.cars[0].displayName == "MOD AY" && defs.cars[0].value == 2 &&
+                  defs.cars[1].id == "B" && defs.cars[2].id == "commodore",
+              "car defs: an id again replaces the first in its place");
+        check(defs.cars[2].borrow.size() == 1 && defs.cars[2].borrow[0] == "monaro" && defs.cars[1].borrow.empty(),
+              "car defs: BORROW");
+    }
+
     // The track intro (.cam): one shot of two keys, a 0.5 s delay, 2 s
     // from key 0 to key 1, then 1 s on key 1; a second shot of one key.
     {

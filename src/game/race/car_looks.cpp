@@ -66,7 +66,7 @@ LookTables loadLookTables(const std::string& installDir) {
     core::GameFiles files(installDir);
     files.mount("scripts.dat");
     LookTables t;
-    if (auto text = files.read("cardefs.txt")) {
+    if (auto text = assets::readCarDefsText(files)) {
         t.neon = assets::parseNeonColours(*text);
         t.decal = assets::parseColourList(*text, "[decalColour]");
         t.wheel = assets::parseColourList(*text, "[WheelColour]");
