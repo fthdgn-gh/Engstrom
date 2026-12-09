@@ -13,6 +13,7 @@ add_library(engstrom_core STATIC
     layers.cpp
     mod_tree.cpp
     version.cpp
+    zip.cpp
     log.cpp
     sections.cpp
     png.cpp

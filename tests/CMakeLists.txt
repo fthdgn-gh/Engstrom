@@ -61,6 +61,11 @@ target_link_libraries(mod_list_test PRIVATE engstrom_frontend)
 target_compile_options(mod_list_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME mod_list COMMAND mod_list_test)
 
+add_executable(zip_test zip_test.cpp)
+target_link_libraries(zip_test PRIVATE engstrom_core)
+target_compile_options(zip_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME zip COMMAND zip_test)
+
 add_executable(effects_test effects_test.cpp)
 target_link_libraries(effects_test PRIVATE engstrom_game engstrom_scene)
 target_compile_options(effects_test PRIVATE ${ENGSTROM_WARNINGS})
