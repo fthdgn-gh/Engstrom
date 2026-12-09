@@ -25,7 +25,7 @@ The order we stick to. Each one ends with something you can run.
 | 8 | **Audio and video** | Engine and world sounds, music, speech, movies | partial (engines and car sounds, world sounds, the soundtrack, the movies with their sound, speech; no reverb, as the game sounds without EAX hardware: [formats/audio-banks.md](formats/audio-banks.md#reverb)) |
 | 9 | **More players** | The hidden split screen; the game's MULTIPLAY and online modes (races, the online career with its stakes, voice) over LAN and the port's own network play in place of GameSpy | partial (two-player split screen) |
 | 10 | **Platforms** | Linux, macOS, x86_64 and ARM, beside Windows; then PS Vita, iOS and Android, PS4 and PS5 (PSP a stretch goal) | partial (Windows, Linux and macOS on x64 and ARM64; PS Vita runs races; PS5 and Switch 2 as homebrew builds) |
-| 11 | **Mods** | Cars, routes, parts, music and game modes added from a `mods/` folder without copying the game's files; Lua for mode rules; Time Trial as the first mode ([port/modding.md](port/modding.md)) | partial (mods/ folder and file layers; packs to any depth; the MODS screen switches and orders mods and reads the game again without a restart) |
+| 11 | **Mods** | Cars, routes, parts, music and game modes added from a `mods/` folder without copying the game's files; Lua for mode rules; Time Trial as the first mode ([port/modding.md](port/modding.md)) | partial (mods/ folder and file layers; packs to any depth; the MODS screen switches and orders mods and reads the game again without a restart; GET MODS installs, updates and removes mods from catalogs over HTTPS) |
 
 Bugs and fidelity gaps found along the way go into the tables below, under
 the feature they belong to.

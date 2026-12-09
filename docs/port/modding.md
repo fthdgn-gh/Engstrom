@@ -405,6 +405,61 @@ If the game fails to load with the mods (a mod's `frontend.toml` that is
 not TOML, say), it starts again without any, and the main menu says which
 mod and why. The MODS screen is still there to switch it off.
 
+## Getting mods
+
+**GET MODS** (a row of the tree, before DONE) lists the mods of the
+catalogs: each catalog's name, then its mods with what SELECT does:
+INSTALL, UPDATE TO <version>, INSTALLED (SELECT asks once more, then
+removes it), YOURS (a folder of that name not installed from here: never
+touched), or the Engstrom it needs. SELECT2 reads the catalogs again; BACK
+stops a download and returns to the tree, which shows what was installed
+(NEW, and switched on like any new mod; DONE reads the game again). Everything runs on a thread
+of its own (`play::ModDownloads`); the frame loop only reads its state.
+
+**Catalogs** are TOML files at an `https` address. The port's
+`config/catalogs.toml` names EX's (its latest release's `catalog.toml`);
+a player adds others in their user folder's `catalogs.toml` (same form,
+read after the port's). No mod can add a catalog: neither file is read
+through the layers.
+
+```toml
+catalogs = ["https://github.com/<owner>/<repo>/releases/latest/download/catalog.toml"]
+```
+
+A catalog (`net::parseCatalog`):
+
+```toml
+format = 1                      # a newer format is refused, not guessed at
+name   = "Engstrom eXtended"
+
+[[mod]]
+id          = "ex"              # as in the mod's mod.toml
+name        = "Engstrom eXtended"
+version     = "0.1.0"
+engstrom    = "0.2.1"           # the oldest Engstrom it runs on
+author      = "The Engstrom contributors"
+description = "..."
+folder      = "ex"              # its folder in mods/
+url         = "engstrom-ex-0.1.0.zip"   # https, or relative to the catalog
+size        = 123134            # bytes
+sha256      = "5d91..."
+```
+
+EX's `tools/package.py` writes the zip and this catalog for a release.
+
+**Installing** (`net::ModInstaller`): the zip is downloaded into the user
+folder's `mod-downloads/` (size and SHA-256 checked as it arrives), unpacked
+there (`core::unpackZip`: no absolute names, no `..`, no names Windows
+cannot hold, limits on size, count and ratio), its mod found (the zip's
+top, or its one folder) and its `mod.toml` id checked, then swapped into
+`mods/<folder>`; on any failure the installed mod is as it was. An
+`engstrom-install.toml` in the folder marks it as installed from a catalog
+(the catalog and version): only such folders are updated or removed, and
+never through a link or junction. HTTPS is Mbed TLS over each target's
+sockets, verified against `data/certs/cacert.pem` (Mozilla's roots, from
+curl; `tools/update_ca_bundle.py`); the only thing sent is the request,
+with the User-Agent `Engstrom`.
+
 A `modcheck` tool, like `assetcheck`, reads a mod the way the port will and
 reports what it cannot use. The format pages in `docs/formats/` are the
 modding reference.
