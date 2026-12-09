@@ -1,5 +1,6 @@
-/* Random bytes for Mbed TLS (MBEDTLS_ENTROPY_HARDWARE_ALT, cmake/mbedtls/config.h):
- * each target's own strong source. Built into mbedcrypto, which calls it. */
+/* What Mbed TLS needs from each target (cmake/mbedtls/config.h), built into
+ * mbedcrypto: random bytes (MBEDTLS_ENTROPY_HARDWARE_ALT), each target's own
+ * strong source, and on the Vita and the Switch a clock. */
 
 #include <stddef.h>
 #include <stdint.h>
@@ -55,3 +56,14 @@ int mbedtls_hardware_poll(void* data, unsigned char* output, size_t len, size_t*
     *olen = len;
     return 0;
 }
+
+#if defined(__vita__) || defined(__SWITCH__)
+#include <mbedtls/platform_time.h>
+#include <time.h>
+
+/* (MBEDTLS_PLATFORM_MS_TIME_ALT, config.h.) Seconds are enough: only the
+ * age of a TLS 1.3 session ticket is measured with it. */
+mbedtls_ms_time_t mbedtls_ms_time(void) {
+    return (mbedtls_ms_time_t)time(NULL) * 1000;
+}
+#endif
