@@ -22,6 +22,7 @@ struct Mod {
     std::string version;                 // `version`
     std::string author;                  // `author`
     std::string description;             // `description`
+    std::string engstrom;                // `engstrom`: the oldest Engstrom it runs on ("0.2.1"; none: any)
     std::vector<std::string> needs;      // `requires = ["id", ...]`: mods it needs, loaded before it
     std::vector<std::string> conflicts;  // `conflicts = ["id", ...]`: mods it cannot run with
     std::string folder;                  // its folder, absolute

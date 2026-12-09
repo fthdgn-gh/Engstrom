@@ -108,6 +108,21 @@ int main() {
     frontend::ModList saved(tree, same, {"ex", "ex/Rally/Gravel", "ex/Rally/Forest"});
     check(!saved.unsaved() && !saved.changed(), "as saved and loaded: nothing to do");
 
+    // Versions, and a mod for a later Engstrom.
+    check(core::compareVersions("0.2.1", "0.2.1") == 0 && core::compareVersions("0.2", "0.2.0") == 0 &&
+              core::compareVersions("0.10.0", "0.9.9") > 0 && core::compareVersions("0.2.0", "0.2.1") < 0 &&
+              core::compareVersions("1", "0.99") > 0,
+          "versions: number by number, missing parts 0");
+    write(dir / "later" / "mod.toml", "id = \"later\"\nengstrom = \"0.3.0\"\n");
+    const auto withLater = core::scanMods(dir.string());
+    core::ModSet old = core::resolveMods(withLater, {"later"}, "0.2.1");
+    check(old.loaded.empty() && old.problem("later") && old.problem("later")->kind == core::ModProblem::Kind::Version &&
+              old.problem("later")->detail == "0.3.0",
+          "a mod for a later Engstrom: left out, its version said");
+    check(core::resolveMods(withLater, {"later"}, "0.3.0").loaded.size() == 1 &&
+              core::resolveMods(withLater, {"later"}, "0.10").loaded.size() == 1,
+          "that version or later: it loads");
+
     // No mods.
     frontend::ModList none({}, std::nullopt, {});
     check(none.empty() && none.treeRows().empty() && !none.unsaved() && !none.changed(), "no mods");

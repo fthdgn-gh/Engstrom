@@ -2,6 +2,7 @@
 
 #include "assets/frontend/languages.h"
 
+#include "assets/frontend/ui_patch.h"
 #include "assets/graphics/ddt_texture.h"
 #include "core/layers.h"
 #include "core/log.h"
@@ -106,6 +107,8 @@ UiScreen::UiScreen(gfx::Device& device, const std::string& installDir, const std
     auto text = files_.read("windows\\" + lower + ".ui");
     if (!text) throw std::runtime_error("no window " + name + " in ui.dat");
     window_ = assets::parseUiWindow(std::string(text->begin(), text->end()), name);
+    // The mods' changes to it (config/ui.toml).
+    if (mods) assets::patchUiWindow(window_, lower);
     // The captions in the game's language (assets::language()), or a
     // language named here; English's where the install has none.
     assets::Language chosen = assets::language();
@@ -460,6 +463,19 @@ gfx::TextureId UiScreen::texture(const std::string& name) {
     // ui_selecta_e.ddt for English: tried when the plain name is missing, the
     // language's letter first (GUESS: how the game picks the language's copy
     // is not decoded).
+    // A mod's picture in its place: ui/textures/<name>.png (ui.dat has none).
+    if (auto png = files_.read("textures\\" + lower + ".png")) {
+        uint32_t w = 0, h = 0;
+        std::vector<uint8_t> rgba;
+        if (core::readPng(*png, w, h, rgba) && w > 0 && h > 0) {
+            id = device_.createTexture(gfx::TextureFormat::RGBA8, {{w, h, rgba.data(), rgba.size()}});
+            gfx::Sampler sampler;
+            sampler.addressU = sampler.addressV = gfx::AddressMode::Clamp;
+            samplers_[id] = sampler;
+            return textures_[lower] = id;
+        }
+        core::logWarning("ui texture " + name + ".png: not a PNG this reads");
+    }
     auto data = files_.read("textures\\" + lower + ".ddt");
     if (!data) data = files_.read("textures\\" + lower + "_" + assets::language().letter + ".ddt");
     if (!data) data = files_.read("textures\\" + lower + "_e.ddt");

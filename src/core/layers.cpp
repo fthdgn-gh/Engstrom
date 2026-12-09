@@ -108,6 +108,7 @@ bool parseModManifest(const std::string& text, Mod& mod, std::string* error) {
     copyText("version", mod.version);
     copyText("author", mod.author);
     copyText("description", mod.description);
+    copyText("engstrom", mod.engstrom);
     // clang-format off
     list("requires", mod.needs);
     // clang-format on

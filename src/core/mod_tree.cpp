@@ -217,7 +217,8 @@ const ModProblem* ModSet::problem(const std::string& path) const {
     return nullptr;
 }
 
-ModSet resolveMods(const std::vector<ModNode>& tree, const std::vector<std::string>& wanted) {
+ModSet resolveMods(const std::vector<ModNode>& tree, const std::vector<std::string>& wanted,
+                   const std::string& running) {
     ModSet set;
     std::vector<std::string> seen;
     for (const std::string& entry : wanted) {
@@ -231,6 +232,10 @@ ModSet resolveMods(const std::vector<ModNode>& tree, const std::vector<std::stri
         }
         if (node->manifest.kind != ModProblem::Kind::None) {
             set.leftOut.push_back({node->path, node->manifest});
+            continue;
+        }
+        if (!node->mod.engstrom.empty() && compareVersions(running, node->mod.engstrom) < 0) {
+            set.leftOut.push_back({node->path, {ModProblem::Kind::Version, node->mod.engstrom}});
             continue;
         }
         set.loaded.push_back(node->mod);
@@ -287,6 +292,8 @@ std::string describe(const ModProblem& problem) {
             return "it needs " + problem.detail + ", which is not loaded";
         case ModProblem::Kind::Conflicts:
             return "it conflicts with " + problem.detail;
+        case ModProblem::Kind::Version:
+            return "it needs Engstrom " + problem.detail + " or later";
     }
     return "";
 }

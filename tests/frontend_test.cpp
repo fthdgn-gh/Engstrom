@@ -1,6 +1,7 @@
 // Tests for the front end's logic: input repeat, transitions, menus, moving
 // between windows, the flow file, sound throttling (no GPU or game files).
 
+#include "assets/frontend/ui_patch.h"
 #include "core/byte_reader.h"
 #include "frontend/button_focus.h"
 #include "frontend/colour_chart.h"
@@ -289,6 +290,45 @@ void testNavigator() {
     check(!n.message(), "closed");
 }
 
+void testUiPatch() {
+    assets::UiWindow w = assets::parseUiWindow(
+        "[BeginUI]\n"
+        "BeginMenu MENU 0 0 1 1\n Colour 0 0 0 0\n Font concielian14 255 255 255 255\n"
+        " HighFont concielian16 255 0 180 255\nEndMenu\n"
+        "BeginBox LINES 0 0 1 1\n VertexColour TOPLEFT 1 2 3 4\n Texture ui_a\n"
+        " VertexColour BOTLEFT 5 6 7 8\nEndBox\n"
+        "BeginBox BAND 0 0 1 1\n Texture ui_b\nEndBox\n",
+        "menu");
+    assets::patchUiWindow(w, "menu",
+                          "[\"*\".BAND]\nColour = \"255 1 1 1\"\n"
+                          "[menu.MENU]\nHighFont = \"255 255 0 200\"\nFont = \"goodtime11 1 2 3 4\"\n"
+                          "[menu.LINES]\nVertexColour = [\"TOPLEFT 9 9 9 9\", \"TOPRIGHT 8 8 8 8\"]\n"
+                          "[other.BAND]\nColour = \"0 0 0 0\"\n",
+                          "test");
+    const assets::UiElement* menu = w.find("MENU");
+    check(menu->find("HighFont")->values == std::vector<std::string>{"concielian16", "255", "255", "0", "200"} &&
+              menu->find("Font")->values[0] == "goodtime11",
+          "ui patch: a font's colour alone keeps its name; a whole font line replaces it");
+    const assets::UiElement* lines = w.find("LINES");
+    check(lines->properties.size() == 3 && lines->properties[0].values[0] == "TOPLEFT" &&
+              lines->properties[1].values[0] == "TOPRIGHT" && lines->properties[2].key == "Texture",
+          "ui patch: a repeated property replaced whole, where it was");
+    check(w.find("BAND")->find("Colour") && w.find("BAND")->find("Colour")->values[1] == "1",
+          "ui patch: \"*\" for every window, a property added; another window's left out");
+    assets::UiWindow plain = assets::parseUiWindow(
+        "[BeginUI]\nBeginText T 0 0 1 1\n Font goodtime11 255 255 255 255\n Colour 5 6 7 8\n"
+        " VertexColour TOPLEFT 5 6 7 8\nEndText\n",
+        "x");
+    assets::patchUiWindow(plain, "x",
+                          "[recolour]\n\"255 255 255 255\" = \"255 9 9 9\"\n\"5 6 7 8\" = \"1 1 1 1\"\n"
+                          "[x.T]\nColour = \"2 2 2 2\"\n",
+                          "test");
+    const assets::UiElement* t = plain.find("T");
+    check(t->find("Font")->values[2] == "9" && t->find("VertexColour")->values[1] == "1" &&
+              t->find("Colour")->values[0] == "2",
+          "ui patch: [recolour] swaps fonts' and vertex colours, then an element's own line wins");
+}
+
 void testFlow() {
     Flow f;
     f.add(
@@ -533,6 +573,7 @@ int main() {
     testMenu();
     testNavigator();
     testFlow();
+    testUiPatch();
     testSounds();
     testWindowTransitions();
     testWindowMenus();

@@ -12,6 +12,7 @@ add_library(engstrom_core STATIC
     jobs.cpp
     layers.cpp
     mod_tree.cpp
+    version.cpp
     log.cpp
     sections.cpp
     png.cpp
@@ -27,3 +28,5 @@ if(ENGSTROM_LOGS)
     target_compile_definitions(engstrom_core PUBLIC ENGSTROM_LOGS=1)
 endif()
 target_compile_options(engstrom_core PRIVATE ${ENGSTROM_WARNINGS})
+# Engstrom's version (core/version.h), for mods' `engstrom` requirement.
+set_source_files_properties(version.cpp PROPERTIES COMPILE_DEFINITIONS "ENGSTROM_VERSION=\"${PROJECT_VERSION}\"")

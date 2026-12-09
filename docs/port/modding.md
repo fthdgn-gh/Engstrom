@@ -171,6 +171,27 @@ The `.ui` window files already describe a screen as data (elements,
 places, fonts, textures, transitions), so a restyled menu or HUD is new
 window files and textures. What code decides today becomes data:
 
+**Built (0.2.1): restyling without the game's files.** `config/ui.toml` (the
+port's, then each mod's, as other config files) changes the game's windows
+as they are read (`assets::patchUiWindow`):
+
+```toml
+[recolour]                       # a colour (ARGB, as the window files write it) swapped everywhere
+"255 0 180 255" = "255 255 0 200"
+["*".BOTTOMPANEL]                # an element in every window
+Colour = "255 0 200 90"
+[menu.MENU]                      # an element of one window (menu.ui)
+HighFont = "255 255 0 200"       # a font's colour alone: its name kept
+[menu.FRAME_LINES]
+VertexColour = ["TOPLEFT 50 0 255 120", "TOPRIGHT 170 255 0 200"]  # a repeated property, whole
+```
+
+A property set replaces all of that key's lines in the element; one it
+lacks is added. In each file `[recolour]` comes first, then `"*"`, then
+the window's own; later mods win. A mod's PNG replaces a game texture of
+the same name: `ui/textures/<name>.png` for ui.dat's `<name>.ddt`. EX's
+Neon theme (green and magenta menus) is the example.
+
 - **HUD values.** The race publishes named values (`speed`, `rpm`,
   `boost`, `lap`, `position`, `split_delta`, `gap_ahead`, ...). A window
   binds an element to a value; a Lua script can work out new ones (g-force,
@@ -291,14 +312,16 @@ own before its insides, by name; a file that is not TOML is reported and
 taken as no file.
 
 `mod.toml`: `id`, `name`, `version`, `author`, `description`,
-`requires = ["id", ...]` (mods it needs, loaded before it) and
-`conflicts = ["id", ...]`. Every mod that can load does: one whose
-manifest cannot be read, whose requirement is not loaded, or that
+`engstrom` (the oldest Engstrom it runs on, `"0.2.1"`), `requires =
+["id", ...]` (mods it needs, loaded before it) and `conflicts = ["id",
+...]`. Each Engstrom version may add modding features (the changelog says
+which), so a mod names the version that first has all it uses; versions
+compare number by number (`core::compareVersions`). Every mod that can
+load does: one for a later Engstrom, one whose manifest cannot be read, whose requirement is not loaded, or that
 conflicts with one loaded before it, is left out with that problem
 (`core::resolveMods`), and the MODS screen shows it under the mod. A
-requirement loaded after the mod needing it is reported. To come: a port
-version requirement, reports of two mods replacing the same file, and
-`.zip` mods.
+requirement loaded after the mod needing it is reported. To come: reports of
+two mods replacing the same file, and `.zip` mods.
 
 **Built** (`core::Layers`, `core::findMods`, `core::scanMods`,
 `core::GameFiles`): the layers, `load-order.toml`, packs to any depth, the

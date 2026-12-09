@@ -54,6 +54,8 @@ std::string problemText(const core::ModProblem& p) {
             return withName(assets::portText("mods.needs"), p.detail);
         case core::ModProblem::Kind::Conflicts:
             return withName(assets::portText("mods.conflicts"), p.detail);
+        case core::ModProblem::Kind::Version:
+            return withName(assets::portText("mods.version"), p.detail);
         default:
             return {};
     }

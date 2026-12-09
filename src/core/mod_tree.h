@@ -11,6 +11,7 @@
 // the tree and writes the order.
 
 #include "core/layers.h"
+#include "core/version.h"
 
 #include <optional>
 #include <string>
@@ -25,6 +26,7 @@ struct ModProblem {
         Manifest,   // its mod.toml is not TOML: `detail` the line and reason
         Needs,      // a mod it needs (`detail`, its id) is not loaded
         Conflicts,  // it conflicts with `detail` (an id), loaded before it
+        Version,    // it needs Engstrom `detail` or later (its `engstrom`)
     };
     Kind kind = Kind::None;
     std::string detail;
@@ -75,10 +77,10 @@ std::vector<std::string> enabledPaths(const std::vector<LoadOrderEntry>& order);
 
 // The mods `wanted` asks for (paths, in load order) as they load: those
 // that can, in that order. A path not in the tree or not a mod is a
-// warning; a mod whose manifest is unreadable, whose requirement is not
-// loaded, or that conflicts with one loaded before it, is left out with
-// its problem (in turn, until none is); a requirement loaded after the
-// mod needing it is a warning.
+// warning; a mod for a later Engstrom, whose manifest is unreadable,
+// whose requirement is not loaded, or that conflicts with one loaded
+// before it, is left out with its problem (in turn, until none is); a
+// requirement loaded after the mod needing it is a warning.
 struct ModSet {
     std::vector<Mod> loaded;
     struct Left {
@@ -90,7 +92,10 @@ struct ModSet {
 
     const ModProblem* problem(const std::string& path) const;
 };
-ModSet resolveMods(const std::vector<ModNode>& tree, const std::vector<std::string>& wanted);
+// `running`: the Engstrom a mod's `engstrom` is checked against (this
+// build's unless a test says).
+ModSet resolveMods(const std::vector<ModNode>& tree, const std::vector<std::string>& wanted,
+                   const std::string& running = engstromVersion());
 
 // A problem in words (English, for the log).
 std::string describe(const ModProblem& problem);

@@ -21,6 +21,7 @@ add_library(engstrom_assets STATIC
     frontend/languages.cpp
     frontend/high_scores.cpp
     frontend/movie_info.cpp
+    frontend/ui_patch.cpp
     frontend/ui_window.cpp
     graphics/d8f_font.cpp
     graphics/d8m_mesh.cpp

@@ -54,6 +54,7 @@
 "mods.manifest"       = "Its mod.toml cannot be read"
 "mods.needs"          = "Needs %s, which is not loaded"
 "mods.conflicts"      = "Conflicts with %s, loaded before it"
+"mods.version"        = "Needs Engstrom %s or later"
 "mods.failed"         = "A mod stopped the game from loading, so it runs without mods:"
 "mods.write_failed"   = "The load order cannot be saved"
 
@@ -105,6 +106,7 @@
 "mods.manifest"       = "Son mod.toml est illisible"
 "mods.needs"          = "Requiert %s, qui n'est pas chargé"
 "mods.conflicts"      = "Incompatible avec %s, chargé avant lui"
+"mods.version"        = "Requiert Engstrom %s ou plus récent"
 "mods.failed"         = "Un mod a empêché le chargement du jeu, qui tourne donc sans mods :"
 "mods.write_failed"   = "L'ordre de chargement ne peut pas être enregistré"
 
@@ -156,6 +158,7 @@
 "mods.manifest"       = "Seine mod.toml ist nicht lesbar"
 "mods.needs"          = "Braucht %s, das nicht geladen ist"
 "mods.conflicts"      = "Verträgt sich nicht mit %s, das vorher geladen wird"
+"mods.version"        = "Braucht Engstrom %s oder neuer"
 "mods.failed"         = "Ein Mod hat das Laden des Spiels verhindert, es läuft ohne Mods:"
 "mods.write_failed"   = "Die Ladereihenfolge kann nicht gespeichert werden"
 
@@ -207,6 +210,7 @@
 "mods.manifest"       = "Il suo mod.toml non è leggibile"
 "mods.needs"          = "Richiede %s, che non è caricata"
 "mods.conflicts"      = "In conflitto con %s, caricata prima"
+"mods.version"        = "Richiede Engstrom %s o successivo"
 "mods.failed"         = "Una mod ha impedito il caricamento del gioco, che gira senza mod:"
 "mods.write_failed"   = "L'ordine di caricamento non può essere salvato"
 
@@ -258,6 +262,7 @@
 "mods.manifest"       = "Su mod.toml no se puede leer"
 "mods.needs"          = "Necesita %s, que no está cargado"
 "mods.conflicts"      = "Incompatible con %s, cargado antes"
+"mods.version"        = "Necesita Engstrom %s o posterior"
 "mods.failed"         = "Un mod impidió cargar el juego, que funciona sin mods:"
 "mods.write_failed"   = "No se puede guardar el orden de carga"
 
@@ -309,6 +314,7 @@
 "mods.manifest"       = "Jeho mod.toml nelze přečíst"
 "mods.needs"          = "Potřebuje %s, který není načten"
 "mods.conflicts"      = "Koliduje s %s, načteným před ním"
+"mods.version"        = "Potřebuje Engstrom %s nebo novější"
 "mods.failed"         = "Mod zabránil načtení hry, takže běží bez modů:"
 "mods.write_failed"   = "Pořadí načítání nelze uložit"
 
@@ -360,6 +366,7 @@
 "mods.manifest"       = "Jego mod.toml jest nieczytelny"
 "mods.needs"          = "Wymaga %s, który nie jest wczytany"
 "mods.conflicts"      = "Koliduje z %s, wczytanym wcześniej"
+"mods.version"        = "Wymaga Engstrom %s lub nowszego"
 "mods.failed"         = "Mod uniemożliwił wczytanie gry, więc działa bez modów:"
 "mods.write_failed"   = "Nie można zapisać kolejności wczytywania"
 
@@ -411,5 +418,6 @@
 "mods.manifest"       = "Его mod.toml не читается"
 "mods.needs"          = "Нужен %s, который не загружен"
 "mods.conflicts"      = "Конфликтует с %s, загруженным раньше"
+"mods.version"        = "Нужен Engstrom %s или новее"
 "mods.failed"         = "Мод помешал загрузке игры, поэтому она работает без модов:"
 "mods.write_failed"   = "Не удаётся сохранить порядок загрузки"
