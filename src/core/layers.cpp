@@ -113,6 +113,34 @@ bool parseModManifest(const std::string& text, Mod& mod, std::string* error) {
     list("requires", mod.needs);
     // clang-format on
     list("conflicts", mod.conflicts);
+    // [[option]]: id, name, choices = [{ id, name }, ...]; one with no
+    // choice left out.
+    if (const toml::array* options = manifest["option"].as_array()) {
+        for (const toml::node& node : *options) {
+            const toml::table* t = node.as_table();
+            if (!t) continue;
+            ModOption o;
+            if (const toml::node* v = t->get("id")) o.id = configText(*v);
+            if (const toml::node* v = t->get("name")) o.name = configText(*v);
+            if (const toml::array* choices = (*t)["choices"].as_array()) {
+                for (const toml::node& c : *choices) {
+                    ModOption::Choice choice;
+                    if (const toml::table* ct = c.as_table()) {
+                        if (const toml::node* v = ct->get("id")) choice.id = configText(*v);
+                        if (const toml::node* v = ct->get("name")) choice.name = configText(*v);
+                    } else if (c.is_string()) {
+                        choice.id = configText(c);
+                    }
+                    if (choice.id.empty()) continue;
+                    if (choice.name.empty()) choice.name = choice.id;
+                    o.choices.push_back(choice);
+                }
+            }
+            if (o.id.empty() || o.choices.empty()) continue;
+            if (o.name.empty()) o.name = o.id;
+            mod.options.push_back(std::move(o));
+        }
+    }
     return true;
 }
 
@@ -120,7 +148,9 @@ std::vector<Mod> findMods(const std::string& modsDir, std::vector<std::string>* 
     const std::vector<ModNode> tree = scanMods(modsDir);
     std::string error;
     const std::optional<std::vector<LoadOrderEntry>> file = readLoadOrder(modsDir, &error);
-    ModSet set = resolveMods(tree, enabledPaths(loadOrder(tree, file)));
+    const std::vector<LoadOrderEntry> order = loadOrder(tree, file);
+    ModSet set = resolveMods(tree, enabledPaths(order));
+    chooseOptions(set, order);
     if (warnings) {
         if (!error.empty()) warnings->push_back(error + "; every mod loads, by name");
         for (const ModSet::Left& l : set.leftOut)

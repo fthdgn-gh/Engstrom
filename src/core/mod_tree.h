@@ -13,6 +13,7 @@
 #include "core/layers.h"
 #include "core/version.h"
 
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -57,6 +58,9 @@ struct LoadOrderEntry {
     std::string path;
     bool enabled = true;
     bool isNew = false;  // (loadOrder) not in load-order.toml: installed since it was written
+    // Its options' choices (`options = { <option> = "<choice>" }`); an
+    // option not named takes its first choice.
+    std::map<std::string, std::string> choices{};
 };
 
 // load-order.toml's entries in its order ([[mod]] tables: `path`,
@@ -96,6 +100,19 @@ struct ModSet {
 // build's unless a test says).
 ModSet resolveMods(const std::vector<ModNode>& tree, const std::vector<std::string>& wanted,
                    const std::string& running = engstromVersion());
+
+// The choice of `option` taken: `choices`' when the mod has it, else the
+// first; -1 when the mod has no such option.
+int chosen(const Mod& mod, const std::map<std::string, std::string>& choices, const std::string& option);
+// The mod's overlays: options/<option>/<choice>/ for each option's choice
+// (one with no such folder adds none).
+void chooseOptions(Mod& mod, const std::map<std::string, std::string>& choices);
+// Each loaded mod's choices as `order` names them.
+void chooseOptions(ModSet& set, const std::vector<LoadOrderEntry>& order);
+
+// What a loaded mod is, to tell whether loading again changes anything:
+// its path (lower case), and its overlays when it has any.
+std::string modKey(const Mod& mod);
 
 // A problem in words (English, for the log).
 std::string describe(const ModProblem& problem);

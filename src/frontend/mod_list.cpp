@@ -8,13 +8,14 @@ namespace frontend {
 
 ModList::ModList(std::vector<core::ModNode> tree, const std::optional<std::vector<core::LoadOrderEntry>>& file,
                  std::vector<std::string> loaded)
-    : tree_(std::move(tree)), file_(file), order_(core::loadOrder(tree_, file)) {
-    for (std::string& p : loaded) loaded_.push_back(core::toLower(p));
+    : tree_(std::move(tree)), file_(file), loaded_(std::move(loaded)), order_(core::loadOrder(tree_, file)) {
+    for (std::string& k : loaded_) k = core::toLower(k);
     resolve();
 }
 
 void ModList::resolve() {
     resolved_ = core::resolveMods(tree_, core::enabledPaths(order_));
+    core::chooseOptions(resolved_, order_);
 }
 
 core::LoadOrderEntry* ModList::entry(const std::string& path) {
@@ -69,6 +70,21 @@ void ModList::addProblem(const std::string& path, int depth, std::vector<Row>& o
     out.push_back(r);
 }
 
+void ModList::addOptions(const core::ModNode& node, int depth, std::vector<Row>& out) const {
+    const core::LoadOrderEntry* e = entry(node.path);
+    if (!e || !e->enabled) return;
+    for (const core::ModOption& o : node.mod.options) {
+        Row r;
+        r.kind = Row::Kind::Option;
+        r.path = node.path;
+        r.depth = depth + 1;
+        r.option = o.id;
+        r.name = o.name;
+        r.choice = o.choices[size_t(core::chosen(node.mod, e->choices, o.id))].name;
+        out.push_back(r);
+    }
+}
+
 void ModList::addRows(const std::vector<core::ModNode>& nodes, int depth, std::vector<Row>& out) const {
     for (const core::ModNode& node : nodes) {
         Row r;
@@ -81,7 +97,10 @@ void ModList::addRows(const std::vector<core::ModNode>& nodes, int depth, std::v
         if (const core::LoadOrderEntry* e = node.isMod ? entry(node.path) : nullptr) r.isNew = e->isNew;
         r.tick = tick(node);
         out.push_back(r);
-        if (node.isMod) addProblem(node.path, depth, out);
+        if (node.isMod) {
+            addProblem(node.path, depth, out);
+            addOptions(node, depth, out);
+        }
         if (r.expanded) addRows(node.children, depth + 1, out);
     }
 }
@@ -128,6 +147,21 @@ void ModList::toggle(const std::string& path) {
     resolve();
 }
 
+bool ModList::choose(const std::string& path, const std::string& option, int step) {
+    const core::ModNode* node = core::findModNode(tree_, path);
+    core::LoadOrderEntry* e = node && node->isMod ? entry(node->path) : nullptr;
+    if (!e) return false;
+    for (const core::ModOption& o : node->mod.options) {
+        if (o.id != option) continue;
+        const int n = int(o.choices.size());
+        const int at = ((core::chosen(node->mod, e->choices, o.id) + step) % n + n) % n;
+        e->choices[o.id] = o.choices[size_t(at)].id;
+        resolve();
+        return true;
+    }
+    return false;
+}
+
 bool ModList::expand(const std::string& path, bool open) {
     const core::ModNode* node = core::findModNode(tree_, path);
     if (!node || node->children.empty()) return false;
@@ -148,7 +182,7 @@ bool ModList::move(size_t from, size_t to) {
 bool ModList::changed() const {
     if (resolved_.loaded.size() != loaded_.size()) return true;
     for (size_t i = 0; i < loaded_.size(); ++i) {
-        if (core::toLower(resolved_.loaded[i].path) != loaded_[i]) return true;
+        if (core::modKey(resolved_.loaded[i]) != loaded_[i]) return true;
     }
     return false;
 }
@@ -159,7 +193,9 @@ bool ModList::unsaved() const {
     for (size_t i = 0; i < order_.size(); ++i) {
         const core::LoadOrderEntry& a = order_[i];
         const core::LoadOrderEntry& b = (*file_)[i];
-        if (a.isNew || core::toLower(a.path) != core::toLower(b.path) || a.enabled != b.enabled) return true;
+        if (a.isNew || core::toLower(a.path) != core::toLower(b.path) || a.enabled != b.enabled ||
+            a.choices != b.choices)
+            return true;
     }
     return false;
 }

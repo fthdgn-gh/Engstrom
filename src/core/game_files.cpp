@@ -28,7 +28,10 @@ std::vector<GameFiles::ModFile> GameFiles::modFiles(const std::string& folder) {
     namespace fs = std::filesystem;
     std::vector<ModFile> out;
     for (const Mod& mod : layers().mods) {
-        const std::string dir = findIgnoringCase(mod.folder, folder);
+        std::string dir;
+        for (const std::string& f : mod.folders()) {
+            if (const std::string d = findIgnoringCase(f, folder); !d.empty()) dir = d;  // a choice's wins
+        }
         std::error_code ec;
         if (dir.empty() || !fs::is_directory(dir, ec)) continue;
         std::vector<ModFile> files;
@@ -77,14 +80,17 @@ const std::vector<Mod>& GameFiles::mods() const {
 std::optional<std::vector<uint8_t>> GameFiles::modFile(const std::string& name, bool fromArchive) const {
     const auto& mods = this->mods();
     for (auto mod = mods.rbegin(); mod != mods.rend(); ++mod) {
-        if (!fromArchive) {
-            const std::string path = findIgnoringCase(mod->folder, name);
-            if (!path.empty() && storage::isFile(path)) return readFile(path);
-            continue;
-        }
-        for (auto folder = archiveFolders_.rbegin(); folder != archiveFolders_.rend(); ++folder) {
-            const std::string path = findIgnoringCase(mod->folder, *folder + "/" + name);
-            if (!path.empty() && storage::isFile(path)) return readFile(path);
+        const std::vector<std::string> folders = mod->folders();
+        for (auto base = folders.rbegin(); base != folders.rend(); ++base) {
+            if (!fromArchive) {
+                const std::string path = findIgnoringCase(*base, name);
+                if (!path.empty() && storage::isFile(path)) return readFile(path);
+                continue;
+            }
+            for (auto folder = archiveFolders_.rbegin(); folder != archiveFolders_.rend(); ++folder) {
+                const std::string path = findIgnoringCase(*base, *folder + "/" + name);
+                if (!path.empty() && storage::isFile(path)) return readFile(path);
+            }
         }
     }
     return std::nullopt;
@@ -101,8 +107,11 @@ bool GameFiles::contains(const std::string& name) const {
 std::optional<std::vector<uint8_t>> GameFiles::readConfig(const std::string& name) {
     const auto& l = layers();
     for (auto mod = l.mods.rbegin(); mod != l.mods.rend(); ++mod) {
-        const std::string path = findIgnoringCase(mod->folder, "config/" + name);
-        if (!path.empty()) return readFile(path);
+        const std::vector<std::string> folders = mod->folders();
+        for (auto base = folders.rbegin(); base != folders.rend(); ++base) {
+            const std::string path = findIgnoringCase(*base, "config/" + name);
+            if (!path.empty()) return readFile(path);
+        }
     }
     const std::string path = findIgnoringCase(l.portDir.empty() ? "." : l.portDir, "config/" + name);
     return path.empty() ? std::nullopt : readFile(path);
@@ -117,7 +126,10 @@ std::vector<GameFiles::ConfigText> GameFiles::readConfigLayers(const std::string
     };
     const auto& l = layers();
     add(l.portDir.empty() ? "." : l.portDir, "config/" + name);
-    for (const Mod& mod : l.mods) add(mod.folder, mod.id + ": config/" + name);
+    for (const Mod& mod : l.mods) {
+        for (const std::string& f : mod.folders())
+            add(f, mod.id + ": " + (f == mod.folder ? "" : "(option) ") + "config/" + name);
+    }
     return out;
 }
 
@@ -153,8 +165,11 @@ std::optional<std::string> GameFiles::findLoose(const std::string& relativePath)
 std::optional<std::string> GameFiles::findLayered(const std::string& relativePath) const {
     const auto& mods = this->mods();
     for (auto mod = mods.rbegin(); mod != mods.rend(); ++mod) {
-        const std::string path = findIgnoringCase(mod->folder, relativePath);
-        if (!path.empty() && storage::isFile(path)) return path;
+        const std::vector<std::string> folders = mod->folders();
+        for (auto base = folders.rbegin(); base != folders.rend(); ++base) {
+            const std::string path = findIgnoringCase(*base, relativePath);
+            if (!path.empty() && storage::isFile(path)) return path;
+        }
     }
     return findLoose(relativePath);
 }

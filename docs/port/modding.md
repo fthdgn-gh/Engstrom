@@ -317,11 +317,29 @@ taken as no file.
 ...]`. Each Engstrom version may add modding features (the changelog says
 which), so a mod names the version that first has all it uses; versions
 compare number by number (`core::compareVersions`). Every mod that can
-load does: one for a later Engstrom, one whose manifest cannot be read, whose requirement is not loaded, or that
-conflicts with one loaded before it, is left out with that problem
+load does: one for a later Engstrom, one whose manifest cannot be read,
+whose requirement is not loaded, or that conflicts with one loaded before
+it, is left out with that problem
 (`core::resolveMods`), and the MODS screen shows it under the mod. A
 requirement loaded after the mod needing it is reported. To come: reports of
 two mods replacing the same file, and `.zip` mods.
+
+**Options** (0.2.1): a mod offers choices the player makes on the MODS
+screen. Each choice is a folder, `options/<option>/<choice>/`, mirroring
+the game like the mod itself and laid over the mod's own files (a choice
+with no folder adds nothing); an option not chosen takes its first choice:
+
+```toml
+[[option]]
+id      = "palette"
+name    = "Palette"
+choices = [{ id = "neon", name = "Neon" }, { id = "ice", name = "Ice" }]  # or just "neon", "ice"
+```
+
+`load-order.toml` keeps the choices with the mod (`options = { palette =
+"ice" }`); a choice the mod no longer has is its first again. Options are
+a mod's own: `name`s are shown as written, not translated. EX's Menu
+Colors is the example (`core::ModOption`, `core::chooseOptions`).
 
 **Built** (`core::Layers`, `core::findMods`, `core::scanMods`,
 `core::GameFiles`): the layers, `load-order.toml`, packs to any depth, the
@@ -349,7 +367,10 @@ says NEW. The folder is read as the screen opens, never while it is up
   switches only itself; a pack that is no mod switches every mod inside
   (all on, or all off when they all are). LEFT and RIGHT close and open a
   pack. Every change resolves the mods again, so a mod left out by it
-  shows its problem at once.
+  shows its problem at once. Under a mod switched on, a row per option
+  (`PALETTE   < NEON >`): SELECT and RIGHT take its next choice, LEFT the
+  one before; a new choice is a change like any other (DONE reads the game
+  again).
 - **LOAD ORDER** (SELECT2, PGDN; again for the tree): every mod numbered,
   first loaded first. SELECT picks a mod up (arrows for its tick), UP and
   DOWN carry it, SELECT puts it down.

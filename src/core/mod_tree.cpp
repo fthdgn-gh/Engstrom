@@ -151,6 +151,11 @@ std::optional<std::vector<LoadOrderEntry>> readLoadOrder(const std::string& mods
             if (const toml::node* path = t->get("path")) e.path = trim(configText(*path));
             if (e.path.empty()) continue;
             e.enabled = (*t)["enabled"].value_or(true);
+            if (const toml::table* options = (*t)["options"].as_table()) {
+                for (const auto& [option, choice] : *options) {
+                    if (choice.is_string()) e.choices[std::string(option.str())] = configText(choice);
+                }
+            }
             out.push_back(e);
         }
     }
@@ -168,12 +173,12 @@ std::vector<LoadOrderEntry> loadOrder(const std::vector<ModNode>& tree,
             const ModNode* node = find(tree, key);
             if (!node || !node->isMod) continue;  // gone, or a pack that is no mod
             named.push_back(key);
-            out.push_back({node->path, e.enabled, false});
+            out.push_back({node->path, e.enabled, false, e.choices});
         }
     }
     for (const std::string& path : modPaths(tree)) {
         if (std::find(named.begin(), named.end(), normalised(path)) != named.end()) continue;
-        out.push_back({path, true, file.has_value()});
+        out.push_back({path, true, file.has_value(), {}});
     }
     return out;
 }
@@ -198,6 +203,15 @@ bool writeLoadOrder(const std::string& modsDir, const std::vector<LoadOrderEntry
                "# A mod not listed here is new: it is switched on and loads after these.\n";
         for (const LoadOrderEntry& e : order) {
             out << "\n[[mod]]\npath = " << quoted(e.path) << "\nenabled = " << (e.enabled ? "true" : "false") << "\n";
+            if (!e.choices.empty()) {
+                out << "options = {";
+                const char* comma = " ";
+                for (const auto& [option, choice] : e.choices) {
+                    out << comma << quoted(option) << " = " << quoted(choice);
+                    comma = ", ";
+                }
+                out << " }\n";
+            }
         }
         if (!out) return false;
     }
@@ -280,6 +294,47 @@ ModSet resolveMods(const std::vector<ModNode>& tree, const std::vector<std::stri
         }
     }
     return set;
+}
+
+int chosen(const Mod& mod, const std::map<std::string, std::string>& choices, const std::string& option) {
+    for (const ModOption& o : mod.options) {
+        if (o.id != option) continue;
+        if (const auto it = choices.find(option); it != choices.end()) {
+            for (size_t i = 0; i < o.choices.size(); ++i) {
+                if (o.choices[i].id == it->second) return int(i);
+            }
+        }
+        return 0;
+    }
+    return -1;
+}
+
+void chooseOptions(Mod& mod, const std::map<std::string, std::string>& choices) {
+    mod.overlays.clear();
+    for (const ModOption& o : mod.options) {
+        const ModOption::Choice& c = o.choices[size_t(chosen(mod, choices, o.id))];
+        const std::string dir = findIgnoringCase(mod.folder, "options/" + o.id + "/" + c.id);
+        std::error_code ec;
+        if (!dir.empty() && fs::is_directory(dir, ec)) mod.overlays.push_back(dir);
+    }
+}
+
+void chooseOptions(ModSet& set, const std::vector<LoadOrderEntry>& order) {
+    for (Mod& mod : set.loaded) {
+        const std::string key = normalised(mod.path);
+        static const std::map<std::string, std::string> none;
+        const std::map<std::string, std::string>* choices = &none;
+        for (const LoadOrderEntry& e : order) {
+            if (normalised(e.path) == key) choices = &e.choices;
+        }
+        chooseOptions(mod, *choices);
+    }
+}
+
+std::string modKey(const Mod& mod) {
+    std::string key = toLower(mod.path);
+    for (const std::string& o : mod.overlays) key += "|" + toLower(o);
+    return key;
 }
 
 std::string describe(const ModProblem& problem) {

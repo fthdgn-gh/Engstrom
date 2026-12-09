@@ -8,7 +8,9 @@
 //
 // SELECT on a mod switches it (a mod that is a pack too: itself only); on
 // a pack that is no mod, every mod inside: all on, or all off when they
-// all are. LEFT and RIGHT close and open a pack.
+// all are. LEFT and RIGHT close and open a pack. Under a mod switched on,
+// a row for each of its options (mod.toml [[option]]): SELECT and RIGHT
+// take its next choice, LEFT the one before.
 
 #include "core/mod_tree.h"
 
@@ -22,13 +24,13 @@ namespace frontend {
 class ModList {
 public:
     // `tree` and `file` as scanned and read when the screen opens;
-    // `loaded`: the paths of the mods loaded now (core::layers()).
+    // `loaded`: the mods loaded now (core::layers()), each core::modKey.
     ModList(std::vector<core::ModNode> tree, const std::optional<std::vector<core::LoadOrderEntry>>& file,
             std::vector<std::string> loaded);
 
     enum class Tick { None, On, Off, Mixed, Error };
     struct Row {
-        enum class Kind { Pack, Mod, Problem };
+        enum class Kind { Pack, Mod, Problem, Option };
         Kind kind = Kind::Mod;
         std::string path;  // the node's (a problem: its mod's)
         std::string name;
@@ -38,15 +40,20 @@ public:
         bool isNew = false;
         Tick tick = Tick::None;
         core::ModProblem problem;  // (Problem) why its mod is not loaded
+        std::string option;        // (Option) its id; `name` the option's, `choice` the one taken
+        std::string choice;
     };
-    // The tree as listed: each node, its insides under it when open, and
-    // under a mod that will not load, its problem.
+    // The tree as listed: each node, its insides under it when open, under
+    // a mod that will not load, its problem, and under one on, its options.
     std::vector<Row> treeRows() const;
     // Every mod, first loaded first, with its problem under one that will
     // not load.
     std::vector<Row> orderRows() const;
 
     void toggle(const std::string& path);
+    // The mod's option takes the choice `step` along (wrapping); false when
+    // it has no such option.
+    bool choose(const std::string& path, const std::string& option, int step);
     // A pack opened or closed; false when it is no pack or already so.
     bool expand(const std::string& path, bool open);
     // The mod at `from` in the load order moved to `to`.
@@ -68,11 +75,12 @@ private:
     Tick tick(const core::ModNode& node) const;
     void addRows(const std::vector<core::ModNode>& nodes, int depth, std::vector<Row>& out) const;
     void addProblem(const std::string& path, int depth, std::vector<Row>& out) const;
+    void addOptions(const core::ModNode& node, int depth, std::vector<Row>& out) const;
     static void modsInside(const core::ModNode& node, std::vector<const core::ModNode*>& out);
 
     std::vector<core::ModNode> tree_;
     std::optional<std::vector<core::LoadOrderEntry>> file_;
-    std::vector<std::string> loaded_;  // lower case
+    std::vector<std::string> loaded_;  // core::modKey each
     std::vector<core::LoadOrderEntry> order_;
     std::set<std::string> closed_;  // packs closed (lower case)
     core::ModSet resolved_;

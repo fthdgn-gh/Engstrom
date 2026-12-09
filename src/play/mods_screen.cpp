@@ -20,6 +20,7 @@ constexpr int kTitleLine = 2;   // SONG TITLE
 constexpr uint32_t kProblemColour = 0xeb4034;  // the error tick's red
 constexpr uint32_t kNewColour = 0xffc832;
 constexpr uint32_t kNoteColour = 0xb4b4b4;  // the empty folder's note
+constexpr uint32_t kOptionColour = 0xa0d2ff;
 
 const char* const kTicks[] = {"on", "off", "mixed", "error", "move"};  // mods.png's cells, left to right
 constexpr int kTickCell = 64;
@@ -84,7 +85,7 @@ void ModsScreen::open(FrontEndWindow& w) {
     const auto file = core::readLoadOrder(modsDir_, &error);
     if (!error.empty()) core::logWarning("mods: " + error);
     std::vector<std::string> loaded;
-    for (const core::Mod& m : core::layers().mods) loaded.push_back(m.path);
+    for (const core::Mod& m : core::layers().mods) loaded.push_back(core::modKey(m));
     list_ = std::make_unique<frontend::ModList>(core::scanMods(modsDir_), file, std::move(loaded));
     view_ = View::Tree;
     grabbed_ = -1;
@@ -95,7 +96,9 @@ void ModsScreen::open(FrontEndWindow& w) {
 int ModsScreen::rowOf(const std::string& path) const {
     const std::string key = core::toLower(path);
     for (size_t i = 0; i < rows_.size(); ++i) {
-        if (rows_[i].kind != frontend::ModList::Row::Kind::Problem && core::toLower(rows_[i].path) == key)
+        if ((rows_[i].kind == frontend::ModList::Row::Kind::Mod ||
+             rows_[i].kind == frontend::ModList::Row::Kind::Pack) &&
+            core::toLower(rows_[i].path) == key)
             return int(i);
     }
     return -1;
@@ -127,7 +130,13 @@ void ModsScreen::show(FrontEndWindow& w, int select) {
         std::string caption(size_t(r.depth) * 3, ' ');
         uint32_t colour = 0;
         std::string tick;
-        if (r.kind == Row::Kind::Problem) {
+        if (r.kind == Row::Kind::Option) {
+            // "PALETTE   < NEON >"
+            item.action = "option";
+            caption += r.name + "   < " + r.choice + " >";
+            colour = kOptionColour;
+            orderIndex_.push_back(-1);
+        } else if (r.kind == Row::Kind::Problem) {
             item.action = "problem";
             item.enabled = false;
             caption += problemText(r.problem);
@@ -206,6 +215,17 @@ ModsScreen::Result ModsScreen::step(FrontEndWindow& w, frontend::UiCode code, bo
     const frontend::MenuItem* item = menu ? menu->selectedItem() : nullptr;
     const int row = selectedRow(w);
     const bool onMod = item && item->action == "mod" && size_t(row) < rows_.size();
+    const bool onOption = item && item->action == "option" && size_t(row) < rows_.size();
+
+    // An option: SELECT and RIGHT its next choice, LEFT the one before.
+    if (onOption && (code == UiCode::Select || code == UiCode::Left || code == UiCode::Right)) {
+        const frontend::ModList::Row& r = rows_[size_t(row)];
+        if (list_->choose(r.path, r.option, code == UiCode::Left ? -1 : 1)) {
+            sounds.play("CLICK");
+            show(w, row);
+        }
+        return Result::None;
+    }
 
     // A mod carried in the load order follows the selection.
     if (view_ == View::Order && grabbed_ >= 0 && moved) {

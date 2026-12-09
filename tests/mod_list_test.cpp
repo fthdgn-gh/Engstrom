@@ -123,6 +123,46 @@ int main() {
               core::resolveMods(withLater, {"later"}, "0.10").loaded.size() == 1,
           "that version or later: it loads");
 
+    // Options: a choice's folder laid over the mod, kept in load-order.toml.
+    const fs::path odir = dir / "with-options";
+    write(odir / "colours" / "mod.toml",
+          "id = \"colours\"\n[[option]]\nid = \"palette\"\nname = \"Palette\"\n"
+          "choices = [{ id = \"neon\", name = \"Neon\" }, { id = \"ice\", name = \"Ice\" }, \"plain\"]\n"
+          "[[option]]\nid = \"broken\"\n");
+    write(odir / "colours" / "options" / "palette" / "neon" / "config" / "ui.toml", "");
+    write(odir / "colours" / "options" / "palette" / "ice" / "config" / "ui.toml", "");
+    const auto otree = core::scanMods(odir.string());
+    const core::Mod& colours = otree[0].mod;
+    check(colours.options.size() == 1 && colours.options[0].choices.size() == 3 &&
+              colours.options[0].choices[2].name == "plain",
+          "options: read, a bare choice named by its id, one without choices left out");
+    core::Mod chosenMod = colours;
+    core::chooseOptions(chosenMod, {});
+    check(chosenMod.overlays.size() == 1 && fs::path(chosenMod.overlays[0]).filename() == "neon",
+          "options: the first choice unless one is chosen");
+    core::chooseOptions(chosenMod, {{"palette", "plain"}});
+    check(chosenMod.overlays.empty() && core::chosen(chosenMod, {{"palette", "gone"}}, "palette") == 0,
+          "options: a choice with no folder adds none; an unknown one is the first");
+
+    core::chooseOptions(chosenMod, {});  // as loaded: the first choice
+    frontend::ModList olist(otree, std::nullopt, {core::modKey(chosenMod)});
+    check(!olist.changed(), "options: as loaded, nothing to load again");
+    rows = olist.treeRows();
+    check(rows.size() == 2 && rows[1].kind == Kind::Option && rows[1].name == "Palette" && rows[1].choice == "Neon",
+          "options: a row under the mod, its choice");
+    check(olist.choose("colours", "palette", 1) && olist.treeRows()[1].choice == "Ice" && olist.changed() &&
+              olist.unsaved(),
+          "options: RIGHT takes the next choice; a change to load again and save");
+    check(olist.choose("colours", "palette", -2) && olist.treeRows()[1].choice == "plain", "options: LEFT wraps round");
+    olist.toggle("colours");
+    check(olist.treeRows().size() == 1, "options: none listed while the mod is off");
+
+    std::vector<core::LoadOrderEntry> withChoice{{"colours", true, false, {{"palette", "ice"}}}};
+    check(core::writeLoadOrder(odir.string(), withChoice), "options: load-order.toml written");
+    const auto readBack = core::readLoadOrder(odir.string());
+    check(readBack && readBack->size() == 1 && (*readBack)[0].choices.at("palette") == "ice",
+          "options: the choice read back");
+
     // No mods.
     frontend::ModList none({}, std::nullopt, {});
     check(none.empty() && none.treeRows().empty() && !none.unsaved() && !none.changed(), "no mods");

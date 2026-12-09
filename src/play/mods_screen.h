@@ -4,7 +4,8 @@
 // the SOUNDTRACKS page's window (opts_songlist): the installed mods as a
 // tree, a tick each (frontend::ModList), packs opened and closed with LEFT
 // and RIGHT, a problem in red under a mod that will not load, NEW beside
-// one installed since the last visit; SELECT2 (PGDN) switches to the load
+// one installed since the last visit, a mod's options under it (SELECT,
+// LEFT and RIGHT change the choice); SELECT2 (PGDN) switches to the load
 // order, where SELECT picks a mod up, UP and DOWN carry it, SELECT puts it
 // down. DONE keeps the changes (load-order.toml written; the game read
 // again when other mods would load), BACK drops them.

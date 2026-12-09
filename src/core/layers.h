@@ -16,6 +16,18 @@
 
 namespace core {
 
+// An option of a mod's (mod.toml [[option]]): one of its choices is
+// taken, each the folder options/<option>/<choice>/ laid over the mod's own
+// files (docs/port/modding.md, "Options").
+struct ModOption {
+    std::string id;    // `id`, as load-order.toml names it
+    std::string name;  // `name`, for people
+    struct Choice {
+        std::string id, name;
+    };
+    std::vector<Choice> choices;  // `choices = [{ id, name }, ...]`: the first unless one is chosen
+};
+
 struct Mod {
     std::string id;                      // mod.toml `id` (the folder's name without one)
     std::string name;                    // `name`, for people
@@ -27,6 +39,15 @@ struct Mod {
     std::vector<std::string> conflicts;  // `conflicts = ["id", ...]`: mods it cannot run with
     std::string folder;                  // its folder, absolute
     std::string path;                    // its place under mods/ ('/' between folders), as load-order.toml names it
+    std::vector<ModOption> options;      // `[[option]]`
+    std::vector<std::string> overlays;   // the chosen choices' folders, absolute (core::chooseOptions)
+
+    // Its folders, the last winning: its own, then the chosen choices'.
+    std::vector<std::string> folders() const {
+        std::vector<std::string> out{folder};
+        out.insert(out.end(), overlays.begin(), overlays.end());
+        return out;
+    }
 };
 
 struct Layers {
