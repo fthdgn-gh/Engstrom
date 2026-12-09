@@ -115,6 +115,9 @@ public:
     void setMenuItemTextColours(const std::string& id, std::vector<uint32_t> colours) {
         state(id).itemTextColours = std::move(colours);
     }
+    // A tree's rows (a vertical menu): each item's level, its caption
+    // indented a step a level, with guide lines to its parent's row.
+    void setMenuItemDepths(const std::string& id, std::vector<int> depths) { state(id).itemDepths = std::move(depths); }
     // ... and with another texture for the highlighted item (a maker's logo
     // off and on).
     void setMenuItemTextures(const std::string& id, std::vector<std::string> textures,
@@ -295,6 +298,7 @@ private:
         std::vector<std::string> itemHighTextures;  // its highlighted ones (none: the same)
         std::vector<uint32_t> itemColours;          // setMenuItemColours (0xAARRGGBB; none: white)
         std::vector<uint32_t> itemTextColours;      // setMenuItemTextColours (0xRRGGBB; 0: the font's)
+        std::vector<int> itemDepths;                // setMenuItemDepths
         bool hasColour = false, hasTextColour = false, hasNeedleColour = false, hasRect = false;
         bool hasHighTextColour = false;
         float colour[4] = {}, textColour[4] = {}, needleColour[4] = {}, highTextColour[4] = {};

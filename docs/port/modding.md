@@ -363,17 +363,21 @@ problem in red on the line under it. A mod installed since the last visit
 says NEW. The folder is read as the screen opens, never while it is up
 (`play::ModsScreen`; its lists `frontend::ModList`).
 
-- **The tree** (MODS): SELECT switches a mod; a mod that is a pack too
-  switches only itself; a pack that is no mod switches every mod inside
-  (all on, or all off when they all are). LEFT and RIGHT close and open a
+- **The tree** (MODS): each level indented, guide lines to its pack.
+  SELECT switches a mod and every mod inside it along with it; a pack
+  that is no mod switches every mod inside (all on, or all off when they
+  all are). LEFT and RIGHT close and open a
   pack. Every change resolves the mods again, so a mod left out by it
   shows its problem at once. Under a mod switched on, a row per option
   (`PALETTE   < NEON >`): SELECT and RIGHT take its next choice, LEFT the
   one before; a new choice is a change like any other (DONE reads the game
   again).
 - **LOAD ORDER** (SELECT2, PGDN; again for the tree): every mod numbered,
-  first loaded first. SELECT picks a mod up (arrows for its tick), UP and
-  DOWN carry it, SELECT puts it down.
+  first loaded first, named with the packs it is in ("Engstrom eXtended /
+  Menu Colors"). SELECT picks a mod up (arrows for its tick), UP and DOWN
+  carry it, SELECT puts it down. A mod inside another always loads after
+  it: a carried mod stops there (and `core::loadOrder` puts right a file
+  that has it otherwise).
 - **DONE** writes `load-order.toml` (when it differs; NEW marks go) and,
   when other mods would load, reads the game again in the running program:
   the window and the device stay, everything read from files (the flow,

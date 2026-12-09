@@ -122,12 +122,14 @@ void ModsScreen::show(FrontEndWindow& w, int select) {
     std::vector<frontend::MenuItem> items;
     std::vector<std::string> captions, ticks;
     std::vector<uint32_t> colours;
+    std::vector<int> depths;
     int place = 0;
     for (size_t i = 0; i < rows_.size(); ++i) {
         const Row& r = rows_[i];
         frontend::MenuItem item;
         item.value = float(i);
-        std::string caption(size_t(r.depth) * 3, ' ');
+        std::string caption;
+        depths.push_back(order ? 0 : r.depth);
         uint32_t colour = 0;
         std::string tick;
         if (r.kind == Row::Kind::Option) {
@@ -175,6 +177,7 @@ void ModsScreen::show(FrontEndWindow& w, int select) {
             captions.push_back(note);
             ticks.emplace_back();
             colours.push_back(kNoteColour);
+            depths.push_back(0);
         }
     }
     frontend::MenuItem done;
@@ -183,6 +186,7 @@ void ModsScreen::show(FrontEndWindow& w, int select) {
     captions.push_back(kDone < strings_.size() ? strings_[kDone] : "DONE");
     ticks.emplace_back();
     colours.push_back(0);
+    depths.push_back(0);
 
     // The selection: the row asked for (-1: the mod carried), else the next
     // one that can be.
@@ -204,6 +208,7 @@ void ModsScreen::show(FrontEndWindow& w, int select) {
     }
     s.setMenuItems("SONGMENU", captions);
     s.setMenuItemTextColours("SONGMENU", colours);
+    s.setMenuItemDepths("SONGMENU", depths);
     s.setMenuItems("TICKMENU", std::vector<std::string>(items.size()));
     s.setMenuItemTextures("TICKMENU", ticks);
 }
@@ -231,8 +236,8 @@ ModsScreen::Result ModsScreen::step(FrontEndWindow& w, frontend::UiCode code, bo
     if (view_ == View::Order && grabbed_ >= 0 && moved) {
         int to = onMod ? orderIndex_[size_t(row)] : int(list_->order().size()) - 1;
         if (to < 0) to = grabbed_;
-        list_->move(size_t(grabbed_), size_t(to));
-        grabbed_ = to;
+        // (Not past a mod it is inside, nor past one inside it.)
+        if (const int placed = list_->move(size_t(grabbed_), size_t(to)); placed >= 0) grabbed_ = placed;
         show(w, -1);
         return Result::None;
     }

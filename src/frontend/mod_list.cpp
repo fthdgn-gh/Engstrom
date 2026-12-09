@@ -111,6 +111,15 @@ std::vector<ModList::Row> ModList::treeRows() const {
     return out;
 }
 
+std::string ModList::fullName(const core::ModNode& node) const {
+    // The packs it is in, outermost first: "Engstrom eXtended / Menu Colors".
+    std::string out;
+    for (size_t slash = node.path.find('/'); slash != std::string::npos; slash = node.path.find('/', slash + 1)) {
+        if (const core::ModNode* pack = core::findModNode(tree_, node.path.substr(0, slash))) out += pack->name + " / ";
+    }
+    return out + node.name;
+}
+
 std::vector<ModList::Row> ModList::orderRows() const {
     std::vector<Row> out;
     for (const core::LoadOrderEntry& e : order_) {
@@ -118,7 +127,7 @@ std::vector<ModList::Row> ModList::orderRows() const {
         if (!node) continue;
         Row r;
         r.path = node->path;
-        r.name = node->name;
+        r.name = fullName(*node);
         r.isNew = e.isNew;
         r.tick = tick(*node);
         out.push_back(r);
@@ -131,7 +140,16 @@ void ModList::toggle(const std::string& path) {
     const core::ModNode* node = core::findModNode(tree_, path);
     if (!node) return;
     if (node->isMod) {
-        if (core::LoadOrderEntry* e = entry(node->path)) e->enabled = !e->enabled;
+        // It, and every mod inside it the same.
+        core::LoadOrderEntry* e = entry(node->path);
+        if (!e) return;
+        const bool on = !e->enabled;
+        e->enabled = on;
+        std::vector<const core::ModNode*> mods;
+        modsInside(*node, mods);
+        for (const core::ModNode* m : mods) {
+            if (core::LoadOrderEntry* inner = entry(m->path)) inner->enabled = on;
+        }
     } else {
         // Every mod inside: on, or off when all are.
         std::vector<const core::ModNode*> mods;
@@ -170,13 +188,22 @@ bool ModList::expand(const std::string& path, bool open) {
     return closed_.insert(key).second;
 }
 
-bool ModList::move(size_t from, size_t to) {
-    if (from >= order_.size() || to >= order_.size() || from == to) return false;
+int ModList::move(size_t from, size_t to) {
+    if (from >= order_.size() || to >= order_.size() || from == to) return -1;
     core::LoadOrderEntry moving = order_[from];
     order_.erase(order_.begin() + std::ptrdiff_t(from));
-    order_.insert(order_.begin() + std::ptrdiff_t(to), moving);
+    // Its bounds among the rest: after every mod it is inside, before every
+    // mod inside it.
+    size_t lo = 0, hi = order_.size();
+    for (size_t i = 0; i < order_.size(); ++i) {
+        if (core::modInside(order_[i].path, moving.path)) lo = std::max(lo, i + 1);
+        if (core::modInside(moving.path, order_[i].path)) hi = std::min(hi, i);
+    }
+    const size_t at = std::clamp(to, lo, std::max(lo, hi));
+    order_.insert(order_.begin() + std::ptrdiff_t(at), moving);
+    if (at == from) return -1;
     resolve();
-    return true;
+    return int(at);
 }
 
 bool ModList::changed() const {

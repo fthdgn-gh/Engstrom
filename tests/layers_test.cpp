@@ -210,18 +210,19 @@ int main() {
                   (*file)[2].path == "bad" && (*file)[0].enabled && !(*file)[2].enabled,
               "load order: read back as TOML");
 
-        // Mods installed since: enabled, new, after the file's.
+        // Mods installed since: enabled, new, after the file's; gravel,
+        // inside ex, after it.
         order = core::loadOrder(tree, file);
-        check(order.size() == 5 && order[0].path == "ex/Rally/Gravel" && !order[0].isNew && order[2].path == "bad" &&
-                  !order[2].enabled && order[3].path == "ex/Rally/Forest" && order[3].isNew && order[3].enabled &&
-                  order[4].path == "loose" && order[4].isNew,
+        check(order.size() == 5 && order[0].path == "ex" && order[1].path == "ex/Rally/Gravel" && !order[1].isNew &&
+                  order[2].path == "bad" && !order[2].enabled && order[3].path == "ex/Rally/Forest" && order[3].isNew &&
+                  order[3].enabled && order[4].path == "loose" && order[4].isNew,
               "load order: the file's order, then new mods enabled");
         const std::vector<std::string> on = core::enabledPaths(order);
-        check(on.size() == 4 && on[0] == "ex/Rally/Gravel" && on[2] == "ex/Rally/Forest",
+        check(on.size() == 4 && on[0] == "ex" && on[1] == "ex/Rally/Gravel" && on[2] == "ex/Rally/Forest",
               "load order: the enabled paths in order");
         std::vector<std::string> w;
         const std::vector<core::Mod> loaded = core::findMods(dir.string(), &w);
-        check(loaded.size() == 3 && loaded[0].id == "gravel" && loaded[1].id == "ex" && loaded[2].id == "forest" &&
+        check(loaded.size() == 3 && loaded[0].id == "ex" && loaded[1].id == "gravel" && loaded[2].id == "forest" &&
                   w.size() == 1,
               "load order: findMods follows it (the new conflicting one left out)");
 

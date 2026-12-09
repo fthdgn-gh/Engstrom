@@ -984,6 +984,37 @@ void UiScreen::drawMenu(gfx::Device& device, const assets::UiElement& e, State& 
         } else {
             x = x - float(count) * 0.5f * W * ih + float(i) * (W * ih + 3.0f) + 0.5f * ih * W;
         }
+        // A tree's row (setMenuItemDepths): indented a step a level; a guide
+        // from its parent's row down to it, and down past it to a later
+        // sibling, and through it for an ancestor's later sibling.
+        if (vertical && !centred && size_t(i) < s.itemDepths.size() && s.itemDepths[size_t(i)] > 0) {
+            const std::vector<int>& depths = s.itemDepths;
+            const int depth = depths[size_t(i)];
+            const float step = pitch * 0.9f, x0 = x;
+            x += float(depth) * step;
+            const auto continues = [&](int level) {
+                for (size_t j = size_t(i) + 1; j < depths.size() && int(j) < count; ++j) {
+                    if (depths[j] < level) return false;
+                    if (depths[j] == level) return true;
+                }
+                return false;
+            };
+            const float t = std::max(1.0f, std::round(pitch * 0.06f));
+            const float guide[4] = {0.75f, 0.75f, 0.75f, alpha * 0.6f};
+            const float full[4] = {0, 0, 1, 1};
+            const float top = y - pitch * 0.5f, bottom = y + pitch * 0.5f;
+            for (int level = 1; level <= depth; ++level) {
+                const float gx = std::trunc(x0 + (float(level) - 1.0f) * step + step * 0.35f);
+                const bool on = continues(level);
+                if (level < depth) {
+                    if (on) rect(device, gx, top, t, bottom - top, 0, full, guide, false);
+                    continue;
+                }
+                rect(device, gx, top, t, (on ? bottom : y) - top, 0, full, guide, false);
+                rect(device, gx, std::trunc(y), x - step * 0.2f - gx, t, 0, full, guide, false);
+            }
+        }
+
         // The row's place, for a touch: in view (inside a clipped menu's
         // box) and slid in.
         if (v.revealed - float(i) >= 1.0f) {
