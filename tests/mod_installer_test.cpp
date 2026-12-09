@@ -234,6 +234,23 @@ int main() {
 
     // Removed.
     check(installer.remove("ex", &error) && !fs::exists(mods / "ex"), "remove: gone");
+
+    // A real release (ENGSTROM_TEST_CATALOG_DIR: a folder with its
+    // catalog.toml and zips, as tools/package.py writes them): every mod
+    // in it installed.
+    if (const char* real = std::getenv("ENGSTROM_TEST_CATALOG_DIR")) {
+        FileFetcher local{fs::path(real)};
+        net::ModInstaller realInstaller(local, (dir / "real" / "mods").string(), (dir / "real" / "work").string());
+        net::Catalog c;
+        const bool read =
+            net::parseCatalog(text(fs::path(real) / "catalog.toml"), "https://test/catalog.toml", c, &error);
+        check(read && !c.mods.empty() && c.warnings.empty(), "a release: its catalog read");
+        for (const net::CatalogMod& m : c.mods) {
+            const bool ok = realInstaller.install(m, {}, &error);
+            std::printf("  %s %s: %s\n", m.id.c_str(), m.version.c_str(), ok ? "installed" : error.c_str());
+            check(ok && fs::exists(dir / "real" / "mods" / m.folder / "mod.toml"), "a release: a mod installed");
+        }
+    }
     check(!installer.remove("../user", &error) && fs::exists(dir / "user"), "remove: an unsafe name refused");
 
     fs::remove_all(dir, ec);

@@ -240,8 +240,8 @@ public:
     }
     // The user folder's mods/: the main menu's MODS row and its screen
     // (none: no row).
-    void setModsFolder(const std::string& modsDir) {
-        mods_ = modsDir.empty() ? nullptr : std::make_unique<play::ModsScreen>(modsDir, strings_);
+    void setModsFolder(const std::string& modsDir, const std::string& portDir) {
+        mods_ = modsDir.empty() ? nullptr : std::make_unique<play::ModsScreen>(modsDir, portDir, strings_);
     }
     // The mods stopped the game loading (`why`), and it runs without them:
     // said as the main menu opens.

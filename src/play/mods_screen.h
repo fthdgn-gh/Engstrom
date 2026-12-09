@@ -8,7 +8,10 @@
 // LEFT and RIGHT change the choice); SELECT2 (PGDN) switches to the load
 // order, where SELECT picks a mod up, UP and DOWN carry it, SELECT puts it
 // down. DONE keeps the changes (load-order.toml written; the game read
-// again when other mods would load), BACK drops them.
+// again when other mods would load), BACK drops them. GET MODS (a row of
+// the tree) lists the catalogs' mods to install, update or remove
+// (play::ModDownloads); SELECT2 reads them again, BACK returns to the tree,
+// which then shows what was installed.
 //
 // The mods folder is read when the screen opens, never while it is up.
 
@@ -16,6 +19,7 @@
 #include "frontend/ui_input.h"
 #include "frontend/ui_sounds.h"
 #include "play/front_end_window.h"
+#include "play/mod_downloads.h"
 
 #include <memory>
 #include <string>
@@ -25,8 +29,9 @@ namespace play {
 
 class ModsScreen {
 public:
-    // `modsDir`: the user folder's mods/; `strings`: the game's lines (DONE).
-    ModsScreen(std::string modsDir, const std::vector<std::string>& strings);
+    // `modsDir`: the user folder's mods/; `portDir`: the port's folder (the
+    // catalogs, the certificates); `strings`: the game's lines (DONE).
+    ModsScreen(std::string modsDir, std::string portDir, const std::vector<std::string>& strings);
 
     void open(FrontEndWindow& w);
     enum class Result { None, Done, Back };
@@ -44,12 +49,31 @@ public:
     static std::string picture(const std::string& texture, const std::string& portDir);
 
 private:
-    enum class View { Tree, Order };
+    enum class View { Tree, Order, Get };
     void show(FrontEndWindow& w, int select);
+    void showGet(FrontEndWindow& w, int select);
+    Result stepGet(FrontEndWindow& w, frontend::UiCode code, bool moved, frontend::UiSounds& sounds);
+    void scan();
+    struct Rows {
+        std::vector<frontend::MenuItem> items;
+        std::vector<std::string> captions, ticks;
+        std::vector<uint32_t> colours;
+        std::vector<int> depths;
+        void add(const frontend::MenuItem& item, std::string caption, std::string tick, uint32_t colour, int depth);
+    };
+    void present(FrontEndWindow& w, const Rows& rows, int select);
     int selectedRow(FrontEndWindow& w) const;
     int rowOf(const std::string& path) const;
 
-    std::string modsDir_;
+    std::string modsDir_, portDir_;
+    std::unique_ptr<ModDownloads> downloads_;
+    struct GetRow {
+        int source = -1, entry = -1;  // a catalog's mod, or -1
+    };
+    std::vector<GetRow> getRows_;  // (Get) each row's mod
+    int confirm_ = -1;             // (Get) the row asking to remove its mod
+    unsigned seen_ = ~0u;          // (Get) ModDownloads::generation drawn
+    bool leaving_ = false;         // (Get) BACK pressed while busy: stopping
     std::vector<std::string> strings_;
     std::unique_ptr<frontend::ModList> list_;
     View view_ = View::Tree;

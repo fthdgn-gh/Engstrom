@@ -320,7 +320,7 @@ SessionEnd runSession(Session& session) {
     engstrom::FrontEnd frontEnd(*device, settings, std::move(flow), std::move(strings), args.first, options,
                                 saveOptions);
     frontEnd.setControlsScreen(&controlsScreen);
-    if (!settingsDir.empty()) frontEnd.setModsFolder(settingsDir + "mods");
+    if (!settingsDir.empty()) frontEnd.setModsFolder(settingsDir + "mods", programFolder);
     if (!session.modsProblem.empty()) frontEnd.modsFailed(std::exchange(session.modsProblem, {}));
     frontEnd.setPromptPad(promptDevice().pad);
     // Split screen: the devices (SPLITSCREEN, PRESS START) and the menus'

@@ -21,6 +21,7 @@ constexpr uint32_t kProblemColour = 0xeb4034;  // the error tick's red
 constexpr uint32_t kNewColour = 0xffc832;
 constexpr uint32_t kNoteColour = 0xb4b4b4;  // the empty folder's note
 constexpr uint32_t kOptionColour = 0xa0d2ff;
+constexpr uint32_t kCatalogColour = 0xdcdcdc;
 
 const char* const kTicks[] = {"on", "off", "mixed", "error", "move"};  // mods.png's cells, left to right
 constexpr int kTickCell = 64;
@@ -64,8 +65,17 @@ std::string problemText(const core::ModProblem& p) {
 
 } // namespace
 
-ModsScreen::ModsScreen(std::string modsDir, const std::vector<std::string>& strings)
-    : modsDir_(std::move(modsDir)), strings_(strings) {}
+ModsScreen::ModsScreen(std::string modsDir, std::string portDir, const std::vector<std::string>& strings)
+    : modsDir_(std::move(modsDir)), portDir_(std::move(portDir)), strings_(strings) {}
+
+void ModsScreen::Rows::add(const frontend::MenuItem& item, std::string caption, std::string tick, uint32_t colour,
+                           int depth) {
+    items.push_back(item);
+    captions.push_back(std::move(caption));
+    ticks.push_back(std::move(tick));
+    colours.push_back(colour);
+    depths.push_back(depth);
+}
 
 std::string ModsScreen::picture(const std::string& texture, const std::string& portDir) {
     const std::string prefix = "engstrom_mod_";
@@ -80,6 +90,15 @@ std::string ModsScreen::picture(const std::string& texture, const std::string& p
 }
 
 void ModsScreen::open(FrontEndWindow& w) {
+    scan();
+    view_ = View::Tree;
+    grabbed_ = -1;
+    downloads_.reset();
+    w.screen().setTexture("GREENLIGHT", "engstrom_mod_on");
+    show(w, 0);
+}
+
+void ModsScreen::scan() {
     // The folder read now, once: the tree, the order, what is loaded.
     std::string error;
     const auto file = core::readLoadOrder(modsDir_, &error);
@@ -87,10 +106,6 @@ void ModsScreen::open(FrontEndWindow& w) {
     std::vector<std::string> loaded;
     for (const core::Mod& m : core::layers().mods) loaded.push_back(core::modKey(m));
     list_ = std::make_unique<frontend::ModList>(core::scanMods(modsDir_), file, std::move(loaded));
-    view_ = View::Tree;
-    grabbed_ = -1;
-    w.screen().setTexture("GREENLIGHT", "engstrom_mod_on");
-    show(w, 0);
 }
 
 int ModsScreen::rowOf(const std::string& path) const {
@@ -110,6 +125,7 @@ int ModsScreen::selectedRow(FrontEndWindow& w) const {
 }
 
 void ModsScreen::show(FrontEndWindow& w, int select) {
+    if (view_ == View::Get) return showGet(w, select);
     using Row = frontend::ModList::Row;
     scene::UiScreen& s = w.screen();
     const bool order = view_ == View::Order;
@@ -180,42 +196,181 @@ void ModsScreen::show(FrontEndWindow& w, int select) {
             depths.push_back(0);
         }
     }
+    Rows all{std::move(items), std::move(captions), std::move(ticks), std::move(colours), std::move(depths)};
+    if (!order) {
+        // GET MODS: the catalogs.
+        frontend::MenuItem get;
+        get.action = "get";
+        all.add(get, assets::portText("mods.get"), {}, kOptionColour, 0);
+    }
     frontend::MenuItem done;
     done.action = "done";
-    items.push_back(done);
-    captions.push_back(kDone < strings_.size() ? strings_[kDone] : "DONE");
-    ticks.emplace_back();
-    colours.push_back(0);
-    depths.push_back(0);
+    all.add(done, kDone < strings_.size() ? strings_[kDone] : "DONE", {}, 0, 0);
 
-    // The selection: the row asked for (-1: the mod carried), else the next
-    // one that can be.
+    // The selection: the row asked for (-1: the mod carried).
     if (select < 0) {
         select = 0;
         for (size_t i = 0; i < orderIndex_.size(); ++i) {
             if (orderIndex_[i] == grabbed_) select = int(i);
         }
     }
-    select = std::clamp(select, 0, int(items.size()) - 1);
-    while (select < int(items.size()) - 1 && !items[size_t(select)].enabled) ++select;
+    present(w, all, select);
+}
+
+void ModsScreen::present(FrontEndWindow& w, const Rows& rows, int select) {
+    scene::UiScreen& s = w.screen();
+    // The row asked for, else the next one that can be.
+    select = std::clamp(select, 0, int(rows.items.size()) - 1);
+    while (select < int(rows.items.size()) - 1 && !rows.items[size_t(select)].enabled) ++select;
     if (frontend::Menu* menu = w.menus().find("SONGMENU")) {
-        menu->setItems(items);
+        menu->setItems(rows.items);
         menu->select(select);
     }
     if (frontend::Menu* tickMenu = w.menus().find("TICKMENU")) {
-        tickMenu->setItems(std::vector<frontend::MenuItem>(items.size()));
+        tickMenu->setItems(std::vector<frontend::MenuItem>(rows.items.size()));
         tickMenu->select(select);
     }
-    s.setMenuItems("SONGMENU", captions);
-    s.setMenuItemTextColours("SONGMENU", colours);
-    s.setMenuItemDepths("SONGMENU", depths);
-    s.setMenuItems("TICKMENU", std::vector<std::string>(items.size()));
-    s.setMenuItemTextures("TICKMENU", ticks);
+    s.setMenuItems("SONGMENU", rows.captions);
+    s.setMenuItemTextColours("SONGMENU", rows.colours);
+    s.setMenuItemDepths("SONGMENU", rows.depths);
+    s.setMenuItems("TICKMENU", std::vector<std::string>(rows.items.size()));
+    s.setMenuItemTextures("TICKMENU", rows.ticks);
+}
+
+void ModsScreen::showGet(FrontEndWindow& w, int select) {
+    using Offer = net::Offer;
+    using State = ModDownloads::State;
+    scene::UiScreen& s = w.screen();
+    s.setCaption(kTitleLine, assets::portText("mods.get"));
+    s.setCaption(kHeaderLine, assets::portText("mods.available"));
+    s.setCaption(kBandLine, assets::portText("mods.refresh"));
+    seen_ = downloads_->generation();
+    Rows rows;
+    getRows_.clear();
+    const auto note = [&](const std::string& text, uint32_t colour, int depth) {
+        frontend::MenuItem item;
+        item.action = "note";
+        item.enabled = false;
+        rows.add(item, text, {}, colour, depth);
+        getRows_.push_back({});
+    };
+    const std::vector<ModDownloads::Source> sources = downloads_->sources();
+    for (size_t si = 0; si < sources.size(); ++si) {
+        const ModDownloads::Source& src = sources[si];
+        note(src.name + (src.loading ? "   " + assets::portText("mods.loading") : std::string()), kCatalogColour, 0);
+        if (!src.error.empty()) note(withName(assets::portText("mods.unreachable"), src.error), kProblemColour, 1);
+        for (size_t ei = 0; ei < src.entries.size(); ++ei) {
+            const ModDownloads::Entry& e = src.entries[ei];
+            const int row = int(rows.items.size());
+            std::string status, tick;
+            uint32_t colour = 0;
+            switch (e.offer) {
+                case Offer::Install:
+                    status = assets::portText("mods.install");
+                    tick = "engstrom_mod_off";
+                    break;
+                case Offer::Update:
+                    status = withName(assets::portText("mods.update"), e.mod.version);
+                    tick = "engstrom_mod_mixed";
+                    colour = kNewColour;
+                    break;
+                case Offer::UpToDate:
+                    status = assets::portText(confirm_ == row ? "mods.remove" : "mods.uptodate");
+                    tick = "engstrom_mod_on";
+                    if (confirm_ == row) colour = kProblemColour;
+                    break;
+                case Offer::ByHand:
+                    status = assets::portText("mods.byhand");
+                    break;
+                case Offer::NeedsNewer:
+                    status = withName(assets::portText("mods.version"), e.mod.engstrom);
+                    tick = "engstrom_mod_error";
+                    break;
+            }
+            if (e.state == State::Queued) status = "...";
+            if (e.state == State::Working)
+                status = withName(assets::portText("mods.getting"), std::to_string(e.percent) + "%");
+            frontend::MenuItem item;
+            item.action = "getmod";
+            rows.add(item, e.mod.name + "  " + e.mod.version + "   " + status, tick,
+                     e.state == State::Working ? kOptionColour : colour, 1);
+            getRows_.push_back({int(si), int(ei)});
+            if (e.state == State::Failed)
+                note(withName(assets::portText("mods.get_failed"), e.error), kProblemColour, 2);
+        }
+    }
+    if (leaving_) note(assets::portText("mods.stopping"), kNoteColour, 0);
+    present(w, rows, select);
+}
+
+ModsScreen::Result ModsScreen::stepGet(FrontEndWindow& w, frontend::UiCode code, bool moved,
+                                       frontend::UiSounds& sounds) {
+    using frontend::UiCode;
+    const int row = selectedRow(w);
+    if (moved && confirm_ >= 0 && confirm_ != row) {
+        confirm_ = -1;
+        showGet(w, row);
+    }
+    // BACK while a job runs: stopped first, then back to the tree.
+    if (leaving_ && !downloads_->busy()) {
+        leaving_ = false;
+        view_ = View::Tree;
+        if (downloads_->changed()) scan();
+        show(w, 0);
+        return Result::None;
+    }
+    if (downloads_->generation() != seen_) showGet(w, row);
+    switch (code) {
+        case UiCode::Select: {
+            if (size_t(row) >= getRows_.size() || getRows_[size_t(row)].entry < 0 || leaving_) break;
+            const GetRow g = getRows_[size_t(row)];
+            const auto sources = downloads_->sources();
+            if (size_t(g.source) >= sources.size() || size_t(g.entry) >= sources[size_t(g.source)].entries.size())
+                break;
+            const net::Offer offer = sources[size_t(g.source)].entries[size_t(g.entry)].offer;
+            if (offer == net::Offer::ByHand || offer == net::Offer::NeedsNewer) break;
+            sounds.play("CLICK");
+            // Removing asks once more.
+            if (offer == net::Offer::UpToDate && confirm_ != row) {
+                confirm_ = row;
+                showGet(w, row);
+                break;
+            }
+            confirm_ = -1;
+            downloads_->act(size_t(g.source), size_t(g.entry));
+            showGet(w, row);
+            break;
+        }
+        case UiCode::Select2:
+            if (downloads_->busy() || leaving_) break;
+            sounds.play("CLICK");
+            confirm_ = -1;
+            downloads_->refresh();
+            showGet(w, 0);
+            break;
+        case UiCode::Back:
+            sounds.play("CLICK");
+            confirm_ = -1;
+            if (downloads_->busy()) {
+                downloads_->stop();
+                leaving_ = true;
+                showGet(w, row);
+                break;
+            }
+            view_ = View::Tree;
+            if (downloads_->changed()) scan();
+            show(w, 0);
+            break;
+        default:
+            break;
+    }
+    return Result::None;
 }
 
 ModsScreen::Result ModsScreen::step(FrontEndWindow& w, frontend::UiCode code, bool moved, frontend::UiSounds& sounds) {
     using frontend::UiCode;
     if (!list_) return Result::Back;
+    if (view_ == View::Get) return stepGet(w, code, moved, sounds);
     const frontend::Menu* menu = w.menus().find("SONGMENU");
     const frontend::MenuItem* item = menu ? menu->selectedItem() : nullptr;
     const int row = selectedRow(w);
@@ -247,6 +402,18 @@ ModsScreen::Result ModsScreen::step(FrontEndWindow& w, frontend::UiCode code, bo
             if (!item || item->action == "done") {
                 grabbed_ = -1;
                 return Result::Done;
+            }
+            if (item->action == "get") {
+                // The catalogs, read on a thread of their own.
+                view_ = View::Get;
+                confirm_ = -1;
+                leaving_ = false;
+                if (!downloads_) {
+                    downloads_ = std::make_unique<ModDownloads>(portDir_, modsDir_.substr(0, modsDir_.size() - 4));
+                    downloads_->refresh();
+                }
+                showGet(w, 0);
+                break;
             }
             if (!onMod) break;
             if (view_ == View::Tree) {

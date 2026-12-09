@@ -4,6 +4,7 @@
 
 #include "core/byte_reader.h"
 #include "core/config_file.h"
+#include "core/game_files.h"
 #include "core/text.h"
 #include "core/zip.h"
 
@@ -29,9 +30,10 @@ bool hex64(const std::string& s) {
 }
 
 void addUrls(const fs::path& file, std::vector<std::string>& out) {
-    std::ifstream in(file, std::ios::binary);
-    if (!in) return;
-    const std::string body{std::istreambuf_iterator<char>(in), {}};
+    // (Through GameFiles: the port's files are in the package on Android.)
+    const auto data = core::GameFiles::readFile(file.string());
+    if (!data) return;
+    const std::string body(data->begin(), data->end());
     try {
         const toml::table t = core::parseConfig(body, file.filename().string());
         if (const toml::array* list = t["catalogs"].as_array()) {

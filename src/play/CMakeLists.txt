@@ -5,6 +5,7 @@
 add_library(engstrom_play STATIC
     car_visuals.cpp
     controls_preset.cpp
+    mod_downloads.cpp
     player_controls.cpp
     controls_screen.cpp
     error_screen.cpp
@@ -67,6 +68,6 @@ endfunction()
 engstrom_embed(${PROJECT_SOURCE_DIR}/data/fonts/NotoSans-Regular.ttf notoSans)
 engstrom_embed(${PROJECT_SOURCE_DIR}/data/error-screen.toml errorScreenTexts)
 
-target_link_libraries(engstrom_play PUBLIC engstrom_scene engstrom_game engstrom_input engstrom_audio engstrom_platform engstrom_frontend engstrom_video)
+target_link_libraries(engstrom_play PUBLIC engstrom_scene engstrom_game engstrom_input engstrom_audio engstrom_platform engstrom_frontend engstrom_video engstrom_net)
 target_link_libraries(engstrom_play PRIVATE stb_truetype)
 target_compile_options(engstrom_play PRIVATE ${ENGSTROM_WARNINGS})
