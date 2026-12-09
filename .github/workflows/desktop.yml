@@ -5,7 +5,8 @@
 # them, then the release build, uploaded as an artifact per target (the
 # game, its config and data, the licence) and attested. Kept between runs:
 # FFmpeg per target until tools/build_ffmpeg.sh changes, the compiled
-# objects (ccache) per target, llvm-mingw by version, MSYS2's packages.
+# objects (ccache) per target, the configure's feature check results
+# (tools/ci_configure.sh), llvm-mingw by version, MSYS2's packages.
 # ccache saves a new copy every run: the older ones are deleted once this
 # run's has been restored (tools/ci_cache_prune.sh).
 
@@ -35,9 +36,6 @@ jobs:
         include: ${{ fromJSON(inputs.targets) }}
     env:
       LLVM_MINGW: "20261006"
-      # CMake runs every compile through ccache (both builds, all libraries).
-      CMAKE_C_COMPILER_LAUNCHER: ccache
-      CMAKE_CXX_COMPILER_LAUNCHER: ccache
 
     steps:
       - uses: actions/checkout@v7
@@ -122,9 +120,26 @@ jobs:
           CC=$cc AR=llvm-ar NM=llvm-nm RANLIB=llvm-ranlib \
             FFMPEG_CONFIGURE_EXTRA="--target-os=mingw32 --arch=$arch --enable-cross-compile" sh tools/build_ffmpeg.sh
 
+      # Only where the tests run: elsewhere it would only prove the developer
+      # tools compile, which the same system's tested target already does.
+      # The configure's feature check results (tools/ci_configure.sh), kept
+      # while the runner's image, the toolchain and the CMake files stay.
+      - name: Runner image
+        id: image
+        shell: bash
+        run: echo "version=${ImageOS:-}-${ImageVersion:-}" >> "$GITHUB_OUTPUT"
+
+      - name: Feature check results
+        uses: actions/cache@v6
+        with:
+          path: build/cmake-checks.cmake
+          key: cmake-checks-${{ matrix.target }}-${{ steps.image.outputs.version }}-${{ env.LLVM_MINGW }}-${{ hashFiles('CMakeLists.txt', 'CMakePresets.json', 'cmake/**') }}
+
       - name: Developer build
+        if: matrix.tests
+        shell: bash
         run: |
-          cmake --preset ${{ matrix.target }}
+          bash tools/ci_configure.sh ${{ matrix.target }}
           cmake --build --preset ${{ matrix.target }}
 
       - name: Tests
@@ -136,18 +151,19 @@ jobs:
         run: python3 -I tools/check_msl.py
 
       # The older copies of this target's compiled objects: this run's own
-      # is saved at the job's end (not for pull requests, whose token
-      # cannot delete caches).
+      # is saved at the job's end. On main alone: the prune deletes every
+      # branch's copies, and other branches' runs read main's.
       - name: Older ccache copies
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main'
         shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: bash tools/ci_cache_prune.sh "ccache-${{ matrix.target }}-"
 
       - name: Release build
+        shell: bash
         run: |
-          cmake --preset ${{ matrix.target }}-release
+          bash tools/ci_configure.sh ${{ matrix.target }}-release
           cmake --build --preset ${{ matrix.target }}-release
 
       - name: Package
