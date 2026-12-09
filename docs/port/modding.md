@@ -307,6 +307,10 @@ mods.
 The check tools (replaycheck, racecheck, assetcheck) read the game as it
 is.
 
+**Engstrom eXtended (EX)**, the project's own mod pack, lives in a
+repository of its own (`Engstrom-eXtended`): its top folder is the `ex`
+mod, its mods in subfolders; a clone in `mods/ex` is a working install.
+
 ## The MODS screen
 
 MODS on the main menu (before QUIT; the front end only, never in a race or
