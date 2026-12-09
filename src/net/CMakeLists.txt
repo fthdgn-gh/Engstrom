@@ -2,7 +2,9 @@
 # HTTPS over the target's sockets with Mbed TLS, the catalogs, the installer.
 
 add_library(engstrom_net STATIC
+    catalog.cpp
     https.cpp
+    mod_installer.cpp
     network.cpp
     sha256.cpp
 )

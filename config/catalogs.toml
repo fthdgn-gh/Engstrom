@@ -1,0 +1,8 @@
+# The catalogs of mods Engstrom offers on GET MODS (docs/port/modding.md,
+# "Getting mods"). Read from the port's folder only: no mod can add or
+# change one. A player adds their own in catalogs.toml in their user folder:
+#
+#   catalogs = ["https://example.org/engstrom/catalog.toml"]
+
+# Engstrom eXtended: its latest release's catalog.toml (EX's tools/package.py).
+catalogs = ["https://github.com/fthdgn-gh/Engstrom-eXtended/releases/latest/download/catalog.toml"]
