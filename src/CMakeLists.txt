@@ -13,6 +13,7 @@ add_subdirectory(physics)
 add_subdirectory(game)
 add_subdirectory(input)
 add_subdirectory(frontend)
+add_subdirectory(net)
 add_subdirectory(play)
 
 add_subdirectory(apps/engstrom)

@@ -66,6 +66,11 @@ target_link_libraries(zip_test PRIVATE engstrom_core)
 target_compile_options(zip_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME zip COMMAND zip_test)
 
+add_executable(net_test net_test.cpp)
+target_link_libraries(net_test PRIVATE engstrom_net)
+target_compile_options(net_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME net COMMAND net_test ${PROJECT_SOURCE_DIR}/data/certs/cacert.pem)
+
 add_executable(effects_test effects_test.cpp)
 target_link_libraries(effects_test PRIVATE engstrom_game engstrom_scene)
 target_compile_options(effects_test PRIVATE ${ENGSTROM_WARNINGS})

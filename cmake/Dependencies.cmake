@@ -31,6 +31,26 @@ if(NOT tomlplusplus_FOUND)
     FetchContent_MakeAvailable(tomlplusplus)
 endif()
 
+# Mbed TLS (Apache-2.0): HTTPS for getting mods (src/net, docs/port/modding.md,
+# "Getting mods"), the same on every target. Always built from its release,
+# never the system's: our config (cmake/mbedtls/config.h) leaves out its
+# Unix-and-Windows-only parts, and each target's random bytes come from
+# cmake/mbedtls/entropy.c, built into it.
+FetchContent_Declare(mbedtls
+    URL https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.8/mbedtls-3.6.8.tar.bz2
+    URL_HASH SHA256=bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    EXCLUDE_FROM_ALL)
+set(ENABLE_PROGRAMS OFF CACHE BOOL "" FORCE)
+set(ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+set(GEN_FILES OFF CACHE BOOL "" FORCE)  # the release has them
+set(MBEDTLS_FATAL_WARNINGS OFF CACHE BOOL "" FORCE)
+set(USE_SHARED_MBEDTLS_LIBRARY OFF CACHE BOOL "" FORCE)
+set(USE_STATIC_MBEDTLS_LIBRARY ON CACHE BOOL "" FORCE)
+set(MBEDTLS_USER_CONFIG_FILE "${CMAKE_CURRENT_LIST_DIR}/mbedtls/config.h" CACHE FILEPATH "" FORCE)
+FetchContent_MakeAvailable(mbedtls)
+target_sources(mbedcrypto PRIVATE ${CMAKE_CURRENT_LIST_DIR}/mbedtls/entropy.c)
+
 # stb_truetype (public domain / MIT): draws Engstrom's own font
 # (data/fonts, play::TextFont: the error screen). One header, pinned.
 FetchContent_Declare(stb_truetype
