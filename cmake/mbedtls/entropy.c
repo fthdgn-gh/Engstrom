@@ -2,6 +2,11 @@
  * mbedcrypto: random bytes (MBEDTLS_ENTROPY_HARDWARE_ALT), each target's own
  * strong source, and on the Vita and the Switch a clock. */
 
+/* Mbed TLS builds as C99, where Linux's headers hide POSIX 2008 (O_CLOEXEC). */
+#if (defined(__linux__) || defined(__ANDROID__)) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include <stddef.h>
 #include <stdint.h>
 
