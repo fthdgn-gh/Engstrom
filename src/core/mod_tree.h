@@ -73,10 +73,14 @@ bool writeLoadOrder(const std::string& modsDir, const std::vector<LoadOrderEntry
 // The order as it stands: load-order.toml's mods still in the tree, in its
 // order (each named once, by the tree's spelling), then the tree's mods it
 // does not name, enabled and new, in the tree's order. Without the file
-// every mod is enabled, none new. A mod inside another comes after it
-// (one the file has before it is moved to just after).
+// every mod is enabled, none new. Put through packsFirst.
 std::vector<LoadOrderEntry> loadOrder(const std::vector<ModNode>& tree,
                                       const std::optional<std::vector<LoadOrderEntry>>& file);
+// The order with every mod that holds mods (a pack that is a mod too)
+// just before the first mod inside it, outermost first: the mods holding
+// none keep their order, and theirs is the whole order.
+std::vector<LoadOrderEntry> packsFirst(const std::vector<LoadOrderEntry>& order);
+
 // Whether the mod at `inner` is inside the one at `outer` (a path below
 // it; case and slashes' direction ignored).
 bool modInside(const std::string& outer, const std::string& inner);

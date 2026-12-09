@@ -8,9 +8,11 @@
 //
 // SELECT on a mod switches it, and every mod inside it along with it; on
 // a pack that is no mod, every mod inside: all on, or all off when they
-// all are. In the load order a mod inside another stays after it. LEFT and RIGHT close and open a pack. Under a mod
-// switched on, a row for each of its options (mod.toml [[option]]): SELECT and RIGHT take its next choice, LEFT the one
-// before.
+// all are. LEFT and RIGHT close and open a pack. Under a mod switched on,
+// a row for each of its options (mod.toml [[option]]): SELECT and RIGHT
+// take its next choice, LEFT the one before. The load order lists the mods
+// that hold none; a mod holding mods loads just before the first of them
+// (core::packsFirst).
 
 #include "core/mod_tree.h"
 
@@ -46,9 +48,9 @@ public:
     // The tree as listed: each node, its insides under it when open, under
     // a mod that will not load, its problem, and under one on, its options.
     std::vector<Row> treeRows() const;
-    // Every mod, first loaded first, named with the packs it is in
-    // ("Engstrom eXtended / Menu Colors"), with its problem under one that
-    // will not load.
+    // Every mod holding no mods, first loaded first, named with the packs
+    // it is in ("Engstrom eXtended / Menu Colors"), with its problem under
+    // one that will not load.
     std::vector<Row> orderRows() const;
 
     void toggle(const std::string& path);
@@ -57,10 +59,11 @@ public:
     bool choose(const std::string& path, const std::string& option, int step);
     // A pack opened or closed; false when it is no pack or already so.
     bool expand(const std::string& path, bool open);
-    // The mod at `from` in the load order moved toward `to`: no higher than
-    // just after the mods it is inside, no lower than just before those
-    // inside it. Its place now, or -1 when it did not move.
+    // The mod listed at `from` in the load order (orderRows' mods, counted
+    // from 0) moved to `to`; `to`, or -1 when it did not move.
     int move(size_t from, size_t to);
+    // How many mods the load order lists.
+    size_t listed() const;
 
     const std::vector<core::LoadOrderEntry>& order() const { return order_; }
     const core::ModSet& resolved() const { return resolved_; }
@@ -80,6 +83,7 @@ private:
     void addProblem(const std::string& path, int depth, std::vector<Row>& out) const;
     void addOptions(const core::ModNode& node, int depth, std::vector<Row>& out) const;
     std::string fullName(const core::ModNode& node) const;
+    bool holdsMods(const std::string& path) const;
     static void modsInside(const core::ModNode& node, std::vector<const core::ModNode*>& out);
 
     std::vector<core::ModNode> tree_;

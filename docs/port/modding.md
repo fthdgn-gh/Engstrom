@@ -372,12 +372,12 @@ says NEW. The folder is read as the screen opens, never while it is up
   (`PALETTE   < NEON >`): SELECT and RIGHT take its next choice, LEFT the
   one before; a new choice is a change like any other (DONE reads the game
   again).
-- **LOAD ORDER** (SELECT2, PGDN; again for the tree): every mod numbered,
-  first loaded first, named with the packs it is in ("Engstrom eXtended /
+- **LOAD ORDER** (SELECT2, PGDN; again for the tree): the mods holding no
+  mods, numbered, first loaded first, named with the packs it is in ("Engstrom eXtended /
   Menu Colors"). SELECT picks a mod up (arrows for its tick), UP and DOWN
-  carry it, SELECT puts it down. A mod inside another always loads after
-  it: a carried mod stops there (and `core::loadOrder` puts right a file
-  that has it otherwise).
+  carry it, SELECT puts it down. A mod that holds mods (EX) is not listed:
+  its own files load just before the first mod inside it
+  (`core::packsFirst`, which `core::loadOrder` applies to the file too).
 - **DONE** writes `load-order.toml` (when it differs; NEW marks go) and,
   when other mods would load, reads the game again in the running program:
   the window and the device stay, everything read from files (the flow,

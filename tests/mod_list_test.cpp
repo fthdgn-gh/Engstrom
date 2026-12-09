@@ -91,28 +91,27 @@ int main() {
           "close: its insides not listed");
     check(list.expand("ex", true) && !list.expand("ex/Rally/Gravel", false), "open; a mod with nothing inside: no");
 
-    // The load order: every mod; moved.
+    // The load order: the mods holding none; moved.
     rows = list.orderRows();
-    check(rows.size() == 5 && rows[0].path == "ex" && rows[1].path == "ex/Rally/Forest" && rows[3].path == "loose" &&
-              rows[4].kind == Kind::Problem,
-          "order: every mod, the tree's order, problems under");
-    check(rows[1].name == "Engstrom eXtended / Rally / forest" && rows[3].name == "loose",
+    check(rows.size() == 4 && rows[0].path == "ex/Rally/Forest" && rows[2].path == "loose" &&
+              rows[3].kind == Kind::Problem && list.listed() == 3,
+          "order: the mods holding none (not ex), the tree's order, problems under");
+    check(rows[0].name == "Engstrom eXtended / Rally / forest" && rows[2].name == "loose",
           "order: a mod named with the packs it is in");
-    check(list.move(3, 0) == 0 && list.order()[0].path == "loose" && list.resolved().problem("ex/Rally/Gravel"),
-          "move: loose first, gravel now conflicts");
+    check(list.move(2, 0) == 0 && list.order()[0].path == "loose" && list.order()[1].path == "ex" &&
+              list.resolved().problem("ex/Rally/Gravel"),
+          "move: loose first, ex just before its first mod; gravel now conflicts");
     check(list.move(0, 9) < 0 && list.move(1, 1) < 0, "move: out of range or nowhere");
-    // loose, ex, Forest, Gravel: Forest cannot go above ex, nor ex below Forest.
-    check(list.move(2, 0) < 0 && list.move(1, 3) < 0 && list.order()[1].path == "ex",
-          "move: a mod stays after the mod it is inside");
-    check(list.move(3, 1) == 2 && list.order()[2].path == "ex/Rally/Gravel", "move: stopped just after it");
-    list.move(2, 3);
+    check(list.move(0, 2) == 2 && list.order()[0].path == "ex" && list.order()[3].path == "loose",
+          "move: loose last, ex first again");
+    list.move(2, 0);
     check(list.changed(), "changed: loose loads instead of gravel");
 
     // From a file: new mods marked; saved state.
     const std::vector<core::LoadOrderEntry> file{{"ex", true}, {"ex/Rally/Gravel", true}, {"loose", false}};
     frontend::ModList fromFile(tree, file, {"ex", "ex/Rally/Gravel"});
     rows = fromFile.orderRows();
-    check(rows.size() == 4 && rows[3].path == "ex/Rally/Forest" && rows[3].isNew && rows[2].tick == Tick::Off,
+    check(rows.size() == 3 && rows[2].path == "ex/Rally/Forest" && rows[2].isNew && rows[1].tick == Tick::Off,
           "from a file: its order, the new mod last and marked");
     check(fromFile.unsaved() && fromFile.changed(), "a new mod: to save, and it loads");
     const std::vector<core::LoadOrderEntry> same{
@@ -123,9 +122,9 @@ int main() {
     // A file with a mod before the one it is inside: put right.
     const std::vector<core::LoadOrderEntry> wrong{{"ex/Rally/Gravel", true}, {"loose", true}, {"ex", true}};
     const auto fixedOrder = core::loadOrder(tree, wrong);
-    check(fixedOrder.size() == 4 && fixedOrder[0].path == "loose" && fixedOrder[1].path == "ex" &&
-              fixedOrder[2].path == "ex/Rally/Gravel" && fixedOrder[3].path == "ex/Rally/Forest",
-          "load order: a mod inside another moved after it");
+    check(fixedOrder.size() == 4 && fixedOrder[0].path == "ex" && fixedOrder[1].path == "ex/Rally/Gravel" &&
+              fixedOrder[2].path == "loose" && fixedOrder[3].path == "ex/Rally/Forest",
+          "load order: a mod holding mods just before the first of them");
     check(core::modInside("ex", "EX/rally/gravel") && !core::modInside("ex", "ex") && !core::modInside("ex", "extra/x"),
           "inside: below the path only");
 

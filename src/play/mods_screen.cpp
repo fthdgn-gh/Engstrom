@@ -234,9 +234,8 @@ ModsScreen::Result ModsScreen::step(FrontEndWindow& w, frontend::UiCode code, bo
 
     // A mod carried in the load order follows the selection.
     if (view_ == View::Order && grabbed_ >= 0 && moved) {
-        int to = onMod ? orderIndex_[size_t(row)] : int(list_->order().size()) - 1;
+        int to = onMod ? orderIndex_[size_t(row)] : int(list_->listed()) - 1;
         if (to < 0) to = grabbed_;
-        // (Not past a mod it is inside, nor past one inside it.)
         if (const int placed = list_->move(size_t(grabbed_), size_t(to)); placed >= 0) grabbed_ = placed;
         show(w, -1);
         return Result::None;

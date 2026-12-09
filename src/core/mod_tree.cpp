@@ -180,26 +180,38 @@ std::vector<LoadOrderEntry> loadOrder(const std::vector<ModNode>& tree,
         if (std::find(named.begin(), named.end(), normalised(path)) != named.end()) continue;
         out.push_back({path, true, file.has_value(), {}});
     }
-    // A mod inside another after it: each mod placed once the mods it is
-    // inside are, in the order they come.
-    std::vector<LoadOrderEntry> placed;
-    std::vector<bool> done(out.size(), false);
-    for (bool progress = true; progress;) {
-        progress = false;
-        for (size_t i = 0; i < out.size(); ++i) {
-            if (done[i]) continue;
-            bool ready = true;
-            for (size_t j = 0; j < out.size() && ready; ++j) {
-                if (!done[j] && j != i && modInside(out[j].path, out[i].path)) ready = false;
-            }
-            if (!ready) continue;
-            placed.push_back(out[i]);
-            done[i] = true;
-            progress = true;
-            break;  // from the top again: an outer mod placed may free an earlier inner one
+    return packsFirst(out);
+}
+
+std::vector<LoadOrderEntry> packsFirst(const std::vector<LoadOrderEntry>& order) {
+    const auto isPack = [&](size_t i) {
+        for (const LoadOrderEntry& e : order) {
+            if (modInside(order[i].path, e.path)) return true;
         }
+        return false;
+    };
+    std::vector<LoadOrderEntry> out;
+    std::vector<bool> done(order.size(), false);
+    for (size_t i = 0; i < order.size(); ++i) {
+        if (done[i] || isPack(i)) continue;
+        // The mods it is inside not placed yet, outermost first, then it.
+        std::vector<size_t> packs;
+        for (size_t j = 0; j < order.size(); ++j) {
+            if (!done[j] && modInside(order[j].path, order[i].path)) packs.push_back(j);
+        }
+        std::sort(packs.begin(), packs.end(),
+                  [&](size_t a, size_t b) { return order[a].path.size() < order[b].path.size(); });
+        for (size_t j : packs) {
+            out.push_back(order[j]);
+            done[j] = true;
+        }
+        out.push_back(order[i]);
+        done[i] = true;
     }
-    return placed;
+    for (size_t i = 0; i < order.size(); ++i) {
+        if (!done[i]) out.push_back(order[i]);
+    }
+    return out;
 }
 
 bool modInside(const std::string& outer, const std::string& inner) {

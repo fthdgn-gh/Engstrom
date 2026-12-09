@@ -124,7 +124,7 @@ std::vector<ModList::Row> ModList::orderRows() const {
     std::vector<Row> out;
     for (const core::LoadOrderEntry& e : order_) {
         const core::ModNode* node = core::findModNode(tree_, e.path);
-        if (!node) continue;
+        if (!node || !node->children.empty()) continue;  // one holding mods goes with them
         Row r;
         r.path = node->path;
         r.name = fullName(*node);
@@ -188,22 +188,28 @@ bool ModList::expand(const std::string& path, bool open) {
     return closed_.insert(key).second;
 }
 
+bool ModList::holdsMods(const std::string& path) const {
+    const core::ModNode* node = core::findModNode(tree_, path);
+    return node && !node->children.empty();
+}
+
+size_t ModList::listed() const {
+    return size_t(
+        std::count_if(order_.begin(), order_.end(), [&](const core::LoadOrderEntry& e) { return !holdsMods(e.path); }));
+}
+
 int ModList::move(size_t from, size_t to) {
-    if (from >= order_.size() || to >= order_.size() || from == to) return -1;
-    core::LoadOrderEntry moving = order_[from];
-    order_.erase(order_.begin() + std::ptrdiff_t(from));
-    // Its bounds among the rest: after every mod it is inside, before every
-    // mod inside it.
-    size_t lo = 0, hi = order_.size();
-    for (size_t i = 0; i < order_.size(); ++i) {
-        if (core::modInside(order_[i].path, moving.path)) lo = std::max(lo, i + 1);
-        if (core::modInside(moving.path, order_[i].path)) hi = std::min(hi, i);
-    }
-    const size_t at = std::clamp(to, lo, std::max(lo, hi));
-    order_.insert(order_.begin() + std::ptrdiff_t(at), moving);
-    if (at == from) return -1;
+    // The listed mods moved; the others put back before theirs.
+    std::vector<core::LoadOrderEntry> listed, packs;
+    for (const core::LoadOrderEntry& e : order_) (holdsMods(e.path) ? packs : listed).push_back(e);
+    if (from >= listed.size() || to >= listed.size() || from == to) return -1;
+    core::LoadOrderEntry moving = listed[from];
+    listed.erase(listed.begin() + std::ptrdiff_t(from));
+    listed.insert(listed.begin() + std::ptrdiff_t(to), moving);
+    listed.insert(listed.end(), packs.begin(), packs.end());
+    order_ = core::packsFirst(listed);
     resolve();
-    return int(at);
+    return int(to);
 }
 
 bool ModList::changed() const {
