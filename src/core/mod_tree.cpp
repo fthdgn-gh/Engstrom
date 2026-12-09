@@ -65,15 +65,30 @@ ModNode scanFolder(const fs::path& folder, const std::string& path, int depth) {
         node.name = node.mod.name;
     }
     if (depth >= kMaxDepth) return node;
+    // A mod's own mods are in its mods/ folder, as the user folder's are;
+    // its other folders are its files. A folder with no mod.toml is a pack:
+    // its subfolders are looked through.
+    fs::path inside = folder;
+    std::string insidePath = path;
+    if (node.isMod) {
+        inside.clear();
+        for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+            if (it->is_directory(ec) && toLower(it->path().filename().string()) == "mods") {
+                inside = it->path();
+                insidePath = path + "/" + inside.filename().string();
+            }
+        }
+        if (inside.empty()) return node;
+    }
     std::vector<fs::path> subfolders;
-    for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+    for (fs::directory_iterator it(inside, ec), end; !ec && it != end; it.increment(ec)) {
         if (it->is_directory(ec)) subfolders.push_back(it->path());
     }
     std::sort(subfolders.begin(), subfolders.end(), [](const fs::path& a, const fs::path& b) {
         return toLower(a.filename().string()) < toLower(b.filename().string());
     });
     for (const fs::path& sub : subfolders) {
-        ModNode child = scanFolder(sub, path + "/" + sub.filename().string(), depth + 1);
+        ModNode child = scanFolder(sub, insidePath + "/" + sub.filename().string(), depth + 1);
         if (child.isMod || !child.children.empty()) node.children.push_back(std::move(child));
     }
     return node;

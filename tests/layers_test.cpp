@@ -155,9 +155,9 @@ int main() {
         write(dir / "ex" / "mod.toml", "id = \"ex\"\nname = \"Engstrom eXtended\"\n");
         write(dir / "ex" / "config" / "a.toml", "");
         write(dir / "ex" / "cars" / "x" / "car.txt", "");
-        write(dir / "ex" / "Rally" / "Gravel" / "mod.toml", "id = \"gravel\"\n");
-        write(dir / "ex" / "Rally" / "Forest" / "mod.toml", "id = \"forest\"\nrequires = [\"gravel\"]\n");
-        write(dir / "ex" / "Rally" / "Forest" / "scripts" / "f.txt", "");
+        write(dir / "ex" / "mods" / "Rally" / "Gravel" / "mod.toml", "id = \"gravel\"\n");
+        write(dir / "ex" / "mods" / "Rally" / "Forest" / "mod.toml", "id = \"forest\"\nrequires = [\"gravel\"]\n");
+        write(dir / "ex" / "mods" / "Rally" / "Forest" / "scripts" / "f.txt", "");
         write(dir / "loose" / "mod.toml", "id = \"loose\"\nconflicts = [\"gravel\"]\n");
         write(dir / "bad" / "mod.toml", "id = \"bad\n");
         write(dir / "empty" / "readme.txt", "");
@@ -166,32 +166,33 @@ int main() {
               "tree: the top's mods and packs by name; a folder with no mod left out");
         const core::ModNode& ex = tree[1];
         check(ex.isMod && ex.name == "Engstrom eXtended" && ex.children.size() == 1 &&
-                  ex.children[0].path == "ex/Rally" && !ex.children[0].isMod && ex.children[0].children.size() == 2 &&
-                  ex.children[0].children[0].path == "ex/Rally/Forest" &&
-                  ex.children[0].children[1].path == "ex/Rally/Gravel",
+                  ex.children[0].path == "ex/mods/Rally" && !ex.children[0].isMod &&
+                  ex.children[0].children.size() == 2 && ex.children[0].children[0].path == "ex/mods/Rally/Forest" &&
+                  ex.children[0].children[1].path == "ex/mods/Rally/Gravel",
               "tree: a mod that is a pack, a pack inside it, its mods by name; content folders not listed");
         check(tree[0].isMod && tree[0].manifest.kind == core::ModProblem::Kind::Manifest,
               "tree: an unreadable manifest is listed, with its problem");
         const std::vector<std::string> paths = core::modPaths(tree);
-        check(paths.size() == 5 && paths[0] == "bad" && paths[1] == "ex" && paths[2] == "ex/Rally/Forest" &&
-                  paths[3] == "ex/Rally/Gravel" && paths[4] == "loose",
+        check(paths.size() == 5 && paths[0] == "bad" && paths[1] == "ex" && paths[2] == "ex/mods/Rally/Forest" &&
+                  paths[3] == "ex/mods/Rally/Gravel" && paths[4] == "loose",
               "tree: every mod's path, a pack's own first");
-        check(core::findModNode(tree, "EX\\rally\\gravel") == &ex.children[0].children[1],
+        check(core::findModNode(tree, "EX\\mods\\rally\\gravel") == &ex.children[0].children[1],
               "tree: a node by path, case and slashes ignored");
 
         // Everything asked for: the bad manifest, the late requirement and
         // the conflict reported per mod.
         core::ModSet set = core::resolveMods(tree, paths);
         check(set.loaded.size() == 3 && set.loaded[0].id == "ex" && set.loaded[1].id == "forest" &&
-                  set.loaded[2].id == "gravel" && set.loaded[2].path == "ex/Rally/Gravel" && set.leftOut.size() == 2 &&
-                  set.problem("bad") && set.problem("bad")->kind == core::ModProblem::Kind::Manifest &&
-                  set.problem("loose") && set.problem("loose")->kind == core::ModProblem::Kind::Conflicts &&
+                  set.loaded[2].id == "gravel" && set.loaded[2].path == "ex/mods/Rally/Gravel" &&
+                  set.leftOut.size() == 2 && set.problem("bad") &&
+                  set.problem("bad")->kind == core::ModProblem::Kind::Manifest && set.problem("loose") &&
+                  set.problem("loose")->kind == core::ModProblem::Kind::Conflicts &&
                   set.problem("loose")->detail == "gravel" && set.warnings.size() == 1,
               "resolve: what can load does; each left out with its problem");
-        set = core::resolveMods(tree, {"ex/Rally/Forest", "nowhere", "ex", "ex/Rally"});
-        check(set.loaded.size() == 1 && set.loaded[0].id == "ex" && set.problem("ex/rally/forest") &&
-                  set.problem("ex/rally/forest")->kind == core::ModProblem::Kind::Needs &&
-                  set.problem("ex/rally/forest")->detail == "gravel" && set.warnings.size() == 2,
+        set = core::resolveMods(tree, {"ex/mods/Rally/Forest", "nowhere", "ex", "ex/mods/Rally"});
+        check(set.loaded.size() == 1 && set.loaded[0].id == "ex" && set.problem("ex/mods/rally/forest") &&
+                  set.problem("ex/mods/rally/forest")->kind == core::ModProblem::Kind::Needs &&
+                  set.problem("ex/mods/rally/forest")->detail == "gravel" && set.warnings.size() == 2,
               "resolve: a missing requirement; a path not there and a pack that is no mod warned");
 
         // No file: every mod enabled, in the tree's order, none new.
@@ -203,22 +204,23 @@ int main() {
               "load order: without the file, every mod enabled in the tree's order");
 
         // Written (one switched off) and read back.
-        check(core::writeLoadOrder(dir.string(), {{"ex/Rally/Gravel", true}, {"ex", true}, {"bad", false}}),
+        check(core::writeLoadOrder(dir.string(), {{"ex/mods/Rally/Gravel", true}, {"ex", true}, {"bad", false}}),
               "load order: written");
         const auto file = core::readLoadOrder(dir.string());
-        check(file && file->size() == 3 && (*file)[0].path == "ex/Rally/Gravel" && (*file)[1].path == "ex" &&
+        check(file && file->size() == 3 && (*file)[0].path == "ex/mods/Rally/Gravel" && (*file)[1].path == "ex" &&
                   (*file)[2].path == "bad" && (*file)[0].enabled && !(*file)[2].enabled,
               "load order: read back as TOML");
 
         // Mods installed since: enabled, new, after the file's; gravel,
         // inside ex, after it.
         order = core::loadOrder(tree, file);
-        check(order.size() == 5 && order[0].path == "ex" && order[1].path == "ex/Rally/Gravel" && !order[1].isNew &&
-                  order[2].path == "bad" && !order[2].enabled && order[3].path == "ex/Rally/Forest" && order[3].isNew &&
-                  order[3].enabled && order[4].path == "loose" && order[4].isNew,
+        check(order.size() == 5 && order[0].path == "ex" && order[1].path == "ex/mods/Rally/Gravel" &&
+                  !order[1].isNew && order[2].path == "bad" && !order[2].enabled &&
+                  order[3].path == "ex/mods/Rally/Forest" && order[3].isNew && order[3].enabled &&
+                  order[4].path == "loose" && order[4].isNew,
               "load order: the file's order, then new mods enabled");
         const std::vector<std::string> on = core::enabledPaths(order);
-        check(on.size() == 4 && on[0] == "ex" && on[1] == "ex/Rally/Gravel" && on[2] == "ex/Rally/Forest",
+        check(on.size() == 4 && on[0] == "ex" && on[1] == "ex/mods/Rally/Gravel" && on[2] == "ex/mods/Rally/Forest",
               "load order: the enabled paths in order");
         std::vector<std::string> w;
         const std::vector<core::Mod> loaded = core::findMods(dir.string(), &w);

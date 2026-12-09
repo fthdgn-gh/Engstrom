@@ -36,44 +36,44 @@ int main() {
     // ex: a mod and a pack; Rally inside it a pack of two mods, forest
     // needing gravel; loose conflicts with gravel.
     write(dir / "ex" / "mod.toml", "id = \"ex\"\nname = \"Engstrom eXtended\"\n");
-    write(dir / "ex" / "Rally" / "Gravel" / "mod.toml", "id = \"gravel\"\n");
-    write(dir / "ex" / "Rally" / "Forest" / "mod.toml", "id = \"forest\"\nrequires = [\"gravel\"]\n");
+    write(dir / "ex" / "mods" / "Rally" / "Gravel" / "mod.toml", "id = \"gravel\"\n");
+    write(dir / "ex" / "mods" / "Rally" / "Forest" / "mod.toml", "id = \"forest\"\nrequires = [\"gravel\"]\n");
     write(dir / "loose" / "mod.toml", "id = \"loose\"\nconflicts = [\"gravel\"]\n");
     const auto tree = core::scanMods(dir.string());
 
     // No load order yet: everything on; loose conflicts with gravel.
-    frontend::ModList list(tree, std::nullopt, {"ex", "ex/Rally/Forest", "ex/Rally/Gravel"});
+    frontend::ModList list(tree, std::nullopt, {"ex", "ex/mods/Rally/Forest", "ex/mods/Rally/Gravel"});
     auto rows = list.treeRows();
-    check(rows.size() == 6 && rows[0].path == "ex" && rows[0].pack && rows[0].expanded && rows[1].path == "ex/Rally" &&
-              rows[1].kind == Kind::Pack && rows[1].depth == 1 && rows[2].path == "ex/Rally/Forest" &&
-              rows[2].depth == 2 && rows[4].path == "loose" && rows[5].kind == Kind::Problem &&
-              rows[5].problem.kind == core::ModProblem::Kind::Conflicts,
+    check(rows.size() == 6 && rows[0].path == "ex" && rows[0].pack && rows[0].expanded &&
+              rows[1].path == "ex/mods/Rally" && rows[1].kind == Kind::Pack && rows[1].depth == 1 &&
+              rows[2].path == "ex/mods/Rally/Forest" && rows[2].depth == 2 && rows[4].path == "loose" &&
+              rows[5].kind == Kind::Problem && rows[5].problem.kind == core::ModProblem::Kind::Conflicts,
           "tree: packs open, mods under them, a problem under the mod left out");
     check(rows[0].tick == Tick::On && rows[1].tick == Tick::On && rows[4].tick == Tick::Error,
           "tree: ticks on; the conflicting one in error");
     check(!list.changed() && list.unsaved(), "nothing to read again; no file yet");
 
     // A pack of mods off, then on again; then one inside off (mixed).
-    list.toggle("ex/Rally");
+    list.toggle("ex/mods/Rally");
     rows = list.treeRows();
     check(rows[1].tick == Tick::Off && rows[2].tick == Tick::Off && rows[3].tick == Tick::Off &&
               rows[4].tick == Tick::On && rows.size() == 5,
           "toggle a pack: all its mods off; loose loads now");
     check(list.changed(), "changed: other mods would load");
-    list.toggle("ex/Rally");
-    list.toggle("ex/rally/forest");
+    list.toggle("ex/mods/Rally");
+    list.toggle("ex/mods/rally/forest");
     rows = list.treeRows();
     check(rows[1].tick == Tick::Mixed && rows[2].tick == Tick::Off && rows[3].tick == Tick::On,
           "toggle a mod: the pack mixed");
 
     // Gravel off: forest (on again) needs it.
-    list.toggle("ex/Rally/Forest");
-    list.toggle("ex/Rally/Gravel");
+    list.toggle("ex/mods/Rally/Forest");
+    list.toggle("ex/mods/Rally/Gravel");
     rows = list.treeRows();
     check(rows[1].tick == Tick::Error && rows[2].tick == Tick::Error && rows[3].kind == Kind::Problem &&
               rows[3].problem.kind == core::ModProblem::Kind::Needs && rows[3].depth == 3,
           "a requirement off: the mod needing it in error, the pack too");
-    list.toggle("ex/Rally/Gravel");
+    list.toggle("ex/mods/Rally/Gravel");
 
     // A mod that is a pack switches everything inside it along with it.
     list.toggle("ex");
@@ -89,17 +89,18 @@ int main() {
     // Closing and opening.
     check(list.expand("ex", false) && !list.expand("ex", false) && list.treeRows().size() == 3,
           "close: its insides not listed");
-    check(list.expand("ex", true) && !list.expand("ex/Rally/Gravel", false), "open; a mod with nothing inside: no");
+    check(list.expand("ex", true) && !list.expand("ex/mods/Rally/Gravel", false),
+          "open; a mod with nothing inside: no");
 
     // The load order: the mods holding none; moved.
     rows = list.orderRows();
-    check(rows.size() == 4 && rows[0].path == "ex/Rally/Forest" && rows[2].path == "loose" &&
+    check(rows.size() == 4 && rows[0].path == "ex/mods/Rally/Forest" && rows[2].path == "loose" &&
               rows[3].kind == Kind::Problem && list.listed() == 3,
           "order: the mods holding none (not ex), the tree's order, problems under");
     check(rows[0].name == "Engstrom eXtended / Rally / forest" && rows[2].name == "loose",
           "order: a mod named with the packs it is in");
     check(list.move(2, 0) == 0 && list.order()[0].path == "loose" && list.order()[1].path == "ex" &&
-              list.resolved().problem("ex/Rally/Gravel"),
+              list.resolved().problem("ex/mods/Rally/Gravel"),
           "move: loose first, ex just before its first mod; gravel now conflicts");
     check(list.move(0, 9) < 0 && list.move(1, 1) < 0, "move: out of range or nowhere");
     check(list.move(0, 2) == 2 && list.order()[0].path == "ex" && list.order()[3].path == "loose",
@@ -108,24 +109,25 @@ int main() {
     check(list.changed(), "changed: loose loads instead of gravel");
 
     // From a file: new mods marked; saved state.
-    const std::vector<core::LoadOrderEntry> file{{"ex", true}, {"ex/Rally/Gravel", true}, {"loose", false}};
-    frontend::ModList fromFile(tree, file, {"ex", "ex/Rally/Gravel"});
+    const std::vector<core::LoadOrderEntry> file{{"ex", true}, {"ex/mods/Rally/Gravel", true}, {"loose", false}};
+    frontend::ModList fromFile(tree, file, {"ex", "ex/mods/Rally/Gravel"});
     rows = fromFile.orderRows();
-    check(rows.size() == 3 && rows[2].path == "ex/Rally/Forest" && rows[2].isNew && rows[1].tick == Tick::Off,
+    check(rows.size() == 3 && rows[2].path == "ex/mods/Rally/Forest" && rows[2].isNew && rows[1].tick == Tick::Off,
           "from a file: its order, the new mod last and marked");
     check(fromFile.unsaved() && fromFile.changed(), "a new mod: to save, and it loads");
     const std::vector<core::LoadOrderEntry> same{
-        {"ex", true}, {"ex/Rally/Gravel", true}, {"loose", false}, {"ex/Rally/Forest", true}};
-    frontend::ModList saved(tree, same, {"ex", "ex/Rally/Gravel", "ex/Rally/Forest"});
+        {"ex", true}, {"ex/mods/Rally/Gravel", true}, {"loose", false}, {"ex/mods/Rally/Forest", true}};
+    frontend::ModList saved(tree, same, {"ex", "ex/mods/Rally/Gravel", "ex/mods/Rally/Forest"});
     check(!saved.unsaved() && !saved.changed(), "as saved and loaded: nothing to do");
 
     // A file with a mod before the one it is inside: put right.
-    const std::vector<core::LoadOrderEntry> wrong{{"ex/Rally/Gravel", true}, {"loose", true}, {"ex", true}};
+    const std::vector<core::LoadOrderEntry> wrong{{"ex/mods/Rally/Gravel", true}, {"loose", true}, {"ex", true}};
     const auto fixedOrder = core::loadOrder(tree, wrong);
-    check(fixedOrder.size() == 4 && fixedOrder[0].path == "ex" && fixedOrder[1].path == "ex/Rally/Gravel" &&
-              fixedOrder[2].path == "loose" && fixedOrder[3].path == "ex/Rally/Forest",
+    check(fixedOrder.size() == 4 && fixedOrder[0].path == "ex" && fixedOrder[1].path == "ex/mods/Rally/Gravel" &&
+              fixedOrder[2].path == "loose" && fixedOrder[3].path == "ex/mods/Rally/Forest",
           "load order: a mod holding mods just before the first of them");
-    check(core::modInside("ex", "EX/rally/gravel") && !core::modInside("ex", "ex") && !core::modInside("ex", "extra/x"),
+    check(core::modInside("ex", "EX/mods/rally/gravel") && !core::modInside("ex", "ex") &&
+              !core::modInside("ex", "extra/x"),
           "inside: below the path only");
 
     // Versions, and a mod for a later Engstrom.

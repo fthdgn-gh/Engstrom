@@ -3,7 +3,8 @@
 // Every mod installed in a mods/ folder, as a tree, and which of them load
 // (docs/port/modding.md, "Mods on disk"). A folder holding a mod.toml is a
 // mod; a folder with mods or packs somewhere inside is a pack, to any
-// depth, and a mod may be a pack too (its own files, and mods inside).
+// depth. A mod may be a pack too: its own files, and mods in its own mods/
+// folder (laid out as the user folder's mods/ is).
 //
 // load-order.toml keeps every mod it knows, in load order, by its path in
 // the tree, each switched on or off (one off keeps its place). A mod it

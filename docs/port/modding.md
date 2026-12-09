@@ -287,10 +287,20 @@ same name in a folder named after the archive (`scripts/dynamic_350z.txt`
 for scripts.dat's), a loose file by the same path, and the port's own files
 by `config/<name>`; names match in any case. The last mod loaded wins.
 
-A folder holding a `mod.toml` is a mod; a folder with a mod somewhere
-inside is a pack, to any depth, and a mod may hold mods too. Folders with
-no mod inside are a mod's content, not listed (`core::scanMods`,
-core/mod_tree.h).
+A folder holding a `mod.toml` is a mod; a folder without one that has a
+mod somewhere inside is a pack (a group), to any depth. A mod may hold
+mods too, in its own `mods/` folder, laid out as the user folder's
+`mods/` is; its other folders are its files, never looked through for
+mods (`core::scanMods`, core/mod_tree.h):
+
+```
+mods/
+  ex/                     a mod: mod.toml, config/, ui/... its own files
+    mods/
+      MenuColors/         a mod inside it (path "ex/mods/MenuColors")
+      Rally/              a group
+        Gravel/           a mod
+```
 
 `load-order.toml` keeps every mod it knows, first loaded first, each by
 its path under `mods/` ('/' between folders, case ignored):
@@ -301,7 +311,7 @@ path = "engstrom-ex"
 enabled = true
 
 [[mod]]
-path = "engstrom-ex/rally/gravel-tyres"
+path = "engstrom-ex/mods/rally/gravel-tyres"
 enabled = false      # switched off: it keeps its place
 ```
 
@@ -350,7 +360,7 @@ is.
 
 **Engstrom eXtended (EX)**, the project's own mod pack, lives in a
 repository of its own (`Engstrom-eXtended`): its top folder is the `ex`
-mod, its mods in subfolders; a clone in `mods/ex` is a working install.
+mod, its mods in its `mods/`; a clone in `mods/ex` is a working install.
 
 ## The MODS screen
 
