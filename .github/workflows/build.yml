@@ -8,17 +8,17 @@
 # FFmpeg kept until its scripts change.
 # Android: its Gradle project's debug APK (not in releases until signed).
 #
-# Every artifact is named engstrom-<version>-<target> (tools/ci_version.sh:
-# the version in CMakeLists.txt, plus the commit unless the run is a release
-# tag) and attested. A pushed tag v<version> also makes a draft release of
-# them (the "release" job; docs/port/building.md, "Releases").
+# Every artifact is named engstrom-<version>-<commit>-<target>
+# (tools/ci_version.sh: the version in CMakeLists.txt and the commit) and
+# attested. A release tag builds nothing: release.yml drafts the release from
+# this workflow's artifacts of the tagged commit on main
+# (docs/port/building.md, "Releases").
 
 name: Build
 
 on:
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -428,66 +428,3 @@ jobs:
         with:
           subject-name: engstrom-${{ steps.version.outputs.name }}-android.zip
           subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
-
-  # A release tag (v<version>, checked against CMakeLists.txt by every job):
-  # the run's artifacts, byte for byte as uploaded and attested, in a draft
-  # release to write the notes on and publish. The PS5's is named after its
-  # title ID (PPSA98371.zip, the folder at its top), as ProsperoStore's
-  # catalog takes it; the others keep their artifact names.
-  release:
-    name: release
-    if: github.ref_type == 'tag'
-    needs: [windows, linux, macos, ps5, vita, switch2]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write  # the release
-      actions: read    # the run's artifacts
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Version
-        id: version
-        run: bash tools/ci_version.sh
-
-      - name: Files
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.name }}
-        run: |
-          mkdir release
-          title_id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["titleId"])' cmake/ps5/sce_sys/param.json)
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --paginate -q '.artifacts[] | "\(.id) \(.name)"' |
-          while read -r id name; do
-            # Not Android's debug APK (not a release one until it is signed),
-            # nor the PS5's package (installed, its sandbox hides /data:
-            # docs/port/ps5.md, "The package").
-            [ "$name" = "engstrom-$VERSION-android" ] && continue
-            [ "$name" = "engstrom-$VERSION-ps5-pkg" ] && continue
-            file=$name.zip
-            [ "$name" = "engstrom-$VERSION-ps5" ] && file=$title_id.zip
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "release/$file"
-          done
-          cd release
-          [ "$(ls *.zip | wc -l)" -eq 9 ] || { echo "expected 9 files" >&2; exit 1; }
-          # The Vita's VPK on its own too, from its zip (attested by the vita
-          # job as well): the stores' downloaders (VitaDB) install a VPK.
-          unzip -p "engstrom-$VERSION-vita.zip" engstrom-vita.vpk > "engstrom-$VERSION-vita.vpk"
-          sha256sum *.zip *.vpk > SHA256SUMS
-          cat SHA256SUMS
-
-      - name: Draft release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.name }}
-        run: |
-          cat > notes.md <<EOF
-          **Draft: write what changed here before publishing.**
-
-          You need your own copy of Juiced; Engstrom contains no game data. How to install on each platform: the [README, "Playing"](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md#playing).
-
-          ## Provenance
-
-          Every file is an artifact of [this tag's Build run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID), byte for byte, each with a build attestation: \`gh attestation verify <file> -R $GITHUB_REPOSITORY\`. Checksums in \`SHA256SUMS\`.
-          EOF
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Engstrom $VERSION" \
-            --notes-file notes.md release/*.zip release/*.vpk release/SHA256SUMS

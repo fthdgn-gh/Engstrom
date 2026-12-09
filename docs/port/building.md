@@ -475,11 +475,16 @@ To release:
 
 1. Raise the version in `CMakeLists.txt` and `contentVersion` in
    `cmake/ps5/sce_sys/param.json` (the PS5 and the store find updates by it,
-   so it only ever rises), commit and push.
-2. Tag that commit `v<version>` and push the tag. The Build run on the tag
-   checks the tag against the version, builds every target and makes a draft
-   release: each artifact as uploaded and attested, the PS5's named after its
-   title ID (`PPSA98371.zip`, as the catalog takes it; not its debug
+   so it only ever rises), commit and push to main. Its Build run must pass
+   (re-run a job that failed for the runner's sake); push nothing more to
+   main until it has, as a newer push cancels it.
+2. Tag that commit `v<version>` and push the tag. The Release workflow
+   (`.github/workflows/release.yml`) builds nothing: it checks the tag
+   against the version, waits for the commit's Build run on main if it is
+   still going, and makes a draft release of that run's artifacts, renamed
+   from `engstrom-<version>-<commit>-<target>` (the same files: only the
+   version is compiled in): each byte for byte as uploaded and attested,
+   the PS5's named after its title ID (`PPSA98371.zip`, as the catalog takes it; not its debug
    package yet: [ps5.md](ps5.md), "The package"), the Vita's VPK on its own as well (`engstrom-<version>-vita.vpk`, for
    VitaDB), and `SHA256SUMS`.
 3. Write the notes on the draft (they are the store's release notes too) and

@@ -1,0 +1,109 @@
+# A release tag v<version> (docs/port/building.md, "Releases"): a draft
+# release of the artifacts the Build workflow made on main for the tagged
+# commit, byte for byte as uploaded and attested there; nothing is built
+# again. A build on main and one on the tag make the same files (only the
+# version is compiled in, never the commit): their names alone differ,
+# engstrom-<version>-<commit>-<target> on main, engstrom-<version>-<target>
+# here. The PS5's is named after its title ID (PPSA98371.zip, the folder at
+# its top), as ProsperoStore's catalog takes it.
+#
+# The tagged commit's Build run on main must pass first: a run still going
+# is waited for, and with none (not pushed, failed, cancelled by a later
+# push) no draft is made; re-run that run, then this one.
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write  # the release
+  actions: read    # the Build run and its artifacts
+
+jobs:
+  release:
+    name: release
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      # Checks the tag is v<version> of CMakeLists.txt.
+      - name: Version
+        id: version
+        run: bash tools/ci_version.sh
+
+      - name: Build run
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          find_run() {
+            gh run list -R "$GITHUB_REPOSITORY" --workflow build.yml --branch main --event push \
+              --commit "$GITHUB_SHA" --limit 1 --json databaseId,status,conclusion \
+              -q '.[0] | "\(.databaseId) \(.status) \(.conclusion)"'
+          }
+          read -r run status conclusion <<< "$(find_run)"
+          if [ -z "$run" ] || [ "$run" = null ]; then
+            echo "::error::no Build run on main for $GITHUB_SHA: push the commit to main, let its build pass, then re-run this" >&2
+            exit 1
+          fi
+          if [ "$status" != completed ]; then
+            echo "Build run $run is $status: waiting for it"
+            gh run watch "$run" -R "$GITHUB_REPOSITORY" --interval 60 > /dev/null || true
+            read -r run status conclusion <<< "$(find_run)"
+          fi
+          if [ "$conclusion" != success ]; then
+            echo "::error::Build run $run on main for $GITHUB_SHA ended $conclusion: re-run it until it passes, then re-run this" >&2
+            exit 1
+          fi
+          echo "Build run $run"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+      - name: Files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.name }}
+          RUN: ${{ steps.build.outputs.run }}
+        run: |
+          mkdir release
+          title_id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["titleId"])' cmake/ps5/sce_sys/param.json)
+          prefix=engstrom-$VERSION-${GITHUB_SHA:0:7}-
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts" --paginate -q '.artifacts[] | "\(.id) \(.name)"' |
+          while read -r id name; do
+            target=${name#"$prefix"}
+            [ "$target" != "$name" ] || { echo "unexpected artifact $name" >&2; exit 1; }
+            # Not Android's debug APK (not a release one until it is signed),
+            # nor the PS5's package (installed, its sandbox hides /data:
+            # docs/port/ps5.md, "The package").
+            [ "$target" = android ] && continue
+            [ "$target" = ps5-pkg ] && continue
+            file=engstrom-$VERSION-$target.zip
+            [ "$target" = ps5 ] && file=$title_id.zip
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "release/$file"
+          done
+          cd release
+          [ "$(ls *.zip | wc -l)" -eq 9 ] || { ls >&2; echo "expected 9 files" >&2; exit 1; }
+          # The Vita's VPK on its own too, from its zip (attested by the vita
+          # job as well): the stores' downloaders (VitaDB) install a VPK.
+          unzip -p "engstrom-$VERSION-vita.zip" engstrom-vita.vpk > "engstrom-$VERSION-vita.vpk"
+          sha256sum *.zip *.vpk > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.name }}
+          RUN: ${{ steps.build.outputs.run }}
+        run: |
+          cat > notes.md <<EOF
+          **Draft: write what changed here before publishing.**
+
+          You need your own copy of Juiced; Engstrom contains no game data. How to install on each platform: the [README, "Playing"](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md#playing).
+
+          ## Provenance
+
+          Every file is an artifact of [the tagged commit's Build run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN), byte for byte, each with a build attestation: \`gh attestation verify <file> -R $GITHUB_REPOSITORY\`. Checksums in \`SHA256SUMS\`.
+          EOF
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Engstrom $VERSION" \
+            --notes-file notes.md release/*.zip release/*.vpk release/SHA256SUMS
