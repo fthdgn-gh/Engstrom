@@ -36,6 +36,7 @@
 #include "play/attract_race.h"
 #include "play/error_screen.h"
 #include "play/game_folder.h"
+#include "play/mods_screen.h"
 #include "play/race_setup.h"
 #include "play/track_session.h"
 #include "play/ui_keys.h"
@@ -53,6 +54,7 @@
 #include <functional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #ifdef __APPLE__
 #include <TargetConditionals.h>
@@ -189,92 +191,57 @@ void readDevFile(const std::string& folder, Args& a) {
     }
 }
 
-int run(int argc, char** argv) {
-    Args args;
-    if (!parseArgs(argc, argv, args)) {
-        std::fprintf(stderr,
-                     "usage: engstrom [--game DIR] [--window WxH] [--no-exposure] [--settings DIR]\n"
+enum class SessionEnd { Quit, ModsChanged };
+
+// What a run of the front end is given: kept from one run to the next.
+struct Session {
+    Args& args;
+    play::ScreenSettings& settings;
+    platform::Window& window;
+    gfx::Device& device;
+    std::string programFolder;
+    std::string settingsDir;
+    game::Options& options;
+    bool freshOptions = false;  // settings.toml was made new this start
+    std::string modsProblem{};  // the mods failed the last run: why (the main menu says so)
+    std::chrono::steady_clock::time_point start{};
+    bool started = false;
 #if ENGSTROM_DEV_TOOLS
-                     "testing: [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro] [--mute] [--ui-anchored] "
-                     "[--ui-scaled-text] "
-                     "[--pad-prompts LAYOUT] [--keys SCRIPT] [--diagnostics] [--show-mirror]\n"
+    engstrom::KeyScript* keyScript = nullptr;  // (testing) --keys, on through every run
 #endif
-        );
-        return 2;
-    }
-    audio::muted() = args.mute;
-    // The user's folder: --settings's, else platform::settingsFolder's choice.
-    if (!args.settings.empty()) platform::useSettingsFolder(args.settings);
-    // The log in it too (the only one a console shows), before anything can fail.
-    if (!platform::settingsFolder().empty()) core::setLogFile(platform::settingsFolder() + "engstrom.log");
-    // The log's diagnostics: --diagnostics (testing), or the user folder's
-    // dev.toml (readDevFile).
-    readDevFile(platform::settingsFolder(), args);
-    if (core::kLogsBuilt) core::setDiagnostics(args.diagnostics);
-    // The program's own folder (config/, data/ beside it): the system's word
-    // for it, else argv[0]'s (a console title may be started with no argv[0]).
-    std::string programFolder = platform::executableFolder();
-    if (programFolder.empty() && argc > 0 && argv[0]) {
-        programFolder = core::absolutePath(std::filesystem::path(argv[0])).parent_path().string();
-    }
-    core::logInfo("Engstrom " ENGSTROM_VERSION " starting: program folder " + programFolder + ", " +
-                  std::to_string(argc) + " argument(s)");
-    play::ScreenSettings settings;
-    settings.uiAnchored = args.uiAnchored;
-    settings.uiScaledText = args.uiScaledText;
-#if ENGSTROM_DEV_TOOLS
-    // (Testing) ENGSTROM_NO_GAME_SEARCH: as if no place held the game (the
-    // error screen's list of places).
-    const bool searchNothing = std::getenv("ENGSTROM_NO_GAME_SEARCH") != nullptr;
-#else
-    const bool searchNothing = false;
-#endif
-    settings.gameDir = play::resolveGameFolder(args.game, programFolder, searchNothing);
+};
+
+// The port's own files and the mods the user folder's mods/ loads
+// (core/mod_tree.h): set as the layers every file is read through. No
+// `settingsDir`: no mods.
+void useMods(const std::string& programFolder, const std::string& settingsDir) {
     core::Layers layers;
     layers.portDir = programFolder;
+    if (!settingsDir.empty()) {
+        std::vector<std::string> warnings;
+        layers.mods = core::findMods(settingsDir + "mods", &warnings);
+        for (const std::string& w : warnings) core::logWarning("mods: " + w);
+        for (const core::Mod& m : layers.mods) core::logInfo("mod: " + m.path + " (" + m.name + ")");
+    }
     core::setLayers(std::move(layers));
+}
 
+// The front end, from args.first, until the game is quit or the MODS screen
+// changes the mods: everything read from files is made here and goes with it.
+SessionEnd runSession(Session& session) {
+    Args& args = session.args;
+    play::ScreenSettings& settings = session.settings;
+    platform::Window* const window = &session.window;
+    gfx::Device* const device = &session.device;
+    const std::string& programFolder = session.programFolder;
+    const std::string& settingsDir = session.settingsDir;
+    game::Options& options = session.options;
+    const bool freshOptions = session.freshOptions;
     frontend::Flow flow;
     // The port's flow, then each mod's: each changes what it names.
     const auto flowFiles = core::GameFiles::readConfigLayers("frontend.toml");
     if (flowFiles.empty()) throw std::runtime_error("no config/frontend.toml next to the executable");
     for (const core::GameFiles::ConfigText& file : flowFiles) flow.add(file.text, file.source);
-
-    // The user's folder: options, controls, profile copies.
-    const std::string settingsDir = platform::settingsFolder();
-    core::logInfo("user folder: " + settingsDir);
-    // The player's options (settings.toml in the settings folder).
-    bool freshOptions = false;
-    game::Options options = engstrom::loadOptions(settingsDir, &freshOptions);
-    // The window: --window's size (a window), else the options' display.
-    const bool fullscreen = !args.windowGiven && options.fullscreen;
-    if (!args.windowGiven && options.windowWidth > 0 && options.windowHeight > 0) {
-        args.width = options.windowWidth;
-        args.height = options.windowHeight;
-    }
-    auto window = platform::createWindow("Engstrom", args.width, args.height, fullscreen);
-    // Its icon: Engstrom's own (docs/branding/icon.png, copied to data/).
-    if (const auto png =
-            core::GameFiles::readFile((std::filesystem::path(core::layers().portDir) / "data" / "icon.png").string())) {
-        uint32_t w = 0, h = 0;
-        std::vector<uint8_t> rgba;
-        if (core::readPng(*png, w, h, rgba)) window->setIcon(int(w), int(h), rgba.data());
-    }
-    if (fullscreen) {
-        // Drawn at the screen's own size.
-        int w = 0, h = 0;
-        window->pixelSize(w, h);
-        if (w > 0 && h > 0) args.width = w, args.height = h;
-    }
-    settings.windowWidth = args.width;
-    settings.windowHeight = args.height;
-    settings.widescreen = options.widescreen;
-    // The game was made for 4:3 and 16:9: a wider screen (a phone's, an
-    // ultrawide monitor) shows its menus and HUD at 16:9 in the middle, its
-    // races widened to the edges.
-    settings.layoutAspect = 16.0f / 9.0f;
-    auto device = gfx::createDevice(*window);
-    device->setAreaAspect(settings.layoutAspect);
     core::GameFiles files(settings.gameDir);
     files.mount("scripts.dat");
     // The language everything is read in: the options', else the original
@@ -326,8 +293,11 @@ int run(int argc, char** argv) {
         promptPictures = std::make_unique<play::PromptPictures>(playerControls.load(files), programFolder);
     };
     makePromptPictures();
-    scene::UiScreen::setPromptPictures(
-        [&](const std::string& texture) { return promptPictures->picture(texture, promptDevice()); });
+    scene::UiScreen::setPromptPictures([&](const std::string& texture) {
+        // The MODS screen's ticks, else a prompt for the device in use.
+        if (std::string tick = play::ModsScreen::picture(texture, programFolder); !tick.empty()) return tick;
+        return promptPictures->picture(texture, promptDevice());
+    });
     // The options saved (and into the driver's profile, below); the menus'
     // bindings read again (the driver, or their controls, may have changed).
     std::function<void()> storeProfileOptions;
@@ -340,6 +310,8 @@ int run(int argc, char** argv) {
     engstrom::FrontEnd frontEnd(*device, settings, std::move(flow), std::move(strings), args.first, options,
                                 saveOptions);
     frontEnd.setControlsScreen(&controlsScreen);
+    if (!settingsDir.empty()) frontEnd.setModsFolder(settingsDir + "mods");
+    if (!session.modsProblem.empty()) frontEnd.modsFailed(std::exchange(session.modsProblem, {}));
     frontEnd.setPromptPad(promptDevice().pad);
     // Split screen: the devices (SPLITSCREEN, PRESS START) and the menus'
     // maps for each player's own devices.
@@ -509,8 +481,13 @@ int run(int argc, char** argv) {
     // The front end steps at 1/60 s, as the game's frame; drawing follows the screen.
     constexpr float kStep = 1.0f / 60.0f;
     constexpr float kSideGlow = 0.45f;  // the menus' side bars: the glow's brightness (gfx::FrameParams::sideGlow)
-    const auto start = std::chrono::steady_clock::now();
-    auto previous = start;
+    // The scripted keys' and shots' clock: from the first run's front end
+    // being ready, on through the runs after it.
+    const bool reloaded = session.started;  // a run after the MODS screen's
+    if (!reloaded) session.start = std::chrono::steady_clock::now();
+    session.started = true;
+    const auto start = session.start;
+    auto previous = std::chrono::steady_clock::now();
     float pending = 0.0f;
     bool wasDown = false;
     // Presses wait for the next step, so none is lost on a frame without one.
@@ -560,10 +537,19 @@ int run(int argc, char** argv) {
     [[maybe_unused]] bool probeKeysDown = false;                 // (testing) F9 / SELECT + L last frame
     [[maybe_unused]] int probe = 0;                              // (testing) the device's render probe
     platform::InputState input;
+    if (reloaded) {
+        // The press that left the MODS screen counts no more: keys and
+        // buttons still down are taken as held since before.
+        ui.update(window->devices(), 0.0);
+        keyReader.read(ui);
+        wasDown = anyDown(window->devices());
+        for (size_t i = 0; i < typedDown.size() && i < window->devices().keys.size(); ++i)
+            typedDown[i] = window->devices().keys[i];
+    }
     // (Testing) the scripted keys, fed in before each frame's events.
     bool scriptShot = false, scriptQuit = false;
 #if ENGSTROM_DEV_TOOLS
-    engstrom::KeyScript keyScript(args.keys);
+    engstrom::KeyScript& keyScript = *session.keyScript;
 #endif
     const auto takeScriptShot = [&](float t) {
         if (!scriptShot) return;
@@ -589,7 +575,7 @@ int run(int argc, char** argv) {
         }
         return false;
     };
-    while (!frontEnd.quit()) {
+    while (!frontEnd.quit() && !frontEnd.modsChanged()) {
         core::flushLogIfDue();  // (lines waiting 2 s: never a write a frame)
         if (scriptQuit) break;  // (a frame after: a shot just asked for is taken)
         menuStats.begin();      // (a race's frames are timed by the race: play::FrameStats)
@@ -856,6 +842,119 @@ int run(int argc, char** argv) {
             screenshot(input.keyScreenshot);
             takeScriptShot(t);
         }
+    }
+    return frontEnd.modsChanged() ? SessionEnd::ModsChanged : SessionEnd::Quit;
+}
+
+int run(int argc, char** argv) {
+    Args args;
+    if (!parseArgs(argc, argv, args)) {
+        std::fprintf(stderr,
+                     "usage: engstrom [--game DIR] [--window WxH] [--no-exposure] [--settings DIR]\n"
+#if ENGSTROM_DEV_TOOLS
+                     "testing: [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro] [--mute] [--ui-anchored] "
+                     "[--ui-scaled-text] "
+                     "[--pad-prompts LAYOUT] [--keys SCRIPT] [--diagnostics] [--show-mirror]\n"
+#endif
+        );
+        return 2;
+    }
+    audio::muted() = args.mute;
+    // The user's folder: --settings's, else platform::settingsFolder's choice.
+    if (!args.settings.empty()) platform::useSettingsFolder(args.settings);
+    // The log in it too (the only one a console shows), before anything can fail.
+    if (!platform::settingsFolder().empty()) core::setLogFile(platform::settingsFolder() + "engstrom.log");
+    // The log's diagnostics: --diagnostics (testing), or the user folder's
+    // dev.toml (readDevFile).
+    readDevFile(platform::settingsFolder(), args);
+    if (core::kLogsBuilt) core::setDiagnostics(args.diagnostics);
+    // The program's own folder (config/, data/ beside it): the system's word
+    // for it, else argv[0]'s (a console title may be started with no argv[0]).
+    std::string programFolder = platform::executableFolder();
+    if (programFolder.empty() && argc > 0 && argv[0]) {
+        programFolder = core::absolutePath(std::filesystem::path(argv[0])).parent_path().string();
+    }
+    core::logInfo("Engstrom " ENGSTROM_VERSION " starting: program folder " + programFolder + ", " +
+                  std::to_string(argc) + " argument(s)");
+    play::ScreenSettings settings;
+    settings.uiAnchored = args.uiAnchored;
+    settings.uiScaledText = args.uiScaledText;
+#if ENGSTROM_DEV_TOOLS
+    // (Testing) ENGSTROM_NO_GAME_SEARCH: as if no place held the game (the
+    // error screen's list of places).
+    const bool searchNothing = std::getenv("ENGSTROM_NO_GAME_SEARCH") != nullptr;
+#else
+    const bool searchNothing = false;
+#endif
+    settings.gameDir = play::resolveGameFolder(args.game, programFolder, searchNothing);
+    // The port's files and the mods (the user folder's mods/).
+    useMods(programFolder, platform::settingsFolder());
+
+    // The user's folder: options, controls, profile copies.
+    const std::string settingsDir = platform::settingsFolder();
+    core::logInfo("user folder: " + settingsDir);
+    // The player's options (settings.toml in the settings folder).
+    bool freshOptions = false;
+    game::Options options = engstrom::loadOptions(settingsDir, &freshOptions);
+    // The window: --window's size (a window), else the options' display.
+    const bool fullscreen = !args.windowGiven && options.fullscreen;
+    if (!args.windowGiven && options.windowWidth > 0 && options.windowHeight > 0) {
+        args.width = options.windowWidth;
+        args.height = options.windowHeight;
+    }
+    auto window = platform::createWindow("Engstrom", args.width, args.height, fullscreen);
+    // Its icon: Engstrom's own (docs/branding/icon.png, copied to data/).
+    if (const auto png =
+            core::GameFiles::readFile((std::filesystem::path(core::layers().portDir) / "data" / "icon.png").string())) {
+        uint32_t w = 0, h = 0;
+        std::vector<uint8_t> rgba;
+        if (core::readPng(*png, w, h, rgba)) window->setIcon(int(w), int(h), rgba.data());
+    }
+    if (fullscreen) {
+        // Drawn at the screen's own size.
+        int w = 0, h = 0;
+        window->pixelSize(w, h);
+        if (w > 0 && h > 0) args.width = w, args.height = h;
+    }
+    settings.windowWidth = args.width;
+    settings.windowHeight = args.height;
+    settings.widescreen = options.widescreen;
+    // The game was made for 4:3 and 16:9: a wider screen (a phone's, an
+    // ultrawide monitor) shows its menus and HUD at 16:9 in the middle, its
+    // races widened to the edges.
+    settings.layoutAspect = 16.0f / 9.0f;
+    auto device = gfx::createDevice(*window);
+    device->setAreaAspect(settings.layoutAspect);
+    // The front end, run again from the main menu each time the MODS screen
+    // changes the mods: the window and the device kept, everything read
+    // from files read again (docs/port/modding.md, "The MODS screen").
+    Session session{args, settings, *window, *device, programFolder, settingsDir, options, freshOptions};
+#if ENGSTROM_DEV_TOOLS
+    engstrom::KeyScript keyScript(args.keys);
+    session.keyScript = &keyScript;
+#endif
+    for (;;) {
+        SessionEnd end = SessionEnd::Quit;
+        bool withMods = true;
+        try {
+            end = runSession(session);
+        } catch (const std::exception& e) {
+            // With mods, a failure may be theirs: the game again without
+            // them, saying why (from where it was going: the intro at
+            // startup, else the main menu). Without, it is the game's.
+            if (core::layers().mods.empty()) throw;
+            core::logError(std::string("mods: the game failed with them (") + e.what() + "); it runs without");
+            session.modsProblem = e.what();
+            withMods = false;
+            end = SessionEnd::ModsChanged;
+        }
+        if (end != SessionEnd::ModsChanged) break;
+        // Black while the game is read again.
+        gfx::FrameParams black;
+        if (device->beginFrame(black)) device->endFrame();
+        useMods(programFolder, withMods ? settingsDir : std::string());
+        session.freshOptions = false;
+        if (session.started) args.first = "menu";
     }
     return 0;
 }

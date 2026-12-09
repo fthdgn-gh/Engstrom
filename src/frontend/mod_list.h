@@ -1,0 +1,81 @@
+#pragma once
+
+// The MODS screen's lists, without drawing (docs/port/modding.md, "The
+// MODS screen"): the installed mods as a tree to switch on and off, and
+// the load order to rearrange, edited as a copy of load-order.toml. Each
+// change resolves the mods again (core::resolveMods), so a mod a change
+// leaves out shows its problem at once; nothing is read or written here.
+//
+// SELECT on a mod switches it (a mod that is a pack too: itself only); on
+// a pack that is no mod, every mod inside: all on, or all off when they
+// all are. LEFT and RIGHT close and open a pack.
+
+#include "core/mod_tree.h"
+
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace frontend {
+
+class ModList {
+public:
+    // `tree` and `file` as scanned and read when the screen opens;
+    // `loaded`: the paths of the mods loaded now (core::layers()).
+    ModList(std::vector<core::ModNode> tree, const std::optional<std::vector<core::LoadOrderEntry>>& file,
+            std::vector<std::string> loaded);
+
+    enum class Tick { None, On, Off, Mixed, Error };
+    struct Row {
+        enum class Kind { Pack, Mod, Problem };
+        Kind kind = Kind::Mod;
+        std::string path;  // the node's (a problem: its mod's)
+        std::string name;
+        int depth = 0;
+        bool pack = false;      // it has mods or packs inside
+        bool expanded = false;  // (pack) its insides listed
+        bool isNew = false;
+        Tick tick = Tick::None;
+        core::ModProblem problem;  // (Problem) why its mod is not loaded
+    };
+    // The tree as listed: each node, its insides under it when open, and
+    // under a mod that will not load, its problem.
+    std::vector<Row> treeRows() const;
+    // Every mod, first loaded first, with its problem under one that will
+    // not load.
+    std::vector<Row> orderRows() const;
+
+    void toggle(const std::string& path);
+    // A pack opened or closed; false when it is no pack or already so.
+    bool expand(const std::string& path, bool open);
+    // The mod at `from` in the load order moved to `to`.
+    bool move(size_t from, size_t to);
+
+    const std::vector<core::LoadOrderEntry>& order() const { return order_; }
+    const core::ModSet& resolved() const { return resolved_; }
+    bool empty() const { return order_.empty(); }
+    // The mods that would load differ from those loaded (the game is read
+    // again).
+    bool changed() const;
+    // load-order.toml differs from the order (or names no new mods yet).
+    bool unsaved() const;
+
+private:
+    void resolve();
+    core::LoadOrderEntry* entry(const std::string& path);
+    const core::LoadOrderEntry* entry(const std::string& path) const;
+    Tick tick(const core::ModNode& node) const;
+    void addRows(const std::vector<core::ModNode>& nodes, int depth, std::vector<Row>& out) const;
+    void addProblem(const std::string& path, int depth, std::vector<Row>& out) const;
+    static void modsInside(const core::ModNode& node, std::vector<const core::ModNode*>& out);
+
+    std::vector<core::ModNode> tree_;
+    std::optional<std::vector<core::LoadOrderEntry>> file_;
+    std::vector<std::string> loaded_;  // lower case
+    std::vector<core::LoadOrderEntry> order_;
+    std::set<std::string> closed_;  // packs closed (lower case)
+    core::ModSet resolved_;
+};
+
+} // namespace frontend

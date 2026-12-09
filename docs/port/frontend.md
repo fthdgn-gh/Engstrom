@@ -88,6 +88,7 @@ code of their own; the kinds:
 | `Profiles` | profile manager | lists the profiles in the save folder; select loads one (read only) |
 | `ArcadeSeries`, `ArcadeRaces` | the arcade screens | the series and race lists from `arcaderaces.txt` and the progress |
 | `Loading` | loading | tips, the spinner; hands over to the race when it is loaded |
+| `Mods` | mods (Engstrom's; the main menu's MODS) | the installed mods to switch and order, in the SOUNDTRACKS page's window ([modding.md](modding.md#the-mods-screen)) |
 
 Screen kinds are registered by name (`frontend::ScreenRegistry`); a window
 names its kind in the flow file, so a mod can add a window and reuse a kind.

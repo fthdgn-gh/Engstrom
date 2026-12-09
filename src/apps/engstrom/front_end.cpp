@@ -405,6 +405,10 @@ void FrontEnd::opened(const std::string& name) {
         // OPTIONS: its menu, and each page. The backdrop opens its window on
         // top (`open`).
         if (kind == "optionsmenu") optionsScreens_.openMenu(w);
+        if (kind == "menu" && core::toLower(name) == "menu") {
+            addModsRow(w);
+        }
+        if (kind == "mods" && mods_) mods_->open(w);
         if (kind == "optionssongs") {
             if (songs_) songs_->open(w);
         } else if (kind == "optionscontrols") {
@@ -585,6 +589,8 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
         if (!out.empty()) out += "\n";
         out += assets::portText(key);
     }
+    // `mods_detail`: why the mods were not loaded.
+    if (message.get("mods_detail") == "yes" && !modsNotice_.empty()) out += "\n" + modsNotice_;
     // `after`: text of the port's own after the lines (the port number).
     out += message.get("after");
     // `profile_name`: the profile DELETE asks about, and "?", after the line.
@@ -593,6 +599,30 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
         out += deleteName_ + "?";
     }
     return out;
+}
+
+void FrontEnd::addModsRow(play::FrontEndWindow& w) {
+    frontend::Menu* menu = w.menus().find("MENU");
+    if (!mods_ || !menu || menu->find("mods") >= 0) return;  // made once; the window is kept
+    std::vector<frontend::MenuItem> items = menu->items();
+    std::vector<std::string> captions = w.screen().menuCaptions("MENU");
+    const int quit = menu->find("quit");
+    const size_t at = quit >= 0 ? size_t(quit) : items.size();
+    frontend::MenuItem row;
+    row.action = "mods";
+    items.insert(items.begin() + std::ptrdiff_t(at), row);
+    captions.resize(std::max(captions.size(), at));
+    captions.insert(captions.begin() + std::ptrdiff_t(at), assets::portText("mods.menu"));
+    w.screen().setMenuItems("MENU", captions);
+    menu->setItems(items);
+    // A bar behind it, as the rows' (BACKMENU follows MENU).
+    if (frontend::Menu* bars = w.menus().find("BACKMENU"); bars && !bars->items().empty()) {
+        std::vector<frontend::MenuItem> barItems = bars->items();
+        const size_t from = std::min(at, barItems.size() - 1);
+        w.screen().duplicateMenuItem("BACKMENU", from);
+        barItems.insert(barItems.begin() + std::ptrdiff_t(from), barItems[from]);
+        bars->setItems(barItems);
+    }
 }
 
 void FrontEnd::showMessage(const std::string& name) {
@@ -1345,6 +1375,11 @@ void FrontEnd::step(frontend::UiCode code, const frontend::UiKeys& held, bool an
         navigator_.step([&] { return top.empty() || window(top).transitions().exitDone(); });
     }
     if (navigator_.frozen()) return;
+    // The mods failed to load: said once the main menu is up.
+    if (modsNoticeDue_ && !navigator_.message() && !navigator_.pending() && core::toLower(navigator_.top()) == "menu") {
+        modsNoticeDue_ = false;
+        showMessage("mods_failed");
+    }
     if (navigator_.message()) {
         stepMessage(code, seconds);
         if (navigator_.message() && navigator_.message()->modal) return;
@@ -1761,6 +1796,20 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         if (r == play::SoundtrackScreen::Result::None) return;
         if (saveOptions_) saveOptions_();
         if (auto route = flow_.route(name, r == play::SoundtrackScreen::Result::Done ? "done" : "back")) follow(*route);
+    } else if (kind == "mods") {
+        // MODS: DONE keeps the changes (and reads the game again when
+        // other mods would load), BACK drops them.
+        if (!mods_) return;
+        const auto r = mods_->step(window(name), code, lastMoved_, sounds_);
+        if (r == play::ModsScreen::Result::None) return;
+        if (r == play::ModsScreen::Result::Done) {
+            if (!mods_->save()) {
+                showMessage("mods_write_failed");
+                return;
+            }
+            if (mods_->changed()) modsChanged_ = true;
+        }
+        if (auto route = flow_.route(name, r == play::ModsScreen::Result::Done ? "done" : "back")) follow(*route);
     } else if (kind == "optionscontrols") {
         // The port's controls page: DONE keeps the bindings, BACK leaves them.
         if (!controls_) return;

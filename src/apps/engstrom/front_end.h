@@ -40,6 +40,7 @@
 #include "play/controls_screen.h"
 #include "play/front_end_audio.h"
 #include "play/front_end_window.h"
+#include "play/mods_screen.h"
 #include "play/movie_player.h"
 #include "play/msg_box.h"
 #include "play/music_player.h"
@@ -78,6 +79,9 @@ public:
     void step(frontend::UiCode code, const frontend::UiKeys& held, bool anyPressed, bool anyHeld, float seconds);
     void draw(gfx::Device& device, float width, float height, float seconds, float frameSeconds);
     bool quit() const { return quit_; }
+    // The MODS screen changed the mods: the game is read again (main.cpp's
+    // session ends; the next one opens on the main menu).
+    bool modsChanged() const { return modsChanged_; }
     // A tap at x, y (in the pixels the front end is drawn at;
     // docs/port/touch.md): on a menu's row, that row is chosen as a move
     // would (the next step's); else the keys it stands for, to add to the
@@ -234,6 +238,17 @@ public:
         music_ = music;
         songs_ = music ? std::make_unique<play::SoundtrackScreen>(options_, *music, audio_, strings_) : nullptr;
     }
+    // The user folder's mods/: the main menu's MODS row and its screen
+    // (none: no row).
+    void setModsFolder(const std::string& modsDir) {
+        mods_ = modsDir.empty() ? nullptr : std::make_unique<play::ModsScreen>(modsDir, strings_);
+    }
+    // The mods stopped the game loading (`why`), and it runs without them:
+    // said as the main menu opens.
+    void modsFailed(std::string why) {
+        modsNotice_ = std::move(why);
+        modsNoticeDue_ = true;
+    }
 
 private:
     struct Screen {  // the state of the window's kind of screen
@@ -248,6 +263,8 @@ private:
     void stepScreen(const std::string& name, frontend::UiCode code, bool anyPressed, bool anyHeld, float seconds);
     void follow(const frontend::Flow::Route& route);
     void showMessage(const std::string& name);
+    // The main menu's MODS row (Engstrom's), before QUIT; once.
+    void addModsRow(play::FrontEndWindow& w);
     void stepMessage(frontend::UiCode code, float seconds);
     std::string text(const frontend::Flow::Entry& message) const;
     // The options' language taken up: the text read again, the windows built
@@ -379,6 +396,9 @@ private:
     play::OptionsScreens optionsScreens_;
     play::ControlsScreen* controls_ = nullptr;
     std::unique_ptr<play::SoundtrackScreen> songs_;
+    std::unique_ptr<play::ModsScreen> mods_;
+    std::string modsNotice_;  // why the mods were not loaded (the message's detail)
+    bool modsNoticeDue_ = false;
     bool lastMoved_ = false;   // this step's menus moved
     bool touchMoved_ = false;  // a tap chose a row: the next step's move
     // A tap on a slider's - or +: the direction held this long (s).
@@ -391,6 +411,7 @@ private:
     frontend::UiKeys held_;  // this step's held directions
     frontend::UiSounds sounds_;
     bool quit_ = false;
+    bool modsChanged_ = false;
     bool raceWanted_ = false;
     bool afterRace_ = false, afterRaceNews_ = false;  // back from a race: the loading screen, then on
     double clock_ = 0;                                // seconds of front end so far (the log)

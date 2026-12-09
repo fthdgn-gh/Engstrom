@@ -302,9 +302,41 @@ version requirement, reports of two mods replacing the same file, and
 
 **Built** (`core::Layers`, `core::findMods`, `core::scanMods`,
 `core::GameFiles`): the layers, `load-order.toml`, packs to any depth, the
-manifest with requirements and conflicts; the viewer loads mods.
+manifest with requirements and conflicts; the game and the viewer load
+mods.
 The check tools (replaycheck, racecheck, assetcheck) read the game as it
 is.
+
+## The MODS screen
+
+MODS on the main menu (before QUIT; the front end only, never in a race or
+a career) lists `mods/` in the SOUNDTRACKS page's window (`opts_songlist`),
+with the port's own ticks (`data/ui/mods.png`, drawn by
+`tools/make_mod_ticks.py`): on, off (an outline), a pack with some mods on
+(a bar), and a red cross for a mod switched on that will not load, its
+problem in red on the line under it. A mod installed since the last visit
+says NEW. The folder is read as the screen opens, never while it is up
+(`play::ModsScreen`; its lists `frontend::ModList`).
+
+- **The tree** (MODS): SELECT switches a mod; a mod that is a pack too
+  switches only itself; a pack that is no mod switches every mod inside
+  (all on, or all off when they all are). LEFT and RIGHT close and open a
+  pack. Every change resolves the mods again, so a mod left out by it
+  shows its problem at once.
+- **LOAD ORDER** (SELECT2, PGDN; again for the tree): every mod numbered,
+  first loaded first. SELECT picks a mod up (arrows for its tick), UP and
+  DOWN carry it, SELECT puts it down.
+- **DONE** writes `load-order.toml` (when it differs; NEW marks go) and,
+  when other mods would load, reads the game again in the running program:
+  the window and the device stay, everything read from files (the flow,
+  texts, tables, textures, the profile's progress) is read again
+  (`core::layersGeneration` for what is kept across), and it comes back on
+  the main menu, never through the intro. A cold start with the same
+  `load-order.toml` looks the same. **BACK** drops the changes.
+
+If the game fails to load with the mods (a mod's `frontend.toml` that is
+not TOML, say), it starts again without any, and the main menu says which
+mod and why. The MODS screen is still there to switch it off.
 
 A `modcheck` tool, like `assetcheck`, reads a mod the way the port will and
 reports what it cannot use. The format pages in `docs/formats/` are the

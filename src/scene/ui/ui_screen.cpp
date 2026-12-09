@@ -1035,6 +1035,12 @@ void UiScreen::drawMenu(gfx::Device& device, const assets::UiElement& e, State& 
         } else {
             colour[0] = 41.0f / 255.0f, colour[1] = 69.0f / 255.0f, colour[2] = 82.0f / 255.0f, colour[3] = alpha;
         }
+        // A colour code set for the row (setMenuItemTextColours), but for
+        // the highlighted one, which shows as highlighted.
+        if (size_t(i) < s.itemTextColours.size() && s.itemTextColours[size_t(i)] != 0 && !(enabled && selectedRow)) {
+            for (int k = 0; k < 3; ++k)
+                colour[k] = float((s.itemTextColours[size_t(i)] >> (16 - 8 * k)) & 0xff) / 255.0f;
+        }
         const float baseline = y + 0.3f * float(f->data.lineHeight()) * fs;
         glyphs(device, *f, fs, std::trunc(x), std::trunc(baseline), cps, colour, 0.0f);
     }

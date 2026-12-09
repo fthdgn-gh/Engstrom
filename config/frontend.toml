@@ -162,6 +162,7 @@ on.multi   = "goto multi"
 on.online  = "message not_yet"
 on.options = "goto opts_bg"
 on.extras  = "goto extras"
+on.mods    = "goto mods_bg"  # Engstrom's MODS row, before QUIT (made by the code)
 on.quit    = "message quit_to_windows"
 on.back    = "message lose_progress"
 # QUIT on every target: on the consoles it is a steadier way out than their
@@ -475,6 +476,33 @@ career_line = "yes"
 # The backdrop, the OPTIONS list on it, and the pages (each takes the list's
 # place, and gives it back). CONTROLS: the game rebinds the controller with
 # DirectInput's dialog in opts_ctl_pc; the port has its own page there.
+# MODS (Engstrom's; docs/port/modding.md, "The MODS screen"): OPTIONS'
+# backdrop, and on it the SOUNDTRACKS page's window as the list of mods.
+# DONE back to the main menu, the game read again first if other mods
+# load now.
+[window.mods_bg]
+kind = "Backdrop"
+ui   = "opts_bg"
+open = "mods"
+
+[window.mods]
+kind    = "Mods"
+ui      = "opts_songlist"
+menu    = "SONGMENU"
+follow  = "TICKMENU"
+on.done = "goto menu"
+on.back = "goto menu"
+
+# The mods stopped the game loading: it runs without them (why, under).
+[message.mods_failed]
+choices     = "ok"
+port_line   = "mods.failed"
+mods_detail = "yes"
+
+[message.mods_write_failed]
+choices   = "ok"
+port_line = "mods.write_failed"
+
 [window.opts_bg]
 kind = "Backdrop"
 open = "opts_menu"

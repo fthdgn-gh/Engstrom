@@ -79,6 +79,11 @@ public:
     std::string caption(int line) const {
         return line >= 0 && size_t(line) < captions_.size() ? captions_[size_t(line)] : std::string();
     }
+    // Caption line `line` replaced: for each element showing it (two
+    // elements may share an id, never a line).
+    void setCaption(int line, const std::string& text) {
+        if (line >= 0 && size_t(line) < captions_.size()) captions_[size_t(line)] = text;
+    }
     void setVisible(const std::string& id, bool visible);
     // Not hidden by setVisible (the file's own state otherwise).
     bool visible(const std::string& id) const;
@@ -103,6 +108,11 @@ public:
     // dial's colour swatch), 0xAARRGGBB.
     void setMenuItemColours(const std::string& id, std::vector<uint32_t> colours) {
         state(id).itemColours = std::move(colours);
+    }
+    // Code-set items' text colours, item by item (0xRRGGBB; 0: the menu's
+    // own, disabled or not); the highlighted item keeps its highlight.
+    void setMenuItemTextColours(const std::string& id, std::vector<uint32_t> colours) {
+        state(id).itemTextColours = std::move(colours);
     }
     // ... and with another texture for the highlighted item (a maker's logo
     // off and on).
@@ -283,6 +293,7 @@ private:
         std::vector<std::string> itemTextures;      // setMenuItemTextures
         std::vector<std::string> itemHighTextures;  // its highlighted ones (none: the same)
         std::vector<uint32_t> itemColours;          // setMenuItemColours (0xAARRGGBB; none: white)
+        std::vector<uint32_t> itemTextColours;      // setMenuItemTextColours (0xRRGGBB; 0: the font's)
         bool hasColour = false, hasTextColour = false, hasNeedleColour = false, hasRect = false;
         bool hasHighTextColour = false;
         float colour[4] = {}, textColour[4] = {}, needleColour[4] = {}, highTextColour[4] = {};

@@ -36,6 +36,7 @@ add_library(engstrom_play STATIC
     replay_screen.cpp
     route_preview.cpp
     city_map_view.cpp
+    mods_screen.cpp
     soundtrack_screen.cpp
     streamed_sound.cpp
     target_limits.cpp

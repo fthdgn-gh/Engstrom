@@ -7,6 +7,7 @@ add_library(engstrom_frontend STATIC
     flow.cpp
     colour_chart.cpp
     menu.cpp
+    mod_list.cpp
     navigator.cpp
     transition.cpp
     ui_input.cpp
