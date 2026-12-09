@@ -297,12 +297,21 @@ its whole screen at its own size: the Vita, the consoles, phones;
 `platform::displayChangeable`; WIDESCREEN keeps its setting there, on by
 default), a page of the port's laid out from the
 GRAPHICS page's window (`opts_display`, `ui = "opts_graphics"` in
-config/frontend.toml: three of its rows moved up, the others away). Its
+config/frontend.toml: four of its rows moved up, the others away). Its
 rows: **RESOLUTION** (the window's size: config/display.toml's list, those
 that fit the desktop, and the desktop's own; in full screen it shows the
 desktop's size and does not change), **DISPLAY** (WINDOW or FULL SCREEN,
-the desktop's own resolution, borderless) and **WIDESCREEN** (the game's
-16:9 lenses). DONE takes them up at once and asks "Keep this display?":
+the desktop's own resolution, borderless), **WIDESCREEN** (the game's
+16:9 lenses) and **ANTI-ALIASING** (OFF, 2X, 4X or 8X: multisampling of
+the window's frames and of a race's scene texture, fewer samples where the
+GPU has no more; `gfx::Device::setMultisample`, `antialiasing` in
+`[display]`). The game's is the same kind (the back buffer's
+multisampling, set outside the game), but its races, drawn through its
+scene texture, never had it; OFF, as the game's default, keeps that look.
+With it on, the light flares take the game's path for GPUs without
+occlusion queries (full strength, depth-tested: lamps inside a car's body
+hide their glow), the multisampled depth being unreadable to the port's
+test. DONE takes them up at once and asks "Keep this display?":
 YES saves them (`[display]` in settings.toml); NO, or no answer in 15
 seconds (the message's `timeout`), puts the display back as it was. A
 first run takes them from the original game's registry

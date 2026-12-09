@@ -303,34 +303,43 @@ std::string OptionsScreens::displayText(const std::string& key) const {
     return assets::portText("display." + key);
 }
 
-void OptionsScreens::threeRows(FrontEndWindow& w) {
+void OptionsScreens::threeRows(FrontEndWindow& w, bool fourth) {
     scene::UiScreen& s = w.screen();
     // The GRAPHICS layout once laid out again: SHADOWS, REFLECTIONS and
-    // MOTION BLUR's rows at the top, DONE under them; the other rows off
-    // the screen.
+    // MOTION BLUR's rows at the top (and LIGHT FLARES' with `fourth`), DONE
+    // under them; the other rows off the screen.
     if (const assets::UiElement* top = s.window().find("BRIGHT_BUT"); top && top->y < 1.0f) {
-        s.moveElements(0.19f, 0.34f, 2.0f);     // BRIGHTNESS, TRACK DETAIL
-        s.moveElements(0.58f, 0.78f, 2.0f);     // LIGHT FLARES, DEPTH OF FIELD, RESET TO DEFAULTS
-        s.moveElements(0.34f, 0.58f, -0.154f);  // the three rows up
-        s.moveElements(0.78f, 0.85f, -0.36f);   // DONE under them
+        s.moveElements(0.19f, 0.34f, 2.0f);  // BRIGHTNESS, TRACK DETAIL
+        if (fourth) {
+            s.moveElements(0.66f, 0.78f, 2.0f);     // DEPTH OF FIELD, RESET TO DEFAULTS
+            s.moveElements(0.34f, 0.66f, -0.154f);  // the four rows up
+            s.moveElements(0.78f, 0.85f, -0.28f);   // DONE under them
+        } else {
+            s.moveElements(0.58f, 0.78f, 2.0f);     // LIGHT FLARES, DEPTH OF FIELD, RESET TO DEFAULTS
+            s.moveElements(0.34f, 0.58f, -0.154f);  // the three rows up
+            s.moveElements(0.78f, 0.85f, -0.36f);   // DONE under them
+        }
     }
-    for (const char* id : {"BRIGHT_BUT", "DETAIL_BUT", "GLOW_BUT", "DOF_BUT", "RESET_BUT"}) focus_->setHidden(id, true);
+    for (const char* id : {"BRIGHT_BUT", "DETAIL_BUT", "DOF_BUT", "RESET_BUT"}) focus_->setHidden(id, true);
+    if (!fourth) focus_->setHidden("GLOW_BUT", true);
+    const char* last = fourth ? "GLOW_BUT" : "MOBLUR_BUT";
     using C = frontend::UiCode;
     focus_->setNeighbour("SHADOWS_BUT", C::Up, "DONE_BUT");
-    focus_->setNeighbour("MOBLUR_BUT", C::Down, "DONE_BUT");
-    focus_->setNeighbour("DONE_BUT", C::Up, "MOBLUR_BUT");
+    focus_->setNeighbour(last, C::Down, "DONE_BUT");
+    focus_->setNeighbour("DONE_BUT", C::Up, last);
     focus_->setNeighbour("DONE_BUT", C::Down, "SHADOWS_BUT");
     focus_->focus("DONE_BUT");
 }
 
 void OptionsScreens::openDisplay(FrontEndWindow& w) {
     scene::UiScreen& s = w.screen();
-    // RESOLUTION, DISPLAY and WIDESCREEN.
-    threeRows(w);
+    // RESOLUTION, DISPLAY, WIDESCREEN and ANTI-ALIASING.
+    threeRows(w, true);
     s.setText("TITLE", displayText("title"));
     s.setText("SHADOWS_BUT", displayText("resolution"));
     s.setText("REFLECTION_BUT", displayText("mode"));
     s.setText("MOBLUR_BUT", displayText("widescreen"));
+    s.setText("GLOW_BUT", displayText("antialiasing"));
     // The sizes that fit the desktop, and the desktop's own.
     resolutions_.clear();
     for (const core::GameFiles::ConfigText& file : core::GameFiles::readConfigLayers("display.toml")) {
@@ -363,6 +372,7 @@ void OptionsScreens::openDisplay(FrontEndWindow& w) {
                          resolutions_.begin());
     fullscreen_ = options_.fullscreen;
     widescreen_ = options_.widescreen;
+    antialiasing_ = options_.antialiasing;
     showDisplay(w);
 }
 
@@ -376,6 +386,8 @@ void OptionsScreens::showDisplay(FrontEndWindow& w) {
     s.setText("SHADOWS", text);
     s.setText("REFLECTION", displayText(fullscreen_ ? "fullscreen" : "window"));
     s.setText("MOBLUR", yesNo(widescreen_));
+    // OFF in the game's word, else the samples.
+    s.setText("GLOW", antialiasing_ > 1 ? std::to_string(antialiasing_) + "X" : line(kReflectionNames));
     showFocus(w);
 }
 
@@ -398,6 +410,12 @@ OptionsScreens::Result OptionsScreens::stepDisplay(FrontEndWindow& w, frontend::
         } else if (focus_->focused("MOBLUR_BUT")) {
             widescreen_ = !widescreen_;
             sounds.play("CLICK");
+        } else if (focus_->focused("GLOW_BUT")) {
+            static constexpr int kSamples[] = {0, 2, 4, 8};
+            size_t i = 0;
+            while (i < 4 && kSamples[i] < antialiasing_) ++i;
+            antialiasing_ = kSamples[(i % 4 + (right ? 1 : 3)) % 4];
+            sounds.play("CLICK");
         }
     }
     showDisplay(w);
@@ -410,6 +428,7 @@ OptionsScreens::Result OptionsScreens::stepDisplay(FrontEndWindow& w, frontend::
         }
         options_.fullscreen = fullscreen_;
         options_.widescreen = widescreen_;
+        options_.antialiasing = antialiasing_;  // (from the next frame: no window to make again)
         displayChanged_ = before.windowWidth != options_.windowWidth || before.windowHeight != options_.windowHeight ||
                           before.fullscreen != options_.fullscreen || before.widescreen != options_.widescreen;
         return Result::Done;

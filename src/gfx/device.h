@@ -468,6 +468,11 @@ public:
     // window shows (docs/formats/effects.md, "Brightness"); 0.5 shows the
     // frames as drawn. captureFrame() reads them before it.
     virtual void setBrightness(float brightness) = 0;
+    // Multisampling of the window's frames (Engstrom's ANTI-ALIASING: 0 or
+    // 1 off, else 2, 4 or 8 samples, fewer where the GPU has no more), as
+    // the game's back buffer had; render textures stay single-sampled. From
+    // the next frame. Backends without it ignore it.
+    virtual void setMultisample(int samples) { (void)samples; }
 
     // The layout area: on a window (or the window's frame drawn elsewhere
     // first, Target::main) wider than `aspect` (width over height), the

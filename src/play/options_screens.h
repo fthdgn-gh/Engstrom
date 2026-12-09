@@ -94,8 +94,8 @@ private:
     size_t languageIndex() const;
     void showGraphics(FrontEndWindow& w);
     void showWheel(FrontEndWindow& w);
-    // DISPLAY and TOUCH: the GRAPHICS page's layout, three of its rows.
-    void threeRows(FrontEndWindow& w);
+    // DISPLAY and TOUCH: the GRAPHICS page's layout, three of its rows (DISPLAY four).
+    void threeRows(FrontEndWindow& w, bool fourth = false);  // fourth: LIGHT FLARES' row kept too
     void openDisplay(FrontEndWindow& w);
     void openTouch(FrontEndWindow& w);
     void showTouch(FrontEndWindow& w);
@@ -119,6 +119,7 @@ private:
     std::vector<std::pair<int, int>> resolutions_;  // the DISPLAY page's
     size_t resolution_ = 0;                         // its choice until DONE
     bool fullscreen_ = false, widescreen_ = true;   // the same
+    int antialiasing_ = 0;                          // the same
     bool displayChanged_ = false;
     bool touch_ = false;                      // a TOUCH row
     std::string touchStyle_, touchSteering_;  // the TOUCH page's choices until DONE

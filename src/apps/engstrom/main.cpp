@@ -848,6 +848,7 @@ int run(int argc, char** argv) {
             const float t = std::chrono::duration<float>(now - start).count();
             frontEnd.draw(*device, settings.layoutWidth(), float(args.height), t, seconds);
             device->setBrightness(options.brightness);  // live, as the GRAPHICS page moves it
+            device->setMultisample(options.antialiasing);
             device->endFrame();
             menuStats.lap(engstrom::MenuStats::Part::Draw);
             menuStats.frame(steps, device->takeCost());

@@ -231,6 +231,8 @@ public:
         if (depthTexture_) SDL_ReleaseGPUTexture(device_, depthTexture_);
         for (auto& [size, depth] : offscreenDepths_) SDL_ReleaseGPUTexture(device_, depth);
         if (colourTexture_) SDL_ReleaseGPUTexture(device_, colourTexture_);
+        if (msaaColour_) SDL_ReleaseGPUTexture(device_, msaaColour_);
+        if (msaaDepth_) SDL_ReleaseGPUTexture(device_, msaaDepth_);
         for (const GlowLevel& level : glowLevels_) SDL_ReleaseGPUTexture(device_, level.texture);
         SDL_ReleaseWindowFromGPUDevice(device_, window_);
         SDL_DestroyGPUDevice(device_);
@@ -435,6 +437,8 @@ public:
         if (!cmd_) fail("SDL_AcquireGPUCommandBuffer");
         SDL_GPUTexture* colourTarget = colourTexture_;
         SDL_GPUTexture* depthTarget = depthTexture_;
+        SDL_GPUTexture* resolve = nullptr;
+        SDL_GPUSampleCount samples = SDL_GPU_SAMPLECOUNT_1;
         Uint32 layer = 0;
         float aspect = 1.0f;
         auto cube = renderCubeSizes_.find(params.target.cube);
@@ -455,6 +459,16 @@ public:
             const bool windowSized = params.target.main && targetWidth_ == width && targetHeight_ == height;
             depthTarget = windowSized ? depthTexture_ : offscreenDepth(width, height);
             aspect = height ? float(width) / float(height) : 1.0f;
+            // With anti-aliasing on, the window's frame drawn here (a race
+            // through its post effects) is multisampled too, resolved into
+            // this texture. (The game's went single-sampled: the option is
+            // the port's, off as the game was by default.)
+            if (windowSized && msaaColour_) {
+                colourTarget = msaaColour_;
+                depthTarget = msaaDepth_;
+                resolve = textures_.at(params.target.texture);
+                samples = msaaCount_;
+            }
         } else {
             Uint32 width = 0, height = 0;
             if (!SDL_WaitAndAcquireGPUSwapchainTexture(cmd_, window_, &swapchain_, &width, &height)) {
@@ -470,6 +484,14 @@ public:
             frameSize_[1] = height;
             colourTarget = colourTexture_;
             depthTarget = depthTexture_;
+            if (msaaColour_) {
+                // Multisampled, resolved into the colour target at each
+                // pass's end (and its depth not sampled: no flare test).
+                colourTarget = msaaColour_;
+                depthTarget = msaaDepth_;
+                resolve = colourTexture_;
+                samples = msaaCount_;
+            }
             aspect = height ? float(width) / float(height) : 1.0f;
         }
 
@@ -496,6 +518,8 @@ public:
         inView_ = false;
 
         passColour_ = colourTarget;
+        passResolve_ = resolve;
+        passSamples_ = samples;
         passLayer_ = layer;
         passDepth_ = depthTarget;
         mainFrame_ = depthTarget == depthTexture_;
@@ -586,6 +610,10 @@ public:
         colour.clear_color = {clearColour_[0], clearColour_[1], clearColour_[2], clearColour_[3]};
         colour.load_op = clear ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
         colour.store_op = SDL_GPU_STOREOP_STORE;
+        if (passResolve_) {
+            colour.store_op = SDL_GPU_STOREOP_RESOLVE_AND_STORE;
+            colour.resolve_texture = passResolve_;
+        }
         SDL_GPUDepthStencilTargetInfo depth{};
         depth.texture = passDepth_;
         depth.clear_depth = 1.0f;
@@ -636,7 +664,7 @@ public:
         // Without depth sampling (kDepthSampling) the game's own path for
         // GPUs without occlusion queries: the flares at full strength,
         // depth-tested (docs/formats/effects.md, "Light flares").
-        const bool queryless = call.occlusion && !kDepthSampling;
+        const bool queryless = call.occlusion && (!kDepthSampling || passResolve_);
         const bool overDepth = !call.depthTest && call.blend == BlendMode::Additive && !call.overlay && !queryless;
         // Overlays blend, add (the front end's Additive), or (a full-screen
         // image shown as it is) neither; flares add.
@@ -864,6 +892,13 @@ public:
     }
 
     void setBrightness(float brightness) override { brightness_ = std::clamp(brightness, 0.0f, 1.0f); }
+    void setMultisample(int samples) override {
+#ifndef __vita__
+        msaaWanted_ = samples;
+#else
+        (void)samples;  // vkvita: not tried
+#endif
+    }
 
     void endFrame() override {
         const CostTimer timer(cost_.submitMs);
@@ -1192,7 +1227,7 @@ private:
     // build it (the PS Vita's has limits of its own): logged once, and the
     // draws that want it are left out.
     SDL_GPUGraphicsPipeline* pipeline(BlendMode blend, int variant, Shading shading) {
-        const auto key = std::make_tuple(blend, variant, shading);
+        const auto key = std::make_tuple(blend, variant, shading, passSamples_);
         auto found = pipelines_.find(key);
         if (found != pipelines_.end()) return found->second;
 
@@ -1262,6 +1297,7 @@ private:
         info.target_info.num_color_targets = 1;
         info.target_info.depth_stencil_format = depthFormat_;
         info.target_info.has_depth_stencil_target = variant != kSampledDepth;
+        info.multisample_state.sample_count = passSamples_;
 
         SDL_GPUGraphicsPipeline* made = SDL_CreateGPUGraphicsPipeline(device_, &info);
         if (!made) {
@@ -1329,7 +1365,48 @@ private:
 
     // (Re)creates the off-screen colour and depth targets at the window size.
     void ensureTargets(Uint32 width, Uint32 height) {
-        if (colourTexture_ && targetWidth_ == width && targetHeight_ == height) return;
+        // The sample count wanted, as many as the GPU has for both formats.
+        SDL_GPUSampleCount count = SDL_GPU_SAMPLECOUNT_1;
+        for (const auto [n, c] : {std::pair{8, SDL_GPU_SAMPLECOUNT_8}, std::pair{4, SDL_GPU_SAMPLECOUNT_4},
+                                  std::pair{2, SDL_GPU_SAMPLECOUNT_2}}) {
+            if (msaaWanted_ >= n && SDL_GPUTextureSupportsSampleCount(device_, colourFormat_, c) &&
+                SDL_GPUTextureSupportsSampleCount(device_, depthFormat_, c)) {
+                count = c;
+                break;
+            }
+        }
+        const bool sized = colourTexture_ && targetWidth_ == width && targetHeight_ == height;
+        if (sized && count == msaaCount_ && (count == SDL_GPU_SAMPLECOUNT_1) == !msaaColour_) return;
+        if (msaaColour_) SDL_ReleaseGPUTexture(device_, msaaColour_);
+        if (msaaDepth_) SDL_ReleaseGPUTexture(device_, msaaDepth_);
+        msaaColour_ = msaaDepth_ = nullptr;
+        msaaCount_ = count;
+        if (count != SDL_GPU_SAMPLECOUNT_1) {
+            SDL_GPUTextureCreateInfo info{};
+            info.type = SDL_GPU_TEXTURETYPE_2D;
+            info.width = width;
+            info.height = height;
+            info.layer_count_or_depth = 1;
+            info.num_levels = 1;
+            info.sample_count = count;
+            info.format = colourFormat_;
+            info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+            msaaColour_ = SDL_CreateGPUTexture(device_, &info);
+            info.format = depthFormat_;
+            info.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+            msaaDepth_ = SDL_CreateGPUTexture(device_, &info);
+            if (!msaaColour_ || !msaaDepth_) {  // left single-sampled
+                core::logWarning(std::string("gfx: no multisampled targets: ") + SDL_GetError());
+                if (msaaColour_) SDL_ReleaseGPUTexture(device_, msaaColour_);
+                if (msaaDepth_) SDL_ReleaseGPUTexture(device_, msaaDepth_);
+                msaaColour_ = msaaDepth_ = nullptr;
+                msaaWanted_ = 0;
+                msaaCount_ = SDL_GPU_SAMPLECOUNT_1;
+            } else {
+                core::logInfo("gfx: anti-aliasing " + std::to_string(1 << int(count)) + "x");
+            }
+        }
+        if (sized) return;
         if (colourTexture_) SDL_ReleaseGPUTexture(device_, colourTexture_);
         if (depthTexture_) SDL_ReleaseGPUTexture(device_, depthTexture_);
         SDL_GPUTextureCreateInfo info{};
@@ -1360,6 +1437,14 @@ private:
     SDL_GPUTexture* depthTexture_ = nullptr;
     // The frame's targets, to start its pass again (beginPass).
     SDL_GPUTexture* passColour_ = nullptr;
+    SDL_GPUTexture* passResolve_ = nullptr;  // a multisampled pass's resolve target
+    SDL_GPUSampleCount passSamples_ = SDL_GPU_SAMPLECOUNT_1;
+    // setMultisample: the samples asked for, the window's multisampled
+    // targets and their count (none: single-sampled).
+    int msaaWanted_ = 0;
+    SDL_GPUTexture* msaaColour_ = nullptr;
+    SDL_GPUTexture* msaaDepth_ = nullptr;
+    SDL_GPUSampleCount msaaCount_ = SDL_GPU_SAMPLECOUNT_1;
     SDL_GPUTexture* passDepth_ = nullptr;
     Uint32 passLayer_ = 0;
     float clearColour_[4] = {0, 0, 0, 0};
@@ -1393,7 +1478,7 @@ private:
     SDL_GPUSampler* wrapSampler_ = nullptr;   // linear, wrapped: the road noise, the clouds
     SDL_GPUSampler* clampSampler_ = nullptr;  // linear, clamped: the cube maps, the puddles' mirror
     SDL_GPUSampler* pointSampler_ = nullptr;  // nearest, clamped: the frame's depth
-    std::map<std::tuple<BlendMode, int, Shading>, SDL_GPUGraphicsPipeline*> pipelines_;  // null: could not be made
+    std::map<std::tuple<BlendMode, int, Shading, SDL_GPUSampleCount>, SDL_GPUGraphicsPipeline*> pipelines_;  // null: could not be made
     SDL_GPUShader* vertexShaders_[2] = {};  // plain, the flares'
     SDL_GPUShader* fragmentShaders_[kShadingKinds] = {};
     std::map<std::tuple<Filter, Filter, Filter, AddressMode, AddressMode, float>, SDL_GPUSampler*> samplers_;
