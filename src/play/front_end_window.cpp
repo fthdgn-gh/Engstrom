@@ -9,9 +9,10 @@
 namespace play {
 
 FrontEndWindow::FrontEndWindow(gfx::Device& device, const ScreenSettings& settings, const std::string& name,
-                               const std::string& layout)
+                               const std::string& layout, bool mods)
     : name_(name) {
-    screen_ = std::make_unique<scene::UiScreen>(device, settings.gameDir, layout.empty() ? name : layout);
+    screen_ = std::make_unique<scene::UiScreen>(device, settings.gameDir, layout.empty() ? name : layout, std::string(),
+                                                mods);
     if (settings.uiAnchored) screen_->setLayout(scene::UiScreen::Layout::Anchored);
     if (settings.uiScaledText) screen_->setTextSize(scene::UiScreen::TextSize::Scaled);
     menus_ = std::make_unique<frontend::WindowMenus>(screen_->window());

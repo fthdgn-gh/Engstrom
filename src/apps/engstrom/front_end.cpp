@@ -118,7 +118,10 @@ play::FrontEndWindow& FrontEnd::window(const std::string& name) {
         const frontend::Flow::Entry* e = flow_.window(name);
         static core::Section& opening = core::section("load: a window");
         const core::SectionTimer timer(opening);
-        w = std::make_unique<play::FrontEndWindow>(device_, settings_, name, e ? e->get("ui") : std::string());
+        // The MODS screen's windows: the game's own files, never a mod's.
+        const bool modsScreen = e && (core::toLower(e->get("kind")) == "mods" || core::toLower(name) == "mods_bg");
+        w = std::make_unique<play::FrontEndWindow>(device_, settings_, name, e ? e->get("ui") : std::string(),
+                                                   !modsScreen);
     }
     return *w;
 }

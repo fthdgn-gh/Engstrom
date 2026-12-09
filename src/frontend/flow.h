@@ -19,6 +19,7 @@
 
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -48,7 +49,15 @@ public:
 
     // Adds a flow file. Throws core::ParseError naming `source` and the
     // line of what is malformed.
-    void add(const std::string& text, const std::string& source);
+    // `fromMod`: a mod's, which cannot change what is locked.
+    void add(const std::string& text, const std::string& source, bool fromMod = false);
+
+    // What only the port's own flow sets (the MODS screen, the way out of
+    // a mod): a window or message (`kind` "window" / "message") with its
+    // routes; one route (`action` given); or one setting of a window
+    // (`setting` given), kept as the port has it.
+    void lock(const std::string& kind, const std::string& name, const std::string& action = {},
+              const std::string& setting = {});
 
     // What `action` (any case) does in `window`; none when not listed.
     std::optional<Route> route(const std::string& window, const std::string& action) const;
@@ -59,6 +68,8 @@ public:
 private:
     std::map<std::string, std::map<std::string, Route>> routes_;  // lower-case window, action
     std::map<std::string, Entry> windows_, messages_;             // by lower-case name
+    std::set<std::string>
+        locked_;  // "window:<name>", "message:<name>", "route:<window>:<action>", "setting:<window>:<key>"
 };
 
 } // namespace frontend

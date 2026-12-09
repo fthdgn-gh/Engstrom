@@ -336,13 +336,33 @@ void testFlow() {
     check(threw, "a move without its target is an error");
 
     // Settings per target: the target's own, else its family's, else all's.
-    f.add("[message.leave]\nlines = [1608, 86]\ntarget.linux.lines = [86]\ntarget.vita.erase = [\"quit\"]\n", "targets");
+    f.add("[message.leave]\nlines = [1608, 86]\ntarget.linux.lines = [86]\ntarget.vita.erase = [\"quit\"]\n",
+          "targets");
     const Flow::Entry* leave = f.message("leave");
     check(leave && leave->list("lines", "windows-x64") == std::vector<std::string>{"1608", "86"} &&
               leave->list("lines", "linux-arm64") == std::vector<std::string>{"86"} &&
-              leave->list("erase", "vita") == std::vector<std::string>{"quit"} &&
-              leave->list("erase", "ps5").empty(),
+              leave->list("erase", "vita") == std::vector<std::string>{"quit"} && leave->list("erase", "ps5").empty(),
           "settings per target, then per family, then for all");
+
+    // Locked: the MODS screen, as the port has it, whatever a mod says.
+    Flow locked;
+    locked.add(
+        "[window.menu]\nkind = \"Menu\"\nmenu = \"MENU\"\non.mods = \"goto mods_bg\"\non.extras = \"goto extras\"\n"
+        "[window.mods]\nkind = \"Mods\"\non.done = \"goto menu\"\n",
+        "port");
+    locked.lock("window", "mods");
+    locked.lock("window", "menu", "mods");
+    locked.lock("window", "menu", {}, "kind");
+    locked.add(
+        "[window.menu]\nkind = \"Timed\"\nfollow = \"X\"\non.mods = \"quit\"\non.extras = \"goto mine\"\n"
+        "[window.mods]\nkind = \"Menu\"\non.done = \"quit\"\n",
+        "a mod", true);
+    check(locked.route("menu", "mods")->target == "mods_bg" && locked.route("menu", "extras")->target == "mine",
+          "locked: a mod's route to MODS ignored, its others taken");
+    check(locked.window("mods")->get("kind") == "Mods" && locked.route("mods", "done")->target == "menu",
+          "locked: a mod's MODS window ignored");
+    check(locked.window("menu")->get("kind") == "Menu" && locked.window("menu")->get("follow") == "X",
+          "locked: the menu's kind kept, its other settings the mod's");
 }
 
 void testWindowTransitions() {

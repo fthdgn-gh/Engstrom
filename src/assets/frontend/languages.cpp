@@ -78,11 +78,19 @@ std::string portText(const std::string& key, const std::string& fallback) {
         auto known = tables.find(id);
         if (known != tables.end()) return known->second;
         std::map<std::string, std::string> texts;
-        for (const core::GameFiles::ConfigText& file : core::GameFiles::readConfigLayers("strings.toml")) {
+        const auto files = core::GameFiles::readConfigLayers("strings.toml");
+        for (size_t f = 0; f < files.size(); ++f) {
+            const core::GameFiles::ConfigText& file = files[f];
             try {
                 const toml::table t = core::parseConfig(file.text, file.source);
                 if (const toml::table* lang = t[id].as_table()) {
-                    for (const auto& [name, value] : *lang) texts[std::string(name.str())] = core::configText(value);
+                    for (const auto& [name, value] : *lang) {
+                        // The MODS screen's texts are the port's only (the
+                        // first file): no mod changes the way out of a mod.
+                        const std::string n(name.str());
+                        if (f > 0 && n.compare(0, 5, "mods.") == 0) continue;
+                        texts[n] = core::configText(value);
+                    }
                 }
             } catch (const std::exception& e) {
                 core::logWarning(e.what());

@@ -69,8 +69,13 @@ void GameFiles::mount(const std::string& archive, std::shared_ptr<const ArchiveC
     archiveFolders_.push_back(folder);
 }
 
+const std::vector<Mod>& GameFiles::mods() const {
+    static const std::vector<Mod> none;
+    return ignoreMods_ ? none : layers().mods;
+}
+
 std::optional<std::vector<uint8_t>> GameFiles::modFile(const std::string& name, bool fromArchive) const {
-    const auto& mods = layers().mods;
+    const auto& mods = this->mods();
     for (auto mod = mods.rbegin(); mod != mods.rend(); ++mod) {
         if (!fromArchive) {
             const std::string path = findIgnoringCase(mod->folder, name);
@@ -86,7 +91,7 @@ std::optional<std::vector<uint8_t>> GameFiles::modFile(const std::string& name, 
 }
 
 bool GameFiles::contains(const std::string& name) const {
-    if (!layers().mods.empty() && modFile(name, true)) return true;
+    if (!mods().empty() && modFile(name, true)) return true;
     for (const auto& archive : archives_) {
         if (archive->contains(name)) return true;
     }
@@ -117,7 +122,7 @@ std::vector<GameFiles::ConfigText> GameFiles::readConfigLayers(const std::string
 }
 
 std::optional<std::vector<uint8_t>> GameFiles::read(const std::string& name) {
-    if (!layers().mods.empty()) {
+    if (!mods().empty()) {
         if (auto data = modFile(name, true)) return data;
     }
     for (size_t i = archives_.size(); i-- > 0;) {
@@ -146,7 +151,7 @@ std::optional<std::string> GameFiles::findLoose(const std::string& relativePath)
 }
 
 std::optional<std::string> GameFiles::findLayered(const std::string& relativePath) const {
-    const auto& mods = layers().mods;
+    const auto& mods = this->mods();
     for (auto mod = mods.rbegin(); mod != mods.rend(); ++mod) {
         const std::string path = findIgnoringCase(mod->folder, relativePath);
         if (!path.empty() && storage::isFile(path)) return path;
@@ -155,7 +160,7 @@ std::optional<std::string> GameFiles::findLayered(const std::string& relativePat
 }
 
 std::optional<std::vector<uint8_t>> GameFiles::readLoose(const std::string& relativePath) const {
-    if (!layers().mods.empty()) {
+    if (!mods().empty()) {
         if (auto data = modFile(relativePath, false)) return data;
     }
     const auto path = findLoose(relativePath);

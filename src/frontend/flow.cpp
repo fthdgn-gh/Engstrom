@@ -78,7 +78,19 @@ std::vector<std::string> Flow::Entry::list(const std::string& key, const std::st
     return list(key);
 }
 
-void Flow::add(const std::string& text, const std::string& source) {
+void Flow::lock(const std::string& kind, const std::string& name, const std::string& action,
+                const std::string& setting) {
+    const std::string n = core::toLower(name);
+    if (!setting.empty()) {
+        locked_.insert("setting:" + n + ":" + core::toLower(setting));
+    } else if (!action.empty()) {
+        locked_.insert("route:" + n + ":" + core::toLower(action));
+    } else {
+        locked_.insert(core::toLower(kind) + ":" + n);
+    }
+}
+
+void Flow::add(const std::string& text, const std::string& source, bool fromMod) {
     const toml::table file = core::parseConfig(text, source);
     for (const auto& [group, node] : file) {
         const bool isWindow = group.str() == "window";
@@ -92,6 +104,7 @@ void Flow::add(const std::string& text, const std::string& source) {
             const auto* table = value.as_table();
             if (!table) core::configError(value, source, "expected a table of settings");
             const std::string id = core::toLower(std::string(name.str()));
+            if (fromMod && locked_.count(std::string(isWindow ? "window:" : "message:") + id)) continue;
             Entry e;
             e.name = std::string(name.str());
             for (const auto& [key, setting] : *table) {
@@ -100,7 +113,9 @@ void Flow::add(const std::string& text, const std::string& source) {
                     const auto* actions = setting.as_table();
                     if (!actions) core::configError(setting, source, "expected on.<action> = \"<move> [<target>]\"");
                     for (const auto& [action, route] : *actions) {
-                        routes_[id][core::toLower(std::string(action.str()))] = parseRoute(route, source);
+                        const std::string a = core::toLower(std::string(action.str()));
+                        if (fromMod && locked_.count("route:" + id + ":" + a)) continue;
+                        routes_[id][a] = parseRoute(route, source);
                     }
                 } else if (setting.is_array()) {
                     e.lists[k] = core::configList(setting);
@@ -128,7 +143,22 @@ void Flow::add(const std::string& text, const std::string& source) {
                     e.settings[k] = core::configText(setting);
                 }
             }
-            if (!e.settings.empty() || !e.lists.empty()) (isWindow ? windows_ : messages_)[id] = e;
+            if (e.settings.empty() && e.lists.empty()) continue;
+            if (fromMod && isWindow) {
+                // Locked settings stay the port's.
+                const auto before = windows_.find(id);
+                for (const std::string& lock : locked_) {
+                    const std::string prefix = "setting:" + id + ":";
+                    if (lock.compare(0, prefix.size(), prefix) != 0) continue;
+                    const std::string key = lock.substr(prefix.size());
+                    e.settings.erase(key);
+                    if (before != windows_.end()) {
+                        if (auto kept = before->second.settings.find(key); kept != before->second.settings.end())
+                            e.settings[key] = kept->second;
+                    }
+                }
+            }
+            (isWindow ? windows_ : messages_)[id] = e;
         }
     }
 }

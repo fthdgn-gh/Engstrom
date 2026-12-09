@@ -98,8 +98,9 @@ float overGameText(float drawnWidth) {
 } // namespace
 
 UiScreen::UiScreen(gfx::Device& device, const std::string& installDir, const std::string& name,
-                   const std::string& language)
+                   const std::string& language, bool mods)
     : device_(device), files_(installDir) {
+    if (!mods) files_.ignoreMods();
     files_.mount("ui.dat");
     const std::string lower = core::toLower(name);
     auto text = files_.read("windows\\" + lower + ".ui");

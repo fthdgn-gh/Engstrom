@@ -29,8 +29,9 @@ class UiScreen {
 public:
     // Loads window `name` and its captions in `language` (english, french,
     // german, italian, spanish) from ui.dat. Throws when the window is missing.
+    // `mods` false: it and its textures and fonts as installed, no mod's.
     UiScreen(gfx::Device& device, const std::string& installDir, const std::string& name,
-             const std::string& language = {});
+             const std::string& language = {}, bool mods = true);
     ~UiScreen();
     UiScreen(const UiScreen&) = delete;
     UiScreen& operator=(const UiScreen&) = delete;

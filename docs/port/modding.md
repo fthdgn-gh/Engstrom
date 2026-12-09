@@ -334,6 +334,11 @@ says NEW. The folder is read as the screen opens, never while it is up
   the main menu, never through the intro. A cold start with the same
   `load-order.toml` looks the same. **BACK** drops the changes.
 
+No mod can change the MODS screen, the way out of a mod: its windows
+and their files (the game's as installed), its `mods.*` texts, its
+messages, the main menu's route to it and that menu's `kind` and `menu`
+are the port's (`frontend::Flow::lock`; a mod's are ignored).
+
 If the game fails to load with the mods (a mod's `frontend.toml` that is
 not TOML, say), it starts again without any, and the main menu says which
 mod and why. The MODS screen is still there to switch it off.

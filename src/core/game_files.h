@@ -10,6 +10,7 @@
 // Plays the role of the game's file system, without its reference counting.
 
 #include "core/dat_archive.h"
+#include "core/layers.h"
 
 #include <cstdint>
 #include <memory>
@@ -23,6 +24,10 @@ class GameFiles {
 public:
     // `installDir` is the folder that contains Juiced.exe and the .dat files.
     explicit GameFiles(std::string installDir);
+
+    // The game's files as installed, no mod's copy (the MODS screen's: no
+    // mod can change the way out of a mod).
+    void ignoreMods() { ignoreMods_ = true; }
 
     // Mounts an archive by its path relative to the install folder
     // ("textures.dat", "cars/350z.dat"). Later mounts are searched first.
@@ -84,8 +89,11 @@ public:
 private:
     // A mod's copy of `name` from a mounted archive, or of a loose file.
     std::optional<std::vector<uint8_t>> modFile(const std::string& name, bool fromArchive) const;
+    // The mods read through: the layers', none when ignored.
+    const std::vector<Mod>& mods() const;
 
     std::string installDir_;
+    bool ignoreMods_ = false;
     // Shared by every GameFiles (archiveAt): an archive's entry table is
     // read once a run, not each time a screen opens one (slow from a
     // console's card). Reads are safe from any thread (DatArchive).

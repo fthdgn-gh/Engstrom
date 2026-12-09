@@ -241,7 +241,17 @@ SessionEnd runSession(Session& session) {
     // The port's flow, then each mod's: each changes what it names.
     const auto flowFiles = core::GameFiles::readConfigLayers("frontend.toml");
     if (flowFiles.empty()) throw std::runtime_error("no config/frontend.toml next to the executable");
-    for (const core::GameFiles::ConfigText& file : flowFiles) flow.add(file.text, file.source);
+    // The MODS screen is the way out of a mod: no mod changes it, its
+    // messages, the main menu's way to it, or what the main menu is.
+    flow.add(flowFiles[0].text, flowFiles[0].source);
+    flow.lock("window", "mods_bg");
+    flow.lock("window", "mods");
+    flow.lock("message", "mods_failed");
+    flow.lock("message", "mods_write_failed");
+    flow.lock("window", "menu", "mods");
+    flow.lock("window", "menu", {}, "kind");
+    flow.lock("window", "menu", {}, "menu");
+    for (size_t i = 1; i < flowFiles.size(); ++i) flow.add(flowFiles[i].text, flowFiles[i].source, true);
     core::GameFiles files(settings.gameDir);
     files.mount("scripts.dat");
     // The language everything is read in: the options', else the original
