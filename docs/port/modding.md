@@ -417,13 +417,17 @@ stops a download and returns to the tree, which shows what was installed
 of its own (`play::ModDownloads`); the frame loop only reads its state.
 
 **Catalogs** are TOML files at an `https` address. The port's
-`config/catalogs.toml` names EX's (its latest release's `catalog.toml`);
-a player adds others in their user folder's `catalogs.toml` (same form,
+`config/catalogs.toml` names **Engstrom Mods**, a repository of its own
+(`Engstrom-Mods`) that holds no mods, only an entry per mod (`mods/<id>.toml`:
+where its zip is, its size and SHA-256) and the `catalog.toml` its
+`tools/build_catalog.py` builds from them. Anyone adds their mod with a pull
+request; its checks download the zip and check it as Engstrom will. EX is
+its first mod. A player adds others in their user folder's `catalogs.toml` (same form,
 read after the port's). No mod can add a catalog: neither file is read
 through the layers.
 
 ```toml
-catalogs = ["https://github.com/<owner>/<repo>/releases/latest/download/catalog.toml"]
+catalogs = ["https://example.org/engstrom/catalog.toml"]
 ```
 
 A catalog (`net::parseCatalog`):
@@ -445,7 +449,9 @@ size        = 123134            # bytes
 sha256      = "5d91..."
 ```
 
-EX's `tools/package.py` writes the zip and this catalog for a release.
+A zip's address names its version (a release's own, never `latest`): the
+size and SHA-256 are that zip's. EX's `tools/package.py` writes the zip and
+its entry for Engstrom Mods.
 
 **Installing** (`net::ModInstaller`): the zip is downloaded into the user
 folder's `mod-downloads/` (size and SHA-256 checked as it arrives), unpacked

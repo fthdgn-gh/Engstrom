@@ -4,5 +4,6 @@
 #
 #   catalogs = ["https://example.org/engstrom/catalog.toml"]
 
-# Engstrom eXtended: its latest release's catalog.toml (EX's tools/package.py).
-catalogs = ["https://github.com/fthdgn-gh/Engstrom-eXtended/releases/latest/download/catalog.toml"]
+# Engstrom Mods: the shared catalog anyone adds their mod to (a repository
+# of its own; Engstrom eXtended is its first mod).
+catalogs = ["https://raw.githubusercontent.com/fthdgn-gh/Engstrom-Mods/main/catalog.toml"]
