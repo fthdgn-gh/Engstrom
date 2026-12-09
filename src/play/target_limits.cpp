@@ -2,6 +2,7 @@
 
 #include "core/config_file.h"
 #include "core/game_files.h"
+#include "core/layers.h"
 #include "core/log.h"
 #include "platform/platform.h"
 
@@ -38,7 +39,12 @@ TargetLimits readLimits() {
 } // namespace
 
 const TargetLimits& targetLimits() {
-    static const TargetLimits limits = readLimits();
+    static TargetLimits limits = readLimits();
+    static unsigned readIn = core::layersGeneration();
+    if (readIn != core::layersGeneration()) {  // the mods changed: read again
+        limits = readLimits();
+        readIn = core::layersGeneration();
+    }
     return limits;
 }
 

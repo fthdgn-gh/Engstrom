@@ -2,9 +2,14 @@
 
 // Where the port reads data from, above the user's Juiced install
 // (docs/port/modding.md, "Layers"): the port's own folder (its config/
-// files) and the enabled mods, in load order. Set once at startup
-// (setLayers); core::GameFiles consults it on every read. Without a call,
+// files) and the enabled mods, in load order. Set at startup and again when
+// the MODS screen changes the mods (setLayers, with nothing reading files
+// meanwhile); core::GameFiles consults it on every read. Without a call,
 // there are no mods and config/ is looked for next to the working folder.
+//
+// Anything kept from files beyond one run of the front end (a table read
+// once) keeps the generation it was read in and reads again when
+// layersGeneration() has moved on.
 
 #include <string>
 #include <vector>
@@ -12,15 +17,15 @@
 namespace core {
 
 struct Mod {
-    std::string id;           // mod.toml `id` (the folder's name without one)
-    std::string name;         // `name`, for people
-    std::string version;      // `version`
-    std::string author;       // `author`
-    std::string description;  // `description`
-    std::vector<std::string>
-        needs;                           // `requires = ["id", ...]`: mods it needs, loaded before it
+    std::string id;                      // mod.toml `id` (the folder's name without one)
+    std::string name;                    // `name`, for people
+    std::string version;                 // `version`
+    std::string author;                  // `author`
+    std::string description;             // `description`
+    std::vector<std::string> needs;      // `requires = ["id", ...]`: mods it needs, loaded before it
     std::vector<std::string> conflicts;  // `conflicts = ["id", ...]`: mods it cannot run with
     std::string folder;                  // its folder, absolute
+    std::string path;                    // its place under mods/ ('/' between folders), as load-order.toml names it
 };
 
 struct Layers {
@@ -30,14 +35,17 @@ struct Layers {
 
 void setLayers(Layers layers);
 const Layers& layers();
+// Counts setLayers calls: a cache read under an older one is stale.
+unsigned layersGeneration();
 
-// The mods in `modsDir` (usually <port>/mods): those listed in
-// load-order.txt, in its order (one folder per line, `pack/mod` inside a
-// pack, '#' comments); without that file every folder holding a mod.toml,
-// in packs too, by name. Then a mod whose requirement is missing, or that
-// conflicts with one enabled before it, is left out (in turn, until none
-// is); a requirement loaded after it is only reported. Problems (a listed
-// folder missing, a malformed manifest) go to `warnings`.
+// The mods in `modsDir` that load (core/mod_tree.h): load-order.toml's
+// enabled ones in its order (`pack/mod` inside a pack, packs to any
+// depth), then any it does not name (new); without that file every mod,
+// packs' too, a pack's own before its insides, by name. A mod whose
+// manifest cannot be read, whose requirement is missing, or that conflicts
+// with one loaded before it, is left out (in turn, until none is). What is
+// left out and why, and a requirement loaded after the mod needing it,
+// go to `warnings`.
 std::vector<Mod> findMods(const std::string& modsDir, std::vector<std::string>* warnings = nullptr);
 
 // A mod.toml's keys (TOML, core/config_file.h; other keys ignored). False

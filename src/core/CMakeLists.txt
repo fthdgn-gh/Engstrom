@@ -11,6 +11,7 @@ add_library(engstrom_core STATIC
     storage.cpp
     jobs.cpp
     layers.cpp
+    mod_tree.cpp
     log.cpp
     sections.cpp
     png.cpp

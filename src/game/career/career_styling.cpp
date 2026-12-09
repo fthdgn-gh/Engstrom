@@ -1,6 +1,7 @@
 #include "game/career/career_styling.h"
 
 #include "core/crt_random.h"
+#include "core/layers.h"
 #include "core/text.h"
 
 #include <map>
@@ -30,7 +31,9 @@ namespace {
 const std::map<const assets::CarPart*, std::string>& drawnBrands(const CareerData& data) {
     static std::map<const assets::CarPart*, std::string> brands;
     static const CareerData* drawnFor = nullptr;
-    if (drawnFor != &data) {
+    static unsigned drawnIn = 0;  // (new data after the mods change may sit where the old was)
+    if (drawnFor != &data || drawnIn != core::layersGeneration()) {
+        drawnIn = core::layersGeneration();
         brands.clear();
         core::CrtRandom random;
         for (const assets::CarDef& def : data.parts->carDefs.cars) {

@@ -240,40 +240,69 @@ what players could change in it.
 ## Mods on disk
 
 ```
-mods/                     next to the port (the viewer: --mods DIR, --no-mods)
-  load-order.txt          enabled mods, first loaded first (the mod manager writes it)
+mods/                     in the player's folder, beside settings.toml (the viewer: --mods DIR, --no-mods)
+  load-order.toml         every mod known, in load order, each on or off (the MODS screen writes it)
   skyline-r34/
     mod.toml
     cars/...              the game's loose folders, mirrored
     scripts/...           an archive's files: scripts.dat's in scripts/
     config/...            the port's config files
-  rally-pack/             a pack: a folder of mods
-    gravel-tyres/
-      mod.toml
-    forest-routes/
-      mod.toml
+  engstrom-ex/            a pack that is a mod too: its own files, and mods inside
+    mod.toml
+    rally/                a pack: a folder of mods and packs, to any depth
+      gravel-tyres/
+        mod.toml
+      forest-routes/
+        mod.toml
 ```
+
+`mods/` is in the player's own folder on every target (where settings.toml
+is: the PS5's `/data/engstrom/mods`, the Vita's `ux0:data/Engstrom/mods`,
+the Switch 2's `sdmc:/switch/engstrom/mods`), never beside the program,
+which a console update replaces and may not let the game write to.
 
 A mod mirrors the install. A file in a `.dat` archive is replaced by the
 same name in a folder named after the archive (`scripts/dynamic_350z.txt`
 for scripts.dat's), a loose file by the same path, and the port's own files
 by `config/<name>`; names match in any case. The last mod loaded wins.
 
-`load-order.txt` lists folders, one a line (`pack/mod` inside a pack, `#`
-comments). Without it every folder holding a `mod.toml`, packs' too, is
-enabled, by name. A listed folder that is missing, or a manifest the
-loader cannot read, is reported and left out.
+A folder holding a `mod.toml` is a mod; a folder with a mod somewhere
+inside is a pack, to any depth, and a mod may hold mods too. Folders with
+no mod inside are a mod's content, not listed (`core::scanMods`,
+core/mod_tree.h).
+
+`load-order.toml` keeps every mod it knows, first loaded first, each by
+its path under `mods/` ('/' between folders, case ignored):
+
+```toml
+[[mod]]
+path = "engstrom-ex"
+enabled = true
+
+[[mod]]
+path = "engstrom-ex/rally/gravel-tyres"
+enabled = false      # switched off: it keeps its place
+```
+
+A mod the file does not name is new: it is switched on and loads after the
+others (the MODS screen marks it, and its next save lists it). An entry
+whose folder is gone is dropped. Without the file every mod loads, a pack's
+own before its insides, by name; a file that is not TOML is reported and
+taken as no file.
 
 `mod.toml`: `id`, `name`, `version`, `author`, `description`,
 `requires = ["id", ...]` (mods it needs, loaded before it) and
-`conflicts = ["id", ...]`. A mod whose requirement is not enabled is left
-out, as is the later of two that conflict, and a requirement loaded after
-the mod needing it is reported. To come: a port version requirement,
-reports of two mods replacing the same file, and `.zip` mods.
+`conflicts = ["id", ...]`. Every mod that can load does: one whose
+manifest cannot be read, whose requirement is not loaded, or that
+conflicts with one loaded before it, is left out with that problem
+(`core::resolveMods`), and the MODS screen shows it under the mod. A
+requirement loaded after the mod needing it is reported. To come: a port
+version requirement, reports of two mods replacing the same file, and
+`.zip` mods.
 
-**Built** (`core::Layers`, `core::findMods`, `core::GameFiles`): the layers,
-`load-order.txt`, packs, the manifest with requirements and conflicts;
-the viewer loads mods.
+**Built** (`core::Layers`, `core::findMods`, `core::scanMods`,
+`core::GameFiles`): the layers, `load-order.toml`, packs to any depth, the
+manifest with requirements and conflicts; the viewer loads mods.
 The check tools (replaycheck, racecheck, assetcheck) read the game as it
 is.
 
@@ -283,7 +312,7 @@ modding reference.
 
 ## Order of work
 
-1. The layered file system, `mods/`, `mod.toml` and `load-order.txt`
+1. The layered file system, `mods/`, `mod.toml` and `load-order.toml`
    (built). Everything else depends
    on it.
 2. Registries with ids, each as its system is worked on: parts first, then

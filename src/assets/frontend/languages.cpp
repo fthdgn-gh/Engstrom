@@ -3,6 +3,7 @@
 #include "assets/frontend/game_text.h"
 #include "core/config_file.h"
 #include "core/game_files.h"
+#include "core/layers.h"
 #include "core/log.h"
 #include "core/text.h"
 
@@ -65,8 +66,14 @@ void setLanguage(const Language& language) {
 }
 
 std::string portText(const std::string& key, const std::string& fallback) {
-    // Each language's table read once (the port's file, then each mod's).
+    // Each language's table read once (the port's file, then each mod's),
+    // again when the mods change.
     static std::map<std::string, std::map<std::string, std::string>> tables;
+    static unsigned readIn = core::layersGeneration();
+    if (readIn != core::layersGeneration()) {
+        tables.clear();
+        readIn = core::layersGeneration();
+    }
     const auto table = [](const std::string& id) -> const std::map<std::string, std::string>& {
         auto known = tables.find(id);
         if (known != tables.end()) return known->second;

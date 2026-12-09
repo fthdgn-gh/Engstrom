@@ -3,6 +3,7 @@
 #include "assets/frontend/languages.h"
 
 #include "assets/graphics/ddt_texture.h"
+#include "core/layers.h"
 #include "core/log.h"
 #include "core/png.h"
 #include "core/text.h"
@@ -381,7 +382,12 @@ gfx::TextureId UiScreen::texture(const std::string& name) {
                     std::vector<uint8_t> rgba;
                     bool ok = false;
                 };
-                static std::map<std::string, Sheet> sheets;
+                static std::map<std::string, Sheet> sheets;  // read again when the mods change
+                static unsigned readIn = core::layersGeneration();
+                if (readIn != core::layersGeneration()) {
+                    sheets.clear();
+                    readIn = core::layersGeneration();
+                }
                 auto [found, fresh] = sheets.try_emplace(path);
                 Sheet& sheet = found->second;
                 if (fresh) {
