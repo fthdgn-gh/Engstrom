@@ -10,11 +10,12 @@
 # - No precompiled headers (SDL's SDL_internal.h): ccache cannot cache a
 #   compile that uses one, so SDL's sources were compiled every run.
 # - The feature checks' results (tools/ci_cmake_checks.sh) from
-#   build/cmake-checks.cmake when CI kept it or an earlier configure of the
+#   build/cmake-checks-<target>.cmake (the preset less -release: both builds
+#   of a target share them) when CI kept it or an earlier configure of the
 #   job wrote it; written after the first configure without one.
 set -euo pipefail
 preset=${1:?usage: ci_configure.sh PRESET}
-checks=build/cmake-checks.cmake
+checks=build/cmake-checks-${preset%-release}.cmake
 args=(--preset "$preset"
     -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
     -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON)

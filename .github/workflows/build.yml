@@ -53,8 +53,7 @@ jobs:
     uses: ./.github/workflows/desktop.yml
     with:
       targets: >-
-        [{"target": "macos-arm64", "os": "macos-15", "tests": true},
-         {"target": "macos-x64", "os": "macos-15", "tests": false}]
+        [{"target": "macos-arm64", "os": "macos-15", "tests": true, "also": "macos-x64"}]
 
   ps5:
     name: ps5
