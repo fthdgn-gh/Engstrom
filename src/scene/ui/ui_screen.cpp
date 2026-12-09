@@ -561,10 +561,21 @@ void UiScreen::quad(gfx::Device& device, const float c[4][2], gfx::TextureId tex
     call.wholeFrame = wholeFrame_;
     std::copy(clip_, clip_ + 4, call.scissor);
     call.fog = false;
-    call.uvOffset[0] = uv[0];
-    call.uvOffset[1] = uv[1];
-    call.uvScale[0] = uv[2] - uv[0];
-    call.uvScale[1] = uv[3] - uv[1];
+    // A range within one repeat of the texture but outside 0..1 (the car
+    // screen's RIGHTARROW, `UVs 0.00 -1.00`: the left arrow flipped, as the
+    // game's repeating sampler draws it) is moved into 0..1, the same
+    // picture under the clamped sampler.
+    float u0 = uv[0], v0 = uv[1], u1 = uv[2], v1 = uv[3];
+    const auto intoRange = [](float& a, float& b) {
+        const float base = std::floor(std::min(a, b));
+        if (base != 0.0f && std::max(a, b) <= base + 1.0f) a -= base, b -= base;
+    };
+    intoRange(u0, u1);
+    intoRange(v0, v1);
+    call.uvOffset[0] = u0;
+    call.uvOffset[1] = v0;
+    call.uvScale[0] = u1 - u0;
+    call.uvScale[1] = v1 - v0;
     std::memcpy(call.tint, colour, sizeof call.tint);
     if (cornerColours) {
         call.shading = gfx::Shading::Prelit;
