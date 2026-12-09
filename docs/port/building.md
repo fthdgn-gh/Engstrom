@@ -417,11 +417,17 @@ the patch, plays a race as Vulkan draws it (an arcade race at 1080p and
 `.github/workflows/build.yml` builds every target on each push to `main`,
 each pull request and on demand (Actions, "Build", "Run workflow"):
 Windows x64 and ARM64 (llvm-mingw, FFmpeg in MSYS2), Linux x64 and ARM64
-(native runners), macOS Apple silicon and Intel (the Intel one built on
-Apple silicon). Each runs the developer build, its tests where the runner
-can run them (not Windows ARM64 or macOS Intel), checks the Metal shaders
-on macOS, then the release build, uploaded as the artifact
-`engstrom-<version>-<target>` (the game, `config/`, `data/`, the licence).
+(native runners), macOS Apple silicon and Intel (one job on an Apple
+silicon runner: the Intel build after the other, so a run waits for one
+macOS runner, not two). Where the runner can run the tests (not Windows
+ARM64 or macOS Intel), the developer build and its tests; the Metal
+shaders checked on macOS; then the release build, uploaded as the
+artifact `engstrom-<version>-<commit>-<target>` (the game, `config/`,
+`data/`, the licence). Configures go through `tools/ci_configure.sh`:
+ccache as the build's launcher, no precompiled headers (ccache cannot
+cache their compiles), and the feature checks' results kept between runs
+(`tools/ci_cmake_checks.sh`) while the runner image, the toolchain and the
+CMake files stay the same.
 The desktops are a job per operating system (`windows`, `linux`, `macos`),
 each running its targets through `.github/workflows/desktop.yml`, so a
 late or failing macOS runner holds up nothing else and is re-run on its
@@ -430,9 +436,9 @@ The PS5 title, the Vita's VPK and the Switch 2's NRO are jobs of their
 own, `-ps5`, `-vita` and `-switch2` ([ps5.md](ps5.md), [vita.md](vita.md),
 [switch2.md](switch2.md)). Android's job, `-android`, builds the Gradle
 project's debug APK for both ABIs ([android.md](android.md)); it stays
-out of releases until the release APK is signed. `<version>` is the project's
-version, followed by the commit unless the run is a release tag
-(`0.0.2-1a2b3c4`; `tools/ci_version.sh`). A newer push to the same branch
+out of releases until the release APK is signed. `<version>-<commit>` is the project's
+version and the commit (`0.0.2-1a2b3c4`; `tools/ci_version.sh`); a
+release renames them without the commit. A newer push to the same branch
 cancels the run before it.
 
 Each artifact carries a build provenance attestation (pushes and manual
