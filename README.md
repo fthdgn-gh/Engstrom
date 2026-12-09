@@ -97,10 +97,6 @@ folder, or use `--game` as above.
 4. Start Engstrom from the home screen, where ShadowMountPlus lists the
    titles in `/data/homebrew/`.
 
-Or, instead of steps 1, 2 and 4, install `engstrom-<version>-ps5.pkg` with
-a package installer (etaHEN's): a debug package, for consoles that take
-them (not tried on a console yet). Use the folder or the package, not both.
-
 Settings, saves and the log: `/data/engstrom/` too (an update leaves it
 alone). To bring your PC profiles over, copy the PC game's `SAVE` folder
 there as `/data/engstrom/game-saves/`.

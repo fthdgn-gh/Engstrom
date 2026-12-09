@@ -73,16 +73,19 @@ debug licence; without one the title shows a lock) and LibProsperoPKG's
 makes `sce_sys/icon0.dds` from `icon0.png`. `eboot.bin` and `libc.prx` are
 fake-signed already and go in unchanged. The outer seed is taken from
 `eboot.bin`'s digest, so a build packs to the same bytes each time. CI
-makes it in the `ps5` job; a release carries it as
-`engstrom-<version>-ps5.pkg`.
+makes it in the `ps5` job (its artifact; not in releases, below).
 
 Installed, the title lives where the system keeps installed games (its own
-files read-only, as in a folder title); the game's files and Engstrom's
-own stay in `/data/engstrom/` either way. The folder title and the package
+files read-only, as in a folder title). The folder title and the package
 have the same title ID: use one or the other.
 
-**Open:** not installed on a console yet. Installing debug packages needs
-a console whose firmware and kernel patches (kstuff) allow them.
+**Open:** the package is not in releases. Installed (2026-12-09, etaHEN's
+installer), the title runs in the console's sandbox: it sees its own
+folder and none of `/data`, so it never finds `/data/engstrom/` (its log
+there stays untouched). The folder title, started by ShadowMountPlus, sees
+`/data`. The package needs a way out of the sandbox, or folders a
+sandboxed title can see, before it ships; CI still builds it (the `ps5`
+job's `-ps5-pkg` artifact) for trying.
 
 ## The console's specifics
 

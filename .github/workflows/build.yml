@@ -458,21 +458,21 @@ jobs:
           title_id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["titleId"])' cmake/ps5/sce_sys/param.json)
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --paginate -q '.artifacts[] | "\(.id) \(.name)"' |
           while read -r id name; do
-            # Not Android's debug APK (not a release one until it is signed).
+            # Not Android's debug APK (not a release one until it is signed),
+            # nor the PS5's package (installed, its sandbox hides /data:
+            # docs/port/ps5.md, "The package").
             [ "$name" = "engstrom-$VERSION-android" ] && continue
+            [ "$name" = "engstrom-$VERSION-ps5-pkg" ] && continue
             file=$name.zip
             [ "$name" = "engstrom-$VERSION-ps5" ] && file=$title_id.zip
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "release/$file"
           done
           cd release
-          [ "$(ls *.zip | wc -l)" -eq 10 ] || { echo "expected 10 files" >&2; exit 1; }
+          [ "$(ls *.zip | wc -l)" -eq 9 ] || { echo "expected 9 files" >&2; exit 1; }
           # The Vita's VPK on its own too, from its zip (attested by the vita
           # job as well): the stores' downloaders (VitaDB) install a VPK.
           unzip -p "engstrom-$VERSION-vita.zip" engstrom-vita.vpk > "engstrom-$VERSION-vita.vpk"
-          # The PS5 package only on its own (attested by the ps5 job).
-          unzip -p "engstrom-$VERSION-ps5-pkg.zip" engstrom-ps5.pkg > "engstrom-$VERSION-ps5.pkg"
-          rm "engstrom-$VERSION-ps5-pkg.zip"
-          sha256sum *.zip *.vpk *.pkg > SHA256SUMS
+          sha256sum *.zip *.vpk > SHA256SUMS
           cat SHA256SUMS
 
       - name: Draft release
@@ -490,4 +490,4 @@ jobs:
           Every file is an artifact of [this tag's Build run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID), byte for byte, each with a build attestation: \`gh attestation verify <file> -R $GITHUB_REPOSITORY\`. Checksums in \`SHA256SUMS\`.
           EOF
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Engstrom $VERSION" \
-            --notes-file notes.md release/*.zip release/*.vpk release/*.pkg release/SHA256SUMS
+            --notes-file notes.md release/*.zip release/*.vpk release/SHA256SUMS
