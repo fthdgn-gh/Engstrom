@@ -1093,6 +1093,15 @@ void Vehicle::limitTilt() {
     updateWheelCentres();
 }
 
+void Vehicle::scrape(float seconds) {
+    const bool track = std::any_of(contacts_.begin(), contacts_.end(), [](const BodyContact& c) { return !c.other; });
+    if (!track) return;
+    const float speed = length(state_.momentum * invMass_);
+    if (!(speed > 20.0f)) return;
+    const float cut = std::clamp(30.0f * seconds, 0.0f, speed);
+    state_.momentum = state_.momentum * ((speed - cut) / (speed + 1.1920929e-7f));
+}
+
 void Vehicle::step(float seconds, const VehicleControls& controls, const CollisionMesh* ground,
                    const std::vector<Vehicle*>& others) {
     const float dt = seconds * timeFactor_;

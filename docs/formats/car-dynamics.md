@@ -499,6 +499,14 @@ The port: `game::OffroadDrag`, `physics::Vehicle::addExternalForce`.
 Coasting from 27 m/s for 2 s on flat ground: 19.4 m/s on tarmac, 9.0 m/s on
 sand.
 
+### Scraping the track
+
+Once a frame, after the tilt limit: when any of the body's contacts of the
+frame's last step is with the track (no other car), and the car moves at
+over 20 m/s, its speed is cut by 30 m/s a second (by the frame's time, at
+most to a stop), the direction kept. A wall slide or a grounded floor at
+speed brakes the car at about 3 g. Every car, the player's too.
+
 ### Collision meshes (`.ocd`)
 
 In the car archives: `mesh\<car>_chass_shad.ocd` is the hull a

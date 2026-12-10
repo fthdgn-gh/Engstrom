@@ -107,6 +107,10 @@ public:
     // pitch or roll past 60 degrees clamped (the orientation rebuilt in the
     // game's own Euler order, that axis' world angular momentum zeroed).
     void limitTilt();
+    // The racer's frame update, after limitTilt: a body touching the track
+    // (a contact of the last step with no other car) above 20 m/s loses
+    // 30 m/s a second, its direction kept (car-dynamics.md, "Collisions").
+    void scrape(float seconds);
     void setLocalVelocity(core::Vec3 velocity);
     // A force and torque from outside the physics (N, N m, in the car's
     // frame) for the next step only: the game's external force and torque,

@@ -424,6 +424,7 @@ void RaceSession::step() {
             car.vehicle->setLocalVelocity({0.0f, 0.001f, 0.0f});
         }
         car.vehicle->limitTilt();  // the racer's frame update, after the step
+        car.vehicle->scrape(kStep);
         if (keyed) {
             car.vehicle->pullTo(key.position, key.qx, key.qy, key.qz, key.qw, 0.7f);
             car.vehicle->setSpins(key.wheelSpin, key.rpm);

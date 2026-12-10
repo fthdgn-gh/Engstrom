@@ -127,6 +127,7 @@ void Dynamometer::frame() {
     v.step(kFrame, c, ground_.get());
     v.holdInPlace();
     v.limitTilt();  // the racer's frame update (its order against the hold open)
+    v.scrape(kFrame);
     readouts();
     // INITIALIZING's 4 s: then third gear (pressed down), ANALYZING.
     if (state_ == State::Initializing) {
