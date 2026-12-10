@@ -447,6 +447,32 @@ airfoil's force is not), and its `DragCoefficient` adds to the car's.
 `physics::Vehicle` (the airfoils), `game::applyParts` and
 `game::markBodyKit` (which cars have a custom kit).
 
+### The race's tuning
+
+Each car in a race drives its own copy of its dynamics, which the race
+tunes after the car's body is built. So the inverse mass, the inertia and
+the springs (`k` is fixed when the file is read) keep the file's values;
+only what is read live changes:
+
+- **The opponents' cars:** `LocalGravity` × 1.2, and `Mass` capped at
+  1666 kg. That mass and `LocalGravity` feed gravity
+  (`10 × LocalGravity × Mass`), the tyres' scale and the body contacts'
+  weight share, so an opponent's car presses down 1.2 times as hard (a car
+  over 1666 kg less) against its unchanged inertia: more grip, and a deeper
+  sag on its springs.
+- **The player's car:** `LocalGravity` + 0.05 for a rear-driven car, − 0.05
+  for the four-wheel-drive and turbo class (the class of the opponents'
+  cornering table, docs/formats/opponents.md "Car classes"); a front-driven
+  car keeps its own.
+
+The port: `game::RaceSession::addCar`, `physics::Vehicle::tuneForRace`.
+**Open:** the opponents' path also sets `SteeringSpeed` 2 and the centre of
+gravity's z (0.25 for a rear-driven car, else 0.1) after the body is built,
+and the player's path sets that z before it, from the front and rear wheels'
+places and `FrontWeightDistribution`; which of these reach the physics is
+not proven, so the port keeps the file's. Whether the dyno and the
+test drive's cut scene tune their cars is open too (the port does not).
+
 ### Tilt limit
 
 Once a frame, after the frame's physics steps, every car (the player's and

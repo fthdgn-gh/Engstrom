@@ -107,6 +107,17 @@ public:
     // pitch or roll past 60 degrees clamped (the orientation rebuilt in the
     // game's own Euler order, that axis' world angular momentum zeroed).
     void limitTilt();
+    // The race's tuning of its own copy of the car (docs/formats/
+    // car-dynamics.md, "The race's tuning"): only what the game reads live
+    // changes, the LocalGravity of gravity, the tyres and the body contacts'
+    // weight share, and the mass gravity and that share take. The springs,
+    // the inverse mass and the inertia keep the file's.
+    void tuneForRace(float localGravity, float gravityMass) {
+        localGravity_ = localGravity;
+        gravityMass_ = gravityMass;
+    }
+    float localGravity() const { return localGravity_; }
+    float mass() const { return mass_; }
     // The racer's frame update, after limitTilt: a body touching the track
     // (a contact of the last step with no other car) above 20 m/s loses
     // 30 m/s a second, its direction kept (car-dynamics.md, "Collisions").
@@ -292,7 +303,7 @@ private:
     void automaticGearbox(float dt);                              // shifts while `automatic`
 
     // Parameters.
-    float mass_ = 0, invMass_ = 0, localGravity_ = 1, timeFactor_ = 1;
+    float mass_ = 0, invMass_ = 0, gravityMass_ = 0, localGravity_ = 1, timeFactor_ = 1;
     float drag_ = 0;  // DragCoefficient: N per (m/s)^2
     // Airfoils: their point from the centre of gravity and force per (m/s)^2
     // (both in the car's frame), and their drag.

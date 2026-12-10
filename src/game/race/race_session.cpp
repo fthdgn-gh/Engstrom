@@ -3,6 +3,7 @@
 #include "core/text.h"
 #include "game/ai/ai_controls.h"
 #include "game/ai/race_line_geometry.h"
+#include "game/race/race_car.h"
 
 #include <algorithm>
 #include <cmath>
@@ -51,6 +52,30 @@ RaceSession::RaceSession(const assets::RouteSpline& route, const physics::Collis
     }
 }
 
+namespace {
+
+// The race's tuning of each car's own copy of its dynamics, by who drives it
+// and the car's class (the cornering table's: 0.95 rear-driven, 1.1 the
+// four-wheel-drive and turbo cars). The opponents' cars weigh 1.2 times
+// (LocalGravity) with their mass capped at 1666 kg for gravity; the
+// player's rear-driven cars +0.05 LocalGravity, the others of class 2
+// -0.05. docs/formats/car-dynamics.md, "The race's tuning".
+void tuneForRace(physics::Vehicle& v, bool player, float cornering) {
+    const int carClass = cornering < 1.0f ? 1 : cornering > 1.0f ? 2 : 0;
+    float lg = v.localGravity(), mass = v.mass();
+    if (!player) {
+        if (mass > 1666.0f) mass = 1666.0f;
+        lg *= 1.2f;
+    } else if (carClass == 1) {
+        lg += 0.05f;
+    } else if (carClass == 2) {
+        lg -= 0.05f;
+    }
+    v.tuneForRace(lg, mass);
+}
+
+} // namespace
+
 int RaceSession::addCar(const std::string& name, const assets::CarDynamics& dynamics, bool player,
                         physics::VehicleShapes shapes, float skill, bool named,
                         const physics::VehicleUpgrades& upgrades, const FittedParts& parts) {
@@ -59,6 +84,7 @@ int RaceSession::addCar(const std::string& name, const assets::CarDynamics& dyna
     car.player = player;
     if (player) car.seat = seats();  // the next player
     car.vehicle = std::make_unique<physics::Vehicle>(dynamics, upgrades, std::move(shapes));
+    tuneForRace(*car.vehicle, player, carCornering(name, dynamics));
     car.topTorqueRpm = dynamics.torqueCurveRpm.empty() ? 0.0f : dynamics.torqueCurveRpm.back();
     car.parts = parts;
     car.effects = CarEffects(uint32_t(cars_.size() + 1) * 40503u);

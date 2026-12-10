@@ -63,6 +63,7 @@ Vehicle::Vehicle(const assets::CarDynamics& car, const VehicleUpgrades& upgrades
     for (const char c : car.name) shiftDraw_ = (shiftDraw_ ^ uint8_t(c)) * 16777619u;
     if (shiftDraw_ == 0) shiftDraw_ = 1;
     mass_ = car.mass;
+    gravityMass_ = car.mass;
     invMass_ = mass_ > 0 ? 1.0f / mass_ : 0.0f;
     localGravity_ = car.localGravity;
     drag_ = car.dragCoefficient;
@@ -490,7 +491,7 @@ void Vehicle::collide(const CollisionMesh* ground, const std::vector<Vehicle*>& 
     int rigid = 0;
     for (const BodyContact& c : contacts_) rigid += c.params->kind == assets::DynamicsContact::Kind::Rigid;
     if (rigid > 0) {
-        const float share = localGravity_ * mass_ * 10.0f / float(rigid);
+        const float share = localGravity_ * gravityMass_ * 10.0f / float(rigid);
         for (BodyContact& c : contacts_) {
             if (c.params->kind != assets::DynamicsContact::Kind::Rigid) continue;
             c.weight = (c.normal.y > 0.0f && !c.other) ? share * c.normal.y : 0.0f;
@@ -869,7 +870,7 @@ Vehicle::Derivative Vehicle::evaluate(const State& s, float dt) {
 
     // The body's force and torque, world: gravity (10 m/s^2 x LocalGravity)
     // and the external push, then each contact's at its arm.
-    Vec3 force{0, -10.0f * localGravity_ * mass_, 0};
+    Vec3 force{0, -10.0f * localGravity_ * gravityMass_, 0};
     Vec3 torque{0, 0, 0};
     force = force + r * externalForce_;
     torque = torque + r * externalTorque_;
