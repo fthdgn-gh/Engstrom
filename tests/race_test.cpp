@@ -995,9 +995,10 @@ int main() {
     // A mod's car after the game's: a new id adds, an id again replaces the
     // first in its place; BORROW lists the cars it borrows from.
     {
-        const std::string text = "[BeginCar] A \"AY\"\nVALUE 1\n[EndCar]\n[BeginCar] B \"BEE\"\n[EndCar]\n"
-                                 "[BeginCar] a \"MOD AY\"\nVALUE 2\nBORROW monaro\n[EndCar]\n"
-                                 "[BeginCar] commodore \"COMMODORE\"\nBORROW monaro\n[EndCar]\n";
+        const std::string text =
+            "[BeginCar] A \"AY\"\nVALUE 1\n[EndCar]\n[BeginCar] B \"BEE\"\n[EndCar]\n"
+            "[BeginCar] a \"MOD AY\"\nVALUE 2\nBORROW monaro\n[EndCar]\n"
+            "[BeginCar] commodore \"COMMODORE\"\nBORROW monaro\n[EndCar]\n";
         const assets::CarDefs defs = assets::parseCarDefs(std::vector<uint8_t>(text.begin(), text.end()));
         check(defs.cars.size() == 3 && defs.cars[0].displayName == "MOD AY" && defs.cars[0].value == 2 &&
                   defs.cars[1].id == "B" && defs.cars[2].id == "commodore",
@@ -1400,24 +1401,65 @@ int main() {
     }
 
     {
-        // The STEERING WHEEL page: a wheel is linear x (sensitivity + 1) and
-        // followed at once; without speed-dependent steering a pad's target
-        // does not shrink with speed.
+        // The STEERING WHEEL page and the setup's MULTI-TURN WHEEL: a pad
+        // through (1.1 - 1.1 s) + 0.07, always shrunk with speed; a wheel at
+        // once through (1.65 - 1.65 s) + 0.8; a multi-turn wheel linear x
+        // (sensitivity + 1).
         physics::Vehicle car(makeCar());
         game::PlayerInput::Raw half;
         half.steering = 0.5f;
-        game::PlayerInput wheel(1.0f), pad(1.0f), flat(1.0f);
+        game::PlayerInput multi(1.0f), wheel(1.0f), pad(1.0f), padFlat(1.0f);
+        multi.setWheel(true, true, true);
         wheel.setWheel(true, true);
-        flat.setWheel(false, false);
+        padFlat.setWheel(false, false);
+        const float m = multi.update(half, car, 1.0f / 60.0f).steering;
         const float w = wheel.update(half, car, 1.0f / 60.0f).steering;
         float p = 0, f = 0;
         for (int i = 0; i < 300; ++i) {  // standing still: the shrink is 1 either way
             p = pad.update(half, car, 1.0f / 60.0f).steering;
-            f = flat.update(half, car, 1.0f / 60.0f).steering;
+            f = padFlat.update(half, car, 1.0f / 60.0f).steering;
         }
-        check(std::fabs(w - std::min(1.0f, 0.83f * 0.75f)) < 1e-5f && std::fabs(p - f) < 1e-5f &&
-                  std::fabs(p - 0.83f * std::pow(0.5f, 1.625f)) < 1e-4f,
-              "steering: a wheel at once and linear; a pad through its curve");
+        check(std::fabs(m - std::min(1.0f, 0.83f * 0.75f)) < 1e-5f &&
+                  std::fabs(w - 0.83f * std::pow(0.5f, 1.625f)) < 1e-4f && std::fabs(p - f) < 1e-5f &&
+                  std::fabs(p - 0.83f * std::pow(0.5f, 0.62f)) < 1e-4f,
+              "steering: a multi-turn wheel linear, a wheel at once through its curve, a pad through its own");
+        // The stick thrown the other way: the turn drops to straight at once.
+        game::PlayerInput flick(1.0f);
+        game::PlayerInput::Raw left, right;
+        left.steering = -1.0f;
+        right.steering = 1.0f;
+        for (int i = 0; i < 120; ++i) flick.update(left, car, 1.0f / 60.0f);
+        const float turned = flick.update(right, car, 1.0f / 60.0f).steering;
+        check(turned >= 0.0f && turned < 0.04f, "steering: across the centre it drops to straight first");
+    }
+
+    {
+        // The pedals count past 0.2; the automatic gearbox: REVERSE takes
+        // reverse at any speed, THROTTLE first gear, or neutral when standing
+        // on the brake.
+        physics::Vehicle car(makeCar());
+        game::PlayerInput input(1.0f);
+        game::PlayerInput::Raw light;
+        light.throttle = 0.15f;
+        light.brake = 0.15f;
+        light.handbrake = 0.25f;
+        car.setGear(2);
+        const physics::VehicleControls c = input.update(light, car, 1.0f / 60.0f);
+        const bool deadZones = c.throttle == 0.0f && c.brake == 0.0f && c.handbrake == 1.0f;
+        game::PlayerInput::Raw rev;
+        rev.reverse = 1.0f;
+        input.update(rev, car, 1.0f / 60.0f);
+        const bool reversed = car.gear() == 0;
+        game::PlayerInput::Raw launch;
+        launch.throttle = 1.0f;
+        launch.brake = 1.0f;
+        input.update(launch, car, 1.0f / 60.0f);
+        const bool neutral = car.gear() == 1;
+        game::PlayerInput::Raw go;
+        go.throttle = 1.0f;
+        input.update(go, car, 1.0f / 60.0f);
+        check(deadZones && reversed && neutral && car.gear() == 2,
+              "pedals past 0.2; automatic: REVERSE, neutral on the brake, then first gear");
     }
 
     {

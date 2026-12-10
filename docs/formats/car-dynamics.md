@@ -141,7 +141,9 @@ The state is the centre of gravity's position, an orientation quaternion,
 linear and angular **momentum** (Baraff style), the engine speed and each
 wheel's spin (rad/s). Inertia is `Mass × Inertia` per axis, a diagonal body
 tensor (the 350Z: 1363, 1515, 1212 kg·m²). Momentum is clamped
-to ±150 m/s × Mass sideways and −100…+20 m/s × Mass vertically.
+to ±150 m/s × Mass sideways and −100…+20 m/s × Mass vertically, then the
+angular velocity (world axes, from the world inverse inertia) to ±4π rad/s
+about x and z and ±1.5π about y, the angular momentum made again from it.
 
 Forces for one evaluation:
 
@@ -223,45 +225,49 @@ the tyre contact's forces in `src/physics/vehicle.cpp`.
 
 ### Driver input
 
-Throttle = pedal², brake = pedal³, handbrake on or off. Steering for keys and
-pads aims at `stick × ((1 − mph/140)·0.75 + 0.25)` (a quarter of the lock at
-140 mph), moves towards it at a limited rate (three times faster towards
-the centre; instant on a wheel), and the car gets
-`clamp(SteeringFactor × sensitivity × that)`. The rate and sensitivity are
-the driver's tunable settings, registered by name: "STEERING
-SPEED" 0.61 per second, "CAR SPECIFIC SENSITIVITY" 0.83
-and "SPEED DEPENDANT SENSITIVITY" 0.0017 (a tuning value with the
-range 0.001–0.003; no reader found). The steer angle is
-`MaxSteerAngle × steering`.
+Each pedal counts only past 0.2 (below it, 0): throttle = pedal², brake =
+pedal³, the handbrake on past 0.2 (and on while the race's countdown runs).
+Steering aims at a target, moves towards it at a limited rate, and the car
+gets `clamp(SteeringFactor × sensitivity × that)`. The rate and sensitivity
+are the driver's tunable settings, registered by name: "STEERING SPEED"
+0.61 per second (three times that when the stick does not pull the way the
+turn moves; 3000, at once, with USE STEERING WHEEL), "CAR SPECIFIC
+SENSITIVITY" 0.83 and "SPEED DEPENDANT SENSITIVITY" 0.0017 (a tuning value
+with the range 0.001–0.003; no reader found). When the turn ends up on the
+other side of the target (the stick thrown across), it drops to 0 at once.
+The steer angle is `MaxSteerAngle × steering`.
 
-Before all that, the stick goes through a **response curve**,
-`sign × |stick|^e` (the C runtime's `pow`), with the options
-screen's per-player steering settings (the
-SENSITIVITY slider `s`, 0..1, the inverse of the SPEED SENSITIVE
-toggle):
+The target is the stick through a **response curve**, `sign × |stick|^e`
+(the C runtime's `pow`, held within ±1), with the options screen's
+per-player steering SENSITIVITY slider `s` (0..1), and the speed shrink
+`(1 − mph/140)·0.75 + 0.25` (a quarter at 140 mph):
 
-| Input | Speed sensitive | Steering target |
-|---|---|---|
-| Pad | on | curve with `e = 0.8 + 1.65·(1 − s)`, then the speed shrink above |
-| Pad | off | the curve alone |
-| Wheel  | — | `(s + 1) × stick`, linear |
-| Other | — | curve with `e = 0.05 + 1.1·(1 − s)`, then the speed shrink |
+| USE STEERING WHEEL | MULTI-TURN WHEEL | USE SPEED DEPENDENT STEERING | Target |
+|---|---|---|---|
+| off | — | (not read) | curve with `e = (1.1 − 1.1·s) + 0.07`, then the shrink |
+| on | on | — | `(s + 1) × stick`, linear, held within ±1 |
+| on | off | on | curve with `e = (1.65 − 1.65·s) + 0.8`, then the shrink |
+| on | off | off | the same curve alone |
 
+1.0 adds 0.05 (a double) instead of 1.1's 0.07 for the first row. MULTI-TURN
+WHEEL is the setup tool's (JuicedConfig) checkbox, the registry's `MultiTurn`,
+off unless ticked; the port's `[wheel] multi-turn-wheel` in settings.toml.
 Keys give ±1, which the curve leaves alone. The defaults, as the game's
 WHEEL OPTIONS screen shows them on a profile never changed: USE STEERING
 WHEEL off, USE SPEED DEPENDENT STEERING on, USE FORCE FEEDBACK on, FORCE
-FEEDBACK STRENGTH and STEERING SENSITIVITY at 5 of 10 segments (so
-`s` = 0.5: `e` = 1.63, half stick steers a third). The "wheel" row above is
-then presumably the USE STEERING WHEEL option rather than the device (not
-checked in the code). The port takes the rows as the options set them:
-USE STEERING WHEEL gives the wheel row (the steering then follows at
-once), otherwise the pad row with speed sensitivity as USE SPEED
-DEPENDENT STEERING says; `s` from the slider (0.5 by default; the
-viewer's `--steering-sensitivity`). The device layer also builds an axis
-table, `(1 − a)·x + a·x³` with a = −0.2 when speed-dependent steering is
-on and +0.2 when off; which axis it shapes is not known, so the port does
-not apply it. **Open:** which input counts as "other", `SteeringSpeed`'s use, and
-where the options are stored (the constructor is obfuscated).
+FEEDBACK STRENGTH and STEERING SENSITIVITY at 5 of 10 segments (so `s` =
+0.5: a pad's `e` = 0.62, half stick steers 65 %). The device layer also
+builds an axis table, `(1 − a)·x + a·x³` with a = −0.2 when speed-dependent
+steering is on and +0.2 when off; which axis it shapes is not known, so the
+port does not apply it.
+
+**Gears from the pedals** (automatic gearbox only): REVERSE past 0.2 takes
+reverse at any speed and is the throttle (squared). Otherwise THROTTLE past
+0.2 takes neutral when the car stands (|forward speed| below 0.1 m/s) on a
+brake over 0.9 (cubed: the pedal past about 0.97), so the engine revs on the
+line, or else first gear from reverse or neutral. With manual gears only
+GEAR_UP and GEAR_DOWN change gear (down through neutral to reverse); THROTTLE
+drives in any gear. **Open:** `SteeringSpeed`'s use.
 
 ### Upgrades
 

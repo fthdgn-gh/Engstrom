@@ -213,7 +213,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         // Headlights on at night or in the wet, set once as the car loads.
         driver_->setHeadlights(track_->night() || c.wet);
         driver_->setStickSensitivity(c.stickSensitivity);
-        driver_->setWheel(c.steeringWheel, c.speedDependentSteering);
+        driver_->setWheel(c.steeringWheel, c.speedDependentSteering, c.multiTurnWheel);
         brakeReverses_ = firstSideways_ || (c.playerControls ? c.playerControls->brakeReverses() : c.brakeReverses);
         driver_->setBrakeReverses(brakeReverses_ || (touchKeys_ && touchKeys_->shown()));
         // Recorded (to save it, and in a race for the results menu's REPLAY).
@@ -746,6 +746,7 @@ void TrackSession::takeOptions() {
     config_.forceFeedback = o.forceFeedback;
     config_.feedbackStrength = o.forceFeedbackStrength;
     config_.speedDependentSteering = o.speedDependentSteering;
+    config_.multiTurnWheel = o.multiTurnWheel;
     config_.sfxVolume = o.sfx;
     config_.autoGears = o.autoGears;
     config_.hardAi = o.aiDifficulty == 1;
@@ -767,7 +768,7 @@ void TrackSession::applyOptions() {
     if (c.music && c.options) c.music->setVolume(c.options->music);
     if (driver_) {
         driver_->setStickSensitivity(c.stickSensitivity);
-        driver_->setWheel(c.steeringWheel, c.speedDependentSteering);
+        driver_->setWheel(c.steeringWheel, c.speedDependentSteering, c.multiTurnWheel);
         brakeReverses_ = firstSideways_ || (c.playerControls ? c.playerControls->brakeReverses() : c.brakeReverses);
         driver_->setBrakeReverses(brakeReverses_ || (touchKeys_ && touchKeys_->shown()));
         driver_->setAutoGears(c.autoGears);

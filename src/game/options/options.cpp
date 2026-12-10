@@ -96,6 +96,7 @@ Options parseOptions(const std::string& text, const std::string& source, const O
     read(file, "touch", "style", o.touchStyle);
     read(file, "wheel", "use-wheel", o.useWheel);
     read(file, "wheel", "speed-dependent-steering", o.speedDependentSteering);
+    read(file, "wheel", "multi-turn-wheel", o.multiTurnWheel);
     read(file, "wheel", "force-feedback", o.forceFeedback);
     read(file, "wheel", "force-feedback-strength", o.forceFeedbackStrength, 0.0f, 1.0f);
     read(file, "player-2", "auto-gears", o.secondAutoGears);
@@ -142,6 +143,7 @@ std::string writeOptions(const Options& o) {
         << "  # the keys' look: juiced, neon or tuner\n\n";
     out << "[wheel]\nuse-wheel = " << yes(o.useWheel)
         << "\nspeed-dependent-steering = " << yes(o.speedDependentSteering)
+        << "\nmulti-turn-wheel = " << yes(o.multiTurnWheel) << "  # a wheel turning more than once lock to lock"
         << "\nforce-feedback = " << yes(o.forceFeedback) << "\nforce-feedback-strength = " << o.forceFeedbackStrength
         << "\n\n";
     out << "[player-2]  # split screen's second player\nauto-gears = " << yes(o.secondAutoGears)

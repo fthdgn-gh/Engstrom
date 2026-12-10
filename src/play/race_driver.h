@@ -300,10 +300,11 @@ public:
         session_.setHardAi(on);
     }
     // The STEERING WHEEL page's USE STEERING WHEEL and USE SPEED DEPENDENT STEERING.
-    void setWheel(bool wheel, bool speedDependent) {
+    void setWheel(bool wheel, bool speedDependent, bool multiTurn = false) {
         wheel_ = wheel;
         speedDependent_ = speedDependent;
-        for (auto& in : inputs_) in->setWheel(wheel, speedDependent);
+        multiTurn_ = multiTurn;
+        for (auto& in : inputs_) in->setWheel(wheel, speedDependent, multiTurn);
     }
     void setStickSensitivity(float s) {
         stickSensitivity_ = s;
@@ -519,7 +520,7 @@ private:
     void makeInputs() {
         for (size_t s = 0; s < inputs_.size(); ++s) {
             inputs_[s] = std::make_unique<game::PlayerInput>(steeringFactors_[s], stickSensitivity_);
-            inputs_[s]->setWheel(wheel_, speedDependent_);
+            inputs_[s]->setWheel(wheel_, speedDependent_, multiTurn_);
         }
         inputs_[0]->setBrakeReverses(brakeReverses_);
         inputs_[1]->setBrakeReverses(secondBrakeReverses_);
@@ -556,7 +557,7 @@ private:
     bool careerGrid_ = false;
     bool autoGears_ = true, hardAi_ = false;
     int heat_ = 0;
-    bool wheel_ = false, speedDependent_ = true;
+    bool wheel_ = false, speedDependent_ = true, multiTurn_ = false;
     game::RaceSession::Challenge challenge_ = game::RaceSession::Challenge::None;
     float challengeTarget_ = 0.0f;
     float showOffMinutes_ = 0.0f, showOffMultiplier_ = 1.0f;

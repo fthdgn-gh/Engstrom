@@ -55,6 +55,9 @@ struct Options {
     // STEERING WHEEL.
     bool useWheel = false;
     bool speedDependentSteering = true;
+    // The game's setup tool's MULTI-TURN WHEEL (off): a wheel that turns
+    // more than once lock to lock, taken linearly. No page shows it.
+    bool multiTurnWheel = false;
     bool forceFeedback = true;
     float forceFeedbackStrength = 0.5f;
     // Split screen's player 2 (kept beside player 1's in their profile,
