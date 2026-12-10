@@ -3,12 +3,14 @@
 #include "assets/frontend/high_scores.h"
 #include "assets/frontend/profile_save.h"
 #include "core/game_files.h"
+#include "core/layers.h"
 #include "core/log.h"
 #include "core/text.h"
 
 #include <algorithm>
 #include <cstdlib>
 #include <functional>
+#include <mutex>
 #include <sstream>
 
 namespace assets {
@@ -164,6 +166,7 @@ void applyCarToolSettings(CarDefs& defs, const CarToolSettings& settings, const 
         }
         if (!car) return;  // (no block in cardefs.txt: not a car)
         if (isStock(stock, t.id) == custom) return;
+        car->toolListed = car->toolListed || custom;
         if (custom && t.name) car->displayName = *t.name;
         if (t.drive) car->drive = *t.drive;
         if (t.careerUnlockRaces) car->careerUnlockRaces = *t.careerUnlockRaces;
@@ -181,7 +184,23 @@ std::optional<CarDefs> loadCarDefs(core::GameFiles& files) {
     const auto text = readCarDefsText(files);
     if (!text) return std::nullopt;
     CarDefs defs = parseCarDefs(*text);
-    applyCarToolSettings(defs, readCarToolSettings(files), stockCarIds());
+    // The settings files and the table read once per install and mod set
+    // (every car model loads the cars).
+    struct Cached {
+        std::string installDir;
+        unsigned generation = 0;
+        CarToolSettings settings;
+        std::vector<std::string> stock;
+    };
+    static std::mutex lock;
+    static std::optional<Cached> cached;
+    {
+        const std::lock_guard<std::mutex> guard(lock);
+        if (!cached || cached->installDir != files.installDir() || cached->generation != core::layersGeneration()) {
+            cached = Cached{files.installDir(), core::layersGeneration(), readCarToolSettings(files), stockCarIds()};
+        }
+        applyCarToolSettings(defs, cached->settings, cached->stock);
+    }
     return defs;
 }
 
@@ -205,7 +224,9 @@ void addToolCarGroups(CarGroups& groups, const CarDefs& defs, const std::vector<
             listed = listed || std::any_of(group.begin(), group.end(), same);
             if (!car.arcade) group.erase(std::remove_if(group.begin(), group.end(), same), group.end());
         }
-        if (car.arcade && !listed) groups.back().push_back(car.id);
+        // (J1CustomCars writes its cars into arcadeunlock.txt itself: one of
+        // its cars in no group was taken out of the arcade by the player.)
+        if (car.arcade && !listed && !car.toolListed) groups.back().push_back(car.id);
     }
 }
 

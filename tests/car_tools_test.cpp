@@ -96,6 +96,10 @@ int main() {
     check(groups[0] == std::vector<std::string>{"viper"} &&
               groups[1] == std::vector<std::string>{"viper", "arrow", "comet"},
           "groups: comet joins the last, dart leaves every group, arrow stays where listed");
+    assets::CarGroups unticked = {{"viper"}, {"viper"}};
+    assets::addToolCarGroups(unticked, defs, stock);
+    check(unticked[1] == std::vector<std::string>{"viper", "comet"},
+          "groups: a custom_cars.ini car left out of arcadeunlock.txt stays out (unticked in the tool)");
 
     // DRIVE over the physics file's wheels.
     const std::string physics =

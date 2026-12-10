@@ -16,6 +16,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace core {
@@ -109,8 +110,11 @@ private:
     // Shared by every GameFiles (archiveAt): an archive's entry table is
     // read once a run, not each time a screen opens one (slow from a
     // console's card). Reads are safe from any thread (DatArchive).
-    std::vector<std::shared_ptr<DatArchive>> archives_;             // null: unpacked, or a mod's only
-    std::vector<std::string> looseFolders_;                         // the archive's folder (full path), or ""
+    std::vector<std::shared_ptr<DatArchive>> archives_;  // null: unpacked, or a mod's only
+    // The archive's folder: its files by lower-case path ('/' between
+    // folders), listed once a run (looseIndexAt); null when there is none.
+    using LooseIndex = std::unordered_map<std::string, std::string>;
+    std::vector<std::shared_ptr<const LooseIndex>> looseFolders_;
     std::vector<std::shared_ptr<const ArchiveContents>> contents_;  // each archive's read ahead, or none
     std::vector<std::string> archiveFolders_;  // each archive's path without ".dat", as mods mirror it
 };

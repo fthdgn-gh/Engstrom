@@ -69,8 +69,10 @@ std::optional<CarDefs> loadCarDefs(core::GameFiles& files);
 std::vector<std::string> stockCarIds();
 
 // Custom race's groups with the added cars (not `stock`), as OpenJuice
-// lists them: one in no group joins the last (ALL CARS); one with ARCADE
-// FALSE leaves every group.
+// lists them: one in no group joins the last (ALL CARS), unless
+// custom_cars.ini lists it (J1CustomCars places its cars in
+// arcadeunlock.txt itself, or leaves them out); one with ARCADE FALSE
+// leaves every group.
 void addToolCarGroups(CarGroups& groups, const CarDefs& defs, const std::vector<std::string>& stock);
 
 // Sets the physics file's driven wheels as `drive` says (front 0, 1; rear

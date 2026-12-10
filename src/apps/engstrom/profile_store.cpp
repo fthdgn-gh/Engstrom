@@ -302,6 +302,12 @@ bool ProfileStore::submitRecord(const std::string& world, const std::string& car
     for (size_t i = 1; i < cars.size(); ++i) {
         if (core::toLower(cars[i]) == core::toLower(car)) carId = int(i);
     }
+    if (carId == 0) {
+        // A car with no place in the game's table (a modding tool's): the
+        // record file keeps a place, so none is written for it yet.
+        core::logInfo("lap records: " + car + " has no place in car-table.toml: not saved");
+        return false;
+    }
     assets::putHighScore(file, slot, holder.empty() ? "-" : holder, score, carId);
     const fs::path folder = ownFolder() / "HS";
     std::error_code ec;

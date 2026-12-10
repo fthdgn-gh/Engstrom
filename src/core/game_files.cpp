@@ -57,6 +57,41 @@ std::shared_ptr<DatArchive> archiveAt(const std::string& path) {
     return archive;
 }
 
+// `name` as a loose index keys it: lower case, '/' between folders.
+std::string looseKey(const std::string& name) {
+    std::string key = toLower(name);
+    std::replace(key.begin(), key.end(), '\\', '/');
+    return key;
+}
+
+void indexFolder(const std::string& folder, const std::string& prefix,
+                 std::unordered_map<std::string, std::string>& index) {
+    for (const std::string& name : storage::list(folder)) {
+        const std::string path = folder + "/" + name;
+        if (storage::isFolder(path)) {
+            indexFolder(path, prefix + toLower(name) + "/", index);
+        } else {
+            index.emplace(prefix + toLower(name), path);
+        }
+    }
+}
+
+// The files under `folder`, listed once for the whole run: a read an
+// archive misses looks there, and listing the folder each time would be
+// slow (a console's card).
+std::shared_ptr<const std::unordered_map<std::string, std::string>> looseIndexAt(const std::string& folder) {
+    static std::mutex lock;
+    static std::map<std::string, std::shared_ptr<const std::unordered_map<std::string, std::string>>> built;
+    const std::lock_guard<std::mutex> guard(lock);
+    auto& index = built[folder];
+    if (!index) {
+        auto files = std::make_shared<std::unordered_map<std::string, std::string>>();
+        indexFolder(folder, "", *files);
+        index = std::move(files);
+    }
+    return index;
+}
+
 } // namespace
 
 void GameFiles::mount(const std::string& archive) {
@@ -67,14 +102,16 @@ void GameFiles::mount(const std::string& archive, std::shared_ptr<const ArchiveC
     std::string folder = archive;
     if (folder.size() > 4 && toLower(folder.substr(folder.size() - 4)) == ".dat") folder.resize(folder.size() - 4);
     std::shared_ptr<DatArchive> opened;
-    std::string loose;
-    if (const auto unpacked = findLoose(folder); unpacked && storage::isFolder(*unpacked)) loose = *unpacked;
+    std::shared_ptr<const LooseIndex> loose;
+    if (const auto unpacked = findLoose(folder); unpacked && storage::isFolder(*unpacked)) {
+        loose = looseIndexAt(*unpacked);
+    }
     if (const auto path = findLoose(archive)) {
         opened = archiveAt(*path);
-    } else if (loose.empty() && !modHasFolder(folder)) {
+    } else if (!loose && !modHasFolder(folder)) {
         throw std::runtime_error(installDir_ + archive + ": cannot open");
     }
-    const bool own = opened || !loose.empty();
+    const bool own = opened || loose;
     archives_.push_back(std::move(opened));
     looseFolders_.push_back(std::move(loose));
     contents_.push_back(own ? std::move(contents) : nullptr);
@@ -121,9 +158,8 @@ bool GameFiles::contains(const std::string& name) const {
         // (as the game's: an archive's own entries, a folder's files)
         if (archives_[i]) {
             if (archives_[i]->contains(name)) return true;
-        } else if (!looseFolders_[i].empty()) {
-            const std::string path = findIgnoringCase(looseFolders_[i], name);
-            if (!path.empty() && storage::isFile(path)) return true;
+        } else if (looseFolders_[i] && looseFolders_[i]->count(looseKey(name))) {
+            return true;
         }
     }
     return false;
@@ -170,9 +206,9 @@ std::optional<std::vector<uint8_t>> GameFiles::read(const std::string& name) {
             if (auto data = archives_[i]->read(name)) return data;
         }
         // Not in the archive, or no archive: the folder of its name.
-        if (!looseFolders_[i].empty()) {
-            const std::string path = findIgnoringCase(looseFolders_[i], name);
-            if (!path.empty() && storage::isFile(path)) return readFile(path);
+        if (looseFolders_[i]) {
+            const auto found = looseFolders_[i]->find(looseKey(name));
+            if (found != looseFolders_[i]->end()) return readFile(found->second);
         }
     }
     return std::nullopt;

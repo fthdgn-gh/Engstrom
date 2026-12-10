@@ -106,11 +106,15 @@ there, with no `mod.toml` (`assets::loadCarDefs`, `assets/car/car_tool_settings.
   `ui_<id>` logo);
 - in the physics file, a key the game does not know is passed over and
   nothing after `[EndCar]` is read, as in the game: CCM's `ShiftTime` and
-  `[BeginGearbox]` blocks load without their effect for now.
+  `[BeginGearbox]` blocks load without their effect for now, and a 7th or
+  8th `ForwardGearRatios` value is read but not driven (the game's gear
+  change stops at the 6th forward gear; CCM's plugin lifts that).
 
 A car that is not one of the game's 52 is never locked. Custom race lists
-it where `arcadeunlock.txt` puts it (CCM writes it there), else in ALL
-CARS; `ARCADE FALSE` keeps it out. Still to come: CCM's gearboxes and shift
+it where `arcadeunlock.txt` puts it (CCM writes its cars there when "In the
+arcade mode" is ticked); one that `custom_cars.ini` does not list joins
+ALL CARS; `ARCADE FALSE` keeps it out. Lap records are not saved for
+these cars yet (the record file keeps a car by its table place). Still to come: CCM's gearboxes and shift
 times, `.j1car` packages, the made-up makes, and the career (dealer
 unlocks, the crews' cars, `J1CustomCars.sav` in the profile).
 

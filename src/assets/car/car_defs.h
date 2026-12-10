@@ -51,6 +51,7 @@ struct CarDef {
     int careerUnlockRaces = -1;   // CAREERUNLOCKRACES: at the dealer after this many career races; -1 not given
     bool usedByCareerAI = false;  // USEDBYCAREERAI TRUE: an added car the career's crews may race
     bool arcade = true;           // ARCADE FALSE: an added car kept out of the arcade's car lists
+    bool toolListed = false;      // in custom_cars.ini: the tool's own arcadeunlock.txt lines place it
 };
 
 // DRIVE's word (FWD, RWD, 4WD or AWD, any case); nothing for another.
