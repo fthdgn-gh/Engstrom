@@ -447,6 +447,34 @@ airfoil's force is not), and its `DragCoefficient` adds to the car's.
 `physics::Vehicle` (the airfoils), `game::applyParts` and
 `game::markBodyKit` (which cars have a custom kit).
 
+### Tilt limit
+
+Once a frame, after the frame's physics steps, every car (the player's and
+the AI's, in a race, on the dyno and in the test drive's cut scene) has its
+tilt limited. The body's angles are read as the game keeps them, with `R`
+the body-to-world rotation and `R = Ry(heading) · Rx(pitch) · Rz(roll)`:
+
+- pitch = −asin(R₁₂), about the car's side axis (positive: nose down);
+- heading = atan2(R₀₂, R₂₂);
+- roll = atan2(R₁₀, R₁₁), about the car's nose.
+
+**The roll spring.** A torque of −40000 · roll / π N·m about the car's
+nose axis (about −12700 N·m a radian) is added for the next step. It acts at
+any roll, measured against world up, not the road, so it leans on a car in
+every corner and on banked or sloped roads too. The game also computes a
+pitch term, −40000 · max(0, (pitch/π)² − 0.3), but it can never act: an
+arcsine stays within ±π/2, so (pitch/π)² is at most 0.25.
+
+**The 60° clamp.** When pitch or roll is beyond ±60° (strictly), it is
+clamped to ±60°, and the world angular momentum's x part (pitch clamped) or
+z part (roll clamped) is zeroed. The heading is never clamped. The car is
+then turned to the clamped angles, built in the order Rx · Ry · Rz, which
+is not the order they were read in. So when a car is clamped while pitched
+and not facing along the world's z axis, pitch and roll mix: a car facing
+90° and pitched 70° nose down comes back level in pitch but rolled 60°. This
+is the game's own (1.0 and 1.1), kept. A car can never lie on its roof or
+stand on its nose.
+
 ### Off-road drag
 
 Sand and grass slow the car and jolt it, per wheel on level enough

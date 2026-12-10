@@ -423,6 +423,7 @@ void RaceSession::step() {
             car.gridCrept = car.gridCrept || std::fabs(car.vehicle->forwardSpeed()) > 0.01f;
             car.vehicle->setLocalVelocity({0.0f, 0.001f, 0.0f});
         }
+        car.vehicle->limitTilt();  // the racer's frame update, after the step
         if (keyed) {
             car.vehicle->pullTo(key.position, key.qx, key.qy, key.qz, key.qw, 0.7f);
             car.vehicle->setSpins(key.wheelSpin, key.rpm);

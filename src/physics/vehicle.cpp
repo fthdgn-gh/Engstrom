@@ -1054,6 +1054,45 @@ void Vehicle::automaticGearbox(float dt) {
     }
 }
 
+void Vehicle::limitTilt() {
+    // The angles as the game keeps them, R = Ry(yaw) Rx(pitch) Rz(roll):
+    // pitch about the car's side axis (> 0 nose down), roll about its nose.
+    const Quat& q = state_.orientation;
+    const Mat3 r = rotation(q.w, q.x, q.y, q.z);
+    float pitch = -std::asin(std::clamp(r.r[1].z, -1.0f, 1.0f));
+    const float yaw = std::atan2(r.r[0].z, r.r[2].z);
+    float roll = std::atan2(r.r[1].x, r.r[1].y);
+    constexpr float kPi = 3.14159265f;
+    // The roll spring, -40000 N m per pi radians, in the car's frame (the
+    // game's pitch term, -40000 max(0, (pitch/pi)^2 - 0.3), cannot act: an
+    // arcsine stays within pi/2).
+    addExternalForce({0, 0, 0}, {0, 0, -40000.0f * roll / kPi});
+    constexpr float kLimit = 1.0471976f;  // 60 degrees
+    const bool pitchOver = pitch > kLimit || pitch < -kLimit;
+    const bool rollOver = roll > kLimit || roll < -kLimit;
+    if (!pitchOver && !rollOver) return;
+    pitch = std::clamp(pitch, -kLimit, kLimit);
+    roll = std::clamp(roll, -kLimit, kLimit);
+    // The world angular momentum's x (pitch) or z (roll) part zeroed.
+    if (pitchOver) state_.angularMomentum.x = 0;
+    if (rollOver) state_.angularMomentum.z = 0;
+    // Rebuilt as qx(pitch) qy(yaw) qz(roll), Rx Ry Rz: not the order the
+    // angles were read in, so pitch and roll mix unless pitch or yaw is 0
+    // (the game's own, in 1.0 and 1.1).
+    const auto mul = [](const Quat& a, const Quat& b) {
+        return Quat{a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z, a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+                    a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x, a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w};
+    };
+    const Quat qx{std::cos(pitch * 0.5f), std::sin(pitch * 0.5f), 0, 0};
+    const Quat qy{std::cos(yaw * 0.5f), 0, std::sin(yaw * 0.5f), 0};
+    const Quat qz{std::cos(roll * 0.5f), 0, 0, std::sin(roll * 0.5f)};
+    Quat n = mul(mul(qx, qy), qz);
+    const float len = std::sqrt(n.w * n.w + n.x * n.x + n.y * n.y + n.z * n.z);
+    n = {n.w / len, n.x / len, n.y / len, n.z / len};
+    state_.orientation = n;
+    updateWheelCentres();
+}
+
 void Vehicle::step(float seconds, const VehicleControls& controls, const CollisionMesh* ground,
                    const std::vector<Vehicle*>& others) {
     const float dt = seconds * timeFactor_;

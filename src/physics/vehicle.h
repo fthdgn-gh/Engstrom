@@ -102,6 +102,11 @@ public:
     void scaleLocalVelocity(core::Vec3 factors);
     // Sets the velocity in the car's frame (m/s; the test drive's cut scene
     // rolls its cars out so); its turning is kept.
+    // The game's tilt limit, once a frame after the step (docs/formats/
+    // car-dynamics.md, "Tilt limit"): a roll spring for the next step, and
+    // pitch or roll past 60 degrees clamped (the orientation rebuilt in the
+    // game's own Euler order, that axis' world angular momentum zeroed).
+    void limitTilt();
     void setLocalVelocity(core::Vec3 velocity);
     // A force and torque from outside the physics (N, N m, in the car's
     // frame) for the next step only: the game's external force and torque,

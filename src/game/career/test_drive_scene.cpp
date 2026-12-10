@@ -67,6 +67,7 @@ void TestDriveScene::frame() {
         drive(car, kFrame);
         for (Car& c : cars_) c.vehicle->step(kPhysicsStep, c.controls, &ground_);
     }
+    for (Car& car : cars_) car.vehicle->limitTilt();  // each racer's frame update (its order open)
     camera(kFrame);
     // The frame is drawn under the black fade, which then clears by the time
     // passed.
