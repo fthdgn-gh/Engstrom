@@ -152,8 +152,25 @@ CarToolSettings readCarToolSettings(const core::GameFiles& files) {
     std::vector<std::string> problems;
     s.customCars = parseToolCars(readText(files, "custom_cars.ini"), "custom_cars.ini", &problems);
     s.defaultCars = parseToolCars(readText(files, "default_cars.ini"), "default_cars.ini", &problems);
-    s.manufacturers =
-        parseToolManufacturers(readText(files, "custom_manufacturers.ini"), "custom_manufacturers.ini", &problems);
+    // The makes: the install's, then each enabled mod's (a car imported
+    // from a .j1car package brings its own), the first of an id kept.
+    const auto addMakes = [&](const std::string& text, const std::string& source) {
+        for (ToolManufacturer& m : parseToolManufacturers(text, source, &problems)) {
+            const bool known =
+                std::any_of(s.manufacturers.begin(), s.manufacturers.end(),
+                            [&](const ToolManufacturer& k) { return core::toLower(k.id) == core::toLower(m.id); });
+            if (!known) s.manufacturers.push_back(std::move(m));
+        }
+    };
+    if (const auto own = files.findLoose(std::string(kFolder) + "custom_manufacturers.ini")) {
+        if (const auto data = core::GameFiles::readFile(*own))
+            addMakes({data->begin(), data->end()}, "custom_manufacturers.ini");
+    }
+    for (const core::GameFiles::ModFile& f : core::GameFiles::modFiles(kFolder)) {
+        if (core::toLower(f.name) != "custom_manufacturers.ini") continue;
+        if (const auto data = core::GameFiles::readFile(f.path))
+            addMakes({data->begin(), data->end()}, f.mod + ": custom_manufacturers.ini");
+    }
     for (const std::string& p : problems) core::logWarning("J1CustomCars " + p);
     return s;
 }

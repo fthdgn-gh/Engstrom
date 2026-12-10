@@ -61,6 +61,29 @@ FetchContent_MakeAvailable(stb_truetype)
 add_library(stb_truetype INTERFACE)
 target_include_directories(stb_truetype SYSTEM INTERFACE ${stb_truetype_SOURCE_DIR})
 
+# zstd (BSD): unpacks J1CustomCars' .j1car car packages (assets/car/car_package.h,
+# docs/port/modding.md). Its decoder only, plain C (no assembly, no threads,
+# no legacy formats), built here from the pinned release.
+FetchContent_Declare(zstd
+    URL https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz
+    URL_HASH SHA256=eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+FetchContent_MakeAvailable(zstd)
+add_library(zstd_decoder STATIC
+    ${zstd_SOURCE_DIR}/lib/common/debug.c
+    ${zstd_SOURCE_DIR}/lib/common/entropy_common.c
+    ${zstd_SOURCE_DIR}/lib/common/error_private.c
+    ${zstd_SOURCE_DIR}/lib/common/fse_decompress.c
+    ${zstd_SOURCE_DIR}/lib/common/xxhash.c
+    ${zstd_SOURCE_DIR}/lib/common/zstd_common.c
+    ${zstd_SOURCE_DIR}/lib/decompress/huf_decompress.c
+    ${zstd_SOURCE_DIR}/lib/decompress/zstd_ddict.c
+    ${zstd_SOURCE_DIR}/lib/decompress/zstd_decompress.c
+    ${zstd_SOURCE_DIR}/lib/decompress/zstd_decompress_block.c)
+target_include_directories(zstd_decoder SYSTEM PUBLIC ${zstd_SOURCE_DIR}/lib)
+target_compile_definitions(zstd_decoder PRIVATE ZSTD_DISABLE_ASM=1 ZSTD_LEGACY_SUPPORT=0)
+set_target_properties(zstd_decoder PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # SDL3: windowing, input and the GPU API used by the sdl_gpu backend.
 if(PS5)
     # The PS5's: SDL with the console's drivers (cmake/ps5/ps5.cmake).

@@ -6,6 +6,7 @@
 // --autopilot and --no-intro are for testing races; --no-exposure turns off
 // the game's exposure in races (whether the game runs it there is open).
 
+#include "assets/car/car_package.h"
 #include "assets/frontend/game_text.h"
 #include "assets/frontend/languages.h"
 #include "audio/output.h"
@@ -218,6 +219,13 @@ void useMods(const std::string& programFolder, const std::string& settingsDir) {
     core::Layers layers;
     layers.portDir = programFolder;
     if (!settingsDir.empty()) {
+        // J1CustomCars' .j1car packages put in mods/ become mods first
+        // (assets/car/car_package.h; the port's config read for the
+        // game's car ids).
+        core::Layers base;
+        base.portDir = programFolder;
+        core::setLayers(std::move(base));
+        assets::importCarPackages(settingsDir + "mods", nullptr);
         std::vector<std::string> warnings;
         layers.mods = core::findMods(settingsDir + "mods", &warnings);
         for (const std::string& w : warnings) core::logWarning("mods: " + w);

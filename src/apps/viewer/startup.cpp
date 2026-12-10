@@ -2,6 +2,7 @@
 
 #include "play/race_setup.h"
 
+#include "assets/car/car_package.h"
 #include "core/dat_archive.h"
 #include "core/game_files.h"
 #include "core/layers.h"
@@ -24,6 +25,10 @@ void setupLayers(const Options& o, const char* argv0) {
     layers.portDir = fs::absolute(fs::path(argv0).parent_path()).string();
     if (o.mods) {
         const std::string dir = o.modsDir.empty() ? (fs::path(layers.portDir) / "mods").string() : o.modsDir;
+        core::Layers base;
+        base.portDir = layers.portDir;
+        core::setLayers(std::move(base));
+        assets::importCarPackages(dir, nullptr);  // .j1car packages first (assets/car/car_package.h)
         std::vector<std::string> warnings;
         layers.mods = core::findMods(dir, &warnings);
         for (const std::string& w : warnings) core::logWarning("mods: " + w);

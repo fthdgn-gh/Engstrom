@@ -8,6 +8,7 @@ add_library(engstrom_assets STATIC
     car/boh_model.cpp
     car/car_defs.cpp
     car/car_dynamics.cpp
+    car/car_package.cpp
     car/car_tool_settings.cpp
     car/collision_shape.cpp
     car/performance_parts.cpp
@@ -37,5 +38,5 @@ add_library(engstrom_assets STATIC
     track/track_collision.cpp
     track/track_files.cpp
 )
-target_link_libraries(engstrom_assets PUBLIC engstrom_core)
+target_link_libraries(engstrom_assets PUBLIC engstrom_core PRIVATE zstd_decoder)
 target_compile_options(engstrom_assets PRIVATE ${ENGSTROM_WARNINGS})
