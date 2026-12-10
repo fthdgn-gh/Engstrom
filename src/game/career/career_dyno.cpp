@@ -26,8 +26,8 @@ assets::CarDynamics onRollers(assets::CarDynamics d) {
 } // namespace
 
 int Dynamometer::whole(float v) {
-    // Open: the game truncates or rounds as a CPU flag says; the port rounds.
-    return int(std::nearbyint(v));
+    // Truncated: the game's start sets the main thread's rounding toward zero.
+    return int(v);
 }
 
 Dynamometer::Dynamometer(const RaceCar& car, bool mph, core::CrtRandom& random)

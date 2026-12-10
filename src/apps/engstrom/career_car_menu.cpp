@@ -59,7 +59,7 @@ void CareerCarMenu::open(play::FrontEndWindow& w, game::career::Career& career, 
     // the meter: the power within its hundred (999 at most).
     const bool prototype = game::career::prototypeParts(r.parts, d) >= 4;
     s.setText("FRAME_CLASS", line(604 + std::clamp(d.classOf(r.bhp), 0, 7)) + (prototype ? " (P)" : ""));
-    s.setText("FRAME_BHP", std::to_string(int(std::lround(r.bhp))));
+    s.setText("FRAME_BHP", std::to_string(int(r.bhp)));  // truncated, as the game (rounding toward zero)
     float v = std::min(r.bhp, 999.0f);
     while (v > 100.0f) v -= 100.0f;
     s.setValue("FRAME_CLASSMETER", v * 0.01f);

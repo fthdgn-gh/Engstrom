@@ -1224,8 +1224,8 @@ turntable yet.
 in the garage (`don_garage1`, light `garage`, its shadow, its neon when
 fitted; no mirror), the camera gliding from a point off the car to an
 orbit 500 cm from (0, 50, 0) at pitch −0.12, yaw −1.57, turning −0.1 rad/s.
-Over it: the money, BHP (rounded, no unit; **Open:** whether the game's
-conversion always rounds), CLASS ("1".."8", " (P)" for a
+Over it: the money, BHP (truncated, no unit: the game's conversions round
+toward zero), CLASS ("1".."8", " (P)" for a
 prototype) and its meter, the power within its hundred (at most 999: 243
 → 0.43, 300 → 1.0, 301 → 0.01).
 
@@ -1583,7 +1583,8 @@ physics step (the port's tick; the game steps once per drawn frame).
 game's rule: BACK leaves); whether a car's airfoils lose their drag on the
 rollers too (the CR-X has none); where the game puts the rollers (it takes a
 length of the car's dynamics off the wheels' places); which wheel turns
-them; whether the readouts round or truncate.
+them. The readouts truncate: the game's start sets the main thread's
+rounding toward zero, which every float-to-integer conversion there follows.
 
 The engine sounds throughout, as in a race (its bank, the `b` one with an
 exhaust fitted; the player's own blend), heard from the dyno's camera at
@@ -1637,7 +1638,7 @@ the drive at once. BACK goes back to the garage.
 **The cars**: as the game's code reads, the garage cars that could enter
 the last event travelled to (most powerful first; kept only for the
 session; **Open**, as a call in the drive's setup is not read), built as
-for a race, in places (0, 1, 400), (824, 1, 400), (824, 1, −200), (0, 1,
+for a race, in places (0, 1, 400), (825, 1, 400), (825, 1, −200), (0, 1,
 −200) cm, all 300 cm further back (−z) when fewer than 3, facing +z. The
 scene has room for four, and the game does not cap the list (with five or
 more it writes past its room: **Open** what happens; the port shows the

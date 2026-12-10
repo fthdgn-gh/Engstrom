@@ -78,6 +78,10 @@ void TvCamera::update(const Inputs& in, float seconds) {
         }
     }
 
+    if (place_) {
+        place_ = false;
+        placeTrackside(in);
+    }
     switch (mode_) {
         case 11:
             trackside(in, dt);

@@ -281,8 +281,10 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
     // SOLO: no track intro, 4 s to the go (docs/formats/game-modes.md, "Custom race").
     if (driver_ && c.race && !c.replay && c.race->type == "Solo")
         driver_->startCountdown(game::RaceSession::kSkippedIntro);
-    // The attract demo: its HUD from the start, following the first car.
+    // The attract demo: its HUD from the start, the director on the first
+    // car (as every replay opens).
     if (driver_ && c.attract) {
+        tv_.restart();
         replayScreen_ =
             std::make_unique<ReplayScreen>(device_, config_.screen, screen_->strings(), driver_->session().carCount());
         replayScreen_->setDemo();
@@ -599,7 +601,6 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
     views_[1].tv.stop();
     views_[1].chase.setView(game::ChaseCamera::View::Near);
     views_[1].chase.snap();
-    const bool director = tv_.active();
     tv_.stop();
     chase_.setView(game::ChaseCamera::View::Near);
     chase_.snap();
@@ -613,10 +614,10 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
         }
     }
     if (play) {
-        // The replay opens on a new TV shot if the director was running
-        // (the first frame's cut), following the player.
-        if (director) tv_.cut();
-        if (director && splitting()) views_[1].tv.cut();  // the director starts in both views
+        // Every replay opens on the director, restarted in each view on its
+        // trackside camera ahead on the line (docs/formats/cameras.md, "Replays").
+        tv_.restart();
+        if (splitting()) views_[1].tv.restart();
         if (!replayScreen_) {
             replayScreen_ = std::make_unique<ReplayScreen>(device_, config_.screen, screen_->strings(),
                                                            driver_->session().carCount());

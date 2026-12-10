@@ -59,6 +59,18 @@ public:
         shotLength_ = 0;
         picking_ = true;  // at once, without the cut transition
     }
+    // A replay's start, the attract demo's too: the director restarted on the
+    // trackside camera ahead on the line (mode 11) for up to 9999 s, placed
+    // and cut to on the first frame (docs/formats/cameras.md, "Replays").
+    void restart() {
+        active_ = true;
+        mode_ = 11;
+        shotTime_ = 0;
+        shotLength_ = 9999.0f;
+        picking_ = false;
+        progress_ = 1.0f;
+        place_ = true;
+    }
     // The replay's NEXT CAR (mode 8): the eye stays where the view was
     // (`eye`, its `lens`) and looks at the new car for a frame; then the cut
     // transition to a new shot.
@@ -125,6 +137,7 @@ private:
     float shotTime_ = 0, shotLength_ = 5.0f;
     float progress_ = 1.0f;  // the cut transition's (1: none)
     bool picking_ = false;   // the shot ran out last tick: pick the next now
+    bool place_ = false;     // restart(): mode 11 placed on the next update
     bool holdTick_ = false;  // the hold's first tick runs no time (the director's tick(0))
     bool firstShot_ = true;  // the first after the finish (mode 13 faces the car)
     Random random_;

@@ -130,6 +130,9 @@ to the title screen, whose idle time starts again.
 (32-byte entries, 464-byte records, an `Engstrom_R2` route) are from older
 builds; the PC game cannot read them.
 
+The demo opens as every replay does: on the TV director's trackside
+camera ahead on the line, on the first car (docs/formats/cameras.md,
+"Replays").
+
 **Open:** what the physics step adds between keys (the bodies'
-velocities feed the sounds, skids and cameras); the camera a demo starts
-with.
+velocities feed the sounds, skids and cameras).

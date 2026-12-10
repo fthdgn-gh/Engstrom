@@ -13,7 +13,7 @@ constexpr float kPhysicsStep = std::clamp(kFrame, 0.016f, 0.02f) * 0.75f;
 constexpr int kNeutral = 1;  // the gear index: R 0, N 1, first 2
 
 // The cars' places (cm), by their order.
-const std::array<core::Vec3, 4> kPlaces{{{0, 1, 400}, {824, 1, 400}, {824, 1, -200}, {0, 1, -200}}};
+const std::array<core::Vec3, 4> kPlaces{{{0, 1, 400}, {825, 1, 400}, {825, 1, -200}, {0, 1, -200}}};
 
 // The pedal states' lengths, as each is entered (state 1 on); from state 8
 // on a car stays at full throttle.

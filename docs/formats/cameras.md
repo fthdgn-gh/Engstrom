@@ -276,6 +276,16 @@ the port blacks the whole view, the quad's rect being open).
 The port: `game::TvCamera`. Not ported: the sound dips;
 the car's size for the "too close" tests is a GUESS (250 cm).
 
+### Replays
+
+Every replay, the results' REPLAY and the attract demo alike, starts with
+the race put back on its grid, and with it each view's camera reset onto
+its car and its director restarted: on the trackside camera ahead on the
+line (mode 11) for 9999 s, placed at once and cut to on the first frame,
+whatever the view showed before. Mode 11 still ends its shot as the car
+passes, and the director picks on from there. (Every race view has a
+director from its start, so the demo's too.)
+
 ## Cut transition
 
 At the intro's cuts (over 1 s) and the TV shots' (over 0.5 s) the game
