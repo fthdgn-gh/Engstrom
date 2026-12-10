@@ -366,6 +366,16 @@ void RaceSession::step() {
             }
         } else if (car.player && !car.finished && !autopilot_) {
             c = mine;
+            // NITRO fires only with a nitro fitted, the throttle past 0.9
+            // (squared), off the brake, in a forward gear. An Extreme Nitrous
+            // race keeps the tank full and fires it so without NITRO.
+            physics::Vehicle& v = *car.vehicle;
+            if (extremeNitro_) {
+                v.setNitroLeft(15.0f);
+                c.nitro = true;
+            }
+            c.nitro =
+                c.nitro && v.upgrades().nitroAmount > 0.0f && c.throttle > 0.9f && c.brake == 0.0f && v.gear() >= 2;
         } else {
             // The AI drives the rest, and the player's car once it has
             // finished (the game then ignores its input; at most 50 m/s, no

@@ -20,7 +20,7 @@ The game reads its settings from the registry key
 | `threading` | Threaded rendering |
 | `language` | Language index |
 | `audioflags` | Audio options |
-| `MultiTurn` | Steering option |
+| `MultiTurn` | The setup tool's "Multi-turn wheel" checkbox (0 unless ticked): a steering wheel taken linearly (car-dynamics.md, "Driver input") |
 | `RezWidth` | Resolution width |
 | `apppath` | The install folder |
 
@@ -36,8 +36,8 @@ its first language, and on its first run `RezWidth`, `RezHeight`,
 `settings.toml`: size, full screen at the desktop's own resolution, the
 16:9 lenses; `--window` gives a window of that size instead). The
 Direct3D 9 values (`Adapter`, `RezDepth`, `Shaders`, `Antialiasing`,
-`threading`) do not apply to it; `audioflags` and `MultiTurn` are not
-decoded.
+`threading`) do not apply to it; `audioflags` is not decoded; `MultiTurn` is
+settings.toml's `[wheel] multi-turn-wheel` (not read from the registry).
 
 If the settings can't be read, the game starts a helper (**Open:**
 presumably `JuicedConfig.exe`) or shows an error.

@@ -1344,6 +1344,30 @@ int main() {
     }
 
     {
+        // NITRO: only past 0.9 throttle, off the brake, with a nitro fitted;
+        // an Extreme Nitrous race keeps the tank full and fires it without
+        // NITRO.
+        physics::VehicleUpgrades fitted;
+        fitted.nitroAmount = 15.0f;
+        const auto fires = [&](bool extreme, float throttle, bool nitro, float brake) {
+            game::RaceSession session(route, &ground, 1, 0.0f);
+            session.addCar("me", makeCar(), true, {}, game::AiDriver::kDefaultSkill, false, fitted);
+            session.setExtremeNitro(extreme);
+            physics::VehicleControls c;
+            c.throttle = throttle;
+            c.brake = brake;
+            c.nitro = nitro;
+            session.car(0).vehicle->setGear(2);  // (PlayerInput takes first gear from the pedal)
+            for (int frame = 0; frame < 30; ++frame) session.update(1.0f / 60.0f, c);
+            const physics::Vehicle& v = *session.car(0).vehicle;
+            return v.nitroOn() && (!extreme || v.nitroLeft() > 14.9f);  // refilled before each step
+        };
+        check(fires(false, 1.0f, true, 0.0f) && !fires(false, 0.8f, true, 0.0f) && !fires(false, 1.0f, true, 0.2f) &&
+                  !fires(false, 1.0f, false, 0.0f) && fires(true, 1.0f, false, 0.0f),
+              "NITRO: past 0.9 throttle and off the brake; Extreme Nitrous fires it, the tank kept full");
+    }
+
+    {
         // AUTO-GEARS: the player's gearbox follows the option every step; a
         // Sprint is manual whatever it says; with it on the gear buttons do
         // nothing.
@@ -1460,6 +1484,27 @@ int main() {
         input.update(go, car, 1.0f / 60.0f);
         check(deadZones && reversed && neutral && car.gear() == 2,
               "pedals past 0.2; automatic: REVERSE, neutral on the brake, then first gear");
+    }
+
+    {
+        // HOLD BRAKE TO REVERSE with the gas: the gas and the brake together
+        // never start the hold (automatic: neutral stays neutral), and with
+        // manual gears THROTTLE leaves reverse.
+        physics::Vehicle car(makeCar());
+        game::PlayerInput input(1.0f);
+        input.setBrakeReverses(true);
+        game::PlayerInput::Raw both;
+        both.throttle = 1.0f;
+        both.brake = 1.0f;
+        for (int i = 0; i < 60; ++i) input.update(both, car, 1.0f / 60.0f);
+        const bool stayedNeutral = car.gear() == 1;
+        car.automatic = false;
+        car.setGear(0);
+        game::PlayerInput::Raw go;
+        go.throttle = 1.0f;
+        input.update(go, car, 1.0f / 60.0f);
+        check(stayedNeutral && car.gear() == 2,
+              "HOLD BRAKE TO REVERSE: not with the gas held; manual: THROTTLE leaves reverse");
     }
 
     {

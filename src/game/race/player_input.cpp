@@ -36,8 +36,12 @@ physics::VehicleControls PlayerInput::update(const Raw& raw, physics::Vehicle& c
     const bool stopped = std::fabs(speed) < 1.0f;
     // HOLD BRAKE TO REVERSE: held at a standstill, BRAKE engages reverse,
     // then drives the car backwards (no longer braking) until let go.
-    const bool braking = raw.brake > kDeadZone;
-    brakeHeld_ = brakeReverses_ && braking && stopped && car.gear() != 0 ? brakeHeld_ + seconds : 0.0f;
+    // Not with THROTTLE held too: the gas and the brake at a standstill are
+    // the launch rev (neutral) or a burnout. THROTTLE leaves reverse again
+    // with manual gears too.
+    const bool braking = raw.brake > kDeadZone, gas = pressed(raw.throttle) > 0.0f;
+    if (brakeReverses_ && !car.automatic && gas && !braking && car.gear() == 0) car.setGear(2);
+    brakeHeld_ = brakeReverses_ && braking && !gas && stopped && car.gear() != 0 ? brakeHeld_ + seconds : 0.0f;
     if (brakeHeld_ >= kBrakeReverseHold) {
         car.setGear(0);
         brakeHeld_ = 0.0f;

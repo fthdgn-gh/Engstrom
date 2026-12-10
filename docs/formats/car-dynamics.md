@@ -267,7 +267,13 @@ reverse at any speed and is the throttle (squared). Otherwise THROTTLE past
 brake over 0.9 (cubed: the pedal past about 0.97), so the engine revs on the
 line, or else first gear from reverse or neutral. With manual gears only
 GEAR_UP and GEAR_DOWN change gear (down through neutral to reverse); THROTTLE
-drives in any gear. **Open:** `SteeringSpeed`'s use.
+drives in any gear.
+
+**Nitro** (NITRO held, the race under way): it fires only with a nitro
+fitted, the throttle past 0.9 (squared: the pedal past about 0.95), no brake
+and a forward gear. In an Extreme Nitrous race the tank is set to 15 every
+frame and the same rule fires it without NITRO. **Open:** `SteeringSpeed`'s
+use.
 
 ### Upgrades
 
@@ -390,9 +396,10 @@ the record is unworn. Nothing stops the wear at the finish: cars still
 braking or sliding after it wear on until the race is left.
 
 The port runs it on its 1/60 s steps after each car's physics
-(`game::CarWear`). It does not wear the brakes during the countdown: the
-port holds every car on its brake there, where the game's opponents hold
-their handbrake (the player's car on the grid: **Open**). **Open:** whether
+(`game::CarWear`). It does not wear the brakes during the countdown: every
+car is on its handbrake there, the player's too (the game's control code
+sets it while the count is not 0). **Open:** whether the game wears the
+brakes of a player pressing BRAKE on the grid. **Open:** whether
 the game stops it for a car whose wheel effects are turned off, and during
 a replay's fast-forward; whether watching a replay wears the crew's cars
 again (the port keeps them unworn after one).

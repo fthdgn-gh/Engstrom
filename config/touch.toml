@@ -72,7 +72,8 @@ keys = [
 ]
 
 # Show Off: the handbrake as big as the gas beside it, BURNOUT (the gas and
-# the brake together) above them.
+# the brake together) above them. Its brake is 0.9: the full brake with the
+# gas at a standstill takes neutral (the game's launch rev), so nothing spins.
 [[layouts]]
 name = "show-off"
 race-types = ["ShowOff"]
@@ -86,7 +87,7 @@ keys = [
     { name = "left", label = "<", icon = "left", steering = "buttons", anchor = "left", x = 12, y = 390, w = 100, h = 130, actions = { STEERING = -1 } },
     { name = "right", label = ">", icon = "right", steering = "buttons", anchor = "left", x = 120, y = 390, w = 100, h = 130, actions = { STEERING = 1 } },
     { name = "view", label = "VIEW", icon = "view", anchor = "right", x = 18, y = 14, w = 92, h = 48, once = true, actions = { CHANGE_CAMERA = 1 } },
-    { name = "burnout", label = "BURN|OUT", icon = "burnout", anchor = "right", x = 164, y = 232, w = 120, h = 110, actions = { THROTTLE = 1, BRAKE = 1 } },
+    { name = "burnout", label = "BURN|OUT", icon = "burnout", anchor = "right", x = 164, y = 232, w = 120, h = 110, actions = { THROTTLE = 1, BRAKE = 0.9 } },
     { name = "brake", label = "BRAKE", icon = "brake", anchor = "right", x = 164, y = 110, w = 120, h = 100, actions = { BRAKE = 1 } },
     { name = "gas", label = "GAS", icon = "gas", anchor = "right", x = 18, y = 378, w = 132, h = 146, accent = true, actions = { THROTTLE = 1 } },
     { name = "handbrake", label = "HAND|BRAKE", icon = "handbrake", anchor = "right", x = 18, y = 222, w = 132, h = 146, actions = { HANDBRAKE = 1 } },

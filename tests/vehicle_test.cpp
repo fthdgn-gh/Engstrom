@@ -287,6 +287,24 @@ int main() {
     }
 
     const physics::CollisionMesh ground = makeGround();
+
+    // Spin limits: however hard it is turned, a car spins at most 4 pi rad/s
+    // about x and z and 1.5 pi about y (one axis at a time, so the car's
+    // axes stay the world's).
+    {
+        const auto spun = [&](core::Vec3 torque) {
+            physics::Vehicle air(makeCar());
+            air.place({0, 50000, 0}, 0.0f);
+            air.addExternalForce({0, 0, 0}, torque);
+            air.step(1.0f / 60.0f, physics::VehicleControls{}, &ground);
+            return air.localAngularVelocity();
+        };
+        const core::Vec3 roll = spun({1e7f, 0, 0}), yaw = spun({0, 1e7f, 0});
+        std::printf("  spun hard: %.3f about x, %.3f about y rad/s\n", roll.x, yaw.y);
+        check(std::fabs(std::fabs(roll.x) - 12.566371f) < 0.01f && std::fabs(std::fabs(yaw.y) - 4.712389f) < 0.01f,
+              "spin limits: 4 pi about x, 1.5 pi about y");
+    }
+
     physics::Vehicle car(makeCar());
     car.place({0, 2, 0}, 0.0f);
 
