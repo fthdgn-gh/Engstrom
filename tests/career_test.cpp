@@ -249,7 +249,7 @@ int main() {
         PlayerState p;
         for (auto& car : p.partUnlocks) car.fill(-1);
         for (auto& car : p.visualUnlocks) car.fill(-1);
-        p.paintUnlock.fill(-1);
+        std::fill(p.paintUnlock.begin(), p.paintUnlock.end(), int8_t(-1));
         giveUnlocks(p, 4, 9, data);
         check(bytesAre(p.partUnlocks[4], {0, 0, -1, -1, 0, 0, 0, -1, 0, -1}), "new career: part unlocks");
         check(bytesAre(p.visualUnlocks[4], {-1, -1, -1, 4, -1, -1, -1, -1, -1, 0}), "new career: visual unlocks");

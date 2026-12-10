@@ -62,10 +62,17 @@ public:
     PowerTable(std::string installDir, std::shared_ptr<const PartsData> parts)
         : installDir_(std::move(installDir)), parts_(std::move(parts)) {}
 
-    void setCar(int index, const std::string& id) { ids_[size_t(index)] = id; }
+    void setCar(int index, const std::string& id) {
+        if (size_t(index) >= ids_.size()) {
+            ids_.resize(size_t(index) + 1);
+            dynamics_.resize(size_t(index) + 1);
+            tried_.resize(size_t(index) + 1);
+        }
+        ids_[size_t(index)] = id;
+    }
 
     float power(int car, const std::array<int8_t, kSlots>& slots, float chip) {
-        if (car <= 0 || car >= kCarTable) return 0;
+        if (car <= 0 || size_t(car) >= ids_.size()) return 0;
         using C = assets::PartCategory;
         uint32_t chipBits = 0;
         std::memcpy(&chipBits, &chip, sizeof chipBits);
@@ -101,6 +108,7 @@ public:
 
 private:
     const assets::CarDynamics* dynamics(int car) {
+        if (car <= 0 || size_t(car) >= ids_.size()) return nullptr;
         auto& slot = dynamics_[size_t(car)];
         if (!slot && !tried_[size_t(car)]) {
             tried_[size_t(car)] = true;
@@ -122,9 +130,9 @@ private:
     std::string installDir_;
     std::shared_ptr<const PartsData> parts_;
     std::unique_ptr<core::GameFiles> files_;
-    std::array<std::string, kCarTable> ids_;
-    std::array<std::unique_ptr<assets::CarDynamics>, kCarTable> dynamics_;
-    std::array<bool, kCarTable> tried_{};
+    std::vector<std::string> ids_;
+    std::vector<std::unique_ptr<assets::CarDynamics>> dynamics_;
+    std::vector<bool> tried_;
     std::map<uint64_t, float> cache_;
     std::mutex mutex_;
 };
@@ -272,9 +280,32 @@ std::shared_ptr<const CareerData> loadCareerData(const std::string& installDir) 
     data->parts = parts;
     auto power = std::make_shared<PowerTable>(installDir, parts);
     const std::vector<std::string> table = assets::readNumberedList("car-table.toml");
-    for (int i = 1; i < kCarTable && i < int(table.size()); ++i) {
+    // The modding tools' cars and makes (docs/formats/career.md, "Added cars").
+    const assets::CarToolSettings tools = assets::readCarToolSettings(files);
+    data->makeNames.assign(data->makes.size(), std::string());
+    for (const assets::ToolManufacturer& m : tools.manufacturers) {
+        if (indexIn(data->makes, m.id) != 0 || core::toLower(m.id) == "none") continue;
+        data->makes.push_back(m.id);
+        data->makeNames.push_back(m.name.empty() ? m.id : m.name);
+    }
+    std::vector<std::string> ids(table.begin(),
+                                 table.begin() + std::min<ptrdiff_t>(kCarTable, ptrdiff_t(table.size())));
+    ids.resize(size_t(kCarTable));
+    const auto listed = [&](const std::string& id) {
+        return std::any_of(ids.begin(), ids.end(),
+                           [&](const std::string& c) { return core::toLower(c) == core::toLower(id); });
+    };
+    for (const assets::ToolCar& t : tools.customCars) {
+        if (!listed(t.id) && ids.size() < size_t(kCarTable + kToolCarSlots)) ids.push_back(t.id);
+    }
+    data->toolCars = int(ids.size()) - kCarTable;
+    for (const assets::CarDef& def : parts->carDefs.cars) {
+        if (!listed(def.id) && core::toLower(def.id) != "none") ids.push_back(def.id);
+    }
+    data->cars.assign(ids.size(), CareerCar{});
+    for (int i = 1; i < int(ids.size()); ++i) {
         CareerCar& c = data->cars[size_t(i)];
-        c.id = table[size_t(i)];
+        c.id = ids[size_t(i)];
         c.def = parts->carDefs.find(c.id);
         if (c.def) {
             c.value = c.def->value;
@@ -284,6 +315,15 @@ std::shared_ptr<const CareerData> loadCareerData(const std::string& installDir) 
         }
         if (auto tier = data->dealerTiers.find(core::toLower(c.id)); tier != data->dealerTiers.end())
             c.tier = tier->second;
+        if (i >= kCarTable) {
+            // J1CustomCars: no CareerUnlockRaces, never at the dealer; no
+            // UsedByCareerAI, never a rival's.
+            c.dealer = c.def && c.def->careerUnlockRaces >= 0;
+            c.rivals = c.def && c.def->usedByCareerAI;
+        }
+        // CareerUnlockRaces (default_cars.ini for the game's cars: the same
+        // tiers): in whole threes, rounded down.
+        if (c.def && c.def->careerUnlockRaces >= 0) c.tier = c.def->careerUnlockRaces / 3;
         if (c.def) {
             for (int slot = 0; slot < int(c.visualParts.size()); ++slot)
                 c.visualParts[size_t(slot)] = int(assets::partList(*c.def, slot).meshes.size());

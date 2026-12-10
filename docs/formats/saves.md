@@ -307,8 +307,42 @@ drives with the machine's (`settings.toml`'s preset and `controls.toml`);
 the first DONE on the CONTROLS page with a driver in use writes the
 section, starting from those (`play::PlayerControls`).
 
+**`AddedCars`** (`game::career::writeAddedCars` / `readAddedCars`): the
+career's data for the cars added after the game's 53 ("Added cars",
+below), by car id, so the added cars can change between sessions.
+Little-endian: the version (1), the number of cars, then per car its
+number when saved (32 bits), its id (length, 32 bits, and its bytes), its
+10 part and 10 visual unlock levels, its paint level and its unlock
+place (a byte each). Read first; the dealer's cars and the events' models
+past 52 are renumbered by it.
+
 **`Controls2`**: split screen's player 2's controls in player 1's profile,
 the same layout as `Controls`, written by player 2's CONTROLS page (their
 pause menu's OPTIONS). Without it, or with no driver in use, player 2
 drives with `settings.toml`'s `[player-2]` preset and `controls-2.toml`.
+
+## Added cars
+
+`CMSGlobal.sav` keeps four tables per car of the game's car table (the
+part, visual and paint unlock levels and the unlock place, 53 each), so a
+car added by the modding tools (docs/formats/career.md, "Added cars") has
+no place in it. The port keeps theirs in two places, and writes both only
+when the install has such cars:
+
+- `J1CustomCars.sav`, a section J1CustomCars (the original game's car
+  plugin) adds to `juicey.dat`; the game without the plugin passes over a
+  section it does not know. As the plugin documents it (little-endian):
+  the magic `J1CC` (0x4343314A), the version (1), the number of cars, the
+  data's size and its CRC-32 (the common one, zlib's), 32 bits each; then
+  every car's 10 part levels, every car's 10 visual levels, every car's
+  paint level, every car's unlock place, for the cars 53 on. It writes 74
+  cars; the port writes 74 too (those the install has no car for as a new
+  career has them) and reads up to 256. One that does not check out
+  (magic, version, size, CRC) is passed over: the cars keep a new
+  career's values, as the plugin does. OPEN: checked against the
+  plugin's documentation and source only, not a profile it wrote.
+- `AddedCars` in `engstrom.dat` (above): every added car by its id.
+
+A car with neither starts as in a new career (no levels, then its first
+nine unlock steps).
 

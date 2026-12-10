@@ -114,9 +114,10 @@ void CareerHostScreens::showSetup(play::FrontEndWindow& w) {
     s.setText("BHPTEXT", line(604 + h.carClass) + " (" + std::to_string(careerClassLow(h.carClass)) + " - " +
                              std::to_string(careerClassHigh(h.carClass)) + line(484) + ")");
     s.setText("CRITERIATYPETEXT", line(184 + h.criteriaType));
-    s.setText("CRITERIATEXT", h.criteriaType == 1   ? line(188 + h.country)
-                              : h.criteriaType == 2 ? line(193 + h.make)
-                                                    : line(164));
+    s.setText("CRITERIATEXT", h.criteriaType == 1 ? line(188 + h.country)
+                              : h.criteriaType == 2
+                                  ? career_->data().makeText(h.make, [this](int n) { return line(n); })
+                                  : line(164));
     const uint32_t criterion = error == 5 ? kDarkRed : kWhite;
     for (const char* id : {"BHPTEXT", "CRITERIATYPETEXT"}) colour(w, id, criterion);
     colour(w, "CRITERIATEXT", h.criteriaType == 0 ? kGrey : criterion);

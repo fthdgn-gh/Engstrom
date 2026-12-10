@@ -1,6 +1,7 @@
 #include "game/career/career.h"
 
 #include "core/log.h"
+#include "game/career/career_added_cars.h"
 #include "game/career/career_cars.h"
 
 #include <algorithm>
@@ -10,6 +11,14 @@
 namespace game::career {
 
 namespace {
+
+// J1CustomCars leaves an added car out of the rivals' pool when the game's
+// random decal (the DECAL list less the crews' 9) would divide by zero or
+// run wild: 1..9 decals.
+bool poolSafe(const CareerCar& c) {
+    const int decals = c.visualParts[8];
+    return c.def && (decals == 0 || decals >= 10);
+}
 
 constexpr int kIntroRoute = 0;      // the intro event runs on Urban Maulerz' first circuit (Engstrom_R1)
 constexpr int kOpenEvents = 20;     // "Keeping the list full"
@@ -58,8 +67,11 @@ void Career::startNew(const std::string& playerName) {
     sampleHistory();
 }
 
-void Career::load(CareerState state) {
+void Career::load(CareerState state, const AddedCarsSave& added) {
     state_ = std::move(state);
+    fitCarTables(state_.player, *data_);
+    applyAddedCars(state_, *data_, added);
+    dropUnknownCars();
     advice = AdviceSession{};
     messages_.clear();
     buildPool();
@@ -71,19 +83,30 @@ void Career::buildPool() {
     // Competition, best; 52 cars each.
     pool_.clear();
     poolRecords_.clear();
-    pool_.reserve(5 * (kCarTable - 1));
-    poolRecords_.reserve(5 * (kCarTable - 1));
-    for (int pass = 0; pass < 5; ++pass) {
-        for (int car = 1; car < kCarTable; ++car) {
-            CarRecord r = newCarRecord(*data_, car);
-            if (pass == 0) {
-                r.parts[size_t(assets::PartCategory::Nitro)] = 1;
-            } else {
-                randomiseRecord(r, *data_, pass == 4, pass == 4 ? -1 : pass - 1, random_);
+    // The added cars' five passes after the game's (J1CustomCars appends
+    // them: a meeting keeps its rivals by place in the pool).
+    std::vector<int> added;
+    for (int car = kCarTable; car < int(data_->cars.size()); ++car) {
+        if (data_->cars[size_t(car)].rivals && poolSafe(data_->cars[size_t(car)])) added.push_back(car);
+    }
+    pool_.reserve(5 * (kCarTable - 1 + added.size()));
+    poolRecords_.reserve(pool_.capacity());
+    std::vector<int> game;
+    for (int car = 1; car < kCarTable && car < int(data_->cars.size()); ++car) game.push_back(car);
+    for (const std::vector<int>* cars : {&game, &added}) {
+        for (int pass = 0; pass < 5; ++pass) {
+            for (const int car : *cars) {
+                CarRecord r = newCarRecord(*data_, car);
+                if (pass == 0) {
+                    r.parts[size_t(assets::PartCategory::Nitro)] = 1;
+                } else {
+                    randomiseRecord(r, *data_, pass == 4, pass == 4 ? -1 : pass - 1, random_);
+                }
+                computePower(r, *data_);
+                pool_.push_back(
+                    {car, data_->classOf(r.bhp), prototypeParts(r.parts, *data_), r.bhp, carValue(r, *data_)});
+                poolRecords_.push_back(std::move(r));
             }
-            computePower(r, *data_);
-            pool_.push_back({car, data_->classOf(r.bhp), prototypeParts(r.parts, *data_), r.bhp, carValue(r, *data_)});
-            poolRecords_.push_back(std::move(r));
         }
     }
 }
@@ -138,10 +161,11 @@ void Career::resetMates() {
 
 void Career::resetPlayer() {
     PlayerState p;
-    for (auto& car : p.partUnlocks) car.fill(-1);
-    for (auto& car : p.visualUnlocks) car.fill(-1);
-    p.paintUnlock.fill(-1);
-    for (int car = 0; car < kCarTable; ++car) giveUnlocks(p, car, 9, *data_);
+    p.partUnlocks.clear();
+    p.visualUnlocks.clear();
+    p.paintUnlock.clear();
+    p.unlockPlace.clear();
+    fitCarTables(p, *data_);
     state_.player = p;
 }
 
@@ -297,12 +321,30 @@ void Career::setUpIntro() {
 
 // ---------------------------------------------------------------- the dealer
 
+void Career::dropUnknownCars() {
+    const int cars = int(data_->cars.size());
+    const auto unknown = [&](int car) { return car <= 0 || car >= cars || data_->cars[size_t(car)].id.empty(); };
+    Dealer& d = state_.dealer;
+    const size_t before = d.stock.size();
+    d.stock.erase(std::remove_if(d.stock.begin(), d.stock.end(), [&](const StockCar& s) { return unknown(s.car); }),
+                  d.stock.end());
+    if (d.stock.size() != before) {
+        for (size_t i = 0; i < d.stock.size(); ++i) d.stock[i].slot = int32_t(i);
+        core::logWarning("career: " + std::to_string(before - d.stock.size()) +
+                         " dealer cars dropped (cars this install does not have)");
+    }
+    for (Event& e : state_.events) {
+        if (e.model != 0 && unknown(e.model)) e.model = 0;
+    }
+}
+
 void Career::restock() {
     // "The car dealer".
     Dealer& d = state_.dealer;
     d.stock.clear();
     bool raised = false;
-    for (int car = 1; car < kCarTable; ++car) {
+    for (int car = 1; car < int(data_->cars.size()); ++car) {
+        if (!data_->cars[size_t(car)].dealer) continue;
         const int tier = data_->cars[size_t(car)].tier;
         if (3 * tier > state_.player.racesJudged) continue;
         if (tier > d.topTier) {

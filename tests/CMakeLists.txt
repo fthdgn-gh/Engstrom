@@ -169,3 +169,8 @@ add_executable(car_tools_test car_tools_test.cpp)
 target_link_libraries(car_tools_test PRIVATE engstrom_assets)
 target_compile_options(car_tools_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME car_tools COMMAND car_tools_test)
+
+add_executable(added_cars_test added_cars_test.cpp)
+target_link_libraries(added_cars_test PRIVATE engstrom_game)
+target_compile_options(added_cars_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME added_cars COMMAND added_cars_test)

@@ -1063,6 +1063,31 @@ nitro part 1), then the part randomiser at Street, Sports and Competition
 level, then the best parts ("max"); 260 cars shared by all rival crews.
 Their power and class are computed. It is drawn again at every load.
 
+### Added cars
+
+Cars the modding tools add (docs/port/modding.md, "Cars from the modding
+tools") follow the game's 52 in the port's car table: `custom_cars.ini`'s
+first, at the numbers J1CustomCars gives them (53 + their order, at most
+74), then the other added cars of `cardefs.txt`, in its order. As the
+plugin documents its rules:
+
+- the dealer sells an added car only with `CareerUnlockRaces`, its tier
+  that number of races / 3 rounded down (as the game's `3 x tier` check
+  reads); `default_cars.ini`'s numbers for the game's cars are the game's
+  own tiers (all 52 checked equal), so they change nothing unless edited;
+- rivals drive an added car only with `UsedByCareerAI true`: its five
+  passes come after the game's 260 (a meeting keeps its rivals by place
+  in the pool), and a car with 1..9 decals is left out (the random decal
+  is drawn from the list less the crews' nine);
+- `custom_manufacturers.ini`'s makes follow the game's 17 (their numbers
+  18 on); they show their own name, their logo is `ui_<make>`, and a race
+  the player hosts offers them after the game's.
+
+Left out: J1CustomCars' rule that picks rivals within 50 bhp of the
+player's car, and `tuning.ini`'s `unlockAllPartsOnLevel3` (both change the
+game's own cars). A save's car number this install has no car for (an
+added car taken out) drops that dealer car and clears an event's model.
+
 ## Car values
 
 - **Value**: the car's VALUE, + 500·(index + 3) for each visual slot fitted

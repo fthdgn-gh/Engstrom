@@ -40,6 +40,16 @@ void readInto(core::ByteReader& r, std::array<int8_t, N>& a) {
     const std::vector<uint8_t> b = r.bytes(N);
     std::memcpy(a.data(), b.data(), N);
 }
+// The game's kCarTable entries of a per-car table (added cars' are not
+// in CMSGlobal.sav).
+template <typename T>
+void readTable(core::ByteReader& r, std::vector<T>& v) {
+    v.assign(size_t(kCarTable), T{});
+    for (T& e : v) {
+        const std::vector<uint8_t> b = r.bytes(sizeof(T));
+        std::memcpy(&e, b.data(), sizeof(T));
+    }
+}
 int16_t i16(core::ByteReader& r) {
     return int16_t(r.u16());
 }
@@ -307,10 +317,10 @@ CareerState readCareerSave(const std::vector<uint8_t>& section) {
     for (auto& v : p.crewBehind) v = i16(r);
     p.unknown4a = i16(r);
     p.racesLost = i16(r);
-    for (auto& car : p.partUnlocks) readInto(r, car);
-    for (auto& car : p.visualUnlocks) readInto(r, car);
-    readInto(r, p.paintUnlock);
-    readInto(r, p.unlockPlace);
+    readTable(r, p.partUnlocks);
+    readTable(r, p.visualUnlocks);
+    readTable(r, p.paintUnlock);
+    readTable(r, p.unlockPlace);
     p.introPending = r.i32();
     p.completed = r.i32();
     p.carSpending = r.i32();
@@ -425,10 +435,10 @@ std::vector<uint8_t> writeCareerSave(const CareerState& s) {
     for (auto v : p.crewBehind) w.u16(uint16_t(v));
     w.u16(uint16_t(p.unknown4a));
     w.u16(uint16_t(p.racesLost));
-    for (const auto& car : p.partUnlocks) w.bytes(car.data(), car.size());
-    for (const auto& car : p.visualUnlocks) w.bytes(car.data(), car.size());
-    w.bytes(p.paintUnlock.data(), p.paintUnlock.size());
-    w.bytes(p.unlockPlace.data(), p.unlockPlace.size());
+    for (int car = 0; car < kCarTable; ++car) w.bytes(p.partUnlocks.at(size_t(car)).data(), kSlots);
+    for (int car = 0; car < kCarTable; ++car) w.bytes(p.visualUnlocks.at(size_t(car)).data(), kSlots);
+    w.bytes(p.paintUnlock.data(), size_t(kCarTable));
+    w.bytes(p.unlockPlace.data(), size_t(kCarTable));
     w.i32(p.introPending);
     w.i32(p.completed);
     w.i32(p.carSpending);

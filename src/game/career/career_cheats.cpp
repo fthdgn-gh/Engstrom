@@ -21,7 +21,7 @@ void racePlaced(CareerState& s) {
 // styling and paint levels at 10, then a block write puts every car's
 // performance parts at 3 (Prototype) over the 10s.
 void unlockEveryCar(PlayerState& p, const CareerData& d) {
-    for (int c = 0; c < kCarTable; ++c) {
+    for (int c = 0; c < int(p.unlockPlace.size()); ++c) {
         giveUnlocks(p, c, 100, d);
         p.partUnlocks[size_t(c)].fill(10);
         p.visualUnlocks[size_t(c)].fill(10);
@@ -92,7 +92,9 @@ void cheatShowroom(Career& career) {
     unlockEveryCar(s.player, d);
     // The dealer stocks a model once the judged races reach 3 x its tier.
     int top = 0;
-    for (int car = 1; car < kCarTable; ++car) top = std::max(top, d.cars[size_t(car)].tier);
+    for (size_t car = 1; car < d.cars.size(); ++car) {
+        if (d.cars[car].dealer) top = std::max(top, d.cars[car].tier);
+    }
     s.player.racesJudged = int16_t(std::max(int(s.player.racesJudged), 3 * top));
     career.restockNow();
 }

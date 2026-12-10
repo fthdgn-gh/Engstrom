@@ -1,6 +1,7 @@
 #include "career_flyer.h"
 
 #include "career_text.h"
+#include "core/text.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -96,12 +97,14 @@ void fillCareerFlyer(play::FrontEndWindow& w, game::career::Career& career, cons
     if (e.make && e.host != 0) {
         main = "ui_flyer_CarSponsor";
         show("FLYERCARMAKE", true);
-        s.setTexture("FLYERCARMAKE", kMakes[std::clamp(e.make, 0, 17)]);
+        s.setTexture("FLYERCARMAKE", e.make >= 0 && e.make < 18        ? std::string(kMakes[e.make])
+                                     : size_t(e.make) < d.makes.size() ? "ui_" + core::toLower(d.makes[size_t(e.make)])
+                                                                       : std::string(kMakes[0]));
     }
     if (e.model && e.host != 0) {
         main = "ui_flyer_CarSponsor";
-        const int make = e.model > 0 && e.model < game::career::kCarTable ? d.cars[size_t(e.model)].make : 0;
-        text("FLYERSPECIAL2", line(193 + make) + " " + line(211 + e.model));
+        const int make = e.model > 0 && size_t(e.model) < d.cars.size() ? d.cars[size_t(e.model)].make : 0;
+        text("FLYERSPECIAL2", d.makeText(make, line) + " " + d.carText(e.model, line));
         s.setMultiline("FLYERSPECIAL2", true);
         show("FLYERSPECIAL2", true);
         show("FLYERCARMAKE", true);

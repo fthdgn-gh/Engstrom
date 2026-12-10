@@ -340,6 +340,10 @@ bool ProfileStore::writeCareer(const std::string& name, const std::vector<uint8_
     return true;
 }
 
+bool ProfileStore::writeToolCars(const std::string& name, const std::vector<uint8_t>& entry) {
+    return writeSection(name, "J1CustomCars.sav", entry);
+}
+
 std::optional<std::vector<uint8_t>> ProfileStore::settings(const std::string& name) const {
     const auto sections = read(name);
     if (!sections) return std::nullopt;

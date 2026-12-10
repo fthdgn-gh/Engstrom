@@ -114,9 +114,14 @@ A car that is not one of the game's 52 is never locked. Custom race lists
 it where `arcadeunlock.txt` puts it (CCM writes its cars there when "In the
 arcade mode" is ticked); one that `custom_cars.ini` does not list joins
 ALL CARS; `ARCADE FALSE` keeps it out. Lap records are not saved for
-these cars yet (the record file keeps a car by its table place). Still to come: CCM's gearboxes and shift
-times, `.j1car` packages, the made-up makes, and the career (dealer
-unlocks, the crews' cars, `J1CustomCars.sav` in the profile).
+these cars yet (the record file keeps a car by its table place).
+
+In the career (docs/formats/career.md, "Added cars"): the dealer sells an
+added car with `CareerUnlockRaces`, rivals drive it with `UsedByCareerAI
+true`, `custom_manufacturers.ini`'s makes have their names and logos, and
+its unlocks are saved in the profile as J1CustomCars saves them
+(`J1CustomCars.sav`) and in `engstrom.dat` (docs/formats/saves.md, "Added
+cars").
 
 Kinds: cars, paints, tracks and routes, races, parts (and horns), crews,
 districts, HUD windows, music, game modes. The port's own `config/` tables

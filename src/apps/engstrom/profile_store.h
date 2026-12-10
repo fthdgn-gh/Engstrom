@@ -71,6 +71,10 @@ public:
     std::optional<std::vector<uint8_t>> readCareer(const std::string& name) const;
     // Its CMSGlobal.sav replaced in Engstrom's copy, as writeArcade.
     bool writeCareer(const std::string& name, const std::vector<uint8_t>& section);
+    // Its J1CustomCars.sav (the original game's car plugin's entry,
+    // game::career::writeToolCarsEntry) replaced in Engstrom's copy, as
+    // writeArcade.
+    bool writeToolCars(const std::string& name, const std::vector<uint8_t>& entry);
     // Its options (settings.dat, docs/formats/saves.md); none when it has
     // none (a profile Engstrom made before it wrote them).
     std::optional<std::vector<uint8_t>> settings(const std::string& name) const;

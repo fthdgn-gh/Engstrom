@@ -299,9 +299,21 @@ void unlockFitted(PlayerState& player, const CarRecord& car, const CareerData& d
     }
 }
 
+void fitCarTables(PlayerState& player, const CareerData& data) {
+    const size_t from = player.unlockPlace.size(), to = std::max(data.cars.size(), size_t(kCarTable));
+    if (from >= to) return;
+    std::array<int8_t, kSlots> none;
+    none.fill(-1);
+    player.partUnlocks.resize(to, none);
+    player.visualUnlocks.resize(to, none);
+    player.paintUnlock.resize(to, -1);
+    player.unlockPlace.resize(to, 0);
+    for (size_t car = from; car < to; ++car) giveUnlocks(player, int(car), 9, data);
+}
+
 bool giveUnlocks(PlayerState& player, int car, int count, const CareerData& data) {
     // docs/formats/career.md, "Unlocks".
-    if (car < 0 || car >= kCarTable) return false;
+    if (car < 0 || size_t(car) >= player.unlockPlace.size()) return false;
     auto raise = [](int8_t& b, int level) {
         if (b >= level) return false;
         b = int8_t(level);

@@ -70,7 +70,7 @@ void CareerAfterRace::showAward(play::FrontEndWindow& w) {
     const auto carName = [&](int car) {
         if (car < 0 || car >= int(d.cars.size())) return std::string();
         const game::career::CareerCar& c = d.cars[size_t(car)];
-        return line(193 + c.make) + " " + (c.def ? c.def->displayName : c.id);
+        return d.makeText(c.make, [this](int n) { return line(n); }) + " " + (c.def ? c.def->displayName : c.id);
     };
     const auto makeLogo = [&](int car) {
         const game::career::CareerCar& c = d.cars[size_t(std::clamp(car, 0, int(d.cars.size()) - 1))];

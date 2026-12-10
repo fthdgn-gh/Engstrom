@@ -11,6 +11,7 @@
 #include "game/career/career_state.h"
 #include "game/race/race_car.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -21,7 +22,8 @@
 
 namespace game::career {
 
-// A car of the game's car table (config/car-table.toml): index 1..52.
+// A car of the game's car table (config/car-table.toml): index 1..52; an
+// added car after them (docs/formats/career.md, "Added cars").
 struct CareerCar {
     std::string id;
     const assets::CarDef* def = nullptr;  // null when cardefs lacks it
@@ -31,6 +33,8 @@ struct CareerCar {
     int make = 0;                      // index in `makes`
     int drive = 0;                     // 0 FWD, 1 RWD, 2 4WD
     int tier = 0;                      // the dealer's
+    bool dealer = true;                // sold at the dealer (an added car: with CareerUnlockRaces)
+    bool rivals = true;                // in the rivals' pool (an added car: UsedByCareerAI)
     std::array<int, 9> visualParts{};  // each visual slot's list length (assets::partList)
 };
 
@@ -54,12 +58,18 @@ struct CrewData {
     int prefCountry = 0, prefMake = 0;                        // CarPref as indices
 };
 
+inline constexpr int kGameMakes = 18;  // config/career.toml's makes, NONE first
+
 struct CareerData {
     std::array<CrewData, kCrews> crews;
     std::array<assets::CrewMateFile, kMates> mates{};
     std::vector<std::pair<std::string, assets::Paint>> startingGarage;
 
-    std::array<CareerCar, kCarTable> cars;  // [0] = NONE
+    // [0] = NONE, 1..52 the game's, then the added cars: those of
+    // J1CustomCars' custom_cars.ini at its numbers (53 + its order), then
+    // the others in cardefs.txt's order.
+    std::vector<CareerCar> cars = std::vector<CareerCar>(kCarTable);
+    int toolCars = 0;  // of them, custom_cars.ini's (53 .. 53 + toolCars - 1)
     std::shared_ptr<const PartsData> parts;
     std::vector<uint32_t> palette;  // cardefs [BeginColour] base colours, 0xAARRGGBB
     std::vector<uint32_t> neonColours, decalColours, wheelColours;
@@ -73,8 +83,9 @@ struct CareerData {
     std::array<int, 7> classBhp{};
     std::array<int, 4> rightsRespect{};
     std::vector<UnlockEntry> unlocks;
-    std::vector<std::string> countries, makes;
-    std::vector<std::string> districts;  // by district number
+    std::vector<std::string> countries, makes;  // makes: the game's, then custom_manufacturers.ini's
+    std::vector<std::string> makeNames;         // a make's name when the game has no text for it, else ""
+    std::vector<std::string> districts;         // by district number
     std::vector<int> hostTrackCosts, hostLaps;
     std::vector<int> phonePrices;  // by phone model 0..5
     std::vector<std::array<int, 3>> hostPrizeTiers;
@@ -100,6 +111,25 @@ struct CareerData {
     // performance parts `parts` (indices per category, -1 stock) and the
     // engine chip (1 neutral).
     std::function<float(int car, const std::array<int8_t, kSlots>& parts, float chip)> power;
+
+    // A make's name: the game's text (`line(193 + make)`), or a
+    // custom_manufacturers.ini make's own.
+    template <typename Line>
+    std::string makeText(int make, const Line& line) const {
+        if (make > 0 && size_t(make) < makeNames.size() && !makeNames[size_t(make)].empty())
+            return makeNames[size_t(make)];
+        return line(193 + std::clamp(make, 0, kGameMakes - 1));
+    }
+    // A car's name: the game's text (`line(211 + car)`), or an added car's
+    // own (its J1CustomCars or cardefs.txt name).
+    template <typename Line>
+    std::string carText(int car, const Line& line) const {
+        if (car >= kCarTable && size_t(car) < cars.size()) {
+            const CareerCar& c = cars[size_t(car)];
+            return c.def ? c.def->displayName : c.id;
+        }
+        return line(211 + std::clamp(car, 0, kCarTable - 1));
+    }
 
     // The car table index of `id` (any case); 0 when none.
     int carIndex(const std::string& id) const;

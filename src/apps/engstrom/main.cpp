@@ -470,6 +470,24 @@ SessionEnd runSession(Session& session) {
     career.write = [&](const std::vector<uint8_t>& section) {
         return !current.empty() && profiles.writeCareer(current, section);
     };
+    career.readAdded = [&] {
+        game::career::AddedCarsSave added;
+        if (current.empty()) return added;
+        if (const auto sections = profiles.read(current)) {
+            if (const auto it = sections->find(game::career::kToolCarsEntry); it != sections->end())
+                added.toolEntry = it->second;
+        }
+        if (const auto own = profiles.readOwn(current)) {
+            if (const auto it = own->find(game::career::kAddedCarsSection); it != own->end()) added.own = it->second;
+        }
+        return added;
+    };
+    career.writeAdded = [&](const game::career::AddedCarsSave& added) {
+        if (current.empty()) return false;
+        bool ok = !added.own || profiles.writeOwn(current, game::career::kAddedCarsSection, *added.own);
+        if (added.toolEntry) ok = profiles.writeToolCars(current, *added.toolEntry) && ok;
+        return ok;
+    };
     career.name = [&] { return current.empty() ? std::string("Player") : current; };
     career.crew = [&] {
         const engstrom::ProfileStore::Crew crew = profiles.crew(current);

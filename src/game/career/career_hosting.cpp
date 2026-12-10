@@ -74,7 +74,8 @@ void Hosting::change(Setting setting, int delta) {
             break;
         case Setting::Criteria:
             if (criteriaType == 1) country = std::clamp(country + delta, 1, 4);
-            if (criteriaType == 2) make = std::clamp(make + delta, 1, 17);
+            // (J1CustomCars offers its makes after the game's.)
+            if (criteriaType == 2) make = std::clamp(make + delta, 1, int(career_.data().makes.size()) - 1);
             break;
         case Setting::CarClass:
             carClass = std::clamp(carClass - delta, 0, 7);

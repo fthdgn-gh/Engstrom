@@ -9,6 +9,7 @@
 // order the document lists them.
 
 #include "core/crt_random.h"
+#include "game/career/career_added_cars.h"
 #include "game/career/career_advice.h"
 #include "game/career/career_cars.h"
 #include "game/career/career_data.h"
@@ -88,8 +89,9 @@ public:
 
     // "A new career", with the player's name in their crew.
     void startNew(const std::string& playerName);
-    // A saved career: the rival car pool is drawn again.
-    void load(CareerState state);
+    // A saved career: the rival car pool is drawn again. `added`: the
+    // profile's data for the cars after the game's (career_added_cars.h).
+    void load(CareerState state, const AddedCarsSave& added = {});
 
     CareerState& state() { return state_; }
     const CareerState& state() const { return state_; }
@@ -237,6 +239,10 @@ private:
     void resetPlayer();
     void resetMates();
     void buildPool();
+    // A loaded save's car numbers this install has no car for (an added
+    // car taken out since): the dealer's stock of it dropped, an event's
+    // model criterion cleared.
+    void dropUnknownCars();
     void fillStartingGarage();
     void restock();
     StockCar makeStockCar(int car);

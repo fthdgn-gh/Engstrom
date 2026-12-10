@@ -20,7 +20,12 @@ inline constexpr int kCrews = assets::kCareerCrews;  // 0 the player's
 inline constexpr int kMates = assets::kCrewMates;    // 0 the player
 inline constexpr int kEvents = 30;
 inline constexpr int kGarageSize = 55;
-inline constexpr int kCarTable = 53;  // the game's car table, 0 = NONE (config/car-table.toml)
+// The game's car table, 0 = NONE (config/car-table.toml). Cars added by
+// the modding tools follow it in CareerData::cars (docs/formats/career.md,
+// "Added cars"); the save's tables keep this many.
+inline constexpr int kCarTable = 53;
+// J1CustomCars' added cars: numbered 53 .. 53 + 73.
+inline constexpr int kToolCarSlots = 74;
 inline constexpr int kStockSlots = 159;
 inline constexpr int kContacts = 26;
 inline constexpr int kHistorySamples = 50;
@@ -195,10 +200,12 @@ struct PlayerState {
     std::array<int16_t, kCrews> crewBehind{};
     int16_t unknown4a = 0;
     int16_t racesLost = 0;
-    // Per car of the car table ("Unlocks").
-    std::array<std::array<int8_t, kSlots>, kCarTable> partUnlocks{}, visualUnlocks{};
-    std::array<int8_t, kCarTable> paintUnlock{};
-    std::array<uint8_t, kCarTable> unlockPlace{};
+    // Per car of the car table ("Unlocks"), added cars after the game's
+    // (CMSGlobal.sav keeps kCarTable; Career sizes them to its cars).
+    std::vector<std::array<int8_t, kSlots>> partUnlocks = std::vector<std::array<int8_t, kSlots>>(kCarTable),
+                                            visualUnlocks = std::vector<std::array<int8_t, kSlots>>(kCarTable);
+    std::vector<int8_t> paintUnlock = std::vector<int8_t>(kCarTable);
+    std::vector<uint8_t> unlockPlace = std::vector<uint8_t>(kCarTable);
     int32_t introPending = 0;
     int32_t completed = 0;
     int32_t carSpending = 0, carWinnings = 0, garageSellValue = 0;

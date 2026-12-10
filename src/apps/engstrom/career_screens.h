@@ -34,6 +34,9 @@ public:
         // The crew's car scheme (the profile's settings.dat), and saving it.
         std::function<std::optional<std::vector<uint8_t>>()> readScheme;
         std::function<bool(const std::vector<uint8_t>&)> writeScheme;
+        // The added cars' data (game::career::AddedCarsSave), and saving it.
+        std::function<game::career::AddedCarsSave()> readAdded;
+        std::function<bool(const game::career::AddedCarsSave&)> writeAdded;
     };
     std::optional<std::vector<uint8_t>> crewScheme() const {
         return profile_.readScheme ? profile_.readScheme() : std::nullopt;
@@ -83,6 +86,8 @@ private:
 
     std::string gameDir_;
     const std::vector<std::string>& strings_;
+    game::career::AddedCarsSave readAdded() const;
+
     Profile profile_;
     std::shared_ptr<const game::career::CareerData> data_;
     core::CrtRandom random_;

@@ -36,6 +36,7 @@ add_library(engstrom_game STATIC
     career/career_respect.cpp
     career/career_results.cpp
     career/career_save.cpp
+    career/career_added_cars.cpp
     career/career_state.cpp
     custom/custom_race.cpp
     hud/race_hud.cpp

@@ -51,7 +51,7 @@ CareerScreens::Entry CareerScreens::enter() {
     if (profile_.read) {
         if (const auto section = profile_.read()) {
             try {
-                career_->load(game::career::readCareerSave(*section));
+                career_->load(game::career::readCareerSave(*section), readAdded());
                 if (career_->state().introDone) {
 #if ENGSTROM_DEV_TOOLS
                     // (Testing) ENGSTROM_CAREER_PINKSLIP=<crew>: a pink slip
@@ -111,9 +111,22 @@ std::vector<uint8_t> CareerScreens::newProfileCareer(const std::string& name, co
     return game::career::writeCareerSave(career.state());
 }
 
+game::career::AddedCarsSave CareerScreens::readAdded() const {
+    return profile_.readAdded ? profile_.readAdded() : game::career::AddedCarsSave{};
+}
+
 bool CareerScreens::save() {
     if (!career_ || !profile_.write) return false;
-    return profile_.write(game::career::writeCareerSave(career_->state()));
+    if (!profile_.write(game::career::writeCareerSave(career_->state()))) return false;
+    if (profile_.writeAdded) {
+        // (Only with added cars: a profile without keeps its sections as they are.)
+        const game::career::CareerData& d = career_->data();
+        if (d.cars.size() > size_t(game::career::kCarTable)) {
+            profile_.writeAdded({game::career::writeToolCarsEntry(career_->state().player, d),
+                                 game::career::writeAddedCars(career_->state(), d)});
+        }
+    }
+    return true;
 }
 
 bool CareerScreens::cheat(const std::function<void(game::career::Career&, const std::string& playerName)>& apply) {
@@ -124,7 +137,7 @@ bool CareerScreens::cheat(const std::function<void(game::career::Career&, const 
         try {
             auto career = std::make_unique<game::career::Career>(data_, random_);
             if (profile_.crew) career->setPlayerCrew(profile_.crew());
-            career->load(game::career::readCareerSave(*section));
+            career->load(game::career::readCareerSave(*section), readAdded());
             career_ = std::move(career);
             calendar_ = std::make_unique<CareerCalendar>(*career_, strings_);
         } catch (const std::exception& e) {
