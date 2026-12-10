@@ -50,7 +50,9 @@ void applyParts(const FittedParts& parts, const assets::PartCatalogue& catalogue
     }
     // The engine: exhaust, induction and the chip.
     dynamics.maxTorque *= value(PartCategory::Exhaust, 1.0f) * value(PartCategory::Induction, 1.0f) * parts.chip;
-    // The gear slider: the forward ratios (not reverse, not the final drive).
+    // A J1CustomCars gearbox variant, then the gear slider on its ratios:
+    // the forward ratios (not reverse, not the final drive).
+    if (parts.gearbox > 0) assets::fitGearbox(dynamics, parts.gearbox);
     const float ratio = 1.0f + 2.0f * (parts.gearSlider - 0.5f) * kGearSliderRange;
     for (float& r : dynamics.forwardGearRatios) r *= ratio;
     // A custom spoiler: downforce 1.5 m behind the model's origin; a custom

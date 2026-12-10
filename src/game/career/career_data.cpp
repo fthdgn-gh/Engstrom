@@ -97,6 +97,12 @@ public:
         return cache_[key] = p;
     }
 
+    std::vector<assets::GearboxVariant> gearboxes(int car) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const assets::CarDynamics* d = dynamics(car);
+        return d ? d->gearboxes : std::vector<assets::GearboxVariant>{};
+    }
+
     // 0 FWD, 1 RWD, 2 4WD by the car's cornering class (as the car screens).
     int drive(int car) {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -335,6 +341,7 @@ std::shared_ptr<const CareerData> loadCareerData(const std::string& installDir) 
     data->power = [power](int car, const std::array<int8_t, kSlots>& slots, float chip) {
         return power->power(car, slots, chip);
     };
+    data->gearboxes = [power](int car) { return power->gearboxes(car); };
     for (const assets::Paint& p : parts->carDefs.paints) data->palette.push_back(argb(p.base));
     const LookTables looks = loadLookTables(installDir);
     for (const auto& c : looks.neon) data->neonColours.push_back(argb255(c));

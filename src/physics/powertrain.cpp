@@ -89,7 +89,9 @@ Gearbox::Gearbox(const assets::CarDynamics& car)
     : forwardRatios_(car.forwardGearRatios), reverseRatio_(car.reverseGearRatio * 0.6f) {}  // stored x 0.6
 
 bool Gearbox::select(int gear) {
-    gear = std::clamp(gear, 0, std::min(7, count() - 1));
+    // The game's gear change stops at the 6th forward gear (index 7);
+    // J1CustomCars drives up to 8 (no shipped car has more than 6).
+    gear = std::clamp(gear, 0, std::min(9, count() - 1));
     if (gear == gear_) return false;
     previous_ = gear_;
     gear_ = gear;

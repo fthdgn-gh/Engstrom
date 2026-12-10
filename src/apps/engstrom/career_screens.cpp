@@ -111,20 +111,29 @@ std::vector<uint8_t> CareerScreens::newProfileCareer(const std::string& name, co
     return game::career::writeCareerSave(career.state());
 }
 
-game::career::AddedCarsSave CareerScreens::readAdded() const {
-    return profile_.readAdded ? profile_.readAdded() : game::career::AddedCarsSave{};
+game::career::AddedCarsSave CareerScreens::readAdded() {
+    game::career::AddedCarsSave added = profile_.readAdded ? profile_.readAdded() : game::career::AddedCarsSave{};
+    hadGearboxes_ = added.gearboxes.has_value();
+    return added;
 }
 
 bool CareerScreens::save() {
     if (!career_ || !profile_.write) return false;
     if (!profile_.write(game::career::writeCareerSave(career_->state()))) return false;
     if (profile_.writeAdded) {
-        // (Only with added cars: a profile without keeps its sections as they are.)
+        // Only what there is: a profile without added cars or gearbox
+        // variants keeps its sections as they are.
         const game::career::CareerData& d = career_->data();
+        game::career::AddedCarsSave added;
         if (d.cars.size() > size_t(game::career::kCarTable)) {
-            profile_.writeAdded({game::career::writeToolCarsEntry(career_->state().player, d),
-                                 game::career::writeAddedCars(career_->state(), d)});
+            added.toolEntry = game::career::writeToolCarsEntry(career_->state().player, d);
+            added.own = game::career::writeAddedCars(career_->state(), d);
         }
+        if (hadGearboxes_ || game::career::hasGearboxVariants(career_->state())) {
+            added.gearboxes = game::career::writeGearboxEntry(career_->state());
+            hadGearboxes_ = true;
+        }
+        if (added.toolEntry || added.own || added.gearboxes) profile_.writeAdded(added);
     }
     return true;
 }

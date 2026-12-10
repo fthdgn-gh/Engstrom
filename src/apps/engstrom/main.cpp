@@ -476,6 +476,8 @@ SessionEnd runSession(Session& session) {
         if (const auto sections = profiles.read(current)) {
             if (const auto it = sections->find(game::career::kToolCarsEntry); it != sections->end())
                 added.toolEntry = it->second;
+            if (const auto it = sections->find(game::career::kGearboxEntry); it != sections->end())
+                added.gearboxes = it->second;
         }
         if (const auto own = profiles.readOwn(current)) {
             if (const auto it = own->find(game::career::kAddedCarsSection); it != own->end()) added.own = it->second;
@@ -485,7 +487,10 @@ SessionEnd runSession(Session& session) {
     career.writeAdded = [&](const game::career::AddedCarsSave& added) {
         if (current.empty()) return false;
         bool ok = !added.own || profiles.writeOwn(current, game::career::kAddedCarsSection, *added.own);
-        if (added.toolEntry) ok = profiles.writeToolCars(current, *added.toolEntry) && ok;
+        if (added.toolEntry)
+            ok = profiles.writeToolSection(current, game::career::kToolCarsEntry, *added.toolEntry) && ok;
+        if (added.gearboxes)
+            ok = profiles.writeToolSection(current, game::career::kGearboxEntry, *added.gearboxes) && ok;
         return ok;
     };
     career.name = [&] { return current.empty() ? std::string("Player") : current; };

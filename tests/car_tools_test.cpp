@@ -121,7 +121,29 @@ int main() {
         read = false;
     }
     check(read && d.name == "arrow" && d.forwardGearRatios.size() == 4 && d.wheels.size() == 4,
-          "physics: an unknown key passed over, nothing read after [EndCar]");
+          "physics: nothing after [EndCar] read into the car");
+    check(read && d.shift.seconds > 0.129f && d.shift.seconds < 0.131f, "physics: the car's ShiftTime");
+    check(read && d.gearboxes.size() == 1 && d.gearboxes[0].name == "7-speed" && d.gearboxes[0].price == 15000 &&
+              d.gearboxes[0].forwardGearRatios.size() == 7 && !d.gearboxes[0].finalDrive,
+          "physics: a [BeginGearbox] variant after [EndCar]");
+    {
+        assets::CarDynamics fitted = d;
+        fitted.gearboxes[0].finalDrive = 3.9f;
+        assets::fitGearbox(fitted, 1);
+        check(fitted.forwardGearRatios.size() == 7 && fitted.wheels[3].finalDrive == 3.9f &&
+                  fitted.shift.seconds == d.shift.seconds,
+              "physics: a variant fitted (its gears, the final drive; the car's shift time kept)");
+        assets::CarDynamics none = d;
+        assets::fitGearbox(none, 2);
+        check(none.forwardGearRatios.size() == 4, "physics: a variant the car has not leaves it");
+        const std::string many =
+            "[BeginCar]\nForwardGearRatios 1 2 3 4 5 6 7 8 9 10\nUnknownKey 4\n[EndCar]\n"
+            "[BeginGearbox]\n[EndGearbox]\n[BeginGearbox]\n[EndGearbox]\n"
+            "[BeginGearbox]\n[EndGearbox]\n[BeginGearbox]\n[EndGearbox]\n";
+        const assets::CarDynamics m = assets::parseCarDynamics(many, "many");
+        check(m.forwardGearRatios.size() == 8 && m.gearboxes.size() == 3 && m.gearboxes[1].name == "Gearbox 2",
+              "physics: at most 8 gears and 3 variants; unnamed ones numbered");
+    }
     assets::applyDrive(d, assets::CarDef::Drive::Rear);
     check(d.wheels[0].drive == 0 && d.wheels[1].drive == 0 && d.wheels[2].drive == 1 && d.wheels[3].drive == 1,
           "drive: RWD drives the rear wheels only");

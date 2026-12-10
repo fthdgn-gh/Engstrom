@@ -127,6 +127,10 @@ CareerPartsShop::Choice CareerPartsShop::stepCategories(play::FrontEndWindow& w,
                   : a == "brake"     ? int(PC::Brake)
                   : a == "tyre"      ? int(PC::Tyre)
                                      : -1;
+    if (a == "gears" && !variants().empty()) {
+        category_ = int(PC::Gearbox);  // the gearboxes' list first
+        return Choice::Next;
+    }
     if (a == "ride" || a == "gears" || a == "chip") {
         go_ = a;
         return Choice::Go;
@@ -144,6 +148,10 @@ CareerPartsShop::Choice CareerPartsShop::stepCategories(play::FrontEndWindow& w,
 
 void CareerPartsShop::openLevels(play::FrontEndWindow& w) {
     if (!career_) return;
+    if (gearboxList()) {
+        openGearboxes(w);
+        return;
+    }
     scene::UiScreen& s = w.screen();
     const game::career::CareerData& d = career_->data();
     const game::career::CarRecord& r = car();
@@ -185,6 +193,7 @@ CareerPartsShop::Choice CareerPartsShop::stepLevels(play::FrontEndWindow& w, fro
     const frontend::MenuItem* item = menu ? menu->selectedItem() : nullptr;
     const bool locked = item && item->value < 0.0f;
     w.screen().setVisible("LOCKED", locked);
+    if (gearboxList()) return stepGearboxes(item, locked, code, sounds);
     if (code == C::Back) {
         sounds.play("CLICK");
         return Choice::Back;
@@ -505,17 +514,19 @@ CareerPartsShop::Choice CareerPartsShop::stepDrive(const std::string& kind, play
         return Choice::Ask;
     }
     // careergears: the ratios as the slider moves (the meters say which way).
+    // Back to the gearboxes' list for a car with variants.
     r.gearSlider = slider_;
+    const char* back = variants().empty() ? "back" : "list";
     if (code == C::Back) {
         r.gearSlider = entry_;
         sounds.play("CLICK");
-        go_ = "back";
+        go_ = back;
         return Choice::Go;
     }
     if (code != C::Select) return Choice::None;
     if (r.gearSlider == entry_) {
         sounds.play("CLICK");
-        go_ = "back";
+        go_ = back;
         return Choice::Go;
     }
     if (career_->state().player.money < 500) {
@@ -546,6 +557,95 @@ void CareerPartsShop::buyGears() {
     game::career::CarRecord& r = car();
     game::career::payStyling(*career_, r, 500);
     r.parts[size_t(PC::Gearbox)] = 1;
+    career_->garageChanged();
+}
+
+// --- J1CustomCars' gearbox variants ------------------------------------------------------
+
+std::vector<assets::GearboxVariant> CareerPartsShop::variants() const {
+    if (!career_ || car_ < 0) return {};
+    const game::career::CareerData& d = career_->data();
+    return d.gearboxes ? d.gearboxes(game::career::recordCar(car(), d)) : std::vector<assets::GearboxVariant>{};
+}
+
+void CareerPartsShop::openGearboxes(play::FrontEndWindow& w) {
+    // STOCK, then the variants: one not bought with its price, one not yet
+    // open locked, the fitted one ticked.
+    scene::UiScreen& s = w.screen();
+    const game::career::CarRecord& r = car();
+    const int model = game::career::recordCar(r, career_->data());
+    const std::vector<assets::GearboxVariant> list = variants();
+    std::vector<frontend::MenuItem> items;
+    std::vector<std::string> captions, textures;
+    for (int n = 0; n <= int(list.size()); ++n) {
+        frontend::MenuItem item;
+        item.action = "gearbox" + std::to_string(n);
+        if (n == 0) {
+            item.caption = line(102);
+        } else {
+            const assets::GearboxVariant& v = list[size_t(n - 1)];
+            const bool owned = r.gearboxOwned & (1u << (n - 1));
+            item.caption = core::toUpper(v.name) + (owned ? std::string() : "  " + careerMoney(v.price));
+            if (!game::career::gearboxUnlocked(career_->state().player, model, n)) item.value = -1.0f;
+        }
+        if (item.value == 0.0f) item.value = 1.0f;
+        items.push_back(item);
+        captions.push_back(item.caption);
+        textures.push_back(r.gearboxFitted == n ? "ui_yes" : "");
+    }
+    if (frontend::Menu* menu = w.menus().find("MENU")) {
+        menu->setItems(items);
+        menu->select(std::min<int>(r.gearboxFitted, int(list.size())));
+    }
+    s.setMenuItems("MENU", captions);
+    s.setMenuItemTextures("MENU", textures);
+    s.setVisible("LOCKED", false);
+}
+
+CareerPartsShop::Choice CareerPartsShop::stepGearboxes(const frontend::MenuItem* item, bool locked,
+                                                       frontend::UiCode code, frontend::UiSounds& sounds) {
+    using C = frontend::UiCode;
+    if (code == C::Back) {
+        sounds.play("CLICK");
+        return Choice::Back;
+    }
+    if (code != C::Select || !item || locked) return Choice::None;
+    const int n = std::atoi(item->action.c_str() + 7);
+    game::career::CarRecord& r = car();
+    const std::vector<assets::GearboxVariant> list = variants();
+    if (n < 0 || n > int(list.size())) return Choice::None;
+    // STOCK or a bought one: fitted (free), then the gear ratios.
+    if (n == 0 || (r.gearboxOwned & (1u << (n - 1)))) {
+        sounds.play("CLICK");
+        r.gearboxFitted = uint8_t(n);
+        career_->garageChanged();
+        go_ = "gears";
+        return Choice::Go;
+    }
+    gearbox_ = n;
+    if (career_->state().player.money < list[size_t(n - 1)].price) {
+        sounds.play("NO");
+        boxLine_ = 1884;
+        return Choice::Refused;
+    }
+    sounds.play("CLICK");
+    return Choice::AskGears;
+}
+
+std::string CareerPartsShop::gearboxText() const {
+    const std::vector<assets::GearboxVariant> list = variants();
+    if (gearbox_ < 1 || gearbox_ > int(list.size())) return std::string();
+    const assets::GearboxVariant& v = list[size_t(gearbox_ - 1)];
+    return core::toUpper(v.name) + " " + careerMoney(v.price) + "\n" + line(86);
+}
+
+void CareerPartsShop::buyGearbox() {
+    const std::vector<assets::GearboxVariant> list = variants();
+    if (!career_ || gearbox_ < 1 || gearbox_ > int(list.size())) return;
+    game::career::CarRecord& r = car();
+    game::career::payStyling(*career_, r, list[size_t(gearbox_ - 1)].price);
+    r.gearboxOwned = uint8_t(r.gearboxOwned | (1u << (gearbox_ - 1)));
+    r.gearboxFitted = uint8_t(gearbox_);
     career_->garageChanged();
 }
 

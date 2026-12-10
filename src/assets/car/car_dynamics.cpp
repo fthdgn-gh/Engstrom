@@ -3,7 +3,9 @@
 #include "core/byte_reader.h"
 #include "core/text.h"
 
+#include <algorithm>
 #include <cstdlib>
+#include <optional>
 #include <sstream>
 
 namespace assets {
@@ -19,6 +21,88 @@ struct Line {
 };
 
 } // namespace
+
+namespace {
+
+template <typename Fail>
+float valueAt(const Line& l, size_t i, const Fail& fail) {
+    if (i >= l.values.size()) fail(l, "missing value");
+    return std::strtof(l.values[i].c_str(), nullptr);
+}
+
+// ShiftTime <seconds> (0.02..2) / ShiftTimeVariation <from> <to> (-1..1).
+template <typename Fail>
+void readShift(const Line& l, ShiftTiming& shift, const Fail& fail) {
+    if (l.key == "ShiftTime") {
+        shift.seconds = std::clamp(valueAt(l, 0, fail), 0.02f, 2.0f);
+    } else {
+        shift.from = std::clamp(valueAt(l, 0, fail), -1.0f, 1.0f);
+        shift.to = std::clamp(valueAt(l, 1, fail), shift.from, 1.0f);
+    }
+}
+
+// The gears: at most 8 forward (J1CustomCars' limit).
+std::vector<float> gearList(const Line& l) {
+    std::vector<float> out;
+    for (size_t i = 0; i < l.values.size() && out.size() < 8; ++i)
+        out.push_back(std::strtof(l.values[i].c_str(), nullptr));
+    return out;
+}
+
+// After [EndCar]: J1CustomCars' gearbox variants, the first three.
+void readGearboxes(std::istringstream& lines, int& lineNumber, const std::string& name, CarDynamics& car) {
+    const auto fail = [&](const Line& l, const std::string& what) {
+        throw core::ParseError(name + ":" + std::to_string(l.number) + ": " + what + " (" + l.key + ")");
+    };
+    std::optional<GearboxVariant> open;
+    for (std::string raw; std::getline(lines, raw);) {
+        ++lineNumber;
+        raw = raw.substr(0, raw.find(';'));
+        std::istringstream words(raw);
+        Line l;
+        l.number = lineNumber;
+        if (!(words >> l.key)) continue;
+        for (std::string w; words >> w;) l.values.push_back(w);
+        if (l.key == "[BeginGearbox]") {
+            open = GearboxVariant{};
+        } else if (l.key == "[EndGearbox]" && open) {
+            if (open->name.empty()) open->name = "Gearbox " + std::to_string(car.gearboxes.size() + 1);
+            if (car.gearboxes.size() < 3) car.gearboxes.push_back(*open);
+            open.reset();
+        } else if (!open) {
+            continue;
+        } else if (l.key == "Name") {
+            std::string text;
+            for (const std::string& w : l.values) text += (text.empty() ? "" : " ") + w;
+            if (text.size() >= 2 && text.front() == '"' && text.back() == '"') text = text.substr(1, text.size() - 2);
+            open->name = text;
+        } else if (l.key == "Price") {
+            open->price = std::max(0, int(valueAt(l, 0, fail)));
+        } else if (l.key == "ForwardGearRatios" || l.key == "GearRatios") {
+            open->forwardGearRatios = gearList(l);
+        } else if (l.key == "ReverseGearRatio") {
+            open->reverseGearRatio = valueAt(l, 0, fail);
+        } else if (l.key == "FinalDrive") {
+            open->finalDrive = valueAt(l, 0, fail);
+        } else if (l.key == "ShiftTime" || l.key == "ShiftTimeVariation") {
+            if (!open->shift) open->shift = ShiftTiming{};
+            readShift(l, *open->shift, fail);
+        }
+    }
+}
+
+} // namespace
+
+void fitGearbox(CarDynamics& car, int n) {
+    if (n < 1 || size_t(n) > car.gearboxes.size()) return;
+    const GearboxVariant& v = car.gearboxes[size_t(n - 1)];
+    if (!v.forwardGearRatios.empty()) car.forwardGearRatios = v.forwardGearRatios;
+    if (v.reverseGearRatio) car.reverseGearRatio = *v.reverseGearRatio;
+    if (v.finalDrive) {
+        for (DynamicsWheel& w : car.wheels) w.finalDrive = *v.finalDrive;
+    }
+    if (v.shift) car.shift = *v.shift;
+}
 
 CarDynamics parseCarDynamics(const std::string& text, const std::string& name) {
     CarDynamics car;
@@ -69,8 +153,9 @@ CarDynamics parseCarDynamics(const std::string& text, const std::string& name) {
         } else if (k == "[BeginDynamicObject]" || k == "[BeginCollisionObject]") {
         } else if (k == "[EndCar]" && car.isCar) {
             // The game's reader closes the car here; the next key it knows
-            // ends the file, so what follows changes nothing (J1CustomCars'
-            // [BeginGearbox] blocks; docs/formats/car-dynamics.md).
+            // ends the file, so what follows changes nothing in the game.
+            // J1CustomCars' [BeginGearbox] blocks follow (car-dynamics.md).
+            readGearboxes(lines, lineNumber, name, car);
             break;
         } else if (k == "[EndCar]" || k == "[EndDynamicObject]" || k == "[EndCollisionObject]") {
         } else if (k == "Name") {
@@ -115,9 +200,11 @@ CarDynamics parseCarDynamics(const std::string& text, const std::string& name) {
         } else if (k == "ReverseGearRatio") {
             car.reverseGearRatio = number(l, 0);
         } else if (k == "ForwardGearRatios" || k == "GearRatios") {
-            car.forwardGearRatios = list(l);
+            car.forwardGearRatios = gearList(l);
         } else if (k == "EngineInertia") {
             car.engineInertia = number(l, 0);
+        } else if (k == "ShiftTime" || k == "ShiftTimeVariation") {
+            readShift(l, car.shift, fail);
         } else if (k == "ClutchSpeed") {
             car.clutchSpeed = number(l, 0);
         } else if (k == "SteeringFactor") {

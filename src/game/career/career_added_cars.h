@@ -21,12 +21,25 @@ namespace game::career {
 
 inline constexpr const char* kToolCarsEntry = "J1CustomCars.sav";
 inline constexpr const char* kAddedCarsSection = "AddedCars";
+inline constexpr const char* kGearboxEntry = "J1CustomCarsGearbox.sav";
 
 // What a profile keeps of its added cars, beside CMSGlobal.sav.
 struct AddedCarsSave {
     std::optional<std::vector<uint8_t>> toolEntry;  // juicey.dat's J1CustomCars.sav
     std::optional<std::vector<uint8_t>> own;        // engstrom.dat's AddedCars
+    std::optional<std::vector<uint8_t>> gearboxes;  // juicey.dat's J1CustomCarsGearbox.sav
 };
+
+// J1CustomCarsGearbox.sav: the garage cars with a gearbox variant fitted
+// or bought (CarRecord::gearboxFitted / gearboxOwned), by garage place and
+// record name.
+std::vector<uint8_t> writeGearboxEntry(const CareerState& state);
+// Its records onto the garage: one whose place holds another car is
+// dropped. False when it does not check out (the cars keep their own
+// gearboxes).
+bool readGearboxEntry(CareerState& state, const std::vector<uint8_t>& entry);
+// Whether any garage car has a variant fitted or bought.
+bool hasGearboxVariants(const CareerState& state);
 
 // J1CustomCars.sav for `player`'s custom_cars.ini cars (the plugin's 74
 // places; those the install has no car for as in a new career). None when

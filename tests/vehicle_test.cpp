@@ -288,6 +288,55 @@ int main() {
 
     const physics::CollisionMesh ground = makeGround();
 
+    // J1CustomCars' gearboxes: 7 and 8 forward gears driven (the game's
+    // change stops at the 6th), and ShiftTime the clutch's take-up.
+    {
+        assets::CarDynamics eight = makeCar();
+        eight.forwardGearRatios = {3.8f, 2.6f, 1.9f, 1.5f, 1.2f, 1.0f, 0.85f, 0.7f};
+        physics::Vehicle car(eight);
+        car.automatic = false;
+        car.setGear(9);
+        const bool top = car.gear() == 9;
+        car.setGear(10);
+        check(top && car.gear() == 9, "gears: the 8th driven, nothing past it");
+        physics::Vehicle six(makeCar());
+        six.automatic = false;
+        six.setGear(9);
+        check(six.gear() == 7, "gears: a 6-speed stops at its 6th");
+
+        // Seconds from an upshift until the clutch locks, on the ground
+        // with full throttle.
+        const auto lockTime = [&](const assets::CarDynamics& d) {
+            physics::Vehicle v(d);
+            v.automatic = false;
+            v.place({0, 2, -2400000}, 0.0f);
+            const float dt = 1.0f / 60.0f;
+            physics::VehicleControls c;
+            c.throttle = 1.0f;
+            v.setGear(2);
+            for (int i = 0; i < 120; ++i) v.step(dt, c, &ground);
+            v.setGear(3);
+            float t = 0;
+            while (!v.clutchLocked() && t < 3.0f) {
+                v.step(dt, c, &ground);
+                t += dt;
+            }
+            return t;
+        };
+        const float stock = lockTime(makeCar());
+        assets::CarDynamics quick = makeCar();
+        quick.shift.seconds = 0.1f;
+        const float dual = lockTime(quick);
+        check(stock > 0.38f && stock < 0.42f, "shift: an upshift's clutch takes 0.4 s (the game's)");
+        check(dual > 0.08f && dual < 0.12f, "shift: ShiftTime 0.1 takes 0.1 s");
+        assets::CarDynamics varied = makeCar();
+        varied.shift.from = 0.2f;
+        varied.shift.to = 0.3f;
+        const float slow = lockTime(varied), again = lockTime(varied);
+        check(slow > 0.58f && slow < 0.72f && slow == again,
+              "shift: ShiftTimeVariation adds 0.2..0.3 s, the same draws each run");
+    }
+
     // Spin limits: however hard it is turned, a car spins at most 4 pi rad/s
     // about x and z and 1.5 pi about y (one axis at a time, so the car's
     // axes stay the world's).

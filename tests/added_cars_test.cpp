@@ -131,6 +131,43 @@ int main() {
         CareerState newer = fitted(after);
         check(!readAddedCars(newer, after, later), "AddedCars: a later version is not read");
     }
+    {
+        // J1CustomCarsGearbox.sav: garage places with their record names.
+        CareerState s;
+        s.garage.resize(3);
+        const auto name = [](CarRecord& r, const char* n) { std::snprintf(r.name.data(), r.name.size(), "%s", n); };
+        name(s.garage[0], "VIPER_STOCK");
+        name(s.garage[1], "ARROW_STOCK");
+        name(s.garage[2], "PUNTO_STOCK");
+        s.garage[1].gearboxFitted = 2;
+        s.garage[1].gearboxOwned = 3;
+        const std::vector<uint8_t> entry = writeGearboxEntry(s);
+        check(entry.size() == 16 + 36 && u32At(entry, 0) == 0x4247314A && u32At(entry, 8) == 1 && entry[16] == 1 &&
+                  entry[18] == 2 && entry[19] == 3 &&
+                  std::string(reinterpret_cast<const char*>(&entry[20])) == "ARROW_STOCK",
+              "gearboxes: one record (place, fitted, bought, the record's name)");
+        CareerState back;
+        back.garage = s.garage;
+        back.garage[1].gearboxFitted = back.garage[1].gearboxOwned = 0;
+        check(readGearboxEntry(back, entry) && back.garage[1].gearboxFitted == 2 && back.garage[1].gearboxOwned == 3,
+              "gearboxes: read back onto the garage");
+        CareerState moved;
+        moved.garage = {back.garage[0], back.garage[2]};
+        moved.garage[1].gearboxFitted = 0;
+        readGearboxEntry(moved, entry);
+        check(moved.garage[1].gearboxFitted == 0, "gearboxes: a place holding another car is dropped");
+        auto bad = entry;
+        bad.back() ^= 1;
+        check(!readGearboxEntry(moved, bad), "gearboxes: a wrong CRC is refused");
+
+        PlayerState p;
+        for (auto& car : p.partUnlocks) car.fill(-1);
+        p.partUnlocks[5][7] = 3;  // ICE: not counted
+        check(!gearboxUnlocked(p, 5, 1), "gearbox unlock: nothing open, ICE not counted");
+        p.partUnlocks[5][2] = 1;
+        check(gearboxUnlocked(p, 5, 1) && gearboxUnlocked(p, 5, 2) && !gearboxUnlocked(p, 5, 3),
+              "gearbox unlock: Sports opens the first two");
+    }
     std::printf("%s\n", failures ? "FAILED" : "all passed");
     return failures ? 1 : 0;
 }

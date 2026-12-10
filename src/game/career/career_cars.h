@@ -89,6 +89,11 @@ std::vector<GarageRow> garageRows(const std::vector<CarRecord>& garage, const Ca
 // Gives car table entry `car` up to `count` unlocks from its place in the
 // unlock table. False when the table ran out first.
 bool giveUnlocks(PlayerState& player, int car, int count, const CareerData& data);
+// J1CustomCars: a car's gearbox variant `n` (1..3) is for sale once the
+// model's highest performance unlock (the categories the career opens)
+// reaches n - 1 (Street for the first, Sports, Competition).
+bool gearboxUnlocked(const PlayerState& player, int car, int n);
+
 // The player's per-car tables sized to `data`'s cars; a car new to them
 // starts as in a new career (nothing, then its first 9 unlock steps).
 void fitCarTables(PlayerState& player, const CareerData& data);

@@ -537,6 +537,7 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
         if (what == "phone_price") out += phone_.price();
         if (what == "part_buy") out += parts_.buyText();
         if (what == "gears_ask") out += parts_.gearsText();
+        if (what == "gearbox_buy") out += parts_.gearboxText();
         if (what == "scheme") out += scheme_.text();
         if (what == "style_buy") out += styling_.buyText();
         if (what == "paint_ask") out += paint_.askText();
@@ -820,6 +821,14 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
             parts_.buyGears();
             parts_.closeMakers(window("carsel"));
             navigator_.request(frontend::Navigator::Move::Replace, "tuningmenu");
+        }
+        return;
+    }
+    // A J1CustomCars gearbox variant bought and fitted: its gear ratios next.
+    if (name == "career_gearbox_buy") {
+        if (answer == play::MsgBox::Answer::Yes) {
+            parts_.buyGearbox();
+            if (auto route = flow_.route("performtype", "gears")) follow(*route);
         }
         return;
     }
@@ -2369,6 +2378,7 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 if (auto route = flow_.route(name, parts_.go())) follow(*route);
                 break;
             case C::AskGears:
+                showMessage("career_gearbox_buy");  // a J1CustomCars gearbox variant
                 break;
             case C::Spec:
                 if (career_.career() && carMenu_.car() >= 0)

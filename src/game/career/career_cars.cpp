@@ -177,6 +177,7 @@ FittedParts recordParts(const CarRecord& car, bool wear) {
     parts.gearSlider = car.gearSlider;
     parts.chip = car.chip;
     parts.horn = int(car.horn);
+    parts.gearbox = car.gearboxFitted;
     return parts;
 }
 
@@ -297,6 +298,15 @@ void unlockFitted(PlayerState& player, const CarRecord& car, const CareerData& d
     for (size_t k = 0; k < car.visual.size(); ++k) {
         if (car.visual[k] >= 0 && car.visual[k] > visual[k]) visual[k] = k == 3 ? int8_t(100) : car.visual[k];
     }
+}
+
+bool gearboxUnlocked(const PlayerState& player, int car, int n) {
+    if (n < 1 || car < 0 || size_t(car) >= player.partUnlocks.size()) return false;
+    int level = -1;
+    for (const int category : {0, 1, 2, 3, 4, 5, 6, 8}) {  // not 7 nor 9: the career opens neither
+        level = std::max(level, int(player.partUnlocks[size_t(car)][size_t(category)]));
+    }
+    return level >= n - 1;
 }
 
 void fitCarTables(PlayerState& player, const CareerData& data) {

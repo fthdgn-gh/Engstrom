@@ -215,6 +215,25 @@ the tyre contact's forces in `src/physics/vehicle.cpp`.
 - **Clutch**: engages when the throttle opens and disengages
   below 1.01 × idle rpm off throttle; locks after 0.2 s (first gear or a
   downshift) or 0.4 s (an upshift). `ClutchSpeed` is not read.
+- **Gears**: the game's gear change stops at the 6th forward gear; no
+  shipped car has more than 6.
+
+J1CustomCars (the original game's car plugin; docs/port/modding.md) adds,
+and the port reads, as the plugin documents them:
+
+- `ShiftTime <s>` (0.02..2) in the car: an upshift's take-up; a downshift
+  and pulling away half of it. `ShiftTimeVariation <from> <to>` (-1..1):
+  a time in that range added to each shift (the total kept in 0.02..2).
+  The port draws it from a generator seeded by the car's name, so a replay
+  draws the same. Without them the times are the game's.
+- `ForwardGearRatios` with 7 or 8 values, all driven (the first 8 of more).
+- `[BeginGearbox]` … `[EndGearbox]` blocks **after** `[EndCar]` (the game
+  stops reading there): gearbox variants the workshop sells, at most 3.
+  Lines: `Name` (quoted; default `Gearbox <n>`), `Price` (default 10000),
+  `ForwardGearRatios`, `ReverseGearRatio`, `FinalDrive` (every wheel's),
+  `ShiftTime`, `ShiftTimeVariation`; what a block leaves out is the car's
+  (a block without `ShiftTime` takes the car's time and variation). The
+  gear slider works on a variant's ratios as on the car's.
 - **Automatic gearbox**: up above `PowerRangeMax × 1.02`
   (not from first while steering over 0.5 below 12 m/s; then 1.5 s before a
   kick-down); kick-down at throttle > 0.6 below `0.75 × PowerRangeMax`; down

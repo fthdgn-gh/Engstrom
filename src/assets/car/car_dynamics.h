@@ -7,6 +7,7 @@
 // radians, newtons (positions of colliders are in centimetres, as models).
 
 #include <array>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -53,6 +54,24 @@ struct DynamicsAirfoil {
     float drag = 0;                   // added to DragCoefficient
 };
 
+// J1CustomCars' gear change time (docs/formats/car-dynamics.md, "Clutch
+// and gearbox"): an upshift takes `seconds` (0 the game's 0.4), a
+// downshift and pulling away half; `from`..`to` added at random to each.
+struct ShiftTiming {
+    float seconds = 0;
+    float from = 0, to = 0;
+};
+
+// One of J1CustomCars' [BeginGearbox] blocks after [EndCar]: a gearbox the
+// workshop sells. What it leaves out is the car's.
+struct GearboxVariant {
+    std::string name;
+    int price = 10000;
+    std::vector<float> forwardGearRatios;  // empty: the car's
+    std::optional<float> reverseGearRatio, finalDrive;
+    std::optional<ShiftTiming> shift;
+};
+
 struct CarDynamics {
     std::string name;
     bool isCar = false;    // [BeginCar] (else a dynamic or collision object)
@@ -70,7 +89,9 @@ struct CarDynamics {
     float engineInertia = 0, clutchSpeed = 0, steeringFactor = 0, steeringSpeed = 1;
     float powerRangeMin = 0, powerRangeMax = 0;
     bool abs = false, asr = false;
-    float asrFactor = 1, timeFactor = 1;  // with SteeringSpeed: 1 unless a file sets them, as the game
+    float asrFactor = 1, timeFactor = 1;    // with SteeringSpeed: 1 unless a file sets them, as the game
+    ShiftTiming shift;                      // J1CustomCars' ShiftTime / ShiftTimeVariation (the game passes over them)
+    std::vector<GearboxVariant> gearboxes;  // J1CustomCars' (at most 3), after [EndCar]
 
     std::vector<DynamicsContact> contacts;
     std::vector<DynamicsWheel> wheels;
@@ -82,7 +103,13 @@ struct CarDynamics {
 // reader: a contact starts from the previous contact's values (of any kind),
 // a wheel from the previous wheel's, so empty blocks repeat the one before.
 // Unknown keys are passed over, and a car ends at its [EndCar], as in the
-// game. Throws core::ParseError on malformed values.
+// game; after it only J1CustomCars' [BeginGearbox] blocks are read (the
+// game reads none of it). Throws core::ParseError on malformed values.
 CarDynamics parseCarDynamics(const std::string& text, const std::string& name);
+
+// The car's gearbox variant `n` (1..3; none past its count) fitted: its
+// forward and reverse ratios, every wheel's final drive and its shift time,
+// each the car's where the variant has none.
+void fitGearbox(CarDynamics& car, int n);
 
 } // namespace assets

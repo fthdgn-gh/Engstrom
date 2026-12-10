@@ -435,13 +435,13 @@ void RaceHud::update(const RaceSession& session, int player, float seconds) {
         speedReachedSeen_ = session.speedReached();
     }
 
-    // Gear: R, N, 1..6.
+    // Gear: R, N, 1..6 (7, 8 with J1CustomCars).
     const int gear = car.gear();
     if (gear == 0) {
         window_.setText("GEAR1", "R");
     } else if (gear == 1) {
         window_.setText("GEAR1", "N");
-    } else if (gear <= 7) {
+    } else if (gear <= 9) {  // (J1CustomCars: up to 8)
         window_.setText("GEAR1", number("%d", gear - 1));
     }
     window_.setVisible("GEARLIGHT1", false);

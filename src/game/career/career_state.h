@@ -125,6 +125,10 @@ struct CarRecord {
     // The failures latched in a race (docs/formats/damage.md, "What fails").
     uint32_t steeringDamaged = 0, turboBlown = 0, neonDamaged = 0, nitroLeak = 0;
     uint32_t stickers = 1;
+    // J1CustomCars' gearbox variants (not in CMSGlobal.sav; its
+    // J1CustomCarsGearbox.sav): the fitted one (0 the car's own) and those
+    // bought (bit n - 1 for variant n).
+    uint8_t gearboxFitted = 0, gearboxOwned = 0;
 
     std::string id() const;  // name without "_STOCK"
 };

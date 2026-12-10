@@ -1083,6 +1083,18 @@ plugin documents its rules:
   18 on); they show their own name, their logo is `ui_<make>`, and a race
   the player hosts offers them after the game's.
 
+A car with J1CustomCars gearbox variants (car-dynamics.md, "Clutch and
+gearbox") gets a list on the workshop's GEARBOX item first, on the levels'
+page (`performtype`): STOCK (102) and the variants by name, one not bought
+with its price, one not yet open with the lock, the fitted one ticked.
+Variant n opens once the model's highest performance unlock (categories 0
+to 6 and 8; the career opens neither ICE nor the gearbox) reaches n − 1:
+Street the first, Sports the second, Competition the third. Buying asks
+first (`career_gearbox_buy`: its name, price and line 86) and fits it; a
+bought one fits again free. Either way the gear ratios' page follows, and
+its back returns to the list. The rivals' and the dealer's cars keep their
+own gearbox.
+
 Left out: J1CustomCars' rule that picks rivals within 50 bhp of the
 player's car, and `tuning.ini`'s `unlockAllPartsOnLevel3` (both change the
 game's own cars). A save's car number this install has no car for (an

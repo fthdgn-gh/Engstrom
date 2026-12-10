@@ -319,8 +319,15 @@ private:
     std::vector<uint32_t> nearTriangles_, nearWalls_;
     std::vector<HullHit> hits_;
     std::vector<uint8_t> visited_;
+    float clutchRate() const;  // the clutch's take-up a second now
+
     Gearbox gearbox_;
     Clutch clutch_;
+    // J1CustomCars' shift time; with a variation, each shift's own extra
+    // time from a generator seeded by the car (the same in a replay).
+    assets::ShiftTiming shift_;
+    uint32_t shiftDraw_ = 0;
+    float shiftExtra_ = 0;
     std::vector<DrivenWheel> drivenWheels_;  // the drivetrain's view of wheels_, same order
     float shiftTimer_ = 0;
     float throttle_ = 0, steering_ = 0, brakePedal_ = 0;

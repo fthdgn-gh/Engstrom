@@ -346,3 +346,13 @@ when the install has such cars:
 A car with neither starts as in a new career (no levels, then its first
 nine unlock steps).
 
+`J1CustomCarsGearbox.sav`, the plugin's other section: the gearbox
+variants (career.md, "Added cars") of the garage's cars. Little-endian:
+the magic `J1GB` (0x4247314A), the version (1), the number of records and
+their CRC-32, 32 bits each; then per garage car with a variant fitted or
+bought, 36 bytes: its garage place (16 bits), the fitted variant (0 its
+own gearbox), the bought ones (bit n − 1 for variant n) and its record's
+name (32 bytes, zero-padded). A record whose place holds a car of another
+name is dropped. The port writes it once a garage car has a variant, and
+again (emptied) when the profile had one. OPEN as `J1CustomCars.sav`.
+

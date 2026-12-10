@@ -957,6 +957,7 @@ menu         = "MENU"
 on.back      = "replace tuningmenu"
 on.next      = "replace performmod"
 on.suppliers = "replace suppliers"
+on.gears     = "replace gearboxmenu"  # a J1CustomCars gearbox variant chosen
 
 [window.performmod]
 kind    = "CareerPartMakers"
@@ -1112,10 +1113,15 @@ on.back = "replace tuningmenu"
 [window.gearboxmenu]
 kind    = "CareerGears"
 on.back = "replace tuningmenu"
+on.list = "replace performtype"  # a car with J1CustomCars gearbox variants
 
 [message.career_gears_ask]
 choices     = "yesno"
 career_text = "gears_ask"
+
+[message.career_gearbox_buy]
+choices     = "yesno"
+career_text = "gearbox_buy"
 
 # CREW CAR SCHEME (docs/formats/career.md, "The crew's scheme"), over a
 # car's menu.

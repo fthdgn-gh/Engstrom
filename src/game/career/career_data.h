@@ -111,6 +111,9 @@ struct CareerData {
     // performance parts `parts` (indices per category, -1 stock) and the
     // engine chip (1 neutral).
     std::function<float(int car, const std::array<int8_t, kSlots>& parts, float chip)> power;
+    // A car's J1CustomCars gearbox variants (its dynamics file's; empty
+    // for none).
+    std::function<std::vector<assets::GearboxVariant>(int car)> gearboxes;
 
     // A make's name: the game's text (`line(193 + make)`), or a
     // custom_manufacturers.ini make's own.

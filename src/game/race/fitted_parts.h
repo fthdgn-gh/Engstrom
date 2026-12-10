@@ -25,7 +25,8 @@ struct FittedParts {
     // The car's tyre and brake wear as it comes to the race (game::CarWear;
     // a career car's own, else 0).
     float tyreWear = 0.0f, brakeWear = 0.0f;
-    int horn = 1;  // carhorn<n>
+    int horn = 1;     // carhorn<n>
+    int gearbox = 0;  // J1CustomCars' gearbox variant fitted (0 the car's own)
     // A custom spoiler and front bumper (a look's slots 3 and 0 past the
     // STANDARD part): downforce (applyParts; game::markBodyKit sets them).
     bool customSpoiler = false, customFrontBumper = false;

@@ -105,10 +105,11 @@ there, with no `mod.toml` (`assets::loadCarDefs`, `assets/car/car_tool_settings.
 - a `.dds` texture where its `.ddt` is missing (cars, props, menus, a make's
   `ui_<id>` logo);
 - in the physics file, a key the game does not know is passed over and
-  nothing after `[EndCar]` is read, as in the game: CCM's `ShiftTime` and
-  `[BeginGearbox]` blocks load without their effect for now, and a 7th or
-  8th `ForwardGearRatios` value is read but not driven (the game's gear
-  change stops at the 6th forward gear; CCM's plugin lifts that).
+  nothing after `[EndCar]` is read into the car, as in the game. CCM's
+  gearboxes work as its plugin makes them: `ShiftTime` and
+  `ShiftTimeVariation`, 7 and 8 forward gears, and `[BeginGearbox]`
+  variants after `[EndCar]` sold in the career's workshop
+  (docs/formats/car-dynamics.md, "Clutch and gearbox").
 
 A car that is not one of the game's 52 is never locked. Custom race lists
 it where `arcadeunlock.txt` puts it (CCM writes its cars there when "In the

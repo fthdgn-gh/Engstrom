@@ -61,6 +61,11 @@ public:
     // The gear ratios' own box: "NEW MOD PRICE $500 / ARE YOU SURE?"; YES.
     std::string gearsText() const;
     void buyGears();
+    // J1CustomCars' gearbox variants: for a car with them GEARBOX lists
+    // STOCK and the variants on the levels' page first (AskGears there: a
+    // variant to buy, its box).
+    std::string gearboxText() const;
+    void buyGearbox();
     void showGearMeters(play::FrontEndWindow& meters);
 
     // --- The purchase: Ask (its text, title) or Refused ("INSUFFICIENT
@@ -75,6 +80,11 @@ public:
 
 private:
     std::string line(int n) const;
+    std::vector<assets::GearboxVariant> variants() const;
+    void openGearboxes(play::FrontEndWindow& w);
+    Choice stepGearboxes(const frontend::MenuItem* item, bool locked, frontend::UiCode code,
+                         frontend::UiSounds& sounds);
+    bool gearboxList() const { return category_ == int(assets::PartCategory::Gearbox); }
     game::career::CarRecord& car() { return career_->state().garage[size_t(car_)]; }
     const game::career::CarRecord& car() const { return career_->state().garage[size_t(car_)]; }
 
@@ -103,6 +113,7 @@ private:
     float chipBhp_ = 0;  // the power with a neutral chip
     int bhpNow_ = 0;     // trunc(the power now)
     float newChip_ = 1.0f;
+    int gearbox_ = 0;  // the variant being bought
 };
 
 } // namespace engstrom

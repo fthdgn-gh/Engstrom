@@ -58,7 +58,10 @@ Vec3 toVec(const std::array<float, 3>& a) {
 } // namespace
 
 Vehicle::Vehicle(const assets::CarDynamics& car, const VehicleUpgrades& upgrades, VehicleShapes shapes)
-    : engine_(car), upgrades_(upgrades), shapes_(std::move(shapes)), gearbox_(car) {
+    : engine_(car), upgrades_(upgrades), shapes_(std::move(shapes)), gearbox_(car), shift_(car.shift) {
+    shiftDraw_ = 2166136261u;  // FNV-1a of the car's name: its shift draws
+    for (const char c : car.name) shiftDraw_ = (shiftDraw_ ^ uint8_t(c)) * 16777619u;
+    if (shiftDraw_ == 0) shiftDraw_ = 1;
     mass_ = car.mass;
     invMass_ = mass_ > 0 ? 1.0f / mass_ : 0.0f;
     localGravity_ = car.localGravity;
@@ -199,7 +202,25 @@ void Vehicle::holdInPlace() {
 }
 
 void Vehicle::setGear(int gear) {
-    if (gearbox_.select(gear)) clutch_.shifted();  // every shift re-slips the clutch
+    if (!gearbox_.select(gear)) return;
+    clutch_.shifted();  // every shift re-slips the clutch
+    if (shift_.from != 0.0f || shift_.to != 0.0f) {
+        shiftDraw_ ^= shiftDraw_ << 13;
+        shiftDraw_ ^= shiftDraw_ >> 17;
+        shiftDraw_ ^= shiftDraw_ << 5;
+        shiftExtra_ = shift_.from + (shift_.to - shift_.from) * float(shiftDraw_ >> 8) * (1.0f / 16777216.0f);
+    }
+}
+
+float Vehicle::clutchRate() const {
+    // The clutch takes up over 0.2 s from standstill or after a downshift,
+    // 0.4 s after an upshift; J1CustomCars' ShiftTime is the upshift's, the
+    // others half of it, each with its drawn extra (0.02..2 s).
+    const int gear = gearbox_.gear();
+    const bool quick = gear == 2 || gearbox_.previousGear() > gear;
+    if (shift_.seconds == 0.0f && shift_.from == 0.0f && shift_.to == 0.0f) return quick ? 5.0f : 2.5f;
+    const float base = shift_.seconds > 0.0f ? shift_.seconds : 0.4f;
+    return 1.0f / std::clamp((quick ? 0.5f * base : base) + shiftExtra_, 0.02f, 2.0f);
 }
 
 core::Mat4 Vehicle::placement() const {
@@ -1084,11 +1105,9 @@ void Vehicle::step(float seconds, const VehicleControls& controls, const Collisi
     updateWheelCentres();
     externalForce_ = externalTorque_ = {0, 0, 0};
 
-    // The clutch takes up over 0.2 s from standstill or after a downshift,
-    // 0.4 s after an upshift; it opens off the throttle near idle revs
+    // The clutch (clutchRate); it opens off the throttle near idle revs
     // (below 1.01 x the curve's first point).
-    const int gear = gearbox_.gear();
-    const float rate = (gear == 2 || gearbox_.previousGear() > gear) ? 5.0f : 2.5f;
+    const float rate = clutchRate();
     const bool idling = engine_.hasCurve() && rpm() < engine_.idleSpeed() * 9.64479f;
     clutch_.update(throttle_ > 0.0f, idling, rate, dt);
 }

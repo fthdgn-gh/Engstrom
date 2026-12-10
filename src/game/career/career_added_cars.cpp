@@ -170,7 +170,74 @@ bool readAddedCars(CareerState& state, const CareerData& data, const std::vector
     return true;
 }
 
+namespace {
+
+constexpr uint32_t kGearboxMagic = 0x4247314A;  // "J1GB"
+constexpr uint32_t kGearboxHeader = 16;         // magic, version (1), count, CRC-32
+constexpr uint32_t kGearboxRecord = 36;         // place (16 bits), fitted, bought, the record's name (32)
+constexpr uint32_t kGearboxName = 32;
+
+std::string recordName(const CarRecord& r, size_t most) {
+    const auto end = std::find(r.name.begin(), r.name.end(), '\0');
+    return std::string(r.name.begin(), end).substr(0, most);
+}
+
+} // namespace
+
+bool hasGearboxVariants(const CareerState& state) {
+    return std::any_of(state.garage.begin(), state.garage.end(),
+                       [](const CarRecord& r) { return r.gearboxFitted != 0 || r.gearboxOwned != 0; });
+}
+
+std::vector<uint8_t> writeGearboxEntry(const CareerState& state) {
+    std::vector<uint8_t> body;
+    uint32_t count = 0;
+    for (size_t i = 0; i < state.garage.size(); ++i) {
+        const CarRecord& r = state.garage[i];
+        if (r.gearboxFitted == 0 && r.gearboxOwned == 0) continue;
+        body.push_back(uint8_t(i));
+        body.push_back(uint8_t(i >> 8));
+        body.push_back(r.gearboxFitted);
+        body.push_back(r.gearboxOwned);
+        const std::string name = recordName(r, kGearboxName - 1);
+        std::array<uint8_t, kGearboxName> field{};
+        std::memcpy(field.data(), name.data(), name.size());
+        body.insert(body.end(), field.begin(), field.end());
+        ++count;
+    }
+    std::vector<uint8_t> out;
+    putU32(out, kGearboxMagic);
+    putU32(out, 1);
+    putU32(out, count);
+    putU32(out, crc32(body.data(), body.size()));
+    out.insert(out.end(), body.begin(), body.end());
+    return out;
+}
+
+bool readGearboxEntry(CareerState& state, const std::vector<uint8_t>& entry) {
+    if (entry.size() < kGearboxHeader) return false;
+    core::ByteReader r(entry, kGearboxEntry);
+    const uint32_t magic = r.u32(), version = r.u32(), count = r.u32(), crc = r.u32();
+    if (magic != kGearboxMagic || version != 1 || count > 1024 ||
+        entry.size() < kGearboxHeader + size_t(count) * kGearboxRecord ||
+        crc32(entry.data() + kGearboxHeader, size_t(count) * kGearboxRecord) != crc)
+        return false;
+    for (uint32_t i = 0; i < count; ++i) {
+        const uint8_t* at = entry.data() + kGearboxHeader + size_t(i) * kGearboxRecord;
+        const size_t place = size_t(at[0]) | size_t(at[1]) << 8;
+        const char* name = reinterpret_cast<const char*>(at + 4);
+        const std::string saved(name, strnlen(name, kGearboxName));
+        if (place >= state.garage.size() || recordName(state.garage[place], kGearboxName - 1) != saved) continue;
+        state.garage[place].gearboxFitted = std::min<uint8_t>(at[2], 3);
+        state.garage[place].gearboxOwned = uint8_t(at[3] & 7);
+    }
+    return true;
+}
+
 void applyAddedCars(CareerState& state, const CareerData& data, const AddedCarsSave& save) {
+    if (save.gearboxes && !readGearboxEntry(state, *save.gearboxes))
+        core::logWarning(std::string("career: ") + kGearboxEntry +
+                         " does not check out: the cars keep their gearboxes");
     if (save.own && readAddedCars(state, data, *save.own)) return;
     if (save.toolEntry && !readToolCarsEntry(state.player, data, *save.toolEntry))
         core::logWarning(std::string("career: ") + kToolCarsEntry + " does not check out: its cars start anew");

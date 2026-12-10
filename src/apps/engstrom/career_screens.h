@@ -86,7 +86,8 @@ private:
 
     std::string gameDir_;
     const std::vector<std::string>& strings_;
-    game::career::AddedCarsSave readAdded() const;
+    game::career::AddedCarsSave readAdded();
+    bool hadGearboxes_ = false;  // the profile has a J1CustomCarsGearbox.sav (rewritten even when emptied)
 
     Profile profile_;
     std::shared_ptr<const game::career::CareerData> data_;
