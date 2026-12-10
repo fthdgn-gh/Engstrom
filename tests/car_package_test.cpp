@@ -1,10 +1,14 @@
 // Tests for J1CustomCars' car packages (assets/car/car_package.h): a .j1car
 // in mods/ made a mod, and the packages refused whole. The packages are made
 // here: the plugin's header and manifest, and a zstd frame of raw (stored)
-// blocks, which every zstd decoder reads, so no compressor is needed. A real
-// package (zstd level 19, a long window) is OPEN: none was at hand.
+// blocks, which every zstd decoder reads, so no compressor is needed. A
+// level-19 package made by a script from the documented format was imported
+// by hand (docs/port/modding.md); one made by the plugin's own packer is
+// OPEN: none was at hand.
 
 #include "assets/car/car_package.h"
+#include "assets/car/car_defs.h"
+#include "assets/car/car_tool_settings.h"
 #include "core/layers.h"
 
 #include <cstdio>
@@ -136,9 +140,18 @@ int main() {
               block.find("USEDBYCAREERAI TRUE") != std::string::npos &&
               block.find("ARCADE FALSE") != std::string::npos && block.find("ARCADE FALSE") < block.find("[EndCar]"),
           "import: the cardefs block with the settings as OpenJuice's keys");
-    check(slurp(car / "plugins" / "J1CustomCars" / "custom_manufacturers.ini").find("Name \"Arrow Works\"") !=
-              std::string::npos,
-          "import: the custom make");
+    // Read back as Engstrom reads them.
+    const std::string blockText = slurp(car / "cardefs" / "arrow.txt");
+    const assets::CarDefs defs = assets::parseCarDefs(std::vector<uint8_t>(blockText.begin(), blockText.end()));
+    const assets::CarDef* arrow = defs.find("arrow");
+    check(arrow && arrow->displayName == "Arrow GT" && arrow->drive == assets::CarDef::Drive::All &&
+              arrow->careerUnlockRaces == 6 && arrow->usedByCareerAI && !arrow->arcade &&
+              arrow->manufacturer == "arrowworks",
+          "import: the block reads back with the package's settings");
+    const auto makes = assets::parseToolManufacturers(
+        slurp(car / "plugins" / "J1CustomCars" / "custom_manufacturers.ini"), "custom_manufacturers.ini");
+    check(makes.size() == 1 && makes[0].id == "arrowworks" && makes[0].name == "Arrow Works",
+          "import: the custom make reads back");
     core::Mod manifestRead;
     check(core::parseModManifest(slurp(car / "mod.toml"), manifestRead, nullptr) && manifestRead.id == "j1car-arrow" &&
               manifestRead.version == "1.2.0",
@@ -180,9 +193,34 @@ int main() {
     viper.replace(viper.find("CarId=arrow"), 11, "CarId=viper");
     std::vector<Packed> viperFiles = {{"scripts\\dynamic_viper.txt", bytes("x")}};
     refused("f.j1car", manifest(viper, viperFiles), viperFiles, 0, "refused: one of the game's cars");
+    std::string other = manifest(settings, files);
+    other.replace(other.find("[BeginCar] arrow"), 16, "[BeginCar] viper");
+    refused("h.j1car", other, files, 0, "refused: a game car's block under the package's id");
+    std::string two = manifest(settings, files);
+    two.replace(two.find("[EndCardefs]"), 12, "[BeginCar] viper\n[EndCar]\n[EndCardefs]");
+    refused("i.j1car", two, files, 0, "refused: a second block");
     std::string sizes = manifest(settings, files);
     sizes.replace(sizes.find("11 cars"), 2, "12");
     refused("g.j1car", sizes, files, 0, "refused: sizes that do not add up to the data");
+
+    // Arcade without its line: on for packages from before plugin 0.9.0 (or no version), off since.
+    const auto arcadeOf = [&](const std::string& lines) {
+        std::string m = manifest(lines + "CarId=arrow\n", {files[0]});
+        const auto pkg = assets::parseCarPackageManifest(m, {}, nullptr);
+        return pkg ? int(pkg->arcade) : -1;  // -1: refused
+    };
+    check(arcadeOf("") == 1 && arcadeOf("PluginVersion=0.8.12\n") == 1 && arcadeOf("PluginVersion=0.9.0\n") == 0 &&
+              arcadeOf("PluginVersion=1.0\n") == 0 && arcadeOf("PluginVersion=1.0\nArcade=1\n") == 1,
+          "manifest: Arcade's default by the plugin's version");
+    // Quotes in names dropped: the game's files have no escapes.
+    std::string quotes = settings;
+    quotes.replace(quotes.find("CarName=Arrow GT"), 16, "CarName=Arrow \"GT\"");
+    const auto q = assets::parseCarPackageManifest(manifest(quotes, files), {}, nullptr);
+    const fs::path qDir = root / "quotes";
+    fs::create_directories(qDir);
+    check(q && assets::writeCarPackageMod(*q, qDir.string(), nullptr) &&
+              slurp(qDir / "cardefs" / "arrow.txt").find("[BeginCar] arrow \"Arrow GT\"") != std::string::npos,
+          "import: a name's quotes dropped");
 
     // A folder of that name the player made: left alone.
     fs::remove_all(mods, ec);

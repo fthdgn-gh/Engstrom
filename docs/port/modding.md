@@ -124,7 +124,9 @@ Put one in `mods/`: at start Engstrom makes it the mod `mods/<car>/`
 package's paths (`cars/<car>/`, `scripts/dynamic_<car>.txt`,
 `audio/cars/<sound>/`, `ui/textures/ui_<make>`), its block goes into
 `cardefs/<car>.txt` with the package's settings as OpenJuice's keys (the
-quoted name, `DRIVE`, `CAREERUNLOCKRACES`, `USEDBYCAREERAI`, `ARCADE`), a
+quoted name, `DRIVE`, `CAREERUNLOCKRACES`, `USEDBYCAREERAI`, `ARCADE`;
+without an `Arcade` line a package from before plugin 0.9.0 is in the
+arcade, a later one is not, as the plugin reads them), a
 custom make into the mod's `plugins/J1CustomCars/custom_manufacturers.ini`
 (every layer's makes are read), and `engstrom-j1car.toml` marks the folder
 as an import: a changed package (version or size) replaces it, a folder
@@ -132,8 +134,8 @@ without the marker is never touched. Nothing in a package is trusted: the
 manifest and every path are checked first (only a car's kinds of file, in
 its own folders; no `..`, no device names, no name twice), the sizes must
 add up to the data exactly, a file that starts like a program or an
-archive refuses the package, and a package for one of the game's cars is
-refused; a refused or broken package leaves nothing behind. It is unpacked
+archive refuses the package, and a package for one of the game's cars, or
+whose one `[BeginCar]` block is for another car, is refused; a refused or broken package leaves nothing behind. It is unpacked
 in the user folder's `mod-downloads/j1car/` and swapped in. The Vita does
 not unpack them (the plugin's 128 MB window): unpack on a computer and copy
 the mod. The format, as the plugin documents it: the magic `J1CAR` 0x1A 0

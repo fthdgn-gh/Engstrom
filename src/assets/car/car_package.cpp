@@ -85,6 +85,29 @@ bool looksForeign(const uint8_t* b, size_t n) {
            starts("\xca\xfe\xba\xbe", 4) || starts("\xcf\xfa\xed\xfe", 4);
 }
 
+// A name in the game's text files: quotes have no escapes there, so a
+// name's own quotes are dropped.
+std::string gameQuoted(const std::string& s) {
+    std::string out = "\"";
+    for (const char c : s) {
+        if (c != '"') out += c;
+    }
+    return out + "\"";
+}
+
+// Whether version `a` comes before `b`, part by part ("0.8.12" < "0.9.0").
+bool versionBefore(const std::string& a, const std::string& b) {
+    std::istringstream x(a), y(b);
+    std::string p, q;
+    for (;;) {
+        const bool more = bool(std::getline(x, p, '.')), moreB = bool(std::getline(y, q, '.'));
+        if (!more && !moreB) return false;
+        const long m = more ? std::atol(p.c_str()) : 0, n = moreB ? std::atol(q.c_str()) : 0;
+        if (m != n) return m < n;
+    }
+}
+
+// A TOML string.
 std::string quoted(const std::string& s) {
     std::string out = "\"";
     for (const char c : s) {
@@ -192,7 +215,8 @@ std::optional<CarPackage> parseCarPackageManifest(const std::string& text, const
         else if (key == "sound" && !value.empty())
             pkg.sounds.push_back(value);
     }
-    (void)arcadeGiven;  // without the line: in the arcade (the plugin's default before and since 0.9.0)
+    // Without the line: packages from before the setting (plugin 0.9.0) put the car in the arcade.
+    if (!arcadeGiven) pkg.arcade = pkg.pluginVersion.empty() || versionBefore(pkg.pluginVersion, "0.9.0");
     if (!plainName(pkg.carId)) return refuse("the car id is not plain letters, digits and _");
     for (const std::string& s : stock) {
         if (core::toLower(s) == core::toLower(pkg.carId)) return refuse(pkg.carId + " is one of the game's cars");
@@ -203,8 +227,20 @@ std::optional<CarPackage> parseCarPackageManifest(const std::string& text, const
     }
     if (!pkg.drive.empty() && pkg.drive != "FWD" && pkg.drive != "RWD" && pkg.drive != "4WD")
         return refuse("Drive " + pkg.drive + " is not FWD, RWD or 4WD");
-    if (pkg.cardefs.find("[BeginCar]") == std::string::npos || pkg.cardefs.find("[EndCar]") == std::string::npos)
-        return refuse("no [BeginCar] block");
+    {
+        // One block, for this car: a package must not bring a game car's block under another name.
+        const size_t begin = pkg.cardefs.find("[BeginCar]");
+        if (begin == std::string::npos || pkg.cardefs.find("[EndCar]") == std::string::npos)
+            return refuse("no [BeginCar] block");
+        if (pkg.cardefs.find("[BeginCar]", begin + 1) != std::string::npos ||
+            pkg.cardefs.find("[EndCar]") != pkg.cardefs.rfind("[EndCar]"))
+            return refuse("more than one [BeginCar] block");
+        std::istringstream head(pkg.cardefs.substr(begin + 10, pkg.cardefs.find('\n', begin) - begin - 10));
+        std::string blockId;
+        head >> blockId;
+        if (core::toLower(blockId) != core::toLower(pkg.carId))
+            return refuse("its block is for " + blockId + ", not " + pkg.carId);
+    }
     if (!std::all_of(pkg.cardefs.begin(), pkg.cardefs.end(),
                      [](char c) { return c == '\n' || c == '\r' || c == '\t' || (c >= 32 && c <= 126); }))
         return refuse("the cardefs block holds characters the game cannot read");
@@ -366,7 +402,7 @@ bool writeCarPackageMod(const CarPackage& pkg, const std::string& dest, std::str
         const size_t begin = block.find("[BeginCar]");
         const size_t end = block.find('\n', begin);
         block.replace(begin, (end == std::string::npos ? block.size() : end) - begin,
-                      "[BeginCar] " + pkg.carId + " " + quoted(pkg.carName));
+                      "[BeginCar] " + pkg.carId + " " + gameQuoted(pkg.carName));
     }
     std::string keys;
     if (!pkg.drive.empty()) keys += "DRIVE " + pkg.drive + "\n";
@@ -386,7 +422,7 @@ bool writeCarPackageMod(const CarPackage& pkg, const std::string& dest, std::str
         std::ofstream ini(root / "plugins" / "J1CustomCars" / "custom_manufacturers.ini",
                           std::ios::binary | std::ios::trunc);
         ini << "[BeginManufacturer] " << pkg.manufacturer << "\n";
-        if (!pkg.manufacturerName.empty()) ini << "Name " << quoted(pkg.manufacturerName) << "\n";
+        if (!pkg.manufacturerName.empty()) ini << "Name " << gameQuoted(pkg.manufacturerName) << "\n";
         ini << "[EndManufacturer]\n";
         if (!ini) return fail(error, "cannot write the make");
     }
