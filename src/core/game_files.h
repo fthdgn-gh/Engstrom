@@ -31,7 +31,11 @@ public:
 
     // Mounts an archive by its path relative to the install folder
     // ("textures.dat", "cars/350z.dat"). Later mounts are searched first.
-    // Throws if the archive cannot be opened.
+    // As the game does, a folder of the archive's name without ".dat"
+    // serves what the archive lacks, or all of it when there is no archive
+    // (an install unpacked by the modding tools; docs/formats/dat-archive.md).
+    // An archive only the enabled mods have (a mod's own car) mounts too.
+    // Throws if there is none of these, or the archive cannot be opened.
     void mount(const std::string& archive);
     // The same, its entries served from `contents` (readAhead's, for it).
     void mount(const std::string& archive, std::shared_ptr<const ArchiveContents> contents);
@@ -42,7 +46,8 @@ public:
     // nothing if the archive cannot be opened or read.
     std::shared_ptr<const ArchiveContents> readAhead(const std::string& archive) const;
 
-    // True if any mounted archive has `name`.
+    // True if any mounted archive has `name` (a folder mounted in place of
+    // one: has the file; as the game, not a loose file beside an archive).
     bool contains(const std::string& name) const;
 
     // Reads `name` from the mounted archives, newest mount first, a mod's
@@ -84,6 +89,11 @@ public:
     static std::vector<ModFile> modFiles(const std::string& folder);
     static std::optional<std::vector<uint8_t>> readFile(const std::string& path);
 
+    // The archives in the install's `folder` ("tracks"), by name without
+    // ".dat", sorted: each .dat, and each folder without one that holds
+    // `<name in lower case><keyExtension>` (".tdf": an unpacked install's).
+    std::vector<std::string> listArchives(const std::string& folder, const std::string& keyExtension) const;
+
     const std::string& installDir() const { return installDir_; }
 
 private:
@@ -91,13 +101,16 @@ private:
     std::optional<std::vector<uint8_t>> modFile(const std::string& name, bool fromArchive) const;
     // The mods read through: the layers', none when ignored.
     const std::vector<Mod>& mods() const;
+    // True if an enabled mod has `folder` (an archive's, mirrored).
+    bool modHasFolder(const std::string& folder) const;
 
     std::string installDir_;
     bool ignoreMods_ = false;
     // Shared by every GameFiles (archiveAt): an archive's entry table is
     // read once a run, not each time a screen opens one (slow from a
     // console's card). Reads are safe from any thread (DatArchive).
-    std::vector<std::shared_ptr<DatArchive>> archives_;
+    std::vector<std::shared_ptr<DatArchive>> archives_;             // null: unpacked, or a mod's only
+    std::vector<std::string> looseFolders_;                         // the archive's folder (full path), or ""
     std::vector<std::shared_ptr<const ArchiveContents>> contents_;  // each archive's read ahead, or none
     std::vector<std::string> archiveFolders_;  // each archive's path without ".dat", as mods mirror it
 };

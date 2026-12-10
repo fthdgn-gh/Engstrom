@@ -125,6 +125,35 @@ int main() {
               text(core::GameFiles::readConfig("districts.toml")) == "port",
           "no mods: the game's files and the port's config");
 
+    // Unpacked installs (docs/formats/dat-archive.md, "Folders and loose
+    // files"): an archive's folder in place of the archive, and loose files
+    // beside an archive for what it lacks.
+    {
+        const fs::path unpacked = root / "unpacked";
+        write(unpacked / "Scripts" / "cardefs.txt", "loose cardefs");
+        write(unpacked / "tracks" / "Some Track" / "some track.tdf", "tdf");
+        write(unpacked / "tracks" / "1]" / "stray.txt", "not a track");
+        write(unpacked / "tracks" / "Packed.dat", std::string("\0\0\0\0\x08\0\0\0", 8));  // no entries
+        write(unpacked / "tracks" / "packed" / "extra.spl", "beside");
+        core::GameFiles u(unpacked.string());
+        u.mount("scripts.dat");
+        check(text(u.read("cardefs.txt")) == "loose cardefs" && u.contains("cardefs.txt") && !u.contains("x.txt"),
+              "unpacked: the folder in place of the archive");
+        u.mount("tracks/Packed.dat");
+        check(text(u.read("extra.spl")) == "beside" && !u.contains("extra.spl"),
+              "unpacked: a loose file beside an archive read, not counted as in it");
+        bool threw = false;
+        try {
+            u.mount("ui.dat");
+        } catch (const std::exception&) {
+            threw = true;
+        }
+        check(threw, "unpacked: neither archive nor folder throws");
+        const auto tracks = u.listArchives("tracks", ".tdf");
+        check(tracks.size() == 2 && tracks[0] == "Packed" && tracks[1] == "Some Track",
+              "unpacked: tracks listed packed and unpacked, a stray folder left out");
+    }
+
     // Requirements and conflicts.
     {
         core::Mod m;

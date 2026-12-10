@@ -35,12 +35,19 @@ std::string below(const std::string& folder, const std::string& name) {
     return !folder.empty() && (folder.back() == '/' || folder.back() == '\\') ? folder + name : folder + "/" + name;
 }
 
+// True if `folder` has the archive `name`, or its folder (an install
+// unpacked by the modding tools: docs/formats/dat-archive.md).
+bool hasArchive(const std::string& folder, const std::string& name) {
+    if (core::storage::kind(below(folder, name)) != core::storage::Kind::None) return true;
+    return core::storage::isFolder(below(folder, name.substr(0, name.size() - 4)));
+}
+
 // What a candidate folder holds: a verdict's id, "" when it holds Juiced
-// (scripts.dat).
+// (scripts.dat, or its folder).
 std::string verdict(const std::string& folder) {
     if (folder.empty()) return "verdict_not_set";
     if (!core::storage::isFolder(folder)) return "verdict_no_folder";
-    if (core::storage::kind(below(folder, "scripts.dat")) == core::storage::Kind::None) return "verdict_no_scripts";
+    if (!hasArchive(folder, "scripts.dat")) return "verdict_no_scripts";
     return {};
 }
 
@@ -65,7 +72,7 @@ void checkComplete(const std::string& folder, const char* where) {
     std::vector<Message> missing;
     std::string logged;
     for (const char* name : kArchives) {
-        if (core::storage::kind(below(folder, name)) != core::storage::Kind::None) continue;
+        if (hasArchive(folder, name)) continue;
         missing.push_back(Message::plain(name));
         logged += std::string(logged.empty() ? "" : ", ") + name;
     }

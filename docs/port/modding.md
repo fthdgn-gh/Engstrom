@@ -74,6 +74,12 @@ install has (a cut one) or replaces one's entry:
   (`[[car]] id, groups = ["B", "ALL"]`, `assets::addModCarGroups`).
 - `config/car-classes.toml`: its cornering class (layers merge by key).
 - A car without a `_ui` archive uses its own on the menus.
+- Its files may come as a folder in the mod, `cars/<id>/` mirroring an
+  archive (`models/<id>_stock.boh`, ...): no `cars/<id>.dat` is needed, in
+  the install or the mod.
+- An install unpacked by the modding tools (no `.dat`, the archives'
+  folders instead) runs as it is, as in the game
+  (docs/formats/dat-archive.md, "Folders and loose files").
 
 The career and arcade lists stop at the game's 52 cars (their saves'
 fixed places): a mod's car is not offered there yet.

@@ -64,12 +64,31 @@ void GameFiles::mount(const std::string& archive) {
 }
 
 void GameFiles::mount(const std::string& archive, std::shared_ptr<const ArchiveContents> contents) {
-    const auto path = findLoose(archive);
-    archives_.push_back(archiveAt(path ? *path : installDir_ + archive));
-    contents_.push_back(std::move(contents));
     std::string folder = archive;
     if (folder.size() > 4 && toLower(folder.substr(folder.size() - 4)) == ".dat") folder.resize(folder.size() - 4);
+    std::shared_ptr<DatArchive> opened;
+    std::string loose;
+    if (const auto unpacked = findLoose(folder); unpacked && storage::isFolder(*unpacked)) loose = *unpacked;
+    if (const auto path = findLoose(archive)) {
+        opened = archiveAt(*path);
+    } else if (loose.empty() && !modHasFolder(folder)) {
+        throw std::runtime_error(installDir_ + archive + ": cannot open");
+    }
+    const bool own = opened || !loose.empty();
+    archives_.push_back(std::move(opened));
+    looseFolders_.push_back(std::move(loose));
+    contents_.push_back(own ? std::move(contents) : nullptr);
     archiveFolders_.push_back(folder);
+}
+
+bool GameFiles::modHasFolder(const std::string& folder) const {
+    for (const Mod& mod : mods()) {
+        for (const std::string& base : mod.folders()) {
+            const std::string path = findIgnoringCase(base, folder);
+            if (!path.empty() && storage::isFolder(path)) return true;
+        }
+    }
+    return false;
 }
 
 const std::vector<Mod>& GameFiles::mods() const {
@@ -98,8 +117,14 @@ std::optional<std::vector<uint8_t>> GameFiles::modFile(const std::string& name, 
 
 bool GameFiles::contains(const std::string& name) const {
     if (!mods().empty() && modFile(name, true)) return true;
-    for (const auto& archive : archives_) {
-        if (archive->contains(name)) return true;
+    for (size_t i = 0; i < archives_.size(); ++i) {
+        // (as the game's: an archive's own entries, a folder's files)
+        if (archives_[i]) {
+            if (archives_[i]->contains(name)) return true;
+        } else if (!looseFolders_[i].empty()) {
+            const std::string path = findIgnoringCase(looseFolders_[i], name);
+            if (!path.empty() && storage::isFile(path)) return true;
+        }
     }
     return false;
 }
@@ -141,8 +166,13 @@ std::optional<std::vector<uint8_t>> GameFiles::read(const std::string& name) {
         if (contents_[i]) {
             const auto found = contents_[i]->find(datNameHash(name));
             if (found != contents_[i]->end()) return found->second;
-        } else if (auto data = archives_[i]->read(name)) {
-            return data;
+        } else if (archives_[i]) {
+            if (auto data = archives_[i]->read(name)) return data;
+        }
+        // Not in the archive, or no archive: the folder of its name.
+        if (!looseFolders_[i].empty()) {
+            const std::string path = findIgnoringCase(looseFolders_[i], name);
+            if (!path.empty() && storage::isFile(path)) return readFile(path);
         }
     }
     return std::nullopt;
@@ -155,6 +185,29 @@ std::shared_ptr<const ArchiveContents> GameFiles::readAhead(const std::string& a
     } catch (const std::exception&) {
         return nullptr;  // (mount reports it)
     }
+}
+
+std::vector<std::string> GameFiles::listArchives(const std::string& folder, const std::string& keyExtension) const {
+    std::vector<std::string> out;
+    const auto path = findLoose(folder);
+    if (!path) return out;
+    const std::vector<std::string> names = storage::list(*path);
+    std::vector<std::string> packed;  // lower case, without ".dat"
+    for (const std::string& name : names) {
+        if (name.size() > 4 && toLower(name.substr(name.size() - 4)) == ".dat") {
+            out.push_back(name.substr(0, name.size() - 4));
+            packed.push_back(toLower(out.back()));
+        }
+    }
+    for (const std::string& name : names) {
+        if (std::find(packed.begin(), packed.end(), toLower(name)) != packed.end()) continue;
+        const std::string inside = *path + "/" + name;
+        if (!storage::isFolder(inside)) continue;
+        const std::string key = findIgnoringCase(inside, toLower(name) + keyExtension);
+        if (!key.empty() && storage::isFile(key)) out.push_back(name);
+    }
+    std::sort(out.begin(), out.end());
+    return out;
 }
 
 std::optional<std::string> GameFiles::findLoose(const std::string& relativePath) const {

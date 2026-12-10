@@ -205,15 +205,7 @@ bool isLate(gfx::BlendMode m) {
 } // namespace
 
 std::vector<std::string> listTracks(const std::string& installDir) {
-    std::vector<std::string> tracks;
-    const auto folder = core::GameFiles(installDir).findLoose("tracks");
-    if (!folder) return tracks;
-    for (const std::string& name : core::storage::list(*folder)) {
-        if (name.size() > 4 && core::toLower(name.substr(name.size() - 4)) == ".dat")
-            tracks.push_back(name.substr(0, name.size() - 4));
-    }
-    std::sort(tracks.begin(), tracks.end());
-    return tracks;
+    return core::GameFiles(installDir).listArchives("tracks", ".tdf");
 }
 
 TrackModel::TrackModel(gfx::Device& device, const std::string& installDir, const std::string& track, size_t route,

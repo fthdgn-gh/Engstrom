@@ -8,7 +8,6 @@ archives.
 
 Reader: `tools/dat.py`. **Status:** all 132 archives (27,161 entries)
 read and decompress; output matches jTommy's `JuicedUnDAT` byte for byte.
-**Open:** the game's own loader has not been located yet.
 
 All values are little-endian.
 
@@ -58,3 +57,18 @@ return hash % 0xEE6B2800
 A list of known paths (`FileNames.list`, from
 [Ekey/JCED.DAT.Tool](https://github.com/Ekey/JCED.DAT.Tool)) resolves 25,573
 of the 27,161 entries.
+
+## Folders and loose files
+
+The game opens each archive as a folder of its name: `scripts` is
+`scripts.dat` when that file is there and reads as an archive, else the
+plain folder `scripts/` (the same for `cars/350z`, `tracks/...`). A file
+the archive does not hold is then looked for loose, as
+`<archive name without .dat>/<path>`; a file the archive holds is always
+the archive's. Asking whether a file exists (its size) looks only inside
+the archive.
+
+So an install unpacked by the modding tools (Ekey's J1 Unpack; the `.dat`
+files renamed away, such as `_scripts.dat`) runs from the folders, and a
+packed install can take extra files beside an archive. Engstrom reads both
+the same way (`core::GameFiles::mount`).
