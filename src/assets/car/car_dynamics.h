@@ -81,7 +81,8 @@ struct CarDynamics {
 // Parses a dynamics file. Values persist from block to block as in the game's
 // reader: a contact starts from the previous contact's values (of any kind),
 // a wheel from the previous wheel's, so empty blocks repeat the one before.
-// Throws core::ParseError on unknown keys or malformed values.
+// Unknown keys are passed over, and a car ends at its [EndCar], as in the
+// game. Throws core::ParseError on malformed values.
 CarDynamics parseCarDynamics(const std::string& text, const std::string& name);
 
 } // namespace assets

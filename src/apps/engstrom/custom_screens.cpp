@@ -1,5 +1,6 @@
 #include "custom_screens.h"
 
+#include "assets/car/car_tool_settings.h"
 #include "assets/frontend/car_groups.h"
 #include "assets/frontend/high_scores.h"
 #include "assets/frontend/profile_save.h"
@@ -50,9 +51,13 @@ CustomScreens::CustomScreens(gfx::Device& device, const std::string& installDir,
             groups_ = assets::parseCarGroups(std::string(text->begin(), text->end()), "arcadeunlock.txt");
         }
         assets::addModCarGroups(groups_);
-        const std::vector<std::string> table = assets::readNumberedList("car-table.toml");
-        for (size_t i = assets::kSavedCars; i < table.size(); ++i) unsaved_.insert(core::toLower(table[i]));
-        if (auto defs = assets::readCarDefsText(files)) cars_ = assets::parseCarDefs(*defs);
+        if (auto defs = assets::loadCarDefs(files)) cars_ = std::move(*defs);
+        // The game's saves lock only its own cars: any other (a mod's, a
+        // modding tool's) is never locked.
+        const std::vector<std::string> stock = assets::stockCarIds();
+        for (const assets::CarDef& c : cars_.cars) unsaved_.insert(core::toLower(c.id));
+        for (const std::string& id : stock) unsaved_.erase(core::toLower(id));
+        assets::addToolCarGroups(groups_, cars_, stock);
         if (auto data = files.read("arcadecollection.txt")) collection_ = assets::parseCarCollection(*data);
         if (auto data = core::GameFiles::readConfig("custom-race.toml")) {
             const toml::table config = core::parseConfig({data->begin(), data->end()}, "custom-race.toml");
@@ -234,7 +239,8 @@ std::string CustomScreens::flagFor(const std::string& country) {
 bool CustomScreens::hasLogo(const std::string& maker) {
     if (maker.empty()) return false;
     if (auto known = logos_.find(maker); known != logos_.end()) return known->second;
-    return logos_[maker] = uiFiles_.read("textures\\ui_" + maker + ".ddt").has_value();
+    return logos_[maker] = uiFiles_.read("textures\\ui_" + maker + ".ddt").has_value() ||
+                           uiFiles_.read("textures\\ui_" + maker + ".dds").has_value();
 }
 
 int CustomScreens::driveClass(const std::string& car) {

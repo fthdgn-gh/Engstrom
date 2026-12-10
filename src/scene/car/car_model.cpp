@@ -1,7 +1,9 @@
 #include "scene/car/car_model.h"
 
+#include "assets/car/car_tool_settings.h"
 #include "assets/graphics/d8m_mesh.h"
 #include "assets/graphics/ddt_texture.h"
+#include "assets/graphics/game_texture.h"
 #include "assets/graphics/pmd_material.h"
 #include "core/fast_rand.h"
 #include "core/log.h"
@@ -93,8 +95,8 @@ CarModel::CarModel(gfx::Device& device, const std::string& installDir, const std
         carDefs_ = std::move(previous_->carDefs_);
         previous_->definition_ = nullptr;
         definition_ = carDefs_.find(car_);
-    } else if (auto defs = assets::readCarDefsText(files_)) {
-        carDefs_ = assets::parseCarDefs(*defs);
+    } else if (auto defs = assets::loadCarDefs(files_)) {
+        carDefs_ = std::move(*defs);
         definition_ = carDefs_.find(car_);
     }
     if (!definition_) core::logWarning("cardefs.txt has no entry for " + car_ + "; no stock parts");
@@ -871,19 +873,16 @@ gfx::TextureId CarModel::texture(const std::string& baseName, gfx::Sampler& samp
         }
     }
 
-    auto data = files_.read("textures\\" + baseName + ".ddt");
-    if (!data) data = files_.read(baseName + ".ddt");
     gfx::TextureId id = 0;
-    if (!data) {
-        core::logWarning("texture not found: " + baseName);
-    } else {
-        try {
-            const assets::DdtTexture t = assets::parseDdt(*data, baseName + ".ddt");
-            sampler = samplerFor(t);
-            id = uploadTexture(device_, t);
-        } catch (const std::exception& e) {
-            core::logWarning(e.what());
+    try {
+        if (const auto t = assets::readGameTexture(files_, baseName)) {
+            sampler = samplerFor(t->texture);
+            id = uploadTexture(device_, t->texture);
+        } else {
+            core::logWarning("texture not found: " + baseName);
         }
+    } catch (const std::exception& e) {
+        core::logWarning(e.what());
     }
     textures_[baseName] = {id, sampler};
     return id;

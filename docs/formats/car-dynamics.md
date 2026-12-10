@@ -16,7 +16,11 @@ the points listed there.
 
 A file is one object: `[BeginCar]` … `[EndCar]` (59 cars and car variants),
 `[BeginDynamicObject]` … `[EndDynamicObject]` (13 props) or
-`[BeginCollisionObject]` … (1). Inside, object values and blocks:
+`[BeginCollisionObject]` … (1). The game skips a line whose key it does
+not know. `[EndCar]` closes the car: after it, the first key the game knows
+ends the read, and the car keeps what came before (the J1CustomCars mod
+puts its gearbox variants there, `[BeginGearbox]` … `[EndGearbox]`, so the
+original ignores them). Inside, object values and blocks:
 
 | Key | Meaning |
 |---|---|

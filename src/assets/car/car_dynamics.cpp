@@ -67,6 +67,11 @@ CarDynamics parseCarDynamics(const std::string& text, const std::string& name) {
         if (k == "[BeginCar]") {
             car.isCar = true;
         } else if (k == "[BeginDynamicObject]" || k == "[BeginCollisionObject]") {
+        } else if (k == "[EndCar]" && car.isCar) {
+            // The game's reader closes the car here; the next key it knows
+            // ends the file, so what follows changes nothing (J1CustomCars'
+            // [BeginGearbox] blocks; docs/formats/car-dynamics.md).
+            break;
         } else if (k == "[EndCar]" || k == "[EndDynamicObject]" || k == "[EndCollisionObject]") {
         } else if (k == "Name") {
             car.name = l.values.empty() ? "" : l.values[0];
@@ -250,7 +255,8 @@ CarDynamics parseCarDynamics(const std::string& text, const std::string& name) {
         } else if (k == "Restitution") {
             (block == Block::Contact ? contact.restitution : collider.restitution) = number(l, 0);
         } else {
-            fail(l, "unknown key");
+            // As the game's reader: a key it does not know is passed over
+            // (J1CustomCars' ShiftTime, for one).
         }
     }
     return car;

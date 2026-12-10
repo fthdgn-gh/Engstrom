@@ -8,6 +8,7 @@ add_library(engstrom_assets STATIC
     car/boh_model.cpp
     car/car_defs.cpp
     car/car_dynamics.cpp
+    car/car_tool_settings.cpp
     car/collision_shape.cpp
     car/performance_parts.cpp
     effects/effect_defs.cpp
@@ -26,6 +27,7 @@ add_library(engstrom_assets STATIC
     graphics/d8f_font.cpp
     graphics/d8m_mesh.cpp
     graphics/dds_texture.cpp
+    graphics/game_texture.cpp
     graphics/ddt_texture.cpp
     graphics/pmd_material.cpp
     track/atmosphere.cpp

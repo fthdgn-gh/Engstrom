@@ -1,5 +1,6 @@
 #include "arcade_screens.h"
 
+#include "assets/car/car_tool_settings.h"
 #include "assets/frontend/high_scores.h"
 #include "core/game_files.h"
 #include "core/log.h"
@@ -37,7 +38,7 @@ ArcadeScreens::ArcadeScreens(gfx::Device& device, const std::string& installDir,
         if (auto text = files.read("arcaderaces.txt")) {
             races_ = assets::parseArcadeRaces(std::string(text->begin(), text->end()), "arcaderaces.txt");
         }
-        if (auto defs = assets::readCarDefsText(files)) cars_ = assets::parseCarDefs(*defs);
+        if (auto defs = assets::loadCarDefs(files)) cars_ = std::move(*defs);
         routes_ = assets::readRouteList();
     } catch (const std::exception& e) {
         core::logWarning(std::string("arcade: ") + e.what());

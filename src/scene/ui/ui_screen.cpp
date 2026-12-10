@@ -1,6 +1,7 @@
 #include "scene/ui/ui_screen.h"
 
 #include "assets/frontend/languages.h"
+#include "assets/graphics/game_texture.h"
 
 #include "assets/frontend/ui_patch.h"
 #include "assets/graphics/ddt_texture.h"
@@ -479,9 +480,12 @@ gfx::TextureId UiScreen::texture(const std::string& name) {
     auto data = files_.read("textures\\" + lower + ".ddt");
     if (!data) data = files_.read("textures\\" + lower + "_" + assets::language().letter + ".ddt");
     if (!data) data = files_.read("textures\\" + lower + "_e.ddt");
-    if (data) {
+    // A modding tool's logo or picture may be a .dds (docs/port/modding.md).
+    const auto dds = data ? std::nullopt : files_.read("textures\\" + lower + ".dds");
+    if (data || dds) {
         try {
-            const assets::DdtTexture ddt = assets::parseDdt(*data, lower);
+            const assets::DdtTexture ddt =
+                data ? assets::parseDdt(*data, lower) : assets::textureFromDds(*dds, lower + ".dds");
             id = uploadTexture(device_, ddt);
             gfx::Sampler sampler = samplerFor(ddt);
             sampler.addressU = sampler.addressV = gfx::AddressMode::Clamp;  // (as drawn before; scrolls are split)

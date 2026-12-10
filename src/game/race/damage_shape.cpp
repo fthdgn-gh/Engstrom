@@ -2,6 +2,7 @@
 
 #include "assets/car/boh_model.h"
 #include "assets/car/car_defs.h"
+#include "assets/car/car_tool_settings.h"
 #include "assets/graphics/d8m_mesh.h"
 #include "core/log.h"
 #include "core/text.h"
@@ -100,7 +101,7 @@ DamageShape loadDamageShape(core::GameFiles& files, const std::string& car) {
     DamageShape shape;
     const std::string lower = core::toLower(car);
     assets::CarDefs defs;
-    if (auto text = assets::readCarDefsText(files)) defs = assets::parseCarDefs(*text);
+    if (auto loaded = assets::loadCarDefs(files)) defs = std::move(*loaded);
     const std::string modelName = "models\\" + lower + "_stock.boh";
     const auto data = files.read(modelName);
     if (!data) return shape;

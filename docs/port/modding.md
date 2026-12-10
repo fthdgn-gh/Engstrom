@@ -84,6 +84,36 @@ install has (a cut one) or replaces one's entry:
 The career and arcade lists stop at the game's 52 cars (their saves'
 fixed places): a mod's car is not offered there yet.
 
+### Cars from the modding tools
+
+Players of the original game add cars with sidecr3w's tools: the
+J1CustomCars plugin (CCM) on an unpacked install, the Juiced Blender Kit,
+and OpenJuice. Their cars sit in the install itself, so Engstrom reads them
+there, with no `mod.toml` (`assets::loadCarDefs`, `assets/car/car_tool_settings.h`):
+
+- the car: its `[BeginCar]` block in `scripts/cardefs.txt`, the quoted name
+  on that line, `scripts/dynamic_<id>.txt`, and its files in
+  `cars/<id>/` (or `cars/<id>.dat`); `cars/<id>_ui/` is optional;
+- `plugins/J1CustomCars/custom_cars.ini` (added cars: `Name`, `Drive`,
+  `CareerUnlockRaces`, `UsedByCareerAI`) and `default_cars.ini` (the game's
+  cars: `Drive`, `CareerUnlockRaces`), keys in any case, `=` or spaces;
+  `custom_manufacturers.ini` is read (its makes are not used yet);
+- OpenJuice's keys in the block: `DRIVE`, `CAREERUNLOCKRACES`,
+  `USEDBYCAREERAI`, `ARCADE`. The tool's file wins over the block;
+- `Drive` (FWD, RWD, 4WD or AWD) sets the driven wheels over the physics
+  file's (front 0, 1; rear 2, 3) and so the shown drivetrain;
+- a `.dds` texture where its `.ddt` is missing (cars, props, menus, a make's
+  `ui_<id>` logo);
+- in the physics file, a key the game does not know is passed over and
+  nothing after `[EndCar]` is read, as in the game: CCM's `ShiftTime` and
+  `[BeginGearbox]` blocks load without their effect for now.
+
+A car that is not one of the game's 52 is never locked. Custom race lists
+it where `arcadeunlock.txt` puts it (CCM writes it there), else in ALL
+CARS; `ARCADE FALSE` keeps it out. Still to come: CCM's gearboxes and shift
+times, `.j1car` packages, the made-up makes, and the career (dealer
+unlocks, the crews' cars, `J1CustomCars.sav` in the profile).
+
 Kinds: cars, paints, tracks and routes, races, parts (and horns), crews,
 districts, HUD windows, music, game modes. The port's own `config/` tables
 (`districts.toml`, `record-routes.toml`) are the base layer of theirs.

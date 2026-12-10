@@ -164,3 +164,8 @@ add_executable(lamp_grid_test lamp_grid_test.cpp)
 target_link_libraries(lamp_grid_test PRIVATE engstrom_game)
 target_compile_options(lamp_grid_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME lamp_grid COMMAND lamp_grid_test)
+
+add_executable(car_tools_test car_tools_test.cpp)
+target_link_libraries(car_tools_test PRIVATE engstrom_assets)
+target_compile_options(car_tools_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME car_tools COMMAND car_tools_test)

@@ -1,6 +1,7 @@
 #include "play/race_screen.h"
 
 #include "assets/car/car_defs.h"
+#include "assets/car/car_tool_settings.h"
 #include "assets/frontend/game_text.h"
 #include "assets/frontend/high_scores.h"
 #include "assets/frontend/languages.h"
@@ -132,8 +133,8 @@ void RaceScreen::openRaceHud(const ScreenSettings& o, const scene::TrackModel& t
         hud.heat = series_->heat;
         hud.heats = series_->heats;
     }
-    if (auto defs = assets::readCarDefsText(files)) {
-        carDefs_ = std::make_unique<assets::CarDefs>(assets::parseCarDefs(*defs));
+    if (auto defs = assets::loadCarDefs(files)) {
+        carDefs_ = std::make_unique<assets::CarDefs>(std::move(*defs));
         const assets::CarDefs& carDefs = *carDefs_;
         if (o.hudColour >= 0 && size_t(o.hudColour) < carDefs.dialColours.size()) {
             const assets::DialColour& c = carDefs.dialColours[size_t(o.hudColour)];

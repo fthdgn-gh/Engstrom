@@ -42,7 +42,19 @@ struct CarDef {
     std::vector<std::string> borrow;
     bool stockTurbo = false;     // STOCKTURBO: a turbo as standard
     float maxDropHeight = 6.0f;  // MAXDROPHEIGHT: the body's drop at full ride height, cm
+
+    // Set by the modding tools' cars (docs/port/modding.md, "Cars from the
+    // modding tools"): OpenJuice's keys in the block, or J1CustomCars'
+    // settings files (applyCarToolSettings).
+    enum class Drive { File, Front, Rear, All };
+    Drive drive = Drive::File;    // DRIVE FWD | RWD | 4WD (AWD): the driven wheels, over the physics file's
+    int careerUnlockRaces = -1;   // CAREERUNLOCKRACES: at the dealer after this many career races; -1 not given
+    bool usedByCareerAI = false;  // USEDBYCAREERAI TRUE: an added car the career's crews may race
+    bool arcade = true;           // ARCADE FALSE: an added car kept out of the arcade's car lists
 };
+
+// DRIVE's word (FWD, RWD, 4WD or AWD, any case); nothing for another.
+std::optional<CarDef::Drive> parseDrive(const std::string& word);
 
 // A visual slot's choices as the game lists them: the STANDARD
 // mesh first if the car has one, then the CUSTOM ones in file order. A car

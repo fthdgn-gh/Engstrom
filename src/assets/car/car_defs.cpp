@@ -156,6 +156,14 @@ CarDefs parseCarDefs(const std::vector<uint8_t>& data) {
                 car->engineSound = w[1];
             } else if (key == "BORROW" && w.size() > 1) {
                 car->borrow.push_back(w[1]);
+            } else if (key == "DRIVE" && w.size() > 1) {
+                if (const auto drive = parseDrive(w[1])) car->drive = *drive;
+            } else if (key == "CAREERUNLOCKRACES" && w.size() > 1) {
+                car->careerUnlockRaces = std::max(0, std::atoi(w[1].c_str()));
+            } else if (key == "USEDBYCAREERAI" && w.size() > 1) {
+                car->usedByCareerAI = core::toUpper(w[1]) == "TRUE";
+            } else if (key == "ARCADE" && w.size() > 1) {
+                car->arcade = core::toUpper(w[1]) != "FALSE";
             }
         }
     }
@@ -173,6 +181,14 @@ CarDefs parseCarDefs(const std::vector<uint8_t>& data) {
     }
     defs.cars = std::move(cars);
     return defs;
+}
+
+std::optional<CarDef::Drive> parseDrive(const std::string& word) {
+    const std::string w = core::toUpper(word);
+    if (w == "FWD") return CarDef::Drive::Front;
+    if (w == "RWD") return CarDef::Drive::Rear;
+    if (w == "4WD" || w == "AWD") return CarDef::Drive::All;
+    return std::nullopt;
 }
 
 std::optional<std::vector<uint8_t>> readCarDefsText(core::GameFiles& files) {

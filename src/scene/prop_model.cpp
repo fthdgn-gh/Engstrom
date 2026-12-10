@@ -2,6 +2,7 @@
 
 #include "assets/graphics/d8m_mesh.h"
 #include "assets/graphics/ddt_texture.h"
+#include "assets/graphics/game_texture.h"
 #include "assets/graphics/pmd_material.h"
 #include "core/log.h"
 #include "core/text.h"
@@ -191,12 +192,9 @@ gfx::TextureId PropModel::texture(const std::string& path, gfx::Sampler& sampler
         return known->second;
     }
     gfx::TextureId id = 0;
-    auto data = files_.read("textures\\" + base + ".ddt");
-    if (!data) data = files_.read(base + ".ddt");
-    if (data) {
-        const assets::DdtTexture ddt = assets::parseDdt(*data, base + ".ddt");
-        id = uploadTexture(device_, ddt);
-        samplers_[base] = samplerFor(ddt);
+    if (const auto t = assets::readGameTexture(files_, base)) {
+        id = uploadTexture(device_, t->texture);
+        samplers_[base] = samplerFor(t->texture);
         sampler = samplers_[base];
     } else {
         core::logWarning("model " + name_ + ": no texture " + base);

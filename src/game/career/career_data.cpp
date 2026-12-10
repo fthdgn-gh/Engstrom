@@ -1,6 +1,7 @@
 #include "game/career/career_data.h"
 
 #include "assets/car/car_dynamics.h"
+#include "assets/car/car_tool_settings.h"
 #include "assets/frontend/high_scores.h"
 #include "core/config_file.h"
 #include "core/game_files.h"
@@ -111,6 +112,8 @@ private:
             if (auto text = files_->read(name)) {
                 slot = std::make_unique<assets::CarDynamics>(
                     assets::parseCarDynamics(std::string(text->begin(), text->end()), name));
+                if (const assets::CarDef* def = parts_ ? parts_->carDefs.find(ids_[size_t(car)]) : nullptr)
+                    assets::applyDrive(*slot, def->drive);
             }
         }
         return slot.get();

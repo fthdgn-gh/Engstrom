@@ -2,6 +2,7 @@
 
 #include "game/race/race_session.h"
 
+#include "assets/car/car_tool_settings.h"
 #include "assets/car/collision_shape.h"
 #include "core/config_file.h"
 #include "core/game_files.h"
@@ -31,7 +32,7 @@ PartsData loadPartsData(const std::string& installDir) {
             core::logWarning(e.what());
         }
     }
-    if (auto defs = assets::readCarDefsText(files)) d.carDefs = assets::parseCarDefs(*defs);
+    if (auto defs = assets::loadCarDefs(files)) d.carDefs = std::move(*defs);
     return d;
 }
 
@@ -73,6 +74,9 @@ assets::CarDynamics readDynamics(core::GameFiles& files, const std::string& car)
 
 // The class, the parts and the wear's bases, on the stock dynamics read.
 void fitParts(RaceCar& r, const std::string& car, const FittedParts& parts, const PartsData* data) {
+    // A modding tool's DRIVE first: the class follows the driven wheels.
+    if (const assets::CarDef* def = data ? data->carDefs.find(car) : nullptr)
+        assets::applyDrive(r.dynamics, def->drive);
     r.cornering = carCornering(car, r.dynamics);
     const assets::CarDynamics stock = r.dynamics;
     if (data) {
