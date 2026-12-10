@@ -351,6 +351,14 @@ Part of the race progress's timers, each frame.
   (onto the line ahead, where there is ground); the game's places the car
   at its point with the line's heading and settles it with 45 physics
   steps of 0.05 s. The port applies it to AI cars only.
+- **Under two wheels down**: any car, the player's included, with fewer
+  than two wheels touching for over 4 s (on its side against the tilt
+  limit, docs/formats/car-dynamics.md, or beached) is put back on the line
+  the same way, every frame's check, in every race. For the player the
+  screen fades meanwhile, and for 3 s after a reset the player's car has a
+  collision flag cleared (what it turns off, likely collisions with the
+  other cars, is open; the port does neither). The port uses its own reset
+  above. Not for a networked car the race mutes.
 
 ## Horn
 

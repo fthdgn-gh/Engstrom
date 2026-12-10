@@ -186,9 +186,10 @@ void CarDamage::update(float& steering, float& nitroLeft, float& turbo, bool has
             steering_ = true;
             pullRight_ = (random_.next() & 1) != 0;
         }
-    } else {
-        // The pull: for every car, and once more for the player (docs: GUESS).
-        const float pull = (pullRight_ ? kPull : -kPull) * (player ? 2.0f : 1.0f);
+    } else if (player) {
+        // The pull, once, on a human's steering: the opponents' steering is
+        // written after the damage's pull every frame, so theirs is lost.
+        const float pull = pullRight_ ? kPull : -kPull;
         steering = std::clamp(steering + pull, -1.0f, 1.0f);
     }
     if (hasTurbo && !turbo_ && f > 0.99f && b > 0.99f && r > 0.5f) {

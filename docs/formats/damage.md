@@ -58,7 +58,7 @@ bonnet's damage.
 | R > 0.5 (0.1 for some car types) | reversing light broken |
 | F > 0.99 and a nitro tank not empty | **nitrous leak**: the tank × 0.995 a frame, the local player's only; "NITROUS LEAK" (763) |
 | F > 0.99, B > 0.99, R > 0.5, a turbo fitted | **turbo blown**: no boost; "TURBO DAMAGED" (762) |
-| F > 0.99, R > 0.99, B > 0.99 (if the model has a bonnet) | **steering damaged**: a random side; the steering pulled 0.05 a frame that way (the player's twice: GUESS); that front wheel drawn steered 0.5 out, turning at 5 %; "STEERING DAMAGED" (761) |
+| F > 0.99, R > 0.99, B > 0.99 (if the model has a bonnet) | **steering damaged**: a random side; the player's steering pulled 0.05 that way (an opponent's steering is written after the pull, so it drives straight); that front wheel drawn steered 0.5 out, turning at 5 %; "STEERING DAMAGED" (761) |
 | F > 0.5, then F > 0.99 | the neon is damaged: off one game frame in four at random (it flickers); then destroyed: off, its slot emptied. In the career the slot stays empty until a full repair puts the neon back, but each race starts with the damage flag clear, so a car raced again before the repair loses it for good |
 
 Each message is a 2 s MSG1 message with the race UI bank's `warning`

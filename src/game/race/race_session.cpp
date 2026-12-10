@@ -451,6 +451,17 @@ void RaceSession::step() {
         }
         car.vehicle->limitTilt();  // the racer's frame update, after the step
         car.vehicle->scrape(kStep);
+        if (!keyed) {
+            // Under two wheels down for 4 s: any car, the player's too, is
+            // put back on the track (docs/formats/opponents.md, "Recovery").
+            int down = 0;
+            for (int w = 0; w < car.vehicle->wheelCount(); ++w) down += car.vehicle->wheelInfo(w).contact ? 1 : 0;
+            car.fewWheelsTime = down < 2 ? car.fewWheelsTime + kStep : 0.0f;
+            if (car.fewWheelsTime > 4.0f) {
+                car.fewWheelsTime = 0;
+                recover(index);
+            }
+        }
         if (keyed) {
             car.vehicle->pullTo(key.position, key.qx, key.qy, key.qz, key.qw, 0.7f);
             car.vehicle->setSpins(key.wheelSpin, key.rpm);
