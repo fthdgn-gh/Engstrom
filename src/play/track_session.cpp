@@ -225,12 +225,20 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         }
     }
 
+    // A LAN race's watcher (no car of its own): hud_spectator, NEXT CAR
+    // alone (docs/formats/front-end.md, "LAN").
+    if (c.lan && driver_ && driver_->session().playerIndex() < 0) config_.screen.uiWindow = "hud_spectator";
     // A sprint's heats are kept from heat to heat (RaceScreen's results).
     const bool sprint = c.race && c.race->type == "Sprint";
     screen_ = std::make_unique<RaceScreen>(device_, config_.screen, track_.get(), driver_.get(), c.race,
                                            sprint ? &sprintSeries_ : nullptr, config_.respect.get());
     screen_->setSound(config_.uiSound);
     screen_->setCareer(config_.career);
+    // (NEXT CAR shows with two racers or more.)
+    if (config_.screen.uiWindow == "hud_spectator" && screen_->window()) {
+        for (const char* id : {"RP_NEXTCAR", "RP_NEXTCARTEXT"})
+            screen_->window()->setVisible(id, driver_->session().carCount() >= 2);
+    }
     if (driver_ && c.race) {
         // The name tags: the crew's name (language line 108 + crew; the
         // player's crew its own name), the driver's short name, the stakes.
@@ -947,7 +955,20 @@ TrackSession::Event TrackSession::update(float seconds) {
             if (actions_->active(order)) nameTagTimer_ = 2.0f;
         }
     }
-    if (me < 0 && live) {
+    if (me < 0 && live && lan_) {
+        // A LAN watcher: SELECT the next racer round the session's table; the
+        // followed car's player gone, the next at once.
+        const bool next = uiActions_->active("SELECT");
+        const int now = driver_->viewedIndex();
+        if ((next && !spectateHeld_) || lan_->gone(now)) {
+            const int to = lan_->nextToWatch(now);
+            if (to >= 0 && to != now) {
+                driver_->setViewed(to);
+                core::logInfo("race: watching car " + std::to_string(to));
+            }
+        }
+        spectateHeld_ = next;
+    } else if (me < 0 && live) {
         const bool ahead = uiActions_->active("SELECT2"), behind = uiActions_->active("SELECT");
         if ((ahead && !spectateHeld_) || (behind && !spectateHeld_)) {
             nameTagTimer_ = 2.0f;
@@ -1604,6 +1625,9 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
                     drawNameTags(device_, *screen_->window(), driver_->session(), pv, nameTags_);
                 else
                     drawPanicMarks(device_, *screen_->window(), driver_->session(), pv);
+                if (lan_ && driver_->session().playerIndex() < 0)
+                    drawFollowedName(device_, *screen_->window(), pv,
+                                     driver_->session().car(driver_->viewedIndex()).driverName);
             }
             screen_->draw(device_, showHud, inIntro && !hudInIntro_, elapsed);
         }

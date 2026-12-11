@@ -93,4 +93,12 @@ void drawNameTags(gfx::Device& device, scene::UiScreen& screen, const game::Race
     }
 }
 
+void drawFollowedName(gfx::Device& device, scene::UiScreen& screen, const PanicView& v, const std::string& name) {
+    if (v.width <= 0.0f || v.height <= 0.0f || name.empty()) return;
+    const float colour[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    const float w = screen.textWidth(v.width, v.height, kFont, name);
+    screen.drawText(device, v.width, v.height, kFont, std::trunc(v.width * 0.5f - w * 0.5f), std::trunc(v.height * 0.84f),
+                    name, colour);
+}
+
 } // namespace play

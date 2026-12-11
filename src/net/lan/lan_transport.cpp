@@ -195,9 +195,11 @@ void LanTransport::receiveSearchPort() {
             const std::vector<uint8_t> r = searchReply(reply);
             // Broadcast as the game does, and to the searcher too: a broadcast
             // leaves by one network adapter only, which may not be the
-            // searcher's. The game takes either (it matches the nonce).
+            // searcher's. The game takes either (it matches the nonce). (The
+            // searcher's own port: on a LAN the game's, with --lan-ports a
+            // third copy's.)
             searchPort_.send({kBroadcastIp, hooks_.searchTo}, r.data(), r.size());
-            if (from.port == hooks_.searchTo) searchPort_.send(from, r.data(), r.size());
+            searchPort_.send(from, r.data(), r.size());
         } else if (data[0] == type::kSearchReply && mode_ == Mode::Searching) {
             const auto reply = readSearchReply(data);
             if (!reply || reply->nonce != nonce_) continue;

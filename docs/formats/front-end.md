@@ -529,7 +529,19 @@ list.
 
 The race shows "NEW LEADER" (1633) or "1st" with the name, "Race ends in n
 seconds" (1616, 1617), and a watcher's "Spectator ... has joined / has left"
-(55, 52, 51; **Open:** the watching machine's own view, `hud_spectator`).
+(55, 52, 51).
+
+A machine that joins during a race watches it: no car of its own, no
+countdown, `hud_spectator` in place of the race HUD (NEXT CAR with
+`ui_selecta`, hidden with fewer than two racers), the followed car's name at
+the bottom centre (x half across, y 0.84 down). It follows the first racer;
+SELECT takes the next one round the session's table that races and has not
+left, and a followed car whose player leaves is swapped at once. It never
+finishes; it leaves with everyone when the host goes back to the lobby.
+(**Open:** the game's CHANGE_CAMERA cycle for a watcher (its views 0, 1, 5)
+is Engstrom's usual one; the name labels' look, all cars' labels, " (PAUSED)"
+(53) and "Waiting for players..." (54) are not drawn yet; with nobody left
+the game turns to a TV camera, Engstrom stays on the last car.)
 In a LAN race `hud_pause` has no RESTART; a client's ABANDON RACE reads
 "Leave Session" (2008) and asks "Leave game session? / ARE YOU SURE?" (1537,
 86), the host's asks as offline (84, 1823, 86). `hud_race_results` has no

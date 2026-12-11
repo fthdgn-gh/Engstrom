@@ -33,6 +33,7 @@ RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene
     if (respect_ && !(driver && driver->replaying())) respect_->start();
     if (race) raceType_ = race->type;
     std::string window = o.uiWindow;
+    watcher_ = window == "hud_spectator";
     // The HUD window by race type (race-hud.md, "Who fills it"): sprints
     // hud_sprint, the challenges (TimedLap, PerfectLap, Speed) and a custom
     // race's SOLO run hud_solo.
@@ -84,13 +85,14 @@ void RaceScreen::hideMap() {
     }
 }
 
-// Sprints have no arrow, the speed challenge no text.
+// Sprints have no arrow, the speed challenge no text; a LAN watcher
+// (hud_spectator) neither: it drives nothing.
 bool RaceScreen::aidArrow(bool driverAids) const {
-    return raceType_ != "Sprint" && driverAids;
+    return raceType_ != "Sprint" && driverAids && !watcher_;
 }
 
 bool RaceScreen::aidText(bool driverAids) const {
-    return raceType_ != "Speed" && driverAids;
+    return raceType_ != "Speed" && driverAids && !watcher_;
 }
 
 void RaceScreen::setOptions(bool kph, bool trackMap, bool driverAids) {

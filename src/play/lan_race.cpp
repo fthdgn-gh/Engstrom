@@ -169,6 +169,34 @@ std::vector<std::string> LanRace::notices(const std::vector<net::lan::SessionEve
     return out;
 }
 
+int LanRace::nextToWatch(int current) const {
+    if (current < 0 || size_t(current) >= cars_.size()) return -1;
+    const std::vector<net::lan::SessionPlayer>& players = session_.players();
+    const auto at = [&](const Key& key) {
+        for (size_t i = 0; i < players.size(); ++i) {
+            if (players[i].machine == key.first && players[i].index == key.second) return int(i);
+        }
+        return -1;
+    };
+    const int from = at(cars_[size_t(current)]);
+    if (from < 0) return -1;
+    const int n = int(players.size());
+    for (int step = 1; step <= n; ++step) {
+        const net::lan::SessionPlayer& p = players[size_t((from + step) % n)];
+        if (p.values.notRacing || p.values.gone) continue;
+        for (size_t car = 0; car < cars_.size(); ++car) {
+            if (cars_[car] == Key{p.machine, p.index}) return int(car);
+        }
+    }
+    return -1;
+}
+
+bool LanRace::gone(int car) const {
+    if (car < 0 || size_t(car) >= cars_.size()) return false;
+    const net::lan::SessionPlayer* p = session_.player(cars_[size_t(car)].first, cars_[size_t(car)].second);
+    return !p || p->values.gone;
+}
+
 void LanRace::quit() {
     if (!session_.inSession()) return;
     if (session_.hosting()) {

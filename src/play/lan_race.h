@@ -37,6 +37,13 @@ public:
     // The session has left the race (back to the lobby, or ended).
     bool over() const;
     bool hosting() const { return session_.hosting(); }
+    // A watcher's next car after race car `current` (docs/formats/front-end.md,
+    // "LAN"): the session's next player round its table that races and is
+    // not gone, as a race car index; -1 when none (or `current` is not a
+    // player's car).
+    int nextToWatch(int current) const;
+    // Race car `car`'s player has left.
+    bool gone(int car) const;
     // This machine's way out (the pause's ABANDON, the results' row): the
     // host takes everyone back to the lobby, a client leaves the session.
     void quit();

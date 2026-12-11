@@ -44,5 +44,9 @@ struct NameTag {
 // Draws `tags` (by car; the player's own car has none) over the scene.
 void drawNameTags(gfx::Device& device, scene::UiScreen& screen, const game::RaceSession& session, const PanicView& view,
                   const std::vector<NameTag>& tags);
+// A LAN watcher's followed car's name, at the view's bottom centre (x half
+// across, y 0.84 down; the label's look otherwise as the name tags', not
+// decoded).
+void drawFollowedName(gfx::Device& device, scene::UiScreen& screen, const PanicView& view, const std::string& name);
 
 } // namespace play

@@ -115,7 +115,8 @@ private:
     // hold, the delay before the first, the blink clock, the final total.
     game::RespectFeed* respect_ = nullptr;
     bool career_ = false;
-    int lan_ = 0;  // 1 host, 2 client
+    int lan_ = 0;          // 1 host, 2 client
+    bool watcher_ = false;  // a LAN watcher's hud_spectator
     std::function<void(const std::string&)> sound_;
     bool respectAtFinish_ = false;
     float respectTotal_ = 0, respectBestCar_ = 0, respectCollection_ = 0;
