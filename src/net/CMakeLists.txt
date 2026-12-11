@@ -13,6 +13,7 @@ add_library(engstrom_net STATIC
     lan/session_messages.cpp
     mod_installer.cpp
     network.cpp
+    online/accounts.cpp
     online/availability.cpp
     online/gamespy.cpp
     online/hosting_reports.cpp

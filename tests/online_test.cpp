@@ -2,6 +2,7 @@
 // servers' names, the availability check, the hosting reports with a fake
 // master (heartbeats, timings, the challenge, echoes, client messages).
 
+#include "net/online/accounts.h"
 #include "net/online/availability.h"
 #include "net/online/gamespy.h"
 #include "net/online/hosting_reports.h"
@@ -211,6 +212,85 @@ int main() {
     check(sent.size() == 1 && field(fields(sent[0].data), "statechanged") == "2" &&
               field(fields(sent[0].data), "hostname") == "?" && sent[0].data.back() == 0,
           "hosting: the shutdown");
+
+    // --- accounts ---
+    check(O::AccountConnection::md5Hex("") == "d41d8cd98f00b204e9800998ecf8427e", "md5: the empty text");
+    {
+        using A = O::AccountConnection;
+        const auto take = [](net::Stream& s) {
+            std::vector<uint8_t> b;
+            s.receive(b);
+            return std::string(b.begin(), b.end());
+        };
+        auto [ours, server] = net::streamPair();
+        A::Hooks h;
+        h.random = [] { return 0u; };  // the client challenge: 32 'A's
+        A account(std::move(ours), game, {"fthdgn", "Me@Example.com", "pass"}, false, h);
+        account.update(0.016f);
+        server->send(std::string("\\lc\\1\\challenge\\SERVERCHAL\\id\\1\\final\\"));
+        account.update(0.016f);
+        const std::string login = take(*server);
+        const auto f = O::parseFields(login.substr(0, login.find("\\final\\")));
+        const std::string cc(32, 'A');
+        check(!f.empty() && f[0].first == "login" && O::field(f, "challenge") == cc &&
+                  O::field(f, "user") == "fthdgn@me@example.com",
+              "accounts: the login (the email lower-cased)");
+        check(O::field(f, "response") == A::loginHash("pass", "fthdgn@me@example.com", cc, "SERVERCHAL") &&
+                  O::field(f, "firewall") == "1" && O::field(f, "port") == "0" && O::field(f, "productid") == "0" &&
+                  O::field(f, "gamename") == "juicedpc" && O::field(f, "namespaceid") == "0" &&
+                  O::field(f, "id") == "1",
+              "accounts: the login's fields");
+        check(account.state() == A::State::LoggingIn, "accounts: logging in");
+        server->send("\\lc\\2\\sesskey\\4242\\userid\\5\\profileid\\7\\proof\\" +
+                     A::loginHash("pass", "fthdgn@me@example.com", "SERVERCHAL", cc) + "\\id\\1\\final\\");
+        account.update(0.016f);
+        check(account.state() == A::State::LoggedIn && account.profileId() == 7, "accounts: logged in with the proof");
+        check(take(*server) == "\\inviteto\\\\sesskey\\4242\\products\\10362\\final\\",
+              "accounts: the invitable games sent");
+        account.setStatus(1, "Online", "");
+        check(take(*server) == "\\status\\1\\sesskey\\4242\\statstring\\Online\\locstring\\\\final\\",
+              "accounts: the status");
+        account.setStatus(1, "Online", "");
+        check(take(*server).empty(), "accounts: an unchanged status is not sent");
+        server->send(std::string("\\bm\\102\\f\\99\\msg\\x\\final\\"));
+        account.update(0.016f);
+        check(take(*server) == "\\bm\\103\\sesskey\\4242\\t\\99\\msg\\1\\final\\", "accounts: a ping answered");
+        server->send(std::string("\\error\\\\err\\6\\fatal\\\\errmsg\\Someone else\\final\\"));
+        account.update(0.016f);
+        check(account.state() == A::State::Failed && account.errorCode() == 6, "accounts: an error ends it");
+    }
+    {
+        using A = O::AccountConnection;
+        auto [ours, server] = net::streamPair();
+        A account(std::move(ours), game, {"fthdgn", "me@example.com", "pass"}, false, {});
+        server->send(std::string("\\lc\\1\\challenge\\X\\id\\1\\final\\"));
+        account.update(0.016f);
+        server->send(std::string("\\lc\\2\\sesskey\\1\\proof\\0000\\id\\1\\final\\"));
+        account.update(0.016f);
+        check(account.state() == A::State::Failed && account.errorCode() == A::kBadProof, "accounts: a wrong proof");
+
+        auto [ours2, server2] = net::streamPair();
+        A created(std::move(ours2), game, {"fthdgn", "me@example.com", "pass"}, true, {});
+        server2->send(std::string("\\lc\\1\\challenge\\X\\id\\1\\final\\"));
+        created.update(0.016f);
+        std::vector<uint8_t> b;
+        server2->receive(b);
+        const std::string nu(b.begin(), b.end());
+        check(nu.rfind("\\newuser\\\\email\\me@example.com\\nick\\fthdgn\\passwordenc\\", 0) == 0 &&
+                  nu.find("\\uniquenick\\\\id\\1\\final\\") != std::string::npos,
+              "accounts: the new account's message");
+        server2->send(std::string("\\nur\\\\userid\\5\\profileid\\7\\id\\1\\final\\"));
+        created.update(0.016f);
+        b.clear();
+        server2->receive(b);
+        check(std::string(b.begin(), b.end()).rfind("\\login\\", 0) == 0 && created.state() == A::State::LoggingIn,
+              "accounts: made, then the login");
+
+        auto [ours3, server3] = net::streamPair();
+        A silent(std::move(ours3), game, {"a", "b@c", "d"}, false, {});
+        for (int i = 0; i < 60 * 31; ++i) silent.update(1.0f / 60);
+        check(silent.state() == A::State::Failed && silent.errorCode() == A::kTimedOut, "accounts: a silent server");
+    }
 
     std::printf(failures ? "%d failed\n" : "all passed\n", failures);
     return failures ? 1 : 0;

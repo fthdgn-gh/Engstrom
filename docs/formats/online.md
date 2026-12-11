@@ -186,3 +186,90 @@ online parts:
   not) belong to the online matchmaking;
 - the matchmaking adds the game's machines itself: an online join sends no
   0xdb request, and the host's 15 s give-up covers the whole join.
+
+## Accounts
+
+Online play needs a GameSpy account: the original has no way online without
+one. ONLINE asks for a nickname, an e-mail address and a password (or makes
+a new account), then connects to the accounts server (`gpcm.<domain>`,
+29900/TCP). Every message, both ways, is `\key\value` pairs ending in
+`\final\`; the first key names the message.
+
+### Logging in
+
+1. The server speaks first: `\lc\1\challenge\<server challenge>...`.
+2. The client sends:
+
+   ```
+   \login\\challenge\<cc>\user\<nick>@<email>\response\<r>\firewall\1\port\0
+   \productid\0\gamename\juicedpc\namespaceid\0\id\1\final\
+   ```
+
+   (one line on the wire). `<cc>` is 32 random characters from
+   `A-Z a-z 0-9`; the e-mail is lower-cased.
+3. The server answers `\lc\2\sesskey\<k>\userid\<u>\profileid\<p>\proof\<q>...`.
+   A wrong proof ends the login (error 0x108, "Could not authenticate
+   server.").
+
+With `pw` = the MD5 of the password, in lower-case hex, and `user` =
+`<nick>@<email>`:
+
+- response = MD5hex(`pw` + 48 spaces + `user` + `cc` + server challenge + `pw`);
+- proof = MD5hex(`pw` + 48 spaces + `user` + server challenge + `cc` + `pw`).
+
+Once logged in, the client sends `\inviteto\\sesskey\<k>\products\10362\final\`
+(10362 is Juiced's product id, used only for invites).
+
+### A new account
+
+After the server's challenge, instead of the login:
+
+```
+\newuser\\email\<email>\nick\<nick>\passwordenc\<enc>\productid\0
+\gamename\juicedpc\namespaceid\0\uniquenick\\id\1\final\
+```
+
+The server answers `\nur\\userid\<u>\profileid\<p>...`, and the client then
+logs in as above. `<enc>`: each password byte XORed with a draw of a
+"minimal standard" generator (multiplier 16807, modulo 2^31 - 1, seeded
+with 0x79707367, "gspy"), modulo 255; then base64 with `[` and `]` for the
+last two digits and `_` for padding. (**Open:** the generator's exact steps
+and the padding are being checked against the original's code.)
+
+### Afterwards
+
+- **Status**: `\status\<n>\sesskey\<k>\statstring\<s>\locstring\<l>\final\`,
+  n 0 offline (`Offline`), 1 online (`Online`), 2 playing (`Playing`). The
+  location is empty unless playing; then
+  `juicedpc://<ip>:<port>/?session=<session id>` (the game's address, or
+  `0.0.0.0:0`). Texts are cut to 255 bytes with `\` made `/`. It is sent
+  about 1 s after a change, and **never again while nothing changed**.
+- **Logging out**: `\logout\\sesskey\<k>\final\`.
+- The server's `\ka\` (keep-alive) needs no answer. A `\bm\102` (a ping from
+  another player, `\f\<profile>`) is answered
+  `\bm\103\sesskey\<k>\t\<profile>\msg\1\final\`.
+- `\error\` carries `\err\<code>`, `\errmsg\<text>` and maybe `\fatal\`. In
+  the original **any** error logs the player off.
+
+### Errors shown
+
+| Code | Message (caption) |
+|---|---|
+| 0x101, 0x107, the connection failing | "Failed to connect" |
+| 0x102, 0x201 | "NICKNAME is not valid" |
+| 0x103 | "EMAIL is not valid" |
+| 4, 0x104, 0x202 | "Invalid password for this email account" |
+| 0x105 | "Unknown profile" |
+| 0x106 | "Profile has been deleted" |
+| 0x108 | "Could not authentication this profile" (sic) |
+| 6 (after logging in) | another person signed in with the account |
+| 7, anything else after logging in | "Connection to network lost" |
+
+The original's login waits inside one frame, with no time-out, and some
+answers (an "unavailable" service among them) leave it waiting for ever.
+Engstrom never waits and gives up after 30 s of silence, with "Failed to
+connect".
+
+The original keeps the account (password included) in the player's profile
+as plain text, written before the login is known to work. **Open** for
+Engstrom: where to keep it.
