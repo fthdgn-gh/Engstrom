@@ -7,6 +7,7 @@
 #include <ws2tcpip.h>
 #else
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -17,18 +18,32 @@ namespace net {
 
 namespace {
 
+#if defined(MSG_DONTWAIT)
+constexpr int kNoWait = MSG_DONTWAIT;  // also per call, where the system has it
+#else
+constexpr int kNoWait = 0;
+#endif
+
 #if defined(_WIN32)
 using Handle = SOCKET;
 const Handle kNone = INVALID_SOCKET;
-void closeHandle(Handle h) { closesocket(h); }
+void closeHandle(Handle h) {
+    closesocket(h);
+}
 // A datagram the other end refused (ICMP port unreachable) shows on Windows as
 // an error on the next receive; it is not this socket failing.
-bool refusedEarlier() { return WSAGetLastError() == WSAECONNRESET; }
+bool refusedEarlier() {
+    return WSAGetLastError() == WSAECONNRESET;
+}
 #else
 using Handle = int;
 const Handle kNone = -1;
-void closeHandle(Handle h) { close(h); }
-bool refusedEarlier() { return errno == ECONNREFUSED; }
+void closeHandle(Handle h) {
+    close(h);
+}
+bool refusedEarlier() {
+    return errno == ECONNREFUSED;
+}
 #endif
 
 sockaddr_in toSockaddr(const Address& a) {
@@ -70,16 +85,17 @@ std::unique_ptr<UdpSocket> UdpSocket::open(uint16_t port, bool broadcast, std::s
         return nullptr;
     }
     const int on = 1;
-    if (broadcast &&
-        setsockopt(h, SOL_SOCKET, SO_BROADCAST, reinterpret_cast<const char*>(&on), sizeof on) != 0) {
+    if (broadcast && setsockopt(h, SOL_SOCKET, SO_BROADCAST, reinterpret_cast<const char*>(&on), sizeof on) != 0) {
         closeHandle(h);
         if (error) *error = "the socket cannot broadcast";
         return nullptr;
     }
+    // Never waiting: on every system (not all have MSG_DONTWAIT).
 #if defined(_WIN32)
-    // Elsewhere each receive asks not to wait (MSG_DONTWAIT).
     u_long nonBlocking = 1;
     ioctlsocket(h, FIONBIO, &nonBlocking);
+#else
+    if (const int modes = fcntl(h, F_GETFL, 0); modes >= 0) fcntl(h, F_SETFL, modes | O_NONBLOCK);
 #endif
     sockaddr_in local = toSockaddr({0, port});
     if (bind(h, reinterpret_cast<const sockaddr*>(&local), sizeof local) != 0) {
@@ -93,15 +109,13 @@ std::unique_ptr<UdpSocket> UdpSocket::open(uint16_t port, bool broadcast, std::s
     return std::unique_ptr<UdpSocket>(new UdpSocket(intptr_t(h), port));
 }
 
-UdpSocket::~UdpSocket() { closeHandle(Handle(handle_)); }
+UdpSocket::~UdpSocket() {
+    closeHandle(Handle(handle_));
+}
 
 bool UdpSocket::send(const Address& to, const uint8_t* data, size_t size) {
     const sockaddr_in s = toSockaddr(to);
-#if defined(_WIN32)
-    const int flags = 0;
-#else
-    const int flags = MSG_DONTWAIT;
-#endif
+    const int flags = kNoWait;
     const long long sent = sendto(Handle(handle_), reinterpret_cast<const char*>(data), int(size), flags,
                                   reinterpret_cast<const sockaddr*>(&s), sizeof s);
     return sent == static_cast<long long>(size);
@@ -111,11 +125,7 @@ bool UdpSocket::receive(Address& from, std::vector<uint8_t>& data) {
     // The largest datagram the game sends is far below this.
     constexpr int kMost = 2048;
     data.resize(kMost);
-#if defined(_WIN32)
-    const int flags = 0;
-#else
-    const int flags = MSG_DONTWAIT;
-#endif
+    const int flags = kNoWait;
     for (;;) {
         sockaddr_in s{};
         socklen_t size = sizeof s;
