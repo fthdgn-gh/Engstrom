@@ -70,6 +70,47 @@ int main() {
           "names: accounts and stats");
     check(O::base64NoPad({'a', 'b', 'c', 'd'}) == "YWJjZAAA", "base64: a short group, no '='");
 
+    // --- the ciphers, against values taken from the original's own code ---
+    check(O::challengeAnswer("g3J8df2", "ABCDEFGHIJ") == "2ovkpCiRVYiQPgAA" &&
+              O::challengeAnswer("g3J8df2", "0123456789ABCDEF") == "t/ghW3DbsKhwkqqx8HnuywAA" &&
+              O::challengeAnswer("g3J8df2", "Xy7") == "teHR",
+          "challenge answer: the original's values");
+    check(O::AccountConnection::encodePassword("secret123") == "ZZeXgE6v3Z5K" &&
+              O::AccountConnection::encodePassword("a") == "dw__" &&
+              O::AccountConnection::encodePassword("ab") == "d5A_" &&
+              O::AccountConnection::encodePassword("abcd") == "d5CXlg__" &&
+              O::AccountConnection::encodePassword("abcde") == "d5CXlk4_" &&
+              O::AccountConnection::encodePassword("pass") == "ZpOHgQ__",
+          "new account's password: the original's values");
+    {
+        uint8_t c[8] = {0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48};
+        std::vector<uint8_t> salt;
+        for (uint8_t b2 = 0x10; b2 <= 0x1d; ++b2) salt.push_back(b2);
+        O::GoaCipher::mix("g3J8df2", c, salt);
+        check(std::vector<uint8_t>(c, c + 8) == std::vector<uint8_t>({0x43, 0x1d, 0x1c, 0x17, 0x1a, 0x46, 0x14, 0x48}),
+              "GOA: the challenge mixed with key and salt");
+        O::GoaCipher goa(c);
+        check(std::vector<uint8_t>(goa.table(), goa.table() + 16) ==
+                      std::vector<uint8_t>({0x61, 0x37, 0xdf, 0x76, 0xe9, 0x56, 0x38, 0x84, 0x67, 0x71, 0xbe, 0x6f,
+                                            0x62, 0x35, 0x5c, 0x88}) &&
+                  goa.indices() == std::vector<uint8_t>({0x37, 0x76, 0x56, 0x84, 0xe4}),
+              "GOA: the key schedule");
+        std::vector<uint8_t> d(32);
+        for (int i = 0; i < 32; ++i) d[size_t(i)] = uint8_t(i);
+        goa.decrypt(d.data(), d.size());
+        check(d == std::vector<uint8_t>({0xec, 0xae, 0xeb, 0x96, 0xb7, 0x72, 0x81, 0x49, 0x6f, 0x1d, 0xbf,
+                                         0x9d, 0x7f, 0x1d, 0xfb, 0x0d, 0x4d, 0x97, 0x1d, 0x8b, 0x48, 0x57,
+                                         0x43, 0xb2, 0xec, 0x3f, 0x33, 0x7c, 0x21, 0xfd, 0xae, 0x13}),
+              "GOA: decrypting, the original's values");
+        uint8_t c2[8] = {0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48};
+        O::GoaCipher server("g3J8df2", c2, salt), client("g3J8df2", c2, salt);
+        std::vector<uint8_t> text = {'h', 'e', 'l', 'l', 'o', 0, 1, 2, 3};
+        auto wire = text;
+        server.encrypt(wire.data(), wire.size());
+        client.decrypt(wire.data(), wire.size());
+        check(wire == text, "GOA: what the server enciphers, the client reads");
+    }
+
     // --- availability ---
     {
         test::Network network;

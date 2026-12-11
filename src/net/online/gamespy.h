@@ -45,6 +45,33 @@ uint32_t stringHash(const std::string& text);
 // each byte), then base64 without '='.
 std::string challengeAnswer(const std::string& secretKey, const std::string& challenge);
 
+// GameSpy's "GOA" cipher, which the server list's reply comes in: a key
+// schedule driven by an 8-byte key, then a byte stream. Our 8-byte list
+// challenge mixed with the game's key and the server's salt keys it.
+class GoaCipher {
+public:
+    // The challenge mixed with the secret key and the salt, then the schedule.
+    GoaCipher(const std::string& secretKey, const uint8_t challenge[8], const std::vector<uint8_t>& salt);
+    // From an 8-byte key as it is (tests, and the mixing's result).
+    explicit GoaCipher(const uint8_t key[8]);
+
+    void decrypt(uint8_t* data, size_t size);
+    void encrypt(uint8_t* data, size_t size);  // the server's side (tests)
+
+    // The state, for tests: the 256-byte table and its five indices.
+    const uint8_t* table() const { return s_; }
+    std::vector<uint8_t> indices() const { return {a_, r_, p_, q_, v_}; }
+    static void mix(const std::string& secretKey, uint8_t challenge[8], const std::vector<uint8_t>& salt);
+
+private:
+    void schedule(const uint8_t key[8]);
+    uint8_t keyed(uint8_t limit, const uint8_t key[8], size_t& at, uint8_t& sum);
+    uint8_t stream();
+
+    uint8_t s_[256];
+    uint8_t a_ = 0, r_ = 0, p_ = 0, q_ = 0, v_ = 0;
+};
+
 // Base64 (A-Z a-z 0-9 + /), a short last group filled with zero bytes and
 // still written as four characters, never '='.
 std::string base64NoPad(const std::vector<uint8_t>& bytes);

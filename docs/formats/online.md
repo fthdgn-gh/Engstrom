@@ -231,10 +231,11 @@ After the server's challenge, instead of the login:
 
 The server answers `\nur\\userid\<u>\profileid\<p>...`, and the client then
 logs in as above. `<enc>`: each password byte XORed with a draw of a
-"minimal standard" generator (multiplier 16807, modulo 2^31 - 1, seeded
-with 0x79707367, "gspy"), modulo 255; then base64 with `[` and `]` for the
-last two digits and `_` for padding. (**Open:** the generator's exact steps
-and the padding are being checked against the original's code.)
+"minimal standard" generator (r = r x 16807 modulo 2^31 - 1, seeded with
+0x79707367, "gspy", afresh for each message; stepped before each byte),
+r modulo 255; then base64 with `[` and `]` for the last two digits and `_`
+for padding (a short last group zero-filled, one or two `_`). For example
+`pass` is `ZpOHgQ__`.
 
 ### Afterwards
 
@@ -379,3 +380,35 @@ negotiation, from the address it reached):
 A PEER with id 0 completes the join; any other adds that machine. The host
 answers a negotiation cookie from its reports as index 0. One negotiation
 runs at a time (16 more may wait); each is given up after 20 s.
+
+## The server list
+
+Searching asks the list server (`juicedpc.ms3.<domain>`, 28910/TCP) for the
+hosted games. Its reply comes enciphered.
+
+### The reply's cipher
+
+The reply starts with a header: `n = (byte 0 XOR 0xEC) + 2` bytes (only the
+first and the last are read), the last giving `s = (that byte XOR 0xEA)`,
+then `s` bytes of **salt**. Everything after the salt is one enciphered
+stream, however the TCP data is split.
+
+The key is our 8-byte list challenge (sent in the request), mixed with the
+secret key and the salt: for each salt byte `i`,
+`C[(K[i mod len(K)] x i) mod 8] ^= C[i mod 8] ^ salt[i]` (K the secret
+key's characters, C the challenge).
+
+The cipher (GameSpy's "GOA"): a 256-byte table S and five indices a, r, p,
+q, v.
+
+- **Schedule** from the 8 key bytes: S[i] = i; a running sum (one byte) and
+  a key position start at 0. For i from 255 down to 0, swap S[i] with
+  S[k(i)], where k(limit) is: 0 for a limit of 0; else a mask, the smallest
+  `2^n - 1` not below the limit; then repeatedly `sum = S[sum] + key[pos]`,
+  pos + 1 (back to 0 after the 8th, adding 8 to the sum), `u = sum & mask`,
+  after the 11th try `u mod limit`, until `u <= limit`. Then a = S[1],
+  r = S[3], p = S[5], q = S[7], v = S[sum].
+- **Each byte** c: r += S[a]; a += 1; t = S[v]; S[v] = S[r]; S[r] = S[q];
+  S[q] = S[a]; S[a] = t; p += S[t]; x = S[S[S[q] + S[r] + S[v]]] XOR
+  S[S[p] + S[a]] (indices modulo 256). The plain byte is `x XOR c`; then
+  q = the plain byte, v = c.

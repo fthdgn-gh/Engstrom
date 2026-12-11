@@ -48,6 +48,87 @@ std::string challengeAnswer(const std::string& secretKey, const std::string& cha
     return base64NoPad(out);
 }
 
+void GoaCipher::mix(const std::string& secretKey, uint8_t c[8], const std::vector<uint8_t>& salt) {
+    if (secretKey.empty()) return;
+    for (size_t i = 0; i < salt.size(); ++i) {
+        const int k = int(static_cast<signed char>(secretKey[i % secretKey.size()]));
+        const int at = (k * int(i)) % 8;  // C's remainder: the key's characters keep it positive
+        c[(at + 8) % 8] ^= uint8_t(c[i & 7] ^ salt[i]);
+    }
+}
+
+GoaCipher::GoaCipher(const std::string& secretKey, const uint8_t challenge[8], const std::vector<uint8_t>& salt) {
+    uint8_t key[8];
+    std::copy(challenge, challenge + 8, key);
+    mix(secretKey, key, salt);
+    schedule(key);
+}
+
+GoaCipher::GoaCipher(const uint8_t key[8]) {
+    schedule(key);
+}
+
+uint8_t GoaCipher::keyed(uint8_t limit, const uint8_t key[8], size_t& at, uint8_t& sum) {
+    if (limit == 0) return 0;
+    unsigned mask = 1;
+    while (mask < limit) mask = 2 * mask + 1;
+    unsigned u = 0;
+    int tries = 0;
+    do {
+        sum = uint8_t(s_[sum] + key[at++]);
+        if (at >= 8) {
+            at = 0;
+            sum = uint8_t(sum + 8);
+        }
+        u = sum & mask;
+        if (++tries > 11) u %= limit;
+    } while (u > limit);
+    return uint8_t(u);
+}
+
+void GoaCipher::schedule(const uint8_t key[8]) {
+    for (int i = 0; i < 256; ++i) s_[i] = uint8_t(i);
+    size_t at = 0;
+    uint8_t sum = 0;
+    for (int i = 255; i >= 0; --i) std::swap(s_[i], s_[keyed(uint8_t(i), key, at, sum)]);
+    a_ = s_[1];
+    r_ = s_[3];
+    p_ = s_[5];
+    q_ = s_[7];
+    v_ = s_[sum];
+}
+
+// The byte the next one is XORed with (it does not depend on that byte).
+uint8_t GoaCipher::stream() {
+    r_ = uint8_t(r_ + s_[a_]);
+    ++a_;
+    const uint8_t t = s_[v_];
+    s_[v_] = s_[r_];
+    s_[r_] = s_[q_];
+    s_[q_] = s_[a_];
+    s_[a_] = t;
+    p_ = uint8_t(p_ + s_[t]);
+    return uint8_t(s_[s_[uint8_t(s_[q_] + s_[r_] + s_[v_])]] ^ s_[uint8_t(s_[p_] + s_[a_])]);
+}
+
+void GoaCipher::decrypt(uint8_t* data, size_t size) {
+    for (size_t i = 0; i < size; ++i) {
+        const uint8_t c = data[i];
+        data[i] = uint8_t(stream() ^ c);
+        q_ = data[i];
+        v_ = c;
+    }
+}
+
+void GoaCipher::encrypt(uint8_t* data, size_t size) {
+    for (size_t i = 0; i < size; ++i) {
+        const uint8_t m = data[i];
+        data[i] = uint8_t(stream() ^ m);
+        q_ = m;
+        v_ = data[i];
+    }
+}
+
 std::string base64NoPad(const std::vector<uint8_t>& bytes) {
     static const char kDigits[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     std::string out;
