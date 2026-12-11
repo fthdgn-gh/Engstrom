@@ -21,6 +21,7 @@ constexpr size_t kPublic = 691, kPrivate = 692, kFirstGroup = 716, kAllCars = 72
                  kAny = 668;
 constexpr int kNeedCareer = 660;
 constexpr size_t kWaiting = 667, kRacing = 666;
+constexpr size_t kSearching = 679, kSelectGame = 677, kNoGames = 1548;
 // QUICK JOIN joins this long after the first valid game came.
 constexpr float kQuickWaits = 3.0f;
 
@@ -152,14 +153,12 @@ OnlineScreens::Ask OnlineScreens::stepLogon(play::FrontEndWindow& w, frontend::U
     if (item->action == "connect") {
         edit_ = store_.load ? store_.load() : assets::OnlineAccount{};
         create_ = false;
-        focusAfterKeyboard_.clear();
         return {"connect", "", false, "", false};
     }
     if (item->action == "create") {
         edit_ = {};
         verify_.clear();
         create_ = true;
-        focusAfterKeyboard_.clear();
         return {"create", "", false, "", false};
     }
     return {};
@@ -556,6 +555,124 @@ OnlineScreens::Ask OnlineScreens::noneFoundAnswered(bool yes) {
     if (!yes) return {};
     backdropChild_ = "online_arcade_create";
     return {"", "", false, "online_bg", false};
+}
+
+// --- SEARCH RESULTS ---------------------------------------------------------------------
+
+void OnlineScreens::openResults(play::FrontEndWindow& w) {
+    // The four columns move as one.
+    for (const char* id : {"M_USED", "M_OPEN", "M_QUALITY"}) w.menus().follow(id, "M_HOST_NAME");
+    resultsRefill_ = 0;
+    fillResults(w);
+}
+
+void OnlineScreens::fillResults(play::FrontEndWindow& w) {
+    frontend::Menu* hosts = w.menus().find("M_HOST_NAME");
+    net::online::GameSearch* search = play_ ? play_->search() : nullptr;
+    if (!hosts || !search) return;
+    // The selection stays on its game (by its address).
+    std::optional<net::Address> kept;
+    if (const frontend::MenuItem* item = hosts->selectedItem(); item && size_t(item->value) < shownGames_.size())
+        kept = shownGames_[size_t(item->value)];
+    shownGames_.clear();
+    std::vector<std::string> names, used, open, quality;
+    std::vector<frontend::MenuItem> items;
+    int select = 0;
+    for (const net::online::FoundGame& g : search->found()) {
+        if (!g.valid) continue;  // full, empty, or its keys unknown: no row
+        if (kept && g.server.publicAddress == *kept) select = int(items.size());
+        names.push_back(g.name.substr(0, 16));
+        used.push_back(std::to_string(g.players));
+        open.push_back(std::to_string(g.openSlots));
+        quality.push_back(std::string(size_t(g.marks()), '+'));
+        frontend::MenuItem item;
+        item.action = "game";
+        item.value = float(shownGames_.size());
+        items.push_back(item);
+        shownGames_.push_back(g.server.publicAddress);
+    }
+    const std::pair<const char*, std::vector<std::string>*> columns[] = {
+        {"M_HOST_NAME", &names}, {"M_USED", &used}, {"M_OPEN", &open}, {"M_QUALITY", &quality}};
+    for (const auto& [id, captions] : columns) {
+        w.screen().setMenuItems(id, *captions);
+        if (frontend::Menu* m = w.menus().find(id)) {
+            m->setItems(items);
+            m->select(select);
+        }
+    }
+    // ACCEPT only with a game to accept.
+    for (const char* id : {"SEL_TEXT", "SEL_BUT"}) w.screen().setVisible(id, !items.empty());
+    showDetails(w);
+}
+
+const net::online::FoundGame* OnlineScreens::selectedGame(play::FrontEndWindow& w) const {
+    const frontend::Menu* hosts = w.menus().find("M_HOST_NAME");
+    const frontend::MenuItem* item = hosts ? hosts->selectedItem() : nullptr;
+    net::online::GameSearch* search = play_ ? play_->search() : nullptr;
+    if (!item || !search || item->value < 0 || size_t(item->value) >= shownGames_.size()) return nullptr;
+    for (const net::online::FoundGame& g : search->found()) {
+        if (g.server.publicAddress == shownGames_[size_t(item->value)]) return &g;
+    }
+    return nullptr;
+}
+
+void OnlineScreens::showDetails(play::FrontEndWindow& w) const {
+    scene::UiScreen& s = w.screen();
+    const net::online::FoundGame* g = selectedGame(w);
+    if (!g) {
+        for (const char* id : {"LEVEL", "MODS", "COLLISION", "M_STATUS"}) s.setText(id, "");
+        return;
+    }
+    s.setText("M_STATUS", line(g->playing ? kRacing : kWaiting));
+    s.setText("LEVEL", g->group == kAnyValue ? line(kAny)
+                       : g->group == 7       ? line(kAllCars)
+                                             : line(kFirstGroup + size_t(std::clamp(g->group, 0, 6))));
+    s.setText("MODS", g->mods >= 0 && g->mods <= 2 ? line(kFirstMods + size_t(g->mods)) : line(kAny));
+    s.setText("COLLISION", g->collision == 0 ? line(kYes + 1) : line(kYes));
+}
+
+OnlineScreens::Ask OnlineScreens::stepResults(play::FrontEndWindow& w, frontend::UiCode code,
+                                              frontend::UiSounds& sounds, float seconds) {
+    using C = frontend::UiCode;
+    net::online::GameSearch* search = play_ ? play_->search() : nullptr;
+    if (!search) return {};
+    // The title: searching; then a game to choose, or none.
+    bool any = false;
+    for (const auto& f : search->found()) any = any || f.valid;
+    w.screen().setText("TITLE", line(!search->done() ? kSearching : any ? kSelectGame : kNoGames));
+    w.screen().setVisible("REFRESH", search->done());
+    resultsRefill_ += seconds;
+    if (code == C::Up || code == C::Down) resultsRefill_ = 0;
+    if (resultsRefill_ >= 1.0f) {
+        resultsRefill_ = 0;
+        fillResults(w);
+    }
+    showDetails(w);
+    if (code == C::Back) {
+        sounds.play("CLICK");
+        search->cancel();
+        return {"back", "", false, "", false};
+    }
+    if (code == C::Select2 && search->done()) {
+        // REFRESH: the search again.
+        sounds.play("CLICK");
+        search->searchArcade(criteria_, false);
+        shownGames_.clear();
+        fillResults(w);
+        return {};
+    }
+    if (code == C::Select3) {
+        sounds.play("CLICK");
+        backdropChild_ = "online_arcade_create";
+        return {"", "", false, "online_bg", false};
+    }
+    if (code != C::Select) return {};
+    const net::online::FoundGame* g = selectedGame(w);
+    if (!g) return {};
+    sounds.play("CLICK");
+    const net::online::FoundGame chosen = *g;
+    search->cancel();
+    return joinFound(chosen);
 }
 
 } // namespace engstrom

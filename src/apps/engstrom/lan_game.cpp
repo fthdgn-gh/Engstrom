@@ -9,7 +9,8 @@ namespace {
 // (Testing) a port whose sends fail from a time on: the race's network error.
 class FailingSends : public net::Datagrams {
 public:
-    FailingSends(net::Datagrams& inner, const float& clock, float after) : inner_(inner), clock_(clock), after_(after) {}
+    FailingSends(net::Datagrams& inner, const float& clock, float after)
+        : inner_(inner), clock_(clock), after_(after) {}
     bool send(const net::Address& to, const uint8_t* data, size_t size) override {
         return clock_ < after_ && inner_.send(to, data, size);
     }

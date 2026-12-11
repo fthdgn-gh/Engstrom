@@ -84,8 +84,7 @@ void CareerDynoScreen::open(play::FrontEndWindow& w, game::career::Career& caree
     }
     view_ = std::make_unique<play::ShowroomView>(device_, gameDir_, widescreen_, play::ShowroomView::Kind::Dyno, id,
                                                  game::career::recordLook(r, d));
-    s.setView("FRAME_CAR3D",
-              [this](gfx::Device& dev, const scene::UiScreen::ViewRect& rect) {
+    s.setView("FRAME_CAR3D", [this](gfx::Device& dev, const scene::UiScreen::ViewRect& rect) {
         if (view_) view_->draw(dev, rect);  // (releaseViews() may have let it go)
     });
     shown_ = game::career::Dynamometer::State::Ready;

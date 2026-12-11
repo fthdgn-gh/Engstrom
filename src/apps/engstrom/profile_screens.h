@@ -39,8 +39,12 @@ public:
     struct TextEntry {
         std::string title, text;
         size_t most = 30;
-        std::function<bool(char c, size_t at)> allowed;
+        // Whether `c` may be typed `first` (into an empty text, or over the
+        // starting text).
+        std::function<bool(char c, bool first)> allowed;
         bool masked = false;
+        bool symbols = true;      // SELECT3 shows the symbols page (the online keyboards)
+        bool checkWords = false;  // DONE checks the bad words (the nickname)
     };
     void askText(TextEntry entry);
     // The text DONE took (Entry::Text).
@@ -91,6 +95,7 @@ private:
     bool caps_ = false;          // CAPS (SELECT2): a lock
     bool shiftPending_ = false;  // the on-screen SHIFT: for the next key only
     bool shiftHeld_ = false;     // the PC's Shift
+    bool symbolsShown_ = false;  // the symbols page (online)
     std::unique_ptr<frontend::ButtonFocus> focus_;
     std::string name_, crew_;
     TextEntry textEntry_;

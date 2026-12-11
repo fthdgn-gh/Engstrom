@@ -40,11 +40,11 @@ public:
 
     enum class Choice {
         None,
-        Back,    // to the parent (route "back")
-        Go,      // to go() (route by that name)
-        Done,    // bought: to the parent (route "done")
-        Ask,     // the price (buymod; canBuy() first)
-        Box,     // a notice (boxLine())
+        Back,  // to the parent (route "back")
+        Go,    // to go() (route by that name)
+        Done,  // bought: to the parent (route "done")
+        Ask,   // the price (buymod; canBuy() first)
+        Box,   // a notice (boxLine())
     };
     // `kind`: the window's (lower case). The carsel window holds the price.
     Choice open(const std::string& kind, play::FrontEndWindow& w, play::FrontEndWindow& carMenu);

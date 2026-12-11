@@ -706,6 +706,7 @@ on.back    = "goto online_main"
 
 [window.online_arcade_results]
 kind    = "OnlineArcadeResults"
+menu    = "M_HOST_NAME"
 on.back = "goto online_main"
 
 # "JOINING GAME..." (680) while a join (or QUICK JOIN's search) runs.

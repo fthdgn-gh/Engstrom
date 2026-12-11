@@ -69,7 +69,8 @@ void Matchmaking::send(const Address& to, const std::vector<uint8_t>& m) {
 
 void Matchmaking::host(const HostedGame& game, const Address& master) {
     stopHosting();
-    listed_ = false;
+    // (listed_ stays: the original's flag is never cleared, so only the
+    // first game hosted waits for the master.)
     clients_.clear();
     HostingReports::Hooks h;
     h.send = [this](const Address& to, const std::vector<uint8_t>& d) { return transport_.sendDatagram(to, d); };

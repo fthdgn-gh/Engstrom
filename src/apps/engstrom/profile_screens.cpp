@@ -42,6 +42,14 @@ std::vector<std::string> words(const std::vector<uint8_t>& data) {
 }
 
 // A letter in upper or lower case.
+// The symbols page: what each letter key types (the online keyboards).
+char symbolOf(char letter) {
+    static const std::string kLetters = "QWERTYUIOPASDFGHJKLZXCVBNM";
+    static const std::string kSymbols = "\"#$%&'()*+/:;<=>?[]^_`{|}~";
+    const size_t at = kLetters.find(char(std::toupper(static_cast<unsigned char>(letter))));
+    return at == std::string::npos ? letter : kSymbols[at];
+}
+
 char caseOf(char c, bool upper) {
     const auto u = static_cast<unsigned char>(c);
     return char(upper ? std::toupper(u) : std::tolower(u));
@@ -77,9 +85,10 @@ void ProfileScreens::ask(Entry entry, bool keepName) {
 void ProfileScreens::askText(TextEntry entry) {
     entry_ = Entry::Text;
     textEntry_ = std::move(entry);
+    // The old value is the starting text: the first key replaces it.
     text_ = textEntry_.text;
-    defaultShown_ = false;
-    caps_ = shiftPending_ = false;
+    defaultShown_ = !text_.empty();
+    caps_ = shiftPending_ = symbolsShown_ = false;
 }
 
 // --- The keyboard ------------------------------------------------------------------
@@ -88,8 +97,9 @@ void ProfileScreens::openKeyboard(play::FrontEndWindow& w) {
     focus_ = std::make_unique<frontend::ButtonFocus>(w.screen().window());
     // (BLANK1..5 are keys too, drawn, typing nothing.) SYMBOLS is the online
     // windows' only: its prompt hidden here, as the game does.
-    w.screen().setVisible("SELECTC", false);
-    w.screen().setVisible("SYMBOLS_TEXT", false);
+    const bool symbols = entry_ == Entry::Text && textEntry_.symbols;
+    w.screen().setVisible("SELECTC", symbols);
+    w.screen().setVisible("SYMBOLS_TEXT", symbols);
     // The small text is for longer entries than these (over 26 letters).
     w.screen().setVisible("STRING_SMALL", false);
     show(w);
@@ -97,8 +107,13 @@ void ProfileScreens::openKeyboard(play::FrontEndWindow& w) {
 
 void ProfileScreens::show(play::FrontEndWindow& w) const {
     if (entry_ == Entry::Text) {
+        // Longer than 26: the small text.
+        const bool small = textEntry_.most > 26;
         w.screen().setText("INSTRUCTION", textEntry_.title);
-        w.screen().setText("STRING", textEntry_.masked ? std::string(text_.size(), '*') : text_);
+        w.screen().setVisible("STRING", !small);
+        w.screen().setVisible("STRING_SMALL", small);
+        w.screen().setText(small ? "STRING_SMALL" : "STRING",
+                           textEntry_.masked ? std::string(text_.size(), '*') : text_);
     } else {
         w.screen().setText("INSTRUCTION", line(entry_ == Entry::Driver ? kDriverTitle : kCrewTitle));
         w.screen().setText("STRING", text_);
@@ -120,14 +135,14 @@ void ProfileScreens::show(play::FrontEndWindow& w) const {
         if (key.size() == 2 && key[0] == 'B') {
             char c = key[1];
             if (std::isalpha(static_cast<unsigned char>(c))) {
-                c = caseOf(c, upper);
+                c = symbolsShown_ ? symbolOf(c) : caseOf(c, upper);
                 w.screen().setText(id, std::string(1, c));
             }
             refused = !allowed(c);
         } else if (key == "SPACE") {
             refused = !allowed(' ');
         } else if (key == "DONE") {
-            refused = entry_ != Entry::Text && text_.size() < kLeastLetters;
+            refused = text_.size() < kLeastLetters;
         }
         const bool focused = focus_->focused(id);
         w.screen().setTextColour(id, refused ? kRed : kBlue);
@@ -138,7 +153,7 @@ void ProfileScreens::show(play::FrontEndWindow& w) const {
 }
 
 bool ProfileScreens::allowed(char c) const {
-    if (entry_ == Entry::Text) return textEntry_.allowed ? textEntry_.allowed(c, text_.size()) : true;
+    if (entry_ == Entry::Text) return textEntry_.allowed ? textEntry_.allowed(c, text_.empty() || defaultShown_) : true;
     // The driver: letters and digits; the crew: a space too.
     const unsigned char u = static_cast<unsigned char>(c);
     return std::isalnum(u) || (c == ' ' && entry_ == Entry::Crew);
@@ -199,8 +214,17 @@ ProfileScreens::Choice ProfileScreens::stepKeyboard(play::FrontEndWindow& w, fro
     using C = frontend::UiCode;
     if (!focus_) return Choice::None;
     if (code == C::Back) return Choice::Back;
+    if (code == C::Select3 && entry_ == Entry::Text && textEntry_.symbols) {
+        // SYMBOLS: the letter keys' symbols page, and back.
+        symbolsShown_ = !symbolsShown_;
+        sounds.play("CLICK");
+        show(w);
+        return Choice::None;
+    }
     if (code == C::Select2) {
-        // CAPS: a lock; with a SHIFT pending it only cancels the SHIFT.
+        // CAPS: a lock (leaving the symbols page); with a SHIFT pending it
+        // only cancels the SHIFT.
+        symbolsShown_ = false;
         if (shiftPending_) {
             shiftPending_ = false;
         } else {
@@ -222,17 +246,14 @@ ProfileScreens::Choice ProfileScreens::stepKeyboard(play::FrontEndWindow& w, fro
     const bool wasShift = shiftPending_;
     shiftPending_ = false;
     if (id == "DONE") {
-        if (entry_ == Entry::Text) {
-            sounds.play("CLICK");
-            return Choice::Done;
-        }
         if (text_.size() < kLeastLetters) {
             sounds.play("NO");
             return Choice::None;
         }
         sounds.play("CLICK");
-        if (badName(text_)) return Choice::Illegal;
-        (entry_ == Entry::Driver ? name_ : crew_) = text_;
+        // The bad words: the names', and the online nickname's.
+        if ((entry_ != Entry::Text || textEntry_.checkWords) && badName(text_)) return Choice::Illegal;
+        if (entry_ != Entry::Text) (entry_ == Entry::Driver ? name_ : crew_) = text_;
         return Choice::Done;
     }
     if (id == "BACKSPACE") {
@@ -248,7 +269,7 @@ ProfileScreens::Choice ProfileScreens::stepKeyboard(play::FrontEndWindow& w, fro
     } else if (id.size() == 2 && id[0] == 'B') {
         // A key types its caption, in the case it shows.
         char c = id[1];
-        if (std::isalpha(static_cast<unsigned char>(c))) c = caseOf(c, upper);
+        if (std::isalpha(static_cast<unsigned char>(c))) c = symbolsShown_ ? symbolOf(c) : caseOf(c, upper);
         add(c, sounds);
     }
     show(w);

@@ -33,6 +33,8 @@
 //                                               end window's name, or `race`), then
 //                                               0.5 s more for it to settle; after
 //                                               120 s a warning and the game closes
+//   text:<characters>                           typed, as the PC's typed keys (lower
+//                                               case; no commas)
 //   if:<screen>:<step>                          the step only while that screen is up
 //                                               (if:character:enter); if:message:
 //                                               while a message box is up
@@ -56,6 +58,7 @@ public:
     struct Due {
         bool shot = false, quit = false;
         std::string command;  // a `script` word for the front end (`event`)
+        std::string typed;    // characters typed (text:)
     };
     // `screen`: what is up now (the front end's top window, or "race").
     // `message`: a message box is up (if:message:).
@@ -64,7 +67,7 @@ public:
 
 private:
     struct Step {
-        enum class Kind { Key, Pad, PadConnected, Tap, Wait, Until, Shot, Quit, Command } kind = Kind::Wait;
+        enum class Kind { Key, Pad, PadConnected, Tap, Wait, Until, Shot, Quit, Command, Text } kind = Kind::Wait;
         std::string screen;      // Until
         std::string onlyOn;      // if:<screen>: the step only on that screen
         bool connected = false;  // PadConnected

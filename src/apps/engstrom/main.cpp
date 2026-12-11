@@ -659,6 +659,7 @@ SessionEnd runSession(Session& session) {
         scriptQuit = due.quit;
         scriptShot = scriptShot || due.shot;
         if (!due.command.empty()) frontEnd.scriptCommand(due.command);
+        for (const char c : due.typed) frontEnd.type(c);
 #endif
         window->pollEvents(input);
         promptTracker.update(window->devices());

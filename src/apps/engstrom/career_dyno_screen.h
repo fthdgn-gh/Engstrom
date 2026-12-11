@@ -51,7 +51,7 @@ private:
     std::unique_ptr<game::career::Dynamometer> dyno_;
     std::unique_ptr<play::ShowroomView> view_;
     game::career::Dynamometer::State shown_ = game::career::Dynamometer::State::Ready;
-    int curveFrames_ = 0;  // the curves draw in a sample a frame
+    int curveFrames_ = 0;    // the curves draw in a sample a frame
     FrontEndEngine engine_;  // the car's engine
     float sfx_ = 1;
 };

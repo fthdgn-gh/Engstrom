@@ -56,6 +56,12 @@ KeyScript::KeyScript(const std::string& script) {
         if (word.empty()) continue;
         Step s;
         s.seconds = kHold;
+        if (word.rfind("text:", 0) == 0) {
+            s.kind = Step::Kind::Text;
+            s.screen = word.substr(5);
+            steps_.push_back(s);
+            continue;
+        }
         if (word.rfind("until:", 0) == 0) {
             s.kind = Step::Kind::Until;
             s.screen = word.substr(6);
@@ -193,6 +199,10 @@ KeyScript::Due KeyScript::update(double now, platform::Window& window, const std
                 break;
             case Step::Kind::Command:
                 due.command = s.screen;
+                break;
+            case Step::Kind::Text:
+                due.typed = s.screen;
+                readyAt_ = now + kGap;  // the next step in a later frame
                 break;
         }
     }

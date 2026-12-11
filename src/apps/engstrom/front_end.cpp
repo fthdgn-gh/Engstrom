@@ -192,6 +192,7 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "onlinemain") online_.openMain(w);
         if (kind == "onlinearcadecreate") online_.openArcadeCreate(w);
         if (kind == "onlinearcadesearch") online_.openSearch(w);
+        if (kind == "onlinearcaderesults") online_.openResults(w);
         if (kind == "onlinebg" && !online_.backdropChild().empty())
             navigator_.request(frontend::Navigator::Move::Open, online_.backdropChild());
         // Split screen's menu: no player 2 yet; SPLITSCREEN with two devices.
@@ -1163,6 +1164,10 @@ void FrontEnd::stepCreate(const std::string& name, const std::string& kind, fron
     if (kind == "keyboard" && profileScreens_.asking() == E::Text) {
         const C c = profileScreens_.stepKeyboard(w, code, sounds_);
         if (c == C::Back) sounds_.play("CLICK");
+        if (c == C::Illegal) {
+            showMessage("profile_illegal_name");
+            return;
+        }
         if (c == C::Done) online_.edited(profileScreens_.text());
         if (c == C::Back || c == C::Done) go(online_.keyboardReturn());
         return;
@@ -1320,12 +1325,16 @@ void FrontEnd::followOnline(const std::string& name, const OnlineScreens::Ask& a
         entry.text = f.text;
         entry.most = f.most;
         entry.masked = f.kind == K::Password;
-        entry.allowed = [kind = f.kind](char c, size_t at) {
+        entry.checkWords = f.kind == K::Nick;
+        entry.symbols = f.kind != K::Domain;
+        entry.allowed = [kind = f.kind](char c, bool first) {
             const unsigned char u = static_cast<unsigned char>(c);
-            if (u <= 0x20 || u >= 0x7f) return false;
             if (kind == K::Domain) return std::isalnum(u) || c == '.' || c == '-';
-            // The original's keyboards: none of these first.
-            return !(at == 0 && std::string("@+:#").find(c) != std::string::npos);
+            // The original's: printable ASCII but ! , and \, a space in the
+            // nickname only; none of @ + : # first.
+            if (u < 0x20 || u >= 0x7f || c == '!' || c == ',' || c == '\\') return false;
+            if (c == ' ' && kind != K::Nick) return false;
+            return !(first && std::string("@+:#").find(c) != std::string::npos);
         };
         profileScreens_.askText(std::move(entry));
         navigator_.request(frontend::Navigator::Move::SwitchTo, "keyboard");
@@ -1959,6 +1968,8 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         followOnline(name, online_.stepMain(window(name), code, sounds_));
     } else if (kind == "onlinemode") {
         followOnline(name, online_.stepMode(window(name), code, sounds_));
+    } else if (kind == "onlinearcaderesults") {
+        followOnline(name, online_.stepResults(window(name), code, sounds_, seconds));
     } else if (kind == "onlinearcadesearch") {
         followOnline(name, online_.stepSearch(window(name), code, sounds_, chosenProfile_));
     } else if (kind == "onlinearcadecreate") {

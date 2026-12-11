@@ -107,6 +107,10 @@ public:
     void openSearch(play::FrontEndWindow& w);
     Ask stepSearch(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds,
                    const std::string& profileName);
+    // --- SEARCH RESULTS ---
+    void openResults(play::FrontEndWindow& w);
+    Ask stepResults(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds, float seconds);
+
     // "No game sessions found. Do you want to create one?" answered.
     Ask noneFoundAnswered(bool yes);
 
@@ -124,6 +128,9 @@ private:
     void showSearch(play::FrontEndWindow& w) const;
     Ask stepQuick(float seconds);
     Ask joinFound(const net::online::FoundGame& game);
+    void fillResults(play::FrontEndWindow& w);
+    void showDetails(play::FrontEndWindow& w) const;
+    const net::online::FoundGame* selectedGame(play::FrontEndWindow& w) const;
 
     const std::vector<std::string>& strings_;
     const std::vector<std::string>& jetText_;
@@ -173,6 +180,8 @@ private:
     bool quick_ = false, joining_ = false;
     float quickWaited_ = 0;
     std::string profileName_;
+    std::vector<net::Address> shownGames_;  // the results' rows' games
+    float resultsRefill_ = 0;
 };
 
 } // namespace engstrom
