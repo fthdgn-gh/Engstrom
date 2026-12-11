@@ -76,6 +76,10 @@
 "mods.stopping"       = "Stopping..."
 
 [french]
+"online.server"       = "SERVEUR"
+"online.no_server"    = "AUCUN"
+"online.server_title" = "entrez le domaine des serveurs"
+"online.set_server"   = "Choisissez d'abord SERVEUR : le domaine des serveurs en ligne à utiliser."
 "not_yet"             = "Pas encore dans Engstrom"
 "career_failed"       = "Les fichiers de la carrière sont illisibles"
 "display.menu"        = "AFFICHAGE"
@@ -141,6 +145,10 @@
 "mods.stopping"       = "Arrêt..."
 
 [german]
+"online.server"       = "SERVER"
+"online.no_server"    = "KEINER"
+"online.server_title" = "Domain der Server eingeben"
+"online.set_server"   = "Wählen Sie zuerst SERVER: die Domain der zu nutzenden Online-Server."
 "not_yet"             = "Noch nicht in Engstrom"
 "career_failed"       = "Die Dateien der Karriere sind nicht lesbar"
 "display.menu"        = "ANZEIGE"
@@ -206,6 +214,10 @@
 "mods.stopping"       = "Wird angehalten..."
 
 [italian]
+"online.server"       = "SERVER"
+"online.no_server"    = "NESSUNO"
+"online.server_title" = "inserisci il dominio dei server"
+"online.set_server"   = "Scegli prima SERVER: il dominio dei server online da usare."
 "not_yet"             = "Non ancora in Engstrom"
 "career_failed"       = "Impossibile leggere i file della carriera"
 "display.menu"        = "SCHERMO"
@@ -271,6 +283,10 @@
 "mods.stopping"       = "Interruzione..."
 
 [spanish]
+"online.server"       = "SERVIDOR"
+"online.no_server"    = "NINGUNO"
+"online.server_title" = "introduce el dominio de los servidores"
+"online.set_server"   = "Elige primero SERVIDOR: el dominio de los servidores en línea que usar."
 "not_yet"             = "Aún no está en Engstrom"
 "career_failed"       = "No se pueden leer los archivos de la carrera"
 "display.menu"        = "PANTALLA"
@@ -336,6 +352,10 @@
 "mods.stopping"       = "Deteniendo..."
 
 [czech]
+"online.server"       = "SERVER"
+"online.no_server"    = "ŽÁDNÝ"
+"online.server_title" = "zadejte doménu serverů"
+"online.set_server"   = "Nejprve zvolte SERVER: doménu online serverů, které chcete použít."
 "not_yet"             = "V Engstromu zatím není"
 "career_failed"       = "Soubory kariéry nelze přečíst"
 "display.menu"        = "ZOBRAZENÍ"
@@ -401,6 +421,10 @@
 "mods.stopping"       = "Zastavování..."
 
 [polish]
+"online.server"       = "SERWER"
+"online.no_server"    = "BRAK"
+"online.server_title" = "wpisz domenę serwerów"
+"online.set_server"   = "Najpierw wybierz SERWER: domenę serwerów online, których chcesz używać."
 "not_yet"             = "Jeszcze nie w Engstromie"
 "career_failed"       = "Nie można odczytać plików kariery"
 "display.menu"        = "EKRAN"
@@ -466,6 +490,10 @@
 "mods.stopping"       = "Zatrzymywanie..."
 
 [russian]
+"online.server"       = "СЕРВЕР"
+"online.no_server"    = "НЕТ"
+"online.server_title" = "введите домен серверов"
+"online.set_server"   = "Сначала выберите СЕРВЕР: домен онлайн-серверов, которые нужно использовать."
 "not_yet"             = "Пока нет в Engstrom"
 "career_failed"       = "Не удаётся прочитать файлы карьеры"
 "display.menu"        = "ЭКРАН"
