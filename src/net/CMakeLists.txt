@@ -7,6 +7,7 @@ add_library(engstrom_net STATIC
     https.cpp
     lan/lan_packets.cpp
     lan/lan_transport.cpp
+    lan/session_messages.cpp
     mod_installer.cpp
     network.cpp
     sha256.cpp

@@ -5,13 +5,17 @@
 #include "net/lan/lan_packets.h"
 #include "net/lan/lan_transport.h"
 #include "net/lan/scramble.h"
+#include "net/lan/session_messages.h"
 #include "net/udp_socket.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <deque>
 #include <functional>
 #include <map>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace {
@@ -142,6 +146,92 @@ int main() {
         longName.name = std::u16string(40, u'x');
         const auto cut = net::lan::readSearchReply(net::lan::searchReply(longName));
         check(cut && cut->name.size() == 31, "packets: a name kept to 31 characters");
+    }
+
+    // --- Session messages, at the document's offsets ---
+    {
+        namespace L = net::lan;
+        L::CarBlock c;
+        c.carId = "SUBARU_IMPREZA";
+        c.visual[0] = 2;
+        c.performance[9] = 4;
+        c.neon = 0x11223344;
+        c.horn = 3;
+        c.chip = 1.05f;
+        const auto m = L::car(1, c);
+        check(m.size() == 0x7c && m[0] == 2 && m[4] == 1 && m[8] == 'S' && m[8 + 0x18] == 2 && m[8 + 0x19] == 0xff &&
+                  m[8 + 0x2b] == 4 && m[8 + 0x2c] == 0x44 && m[8 + 0x2f] == 0x11 && m[8 + 0x70] == 3,
+              "session: the car block's fields at their offsets");
+        const auto back = L::readCar(m);
+        check(back && back->first == 1 && back->second.carId == "SUBARU_IMPREZA" && back->second.chip == 1.05f &&
+                  back->second.pearlShine == 0.25f && back->second.dial2 == 0xc8a9f0ff,
+              "session: the car block read back, defaults kept");
+        check(!L::readCar(std::vector<uint8_t>(m.begin(), m.end() - 1)), "session: a short message refused");
+
+        L::PlayerInfo p;
+        p.index = 0;
+        p.name = std::string(40, 'N');
+        p.values.points = 16;
+        p.values.races = 3;
+        const auto info = L::playerInfo(p);
+        check(info.size() == 0xdc && info[8 + 26] == 0 && info[0x24] == 1 && info[0x24 + 36] == 16 &&
+                  info[0x24 + 40] == 3,
+              "session: player info, the name at most 26 characters, the 13 values");
+        auto unended = info;
+        std::fill(unended.begin() + 8, unended.begin() + 0x24, uint8_t('Z'));
+        const auto readBack = L::readPlayerInfo(unended);
+        check(readBack && readBack->name.size() == 26, "session: a name without its end read to 26 characters");
+
+        L::Roster r;
+        r.settings.district = "district1";
+        r.settings.route = "route_p2p";
+        r.settings.laps = 2;
+        r.settings.timeLimit = 3;
+        for (int k = 0; k < 3; ++k) {
+            L::RosterPlayer rp;
+            rp.machine = k == 0 ? 0 : k == 1 ? -1 : 7;
+            rp.index = 0;
+            rp.name = "P" + std::to_string(k);
+            rp.gridSlot = 2 - k;
+            r.players.push_back(rp);
+        }
+        const auto ro = L::roster(r);
+        check(ro.size() == 0x444 && ro[1] == 'd' && ro[0x21] == 'r' && ro[0x44] == 2 && ro[0x54] == 3 &&
+                  ro[0x5c] == 3 && ro[0x64] == 0xff && ro[0x68] == 7 && ro[0x90 + 26] == 'P' &&
+                  ro[0x42c] == 2 && ro[0x430] == 1,
+              "session: the roster's columns");
+        const auto rb = L::readRoster(ro);
+        check(rb && rb->players.size() == 3 && rb->players[1].machine == -1 && rb->players[2].name == "P2" &&
+                  rb->settings.route == "route_p2p",
+              "session: the roster read back");
+
+        L::CarStateMessage cs;
+        cs.index = 1;
+        cs.clock = 12.5f;
+        cs.state.position = {1, 2, 3};
+        cs.state.velocity = {1.0f, -1.0f, 0};
+        cs.state.throttle = 1.0f;
+        cs.state.brake = 0.5f;
+        cs.state.steering = -1.0f;
+        cs.state.engine = 600.0f;
+        cs.state.gear = 5;
+        cs.state.nitro = true;
+        cs.state.horn = true;
+        const auto st = L::carState(cs);
+        const int16_t vx = int16_t(st[0xc + 0xc] | st[0xc + 0xd] << 8);
+        check(st.size() == 0x4c && st[0] == 0x14 && vx == 243 && st[0xc + 0x32] == 127 && st[0xc + 0x33] == 128 &&
+                  st[0xc + 0x35] == 0x81 && st[0xc + 0x3d] == (5 | 0x40 | 0x80),
+              "session: the car state quantised (velocity x 242.72, pedals, steering, bits)");
+        const auto sb = L::readCarState(st);
+        check(sb && sb->clock == 12.5f && std::fabs(sb->state.velocity[0] - 1.0f) < 0.005f &&
+                  std::fabs(sb->state.engine - 600.0f) < 0.05f && sb->state.gear == 5 && sb->state.nitro &&
+                  !sb->state.paused,
+              "session: the car state read back");
+
+        const auto fin = L::readFinished(L::finished({0, 95.25f, 31.5f}));
+        check(fin && fin->raceTime == 95.25f && fin->bestLap == 31.5f, "session: a finish");
+        const auto key = L::readKey(L::withKey(L::msg::kDistrict, std::string(40, 'k')));
+        check(key && key->size() == 31, "session: a key at most 31 characters");
     }
 
     // --- Three machines ---
