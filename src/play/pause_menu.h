@@ -51,6 +51,15 @@ public:
     // A career test drive's: no RESTART, and ABANDON RACE asks only "QUIT
     // RACE? / ARE YOU SURE?".
     void setTestDrive();
+    // A LAN race's (docs/formats/front-end.md, "LAN"): no RESTART; a
+    // client's ABANDON RACE reads "Leave Session" (2008) and asks "Leave game
+    // session? / ARE YOU SURE?" (1537, 86).
+    void setLan(bool host);
+    // The LAN results' End Race / Leave Session: the host "End Race / ARE
+    // YOU SURE?" (2007, 86), a client 1537, 86; NO first, over the results.
+    // YES leaves the race (Command::Leave after the closedown), NO goes back
+    // to them (Command::Resume).
+    void askLeaveLan(const input::Actions& ui);
 
     // PAUSE in a race: CLICK, hud_pause with CONTINUE selected. `ui`: the
     // keys down now wait to be let go (the ESC that paused is not a BACK).
@@ -97,8 +106,9 @@ public:
 
 private:
     enum class State { Closed, Menu, Box, Loading, Closedown, FadeIn, Options, OptionsPage };
-    enum class Asking { None, Restart, Abandon, NotYet, QuitReplay, HostGone };
+    enum class Asking { None, Restart, Abandon, NotYet, QuitReplay, HostGone, LeaveLan };
     void ask(Asking what, const std::string& text, MsgBox::Choices choices);
+    void renameQuit();  // a LAN client's ABANDON RACE: Leave Session
     std::string lines(std::initializer_list<int> ids) const;
     Command step(frontend::UiCode code);  // one game frame (1/60 s)
     Command stepMenu(frontend::UiCode code, float seconds);
@@ -129,6 +139,7 @@ private:
     std::unique_ptr<FrontEndWindow> pause_, loading_, closedown_;
     std::unique_ptr<MsgBox> box_;
     bool leavingHostGone_ = false;  // the host-gone box answered: closing down
+    int lan_ = 0;                   // a LAN race: 1 host, 2 client
     std::unique_ptr<scene::UiScreen> fade_;  // closedown's black box, for the fade in
     OptionsHooks optionsHooks_;
     std::unique_ptr<OptionsScreens> options_;

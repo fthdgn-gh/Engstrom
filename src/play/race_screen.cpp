@@ -368,7 +368,12 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
         // RETRY, REPLAY, CONTINUE with CONTINUE highlighted (a gameplay
         // video; the game's default selection is not decoded); a career
         // race's has no RETRY.
-        if (career_) results_->eraseMenuItem("MENU", "restart");
+        if (career_ || lan_) results_->eraseMenuItem("MENU", "restart");
+        if (lan_) {
+            results_->eraseMenuItem("MENU", "replay");
+            const size_t line = lan_ == 1 ? 2007 : 2008;
+            results_->setMenuItems("MENU", {line < strings_.size() ? strings_[line] : std::string()});
+        }
         results_->setSelected("MENU", int(results_->menuActions("MENU").size()) - 1);
     }
     fillResults();

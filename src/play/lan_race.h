@@ -36,6 +36,10 @@ public:
                                      const std::vector<std::string>& strings) const;
     // The session has left the race (back to the lobby, or ended).
     bool over() const;
+    bool hosting() const { return session_.hosting(); }
+    // This machine's way out (the pause's ABANDON, the results' row): the
+    // host takes everyone back to the lobby, a client leaves the session.
+    void quit();
 
     // The start's hold before the session's start clock: the grid sweep's
     // view, no count shown (the count shows from 3 s).

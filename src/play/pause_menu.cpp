@@ -6,6 +6,7 @@
 #include "core/text.h"
 
 #include <algorithm>
+#include <cstdlib>
 
 namespace play {
 
@@ -22,6 +23,9 @@ constexpr int kClosedownUpdates = 3, kRestartUpdates = 4;
 constexpr float kFadeIn = 1.0f;
 
 constexpr size_t kPlayerLine = 167;  // english.txt "Player"
+// english.txt 1537 "Leave game session?", 2008 "Leave Session".
+constexpr int kLeaveGameSession = 1537, kEndRace = 2007;
+constexpr size_t kLeaveSession = 2008;
 
 } // namespace
 
@@ -66,7 +70,8 @@ void PauseMenu::makePause(int player) {
     pause_->eraseMenuItem("MENU", "friends");
     pause_->eraseMenuItem("MENU", "players");
     // Player 2's pause has no RESTART; a test drive none either.
-    if (player > 0 || testDrive_) pause_->eraseMenuItem("MENU", "restart");
+    if (player > 0 || testDrive_ || lan_) pause_->eraseMenuItem("MENU", "restart");
+    if (lan_ == 2) renameQuit();
     // One player: no player number (open() shows it); offline: no countdown.
     pause_->screen().setVisible("PLAYER", false);
     pause_->screen().setText("COUNTDOWN", "");
@@ -75,6 +80,39 @@ void PauseMenu::makePause(int player) {
 void PauseMenu::setTestDrive() {
     testDrive_ = true;
     pause_->eraseMenuItem("MENU", "restart");
+}
+
+void PauseMenu::setLan(bool host) {
+    lan_ = host ? 1 : 2;
+    pause_->eraseMenuItem("MENU", "restart");
+    if (!host) renameQuit();
+}
+
+void PauseMenu::renameQuit() {
+    frontend::Menu* menu = pause_->menus().find("MENU");
+    if (!menu || kLeaveSession >= strings_.size()) return;
+    std::vector<frontend::MenuItem> items = menu->items();
+    std::vector<std::string> captions;
+    // (The captions are lines of the window's caption file; the screen
+    // takes text. Leave Session is english.txt's.)
+    for (const frontend::MenuItem& item : items) {
+        captions.push_back(core::toLower(item.action) == "quit" ? strings_[kLeaveSession]
+                                                                : pause_->screen().caption(std::atoi(item.caption.c_str())));
+    }
+    pause_->screen().setMenuItems("MENU", captions);
+    const int selected = menu->selected();
+    menu->setItems(items);
+    menu->select(selected);
+}
+
+void PauseMenu::askLeaveLan(const input::Actions& ui) {
+    keys_.holdAll(ui);
+    input_ = {};
+    latched_ = {};
+    touched_ = {};
+    pending_ = 0.0f;
+    replay_ = true;  // (the box alone, over the results)
+    ask(Asking::LeaveLan, lines({lan_ == 2 ? kLeaveGameSession : kEndRace, kAreYouSure}), MsgBox::Choices::YesNo);
 }
 
 void PauseMenu::open(const input::Actions& ui, int players, int player, const input::Actions* second) {
@@ -344,7 +382,9 @@ PauseMenu::Command PauseMenu::stepMenu(frontend::UiCode code, float seconds) {
         ask(Asking::Restart, lines({kRestartRace, kProgressLost, kAreYouSure}), MsgBox::Choices::YesNo);
     if (action == "quit")
         ask(Asking::Abandon,
-            testDrive_ ? lines({kQuitRace, kAreYouSure}) : lines({kQuitRace, kProgressLost, kAreYouSure}),
+            lan_ == 2    ? lines({kLeaveGameSession, kAreYouSure})
+            : testDrive_ ? lines({kQuitRace, kAreYouSure})
+                         : lines({kQuitRace, kProgressLost, kAreYouSure}),
             MsgBox::Choices::YesNo);
     if (action == "options") {
         if (options_) {
@@ -369,12 +409,13 @@ PauseMenu::Command PauseMenu::answered(MsgBox::Answer answer) {
         return Command::None;
     }
     leavingHostGone_ = what == Asking::HostGone;
-    if (what == Asking::HostGone || (yes && (what == Asking::Abandon || what == Asking::QuitReplay))) {
+    if (what == Asking::HostGone ||
+        (yes && (what == Asking::Abandon || what == Asking::QuitReplay || what == Asking::LeaveLan))) {
         state_ = State::Closedown;
         closedown_->opened(navigator_);
         return Command::None;
     }
-    if (what == Asking::QuitReplay) {  // NO: the replay goes on
+    if (what == Asking::QuitReplay || what == Asking::LeaveLan) {  // NO: the replay or the results go on
         state_ = State::Closed;
         return Command::Resume;
     }

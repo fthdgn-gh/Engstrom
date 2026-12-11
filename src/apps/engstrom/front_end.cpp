@@ -192,8 +192,12 @@ void FrontEnd::opened(const std::string& name) {
                 if (link >= 0 && strings_.size() > 1661) {
                     std::vector<frontend::MenuItem> items = menu->items();
                     std::vector<std::string> captions;
-                    items[size_t(link)].caption = strings_[1661];
-                    for (const frontend::MenuItem& item : items) captions.push_back(item.caption);
+                    // (The captions are lines of the window's caption file; the
+                    // screen takes text. LAN MODE is english.txt's.)
+                    for (size_t i = 0; i < items.size(); ++i) {
+                        captions.push_back(int(i) == link ? strings_[1661]
+                                                          : w.screen().caption(std::atoi(items[i].caption.c_str())));
+                    }
                     w.screen().setMenuItems(e->get("menu", "MENU"), captions);
                     const int selected = menu->selected();
                     menu->setItems(items);

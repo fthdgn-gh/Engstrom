@@ -169,6 +169,15 @@ std::vector<std::string> LanRace::notices(const std::vector<net::lan::SessionEve
     return out;
 }
 
+void LanRace::quit() {
+    if (!session_.inSession()) return;
+    if (session_.hosting()) {
+        session_.setStage(net::lan::stage::kLobby);
+    } else {
+        session_.leave();
+    }
+}
+
 bool LanRace::over() const {
     return !session_.inSession() || session_.stage() < net::lan::stage::kLoading;
 }

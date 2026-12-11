@@ -315,7 +315,9 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         }
         pause_ = std::make_unique<PauseMenu>(device_, c.screen, screen_->strings(), c.uiSound, c.notYet, hooks);
         if (c.race && c.race->type == "TestDrive") pause_->setTestDrive();
+        if (lan_) pause_->setLan(lan_->hosting());
     }
+    if (lan_ && screen_) screen_->setLan(lan_->hosting());
     // The soundtrack's next track, as the race has loaded (before the intro).
     if (c.music && driver_ && c.race) {
         c.music->setVolume(c.options ? c.options->music : 0.9f);
@@ -808,6 +810,7 @@ bool TrackSession::paused(float seconds, Event& event) {
     // The pause menu, while it is up (docs/formats/race-hud.md, "The pause").
     switch (pause_->update(*uiActions_, seconds, secondUi_.get())) {
         case PauseMenu::Command::Leave:
+            if (lan_ && !pause_->tellingHostGone()) lan_->quit();   // (the host gone: nothing to tell)
             if (!replayScreen_ && !config_.replay) submitBestLap();  // ABANDON's YES
             event = Event::Leave;
             return true;
@@ -1065,8 +1068,13 @@ TrackSession::Event TrackSession::update(float seconds) {
         case RaceScreen::Results::None:
             break;
     }
-    // A LAN race's results stay till the host goes back to the lobby.
-    const RaceScreen::Choice choice = replayScreen_ || lan_ ? RaceScreen::Choice::None : screen_->menu(*uiActions_);
+    // A LAN race's results stay till the host goes back to the lobby, or
+    // their row's question is answered YES.
+    RaceScreen::Choice choice = replayScreen_ ? RaceScreen::Choice::None : screen_->menu(*uiActions_);
+    if (lan_ && choice == RaceScreen::Choice::Continue && pause_) {
+        pause_->askLeaveLan(*uiActions_);
+        choice = RaceScreen::Choice::None;
+    }
     if (choice == RaceScreen::Choice::Continue) {
         if (live && sprint) finishes_.push_back(outcome());  // the final standings
         return Event::Leave;

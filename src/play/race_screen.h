@@ -57,6 +57,10 @@ public:
     }
     // A career race: the results' menu has no RETRY (docs/formats/race-hud.md, "The finish").
     void setCareer(bool career) { career_ = career; }
+    // A LAN race (docs/formats/front-end.md, "LAN"): the results' one row,
+    // the host's "End Race" (2007), a client's "Leave Session" (2008); its
+    // SELECT is Choice::Continue, which the race asks about first.
+    void setLan(bool host) { lan_ = host ? 1 : 2; }
     // The UI sounds the finish's respect lines play (null: none).
     void setSound(std::function<void(const std::string&)> sound) { sound_ = std::move(sound); }
     // english.txt's lines (empty if missing).
@@ -111,6 +115,7 @@ private:
     // hold, the delay before the first, the blink clock, the final total.
     game::RespectFeed* respect_ = nullptr;
     bool career_ = false;
+    int lan_ = 0;  // 1 host, 2 client
     std::function<void(const std::string&)> sound_;
     bool respectAtFinish_ = false;
     float respectTotal_ = 0, respectBestCar_ = 0, respectCollection_ = 0;

@@ -530,8 +530,15 @@ list.
 The race shows "NEW LEADER" (1633) or "1st" with the name, "Race ends in n
 seconds" (1616, 1617), and a watcher's "Spectator ... has joined / has left"
 (55, 52, 51; **Open:** the watching machine's own view, `hud_spectator`).
-Engstrom's LAN race has no results menu or restart (**Open:** the results
-and pause windows' network rows).
+In a LAN race `hud_pause` has no RESTART; a client's ABANDON RACE reads
+"Leave Session" (2008) and asks "Leave game session? / ARE YOU SURE?" (1537,
+86), the host's asks as offline (84, 1823, 86). `hud_race_results` has no
+RETRY or REPLAY: one row, the host's "End Race" (2007), a client's "Leave
+Session" (2008), selected; it asks the host "End Race / ARE YOU SURE?" (2007,
+86), a client 1537, 86, NO first; BACK does nothing. YES, in either: the host
+takes everyone back to the lobby (stage 0), a client leaves the session for
+`link_search`. A pause stops only that machine's race; its car goes on being
+sent, marked paused.
 
 The port: `engstrom::LanScreens`, `play::LanRace`.
 
