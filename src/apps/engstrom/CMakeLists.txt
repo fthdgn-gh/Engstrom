@@ -33,6 +33,7 @@ set(engstrom_sources
     extras_screens.cpp
     lan_game.cpp
     lan_screens.cpp
+    online_screens.cpp
     profile_screens.cpp
     profile_store.cpp
     settings_file.cpp

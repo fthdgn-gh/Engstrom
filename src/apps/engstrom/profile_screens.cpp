@@ -74,6 +74,14 @@ void ProfileScreens::ask(Entry entry, bool keepName) {
     caps_ = shiftPending_ = false;  // the keys open in lower case
 }
 
+void ProfileScreens::askText(TextEntry entry) {
+    entry_ = Entry::Text;
+    textEntry_ = std::move(entry);
+    text_ = textEntry_.text;
+    defaultShown_ = false;
+    caps_ = shiftPending_ = false;
+}
+
 // --- The keyboard ------------------------------------------------------------------
 
 void ProfileScreens::openKeyboard(play::FrontEndWindow& w) {
@@ -88,8 +96,13 @@ void ProfileScreens::openKeyboard(play::FrontEndWindow& w) {
 }
 
 void ProfileScreens::show(play::FrontEndWindow& w) const {
-    w.screen().setText("INSTRUCTION", line(entry_ == Entry::Driver ? kDriverTitle : kCrewTitle));
-    w.screen().setText("STRING", text_);
+    if (entry_ == Entry::Text) {
+        w.screen().setText("INSTRUCTION", textEntry_.title);
+        w.screen().setText("STRING", textEntry_.masked ? std::string(text_.size(), '*') : text_);
+    } else {
+        w.screen().setText("INSTRUCTION", line(entry_ == Entry::Driver ? kDriverTitle : kCrewTitle));
+        w.screen().setText("STRING", text_);
+    }
     if (!focus_) return;
     // As the game colours them (docs/formats/front-end.md, "The name
     // keyboard"): every key's letter blue, the focused one's yellow and its
@@ -114,7 +127,7 @@ void ProfileScreens::show(play::FrontEndWindow& w) const {
         } else if (key == "SPACE") {
             refused = !allowed(' ');
         } else if (key == "DONE") {
-            refused = text_.size() < kLeastLetters;
+            refused = entry_ != Entry::Text && text_.size() < kLeastLetters;
         }
         const bool focused = focus_->focused(id);
         w.screen().setTextColour(id, refused ? kRed : kBlue);
@@ -125,6 +138,7 @@ void ProfileScreens::show(play::FrontEndWindow& w) const {
 }
 
 bool ProfileScreens::allowed(char c) const {
+    if (entry_ == Entry::Text) return textEntry_.allowed ? textEntry_.allowed(c, text_.size()) : true;
     // The driver: letters and digits; the crew: a space too.
     const unsigned char u = static_cast<unsigned char>(c);
     return std::isalnum(u) || (c == ' ' && entry_ == Entry::Crew);
@@ -139,7 +153,7 @@ void ProfileScreens::add(char c, frontend::UiSounds& sounds) {
         text_.clear();
         defaultShown_ = false;
     }
-    if (text_.size() >= kMostLetters) return;
+    if (text_.size() >= (entry_ == Entry::Text ? textEntry_.most : kMostLetters)) return;
     text_ += c;
     sounds.play("CLICK");
 }
@@ -208,6 +222,10 @@ ProfileScreens::Choice ProfileScreens::stepKeyboard(play::FrontEndWindow& w, fro
     const bool wasShift = shiftPending_;
     shiftPending_ = false;
     if (id == "DONE") {
+        if (entry_ == Entry::Text) {
+            sounds.play("CLICK");
+            return Choice::Done;
+        }
         if (text_.size() < kLeastLetters) {
             sounds.play("NO");
             return Choice::None;

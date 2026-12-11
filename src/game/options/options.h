@@ -83,6 +83,9 @@ struct Options {
     std::optional<bool> brakeReverses;
     // VOICE: device names, "none" for none.
     std::string voiceInput = "none", voiceOutput = "none";
+    // ONLINE: the GameSpy-protocol servers' domain (the original's was
+    // gamespy.com, now gone); empty: none set, online play offers to set it.
+    std::string onlineDomain;
 };
 
 // The options a settings file sets, over `base` (the defaults); keys it

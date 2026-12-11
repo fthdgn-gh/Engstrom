@@ -67,4 +67,14 @@ inline constexpr size_t kSettingsSize = 0x30d;
 // for the language); the bytes no reader reaches are 0.
 std::vector<uint8_t> newProfileSettings(const std::string& crew, int logo, bool kph);
 
+// settings.dat's GameSpy account: nick, e-mail and password (UTF-16 there;
+// each character's low byte here, as the original sends them).
+struct OnlineAccount {
+    std::string nick, email, password;
+};
+OnlineAccount readOnlineAccount(const std::vector<uint8_t>& settings);
+// Written into `settings` (each cut to its field, 0 after); false when
+// `settings` is too short.
+bool writeOnlineAccount(std::vector<uint8_t>& settings, const OnlineAccount& account);
+
 } // namespace assets

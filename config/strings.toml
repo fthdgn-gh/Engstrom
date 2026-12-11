@@ -8,6 +8,10 @@
 
 [english]
 "not_yet"             = "Not in Engstrom yet"
+"online.server"       = "SERVER"
+"online.no_server"    = "NONE"
+"online.server_title" = "enter the servers' domain"
+"online.set_server"   = "Choose SERVER first: the domain of the online servers to use."
 "career_failed"       = "The career's files cannot be read"
 "display.menu"        = "DISPLAY"
 "display.title"       = "DISPLAY OPTIONS"

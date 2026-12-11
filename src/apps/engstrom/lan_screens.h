@@ -41,6 +41,9 @@ public:
     bool inSession() const { return game_ && game_->session().inSession(); }
     bool hosting() const { return game_ && game_->session().hosting(); }
     void close();
+    // The network started (if it is not), for the LAN game or the online
+    // one; false: it could not be.
+    bool startNetwork();
     // The session was left for a network error (net::lan::LanSession::leftLost).
     bool leftLost() const;
 

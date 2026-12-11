@@ -38,6 +38,7 @@
 #include "input/actions.h"
 #include "input/split_seats.h"
 #include "lan_screens.h"
+#include "online_screens.h"
 #include "play/controls_screen.h"
 #include "play/front_end_audio.h"
 #include "play/front_end_window.h"
@@ -120,6 +121,15 @@ public:
     LanGame* lanGame() { return lan_.game(); }
     void lanEvents(const std::vector<net::lan::SessionEvent>& events);
     void setLanPorts(const LanGame::Ports& ports) { lan_.setPorts(ports); }
+    // The online game (docs/formats/front-end.md, "Online"): the account in
+    // the profile in use, the servers' domain, (testing) every server at one
+    // address; each frame, its login and matchmaking.
+    void setOnlineAccountStore(OnlineScreens::AccountStore store) { online_.setAccountStore(std::move(store)); }
+    void setOnlineDomain(std::string domain, std::function<void(const std::string&)> saved) {
+        online_.setDomain(std::move(domain), std::move(saved));
+    }
+    void setOnlineServersAt(uint32_t ip) { online_.setEveryServerAt(ip); }
+    void onlineUpdate(float seconds);
     net::lan::LanSession* lanRaceSession() { return raceWanted_ && lanRace_ ? lan_.session() : nullptr; }
     const std::vector<std::pair<uint32_t, uint32_t>>& lanRaceCars() const { return lan_.cars(); }
     // Split screen (docs/formats/split-screen.md): the devices each frame
@@ -304,7 +314,10 @@ private:
     // The LAN game: what its screens ask; each step, the window the session's
     // stage wants, BACK's question, a client's keys taken.
     void followLan(const std::string& name, const LanScreens::Ask& ask);
+    // The online game's: the same, and the keyboard for its fields.
+    void followOnline(const std::string& name, const OnlineScreens::Ask& ask);
     frontend::UiCode stepLan(frontend::UiCode code);
+    void addServerRow(play::FrontEndWindow& w);
 
     gfx::Device& device_;
     game::Options& options_;
@@ -322,7 +335,8 @@ private:
     ArcadeScreens arcade_;
     CustomScreens custom_;
     LanScreens lan_;
-    bool lanRace_ = false;   // the race wanted (or run) is the LAN game's
+    OnlineScreens online_;
+    bool lanRace_ = false;  // the race wanted (or run) is the LAN game's
     // Split screen: the devices, the UI maps, player 2's pad (-1 none
     // claimed) and each player's menu input on split_selcar.
     const platform::Devices* devices_ = nullptr;

@@ -11,6 +11,7 @@
 #include "frontend/ui_sounds.h"
 #include "play/front_end_window.h"
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -23,7 +24,7 @@ public:
     ProfileScreens(const std::vector<std::string>& strings, std::string gameDir);
 
     enum class Choice { None, Back, Done, Illegal };
-    enum class Entry { Driver, Crew };  // what the keyboard asks for
+    enum class Entry { Driver, Crew, Text };  // what the keyboard asks for
 
     // A new driver: everything entered so far forgotten.
     void start();
@@ -32,6 +33,18 @@ public:
     // shown until the first key replaces it.
     void ask(Entry entry, bool keepName = false);
     Entry asking() const { return entry_; }
+    // Another window's text (the online forms'): its title, the text it
+    // starts from (kept, typed onto), its most characters, which characters
+    // it takes, and whether it shows as stars.
+    struct TextEntry {
+        std::string title, text;
+        size_t most = 30;
+        std::function<bool(char c, size_t at)> allowed;
+        bool masked = false;
+    };
+    void askText(TextEntry entry);
+    // The text DONE took (Entry::Text).
+    const std::string& text() const { return text_; }
 
     // The keyboard: its buttons by direction and SELECT; typed keys
     // (type); DONE checks the text (Done: taken; Illegal: a bad word; too
@@ -80,6 +93,7 @@ private:
     bool shiftHeld_ = false;     // the PC's Shift
     std::unique_ptr<frontend::ButtonFocus> focus_;
     std::string name_, crew_;
+    TextEntry textEntry_;
     int logo_ = 0, phone_ = 0;
     bool wordsRead_ = false;
     std::vector<std::string> badWords_, goodWords_;

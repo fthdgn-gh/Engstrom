@@ -120,7 +120,7 @@ void LanScreens::close() {
 
 // --- The game list ------------------------------------------------------------------
 
-bool LanScreens::openSearch(play::FrontEndWindow& w) {
+bool LanScreens::startNetwork() {
     if (!game_) {
         std::string error;
         game_ = LanGame::open(ports_, &error);
@@ -129,8 +129,13 @@ bool LanScreens::openSearch(play::FrontEndWindow& w) {
             return false;
         }
     }
-    if (game_->session().inSession()) game_->session().leave();
     custom_.setShared(true);
+    return true;
+}
+
+bool LanScreens::openSearch(play::FrontEndWindow& w) {
+    if (!startNetwork()) return false;
+    if (game_->session().inSession()) game_->session().leave();
     game_->transport().startSearch();
     refresh_ = 0;
     joining_ = false;

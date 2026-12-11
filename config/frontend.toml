@@ -159,7 +159,8 @@ on.career_failed   = "message career_failed"
 on.instant = "goto arcade_championship"
 on.custom  = "goto instant_manu"
 on.multi   = "goto multi"
-on.online  = "message not_yet"
+on.online_logon = "goto online_logon_gs"  # ONLINE: the login first (the code chooses)
+on.online_main  = "goto online_main"
 on.options = "goto opts_bg"
 on.extras  = "goto extras"
 on.mods    = "goto mods_bg"  # Engstrom's MODS row, before QUIT (made by the code)
@@ -658,6 +659,84 @@ lines   = [1635]
 [message.lan_host_left]
 choices = "ok"
 lines   = [49]
+
+# --- The online game --------------------------------------------------------------
+# docs/formats/front-end.md, "Online": LOGON (with Engstrom's SERVER row), the
+# account forms, ONLINE, MODE SELECT and the arcade game's CREATE, which hosts
+# a game on the master's list and opens the LAN game's lobby.
+[window.online_logon_gs]
+kind       = "OnlineLogon"
+menu       = "MENU"
+follow     = "BACKMENU"
+on.connect = "goto online_connect_gs"
+on.create  = "goto online_create_gs"
+on.back    = "goto menu"
+
+[window.online_connect_gs]
+kind    = "OnlineAccount"
+on.back = "goto online_logon_gs"
+
+[window.online_create_gs]
+kind    = "OnlineAccount"
+on.back = "goto online_logon_gs"
+
+[window.online_main]
+kind    = "OnlineMain"
+menu    = "MENU"
+follow  = "BACKMENU"
+on.mode = "goto online_mode"
+on.back = "goto menu"
+
+[window.online_mode]
+kind      = "OnlineMode"
+menu      = "MENU"
+follow    = "BACKMENU"
+on.create = "goto online_bg"
+on.back   = "goto online_main"
+
+# A backdrop; the window on top is the code's (the CREATE page, ...).
+[window.online_bg]
+kind = "OnlineBg"
+
+[window.online_arcade_create]
+kind    = "OnlineArcadeCreate"
+on.back = "goto online_main"
+
+# "Please enter a valid nickname." and the other SUBMIT checks, and a
+# login's error: the line the code chose.
+[message.online_error]
+choices     = "ok"
+online_line = "yes"
+
+[message.online_no_server]
+choices   = "ok"
+port_line = "online.set_server"
+
+# "If you continue, existing Gamespy account information will be lost! Do
+# you want to continue?" (1644); starts on NO.
+[message.online_replace_account]
+choices = "yesno"
+lines   = [1644]
+
+# "Logging into account..." (1670) while the login runs.
+[message.online_logging_in]
+choices = "none"
+lines   = [1670]
+
+# "Are you sure you want to sign out?" (1583)
+[message.online_sign_out]
+choices = "yesno"
+lines   = [1583]
+
+# "CREATING GAME..." (681) until the master lists the game.
+[message.online_creating]
+choices = "none"
+lines   = [681]
+
+# jettext's "Connection to network lost. Please try again." (110)
+[message.online_network_lost]
+choices   = "ok"
+jet_lines = [110]
 
 [message.lan_no_network]
 choices = "ok"

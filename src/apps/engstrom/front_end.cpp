@@ -75,6 +75,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       arcade_(device, settings.gameDir, strings_, settings.widescreen),
       custom_(device, settings.gameDir, strings_, settings.widescreen, *arcade_.progress(), arcade_.races()),
       lan_(device, strings_, settings.gameDir, settings.widescreen, custom_),
+      online_(strings_, jetText_, lan_),
       extras_(strings_, [this] { return recordsPath_ ? recordsPath_() : std::string(); }),
       career_(settings.gameDir, strings_),
       events_(device, settings.gameDir, strings_, settings.widescreen),
@@ -182,6 +183,16 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "linksearch" && !lan_.openSearch(w)) showMessage("lan_no_network");
         if (kind == "linklobby") lan_.openLobby(w);
         if (kind == "linkselcar") lan_.openCarChoice(w);
+        // The online game's (a login first, as in the original).
+        if (kind == "onlinelogon") {
+            online_.openLogon(w);
+            addServerRow(w);
+        }
+        if (kind == "onlineaccount") online_.openForm(w, core::toLower(name) == "online_create_gs");
+        if (kind == "onlinemain") online_.openMain(w);
+        if (kind == "onlinearcadecreate") online_.openArcadeCreate(w);
+        if (kind == "onlinebg" && !online_.backdropChild().empty())
+            navigator_.request(frontend::Navigator::Move::Open, online_.backdropChild());
         // Split screen's menu: no player 2 yet; SPLITSCREEN with two devices.
         if (kind == "multimenu") {
             splitPad_ = -1;
@@ -626,6 +637,12 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
         if (!out.empty()) out += "\n";
         out += assets::portText(key);
     }
+    // `online_line`: the line the online screens chose (a login's error).
+    if (message.get("online_line") == "yes" && online_.messageLine() > 0 &&
+        size_t(online_.messageLine()) < strings_.size()) {
+        if (!out.empty()) out += "\n";
+        out += strings_[size_t(online_.messageLine())];
+    }
     // `mods_detail`: why the mods were not loaded.
     if (message.get("mods_detail") == "yes" && !modsNotice_.empty()) out += "\n" + modsNotice_;
     // `after`: text of the port's own after the lines (the port number).
@@ -729,6 +746,19 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
         if (answer == play::MsgBox::Answer::Yes) followLan(navigator_.top(), lan_.leave());
         return;
     }
+    // The online game's: replace the stored account? sign out?
+    if (name == "online_replace_account") {
+        followOnline(navigator_.top(), online_.replaceAnswered(answer == play::MsgBox::Answer::Yes));
+        return;
+    }
+    if (name == "online_sign_out") {
+        if (answer == play::MsgBox::Answer::Yes) {
+            online_.signOut();
+            navigator_.request(frontend::Navigator::Move::SwitchTo, "menu");
+        }
+        return;
+    }
+    if (name == "online_no_server" || name == "online_error" || name == "online_network_lost") return;
     if (name == "lan_car_back") {
         if (answer == play::MsgBox::Answer::Yes) {
             custom_.restoreCar();
@@ -1124,6 +1154,13 @@ void FrontEnd::stepCreate(const std::string& name, const std::string& kind, fron
     using C = ProfileScreens::Choice;
     using E = ProfileScreens::Entry;
     const auto go = [&](const std::string& to) { navigator_.request(frontend::Navigator::Move::SwitchTo, to); };
+    if (kind == "keyboard" && profileScreens_.asking() == E::Text) {
+        const C c = profileScreens_.stepKeyboard(w, code, sounds_);
+        if (c == C::Back) sounds_.play("CLICK");
+        if (c == C::Done) online_.edited(profileScreens_.text());
+        if (c == C::Back || c == C::Done) go(online_.keyboardReturn());
+        return;
+    }
     if (kind == "keyboard") {
         const C c = profileScreens_.stepKeyboard(w, code, sounds_);
         const bool driver = profileScreens_.asking() == E::Driver;
@@ -1259,6 +1296,73 @@ void FrontEnd::followLan(const std::string& name, const LanScreens::Ask& ask) {
         navigator_.request(frontend::Navigator::Move::SwitchTo, ask.window);
     if (!ask.route.empty()) {
         if (auto route = flow_.route(name, ask.route)) follow(*route);
+    }
+}
+
+void FrontEnd::followOnline(const std::string& name, const OnlineScreens::Ask& ask) {
+    if (ask.keyboard) {
+        // The keyboard for the field, back to the window after.
+        const OnlineScreens::Field& f = online_.editing();
+        using K = OnlineScreens::Field::Kind;
+        ProfileScreens::TextEntry entry;
+        entry.title = f.kind == K::Domain         ? assets::portText("online.server_title")
+                      : f.title < strings_.size() ? strings_[f.title]
+                                                  : std::string();
+        entry.text = f.text;
+        entry.most = f.most;
+        entry.masked = f.kind == K::Password;
+        entry.allowed = [kind = f.kind](char c, size_t at) {
+            const unsigned char u = static_cast<unsigned char>(c);
+            if (u <= 0x20 || u >= 0x7f) return false;
+            if (kind == K::Domain) return std::isalnum(u) || c == '.' || c == '-';
+            // The original's keyboards: none of these first.
+            return !(at == 0 && std::string("@+:#").find(c) != std::string::npos);
+        };
+        profileScreens_.askText(std::move(entry));
+        navigator_.request(frontend::Navigator::Move::SwitchTo, "keyboard");
+        return;
+    }
+    LanScreens::Ask lan;
+    lan.route = ask.route;
+    lan.message = ask.message;
+    lan.closeMessage = ask.closeMessage;
+    lan.window = ask.window;
+    followLan(name, lan);
+}
+
+void FrontEnd::onlineUpdate(float seconds) {
+    const OnlineScreens::Ask ask = online_.update(seconds);
+    if (raceWanted_) return;
+    followOnline(navigator_.top(), ask);
+}
+
+void FrontEnd::addServerRow(play::FrontEndWindow& w) {
+    // Engstrom's SERVER row on LOGON: the servers' domain, typed.
+    frontend::Menu* menu = w.menus().find("MENU");
+    if (!menu) return;
+    std::vector<frontend::MenuItem> items = menu->items();
+    std::vector<std::string> captions = w.screen().menuCaptions("MENU");
+    const std::string caption = assets::portText("online.server") + ": " +
+                                (online_.domain().empty() ? assets::portText("online.no_server") : online_.domain());
+    const int at = menu->find("server");
+    if (at >= 0) {
+        captions.resize(std::max(captions.size(), size_t(at) + 1));
+        captions[size_t(at)] = caption;
+        w.screen().setMenuItems("MENU", captions);
+        return;
+    }
+    frontend::MenuItem row;
+    row.action = "server";
+    items.push_back(row);
+    captions.resize(std::max(captions.size(), items.size() - 1));
+    captions.push_back(caption);
+    w.screen().setMenuItems("MENU", captions);
+    menu->setItems(items);
+    if (frontend::Menu* bars = w.menus().find("BACKMENU"); bars && !bars->items().empty()) {
+        std::vector<frontend::MenuItem> barItems = bars->items();
+        w.screen().duplicateMenuItem("BACKMENU", barItems.size() - 1);
+        barItems.push_back(barItems.back());
+        bars->setItems(barItems);
     }
 }
 
@@ -1838,6 +1942,16 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         followLan(name, lan_.stepLobby(window(name), code, sounds_));
     } else if (kind == "linkselcar") {
         followLan(name, lan_.stepCarChoice(window(name), code, sounds_));
+    } else if (kind == "onlinelogon") {
+        followOnline(name, online_.stepLogon(window(name), code, sounds_));
+    } else if (kind == "onlineaccount") {
+        followOnline(name, online_.stepForm(window(name), code, sounds_));
+    } else if (kind == "onlinemain") {
+        followOnline(name, online_.stepMain(window(name), code, sounds_));
+    } else if (kind == "onlinemode") {
+        followOnline(name, online_.stepMode(window(name), code, sounds_));
+    } else if (kind == "onlinearcadecreate") {
+        followOnline(name, online_.stepArcadeCreate(window(name), code, sounds_, chosenProfile_));
     } else if (kind == "splitcar") {
         stepSplitCar(window(name));  // each player's own input (the step's code is the menus')
     } else if (kind == "tutorial") {
@@ -1908,8 +2022,8 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             // The LAN game: its lobby, the game list when the session was lost,
             // the main menu (the network closed) after a network error.
             const bool network = custom_.shared() && lan_.leftLost();
-            const char* word = afterRaceNews_                         ? "news"
-                               : network                              ? "network"
+            const char* word = afterRaceNews_                          ? "news"
+                               : network                               ? "network"
                                : custom_.shared() && !lan_.inSession() ? "lost"
                                                                        : "done";
             const auto route = customRoute(name, word);
@@ -2643,6 +2757,8 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         }
         // CAREER: the profile's career read; CONTINUE / NEW GAME for one past
         // its intro, else a new career begins (docs/formats/career.md).
+        // ONLINE: the login first, unless the player is logged in.
+        if (core::toLower(action) == "online") action = online_.loggedIn() ? "online_main" : "online_logon";
         if (core::toLower(action) == "cmshub") {
             const CareerScreens::Entry entry = career_.enter();
             action = entry == CareerScreens::Entry::Continue  ? "career_continue"

@@ -110,6 +110,7 @@ Options parseOptions(const std::string& text, const std::string& source, const O
     read(file, "game", "profile", o.profile);
     read(file, "voice", "input", o.voiceInput);
     read(file, "voice", "output", o.voiceOutput);
+    read(file, "online", "domain", o.onlineDomain);
     return o;
 }
 
@@ -155,7 +156,9 @@ std::string writeOptions(const Options& o) {
     out << "[controls]\npreset = " << quoted(o.controlsPreset) << "  # the CONTROLS page's\n";
     if (o.brakeReverses) out << "brake-reverses = " << yes(*o.brakeReverses) << "  # HOLD BRAKE TO REVERSE\n";
     out << "\n";
-    out << "[voice]\ninput = " << quoted(o.voiceInput) << "\noutput = " << quoted(o.voiceOutput) << "\n";
+    out << "[voice]\ninput = " << quoted(o.voiceInput) << "\noutput = " << quoted(o.voiceOutput) << "\n\n";
+    out << "[online]\ndomain = " << quoted(o.onlineDomain)
+        << "  # the GameSpy-protocol servers' domain; empty: none set\n";
     return out.str();
 }
 

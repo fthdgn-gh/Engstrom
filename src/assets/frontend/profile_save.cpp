@@ -156,6 +156,45 @@ std::vector<uint8_t> writeProfileName(const std::string& name) {
     return out;
 }
 
+namespace {
+
+// The account's fields: offset and size in bytes (UTF-16, the last
+// character a 0).
+struct TextField {
+    size_t at, bytes;
+};
+constexpr TextField kNick{0x06f, 0x3e}, kEmail{0x0ad, 0x66}, kPassword{0x113, 0x3e};
+
+std::string readField(const std::vector<uint8_t>& s, TextField f) {
+    std::string out;
+    for (size_t i = f.at; i + 1 < f.at + f.bytes && i + 1 < s.size(); i += 2) {
+        const uint16_t c = uint16_t(s[i] | s[i + 1] << 8);
+        if (c == 0) break;
+        out += char(c & 0xff);
+    }
+    return out;
+}
+
+void writeField(std::vector<uint8_t>& s, TextField f, const std::string& text) {
+    const size_t most = f.bytes / 2 - 1;
+    for (size_t k = 0; k < f.bytes; ++k) s[f.at + k] = 0;
+    for (size_t k = 0; k < text.size() && k < most; ++k) s[f.at + 2 * k] = uint8_t(text[k]);
+}
+
+} // namespace
+
+OnlineAccount readOnlineAccount(const std::vector<uint8_t>& settings) {
+    return {readField(settings, kNick), readField(settings, kEmail), readField(settings, kPassword)};
+}
+
+bool writeOnlineAccount(std::vector<uint8_t>& settings, const OnlineAccount& account) {
+    if (settings.size() < kPassword.at + kPassword.bytes) return false;
+    writeField(settings, kNick, account.nick);
+    writeField(settings, kEmail, account.email);
+    writeField(settings, kPassword, account.password);
+    return true;
+}
+
 std::vector<uint8_t> newProfileSettings(const std::string& crew, int logo, bool kph) {
     // docs/formats/saves.md, "settings.dat": the game's defaults for a new
     // driver, field by field.

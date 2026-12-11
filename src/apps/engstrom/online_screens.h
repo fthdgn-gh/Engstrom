@@ -1,0 +1,159 @@
+#pragma once
+
+// The online game's screens (docs/formats/front-end.md, "Online"): LOGON
+// (`online_logon_gs`) with USE EXISTING PROFILE and CREATE PROFILE, and
+// Engstrom's SERVER row (the servers' domain); the account forms
+// (`online_connect_gs`, `online_create_gs`), whose SUBMIT logs in; ONLINE
+// (`online_main`); MODE SELECT (`online_mode`); the arcade game's CREATE
+// page (`online_arcade_create`), which hosts a game on the master's list
+// and opens the LAN game's lobby. A login is needed for all of it, as in
+// the original.
+
+#include "assets/frontend/profile_save.h"
+#include "frontend/button_focus.h"
+#include "frontend/ui_input.h"
+#include "frontend/ui_sounds.h"
+#include "lan_screens.h"
+#include "net/online/accounts.h"
+#include "net/online/online_login.h"
+#include "net/online/online_network.h"
+#include "net/online/online_play.h"
+#include "play/front_end_window.h"
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <random>
+#include <string>
+#include <vector>
+
+namespace engstrom {
+
+class OnlineScreens {
+public:
+    OnlineScreens(const std::vector<std::string>& strings, const std::vector<std::string>& jetText, LanScreens& lan);
+    ~OnlineScreens();
+
+    // The account kept in the profile in use (settings.dat's fields).
+    struct AccountStore {
+        std::function<assets::OnlineAccount()> load;
+        std::function<bool(const assets::OnlineAccount&)> save;
+    };
+    void setAccountStore(AccountStore store) { store_ = std::move(store); }
+    // The servers' domain (the options' online.domain), and where a change
+    // of it is kept.
+    void setDomain(std::string domain, std::function<void(const std::string&)> saved) {
+        domain_ = std::move(domain);
+        saveDomain_ = std::move(saved);
+    }
+    const std::string& domain() const { return domain_; }
+    // (Testing, dev builds) every server's name taken to be this address.
+    void setEveryServerAt(uint32_t ip) { everyServerAt_ = ip; }
+
+    bool loggedIn() const { return account_ != nullptr; }
+    // Signed out: the account's connection closed, the game left.
+    void signOut();
+
+    // What a step asks of the front end (as LanScreens::Ask): a route of the
+    // window, a message to show (its line in messageLine()), the box up
+    // closed, a window to go to, the keyboard for editing().
+    struct Ask {
+        std::string route, message;
+        bool closeMessage = false;
+        std::string window;
+        bool keyboard = false;
+    };
+    // Each frame, whatever window is up: the login, the matchmaking, the
+    // account's connection.
+    Ask update(float seconds);
+    int messageLine() const { return messageLine_; }
+
+    // --- LOGON ---
+    void openLogon(play::FrontEndWindow& w);
+    Ask stepLogon(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
+
+    // --- the account forms ---
+    void openForm(play::FrontEndWindow& w, bool create);
+    Ask stepForm(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
+    // The "replace the stored account?" question answered.
+    Ask replaceAnswered(bool yes);
+
+    // The keyboard's field: its title line, its text, its most characters;
+    // edited() puts the keyboard's text back (and moves the form's focus on).
+    struct Field {
+        enum class Kind { Nick, Email, Password, Domain };
+        Kind kind = Kind::Nick;
+        size_t title = 0;
+        std::string text;
+        size_t most = 30;
+    };
+    const Field& editing() const { return editing_; }
+    void edited(const std::string& text);
+    // The window the keyboard goes back to.
+    const std::string& keyboardReturn() const { return keyboardReturn_; }
+
+    // --- ONLINE and MODE SELECT ---
+    void openMain(play::FrontEndWindow& w);
+    Ask stepMain(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
+    Ask stepMode(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
+
+    // --- the arcade game's CREATE ---
+    void openArcadeCreate(play::FrontEndWindow& w);
+    Ask stepArcadeCreate(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds,
+                         const std::string& profileName);
+
+    // The online_bg backdrop's window on top.
+    const std::string& backdropChild() const { return backdropChild_; }
+
+private:
+    std::string line(size_t n) const;
+    std::string jetLine(size_t n) const;
+    void showForm(play::FrontEndWindow& w) const;
+    void startLogin();
+    void showArcade(play::FrontEndWindow& w) const;
+    net::online::HostedGame hostedGame() const;
+
+    const std::vector<std::string>& strings_;
+    const std::vector<std::string>& jetText_;
+    LanScreens& lan_;
+    AccountStore store_;
+    std::string domain_;
+    std::function<void(const std::string&)> saveDomain_;
+    uint32_t everyServerAt_ = 0;
+    std::unique_ptr<net::online::Network> network_;
+    std::mt19937 random_{std::random_device{}()};
+
+    // The form: the edit buffers; create or connect; SUBMIT's state.
+    bool create_ = false;
+    assets::OnlineAccount edit_;
+    std::string verify_;
+    std::unique_ptr<frontend::ButtonFocus> focus_;
+    std::string focusAfterKeyboard_;
+    Field editing_;
+    std::string keyboardReturn_;
+    bool accountChanged_ = false;
+    std::unique_ptr<net::online::Login> login_;
+    std::unique_ptr<net::online::AccountConnection> account_;
+    std::string nick_;  // the account logged in with
+    int messageLine_ = 0;
+
+    // ONLINE's action: 0 QUICK JOIN, 1 SEARCH, 2 CREATE.
+    int action_ = 0;
+    std::string backdropChild_;
+
+    // The arcade game's settings (as settings.dat keeps them: access, the
+    // performance group, the mods allowed, collision).
+    struct ArcadeSettings {
+        int access = 0;     // 0 public, 1 private
+        int group = 9999;   // 0..6 groups G..A, 7 all cars, 9999 any
+        int mods = 1;       // 0 none, 1 standard, 2 prototype
+        int collision = 1;  // 1 on
+    } arcade_;
+    std::unique_ptr<frontend::ButtonFocus> arcadeFocus_;
+    std::unique_ptr<net::online::OnlinePlay> play_;
+    bool creating_ = false;
+    float creatingFor_ = 0;
+};
+
+} // namespace engstrom

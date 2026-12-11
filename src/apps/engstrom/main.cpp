@@ -90,6 +90,7 @@ struct Args {
     // (testing) the LAN game's ports, to run two copies on one machine: this
     // copy's search and game ports and the search port it searches towards.
     std::optional<engstrom::LanGame::Ports> lanPorts;
+    uint32_t onlineServersAt = 0;  // (dev) every online server's name taken to be this address
 };
 
 bool parseArgs(int argc, char** argv, Args& a) {
@@ -136,6 +137,10 @@ bool parseArgs(int argc, char** argv, Args& a) {
             if (std::sscanf(argv[++i], "%u,%u,%u", &search, &game, &to) != 3) return false;
             const float fail = a.lanPorts ? a.lanPorts->failSendsAfter : -1.0f;
             a.lanPorts = engstrom::LanGame::Ports{uint16_t(search), uint16_t(game), uint16_t(to), fail};
+        } else if (arg == "--online-servers" && hasValue) {
+            unsigned b[4] = {};
+            if (std::sscanf(argv[++i], "%u.%u.%u.%u", &b[0], &b[1], &b[2], &b[3]) != 4) return false;
+            a.onlineServersAt = b[0] << 24 | b[1] << 16 | b[2] << 8 | b[3];
         } else if (arg == "--lan-fail-sends" && hasValue) {
             if (!a.lanPorts) a.lanPorts = engstrom::LanGame::Ports{};
             a.lanPorts->failSendsAfter = std::strtof(argv[++i], nullptr);
@@ -346,6 +351,11 @@ SessionEnd runSession(Session& session) {
     // maps for each player's own devices.
     frontEnd.setDevices(&window->devices());
     if (args.lanPorts) frontEnd.setLanPorts(*args.lanPorts);
+    if (args.onlineServersAt) frontEnd.setOnlineServersAt(args.onlineServersAt);
+    frontEnd.setOnlineDomain(options.onlineDomain, [&](const std::string& domain) {
+        options.onlineDomain = domain;
+        saveOptions();
+    });
     frontEnd.setTouch(window->devices().touchscreen);
     frontEnd.setUiControls([&] { return playerControls.load(files); });
     frontEnd.setControllerArranger(
@@ -443,6 +453,16 @@ SessionEnd runSession(Session& session) {
         return true;
     };
     frontEnd.setProfiles(std::move(actions), current);
+    // The online account: in the profile in use's settings.dat, as the game keeps it.
+    frontEnd.setOnlineAccountStore({[&] {
+                                        const auto own = current.empty() ? std::nullopt : profiles.settings(current);
+                                        return own ? assets::readOnlineAccount(*own) : assets::OnlineAccount{};
+                                    },
+                                    [&](const assets::OnlineAccount& account) {
+                                        auto own = current.empty() ? std::nullopt : profiles.settings(current);
+                                        return own && assets::writeOnlineAccount(*own, account) &&
+                                               profiles.writeSettings(current, *own);
+                                    }});
     // The driver in use from the last run: their options as their profile
     // has them now (the game may have changed them since).
     if (const auto own = current.empty() ? std::nullopt : profiles.settings(current);
@@ -663,6 +683,7 @@ SessionEnd runSession(Session& session) {
         // The LAN game's network, every frame on the real clock (its clocks
         // follow the host's): its events to the race (its notices) and the
         // front end.
+        frontEnd.onlineUpdate(elapsed);
         if (engstrom::LanGame* lan = frontEnd.lanGame()) {
             lan->update(elapsed);
             const std::vector<net::lan::SessionEvent> events = lan->takeEvents();
@@ -925,7 +946,7 @@ int run(int argc, char** argv) {
                      "testing: [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro] [--mute] [--ui-anchored] "
                      "[--ui-scaled-text] "
                      "[--pad-prompts LAYOUT] [--keys SCRIPT] [--diagnostics] [--show-mirror] "
-                     "[--lan-ports SEARCH,GAME,SEARCHTO] [--lan-fail-sends SECONDS]\n"
+                     "[--lan-ports SEARCH,GAME,SEARCHTO] [--lan-fail-sends SECONDS] [--online-servers IP]\n"
 #endif
         );
         return 2;
