@@ -323,7 +323,6 @@ private:
     CustomScreens custom_;
     LanScreens lan_;
     bool lanRace_ = false;   // the race wanted (or run) is the LAN game's
-    std::string lanNotice_;  // a message the LAN game owes (the host left during the race)
     // Split screen: the devices, the UI maps, player 2's pad (-1 none
     // claimed) and each player's menu input on split_selcar.
     const platform::Devices* devices_ = nullptr;

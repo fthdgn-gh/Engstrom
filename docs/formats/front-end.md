@@ -521,9 +521,11 @@ list.
   takes everyone back to it (stage 0); otherwise the machine leaves for
   `link_search`. At the car choice BACK also takes the ready back.
 - **After the race**: the lobby while the session lasts, else the game
-  list. The host gone: "Host has left the game" (49), or 1645 when it went
-  silent. Engstrom says it once the game list is back (the game opens the
-  pause first in the race).
+  list. The host gone during the race: a box with CONTINUE over the race,
+  "Host has left the game" (49), or over `hud_pause` "The connection to the
+  host has failed." (1645) when it went silent; CONTINUE closes the race down
+  and the game list follows. (The game's box is `msgbox_network`; Engstrom's
+  is `msgbox`, and its race stands still under the box in both cases.)
 
 The race shows "NEW LEADER" (1633) or "1st" with the name, "Race ends in n
 seconds" (1616, 1617), and a watcher's "Spectator ... has joined / has left"

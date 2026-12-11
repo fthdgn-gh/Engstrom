@@ -226,6 +226,22 @@ void PauseMenu::askQuitReplay(const input::Actions& ui) {
     ask(Asking::QuitReplay, lines({kQuitReplay}), MsgBox::Choices::YesNo);
 }
 
+void PauseMenu::tellAndLeave(const input::Actions& ui, const std::string& text, bool overPause) {
+    if (asking_ == Asking::HostGone) return;
+    keys_.holdAll(ui);
+    input_ = {};
+    latched_ = {};
+    touched_ = {};
+    pending_ = 0.0f;
+    replay_ = !overPause;  // (as the replay's question: the box alone)
+    if (overPause) {
+        if (pausedBy_ != 0) makePause(0);
+        showPause();
+    }
+    ask(Asking::HostGone, text, MsgBox::Choices::Ok);
+    core::logInfo("race: the LAN game's host is gone");
+}
+
 void PauseMenu::ask(Asking what, const std::string& text, MsgBox::Choices choices) {
     box_ = std::make_unique<MsgBox>(device_, settings_, text, choices, navigator_);
     asking_ = what;
@@ -287,6 +303,7 @@ PauseMenu::Command PauseMenu::step(frontend::UiCode code) {
         case State::Closedown:
             if (++updates_ < kClosedownUpdates) return Command::None;
             state_ = State::Closed;
+            leavingHostGone_ = false;
             core::logInfo("race: left");
             return Command::Leave;
         case State::FadeIn:
@@ -351,7 +368,8 @@ PauseMenu::Command PauseMenu::answered(MsgBox::Answer answer) {
         loading_->opened(navigator_);
         return Command::None;
     }
-    if (yes && (what == Asking::Abandon || what == Asking::QuitReplay)) {
+    leavingHostGone_ = what == Asking::HostGone;
+    if (what == Asking::HostGone || (yes && (what == Asking::Abandon || what == Asking::QuitReplay))) {
         state_ = State::Closedown;
         closedown_->opened(navigator_);
         return Command::None;

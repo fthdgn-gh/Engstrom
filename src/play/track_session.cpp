@@ -790,6 +790,18 @@ void TrackSession::applyOptions() {
 void TrackSession::lanEvents(const std::vector<net::lan::SessionEvent>& events) {
     if (!lan_ || !screen_) return;
     for (const std::string& text : lan_->notices(events, screen_->strings())) screen_->notice(text, 3.0f);
+    // The host gone: its box, and the race left on CONTINUE (english.txt
+    // 1645 "The connection to the host has failed." over the pause when it
+    // fell silent, 49 "Host has left the game" when it left).
+    for (const net::lan::SessionEvent& e : events) {
+        if (e.kind != net::lan::SessionEvent::Kind::Ended || !pause_) continue;
+        const std::vector<std::string>& strings = screen_->strings();
+        const size_t line = e.timedOut ? 1645 : 49;
+        pause_->tellAndLeave(*uiActions_, line < strings.size() ? strings[line] : std::string(), e.timedOut);
+        if (sound_) sound_->setMuted(true);
+        if (speech_) speech_->setMuted(true);
+        if (config_.music) config_.music->setPaused(true);
+    }
 }
 
 bool TrackSession::paused(float seconds, Event& event) {
@@ -876,7 +888,8 @@ TrackSession::Event TrackSession::update(float seconds) {
     // The pause: nothing of the race moves while it is up (the race, its
     // clock and countdown, the opening's cameras, the replay).
     Event event = Event::None;
-    if (lan_ && lan_->over()) return Event::Leave;  // the host took everyone back to the lobby
+    // The host took everyone back to the lobby (gone, it says so first).
+    if (lan_ && lan_->over() && !(pause_ && pause_->tellingHostGone())) return Event::Leave;
     if (pause_ && paused(seconds, event)) {
         if (lan_) lan_->afterSteps(driver_->session(), true);  // the others see the car paused
         updateFeedback(seconds, false);                        // the pause: the wheel at rest

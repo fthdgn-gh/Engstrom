@@ -30,6 +30,10 @@ public:
     // Null, with the reason in `error`, when the network cannot be started
     // (no adapter, a port taken).
     static std::unique_ptr<LanGame> open(const Ports& ports, std::string* error);
+    // Gone (the LAN menus left, or the app quit): the others are told.
+    ~LanGame() {
+        if (transport_) transport_->leave();
+    }
 
     net::lan::LanTransport& transport() { return *transport_; }
     net::lan::LanSession& session() { return *session_; }

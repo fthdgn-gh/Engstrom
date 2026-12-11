@@ -60,6 +60,12 @@ public:
     void open(const input::Actions& ui, int players = 1, int player = 0, const input::Actions* second = nullptr);
     // The replay's EXIT: "Quit Replay?" over the stopped replay, NO first.
     void askQuitReplay(const input::Actions& ui);
+    // A LAN race whose host is gone (docs/formats/front-end.md, "LAN"):
+    // `text` with CONTINUE, over hud_pause when `overPause` (the host fell
+    // silent) or over the race (it left); CONTINUE leaves the race.
+    void tellAndLeave(const input::Actions& ui, const std::string& text, bool overPause);
+    // That box, or the way out after it, is up.
+    bool tellingHostGone() const { return asking_ == Asking::HostGone || leavingHostGone_; }
 
     // Something of it is up: the race stays frozen.
     bool frozen() const { return state_ != State::Closed && state_ != State::FadeIn; }
@@ -91,7 +97,7 @@ public:
 
 private:
     enum class State { Closed, Menu, Box, Loading, Closedown, FadeIn, Options, OptionsPage };
-    enum class Asking { None, Restart, Abandon, NotYet, QuitReplay };
+    enum class Asking { None, Restart, Abandon, NotYet, QuitReplay, HostGone };
     void ask(Asking what, const std::string& text, MsgBox::Choices choices);
     std::string lines(std::initializer_list<int> ids) const;
     Command step(frontend::UiCode code);  // one game frame (1/60 s)
@@ -122,6 +128,7 @@ private:
     float pending_ = 0;         // seconds not yet stepped
     std::unique_ptr<FrontEndWindow> pause_, loading_, closedown_;
     std::unique_ptr<MsgBox> box_;
+    bool leavingHostGone_ = false;  // the host-gone box answered: closing down
     std::unique_ptr<scene::UiScreen> fade_;  // closedown's black box, for the fade in
     OptionsHooks optionsHooks_;
     std::unique_ptr<OptionsScreens> options_;

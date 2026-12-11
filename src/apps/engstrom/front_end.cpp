@@ -177,15 +177,9 @@ void FrontEnd::opened(const std::string& name) {
             custom_.openGroups(w);
             lan_.openGroups(w);
         }
-        // The LAN game's: the game list (the network started, else a notice;
-        // one the race owed), the lobby, the car choice.
-        if (kind == "linksearch") {
-            if (!lan_.openSearch(w)) {
-                showMessage("lan_no_network");
-            } else if (!lanNotice_.empty()) {
-                showMessage(std::exchange(lanNotice_, std::string()));
-            }
-        }
+        // The LAN game's: the game list (the network started, else a
+        // notice), the lobby, the car choice.
+        if (kind == "linksearch" && !lan_.openSearch(w)) showMessage("lan_no_network");
         if (kind == "linklobby") lan_.openLobby(w);
         if (kind == "linkselcar") lan_.openCarChoice(w);
         // Split screen's menu: no player 2 yet; SPLITSCREEN with two devices.
@@ -1266,11 +1260,8 @@ void FrontEnd::followLan(const std::string& name, const LanScreens::Ask& ask) {
 
 void FrontEnd::lanEvents(const std::vector<net::lan::SessionEvent>& events) {
     const LanScreens::Ask ask = lan_.events(events);
-    // In a race: what it owes is said once the game list is back.
-    if (raceWanted_) {
-        if (!ask.message.empty()) lanNotice_ = ask.message;
-        return;
-    }
+    // In a race: the race says it (play::TrackSession::lanEvents).
+    if (raceWanted_) return;
     followLan(navigator_.top(), ask);
 }
 
