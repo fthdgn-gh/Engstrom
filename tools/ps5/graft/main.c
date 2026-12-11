@@ -6,11 +6,14 @@
 // remapped, so it cannot see /data/engstrom. The folder title sees it only
 // because ShadowMountPlus grafts /data in; we do not want that dependency,
 // and we do not want to bundle the game's files in the package. Instead this
-// tiny payload is pushed to the console's ELF loader (port 9021) at launch:
-// it bind-mounts (nullfs) the real /data/engstrom onto the same path inside
+// tiny payload is pushed to the console's ELF loader (port 9021): it
+// bind-mounts (nullfs) the real /data/engstrom onto the same path inside
 // Engstrom's sandbox — scoped to that one folder, nothing else — then exits.
-// Engstrom's own open("/data/engstrom/...") then resolves there. Engstrom
-// waits a few seconds at startup for this (main.cpp: resolveGameFolderOnPlatform).
+// Engstrom's own open("/data/engstrom/...") then resolves there.
+//
+// Push it BEFORE launching Engstrom: it waits for the title's sandbox to
+// appear and grafts the moment it does, so the files are in place before the
+// game looks (main.cpp: resolveGameFolderOnPlatform also retries briefly).
 //
 // Built with ps5-payload-dev/sdk (GPL-3.0); needs a jailbroken console with
 // kstuff active and the ELF loader listening. Untested until the live check.
@@ -67,30 +70,34 @@ int main(void) {
         printf(__VA_ARGS__);             \
     } while (0)
 
-    // Find the installed title's sandbox: /mnt/sandbox/<TITLE_ID>_<n>. Every
-    // entry is listed, so a changed naming shows up here.
+    // Wait for the installed title's sandbox to appear: /mnt/sandbox/<TITLE_ID>_<n>.
+    // Pushed before launch, we poll until the game creates it (up to a few
+    // minutes), so the graft is in place before the game looks for its files.
+    const size_t idLen = strlen(ENGSTROM_TITLE_ID);
+    const int kTries = 1800; // ~3 minutes at 100 ms
     char sandbox[256] = {0};
-    DIR* dir = opendir("/mnt/sandbox");
-    if (dir) {
-        REPORT("looking in /mnt/sandbox for %s:\n", ENGSTROM_TITLE_ID);
-        struct dirent* e;
-        while ((e = readdir(dir))) {
-            if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
-            REPORT("  %s\n", e->d_name);
-            if (!sandbox[0] && strncmp(e->d_name, ENGSTROM_TITLE_ID, strlen(ENGSTROM_TITLE_ID)) == 0)
-                snprintf(sandbox, sizeof sandbox, "/mnt/sandbox/%s", e->d_name);
+    for (int tries = 0; tries < kTries && !sandbox[0]; ++tries) {
+        DIR* dir = opendir("/mnt/sandbox");
+        if (dir) {
+            struct dirent* e;
+            while ((e = readdir(dir))) {
+                if (strncmp(e->d_name, ENGSTROM_TITLE_ID, idLen) == 0) {
+                    snprintf(sandbox, sizeof sandbox, "/mnt/sandbox/%s", e->d_name);
+                    break;
+                }
+            }
+            closedir(dir);
         }
-        closedir(dir);
-    } else {
-        REPORT("cannot open /mnt/sandbox (errno %d)\n", errno);
+        if (!sandbox[0]) usleep(100 * 1000);
     }
 
     if (!sandbox[0]) {
-        REPORT("no %s sandbox: start Engstrom first, then push this.\n", ENGSTROM_TITLE_ID);
+        REPORT("no %s sandbox after waiting: did Engstrom launch?\n", ENGSTROM_TITLE_ID);
         if (log) fclose(log);
         kernel_set_proc_rootdir(pid, ourRoot);
         return 1;
     }
+    REPORT("found sandbox %s\n", sandbox);
 
     // The mount point inside that sandbox, and its parent, made if need be.
     char target[512], parent[512];
