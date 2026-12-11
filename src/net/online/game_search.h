@@ -45,6 +45,9 @@ public:
     explicit GameSearch(ServerList& list) : list_(list) {}
 
     void searchArcade(const ArcadeCriteria& criteria, bool quick);
+    // The one game at `server` (a friend's), through the list server: done
+    // once its keys come, or after the search's time.
+    void searchAt(const Address& server);
     void cancel();
     void update(float seconds);
     bool done() const { return done_; }
@@ -68,6 +71,7 @@ private:
     std::vector<FoundGame> found_;
     size_t most_ = 25;
     bool done_ = true;
+    bool single_ = false;  // searchAt's
     float searching_ = 0, sinceAsked_ = 0;
 };
 

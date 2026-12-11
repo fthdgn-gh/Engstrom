@@ -60,6 +60,7 @@ public:
     // address).
     bool listed() const { return listed_; }
     uint32_t ourPublicIp() const { return ourPublicIp_; }
+    uint16_t ourPublicPort() const { return ourPublicPort_; }  // the hosted game's, as the master sees it
 
     // --- a joiner ---
     // Joining `game` with our `players`; `ourPublicIp` as the master told us
@@ -106,6 +107,7 @@ private:
     std::vector<Client> clients_;  // the host's
     int players_ = 0;              // ours, joining
     uint32_t ourPublicIp_ = 0;
+    uint16_t ourPublicPort_ = 0;
     Address joinedAt_;  // where our JOIN went (the host)
     std::deque<Pending> pending_;
     std::optional<Pending> current_;

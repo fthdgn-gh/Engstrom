@@ -29,6 +29,7 @@ constexpr float kQuickWaits = 3.0f;
 
 constexpr int kAnyValue = 9999;
 constexpr int kMostPlayers = 6;
+constexpr size_t kMostMet = 20;  // the players met, kept for PLAYERS (Engstrom's count)
 // (Engstrom's) the master's challenge awaited this long before CREATING
 // GAME... gives up (the original waits without end).
 constexpr float kListingGivesUp = 30.0f;
@@ -62,8 +63,10 @@ void OnlineScreens::signOut() {
     play_.reset();
     lan_.close();
     if (account_) account_->logout();
+    friends_.reset();
     account_.reset();
     stats_.reset();
+    statusSent_ = "-";
     login_.reset();
     nick_.clear();
 }
@@ -85,6 +88,8 @@ OnlineScreens::Ask OnlineScreens::update(float seconds) {
                 uint32_t(std::chrono::duration_cast<std::chrono::milliseconds>(
                              std::chrono::steady_clock::now().time_since_epoch())
                              .count()));
+            friends_ = std::make_unique<net::online::FriendList>(*account_);
+            statusSent_ = "Online";  // (the login sent it)
             core::logInfo("online: logged in as " + nick_);
             ask.closeMessage = true;
             ask.window = "online_main";
@@ -105,6 +110,12 @@ OnlineScreens::Ask OnlineScreens::update(float seconds) {
         }
     }
     if (stats_) stats_->update(seconds);
+    if (friends_) friends_->update();
+    if (account_) keepStatus(seconds);
+    if (friendJoin_) {
+        const Ask j = stepFriendJoin();
+        if (!j.window.empty() || !j.message.empty() || !j.route.empty() || j.closeMessage) return j;
+    }
     if (play_) {
         play_->update(seconds);
         keepListing();
@@ -319,6 +330,10 @@ OnlineScreens::Ask OnlineScreens::stepMain(play::FrontEndWindow& w, frontend::Ui
     }
     if (item->action == "sign_out") return {"", "online_sign_out", false, "", false};
     if (item->action == "rankings") return {"rankings", "", false, "", false};
+    if (item->action == "friends") {
+        socialReturn_.clear();
+        return {"friends", "", false, "", false};
+    }
     return {"", "not_yet", false, "", false};
 }
 
@@ -425,6 +440,7 @@ void OnlineScreens::showGroupCars(play::FrontEndWindow& w, frontend::UiSounds& s
 net::online::HostedGame OnlineScreens::hostedGame() const {
     net::online::HostedGame g;
     g.name = nick_;
+    g.sessionId = hostedSession_;
     g.isPrivate = arcade_.access != 0;
     const net::lan::LanSession* s = lan_.game() ? &lan_.game()->session() : nullptr;
     g.players = s ? int(s->players().size()) : 1;
@@ -493,6 +509,9 @@ OnlineScreens::Ask OnlineScreens::stepArcadeCreate(play::FrontEndWindow& w, fron
     const std::string name = profileName.empty() ? std::string("PLAYER") : profileName;
     session.host(std::u16string(nick_.begin(), nick_.end()),
                  {net::lan::LocalPlayer{name.substr(0, 16), {}, account_ ? account_->profileId() : 0}}, kMostPlayers);
+    // The session's id: random, as the original's.
+    hostedSession_ = uint32_t(random_()) | 1u;
+    joinedSession_ = 0;
     play_->host(hostedGame());
     raceCollision_ = arcade_.collision;
     creating_ = true;
@@ -695,10 +714,147 @@ OnlineScreens::Ask OnlineScreens::joinFound(const net::online::FoundGame& game) 
     if (s->inSession()) s->leave();
     const std::string name = profileName_.empty() ? std::string("PLAYER") : profileName_;
     play_->join(game, 1);
+    joinedGame_ = game.server.publicAddress;
+    joinedSession_ = game.sessionId;
+    hostedSession_ = 0;
     raceCollision_ = game.collision;
     s->joinStarted({net::lan::LocalPlayer{name.substr(0, 16), {}, account_ ? account_->profileId() : 0}});
     lan_.setJoining();
     return {"", "online_joining", true, "", false};
+}
+
+// --- FRIENDS and PLAYERS -----------------------------------------------------------------
+
+SocialScreens::Context OnlineScreens::socialContext() {
+    SocialScreens::Context c;
+    c.friends = friends_.get();
+    c.stats = stats_.get();
+    // The session's other players, then those met before.
+    if (const net::lan::LanSession* s = lan_.session(); s && s->inSession() && lan_.online()) {
+        for (const net::lan::SessionPlayer& p : s->players()) {
+            if (p.profile && !p.mine()) c.players.push_back({p.profile, p.name});
+        }
+        c.inSession = true;
+        c.hosting = s->hosting();
+    }
+    c.players.insert(c.players.end(), met_.begin(), met_.end());
+    net::online::Matchmaking* m = play_ ? play_->matchmaking() : nullptr;
+    if (c.inSession && c.hosting && m && m->ourPublicIp()) {
+        c.gameIp = m->ourPublicIp();
+        c.gamePort = m->ourPublicPort();
+        c.location =
+            net::online::FriendList::gameLocation(net::online::Game{}.name, c.gameIp, c.gamePort, int(hostedSession_));
+    } else if (c.inSession && !c.hosting && joinedGame_.ip) {
+        c.gameIp = joinedGame_.ip;
+        c.gamePort = joinedGame_.port;
+        c.location =
+            net::online::FriendList::gameLocation(net::online::Game{}.name, c.gameIp, c.gamePort, int(joinedSession_));
+    }
+    return c;
+}
+
+void OnlineScreens::keepStatus(float seconds) {
+    // ONLINE, or PLAYING with our game's location (docs/formats/online.md,
+    // "Friends"); a change goes about a second later.
+    const SocialScreens::Context c = socialContext();
+    const std::string want = c.inSession ? "Playing|" + c.location : "Online";
+    if (want == statusSent_) {
+        statusWait_ = 1.0f;
+        return;
+    }
+    statusWait_ -= seconds;
+    if (statusWait_ > 0) return;
+    statusSent_ = want;
+    if (c.inSession) {
+        account_->setStatus(2, "Playing", c.location);
+    } else {
+        account_->setStatus(1, "Online", "");
+    }
+}
+
+void OnlineScreens::openSocial(play::FrontEndWindow& w, const std::string& name) {
+    if (!social_) social_ = std::make_unique<SocialScreens>(strings_);
+    SocialScreens::Context c = socialContext();
+    const std::string n = core::toLower(name);
+    if (n == "online_friends") social_->openFriends(w, c);
+    if (n == "online_friend_options") social_->openFriendOptions(w, c);
+    if (n == "online_players") social_->openPlayers(w, c);
+    if (n == "online_player_options") social_->openPlayerOptions(w, c);
+}
+
+OnlineScreens::Ask OnlineScreens::stepSocial(play::FrontEndWindow& w, const std::string& name, frontend::UiCode code,
+                                             frontend::UiSounds& sounds, float seconds) {
+    if (!social_) return {};
+    SocialScreens::Context c = socialContext();
+    const std::string n = core::toLower(name);
+    if (n == "online_friends") return socialAsk(social_->stepFriends(w, code, sounds, seconds, c), false);
+    if (n == "online_friend_options") return socialAsk(social_->stepFriendOptions(w, code, sounds, c), false);
+    if (n == "online_players") return socialAsk(social_->stepPlayers(w, code, sounds, seconds, c), true);
+    if (n == "online_player_options") return socialAsk(social_->stepPlayerOptions(w, code, sounds, c), true);
+    return {};
+}
+
+OnlineScreens::Ask OnlineScreens::questionAnswered(bool yes) {
+    if (!social_) return {};
+    SocialScreens::Context c = socialContext();
+    return socialAsk(social_->answered(yes, c), false);
+}
+
+OnlineScreens::Ask OnlineScreens::socialAsk(const SocialScreens::Ask& a, bool players) {
+    using K = SocialScreens::Ask::Kind;
+    switch (a.kind) {
+        case K::Back: {
+            std::string to;
+            to.swap(socialReturn_);
+            if (to.empty()) return {"back", "", false, "", false};
+            return {"", "", false, to, false};
+        }
+        case K::Options:
+            return {"", "", false, players ? "online_player_options" : "online_friend_options", false};
+        case K::List:
+            return {"", "", false, players ? "online_players" : "online_friends", false};
+        case K::Question:
+            question_ = a.text;
+            return {"", "online_ask", false, "", false};
+        case K::Join: {
+            // The friend's game looked up through the list server, then
+            // joined (docs/formats/front-end.md, "Friends and players").
+            const net::online::Friend* f = friends_ ? friends_->find(a.profile) : nullptr;
+            net::online::GameSearch* search = play_ ? play_->search() : nullptr;
+            if (!f || !f->ip || !search) {
+                return {"", "online_game_gone", false, "online_friends", false};
+            }
+            if (net::lan::LanSession* s = lan_.session(); s && s->inSession()) s->leave();
+            search->searchAt({f->ip, f->port});
+            friendJoin_ = true;
+            return {"", "online_joining", false, "", false};
+        }
+        case K::None:
+            break;
+    }
+    return {};
+}
+
+OnlineScreens::Ask OnlineScreens::stepFriendJoin() {
+    net::online::GameSearch* search = play_ ? play_->search() : nullptr;
+    if (!search) {
+        friendJoin_ = false;
+        return {};
+    }
+    if (!search->found().empty() && search->found().front().server.hasKeys()) {
+        friendJoin_ = false;
+        const net::online::FoundGame g = search->found().front();
+        search->cancel();
+        return joinFound(g);
+    }
+    if (!search->done()) return {};
+    // "This game session is no longer available."
+    friendJoin_ = false;
+    Ask a;
+    a.closeMessage = true;
+    a.message = "online_game_gone";
+    a.window = "online_friends";
+    return a;
 }
 
 // --- SCOREBOARD ------------------------------------------------------------------------

@@ -70,7 +70,11 @@ void FriendList::update() {
             f.requestSig = sig;
             f.requestPending = true;
         } else if (m.type == 100) {
-            readStatus(record(m.from, false), m.message);
+            // A status: a friend's (a request of ours answered).
+            Friend& f = record(m.from, false);
+            f.stranger = false;
+            f.requestSent = false;
+            readStatus(f, m.message);
         } else if (m.type == 101) {
             // Only invites to Juiced's own game.
             if (std::atoi(part(m.message, "p").c_str()) != kJuicedProduct) continue;
@@ -86,9 +90,26 @@ void FriendList::update() {
     }
 }
 
+void FriendList::tick() {
+    static constexpr int kTicks = 10;
+    for (Friend& f : friends_) {
+        if (f.requestSent && ++f.requestTicks >= kTicks) {
+            const uint32_t gone = f.profile;
+            drop(gone);
+            return;
+        }
+        if (f.inviteSent && ++f.inviteTicks >= kTicks) {
+            f.inviteSent = false;
+            f.inviteTicks = 0;
+        }
+    }
+}
+
 void FriendList::sendRequest(uint32_t profile) {
     account_.addBuddy(profile);
-    record(profile, true).requestSent = true;
+    Friend& f = record(profile, true);
+    f.requestSent = true;
+    f.requestTicks = 0;
 }
 
 void FriendList::answerRequest(uint32_t profile, bool accept) {
@@ -110,7 +131,9 @@ void FriendList::remove(uint32_t profile) {
 
 void FriendList::invite(uint32_t profile, const std::string& location) {
     account_.invite(profile, location);
-    record(profile, true).inviteSent = true;
+    Friend& f = record(profile, true);
+    f.inviteSent = true;
+    f.inviteTicks = 0;
 }
 
 void FriendList::clearInvite(uint32_t profile) {

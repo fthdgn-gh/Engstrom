@@ -687,6 +687,7 @@ menu    = "MENU"
 follow  = "BACKMENU"
 on.mode = "goto online_mode"
 on.rankings = "goto online_stats"
+on.friends  = "goto online_friends"
 on.back = "goto menu"
 
 [window.online_mode]
@@ -705,6 +706,26 @@ kind = "OnlineBg"
 kind       = "OnlineArcadeSearch"
 on.results = "goto online_arcade_results"
 on.back    = "goto online_main"
+
+[window.online_friends]
+kind    = "OnlineFriends"
+menu    = "M_FRIEND_NAME"
+on.back = "goto online_main"
+
+[window.online_friend_options]
+kind    = "OnlineFriends"
+menu    = "MENU"
+on.back = "goto online_friends"
+
+[window.online_players]
+kind    = "OnlineFriends"
+menu    = "M_PLAYER_NAME"
+on.back = "goto online_main"
+
+[window.online_player_options]
+kind    = "OnlineFriends"
+menu    = "MENU"
+on.back = "goto online_players"
 
 # SCOREBOARD: the leaderboards (the code asks them).
 [window.online_stats]
@@ -765,6 +786,16 @@ choices = "none"
 lines   = [681]
 
 # jettext's "Connection to network lost. Please try again." (110)
+# A friend's options: the code's question (YES / NO).
+[message.online_ask]
+choices         = "yesno"
+online_question = "yes"
+
+# "This game session is no longer available." (a friend's game not found).
+[message.online_game_gone]
+choices   = "ok"
+jet_lines = [108]
+
 [message.online_network_lost]
 choices   = "ok"
 jet_lines = [110]

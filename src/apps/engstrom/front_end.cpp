@@ -194,6 +194,7 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "onlinearcadesearch") online_.openSearch(w);
         if (kind == "onlinearcaderesults") online_.openResults(w);
         if (kind == "onlinestats") online_.openScoreboard(w);
+        if (kind == "onlinefriends") online_.openSocial(w, name);
         if (kind == "onlinebg" && !online_.backdropChild().empty())
             navigator_.request(frontend::Navigator::Move::Open, online_.backdropChild());
         // Split screen's menu: no player 2 yet; SPLITSCREEN with two devices.
@@ -646,6 +647,11 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
         if (!out.empty()) out += "\n";
         out += strings_[size_t(online_.messageLine())];
     }
+    // `online_question`: the online screens' YES / NO question.
+    if (message.get("online_question") == "yes") {
+        if (!out.empty()) out += "\n";
+        out += online_.question();
+    }
     // `mods_detail`: why the mods were not loaded.
     if (message.get("mods_detail") == "yes" && !modsNotice_.empty()) out += "\n" + modsNotice_;
     // `after`: text of the port's own after the lines (the port number).
@@ -766,7 +772,13 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
         followOnline(navigator_.top(), online_.noneFoundAnswered(answer == play::MsgBox::Answer::Yes));
         return;
     }
-    if (name == "online_no_server" || name == "online_error" || name == "online_network_lost") return;
+    if (name == "online_ask") {
+        followOnline(navigator_.top(), online_.questionAnswered(answer == play::MsgBox::Answer::Yes));
+        return;
+    }
+    if (name == "online_no_server" || name == "online_error" || name == "online_network_lost" ||
+        name == "online_game_gone")
+        return;
     if (name == "lan_car_back") {
         if (answer == play::MsgBox::Answer::Yes) {
             custom_.restoreCar();
@@ -1958,6 +1970,13 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         followCustom(name, c);
     } else if (kind == "linksearch") {
         followLan(name, lan_.stepSearch(window(name), code, sounds_, chosenProfile_, seconds));
+    } else if ((kind == "linklobby" || kind == "linkselcar") && lan_.online() &&
+               (code == frontend::UiCode::Select4 || code == frontend::UiCode::Select5)) {
+        // Online: PLAYERS (SELECT4) and FRIENDS (SELECT5) over the session.
+        sounds_.play("CLICK");
+        online_.socialFrom(name);
+        navigator_.request(frontend::Navigator::Move::SwitchTo,
+                           code == frontend::UiCode::Select4 ? "online_players" : "online_friends");
     } else if (kind == "linklobby") {
         followLan(name, lan_.stepLobby(window(name), code, sounds_));
     } else if (kind == "linkselcar") {
@@ -1972,6 +1991,8 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         followOnline(name, online_.stepMode(window(name), code, sounds_));
     } else if (kind == "onlinearcaderesults") {
         followOnline(name, online_.stepResults(window(name), code, sounds_, seconds));
+    } else if (kind == "onlinefriends") {
+        followOnline(name, online_.stepSocial(window(name), name, code, sounds_, seconds));
     } else if (kind == "onlinestats") {
         followOnline(name, online_.stepScoreboard(window(name), code, sounds_, seconds));
     } else if (kind == "onlinearcadesearch") {

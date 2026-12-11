@@ -77,8 +77,9 @@ void Matchmaking::host(const HostedGame& game, const Address& master) {
     h.localAddresses = {hooks_.privateIp};
     h.localPort = transport_.gamePort();
     h.random = hooks_.random;
-    h.publicAddress = [this](uint32_t ip, uint16_t) {
+    h.publicAddress = [this](uint32_t ip, uint16_t port) {
         ourPublicIp_ = ip;
+        ourPublicPort_ = port;
         listed_ = true;
     };
     h.natCookie = [this](uint32_t cookie) {

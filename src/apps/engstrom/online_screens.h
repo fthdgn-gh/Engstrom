@@ -15,12 +15,14 @@
 #include "frontend/ui_sounds.h"
 #include "lan_screens.h"
 #include "net/online/accounts.h"
+#include "net/online/friends.h"
 #include "net/online/online_login.h"
 #include "net/online/online_network.h"
 #include "net/online/online_play.h"
 #include "net/online/online_stats.h"
 #include "play/front_end_window.h"
 #include "scoreboard_screen.h"
+#include "social_screens.h"
 
 #include <cstdint>
 #include <functional>
@@ -132,6 +134,17 @@ public:
     void openScoreboard(play::FrontEndWindow& w);
     Ask stepScoreboard(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds, float seconds);
 
+    // --- FRIENDS and PLAYERS (and their options) ---
+    void openSocial(play::FrontEndWindow& w, const std::string& name);
+    Ask stepSocial(play::FrontEndWindow& w, const std::string& name, frontend::UiCode code, frontend::UiSounds& sounds,
+                   float seconds);
+    // Their YES / NO box: its text, and the answer.
+    const std::string& question() const { return question_; }
+    // Opened over a session window (its SELECT4 / SELECT5): BACK goes back
+    // to it, else to ONLINE.
+    void socialFrom(const std::string& window) { socialReturn_ = window; }
+    Ask questionAnswered(bool yes);
+
     // "No game sessions found. Do you want to create one?" answered.
     Ask noneFoundAnswered(bool yes);
 
@@ -183,6 +196,25 @@ private:
     std::unique_ptr<net::online::OnlineStats> stats_;
     bool raceReported_ = false;  // this race's start was reported
     std::unique_ptr<ScoreboardScreen> scoreboard_;
+    // The friends (with the login), the players met, the social windows.
+    std::unique_ptr<net::online::FriendList> friends_;
+    std::vector<SocialScreens::Player> met_;
+    std::unique_ptr<SocialScreens> social_;
+    std::string question_;
+    std::string socialReturn_;
+    Ask socialAsk(const SocialScreens::Ask& a, bool players);
+    SocialScreens::Context socialContext();
+    bool friendJoin_ = false;  // looking up a friend's game to join it
+    Ask stepFriendJoin();
+    // Our status (online, or playing in a game): what was last sent, and the
+    // wait before a change goes (the original's 1 s).
+    std::string statusSent_ = "-";
+    float statusWait_ = 0;
+    void keepStatus(float seconds);
+    // The game we are in: hosted (its random session id) or joined.
+    uint32_t hostedSession_ = 0;
+    net::Address joinedGame_;
+    uint32_t joinedSession_ = 0;
     std::string nick_;  // the account logged in with
     int messageLine_ = 0;
 

@@ -23,12 +23,13 @@ struct Friend {
     uint32_t ip = 0;  // host order
     uint16_t port = 0;
     int session = 0;
-    bool stranger = false;        // known only by a request or an invite, not a friend
-    bool requestPending = false;  // they asked to be our friend
-    std::string requestSig;       // the server's signature, sent back with the yes
-    bool requestSent = false;     // we asked them
-    bool invitePending = false;   // they invited us to their game
-    bool inviteSent = false;      // we invited them
+    bool stranger = false;                  // known only by a request or an invite, not a friend
+    bool requestPending = false;            // they asked to be our friend
+    std::string requestSig;                 // the server's signature, sent back with the yes
+    bool requestSent = false;               // we asked them
+    bool invitePending = false;             // they invited us to their game
+    bool inviteSent = false;                // we invited them
+    int requestTicks = 0, inviteTicks = 0;  // ticks since (tick())
 };
 
 class FriendList {
@@ -37,6 +38,10 @@ public:
 
     // Reads what the server sent.
     void update();
+    // The original's tick, at each refill of the friends' window: a request
+    // sent is forgotten (its record dropped) at the 10th, an invite sent at
+    // its 10th.
+    void tick();
     const std::vector<Friend>& friends() const { return friends_; }
     const Friend* find(uint32_t profile) const;
 

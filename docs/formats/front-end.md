@@ -674,9 +674,33 @@ the district's routes of three kinds (which kinds is open); Engstrom
 lists its circuits, their reverses and its sprint (the routes whose best
 laps are reported), captioned as the custom race's.
 
+**FRIENDS and PLAYERS** (`online_friends`, `online_players`, each with an
+options window). FRIENDS opens from ONLINE; inside a session, PLAYERS is
+SELECT4 and FRIENDS SELECT5 (pad RB / LB), and BACK returns to the
+session's window. The lists refill every second: FRIENDS in the account's
+record order, with the state (1968 Playing, 1493 Online, 1967 Offline)
+and an icon, the first that fits: game invite received, invite sent,
+friend request received, request sent, online. A sent request or invite
+with no answer is forgotten after ten refills. PLAYERS lists the
+session's other players, then the players met before (Engstrom keeps the
+last 20). Below the list, the selected player's stats: RATING, RANK ("-"
+for none), WINS, RACES (wins + losses) and DISCONNECTS as a share of the
+races. A friend's options: a request received offers 707 accept / 708
+decline (accepting one from a stranger asks 695 "Send friend request"
+back); an invite received 710 / 711 / 712; otherwise 713 JOIN (a friend in
+another game), 715 INVITE (while in a session) and 712 REMOVE (asks
+1971). Joining or accepting an invite asks first (520 outside a session,
+1598 as host, 1537 as client; a client joining needs no question), then
+looks up the friend's game through the list server; a game not found
+shows jettext 108. A player's options hold only 695, for one who is not a
+friend; the voice items are unreachable on PC. The status sent to friends
+is Online, or Playing with the game's location
+(`juicedpc://<ip>:<port>/?session=<id>`), about a second after it
+changes; the host's session id is random, as the original's.
+
 The port: `engstrom::OnlineScreens`, `engstrom::ScoreboardScreen`,
-`net::online::OnlinePlay`. Not yet: the online career, FRIENDS, PLAYERS,
-voice. The CREATE and SEARCH choices are kept in the profile's
+`engstrom::SocialScreens`, `net::online::OnlinePlay`. Not yet: the online
+career, voice. The CREATE and SEARCH choices are kept in the profile's
 `settings.dat` (0x165, 0x19d) on SUBMIT, as the game does.
 
 ## Open

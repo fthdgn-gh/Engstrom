@@ -27,7 +27,21 @@ std::vector<std::string> GameSearch::arcadeKeys() {
     return {"key50", "key51", "key52", "key53", "key54", "key55", "key56", "key58", "key57", "key65"};
 }
 
+void GameSearch::searchAt(const Address& server) {
+    list_.cancel();
+    found_.clear();
+    most_ = 1;
+    done_ = false;
+    single_ = true;
+    searching_ = sinceAsked_ = 0;
+    list_.changed = [this, server](size_t i) {
+        if (i < list_.servers().size() && list_.servers()[i].publicAddress == server) take(list_.servers()[i]);
+    };
+    list_.askAgain(server);
+}
+
 void GameSearch::searchArcade(const ArcadeCriteria& criteria, bool quick) {
+    single_ = false;
     found_.clear();
     most_ = quick ? 5 : 25;
     done_ = false;
@@ -86,6 +100,15 @@ void GameSearch::take(const ListedServer& s) {
 void GameSearch::update(float seconds) {
     list_.update(seconds);
     if (done_) return;
+    if (single_) {
+        // The one game: its keys, or the search's time.
+        searching_ += seconds;
+        if ((!found_.empty() && found_.front().server.hasKeys()) || searching_ > kSearchLasts) {
+            list_.cancel();
+            done_ = true;
+        }
+        return;
+    }
     if (list_.done()) {
         done_ = true;
         return;
