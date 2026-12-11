@@ -127,7 +127,7 @@ void LanTransport::update(float seconds) {
         if (searchTimer_ > kSearchEvery) {
             searchTimer_ = 0;
             const std::vector<uint8_t> s = search(nonce_);
-            searchPort_.send({kBroadcastIp, kSearchPort}, s.data(), s.size());
+            searchPort_.send({kBroadcastIp, hooks_.searchTo}, s.data(), s.size());
         }
         for (FoundGame& g : games_) resetOrAdd(g.age);
         games_.erase(std::remove_if(games_.begin(), games_.end(),
@@ -191,13 +191,13 @@ void LanTransport::receiveSearchPort() {
             reply.name = name_;
             reply.players = totalPlayers_;
             reply.most = most_;
-            reply.host = {local, kGamePort};
+            reply.host = {local, hooks_.gamePort};
             const std::vector<uint8_t> r = searchReply(reply);
             // Broadcast as the game does, and to the searcher too: a broadcast
             // leaves by one network adapter only, which may not be the
             // searcher's. The game takes either (it matches the nonce).
-            searchPort_.send({kBroadcastIp, kSearchPort}, r.data(), r.size());
-            if (from.port == kSearchPort) searchPort_.send(from, r.data(), r.size());
+            searchPort_.send({kBroadcastIp, hooks_.searchTo}, r.data(), r.size());
+            if (from.port == hooks_.searchTo) searchPort_.send(from, r.data(), r.size());
         } else if (data[0] == type::kSearchReply && mode_ == Mode::Searching) {
             const auto reply = readSearchReply(data);
             if (!reply || reply->nonce != nonce_) continue;
@@ -317,7 +317,7 @@ void LanTransport::onJoinRequest(const Address& from, int players) {
     // The original game sends to the address written here; Engstrom to the
     // one it joined.
     if (local == 0) core::logWarning("lan: no route back to " + toString(from) + ": the original game cannot join us");
-    sendTo(from, machine({kHost, localPlayers_, {local, kGamePort}}), true);
+    sendTo(from, machine({kHost, localPlayers_, {local, hooks_.gamePort}}), true);
     for (const Machine& m : older) {
         sendTo(m.address, machine({id, players, from}), true);
         sendTo(from, machine({m.id, m.players, m.address}), true);

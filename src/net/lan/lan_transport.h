@@ -58,6 +58,11 @@ public:
         std::function<uint32_t(uint32_t ip)> localAddressToward;
         // 32 random bits: nonces and the first sequence number.
         std::function<uint32_t()> random;
+        // The game port this machine is reached on (gamePort's), and the port
+        // searches and their replies go to. The game's 8667 and 8666; other
+        // values only for two copies on one machine (testing).
+        uint16_t gamePort = kGamePort;
+        uint16_t searchTo = kSearchPort;
     };
 
     // `searchPort` is bound to 8666 with broadcast; `gamePort` to 8667. The
