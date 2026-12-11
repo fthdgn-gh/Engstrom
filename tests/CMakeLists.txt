@@ -84,6 +84,11 @@ endif()
 target_compile_options(tcp_stream_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME tcp_stream COMMAND tcp_stream_test)
 
+add_executable(online_test online_test.cpp)
+target_link_libraries(online_test PRIVATE engstrom_net)
+target_compile_options(online_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME online COMMAND online_test)
+
 add_executable(lan_session_test lan_session_test.cpp)
 target_link_libraries(lan_session_test PRIVATE engstrom_net)
 target_compile_options(lan_session_test PRIVATE ${ENGSTROM_WARNINGS})

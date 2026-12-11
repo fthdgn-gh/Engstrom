@@ -49,6 +49,34 @@ void LanTransport::join(const FoundGame& game, int players) {
     sendTo(hostAt_, numbered(type::kJoin, uint32_t(players)), true);
 }
 
+void LanTransport::startJoin(int players) {
+    leave();
+    mode_ = Mode::Joining;
+    localPlayers_ = players;
+    joinTimer_ = 0;
+}
+
+uint32_t LanTransport::addPeer(uint32_t id, const Address& address, int players) {
+    if (mode_ == Mode::Hosting) {
+        for (const Machine& m : machines_) {
+            if (m.address == address) return m.id;  // already in
+        }
+        if (players < 1 || totalPlayers_ + players > most_) return kEveryone;
+        id = sequence_++;
+        while (id == kHost || id == kEveryone || id == kThisMachine) id = sequence_++;
+        addMachine(id, address, players);
+        return id;
+    }
+    if (mode_ != Mode::Joining && mode_ != Mode::Joined) return kEveryone;
+    if (id == kHost) hostAt_ = address;
+    onMachine({id, players, address});
+    return id;
+}
+
+bool LanTransport::sendDatagram(const Address& to, const std::vector<uint8_t>& data) {
+    return gamePort_.send(to, data.data(), data.size());
+}
+
 void LanTransport::leave() {
     if (inGame()) {
         for (const Machine& m : machines_) sendRaw(m.address, {type::kLeave});
@@ -130,9 +158,9 @@ void LanTransport::update(float seconds) {
             searchPort_.send({kBroadcastIp, hooks_.searchTo}, s.data(), s.size());
         }
         for (FoundGame& g : games_) resetOrAdd(g.age);
-        games_.erase(std::remove_if(games_.begin(), games_.end(),
-                                    [](const FoundGame& g) { return g.age > kGameDropped; }),
-                     games_.end());
+        games_.erase(
+            std::remove_if(games_.begin(), games_.end(), [](const FoundGame& g) { return g.age > kGameDropped; }),
+            games_.end());
     }
     if (mode_ == Mode::Joining) {
         joinTimer_ += seconds;
@@ -222,6 +250,7 @@ void LanTransport::receiveGamePort() {
     std::vector<uint8_t> data;
     while (gamePort_.receive(from, data)) {
         if (data.empty()) continue;
+        if (rawHandler_ && rawHandler_(from, data.data(), data.size())) continue;
         scramble(data.data(), data.size());
         handle(from, data, 0);
     }
@@ -295,8 +324,11 @@ void LanTransport::handle(const Address& from, const std::vector<uint8_t>& plain
         case type::kMachine:
             if (const auto note = readMachine(plain, at)) onMachine(*note);
             return;
+        case type::kMatch:
+            if (matchHandler_) matchHandler_(from, std::vector<uint8_t>(plain.begin() + long(at), plain.end()));
+            return;
         default:
-            return;  // 0xd2, 0xd3, 0xd6 (we send no pings), 0xdc..0xde
+            return;  // 0xd3, 0xd6 (we send no pings), 0xdc..0xde
     }
 }
 
@@ -365,8 +397,9 @@ void LanTransport::dropMachine(size_t index, bool timedOut, bool tell) {
     const Machine m = machines_[index];
     machines_.erase(machines_.begin() + long(index));
     if (mode_ == Mode::Hosting) totalPlayers_ -= m.players;
-    pending_.erase(std::remove_if(pending_.begin(), pending_.end(), [&](const Pending& p) { return p.to == m.address; }),
-                   pending_.end());
+    pending_.erase(
+        std::remove_if(pending_.begin(), pending_.end(), [&](const Pending& p) { return p.to == m.address; }),
+        pending_.end());
     if (!tell) return;
     if (m.id == kHost && mode_ != Mode::Hosting) {
         core::logInfo(timedOut ? "lan: the host timed out" : "lan: the host left");

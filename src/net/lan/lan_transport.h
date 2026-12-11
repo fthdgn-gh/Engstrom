@@ -30,13 +30,13 @@ struct FoundGame {
 // Something that happened, for the session layer.
 struct LanEvent {
     enum class Kind {
-        Joined,          // we are in the host's game (the host's own machine note arrived)
-        MachineJoined,   // `machine` (its id and players) is in the game
-        MachineLeft,     // `machine` left (`timedOut`: unheard for 25 s)
-        Message,         // a session message from `machine`
-        Refused,         // the host refused us (full)
-        JoinTimedOut,    // no answer from the host for 15 s
-        HostLeft,        // the host left (`timedOut` as above): the game is over
+        Joined,         // we are in the host's game (the host's own machine note arrived)
+        MachineJoined,  // `machine` (its id and players) is in the game
+        MachineLeft,    // `machine` left (`timedOut`: unheard for 25 s)
+        Message,        // a session message from `machine`
+        Refused,        // the host refused us (full)
+        JoinTimedOut,   // no answer from the host for 15 s
+        HostLeft,       // the host left (`timedOut` as above): the game is over
     };
     Kind kind = Kind::Message;
     uint32_t machine = 0;
@@ -84,6 +84,34 @@ public:
     // Sends a session message to a machine by id, or to kEveryone. False when
     // there is no such machine or the network refused it.
     bool send(uint32_t machine, const std::vector<uint8_t>& message, bool reliable);
+
+    // --- The online game (docs/formats/online.md) rides on the same socket ---
+
+    // Datagrams on the game port that another protocol owns (the master
+    // server's queries, NAT negotiation): the handler sees each one as it
+    // came, before anything else, and returns true when it was its own.
+    using RawHandler = std::function<bool(const Address& from, const uint8_t* data, size_t size)>;
+    void setRawHandler(RawHandler handler) { rawHandler_ = std::move(handler); }
+    // The matchmaking's 0xd2 messages, whole (0xd2 first), from any address.
+    using MatchHandler = std::function<void(const Address& from, const std::vector<uint8_t>& message)>;
+    void setMatchHandler(MatchHandler handler) { matchHandler_ = std::move(handler); }
+    // A datagram as it is, from the game port (another protocol's).
+    bool sendDatagram(const Address& to, const std::vector<uint8_t>& data);
+    // A message, scrambled, to an address that need not be a machine of the
+    // game (the matchmaking's).
+    bool sendToAddress(const Address& to, const std::vector<uint8_t>& message, bool reliable) {
+        return sendTo(to, message, reliable);
+    }
+    // Joining a game the matchmaking found, with our `players`: no join
+    // request is sent; addMachine(kHost, ...) completes it, the 15 s give-up
+    // ends it.
+    void startJoin(int players);
+    // A machine the matchmaking brought in. On the host: a new id, or
+    // kEveryone when the game has no room for `players`. On a client the id
+    // the host gave (kHost: the join is complete).
+    uint32_t addPeer(uint32_t id, const Address& address, int players);
+    // The game port's number (the one the master server is told).
+    uint16_t gamePort() const { return hooks_.gamePort; }
 
     // Time passes: resends, keep-alive, time-outs, the search; then everything
     // that arrived.
@@ -158,6 +186,8 @@ private:
     std::vector<Pending> pending_;
     std::vector<Seen> seen_;
     std::vector<LanEvent> events_;
+    RawHandler rawHandler_;
+    MatchHandler matchHandler_;
 };
 
 } // namespace net::lan

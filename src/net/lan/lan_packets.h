@@ -20,6 +20,8 @@ constexpr uint16_t kGamePort = 8667;
 constexpr int kMostPlayers = 6;  // a LAN game
 
 namespace type {
+// The online game's matchmaking (docs/formats/online.md), passed on whole.
+constexpr uint8_t kMatch = 0xd2;
 constexpr uint8_t kAck = 0xd4;
 constexpr uint8_t kReliable = 0xd5;
 constexpr uint8_t kPingAnswer = 0xd6;
