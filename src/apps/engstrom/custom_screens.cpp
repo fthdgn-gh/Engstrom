@@ -82,6 +82,7 @@ const std::vector<std::string>& CustomScreens::groupCars() const {
 }
 
 std::unique_ptr<game::ArcadeUnlocks> CustomScreens::makeUnlocks() const {
+    if (shared_) return std::make_unique<game::ArcadeUnlocks>(game::ArcadeUnlocks::everything());
     if (!save_) return std::make_unique<game::ArcadeUnlocks>(progress_, races_);
     return std::make_unique<game::ArcadeUnlocks>(progress_, races_, *save_, assets::readNumberedList("car-table.toml"),
                                                  assets::readRouteList());
@@ -200,6 +201,11 @@ assets::CarLook CustomScreens::carLook() {
 }
 
 assets::CarLook CustomScreens::lookOf(const game::CustomChoices::Car& car, uint32_t seed) {
+    return dressed(car, seed).second;
+}
+
+std::pair<game::RaceEntry, assets::CarLook> CustomScreens::dressed(const game::CustomChoices::Car& car,
+                                                                   uint32_t seed) {
     game::RaceSpec one;
     game::RaceSpecCar player;
     player.car = car.car;
@@ -215,7 +221,8 @@ assets::CarLook CustomScreens::lookOf(const game::CustomChoices::Car& car, uint3
     const std::vector<game::RaceEntry> entries = game::arcadeEntries(one, {}, &parts_->catalogue);
     const std::vector<assets::CarLook> looks =
         game::arcadeLooks(one, entries, parts_->carDefs, parts_->catalogue, game::loadLookTables(installDir_));
-    return looks.empty() ? assets::CarLook{} : looks[0];
+    if (entries.empty() || looks.empty()) return {};
+    return {entries[0], looks[0]};
 }
 
 std::string CustomScreens::flagFor(const std::string& country) {
@@ -279,7 +286,7 @@ int CustomScreens::carBhp(const std::string& car, int modLevel, int partsLevel) 
     return bhp_[key] = bhp;
 }
 
-void CustomScreens::showCar(play::FrontEndWindow& w) {
+void CustomScreens::pickShown() {
     const std::vector<std::string>& cars = groupCars();
     if (cars.empty()) return;
     choices_.car = cars[carSlot_ % cars.size()];
@@ -293,6 +300,11 @@ void CustomScreens::showCar(play::FrontEndWindow& w) {
     const auto own = collection_.find(core::toLower(choices_.car));
     choices_.hasColour = own != collection_.end();
     if (choices_.hasColour) choices_.colour = own->second;
+}
+
+void CustomScreens::showCar(play::FrontEndWindow& w) {
+    if (groupCars().empty()) return;
+    pickShown();
     scene::UiScreen& s = w.screen();
     const assets::CarDef* def = cars_.find(choices_.car);
     s.setText("CARNAME", def ? def->displayName : choices_.car);
@@ -357,7 +369,7 @@ CustomScreens::Choice CustomScreens::stepCar(play::FrontEndWindow& w, frontend::
             break;
         case C::Select:
             if (locked) return Choice::Locked;
-            if (choices_.modLevel == 0) return Choice::AskMod;
+            if (choices_.modLevel == 0 && !shared_) return Choice::AskMod;  // (no AUTO-MOD CAR? in the LAN game)
             return Choice::Enter;
         case C::Back:
             return Choice::Back;
@@ -576,12 +588,14 @@ CustomScreens::Choice CustomScreens::stepSetup(play::FrontEndWindow& w, frontend
     if (!menu || !menu->selectedItem()) return Choice::None;
     sounds.play("CLICK");
     const bool p2p = game::routeKind(choices_.route) == game::RouteKind::PointToPoint;
-    const CustomPage next = game::nextCustomPage(choices_.type, page_, p2p, choices_.players);
+    CustomPage next = game::nextCustomPage(choices_.type, page_, p2p, choices_.players);
+    if (shared_ && next == CustomPage::Cars) next = CustomPage::Go;  // the LAN game has no opponents
     if (next != CustomPage::Go) {
         page_ = next;
         showPage(w);
         return Choice::None;
     }
+    if (shared_) return Choice::Go;  // (the LAN game builds its race from the session)
     // Sprint and Show Off take the district's route of their kind.
     if (choices_.type == CustomType::Sprint || choices_.type == CustomType::ShowOff) {
         const auto route =
@@ -616,6 +630,72 @@ void CustomScreens::stepViews(play::FrontEndWindow& w, float seconds) {
         turntable_->step(seconds);
         w.screen().setAlpha("CARFADE", 1.0f - turntable_->visibility());
     }
+}
+
+// --- The LAN game's set-up ----------------------------------------------------------
+
+void CustomScreens::setShared(bool shared) {
+    if (shared == shared_) return;
+    shared_ = shared;
+    unlocks_.reset();  // made again as the screens open: everything open, or the player's own
+    followed_.clear();
+    if (shared) {
+        choices_.players = 1;
+        choices_.type = CustomType::Race;
+        choices_.opponents = 0;
+    }
+}
+
+void CustomScreens::followGroup(play::FrontEndWindow& w, int group) {
+    frontend::Menu* menu = w.menus().find("MENU");
+    if (!menu || group < 0 || size_t(group) >= menu->items().size() || menu->selected() == group) return;
+    menu->select(group);
+    showGroup(w);
+}
+
+void CustomScreens::followSetup(play::FrontEndWindow& w, CustomPage page, const std::string& district,
+                                const std::string& route, int laps, int timeOfDay, bool wet) {
+    const std::string key = std::to_string(int(page)) + "/" + district + "/" + route + "/" + std::to_string(laps) +
+                            "/" + std::to_string(timeOfDay) + "/" + (wet ? "wet" : "dry");
+    if (key == followed_) return;
+    followed_ = key;
+    for (size_t d = 0; d < districts_.size(); ++d) {
+        if (core::toLower(districts_[d]) == core::toLower(district)) lastDistrict_ = int(d);
+    }
+    if (!district.empty()) choices_.district = district;
+    if (!route.empty()) choices_.route = route;
+    if (laps >= 1 && laps <= 6) choices_.laps = laps;
+    if (timeOfDay >= 1 && timeOfDay <= 4) choices_.timeOfDay = timeOfDay;
+    choices_.wet = wet;
+    page_ = page;
+    showPage(w);
+}
+
+std::string CustomScreens::districtCaption(const std::string& district) const {
+    for (size_t d = 0; d < districts_.size(); ++d) {
+        if (core::toLower(districts_[d]) == core::toLower(district)) return line(kDistricts + d);
+    }
+    return district;
+}
+
+std::string CustomScreens::carCaption(const std::string& car) const {
+    const assets::CarDef* def = cars_.find(car);
+    return def ? def->displayName : car;
+}
+
+std::pair<game::RaceEntry, assets::CarLook> CustomScreens::sharedCar() {
+    if (!unlocks_) unlocks_ = makeUnlocks();
+    if (groupCars().empty()) return {};
+    if (carSlot_ >= groupCars().size()) carSlot_ = 0;
+    pickShown();
+    game::CustomChoices::Car car;
+    car.car = choices_.car;
+    car.paint = choices_.paint;
+    car.hasColour = choices_.paint < 0 && choices_.hasColour;
+    car.colour = choices_.colour;
+    car.dialColour = choices_.dialColour;
+    car.modLevel = choices_.modLevel;
+    return dressed(car, seed_);
 }
 
 // --- Loading --------------------------------------------------------------------------

@@ -489,7 +489,7 @@ void RaceSession::step() {
         const float clock = phase_ != Phase::Countdown ? kStep : 0.0f;
         if (car.race.update(progressLines_[0], driven.empty() ? progressLines_[0] : driven, positionOf(*car.vehicle),
                             laps_, clock) &&
-            !car.finished && showOffMinutes_ <= 0.0f) {
+            !car.finished && !car.remote && showOffMinutes_ <= 0.0f) {
             finishCar(car, Completed);
         }
         // Facing away from the line ahead (the AI's look: docs/formats/game-modes.md,
@@ -621,6 +621,15 @@ void RaceSession::finishNow() {
         car->race.finishAt(time);
         if (car->seat == 0) finishReason_ = Completed;
     }
+}
+
+void RaceSession::finishRemote(int index, float raceTime) {
+    Car& car = cars_[size_t(index)];
+    if (car.finished) return;
+    car.finished = true;
+    car.finishTime = raceTime;
+    car.place = ++finishers_;
+    car.race.finishAt(raceTime);
 }
 
 void RaceSession::finishCar(Car& car, int reason) {

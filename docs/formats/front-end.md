@@ -470,6 +470,69 @@ then the general one (the first `rand() % 13`, then +1 round 13). A team
 race is one with more than one driver per crew; the game's test also leaves
 out race mode 9. The port: `game::LoadingTips`.
 
+## LAN
+
+The LAN game's windows (the session itself: network.md). MULTIPLAY starts
+the network (no network: box 513) and opens `link_search` with one local
+player. The `multi` window, reached only after a split-screen race, names
+its link row LAN MODE (1661) and goes to the same place. Engstrom's
+MULTIPLAY opens `multi` (the split-screen decision), LAN MODE then the game
+list.
+
+- **`link_search`**: GAMELIST, rebuilt every second while not joining: NEW
+  GAME (1647), then each game found as `<name> (<players>/<most>)`; the
+  highlight stays on its game by address. NEW GAME hosts under the profile's
+  name (16 characters for the player, 31 for the game), at most 6 players,
+  then `link_lobby`. A game joins behind JOINING GAME... (680, no buttons);
+  the host's answer closes it and opens `link_lobby`; a refusal says "This
+  game session is full" (1635), no answer "The connection to the host has
+  failed." (1645), and the list stays with the search restarted. BACK lets
+  the network go.
+- **`link_lobby`**: six slots in lobby-points order (most first): the
+  name, POINTS and RACES; the CPU icon for a machine's second player; the
+  player icon for the host machine's player, by the game's test of the
+  unsorted list's player at the slot's place (so after a sort that moves
+  players it can mark another slot; Engstrom keeps the test). CLIENTTEXT is
+  hidden on both sides, the friends, players and ratings off line; a client
+  has no SELECT. The host's SELECT: stage 1, `instant_manu`, with any number
+  of players.
+- **The set-up**: the custom race's `instant_manu` and `instant_setup`,
+  shared. Locked cars are not greyed. The host's highlighted group goes out
+  (0x08) as it changes and on SELECT (no `instant_selcar` or race type: on
+  to `instant_setup`). The setup opening sends 3 laps, a 3-minute limit, a
+  time of day of 1..3 at random (never night) and dry; each page sets its
+  stage as it fills and sends its value as the highlight changes; the
+  pages: district, route, laps (not for a point-to-point), time of day,
+  weather; then no opponents, stage 8 and `link_selcar`. A client's title
+  reads "please wait..." (1551), its OK hidden; it shows the host's page and
+  value with its keys off. (**Open:** whether every district and route is
+  offered on the network; Engstrom offers them all.)
+- **`link_selcar`**: six slots in the session's player order: the name,
+  READY or the cross, the car; LOCATION, ROUTE (POINT-TO-POINT, or the route's
+  number, then Reversed) and LAPS ("-" for a point-to-point, whose laps the
+  host sets to 1). The player's car is the group's car the car screen last
+  showed, sent as the window opens. SELECT turns ready on and off; CHANGE CAR
+  (while not ready) opens `instant_selcar`, whose SELECT comes back (the car
+  sent again) and whose BACK asks "Back out? / ARE YOU SURE?" (422, 86),
+  YES keeping the car before. COUNTDOWN shows the launch count under 15 s
+  ("1" in its last second). The launch: the loading screen on every machine.
+- **BACK** in a session window asks, starting on NO: the host in the lobby
+  1598, the host past it 1536, a client 1537. YES: the host past the lobby
+  takes everyone back to it (stage 0); otherwise the machine leaves for
+  `link_search`. At the car choice BACK also takes the ready back.
+- **After the race**: the lobby while the session lasts, else the game
+  list. The host gone: "Host has left the game" (49), or 1645 when it went
+  silent. Engstrom says it once the game list is back (the game opens the
+  pause first in the race).
+
+The race shows "NEW LEADER" (1633) or "1st" with the name, "Race ends in n
+seconds" (1616, 1617), and a watcher's "Spectator ... has joined / has left"
+(55, 52, 51; **Open:** the watching machine's own view, `hud_spectator`).
+Engstrom's LAN race has no results menu or restart (**Open:** the results
+and pause windows' network rows).
+
+The port: `engstrom::LanScreens`, `play::LanRace`.
+
 ## Open
 
 - The startup screen's real duration, and whether the disclaimer's 5 s

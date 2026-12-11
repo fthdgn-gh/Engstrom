@@ -261,7 +261,7 @@ void LanSession::onMessage(uint32_t from, const std::vector<uint8_t>& m) {
         case msg::kLaps:
         case msg::kTimeOfDay:
         case msg::kWeather:
-        case msg::kRaceType:
+        case msg::kCarGroup:
         case msg::kTimeLimit:
             if (auto v = readValue(m)) {
                 const int32_t value = int32_t(*v);
@@ -275,8 +275,8 @@ void LanSession::onMessage(uint32_t from, const std::vector<uint8_t>& m) {
                     case msg::kWeather:
                         settings_.weather = value;
                         break;
-                    case msg::kRaceType:
-                        settings_.raceType = value;
+                    case msg::kCarGroup:
+                        settings_.carGroup = value;
                         break;
                     default:
                         settings_.timeLimit = value;
@@ -577,10 +577,10 @@ void LanSession::setWeather(int32_t value) {
     sendSetting(withValue(msg::kWeather, uint32_t(value)));
 }
 
-void LanSession::setRaceType(int32_t value) {
+void LanSession::setCarGroup(int32_t value) {
     if (!transport_.hosting()) return;
-    settings_.raceType = value;
-    sendSetting(withValue(msg::kRaceType, uint32_t(value)));
+    settings_.carGroup = value;
+    sendSetting(withValue(msg::kCarGroup, uint32_t(value)));
 }
 
 void LanSession::setTimeLimit(int32_t minutes) {

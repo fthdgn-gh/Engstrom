@@ -29,7 +29,7 @@ public:
     // to the session's start clock, the go at its race stage.
     void beforeSteps(game::RaceSession& race);
     // After them: this machine's cars' states, their finishes.
-    void afterSteps(const game::RaceSession& race, bool paused);
+    void afterSteps(game::RaceSession& race, bool paused);
     // The session's events of this frame: notices for the HUD (texts from the
     // game's string table `strings`).
     std::vector<std::string> notices(const std::vector<net::lan::SessionEvent>& events,

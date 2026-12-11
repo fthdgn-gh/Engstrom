@@ -18,7 +18,7 @@ namespace play {
 
 class MsgBox {
 public:
-    enum class Choices { Ok, YesNo };
+    enum class Choices { Ok, YesNo, None };  // None: a notice the code closes (JOINING GAME...)
     // `navigator`: where the box's menu selection is remembered.
     MsgBox(gfx::Device& device, const ScreenSettings& settings, const std::string& text, Choices choices,
            const frontend::Navigator& navigator);

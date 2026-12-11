@@ -265,10 +265,10 @@ also sends the newcomer **0x02** with its first player's car.
 | 0x02 | 0x7c | yes | `[4]` index, `[8]` car block | a player choosing a car, to all; and to a newcomer | the player's car |
 | 0x03 | 0x21 | yes | `[1]` district key, 32 bytes | host, setting up | the district |
 | 0x04 | 0x21 | yes | `[1]` route key, 32 bytes | host | the route |
-| 0x05 | 8 | yes | `[4]` laps | host; also on reaching the car choice with a point-to-point route (**Open:** the value then) | the laps |
+| 0x05 | 8 | yes | `[4]` laps | host; also on reaching the car choice with a point-to-point route: 1 | the laps |
 | 0x06 | 8 | yes | `[4]` time of day | host | |
 | 0x07 | 8 | yes | `[4]` weather (1 clear, 2 wet) | host | |
-| 0x08 | 8 | yes | `[4]` race type | host | |
+| 0x08 | 8 | yes | `[4]` the car group (0..7; the game's code calls it the race type, and online it can be one, but on LAN it goes to the car group the car screens list) | host, choosing the group | |
 | 0x09 | 8 | yes | `[4]` time limit, minutes (1, 3 or 5) | host | |
 | 0x0a | 0x60 | yes | the session state, below | host, at each stage change, to all; to a newcomer | applied only when its sequence is newer than the last one seen |
 | 0x0b | 0x80 | yes | `[4]` index, `[8]` ready, `[0xc]` car block | a player turning ready or not, again every 2 s at the car choice | ready; the car when ready; a host player's ready starts the 30 s count |
@@ -282,7 +282,7 @@ also sends the newcomer **0x02** with its first player's car.
 | 0x14 | 0x4c | no | `[4]` index, `[8]` the sender's race clock, `[0xc]` car state (below) | each racing player, every 0.1 s (4 players: 0.12, 5: 0.16, 6: 0.2) | the remote car |
 | 0x15 | 0xc | no | `[4]` index, `[8]` one byte of loose-part bits | every 5 s in the race | which body parts have come off |
 | 0x17 | 0xc | yes | `[4]` index, `[8]` place | host, to a player's machine when its place changes | the place |
-| 0x18 | 0xc | yes | `[4]` machine, `[8]` byte index: the new leader | host, to each remote player (twice to a machine with two) | the new-leader notice (**Open:** which text line; "NEW LEADER" fits) |
+| 0x18 | 0xc | yes | `[4]` machine, `[8]` byte index: the new leader | host, to each remote player (twice to a machine with two) | the new-leader notice ("NEW LEADER", english.txt 1633) |
 | 0x19 | 0xc | | `[4]` index, `[8]` score | Show Off | |
 | 0x1a | 0xc | yes | `[4]` index, `[8]` move | Show Off, a special move | its notice |
 | 0x1b | 0xc | yes | `[4]` index, `[8]` points total | team races, Show Off | the points |
@@ -428,8 +428,8 @@ The host moves the session through stages and announces each with 0x0a:
 | Stage | What |
 |---|---|
 | 0 | the lobby (`link_lobby`) |
-| 1 | the race type (`instant_manu`) (**Open:** the lobby's way into stages 1 and 2 is not fully traced) |
-| 2-7 | the host on a set-up page, clients following on the same page; probably 2 district, 3 time limit, 4 route, 5 laps, 6 time of day, 7 weather (**Open:** read from which page sets which stage, not from the pages' effects) |
+| 1 | the car group (`instant_manu`): the host's SELECT in the lobby, with any number of players |
+| 2-7 | the host on a set-up page (`instant_setup`), clients following on the same page: 2 district, 3 time limit (no LAN page), 4 route, 5 laps, 6 time of day, 7 weather; each page sets its stage as it fills |
 | 8 | the car choice (`link_selcar`): when a host player is ready, the race launches after 30 s, or as soon as every player is ready |
 | 9 | loading: the host picks the racers (the ready players), shuffles the grid, sends each machine the roster |
 | 10 | loaded: each client sends 0x0f; when all have (or after 60 s) the host sends 0x10 |

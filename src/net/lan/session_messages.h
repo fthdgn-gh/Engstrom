@@ -23,7 +23,7 @@ constexpr uint8_t kRoute = 0x04;
 constexpr uint8_t kLaps = 0x05;
 constexpr uint8_t kTimeOfDay = 0x06;
 constexpr uint8_t kWeather = 0x07;
-constexpr uint8_t kRaceType = 0x08;
+constexpr uint8_t kCarGroup = 0x08;  // (the game's code names it the race type; on LAN, the car group)
 constexpr uint8_t kTimeLimit = 0x09;
 constexpr uint8_t kSessionState = 0x0a;
 constexpr uint8_t kCarChoice = 0x0b;
@@ -88,7 +88,7 @@ struct PlayerInfo {
 // What the host sets up.
 struct RaceSettings {
     std::string district, route;  // keys, at most 31 characters
-    int32_t laps = 0, timeOfDay = 0, weather = 0, raceType = 0, timeLimit = 0;
+    int32_t laps = 0, timeOfDay = 0, weather = 0, carGroup = 0, timeLimit = 0;
 };
 
 struct SessionState {

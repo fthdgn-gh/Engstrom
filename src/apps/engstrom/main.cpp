@@ -87,6 +87,9 @@ struct Args {
     bool showMirror = false;           // (testing) a race shows the puddles' mirror in a corner
     bool passesWhenPaused = false;     // (testing) dev.toml [race] passes-when-paused
     std::string settings;              // the user's folder instead of the usual one (platform::settingsFolder)
+    // (testing) the LAN game's ports, to run two copies on one machine: this
+    // copy's search and game ports and the search port it searches towards.
+    std::optional<engstrom::LanGame::Ports> lanPorts;
 };
 
 bool parseArgs(int argc, char** argv, Args& a) {
@@ -128,6 +131,10 @@ bool parseArgs(int argc, char** argv, Args& a) {
             a.attractIdle = std::strtof(argv[++i], nullptr);
         } else if (arg == "--show-mirror") {
             a.showMirror = true;
+        } else if (arg == "--lan-ports" && hasValue) {
+            unsigned search = 0, game = 0, to = 0;
+            if (std::sscanf(argv[++i], "%u,%u,%u", &search, &game, &to) != 3) return false;
+            a.lanPorts = engstrom::LanGame::Ports{uint16_t(search), uint16_t(game), uint16_t(to)};
 #endif
         } else {
             return false;
@@ -334,6 +341,7 @@ SessionEnd runSession(Session& session) {
     // Split screen: the devices (SPLITSCREEN, PRESS START) and the menus'
     // maps for each player's own devices.
     frontEnd.setDevices(&window->devices());
+    if (args.lanPorts) frontEnd.setLanPorts(*args.lanPorts);
     frontEnd.setTouch(window->devices().touchscreen);
     frontEnd.setUiControls([&] { return playerControls.load(files); });
     frontEnd.setControllerArranger(
@@ -645,8 +653,20 @@ SessionEnd runSession(Session& session) {
         padsBefore = pads;
         if (input.quitRequested) break;
         auto now = std::chrono::steady_clock::now();
-        float seconds = std::min(0.1f, std::chrono::duration<float>(now - previous).count());
+        const float elapsed = std::chrono::duration<float>(now - previous).count();
+        float seconds = std::min(0.1f, elapsed);
         previous = now;
+        // The LAN game's network, every frame on the real clock (its clocks
+        // follow the host's): its events to the race (its notices) and the
+        // front end.
+        if (engstrom::LanGame* lan = frontEnd.lanGame()) {
+            lan->update(elapsed);
+            const std::vector<net::lan::SessionEvent> events = lan->takeEvents();
+            if (!events.empty()) {
+                if (race) race->lanEvents(events);
+                frontEnd.lanEvents(events);
+            }
+        }
 
         if (!race && frontEnd.screen() == "start" && !frontEnd.messageUp()) {
             attractIdle = anyInput(window->devices()) ? 0.0f : attractIdle + seconds;
@@ -688,7 +708,12 @@ SessionEnd runSession(Session& session) {
             makePromptPictures();
             play::TrackSession::Config c;
             if (play::arcadeRaceConfig(settings.gameDir, wanted, wanted.number, c)) {
-                c.entries = frontEnd.raceEntries();  // a career race's grid
+                c.entries = frontEnd.raceEntries();  // a career race's grid (a LAN race's)
+                // The LAN game's race: its session drives the other machines' cars.
+                if (net::lan::LanSession* session = frontEnd.lanRaceSession()) {
+                    c.lan = session;
+                    c.lanCars = frontEnd.lanRaceCars();
+                }
                 // Split screen: the two players on the devices split_selcar gave them.
                 if (const auto seats = frontEnd.raceSeats()) {
                     c.seat = seats->first;
@@ -895,7 +920,8 @@ int run(int argc, char** argv) {
 #if ENGSTROM_DEV_TOOLS
                      "testing: [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro] [--mute] [--ui-anchored] "
                      "[--ui-scaled-text] "
-                     "[--pad-prompts LAYOUT] [--keys SCRIPT] [--diagnostics] [--show-mirror]\n"
+                     "[--pad-prompts LAYOUT] [--keys SCRIPT] [--diagnostics] [--show-mirror] "
+                     "[--lan-ports SEARCH,GAME,SEARCHTO]\n"
 #endif
         );
         return 2;

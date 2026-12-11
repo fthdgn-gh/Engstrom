@@ -74,6 +74,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       movies_(device, settings.gameDir),
       arcade_(device, settings.gameDir, strings_, settings.widescreen),
       custom_(device, settings.gameDir, strings_, settings.widescreen, *arcade_.progress(), arcade_.races()),
+      lan_(strings_, settings.gameDir, custom_),
       extras_(strings_, [this] { return recordsPath_ ? recordsPath_() : std::string(); }),
       career_(settings.gameDir, strings_),
       events_(device, settings.gameDir, strings_, settings.widescreen),
@@ -171,12 +172,40 @@ void FrontEnd::opened(const std::string& name) {
             navigator_.request(frontend::Navigator::Move::Open, "autosave");
         }
         if (kind == "arcadeloading") arcade_.openLoading(w, afterRace_, loadingTips_);
-        // Custom race's screens.
-        if (kind == "customgroups") custom_.openGroups(w);
+        // Custom race's screens (shared in the LAN game: its screens after them).
+        if (kind == "customgroups") {
+            custom_.openGroups(w);
+            lan_.openGroups(w);
+        }
+        // The LAN game's: the game list (the network started, else a notice;
+        // one the race owed), the lobby, the car choice.
+        if (kind == "linksearch") {
+            if (!lan_.openSearch(w)) {
+                showMessage("lan_no_network");
+            } else if (!lanNotice_.empty()) {
+                showMessage(std::exchange(lanNotice_, std::string()));
+            }
+        }
+        if (kind == "linklobby") lan_.openLobby(w);
+        if (kind == "linkselcar") lan_.openCarChoice(w);
         // Split screen's menu: no player 2 yet; SPLITSCREEN with two devices.
         if (kind == "multimenu") {
             splitPad_ = -1;
             greySplit(w);
+            // The game's code names the LAN row LAN MODE (english.txt 1661).
+            if (frontend::Menu* menu = w.menus().find(e->get("menu", "MENU"))) {
+                const int link = menu->find("link");
+                if (link >= 0 && strings_.size() > 1661) {
+                    std::vector<frontend::MenuItem> items = menu->items();
+                    std::vector<std::string> captions;
+                    items[size_t(link)].caption = strings_[1661];
+                    for (const frontend::MenuItem& item : items) captions.push_back(item.caption);
+                    w.screen().setMenuItems(e->get("menu", "MENU"), captions);
+                    const int selected = menu->selected();
+                    menu->setItems(items);
+                    menu->select(selected);
+                }
+            }
         }
         if (kind == "splitcar") {
             custom_.openSplitCar(w);
@@ -187,6 +216,7 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "customtype") custom_.openType(w);
         if (kind == "customsetup") {
             custom_.openSetup(w);
+            lan_.openSetup(w);
             if (custom_.askTutorial()) {
                 tutorialReturn_ = name;
                 showMessage("showoff_tutorial");
@@ -550,6 +580,11 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
             const int l = host_.refusal();
             if (l > 0 && size_t(l) < strings_.size()) out += strings_[size_t(l)];
         }
+        // The LAN game's CHANGE CAR: "Back out" "?" then ARE YOU SURE? under it.
+        if (what == "back_out") {
+            out += "?";
+            if (strings_.size() > 86) out += "\n" + strings_[86];
+        }
         if (what == "host_cost") {
             out += host_.cost();
             if (strings_.size() > 86) out += "\n" + strings_[86];
@@ -635,13 +670,26 @@ void FrontEnd::showMessage(const std::string& name) {
         core::logWarning("front end: no message " + name);
         return;
     }
-    const bool yesNo = core::toLower(m->get("choices", "ok")) == "yesno";
-    messageBox_ = std::make_unique<play::MsgBox>(
-        device_, settings_, text(*m), yesNo ? play::MsgBox::Choices::YesNo : play::MsgBox::Choices::Ok, navigator_);
+    const std::string choices = core::toLower(m->get("choices", "ok"));
+    const bool yesNo = choices == "yesno", none = choices == "none";
+    messageBox_ = std::make_unique<play::MsgBox>(device_, settings_, text(*m),
+                                                 yesNo  ? play::MsgBox::Choices::YesNo
+                                                 : none ? play::MsgBox::Choices::None
+                                                        : play::MsgBox::Choices::Ok,
+                                                 navigator_);
     messageName_ = name;
-    navigator_.showMessage(
-        {text(*m), yesNo ? frontend::Navigator::Message::Choices::YesNo : frontend::Navigator::Message::Choices::Ok,
-         true, name});
+    navigator_.showMessage({text(*m),
+                            yesNo  ? frontend::Navigator::Message::Choices::YesNo
+                            : none ? frontend::Navigator::Message::Choices::None
+                                   : frontend::Navigator::Message::Choices::Ok,
+                            true, name});
+}
+
+void FrontEnd::closeMessage() {
+    if (!navigator_.message()) return;
+    navigator_.closeMessage();
+    messageBox_.reset();
+    messageName_.clear();
 }
 
 void FrontEnd::applyDisplay(const game::Options& o) {
@@ -674,6 +722,23 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
         } else if (tutorialReturn_ != navigator_.top() && !tutorialReturn_.empty()) {
             navigator_.request(frontend::Navigator::Move::SwitchTo, tutorialReturn_);
         }
+        return;
+    }
+    // The LAN game's: leave (the host past the lobby: everyone to the
+    // lobby); CHANGE CAR's BACK OUT? (the car before); no network.
+    if (name == "lan_leave_lobby" || name == "lan_leave_host" || name == "lan_leave_client") {
+        if (answer == play::MsgBox::Answer::Yes) followLan(navigator_.top(), lan_.leave());
+        return;
+    }
+    if (name == "lan_car_back") {
+        if (answer == play::MsgBox::Answer::Yes) {
+            custom_.restoreCar();
+            navigator_.request(frontend::Navigator::Move::SwitchTo, "link_selcar");
+        }
+        return;
+    }
+    if (name == "lan_no_network") {
+        if (auto route = flow_.route("link_search", "back")) follow(*route);
         return;
     }
     // DISPLAY: YES keeps (and saves) the new display; NO the one before.
@@ -1178,10 +1243,63 @@ void FrontEnd::followCustom(const std::string& name, CustomScreens::Choice c) {
 }
 
 std::optional<frontend::Flow::Route> FrontEnd::customRoute(const std::string& name, const std::string& action) const {
+    if (custom_.shared()) {
+        if (auto route = flow_.route(name, "lan_" + action)) return route;
+    }
     if (custom_.players() > 1) {
         if (auto route = flow_.route(name, "split_" + action)) return route;
     }
     return flow_.route(name, action);
+}
+
+void FrontEnd::followLan(const std::string& name, const LanScreens::Ask& ask) {
+    if (ask.closeMessage) closeMessage();
+    if (!ask.message.empty()) showMessage(ask.message);
+    if (!ask.window.empty() && ask.window != navigator_.top())
+        navigator_.request(frontend::Navigator::Move::SwitchTo, ask.window);
+    if (!ask.route.empty()) {
+        if (auto route = flow_.route(name, ask.route)) follow(*route);
+    }
+}
+
+void FrontEnd::lanEvents(const std::vector<net::lan::SessionEvent>& events) {
+    const LanScreens::Ask ask = lan_.events(events);
+    // In a race: what it owes is said once the game list is back.
+    if (raceWanted_) {
+        if (!ask.message.empty()) lanNotice_ = ask.message;
+        return;
+    }
+    followLan(navigator_.top(), ask);
+}
+
+frontend::UiCode FrontEnd::stepLan(frontend::UiCode code) {
+    // The windows of a session (docs/formats/front-end.md, "LAN").
+    static const std::set<std::string> kSessionWindows = {"link_lobby",     "instant_manu", "instant_setup",
+                                                          "instant_selcar", "link_selcar",  "custom_loader"};
+    const std::string top = navigator_.top();
+    if (!lan_.inSession() || navigator_.pending() || raceWanted_ || afterRace_ || !kSessionWindows.count(top))
+        return code;
+    // Every machine on its stage's window (a question up goes). The host's
+    // own screens set the stage as they fill: it follows only the lobby
+    // (everyone taken back) and the launch, which the session makes.
+    std::string want = lan_.stageWindow();
+    if (lan_.hosting() && want != "link_lobby" && want != "custom_loader") want.clear();
+    const bool fits = want == top || (want == "link_selcar" && top == "instant_selcar");
+    if (!want.empty() && !fits) {
+        if (messageName_.rfind("lan_", 0) == 0) closeMessage();
+        navigator_.request(frontend::Navigator::Move::SwitchTo, want);
+        return frontend::UiCode::None;
+    }
+    if (navigator_.message()) return code;
+    // BACK: leave? (CHANGE CAR's car screen: BACK OUT?)
+    if (code == frontend::UiCode::Back && top != "custom_loader") {
+        sounds_.play("CLICK");
+        showMessage(top == "instant_selcar" ? std::string("lan_car_back") : lan_.askLeave());
+        return frontend::UiCode::None;
+    }
+    // A client's group and setup follow the host: its keys move nothing.
+    if (!lan_.hosting() && (top == "instant_manu" || top == "instant_setup")) return frontend::UiCode::None;
+    return code;
 }
 
 void FrontEnd::greySplit(play::FrontEndWindow& w) {
@@ -1383,6 +1501,7 @@ void FrontEnd::step(frontend::UiCode code, const frontend::UiKeys& held, bool an
         navigator_.step([&] { return top.empty() || window(top).transitions().exitDone(); });
     }
     if (navigator_.frozen()) return;
+    code = stepLan(code);
     // The mods failed to load: said once the main menu is up.
     if (modsNoticeDue_ && !navigator_.message() && !navigator_.pending() && core::toLower(navigator_.top()) == "menu") {
         modsNoticeDue_ = false;
@@ -1711,7 +1830,17 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                                         : kind == "customcar"  ? custom_.stepCar(w, code, sounds_)
                                         : kind == "customtype" ? custom_.stepType(w, code, sounds_)
                                                                : custom_.stepSetup(w, code, sounds_);
+        // The LAN game's set-up: a client follows the host, the host's choices go out.
+        if (kind == "customgroups") lan_.stepGroups(w);
+        if (kind == "customsetup") lan_.stepSetup(w);
+        if (kind == "customsetup" && c == CustomScreens::Choice::Go) lan_.setupDone();
         followCustom(name, c);
+    } else if (kind == "linksearch") {
+        followLan(name, lan_.stepSearch(window(name), code, sounds_, chosenProfile_, seconds));
+    } else if (kind == "linklobby") {
+        followLan(name, lan_.stepLobby(window(name), code, sounds_));
+    } else if (kind == "linkselcar") {
+        followLan(name, lan_.stepCarChoice(window(name), code, sounds_));
     } else if (kind == "splitcar") {
         stepSplitCar(window(name));  // each player's own input (the step's code is the menus')
     } else if (kind == "tutorial") {
@@ -1779,7 +1908,18 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             if (s.time < 3.0f / 60.0f || window(name).transitions().running()) return;
             afterRace_ = false;
             audio_.startMusic();
-            if (auto route = customRoute(name, afterRaceNews_ ? "news" : "done")) follow(*route);
+            // The LAN game: its lobby, or the game list when the session was lost.
+            const char* word = afterRaceNews_ ? "news" : custom_.shared() && !lan_.inSession() ? "lost" : "done";
+            if (auto route = customRoute(name, word)) follow(*route);
+            return;
+        }
+        if (s.time > 0.1f && kind == "customloading" && custom_.shared()) {
+            // The LAN game's race, from the session (gone: back to the list).
+            lanRace_ = lan_.buildRace();
+            raceWanted_ = lanRace_;
+            if (!lanRace_) {
+                if (auto route = customRoute(name, "lost")) follow(*route);
+            }
             return;
         }
         if (s.time > 0.1f) {
@@ -2450,6 +2590,7 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         }
         // One player's custom race, or split screen's two (a Joy-Con pair
         // split first: the system's controller screen).
+        if (action == "custom" || action == "split") custom_.setShared(false);
         if (action == "custom") custom_.setPlayers(1);
         if (kind == "multimenu" && action == "split") {
             if (devices_ && devices_->controllersSplittable && arrange_ && !arrange_(2)) {
@@ -2611,6 +2752,14 @@ void FrontEnd::raceEnded(const std::vector<game::ArcadeProgress::Result>& result
     // art and a new tip, as the game's way back to the front end
     // (docs/formats/game-modes.md, "Series and progress").
     raceWanted_ = false;
+    // The LAN game's race: nothing judged; the lobby (or the list) next.
+    if (lanRace_) {
+        lanRace_ = false;
+        afterRace_ = true;
+        afterRaceNews_ = false;
+        opened(navigator_.top());
+        return;
+    }
     if (careerRace_ || testDrive_) {
         afterRace_ = true;
         opened(navigator_.top());

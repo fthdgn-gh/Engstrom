@@ -622,8 +622,63 @@ kind     = "MultiMenu"
 menu     = "MENU"
 follow   = "BACKMENU"
 on.split = "goto instant_manu"
-on.link  = "message not_yet"
+on.link  = "goto link_search"  # LAN MODE (the game's main menu MULTIPLAY goes straight there)
 on.back  = "goto menu"
+
+# --- The LAN game ------------------------------------------------------------------
+# docs/formats/front-end.md, "LAN": the game list (NEW GAME hosts), the lobby,
+# then the custom race's group and setup shared by the host, the car choice
+# and the loading screen. The session's stage moves every machine on (the code).
+[window.link_search]
+kind    = "LinkSearch"
+menu    = "GAMELIST"
+on.host = "goto link_lobby"
+on.back = "goto multi"
+
+[window.link_lobby]
+kind      = "LinkLobby"
+on.select = "goto instant_manu"
+
+[window.link_selcar]
+kind      = "LinkSelCar"
+on.change = "goto instant_selcar"
+
+[message.lan_joining]
+choices = "none"
+lines   = [680]
+
+[message.lan_failed]
+choices = "ok"
+lines   = [1645]
+
+[message.lan_full]
+choices = "ok"
+lines   = [1635]
+
+[message.lan_host_left]
+choices = "ok"
+lines   = [49]
+
+[message.lan_no_network]
+choices = "ok"
+lines   = [513]
+
+[message.lan_leave_lobby]
+choices = "yesno"
+lines   = [1598]
+
+[message.lan_leave_host]
+choices = "yesno"
+lines   = [1536]
+
+[message.lan_leave_client]
+choices = "yesno"
+lines   = [1537]
+
+[message.lan_car_back]
+choices     = "yesno"
+lines       = [422]
+career_text = "back_out"
 
 [window.split_selcar]
 kind    = "SplitCar"
@@ -642,11 +697,13 @@ on.back   = "goto menu"
 # Split screen's: the group is both players', on to the route setup.
 on.split_select = "goto instant_setup"
 on.split_back   = "goto multi"
+on.lan_select   = "goto instant_setup"  # the LAN game's (the host's)
 
 [window.instant_selcar]
 kind      = "CustomCar"
 on.select = "goto instant_seltype"
 on.back   = "goto instant_manu"
+on.lan_select = "goto link_selcar"  # the LAN game's CHANGE CAR
 
 [message.custom_automod]
 choices = "yesno"
@@ -665,6 +722,7 @@ on.go   = "goto custom_loader"
 on.back = "goto instant_seltype"
 on.split_go   = "goto split_selcar"
 on.split_back = "goto instant_manu"
+on.lan_go     = "goto link_selcar"
 
 # VIEW SHOWOFF TUTORIAL? (the arcade's Show Off races, the custom race's
 # SHOWOFF) and the videos: what each item plays, and the way back, are the
@@ -682,6 +740,8 @@ kind    = "CustomLoading"
 overlay = "custom_loader_anim"
 on.done = "goto instant_manu"
 on.split_done = "goto multi"  # after a split-screen race
+on.lan_done   = "goto link_lobby"   # after a LAN race
+on.lan_lost   = "goto link_search"  # ... the session lost
 
 # --- Extras --------------------------------------------------------------------------
 # docs/formats/front-end.md, "Extras": the game's code takes the REPLAYS row

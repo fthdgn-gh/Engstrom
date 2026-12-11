@@ -62,7 +62,7 @@ void putSettings(std::vector<uint8_t>& o, const RaceSettings& s, size_t district
     putU32(o, values, uint32_t(s.laps));
     putU32(o, values + 4, uint32_t(s.timeOfDay));
     putU32(o, values + 8, uint32_t(s.weather));
-    putU32(o, values + 12, uint32_t(s.raceType));
+    putU32(o, values + 12, uint32_t(s.carGroup));
     putU32(o, values + 16, uint32_t(s.timeLimit));
 }
 RaceSettings getSettings(const uint8_t* m, size_t district, size_t route, size_t values) {
@@ -72,7 +72,7 @@ RaceSettings getSettings(const uint8_t* m, size_t district, size_t route, size_t
     s.laps = int32_t(getU32(m + values));
     s.timeOfDay = int32_t(getU32(m + values + 4));
     s.weather = int32_t(getU32(m + values + 8));
-    s.raceType = int32_t(getU32(m + values + 12));
+    s.carGroup = int32_t(getU32(m + values + 12));
     s.timeLimit = int32_t(getU32(m + values + 16));
     return s;
 }

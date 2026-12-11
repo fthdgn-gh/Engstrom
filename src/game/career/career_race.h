@@ -35,7 +35,8 @@ CareerRace careerRace(const Career& career, const Meeting& meeting, const Meetin
 CareerRace testDriveRace(const Career& career, int garageIndex);
 
 // A car record's dress (its visual slots, paint, rims, exhaust, neon,
-// tint, ride height).
+// tint, ride height); its rims, exhaust and stickers from `catalogue`.
 assets::CarLook recordLook(const CarRecord& car, const CareerData& data);
+assets::CarLook recordLook(const CarRecord& car, const assets::PartCatalogue& catalogue);
 
 } // namespace game::career

@@ -64,12 +64,18 @@ void ArcadeUnlocks::store(assets::ArcadeSave& save, const std::vector<std::strin
     }
 }
 
+ArcadeUnlocks ArcadeUnlocks::everything() {
+    ArcadeUnlocks all;
+    all.all_ = true;
+    return all;
+}
+
 bool ArcadeUnlocks::carUnlocked(const std::string& car) const {
-    return cars_.count(core::toLower(car)) > 0;
+    return all_ || cars_.count(core::toLower(car)) > 0;
 }
 
 bool ArcadeUnlocks::routeUnlocked(const std::string& world) const {
-    return routes_.count(core::toLower(world)) > 0;
+    return all_ || routes_.count(core::toLower(world)) > 0;
 }
 
 } // namespace game

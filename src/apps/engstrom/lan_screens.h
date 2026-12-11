@@ -1,0 +1,112 @@
+#pragma once
+
+// The LAN game's screens (docs/formats/front-end.md, "LAN"): the game list
+// (`link_search`), the lobby (`link_lobby`) and the car choice
+// (`link_selcar`); between the lobby and the car choice the custom race's
+// group and setup screens, shared (CustomScreens::setShared): the host's
+// choices go to every machine and a client's screens follow them. The
+// session's stage says which screen every machine is on; the race the
+// session launches is built here (its spec, its cars in grid order).
+
+#include "custom_screens.h"
+#include "frontend/ui_input.h"
+#include "frontend/ui_sounds.h"
+#include "game/race/race_car.h"
+#include "game/race/race_spec.h"
+#include "lan_game.h"
+#include "play/front_end_window.h"
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace engstrom {
+
+class LanScreens {
+public:
+    LanScreens(const std::vector<std::string>& strings, const std::string& installDir, CustomScreens& custom);
+
+    // Two copies on one machine (--lan-ports): the ports the next opening takes.
+    void setPorts(const LanGame::Ports& ports) { ports_ = ports; }
+
+    // The network, made as the game list opens, gone as it is left.
+    LanGame* game() { return game_.get(); }
+    net::lan::LanSession* session() { return game_ ? &game_->session() : nullptr; }
+    bool inSession() const { return game_ && game_->session().inSession(); }
+    bool hosting() const { return game_ && game_->session().hosting(); }
+    void close();
+
+    // What a step asks of the front end: a route of the window to follow, a
+    // message of the flow file to show, the box up closed, a window to go to.
+    struct Ask {
+        std::string route, message;
+        bool closeMessage = false;
+        std::string window;
+    };
+
+    // The game list. Opening starts the network (false: it could not be
+    // started) and the search.
+    bool openSearch(play::FrontEndWindow& w);
+    Ask stepSearch(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds,
+                   const std::string& profileName, float seconds);
+
+    void openLobby(play::FrontEndWindow& w);
+    Ask stepLobby(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
+
+    // The group and setup screens, shared: what a client sees as they open;
+    // each step, a client follows the host and the host's choices go out.
+    void openGroups(play::FrontEndWindow& w);
+    void stepGroups(play::FrontEndWindow& w);
+    void openSetup(play::FrontEndWindow& w);
+    void stepSetup(play::FrontEndWindow& w);
+    void setupDone();  // the host's last page chosen: the car choice, on every machine
+
+    void openCarChoice(play::FrontEndWindow& w);
+    Ask stepCarChoice(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
+
+    // The window the session's stage puts this machine on ("" none: no
+    // session).
+    std::string stageWindow() const;
+    // BACK in a session window: the question it asks (the host's in the
+    // lobby, the host's past it, a client's; at the car choice the ready
+    // goes too); its YES.
+    std::string askLeave();
+    Ask leave();
+    // The session's events, each frame (the front end's or a race's): what
+    // the front end is to show or do now.
+    Ask events(const std::vector<net::lan::SessionEvent>& events);
+
+    // The race the session launched: built as its loading screen asks.
+    bool buildRace();
+    const game::RaceSpec* race() const { return race_ ? &*race_ : nullptr; }
+    const std::vector<game::RaceEntry>& entries() const { return entries_; }
+    const std::vector<assets::CarLook>& looks() const { return looks_; }
+    const std::vector<std::pair<uint32_t, uint32_t>>& cars() const { return cars_; }
+
+private:
+    std::string line(size_t n) const;
+    void fillGames(play::FrontEndWindow& w);
+    void fillSlots(play::FrontEndWindow& w);
+    void showCars(play::FrontEndWindow& w);
+
+    const std::vector<std::string>& strings_;
+    std::string installDir_;
+    CustomScreens& custom_;
+    LanGame::Ports ports_;
+    std::unique_ptr<LanGame> game_;
+    std::vector<net::Address> shown_;  // the game list's games, by row (after NEW GAME)
+    std::unique_ptr<game::PartsData> parts_;
+    float refresh_ = 0;     // the game list's: rebuilt each second
+    bool joining_ = false;  // JOINING GAME... up
+    // The host's set-up as last sent (-1, "": not yet).
+    int sentGroup_ = -1, sentStage_ = -1, sentLaps_ = -1, sentTime_ = -1, sentWeather_ = -1;
+    std::string sentDistrict_, sentRoute_;
+    std::optional<game::RaceSpec> race_;
+    std::vector<game::RaceEntry> entries_;
+    std::vector<assets::CarLook> looks_;
+    std::vector<std::pair<uint32_t, uint32_t>> cars_;
+};
+
+} // namespace engstrom

@@ -50,6 +50,10 @@ const char* typeName(const Event& e, const CareerData& data) {
 } // namespace
 
 assets::CarLook recordLook(const CarRecord& car, const CareerData& data) {
+    return recordLook(car, data.parts->catalogue);
+}
+
+assets::CarLook recordLook(const CarRecord& car, const assets::PartCatalogue& catalogue) {
     assets::CarLook look;
     for (int slot = 0; slot < assets::kVisualSlots; ++slot) look.slots[size_t(slot)] = car.visual[size_t(slot)];
     look.neon = car.visual[9] >= 0;  // -1 none (the game: a fitted slot reads 0 or 1)
@@ -65,7 +69,6 @@ assets::CarLook recordLook(const CarRecord& car, const CareerData& data) {
     rgb(car.pearl, look.paint.pearlescent);
     look.paint.metallicShine = car.metallicShine;
     look.paint.pearlescentShine = car.pearlShine;
-    const assets::PartCatalogue& catalogue = data.parts->catalogue;
     look.rim = shape(catalogue, assets::PartCategory::Wheel, car.parts[size_t(assets::PartCategory::Wheel)]);
     look.exhaust = shape(catalogue, assets::PartCategory::Exhaust, car.parts[size_t(assets::PartCategory::Exhaust)]);
     look.rimColoured = car.rimColoured != 0;

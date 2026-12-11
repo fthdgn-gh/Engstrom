@@ -32,6 +32,7 @@ set(engstrom_sources
     custom_split_car.cpp
     extras_screens.cpp
     lan_game.cpp
+    lan_screens.cpp
     profile_screens.cpp
     profile_store.cpp
     settings_file.cpp

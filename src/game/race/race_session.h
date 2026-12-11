@@ -163,6 +163,9 @@ public:
 
     // Car `car` driven from another machine from now on (null: the AI again).
     void setRemote(int car, RemoteDriver* driver) { cars_[size_t(car)].remote = driver; }
+    // A remote car finishes when its machine says so, at the race time it
+    // sent (its crossing here, a moment off, does not count).
+    void finishRemote(int car, float raceTime);
 
     // The player's horn (DRIVER_HORN held); the AI's come from their drivers.
     void setPlayerHorn(bool on) {

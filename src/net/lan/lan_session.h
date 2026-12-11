@@ -25,7 +25,7 @@ namespace net::lan {
 // The session's stages, announced by the host (0x0a).
 namespace stage {
 constexpr int kLobby = 0;
-constexpr int kRaceType = 1;
+constexpr int kCarGroup = 1;  // the host chooses the car group
 // 2 to 7: the host on one of the set-up pages; which page is which stage is
 // the front end's business (the document's "Stages").
 constexpr int kFirstSetUp = 2;
@@ -174,7 +174,7 @@ public:
     void setLaps(int32_t laps);
     void setTimeOfDay(int32_t value);
     void setWeather(int32_t value);
-    void setRaceType(int32_t value);
+    void setCarGroup(int32_t value);
     void setTimeLimit(int32_t minutes);
     // The host moves the session on (0x0a to all). Stage 9 is the launch,
     // which the session makes itself.

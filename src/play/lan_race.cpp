@@ -111,9 +111,14 @@ void LanRace::beforeSteps(game::RaceSession& race) {
     }
 }
 
-void LanRace::afterSteps(const game::RaceSession& race, bool paused) {
+void LanRace::afterSteps(game::RaceSession& race, bool paused) {
     for (size_t i = 0; i < cars_.size() && int(i) < race.carCount(); ++i) {
-        if (cars_[i].first != kMe) continue;
+        // Another machine's car: finished when its machine says.
+        if (cars_[i].first != kMe) {
+            const net::lan::SessionPlayer* p = session_.player(cars_[i].first, cars_[i].second);
+            if (p && p->values.finished && !race.car(int(i)).finished) race.finishRemote(int(i), p->values.raceTime);
+            continue;
+        }
         const game::RaceSession::Car& car = race.car(int(i));
         const physics::Vehicle& v = *car.vehicle;
         const physics::Vehicle::Motion m = v.motion();

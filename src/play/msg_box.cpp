@@ -23,6 +23,9 @@ MsgBox::MsgBox(gfx::Device& device, const ScreenSettings& settings, const std::s
     } else {
         for (const char* id : kOkHidden) box.setVisible(id, false);
     }
+    if (choices == Choices::None) {
+        for (const char* id : {"MSG_CONTINUE", "MSG_CONTINUE_ICON"}) box.setVisible(id, false);
+    }
     // The whole text in MSG_DATA, Multiline; the title empty; the brackets
     // (MSG_MENU_BACK's items) on the selected answer.
     box.setText("MSG_DATA", text);
@@ -42,7 +45,7 @@ MsgBox::Answer MsgBox::step(frontend::UiCode code, float seconds, frontend::UiSo
     // once, as in every window (docs/formats/front-end.md, "Input").
     const frontend::Menu::Step moved = window_.step(code, seconds);
     if (moved.moved) sounds.play("SELECT");
-    if (code != frontend::UiCode::Select) return Answer::None;
+    if (code != frontend::UiCode::Select || choices_ == Choices::None) return Answer::None;
     sounds.play("CLICK");
     if (choices_ == Choices::Ok) return Answer::Ok;
     const frontend::Menu* menu = window_.menus().find("MSG_MENU");

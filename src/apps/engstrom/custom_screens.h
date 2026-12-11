@@ -30,6 +30,8 @@
 #include <random>
 #include <set>
 #include <string>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 namespace engstrom {
@@ -77,6 +79,34 @@ public:
     bool secondJoined() const { return joined_; }
     void stepSplitViews(play::FrontEndWindow& w, float seconds);
 
+    // The LAN game's set-up (docs/formats/network.md, "Stages"): one race
+    // (no race type, no opponents), every car and route open; the group and
+    // the setup pages are the host's, and a client's screens follow what the
+    // host sent (`follow...`). Off: the screens are the player's own.
+    void setShared(bool shared);
+    bool shared() const { return shared_; }
+    const game::CustomChoices& choices() const { return choices_; }
+    game::CustomPage page() const { return page_; }
+    void followGroup(play::FrontEndWindow& w, int group);
+    // The host's page and values (`laps` 1..6, `timeOfDay` 1..4, `wet`).
+    void followSetup(play::FrontEndWindow& w, game::CustomPage page, const std::string& district,
+                     const std::string& route, int laps, int timeOfDay, bool wet);
+    // The host's own: a time of day and weather of its choosing as the setup opens.
+    void setConditions(int timeOfDay, bool wet) {
+        choices_.timeOfDay = timeOfDay;
+        choices_.wet = wet;
+    }
+    // The car the player would race in the group (the one the car screen
+    // last showed, else the group's first): its entry and dress.
+    std::pair<game::RaceEntry, assets::CarLook> sharedCar();
+    // The car screen opened from the LAN car choice (CHANGE CAR) and left
+    // again with BACK: the car before it.
+    void keepCar() { keptCar_ = {carSlot_, choices_.group}; }
+    void restoreCar() { std::tie(carSlot_, choices_.group) = keptCar_; }
+    // As the screens show them: a district (its track archive's name), a car.
+    std::string districtCaption(const std::string& district) const;
+    std::string carCaption(const std::string& car) const;
+
     // The player's save (its own car and route locks besides the rules).
     void setSave(const assets::ArcadeSave* save) { save_ = save; }
 
@@ -117,6 +147,8 @@ private:
     const std::vector<std::string>& districtRoutes(int district);
     assets::CarLook carLook();
     assets::CarLook lookOf(const game::CustomChoices::Car& car, uint32_t seed);  // as the race will dress it
+    std::pair<game::RaceEntry, assets::CarLook> dressed(const game::CustomChoices::Car& car, uint32_t seed);
+    void pickShown();  // the choices take the car the car screen shows (its colour, HUD colours, mods)
     void build();
 
     gfx::Device& device_;
@@ -176,6 +208,9 @@ private:
     bool joined_ = false;
     void showSplitCar(play::FrontEndWindow& w, int player);
     bool tutorialAsked_ = false;
+    bool shared_ = false;
+    std::string followed_;  // the host's setup last followed (page and values)
+    std::pair<size_t, int> keptCar_{0, 0};  // (car slot, group)
     size_t carSlot_ = 0;  // the car shown, in its group (kept when the group changes; 0 past its end)
     uint32_t seed_ = 1;   // the player's car's draws (its dress and parts), new with each mod
 };

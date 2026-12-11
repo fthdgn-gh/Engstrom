@@ -37,11 +37,16 @@ public:
     void store(assets::ArcadeSave& save, const std::vector<std::string>& carTable,
                const std::vector<std::string>& routeTable) const;
 
+    // Every car and route open (the LAN game's set-up and car choice).
+    static ArcadeUnlocks everything();
+
     bool carUnlocked(const std::string& car) const;      // a car id, any case
     bool routeUnlocked(const std::string& world) const;  // a route's world without .wld, any case
 
 private:
+    ArcadeUnlocks() = default;
     std::set<std::string> cars_, routes_;  // lower case
+    bool all_ = false;
 };
 
 } // namespace game

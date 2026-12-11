@@ -35,6 +35,7 @@
 #include "frontend/ui_input.h"
 #include "frontend/ui_sounds.h"
 #include "game/options/options.h"
+#include "lan_screens.h"
 #include "input/actions.h"
 #include "input/split_seats.h"
 #include "play/controls_screen.h"
@@ -95,20 +96,32 @@ public:
     // then calls raceEnded).
     const game::RaceSpec* raceWanted() const {
         if (!raceWanted_) return nullptr;
+        if (lanRace_) return lan_.race();
         if (testDrive_) return &testDrive_->spec;
         if (careerRace_) return events_.race() ? &events_.race()->spec : nullptr;
         return customRace_ ? custom_.race() : wantedSpec_ ? &*wantedSpec_ : nullptr;
     }
     // A career race's cars and their dress (null for other races).
     const std::vector<game::RaceEntry>* raceEntries() const {
+        if (lanRace_) return &lan_.entries();
         if (testDrive_) return &testDrive_->entries;
         return careerRace_ && events_.race() ? &events_.race()->entries : nullptr;
     }
     const std::vector<assets::CarLook>* raceLooks() const {
+        if (lanRace_) return &lan_.looks();
         if (testDrive_) return &testDrive_->looks;
         return careerRace_ && events_.race() ? &events_.race()->looks : nullptr;
     }
     bool careerRaceRunning() const { return raceWanted_ && careerRace_; }
+    // The LAN game (docs/formats/front-end.md, "LAN"): its network while the
+    // LAN menus or a LAN race are up, for the app to drive every frame, and
+    // its events back (the race's notices are the race's); a LAN race's
+    // session and its cars' players in the race's order.
+    LanGame* lanGame() { return lan_.game(); }
+    void lanEvents(const std::vector<net::lan::SessionEvent>& events);
+    void setLanPorts(const LanGame::Ports& ports) { lan_.setPorts(ports); }
+    net::lan::LanSession* lanRaceSession() { return raceWanted_ && lanRace_ ? lan_.session() : nullptr; }
+    const std::vector<std::pair<uint32_t, uint32_t>>& lanRaceCars() const { return lan_.cars(); }
     // Split screen (docs/formats/split-screen.md): the devices each frame
     // (SPLITSCREEN's grey, player 2's PRESS START), the UI maps the players'
     // menus read, and, for a split-screen race, the players' seats.
@@ -263,6 +276,7 @@ private:
     void stepScreen(const std::string& name, frontend::UiCode code, bool anyPressed, bool anyHeld, float seconds);
     void follow(const frontend::Flow::Route& route);
     void showMessage(const std::string& name);
+    void closeMessage();  // the box up, gone without an answer (JOINING GAME... once the host answered)
     // The main menu's MODS row (Engstrom's), before QUIT; once.
     void addModsRow(play::FrontEndWindow& w);
     void stepMessage(frontend::UiCode code, float seconds);
@@ -287,6 +301,10 @@ private:
     void stepTutorial(play::FrontEndWindow& w, frontend::UiCode code);
     // A custom race screen's choice: its sound, its message, its route.
     void followCustom(const std::string& name, CustomScreens::Choice c);
+    // The LAN game: what its screens ask; each step, the window the session's
+    // stage wants, BACK's question, a client's keys taken.
+    void followLan(const std::string& name, const LanScreens::Ask& ask);
+    frontend::UiCode stepLan(frontend::UiCode code);
 
     gfx::Device& device_;
     game::Options& options_;
@@ -303,6 +321,9 @@ private:
     play::MoviePlayer movies_;
     ArcadeScreens arcade_;
     CustomScreens custom_;
+    LanScreens lan_;
+    bool lanRace_ = false;   // the race wanted (or run) is the LAN game's
+    std::string lanNotice_;  // a message the LAN game owes (the host left during the race)
     // Split screen: the devices, the UI maps, player 2's pad (-1 none
     // claimed) and each player's menu input on split_selcar.
     const platform::Devices* devices_ = nullptr;
