@@ -164,14 +164,62 @@ void AccountConnection::handle(const std::string& message) {
         state_ = State::LoggedIn;
         core::logInfo("online: logged in as profile " + std::to_string(profileId_));
         // The games this player can be invited to: Juiced's product id.
-        stream_->send("\\inviteto\\\\sesskey\\" + std::to_string(sessionKey_) + "\\products\\10362\\final\\");
+        stream_->send("\\inviteto\\\\sesskey\\" + std::to_string(sessionKey_) + "\\products\\" +
+                      std::to_string(kJuicedProduct) + "\\final\\");
         return;
     }
-    if (kind == "bm" && f[0].second == "102" && state_ == State::LoggedIn) {
-        // A ping from another player: answered 103 through the server.
-        stream_->send("\\bm\\103\\sesskey\\" + std::to_string(sessionKey_) + "\\t\\" + field(f, "f") +
-                      "\\msg\\1\\final\\");
+    if (state_ != State::LoggedIn) return;
+    if (kind == "bm") {
+        const int type = std::atoi(f[0].second.c_str());
+        if (type == 102) {
+            // A ping from another player: answered 103 through the server.
+            stream_->send("\\bm\\103\\sesskey\\" + std::to_string(sessionKey_) + "\\t\\" + field(f, "f") +
+                          "\\msg\\1\\final\\");
+            return;
+        }
+        // Text messages (1) are dropped, as the original registers nothing for them.
+        if (type == 2 || type == 100 || type == 101) {
+            buddyMessages_.push_back(
+                {type, uint32_t(std::strtoul(field(f, "f").c_str(), nullptr, 10)), field(f, "msg")});
+        }
+        return;
     }
+    if (kind == "pi") {
+        profileNames_.emplace_back(uint32_t(std::strtoul(field(f, "profileid").c_str(), nullptr, 10)),
+                                   field(f, "nick"));
+    }
+}
+
+void AccountConnection::askProfile(uint32_t profile) {
+    if (state_ != State::LoggedIn) return;
+    stream_->send("\\getprofile\\\\sesskey\\" + std::to_string(sessionKey_) + "\\profileid\\" +
+                  std::to_string(profile) + "\\id\\" + std::to_string(nextOperation_++) + "\\final\\");
+}
+
+void AccountConnection::addBuddy(uint32_t profile) {
+    if (state_ != State::LoggedIn) return;
+    stream_->send("\\addbuddy\\\\sesskey\\" + std::to_string(sessionKey_) + "\\newprofileid\\" +
+                  std::to_string(profile) + "\\reason\\\\final\\");
+}
+
+void AccountConnection::authorizeBuddy(uint32_t profile, const std::string& sig) {
+    if (state_ != State::LoggedIn) return;
+    stream_->send("\\authadd\\\\sesskey\\" + std::to_string(sessionKey_) + "\\fromprofileid\\" +
+                  std::to_string(profile) + "\\sig\\" + sig + "\\final\\");
+}
+
+void AccountConnection::deleteBuddy(uint32_t profile) {
+    if (state_ != State::LoggedIn) return;
+    stream_->send("\\delbuddy\\\\sesskey\\" + std::to_string(sessionKey_) + "\\delprofileid\\" +
+                  std::to_string(profile) + "\\final\\");
+}
+
+void AccountConnection::invite(uint32_t profile, const std::string& location) {
+    if (state_ != State::LoggedIn) return;
+    // The location's key is the protocol's as servers read it (the
+    // original's own bytes for it are not read: docs/formats/online.md).
+    stream_->send("\\pinvite\\\\sesskey\\" + std::to_string(sessionKey_) + "\\profileid\\" + std::to_string(profile) +
+                  "\\productid\\" + std::to_string(kJuicedProduct) + "\\location\\" + location + "\\final\\");
 }
 
 void AccountConnection::setStatus(int status, const std::string& statusText, const std::string& location) {

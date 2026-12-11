@@ -13,6 +13,9 @@
 namespace net::online {
 
 // The game as the servers know it (the original builds both at run time).
+// Juiced's GameSpy product id (invites carry it; others are refused).
+constexpr int kJuicedProduct = 10362;
+
 struct Game {
     std::string name = "juicedpc";
     std::string secretKey = "g3J8df2";

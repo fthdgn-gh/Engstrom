@@ -271,6 +271,41 @@ for padding (a short last group zero-filled, one or two `_`). For example
 - `\error\` carries `\err\<code>`, `\errmsg\<text>` and maybe `\fatal\`. In
   the original **any** error logs the player off.
 
+### Friends
+
+The server sends no friend list as such: what the client learns comes as
+buddy messages, `\bm\<type>\f\<profile>\date\<d>\msg\<m>\final\`:
+
+| Type | `msg` | The original |
+|---|---|---|
+| 1 | a text | dropped (no handler) |
+| 2 | `<reason>|signed|<signature>` (32 characters) | a friend request; a stranger's record is made |
+| 100 | `|s|<n>|ss|<statstring>|ls|<location>|ip|<ip>|p|<port>` | a friend's status: online (n ≠ 0), playing (n = 2), joinable (playing with a session in the location) |
+| 101 | `|p|<product>|l|<location>` | an invite, **only for product 10362** (Juiced) |
+| 102 | – | answered 103 (above) |
+
+A profile met for the first time has its nickname asked:
+`\getprofile\\sesskey\<k>\profileid\<p>\id\<n>\final\`, answered
+`\pi\...\profileid\<p>\nick\<nick>...\id\<n>\final\`. After logging in the
+client sends `\inviteto\\sesskey\<k>\products\10362\final\`.
+
+What the player does:
+
+| Action | Sent |
+|---|---|
+| a friend request | `\addbuddy\\sesskey\<k>\newprofileid\<p>\reason\\final\` (no reason) |
+| yes to a request | `\authadd\\sesskey\<k>\fromprofileid\<p>\sig\<signature>\final\` |
+| no, or "block" | **nothing** (the request is forgotten; there is no block list) |
+| removing a friend (also cancelling a request sent) | `\delbuddy\\sesskey\<k>\delprofileid\<p>\final\` |
+| an invite | `\pinvite\\sesskey\<k>\profileid\<p>\productid\10362` + the location + `\final\` |
+
+A stranger's record (made by a request or an invite) goes once that is
+answered. The location's part of the invite is not read from the
+original's code: Engstrom sends it as `\location\<location>`, the form
+servers read. Buddy text messages are never sent.
+
+The port: `net::online::FriendList` over `AccountConnection`.
+
 ### Errors shown
 
 | Code | Message (caption) |

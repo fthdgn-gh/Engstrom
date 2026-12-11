@@ -59,6 +59,24 @@ public:
     // Logging out and closing the connection.
     void logout();
 
+    // --- friends (docs/formats/online.md, "Friends") ---
+    // A buddy message from the server (`\bm\`): its type and sender.
+    struct BuddyMessage {
+        int type = 0;
+        uint32_t from = 0;
+        std::string message;
+    };
+    // The buddy messages come since the last call (types 2, 100, 101; the
+    // 102 pings are answered here).
+    std::vector<BuddyMessage> takeBuddyMessages() { return std::move(buddyMessages_); }
+    // A profile's nickname asked for (`\getprofile\`); the answers, by profile.
+    void askProfile(uint32_t profile);
+    std::vector<std::pair<uint32_t, std::string>> takeProfileNames() { return std::move(profileNames_); }
+    void addBuddy(uint32_t profile);                                // a friend request, no reason
+    void authorizeBuddy(uint32_t profile, const std::string& sig);  // accepting one
+    void deleteBuddy(uint32_t profile);
+    void invite(uint32_t profile, const std::string& location);  // to Juiced's game
+
     // The pieces of the login, for tests.
     static std::string md5Hex(const std::string& text);
     static std::string loginHash(const std::string& password, const std::string& user, const std::string& first,
@@ -90,6 +108,9 @@ private:
     bool statusSent_ = false;
     int lastStatus_ = 0;
     std::string lastStatusText_, lastLocation_;
+    std::vector<BuddyMessage> buddyMessages_;
+    std::vector<std::pair<uint32_t, std::string>> profileNames_;
+    int nextOperation_ = 2;  // the login is 1
 };
 
 } // namespace net::online

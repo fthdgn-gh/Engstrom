@@ -15,6 +15,7 @@ add_library(engstrom_net STATIC
     network.cpp
     online/accounts.cpp
     online/availability.cpp
+    online/friends.cpp
     online/gamespy.cpp
     online/hosting_reports.cpp
     online/matchmaking.cpp

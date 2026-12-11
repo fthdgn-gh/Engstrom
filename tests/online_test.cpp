@@ -5,6 +5,7 @@
 #include "net/lan/lan_transport.h"
 #include "net/online/accounts.h"
 #include "net/online/availability.h"
+#include "net/online/friends.h"
 #include "net/online/gamespy.h"
 #include "net/online/hosting_reports.h"
 #include "net/online/matchmaking.h"
@@ -218,6 +219,81 @@ int main() {
                   L::lineFor(0x106) == 769 && L::lineFor(0x108) == 771 && L::lineFor(0x107) == 770 &&
                   L::lineFor(4) == 1637,
               "login: the errors' lines as the original's");
+    }
+
+    // --- friends: what the account server sends, what we send ---
+    {
+        auto [ours, server] = net::streamPair();
+        O::AccountConnection account(std::move(ours), O::Game{}, {"fthdgn", "me@example.com", "pass"}, false, {});
+        const auto take = [&server = *server] {
+            std::vector<uint8_t> b;
+            server.receive(b);
+            return std::string(b.begin(), b.end());
+        };
+        server->send(std::string("\\lc\\1\\challenge\\SC\\id\\1\\final\\"));
+        account.update(0.1f);
+        const std::string login = take();
+        const auto lf = O::parseFields(login.substr(0, login.find("\\final\\")));
+        server->send("\\lc\\2\\sesskey\\9\\userid\\5\\profileid\\7\\proof\\" +
+                     O::AccountConnection::loginHash("pass", "fthdgn@me@example.com", "SC", O::field(lf, "challenge")) +
+                     "\\id\\1\\final\\");
+        account.update(0.1f);
+        check(account.state() == O::AccountConnection::State::LoggedIn &&
+                  take().find("\\inviteto\\\\sesskey\\9\\products\\10362\\") != std::string::npos,
+              "friends: logged in, invitable to Juiced's game");
+        O::FriendList list(account);
+        const std::string sig(32, 'x');
+        server->send(
+            "\\bm\\100\\f\\11\\date\\0\\msg\\|s|2|ss|Playing|ls|juicedpc://10.0.0.5:8667/?session=4|ip|0|p|0"
+            "\\final\\"
+            "\\bm\\2\\f\\12\\date\\0\\msg\\hi|signed|" +
+            sig +
+            "\\final\\"
+            "\\bm\\2\\f\\13\\date\\0\\msg\\hi|signed|short\\final\\"
+            "\\bm\\101\\f\\14\\date\\0\\msg\\|p|999|l|x\\final\\"
+            "\\bm\\1\\f\\15\\date\\0\\msg\\hello\\final\\");
+        account.update(0.1f);
+        list.update();
+        const O::Friend* playing = list.find(11);
+        const O::Friend* asking = list.find(12);
+        check(list.friends().size() == 2 && playing && !playing->stranger && playing->online && playing->playing &&
+                  playing->joinable && playing->ip == 0x0a000005 && playing->port == 8667 && playing->session == 4,
+              "friends: a status makes a friend, playing in a game they can be joined in");
+        check(asking && asking->stranger && asking->requestPending && asking->requestSig == sig,
+              "friends: a request kept with its signature; a bad signature, another game's invite, a text dropped");
+        const std::string asked = take();
+        check(asked.find("\\getprofile\\\\sesskey\\9\\profileid\\11\\id\\2\\") != std::string::npos &&
+                  asked.find("\\profileid\\12\\id\\3\\") != std::string::npos,
+              "friends: each new one's nickname asked");
+        server->send(std::string("\\pi\\\\profileid\\11\\nick\\racer\\id\\2\\final\\"));
+        account.update(0.1f);
+        list.update();
+        check(list.find(11)->nick == "racer", "friends: the nickname from the answer");
+        list.answerRequest(12, true);
+        check(take() == "\\authadd\\\\sesskey\\9\\fromprofileid\\12\\sig\\" + sig + "\\final\\" && !list.find(12),
+              "friends: a yes sends the signature back; the stranger's record goes");
+        list.remove(11);
+        check(take() == "\\delbuddy\\\\sesskey\\9\\delprofileid\\11\\final\\" && list.friends().empty(),
+              "friends: removing one");
+        list.invite(16, O::FriendList::gameLocation("juicedpc", 0x0a000006, 8667, 2));
+        const std::string invited = take();
+        check(invited.rfind("\\pinvite\\\\sesskey\\9\\profileid\\16\\productid\\10362\\location\\"
+                            "juicedpc://10.0.0.6:8667/?session=2\\final\\") != std::string::npos &&
+                  list.find(16) && list.find(16)->inviteSent,
+              "friends: an invite carries our game's location");
+        server->send(
+            std::string("\\bm\\101\\f\\17\\date\\0\\msg\\|p|10362|l|juicedpc://10.0.0.7:8667/?session=3\\final\\"));
+        account.update(0.1f);
+        list.update();
+        check(list.find(17) && list.find(17)->invitePending && list.find(17)->session == 3, "friends: an invite to us");
+        list.clearInvite(17);
+        check(!list.find(17), "friends: an invite cleared, the stranger gone");
+        uint32_t ip = 0;
+        uint16_t port = 0;
+        int session = 0;
+        check(!O::FriendList::parseLocation("", ip, port, session) &&
+                  O::FriendList::gameLocation("juicedpc", 0, 0, 5) == "juicedpc://0.0.0.0:0/?session=5",
+              "friends: locations");
     }
 
     // --- the ciphers, against values taken from the original's own code ---
