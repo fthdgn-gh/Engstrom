@@ -432,6 +432,51 @@ Engstrom at once.
 Searching asks the list server (`juicedpc.ms3.<domain>`, 28910/TCP) for the
 hosted games. Its reply comes enciphered.
 
+### The request
+
+`<u16 BE total length> 00 01 03 <00 00 00 00>`, the game's name twice
+(each NUL-terminated), an 8-byte challenge, the filter (NUL), the keys
+wanted as `\key50\key51...` (NUL), then the options (u32 BE): 0 for a
+search; 2 for a connection with no list (only the 6-byte header comes back,
+then messages). The challenge: 8 characters `33 + r mod 93`, the 2nd to 8th
+made odd or even by a running parity (the original's; any printable
+challenge works).
+
+### The list
+
+After the cipher's header everything is deciphered as one stream:
+
+1. 6 bytes: our public address (4, network order) and the default port
+   (u16 BE). A port of 0xFFFF: an error text follows, and the search failed.
+2. The keys: a count, then for each a type (0 text, 1 byte, 2 u16 BE) and a
+   NUL-terminated name. Values come in this order.
+3. Popular texts: a count, then NUL-terminated texts.
+4. Games until the end marker, a flags byte and `FF FF FF FF`. Each: flags,
+   public address (4); its port (2) when flags & 0x10, else the default;
+   a private address (4) when & 2; its port (2) when & 0x20, else the
+   default; an address for pings (4) when & 8; the key values when & 0x40
+   (a text is `FF` and the text, or one byte: the index of a popular text);
+   then `key\0value\0` pairs ending with a 0 byte when & 0x80. Flags 1:
+   reached directly; 2: has a private address.
+
+The connection is closed once the list is whole (the game asks for that).
+
+### Through the list server
+
+On an open connection, else a new one:
+
+- one game's keys again: `00 09 01 <ip> <port>` (on a connection with no
+  list, options 2);
+- a message to a game: `<u16 BE length + 9> 02 <ip> <port>` and the
+  message (on a connection with a whole list request) - the NAT
+  negotiation's cookie, `FD FC 1E 66 6A B2 <cookie BE>`.
+
+The server's messages: `<u16 BE length, the 3 header bytes included>
+<type>`: 1 a key list (as above); 2 one game, as a list record but its
+texts always inline (no `FF`, no index); 3 keep-alive, sent back as it
+came; 4 a game gone (`<ip> <port>`). A length under 3 or over 4096 ends the
+connection.
+
 ### The reply's cipher
 
 The reply starts with a header: `n = (byte 0 XOR 0xEC) + 2` bytes (only the

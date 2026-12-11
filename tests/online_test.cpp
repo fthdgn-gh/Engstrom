@@ -11,6 +11,7 @@
 #include "net/online/nat_negotiation.h"
 #include "net/online/online_login.h"
 #include "net/online/online_play.h"
+#include "net/online/server_list.h"
 #include "test_network.h"
 
 #include <cstdio>
@@ -609,6 +610,104 @@ int main() {
         for (int i = 0; i < 60 * 17; ++i) alone.update(1.0f / 60);
         check(alone.result() == O::NatNegotiation::Result::Failed && alone.failure() == 2,
               "natneg: no servers: fails after the INIT tries (about 16 s)");
+    }
+
+    // --- the server list, against the decode's examples ---
+    {
+        using SL = O::ServerList;
+        std::unique_ptr<net::Stream> serverEnd;
+        SL list(
+            game,
+            [&] {
+                auto [ours, theirs] = net::streamPair();
+                serverEnd = std::move(theirs);
+                return std::move(ours);
+            },
+            [] { return 17u; });
+        const auto take = [](net::Stream& st) {
+            std::vector<uint8_t> b;
+            st.receive(b);
+            return b;
+        };
+        // The stand-in's reply: the cipher's header (n 2, 14 salt bytes),
+        // then `plain` enciphered for the request's challenge, in two pieces.
+        const auto reply = [&](const std::vector<uint8_t>& request, const std::vector<uint8_t>& plain) {
+            const uint8_t* challenge = &request[9 + 2 * (game.name.size() + 1)];
+            std::vector<uint8_t> salt;
+            for (uint8_t k = 0x10; k <= 0x1d; ++k) salt.push_back(k);
+            O::GoaCipher cipher(game.secretKey, challenge, salt);
+            std::vector<uint8_t> body = plain;
+            cipher.encrypt(body.data(), body.size());
+            std::vector<uint8_t> first = {0xec, uint8_t(salt.size() ^ 0xea)};
+            first.insert(first.end(), salt.begin(), salt.end());
+            first.insert(first.end(), body.begin(), body.begin() + 20);
+            serverEnd->send(first.data(), first.size());
+            list.update(0.016f);
+            serverEnd->send(body.data() + 20, body.size() - 20);
+        };
+        list.search("key52 = 0 and key56 = 0 and key50 >= 1", {"key50", "key54"});
+        list.update(0.016f);
+        const std::vector<uint8_t> request = take(*serverEnd);
+        uint8_t c[8];
+        std::copy(request.begin() + 27, request.begin() + 35, c);
+        check(request == SL::request(game, c, "key52 = 0 and key56 = 0 and key50 >= 1", "\\key50\\key54", 0) &&
+                  request[0] == 0 && request[1] == request.size() && request[2] == 0 && request[3] == 1 &&
+                  request[4] == 3,
+              "server list: the request (00 01 03, names, challenge, filter, fields, options)");
+        bool printable = true;
+        for (uint8_t k : c) printable = printable && k >= 33 && k < 126;
+        check(printable, "server list: a printable challenge");
+        const std::vector<uint8_t> example1 = {0x05, 0x06, 0x07, 0x08, 0x21, 0xDB, 0x02, 0x01, 0x6B, 0x65, 0x79, 0x35,
+                                               0x30, 0x00, 0x00, 0x6B, 0x65, 0x79, 0x35, 0x34, 0x00, 0x00, 0x43, 0x01,
+                                               0x02, 0x03, 0x04, 0x0A, 0x00, 0x00, 0x02, 0x03, 0xFF, 0x66, 0x74, 0x68,
+                                               0x64, 0x67, 0x6E, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF};
+        reply(request, example1);
+        list.update(0.016f);
+        const auto& sv = list.servers();
+        check(list.done() && !list.failed() && list.ourPublicIp() == 0x05060708u && sv.size() == 1 &&
+                  sv[0].publicAddress == Address{0x01020304, 8667} && sv[0].privateIp == 0x0a000002u &&
+                  sv[0].privatePort == 8667 && sv[0].flags == 0x43 && sv[0].number("key50") == 3 &&
+                  sv[0].values.at("key54") == "fthdgn",
+              "server list: the decode's example 1 read (deciphered in two pieces)");
+        check(serverEnd->state() == net::Stream::State::Closed, "server list: closed after the list");
+
+        list.search("", {"key50", "key54"});
+        list.update(0.016f);
+        const std::vector<uint8_t> example2 = {0x05, 0x06, 0x07, 0x08, 0x21, 0xDB, 0x02, 0x01, 0x6B, 0x65, 0x79, 0x35,
+                                               0x30, 0x00, 0x00, 0x6B, 0x65, 0x79, 0x35, 0x34, 0x00, 0x01, 0x66, 0x74,
+                                               0x68, 0x64, 0x67, 0x6E, 0x00, 0x43, 0x01, 0x02, 0x03, 0x04, 0x0A, 0x00,
+                                               0x00, 0x02, 0x03, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF};
+        reply(take(*serverEnd), example2);
+        list.update(0.016f);
+        check(list.done() && list.servers().size() == 1 && list.servers()[0].values.at("key54") == "fthdgn",
+              "server list: example 2, a popular value by its index");
+
+        // One game's keys again: a connection with no list, then pushes.
+        list.askAgain({0x01020304, 8667});
+        list.update(0.016f);
+        const std::vector<uint8_t> asked = take(*serverEnd);
+        const size_t requestSize = size_t(asked[0] << 8 | asked[1]);
+        check(asked.size() == requestSize + 9 && asked[requestSize - 1] == 2 &&
+                  std::vector<uint8_t>(asked.begin() + std::ptrdiff_t(requestSize), asked.end()) ==
+                      std::vector<uint8_t>({0, 9, 1, 1, 2, 3, 4, 0x21, 0xdb}),
+              "server list: asking again (options 2, then 00 09 01 ip port)");
+        std::vector<uint8_t> pushes = {0x05, 0x06, 0x07, 0x08, 0x21, 0xDB};
+        const std::vector<uint8_t> keyList = {0x00, 0x12, 0x01, 0x02, 0x01, 'k', 'e', 'y', '5',
+                                              '0',  0x00, 0x00, 'k',  'e',  'y', '5', '4', 0x00};
+        pushes.insert(pushes.end(), keyList.begin(), keyList.end());
+        const std::vector<uint8_t> example3 = {0x00, 0x14, 0x02, 0x43, 0x01, 0x02, 0x03, 0x04, 0x0A, 0x00,
+                                               0x00, 0x02, 0x05, 0x66, 0x74, 0x68, 0x64, 0x67, 0x6E, 0x00};
+        pushes.insert(pushes.end(), example3.begin(), example3.end());
+        reply(asked, pushes);
+        list.update(0.016f);
+        check(list.servers().size() == 1 && list.servers()[0].number("key50") == 5,
+              "server list: a pushed game (example 3) updates it");
+        list.sendTo({0x01020304, 8667}, {0xfd, 0xfc, 0x1e, 0x66, 0x6a, 0xb2, 0, 0, 0, 7});
+        list.update(0.016f);
+        const std::vector<uint8_t> toServer = take(*serverEnd);
+        check(toServer == std::vector<uint8_t>({0x00, 0x13, 0x02, 1, 2, 3, 4, 0x21, 0xdb, 0xfd, 0xfc, 0x1e, 0x66, 0x6a,
+                                                0xb2, 0, 0, 0, 7}),
+              "server list: a NAT cookie to a game (00 13 02 ip port FD FC ...)");
     }
 
     // --- online play: the names, then hosting through the master ---

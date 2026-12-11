@@ -22,6 +22,7 @@ add_library(engstrom_net STATIC
     online/online_login.cpp
     online/online_network.cpp
     online/online_play.cpp
+    online/server_list.cpp
     sha256.cpp
     tcp_stream.cpp
     udp_socket.cpp
