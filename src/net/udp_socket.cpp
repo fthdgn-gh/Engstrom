@@ -12,6 +12,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 #include <cerrno>
+#include <cstring>
 #endif
 
 namespace net {
@@ -35,6 +36,13 @@ void closeHandle(Handle h) {
 bool refusedEarlier() {
     return WSAGetLastError() == WSAECONNRESET;
 }
+// The last call's failure, for a message; whether it was an address in use.
+std::string lastError() {
+    return "error " + std::to_string(WSAGetLastError());
+}
+bool addressInUse() {
+    return WSAGetLastError() == WSAEADDRINUSE;
+}
 #else
 using Handle = int;
 const Handle kNone = -1;
@@ -43,6 +51,12 @@ void closeHandle(Handle h) {
 }
 bool refusedEarlier() {
     return errno == ECONNREFUSED;
+}
+std::string lastError() {
+    return std::string(std::strerror(errno)) + " (errno " + std::to_string(errno) + ")";
+}
+bool addressInUse() {
+    return errno == EADDRINUSE;
 }
 #endif
 
@@ -81,13 +95,13 @@ std::unique_ptr<UdpSocket> UdpSocket::open(uint16_t port, bool broadcast, std::s
     if (!startNetwork(error)) return nullptr;
     const Handle h = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (h == kNone) {
-        if (error) *error = "no UDP socket";
+        if (error) *error = "no UDP socket: " + lastError();
         return nullptr;
     }
     const int on = 1;
     if (broadcast && setsockopt(h, SOL_SOCKET, SO_BROADCAST, reinterpret_cast<const char*>(&on), sizeof on) != 0) {
+        if (error) *error = "the socket cannot broadcast: " + lastError();
         closeHandle(h);
-        if (error) *error = "the socket cannot broadcast";
         return nullptr;
     }
     // Never waiting: on every system (not all have MSG_DONTWAIT).
@@ -99,8 +113,12 @@ std::unique_ptr<UdpSocket> UdpSocket::open(uint16_t port, bool broadcast, std::s
 #endif
     sockaddr_in local = toSockaddr({0, port});
     if (bind(h, reinterpret_cast<const sockaddr*>(&local), sizeof local) != 0) {
+        // (Read before closing: that may change the error.)
+        if (error) {
+            *error = addressInUse() ? "port " + std::to_string(port) + " is taken"
+                                    : "port " + std::to_string(port) + " cannot be used: " + lastError();
+        }
         closeHandle(h);
-        if (error) *error = "port " + std::to_string(port) + " is taken";
         return nullptr;
     }
     sockaddr_in bound{};
