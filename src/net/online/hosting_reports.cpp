@@ -68,7 +68,7 @@ void HostingReports::start(const HostedGame& game) {
     changed_ = false;
     sentOne_ = false;
     sinceHeartbeat_ = sinceKeepAlive_ = 0;
-    publicIp_ = 0;
+    publicStored_ = 0;
     publicPort_ = 0;
     recentMessages_.clear();
 }
@@ -142,12 +142,10 @@ std::vector<uint8_t> HostingReports::heartbeat(int state) const {
     }
     put(out, "gamename");
     put(out, gameNames_.name);
-    // The address as the master saw it, written as the original keeps it: the
-    // four bytes in network order read as one little-endian number.
-    const uint32_t asStored =
-        (publicIp_ >> 24) | ((publicIp_ >> 8) & 0xff00) | ((publicIp_ << 8) & 0xff0000) | (publicIp_ << 24);
+    // The address as the challenge gave it: the original keeps the number as
+    // read and writes it as it is.
     put(out, "publicip");
-    put(out, std::to_string(int32_t(asStored)));
+    put(out, std::to_string(int32_t(publicStored_)));
     put(out, "publicport");
     put(out, std::to_string(publicPort_));
     if (state == 2) {
@@ -162,6 +160,40 @@ std::vector<uint8_t> HostingReports::heartbeat(int state) const {
     // No player and no team keys: a count of 0 (two bytes) and an empty list.
     for (int section = 0; section < 2; ++section) out.insert(out.end(), {0, 0, 0});
     return out;
+}
+
+void HostingReports::queryReply(const uint8_t* body, size_t size, std::vector<uint8_t>& out) const {
+    // Three lists (server, player, team keys): a count (0 none, 0xff all)
+    // and that many key ids. A list that does not fit: the header alone.
+    std::vector<int> lists[3];
+    int counts[3] = {};
+    size_t at = 0;
+    for (int l = 0; l < 3; ++l) {
+        if (at >= size) return;
+        counts[l] = body[at++];
+        if (counts[l] == 0xff) continue;
+        if (at + size_t(counts[l]) > size) return;
+        for (int i = 0; i < counts[l]; ++i) lists[l].push_back(body[at++]);
+    }
+    if (counts[0] == 0xff) {
+        for (const int key : keys()) {
+            put(out, keyName(key));
+            put(out, keyValue(key));
+        }
+        out.push_back(0);
+    } else {
+        for (const int key : lists[0]) put(out, keyValue(key));  // values only, in the order asked
+    }
+    // No players or teams: a count of 0, and for "all" an empty list of key names.
+    for (int l = 1; l < 3; ++l) {
+        if (counts[l] == 0) continue;
+        out.insert(out.end(), {0, 0});
+        if (counts[l] == 0xff) out.push_back(0);
+    }
+    if (out.size() > kMostReply) {
+        out.resize(kMostReply);
+        out.back() = 0;
+    }
 }
 
 void HostingReports::sendHeartbeat(int state) {
@@ -217,10 +249,13 @@ bool HostingReports::receive(const Address& from, const uint8_t* data, size_t si
             if (challenge.size() >= 12) {
                 unsigned ip = 0, port = 0;
                 if (std::sscanf(challenge.c_str() + challenge.size() - 12, "%8X%4X", &ip, &port) == 2 && ip && port &&
-                    (ip != publicIp_ || port != publicPort_)) {
-                    publicIp_ = ip;
+                    (ip != publicStored_ || port != publicPort_)) {
+                    publicStored_ = ip;
                     publicPort_ = uint16_t(port);
-                    if (hooks_.publicAddress) hooks_.publicAddress(publicIp_, publicPort_);
+                    // The original puts the number into an address as it is in
+                    // memory (little-endian): the address's bytes run backwards.
+                    const uint32_t address = (ip >> 24) | ((ip >> 8) & 0xff00) | ((ip << 8) & 0xff0000) | (ip << 24);
+                    if (hooks_.publicAddress) hooks_.publicAddress(address, publicPort_);
                 }
             }
             put(reply, challengeAnswer(gameNames_.secretKey, challenge));
@@ -261,8 +296,8 @@ bool HostingReports::receive(const Address& from, const uint8_t* data, size_t si
             break;
         }
         case kQuery:
-            // **Open:** the reply's layout is being decoded; until then no answer.
-            return true;
+            queryReply(body, bodySize, reply);
+            break;
         default:
             return true;
     }

@@ -107,7 +107,8 @@ private:
     std::unique_ptr<Datagrams> negotiationSocket_;
     std::unique_ptr<NatNegotiation> negotiation_;
     float negotiationTime_ = 0;
-    std::optional<Address> negotiated_;  // the host: a joiner reached by negotiation
+    std::optional<Address> negotiated_;  // the host: a joiner reached by negotiation, until its JOIN
+    bool reachedHeld_ = false;
 };
 
 } // namespace net::online

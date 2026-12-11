@@ -61,9 +61,9 @@ does not resolve counts as available at once.
 While logged in, the game asks again 10 s after the login and then 2 s after
 each answer; a "down" answer stops new searches and stats until an "up" one.
 
-The original then hangs: an "unavailable" answer at login leaves its login
-window waiting for ever. Engstrom shows an error instead (with the
-connection failures' text).
+In the original's code, nothing takes the login window on after an
+"unavailable" answer, so it seems to wait for ever (**Open:** read from the
+code only, not yet seen). Engstrom shows "Failed to connect" instead.
 
 ## Hosting reports
 
@@ -93,9 +93,9 @@ The fields:
 3. `natneg`: `1`;
 4. `statechanged`: the heartbeat's kind, only when it is not 0;
 5. `gamename`: `juicedpc`;
-6. `publicip`: the address the master told us (0 before), its four bytes in
-   network order read as one little-endian 32-bit number, signed decimal;
-   `publicport`: that port, decimal.
+6. `publicip`: the number the master's challenge gave for our address (0
+   before), as it was read, signed decimal; `publicport`: that port,
+   decimal.
 
 Kinds: 0 plain, 1 the game changed, 2 shutdown, 3 waiting for the
 challenge.
@@ -110,7 +110,7 @@ has a single 0 byte instead.
 | Key | Name | Value |
 |---|---|---|
 | 1 | `hostname` | the game's name (the host's nickname) |
-| 2 | `gamename` | the game's name again (the original's slip, kept: the list reads it) |
+| 2 | `gamename` | the game's name again (the original's slip, kept as it is) |
 | 8 | `numplayers` | players |
 | 10 | `maxplayers` | players + open slots |
 | 6 | `gametype` | `Arcade` or `Career` |
@@ -121,15 +121,16 @@ has a single 0 byte instead.
 | 53 | `key53` | the session id |
 | 54 + id | `key54`.. | the game's attributes (the create window's settings) |
 
-In that order. Numbers are decimal (**Open:** the exact format the original
-writes; signed decimal is used). Texts are sent as UTF-8 (**Open:** the
-original converts its wide strings; UTF-8 is assumed).
+In that order, then the attributes by id. Numbers are signed decimal
+(`%d`); texts are UTF-8.
 
 The session id is `rand() + (rand() << 16)` (two draws of the C library's generator).
 
-Attributes: 0 the game's name (text), 1 playing (0, then 1 once the race is
-loading), 2 career (0 arcade, 1 career); the rest are the create window's
-settings: **Open** until the create windows are ported.
+Attributes (ids 0..11, all sent): 0 the game's name (text), 1 playing (0,
+then 1 once the race is loading), 2 career (0 arcade, 1 career). An arcade
+game: 3 the mods allowed (0 none, 1 standard, 2 prototype), 4 the
+performance group (0..6 groups G..A, 7 all cars), 11 collision (1 on, 0
+off), 5..10 zero. (A career game's are listed with the career windows.)
 
 ### Timings
 
@@ -149,7 +150,7 @@ starts with the type byte and the same 4 bytes.
 
 | Type | Meaning | Reply |
 |---|---|---|
-| 0 | query: the keys asked for | **Open** (the reply's layout is being decoded) |
+| 0 | query: the keys asked for (below) | the keys' values |
 | 1 | challenge: a NUL-terminated text of 1..64 characters | the answer below, NUL-terminated |
 | 2 | echo | type 0x05, the data back (at most 32 bytes) |
 | 4 | the master refused the game: a code byte and a text | none |
@@ -164,11 +165,27 @@ by the plain byte: for each byte b, `i = i + b + 1`, `j = j + S[i]`, swap
 uses `A-Z a-z 0-9 + /`, writes a short last group as four characters with
 zero bytes, and never writes `=`.
 
-When the challenge is longer than 12 characters, its last 12 may be our
-public address, `%08X%04X` (address then port, hexadecimal). (**Open:** the
-original reads them with `sscanf` from a pointer not yet pinned down; the
-end of the text is assumed.) A new address is kept for the heartbeats and
-told to the game, which then sees itself listed.
+When the challenge is longer than 12 characters, 12 of them may be our
+public address, `%08X%04X` (two hexadecimal numbers). The original puts the
+first into an address as it lies in memory, so the address's four bytes are
+the number's, lowest first; the second is the port. (**Open:** which 12
+characters: the original reads them with `sscanf` from a pointer not yet
+pinned down; the end of the text is assumed.) A new address is kept for the
+heartbeats (the number as read) and told to the game, which then sees
+itself listed.
+
+**Queries** (a searcher asking a host directly, or the master): after the
+header, three lists (server, player, team keys), each a count byte (0 none,
+0xff all) and that many key ids. A list that does not fit: the reply is the
+header alone. The reply:
+
+- server keys asked by id: each value (NUL-terminated) in the order asked,
+  an empty one for a key without a value, nothing more;
+- all server keys: each key's name and value, then a 0 byte;
+- players, teams: nothing when not asked; asked by id, a big-endian count
+  of 0 (`00 00`); all, `00 00 00`.
+
+At most 2048 bytes (a reply cut there ends with a 0 byte).
 
 **Searcher messages**: the last ten message keys are remembered; a repeat is
 acknowledged but not handled again. A message that starts with NAT
@@ -180,8 +197,10 @@ cookie at offset 6: a searcher wants to negotiate a way in.
 The LAN transport ([network.md](network.md)) shares its port 8667 with the
 online parts:
 
-- datagrams starting `FE FD` (hosting reports) or `FD FC 1E 66 6A B2` (NAT
-  negotiation) go, as they came, to those parts, before any unscrambling;
+- datagrams starting `FE FD` (hosting reports, while hosting) or
+  `FD FC 1E 66 6A B2` (NAT negotiation) go, as they came, to those parts,
+  before any unscrambling (no scrambled datagram starts so: they would be
+  the types 0xf3 and 0xf0, which do not exist);
 - type 0xd2 messages (after unscrambling, from any address, reliable or
   not) belong to the online matchmaking;
 - the matchmaking adds the game's machines itself: an online join sends no
@@ -378,8 +397,10 @@ negotiation, from the address it reached):
    After such a negotiation the two add each other; nothing more is sent.
 
 A PEER with id 0 completes the join; any other adds that machine. The host
-answers a negotiation cookie from its reports as index 0. One negotiation
-runs at a time (16 more may wait); each is given up after 20 s.
+answers a negotiation cookie from its reports as index 0; done, it keeps the
+address reached for the joiner's JOIN. One negotiation runs at a time (16
+more may wait); each is given up after 20 s from its start, the host's
+included while it waits for the JOIN.
 
 ## The server list
 

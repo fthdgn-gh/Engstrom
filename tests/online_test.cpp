@@ -213,7 +213,8 @@ int main() {
                   O::challengeAnswer(game.secretKey, withAddress) &&
               sent[0].data.back() == 0,
           "challenge: answered with the enciphered text");
-    check(gotIp == 0x01020304u && gotPort == 5000, "challenge: our public address read");
+    check(gotIp == 0x04030201u && gotPort == 5000, "challenge: our public address read (its bytes backwards)");
+    answered.update(0.016f);
     sent.clear();
     for (int i = 0; i < 60 * 5; ++i) answered.update(1.0f / 60);
     check(sent.empty(), "challenge: no more waiting heartbeats");
@@ -249,6 +250,42 @@ int main() {
     gotCookie = 0;
     answered.receive(master, message.data(), message.size());
     check(gotCookie == 0 && sent.size() == 2, "client message: a repeat is acknowledged, not handled again");
+
+    // Direct queries, against the original's replies (the decode's examples).
+    {
+        O::HostedGame g = hosted;
+        g.players = 1;
+        g.openSlots = 5;
+        g.attributes.clear();
+        for (int id = 0; id < 12; ++id) {
+            O::HostedGame::Attribute at;
+            at.id = id;
+            if (id == 0) {
+                at.isText = true;
+                at.text = "fthdgn";
+            }
+            at.number = id == 4 ? 3 : id == 3 ? 2 : id == 11 ? 1 : 0;
+            g.attributes.push_back(at);
+        }
+        O::HostingReports q(game, master, hooks);
+        q.start(g);
+        sent.clear();
+        const uint8_t basic[] = {0xfe, 0xfd, 0,    0x11, 0x22, 0x33, 0x44, 0x0a, 0x32, 0x33,
+                                 0x34, 0x35, 0x36, 0x37, 0x38, 0x3a, 0x39, 0x41, 0,    0};
+        q.receive({0x05050505, 1234}, basic, sizeof basic);
+        const std::vector<uint8_t> wantBasic = {0x00, 0x11, 0x22, 0x33, 0x44, '1', 0,   '5', 0,   '0', 0,   '3', '0',
+                                                '5',  '4',  '1',  '9',  '8',  '9', '6', 0,   'f', 't', 'h', 'd', 'g',
+                                                'n',  0,    '0',  0,    '0',  0,   '3', 0,   '2', 0,   '1', 0};
+        check(sent.size() == 1 && sent[0].data == wantBasic && sent[0].to == Address{0x05050505, 1234},
+              "query: a basic query's reply, as the original's");
+        sent.clear();
+        const uint8_t full[] = {0xfe, 0xfd, 0, 0x11, 0x22, 0x33, 0x44, 0xff, 0xff, 0xff};
+        q.receive({0x05050505, 1234}, full, sizeof full);
+        const auto& r = sent[0].data;
+        check(sent.size() == 1 && r.size() == 248 &&
+                  std::vector<uint8_t>(r.end() - 7, r.end()) == std::vector<uint8_t>({0, 0, 0, 0, 0, 0, 0}),
+              "query: a full query's reply, 248 bytes as the original's");
+    }
 
     // The shutdown: statechanged 2 and a single 00 for the keys.
     sent.clear();

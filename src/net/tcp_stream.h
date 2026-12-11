@@ -61,7 +61,8 @@ private:
 std::pair<std::unique_ptr<Stream>, std::unique_ptr<Stream>> streamPair();
 
 // A host name looked up on a thread of its own (the system's lookup may
-// wait seconds); polled with done(). Letting it go waits for the lookup.
+// wait seconds); polled with done(). Letting it go never waits: an
+// unfinished lookup ends on its own.
 class HostLookup {
 public:
     explicit HostLookup(const std::string& host);

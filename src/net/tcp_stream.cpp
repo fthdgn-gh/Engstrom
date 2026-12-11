@@ -1,11 +1,11 @@
 #include "net/tcp_stream.h"
 
-#include "core/thread.h"
 #include "net/network.h"
 
 #include <atomic>
 #include <deque>
 #include <mutex>
+#include <thread>
 
 #if defined(_WIN32)
 #include <winsock2.h>
@@ -217,12 +217,12 @@ std::pair<std::unique_ptr<Stream>, std::unique_ptr<Stream>> streamPair() {
 struct HostLookup::State {
     std::atomic<bool> done{false};
     std::atomic<uint32_t> ip{0};
-    core::Thread thread;
 };
 
 HostLookup::HostLookup(const std::string& host) : state_(std::make_shared<State>()) {
-    State* s = state_.get();
-    s->thread = core::Thread([s, host] {
+    // The thread keeps the state alive: a lookup let go unfinished runs out
+    // on its own, the frame never waits for it.
+    std::thread([s = state_, host] {
         if (startNetwork(nullptr)) {
             addrinfo hints{};
             hints.ai_family = AF_INET;
@@ -235,12 +235,10 @@ HostLookup::HostLookup(const std::string& host) : state_(std::make_shared<State>
             }
         }
         s->done = true;
-    });
+    }).detach();
 }
 
-HostLookup::~HostLookup() {
-    state_->thread.join();
-}
+HostLookup::~HostLookup() = default;
 
 bool HostLookup::done() const {
     return state_->done;

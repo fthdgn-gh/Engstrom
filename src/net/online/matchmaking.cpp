@@ -206,9 +206,7 @@ void Matchmaking::startNegotiation(const Pending& p) {
 
 void Matchmaking::negotiationDone(const Address& reached) {
     const Pending p = *current_;
-    if (p.host) {
-        negotiated_ = reached;  // its JOIN follows
-    } else if (p.peer == lan::LanTransport::kHost) {
+    if (p.peer == lan::LanTransport::kHost) {
         joinedAt_ = reached;
         send(reached, joinMessage(false, {ourPublicIp_, transport_.gamePort()},
                                   {hooks_.privateIp, transport_.gamePort()}, players_));
@@ -223,12 +221,26 @@ void Matchmaking::update(float seconds) {
         negotiation_->update(seconds);
         negotiationTime_ += seconds;
         const auto r = negotiation_->result();
-        if (r == NatNegotiation::Result::Done) negotiationDone(negotiation_->reached());
-        if (r != NatNegotiation::Result::Waiting || negotiationTime_ > kNegotiationGivesUp) {
+        bool over = negotiationTime_ > kNegotiationGivesUp;
+        if (current_->host) {
+            // The host's: done, it holds its place until the joiner's JOIN
+            // (which takes the address reached) or the 20 s.
+            if (r == NatNegotiation::Result::Done && !reachedHeld_) {
+                negotiated_ = negotiation_->reached();
+                reachedHeld_ = true;
+            }
+            over = over || r == NatNegotiation::Result::Failed || (reachedHeld_ && !negotiated_);
+        } else {
+            if (r == NatNegotiation::Result::Done) negotiationDone(negotiation_->reached());
+            over = over || r != NatNegotiation::Result::Waiting;
+        }
+        if (over) {
             // A failure says nothing: the join's own give-up ends it.
             negotiation_.reset();
             negotiationSocket_.reset();
             current_.reset();
+            negotiated_.reset();
+            reachedHeld_ = false;
         }
     }
     if (!negotiation_ && !pending_.empty()) {
@@ -239,8 +251,10 @@ void Matchmaking::update(float seconds) {
 }
 
 bool Matchmaking::receiveRaw(const Address& from, const uint8_t* data, size_t size) {
-    if (size >= 2 && data[0] == 0xfe && data[1] == 0xfd) {
-        if (reports_) reports_->receive(from, data, size);
+    // (No scrambled LAN datagram starts FE FD or the negotiation's FD FC: they
+    // would be types 0xf3 and 0xf0, which do not exist.)
+    if (reports_ && size >= 2 && data[0] == 0xfe && data[1] == 0xfd) {
+        reports_->receive(from, data, size);
         return true;
     }
     if (NatNegotiation::isNegotiation(data, size)) {

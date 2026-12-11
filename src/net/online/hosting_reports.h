@@ -75,8 +75,10 @@ public:
 private:
     static constexpr float kChallengeWait = 10, kChangeAtMost = 10, kHeartbeatEvery = 60, kKeepAliveEvery = 20;
     static constexpr int kChallengeTries = 3;
+    static constexpr size_t kMostReply = 0x800;
 
     void sendHeartbeat(int state);
+    void queryReply(const uint8_t* body, size_t size, std::vector<uint8_t>& out) const;
     std::string keyValue(int key) const;
     std::vector<int> keys() const;
 
@@ -90,7 +92,7 @@ private:
     bool changed_ = false;  // a change not yet reported
     bool sentOne_ = false;
     float sinceHeartbeat_ = 0, sinceKeepAlive_ = 0;
-    uint32_t publicIp_ = 0;  // as the master saw us
+    uint32_t publicStored_ = 0;  // our public address as the challenge gave it (bytes backwards)
     uint16_t publicPort_ = 0;
     std::vector<uint32_t> recentMessages_;  // the last ten client messages' keys
 };
