@@ -280,6 +280,32 @@ void Vehicle::setSpins(const std::array<float, 4>& wheels, float engineRpm) {
     state_.engine = engineRpm * 0.10471976f;
 }
 
+Vehicle::Motion Vehicle::motion() const {
+    const Quat& q = state_.orientation;
+    return {state_.position, localVelocity(), localAngularVelocity(), {q.x, q.y, q.z, q.w}};
+}
+
+void Vehicle::setMotion(const Motion& m) {
+    state_.position = m.centre;
+    Quat q{m.orientation[3], m.orientation[0], m.orientation[1], m.orientation[2]};
+    const float n = std::sqrt(q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z);
+    q = n > 0.0f ? Quat{q.w / n, q.x / n, q.y / n, q.z / n} : Quat{};
+    state_.orientation = q;
+    const auto r = rotation(q.w, q.x, q.y, q.z);
+    state_.momentum = r * (m.localVelocity * mass_);
+    const auto inertia = [](float inv) { return inv > 0.0f ? 1.0f / inv : 0.0f; };
+    const Vec3 w = m.localAngularVelocity;
+    state_.angularMomentum =
+        r * Vec3{w.x * inertia(invInertia_.x), w.y * inertia(invInertia_.y), w.z * inertia(invInertia_.z)};
+    updateWheelCentres();
+}
+
+std::array<float, 4> Vehicle::wheelSpins() const {
+    std::array<float, 4> out{};
+    for (size_t w = 0; w < 4 && w < wheels_.size(); ++w) out[w] = state_.wheel[w];
+    return out;
+}
+
 Vec3 Vehicle::centre() const {
     return state_.position * 100.0f;
 }

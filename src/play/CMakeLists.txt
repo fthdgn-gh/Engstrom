@@ -17,6 +17,7 @@ add_library(engstrom_play STATIC
     game_folder.cpp
     game_install.cpp
     hud.cpp
+    lan_race.cpp
     depth_of_field.cpp
     motion_blur.cpp
     movie_player.cpp

@@ -61,6 +61,11 @@ public:
     void setSound(std::function<void(const std::string&)> sound) { sound_ = std::move(sound); }
     // english.txt's lines (empty if missing).
     const std::vector<std::string>& strings() const { return strings_; }
+    // A notice on every player's HUD (a LAN race's), queued after the one showing.
+    void notice(const std::string& text, float seconds) {
+        if (raceHud_) raceHud_->notice(text, seconds);
+        if (secondHud_) secondHud_->notice(text, seconds);
+    }
     // The HUD's colours (0..1): its panels' and its readouts' (the car's).
     const float* hudPanel() const { return hudPanel_; }
     const float* hudText() const { return hudText_; }

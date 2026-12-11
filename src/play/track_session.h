@@ -31,6 +31,7 @@
 #include "play/depth_of_field.h"
 #include "play/exposure.h"
 #include "play/frame_stats.h"
+#include "play/lan_race.h"
 #include "play/motion_blur.h"
 #include "play/music_player.h"
 #include "play/panic_marks.h"
@@ -137,6 +138,10 @@ public:
         // The game's pause menu on PAUSE, and "Quit Replay?" on the replay's
         // EXIT (off in the viewer, where Escape quits).
         bool pauseMenu = false;
+        // A LAN race (play::LanRace): the session (kept by the caller) and
+        // each car's player in it, in the entries' order.
+        net::lan::LanSession* lan = nullptr;
+        std::vector<LanRace::Key> lanCars;
         // The game's exposure (play::Exposure; needs the motion blur's
         // image). The game sets it on (the viewer leaves it off; whether
         // the game runs it in a race is open); with `options`, only while
@@ -179,6 +184,8 @@ public:
     // of it).
     enum class Event { None, Leave };
     Event update(float seconds);
+    // A LAN race: the session's events of this frame (its notices).
+    void lanEvents(const std::vector<net::lan::SessionEvent>& events);
     // The pause menu opened as PAUSE opens it, at the next update (the pad
     // in use was disconnected: docs/port/frontend.md, "Prompts").
     void requestPause() { pauseRequested_ = true; }
@@ -344,6 +351,7 @@ private:
     std::vector<int> crewRows() const;
     void stepCrewPanel(float seconds);
     std::unique_ptr<RaceOpening> opening_;
+    std::unique_ptr<LanRace> lan_;
     std::unique_ptr<MotionBlur> motionBlur_;
     std::unique_ptr<DepthOfField> depthOfField_;
     core::Vec3 followedPoint_;  // the followed car's point, as the cameras last saw it

@@ -32,6 +32,20 @@
 
 namespace game {
 
+// A car another machine drives (a LAN race, docs/formats/network.md): each
+// step it gives the car's controls, and after the step pulls the body to
+// where that machine has it. Neither the AI nor the race puts it back on the
+// track: its own machine does.
+class RemoteDriver {
+public:
+    virtual ~RemoteDriver() = default;
+    // This step's controls, gear (the game's index) and horn; false: nothing
+    // heard yet (the car waits on its handbrake).
+    virtual bool drive(physics::VehicleControls& c, int& gear, bool& horn) = 0;
+    // After the step.
+    virtual void pull(physics::Vehicle& v) = 0;
+};
+
 class RaceSession {
 public:
     static constexpr float kStep = 1.0f / 60.0f;
@@ -105,8 +119,11 @@ public:
         int wheelsDown = 0;        // wheels on the ground, the step before
         float fewWheelsTime = 0;   // seconds with under two wheels down (the reset at 4 s)
         int lastGear = 0;
-        bool gridCrept = false;  // it crept on the grid: its brake goes on (the AI's)
-        int upshiftSteps = 0;    // a gear up in the last two steps
+        bool gridCrept = false;             // it crept on the grid: its brake goes on (the AI's)
+        int upshiftSteps = 0;               // a gear up in the last two steps
+        RemoteDriver* remote = nullptr;     // another machine's car (kept by the caller)
+        physics::VehicleControls controls;  // the last step's
+        int recovers = 0;                   // put back on the track so far
     };
     // After an AI car is put back on its line, none is for this long (the
     // race manager's shared cooldown).
@@ -143,6 +160,9 @@ public:
     int addCar(const std::string& name, const assets::CarDynamics& dynamics, bool player,
                physics::VehicleShapes shapes = {}, float skill = AiDriver::kDefaultSkill, bool named = false,
                const physics::VehicleUpgrades& upgrades = {}, const FittedParts& parts = {});
+
+    // Car `car` driven from another machine from now on (null: the AI again).
+    void setRemote(int car, RemoteDriver* driver) { cars_[size_t(car)].remote = driver; }
 
     // The player's horn (DRIVER_HORN held); the AI's come from their drivers.
     void setPlayerHorn(bool on) {

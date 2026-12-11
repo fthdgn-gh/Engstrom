@@ -386,6 +386,8 @@ void RaceSession::step() {
                 c.throttle = mine.throttle;
                 c.brake = mine.brake;
                 c.steering = mine.steering;
+            } else if (car.remote) {
+                // Another machine's car waits on its handbrake alone.
             } else {
                 c.throttle = car.ai.gridThrottle(left, kStep);
                 c.brake = car.gridCrept ? 1.0f : 0.0f;
@@ -402,6 +404,10 @@ void RaceSession::step() {
             }
             c.nitro =
                 c.nitro && v.upgrades().nitroAmount > 0.0f && c.throttle > 0.9f && c.brake == 0.0f && v.gear() >= 2;
+        } else if (car.remote) {
+            int gear = car.vehicle->gear();
+            if (!car.remote->drive(c, gear, car.horn)) c.handbrake = 1.0f;
+            if (gear != car.vehicle->gear()) car.vehicle->setGear(gear);
         } else {
             // The AI drives the rest, and the player's car once it has
             // finished (the game then ignores its input; at most 50 m/s, no
@@ -442,6 +448,7 @@ void RaceSession::step() {
             if (turbo != v.upgrades().turbo) v.setTurbo(turbo);
         }
         car.offroad.apply(*car.vehicle, kStep, wet_);
+        car.controls = c;
         car.vehicle->step(kStep, c, ground_, vehicles);
         if (phase_ == Phase::Countdown) {
             // Held still: the game sets each car's velocity to (0, 0.001, 0)
@@ -451,7 +458,8 @@ void RaceSession::step() {
         }
         car.vehicle->limitTilt();  // the racer's frame update, after the step
         car.vehicle->scrape(kStep);
-        if (!keyed) {
+        if (car.remote && phase_ != Phase::Countdown) car.remote->pull(*car.vehicle);
+        if (!keyed && !car.remote) {
             // Under two wheels down for 4 s: any car, the player's too, is
             // put back on the track (docs/formats/opponents.md, "Recovery").
             int down = 0;
@@ -509,10 +517,11 @@ void RaceSession::step() {
             ++car.splits;
         }
         // Fell off the world: back onto the line.
-        if (positionOf(*car.vehicle).y < -100000.0f && !keys_) recover(int(&car - cars_.data()));
+        if (positionOf(*car.vehicle).y < -100000.0f && !keys_ && !car.remote) recover(int(&car - cars_.data()));
         // The game's timers and recovery (docs/formats/opponents.md, "Recovery"): an AI car stuck, or
         // fallen under its line, goes back onto it (the player's on autopilot too).
-        if (car.ai.tick(*car.vehicle, s, kStep) && (!car.player || autopilot_) && resetCooldown_ <= 0.0f && !keys_) {
+        if (car.ai.tick(*car.vehicle, s, kStep) && (!car.player || autopilot_) && resetCooldown_ <= 0.0f && !keys_ &&
+            !car.remote) {
             recover(index);
             resetCooldown_ = kResetCooldown;
         }
@@ -888,6 +897,7 @@ void RaceSession::recover(int index) {
     // The first point from here along the line with ground under it (the
     // racing line can leave the track's collision at tight corners).
     Car& car = cars_[size_t(index)];
+    ++car.recovers;
     for (int step = 0; step <= 40; ++step) {
         const float d = car.progress.lineDistance() + float(step) * 500.0f;
         const core::Vec3 p = line_.pointAt(d);

@@ -79,6 +79,17 @@ public:
     void pullTo(core::Vec3 centreM, float qx, float qy, float qz, float qw, float weight);
     // And the wheels' spin (rad/s, the first four) and the engine's (rpm).
     void setSpins(const std::array<float, 4>& wheels, float engineRpm);
+    // The body as another machine sees it (a LAN race's car state,
+    // docs/formats/network.md): the centre of gravity (world, m), the
+    // orientation {x, y, z, w}, the velocities in the car's frame (m/s,
+    // rad/s). setMotion() puts it so.
+    struct Motion {
+        core::Vec3 centre, localVelocity, localAngularVelocity;
+        std::array<float, 4> orientation{0, 0, 0, 1};
+    };
+    Motion motion() const;
+    void setMotion(const Motion& m);
+    std::array<float, 4> wheelSpins() const;  // rad/s, the first four (0 past the wheels)
 
     // One game frame (docs/formats/car-dynamics.md, "A frame"): driving aids,
     // gearbox, contacts with `ground` and the `others` (collision impulses,

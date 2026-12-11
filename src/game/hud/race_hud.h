@@ -141,6 +141,9 @@ public:
     float lapRecord() const { return lapRecord_; }
     // Every frame, `seconds` since the last.
     void update(const RaceSession& session, int player, float seconds);
+    // A notice in MSG1 after the one showing (a LAN race's: the leader, the
+    // race's end).
+    void notice(const std::string& text, float seconds) { queue(text, seconds); }
     // A career race's respect, after update(): the RESPECT readout and the
     // feed's messages (the feed updated first).
     void respect(RespectFeed& feed, float seconds);

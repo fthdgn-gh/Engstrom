@@ -275,7 +275,10 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         if (effects_) sound_->setTrackSounds(*track_, effects_->defs());
         sound_->setGround(collision_.get());
     }
-    if (driver_ && c.race && !c.replay && !c.attract && c.intro && c.race->type != "Solo") {
+    // A LAN race: the other machines' cars driven by theirs; no track intro
+    // (the start waits for the session's clock).
+    if (driver_ && c.lan) lan_ = std::make_unique<LanRace>(*c.lan, c.lanCars, driver_->session());
+    if (driver_ && c.race && !c.replay && !c.attract && c.intro && c.race->type != "Solo" && !c.lan) {
         opening_ = std::make_unique<RaceOpening>(c.gameDir, c.track, *track_, collision_.get(), *driver_, recording_);
     }
     // SOLO: no track intro, 4 s to the go (docs/formats/game-modes.md, "Custom race").
@@ -784,6 +787,11 @@ void TrackSession::applyOptions() {
     }
 }
 
+void TrackSession::lanEvents(const std::vector<net::lan::SessionEvent>& events) {
+    if (!lan_ || !screen_) return;
+    for (const std::string& text : lan_->notices(events, screen_->strings())) screen_->notice(text, 3.0f);
+}
+
 bool TrackSession::paused(float seconds, Event& event) {
     // The pause menu, while it is up (docs/formats/race-hud.md, "The pause").
     switch (pause_->update(*uiActions_, seconds, secondUi_.get())) {
@@ -792,6 +800,7 @@ bool TrackSession::paused(float seconds, Event& event) {
             event = Event::Leave;
             return true;
         case PauseMenu::Command::Restart:
+            if (lan_) return true;                                   // (a LAN race has no restart: the session goes on)
             if (!replayScreen_ && !config_.replay) submitBestLap();  // RESTART's YES
             if (config_.music) config_.music->setPaused(false);      // the same track goes on
             restart(nullptr, true);                                  // (it moves from the next frame)
@@ -867,8 +876,10 @@ TrackSession::Event TrackSession::update(float seconds) {
     // The pause: nothing of the race moves while it is up (the race, its
     // clock and countdown, the opening's cameras, the replay).
     Event event = Event::None;
+    if (lan_ && lan_->over()) return Event::Leave;  // the host took everyone back to the lobby
     if (pause_ && paused(seconds, event)) {
-        updateFeedback(seconds, false);  // the pause: the wheel at rest
+        if (lan_) lan_->afterSteps(driver_->session(), true);  // the others see the car paused
+        updateFeedback(seconds, false);                        // the pause: the wheel at rest
         if (config_.passesWhenPaused) renderReflection();
         return event;
     }
@@ -1005,6 +1016,7 @@ TrackSession::Event TrackSession::update(float seconds) {
     // ago. Nothing else here reads the race till they are done.
     const bool stepping = !opening_ || !opening_->active();
     if (stepping) {
+        if (lan_) lan_->beforeSteps(driver_->session());
         const physics::VehicleControls controls = driver_->takeControls(*actions_, seconds);
         if (secondActions_) driver_->takeSeatControls(1, *secondActions_, seconds);
         core::Jobs::Ticket steps = core::jobs().start([this, controls, seconds] {
@@ -1017,6 +1029,7 @@ TrackSession::Event TrackSession::update(float seconds) {
         const FrameStats::Timer physics(frameStats_, FrameStats::Part::Physics);
         steps.wait();
         driver_->placeModels(seconds);
+        if (lan_) lan_->afterSteps(driver_->session(), false);
     } else {
         renderReflection();
     }
@@ -1039,7 +1052,8 @@ TrackSession::Event TrackSession::update(float seconds) {
         case RaceScreen::Results::None:
             break;
     }
-    const RaceScreen::Choice choice = replayScreen_ ? RaceScreen::Choice::None : screen_->menu(*uiActions_);
+    // A LAN race's results stay till the host goes back to the lobby.
+    const RaceScreen::Choice choice = replayScreen_ || lan_ ? RaceScreen::Choice::None : screen_->menu(*uiActions_);
     if (choice == RaceScreen::Choice::Continue) {
         if (live && sprint) finishes_.push_back(outcome());  // the final standings
         return Event::Leave;
