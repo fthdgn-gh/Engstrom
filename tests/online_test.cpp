@@ -15,6 +15,7 @@
 #include "net/online/online_play.h"
 #include "net/online/server_list.h"
 #include "net/online/stats_connection.h"
+#include "net/online/stats_report.h"
 #include "test_network.h"
 
 #include <cstdio>
@@ -368,6 +369,39 @@ int main() {
         get.update(0.1f);
         check(get.state() == O::HttpGet::State::Done && get.status() == 200 && get.body() == "row1\nrow2\n",
               "http: the answer's status and body");
+    }
+
+    // --- the stats: results, the rating, what is read back ---
+    {
+        using O::RatedRacer;
+        // The decode's worked example: two racers at 10000.
+        const std::vector<RatedRacer> two = {{10000, false, true}, {10000, false, true}};
+        check(O::ratingAfterRace(10000, 1, 0, two) == 10010 && O::ratingAfterRace(10000, 2, 1, two) == 9990,
+              "rating: a win +10, a loss -10 between equals");
+        check(O::adjustRating(1, 10000, 14000) == 10000 && O::adjustRating(-1, 10000, 14000) == 10010 &&
+                  O::adjustRating(1, 10, 10) == 5 && O::adjustRating(1, 3, 10) == 0,
+              "rating: the steps by the gap, never below 0");
+        const std::string ch = O::StatsGame::gameChallenge(77);
+        check(ch.size() == 8 && ch[0] == char('3' + 0x11), "stats: the game's challenge");
+        O::StatsGame g(ch);
+        g.begin(7, "pw", O::board::lapTimes(5));
+        g.set(O::key::kName, std::string("racer"));
+        g.set(O::key::kBestLap, 61234);
+        g.begin(7, "pw", O::board::kWorldRanking);
+        check(g.dump() == "\\ctime_0\\0\\player_0\\racer\\pid_0\\7\\auth_0\\" + O::StatsGame::auth("pw", ch) +
+                              "\\3_0\\1\\9_0\\61234",
+              "stats: a player's buckets, a key set twice keeps the last");
+        O::PlayerStats a, b;
+        b.rating = 5;
+        std::vector<O::PlayerStats*> ps = {&a, &b};
+        O::readUserStats("10020\n3\n1\n0\n1\n12\n0\n0\n0\n\n\n\n\n\n\n\n\n\n", ps);
+        check(a.known && a.rating == 10020 && a.wins == 3 && a.serverRacing == 1 && a.rank == 12 && !b.known &&
+                  b.rating == 5,
+              "stats: a player's nine lines; empty ones change nothing");
+        const O::StatsTable t =
+            O::readStatsTable("2\n9\n1\nAlice\n61234\n12\n285\n158200\n2\nBob\n62000\n3\n200\n150000\n\n", 6, 1);
+        check(t.total == 9 && t.rows.size() == 2 && t.rows[0][1] == "Alice" && t.rows[1][2] == "62000",
+              "stats: a lap-times table");
     }
 
     // --- the ciphers, against values taken from the original's own code ---

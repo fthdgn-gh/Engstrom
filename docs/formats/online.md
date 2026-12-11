@@ -350,11 +350,52 @@ followed by a plain `\final\`.
    made `0x01`.
 
 The connection, its log-in and the challenge each give up after 10 s.
-The original also keeps results made with no connection in `gstats.dat`,
-sent on the next connection; Engstrom does not. What each game reports
-(its keys) is not written up yet.
+The original also writes results whose send failed to `gstats.dat`, sent
+on the next connection; Engstrom does not.
 
-The port: `net::online::StatsConnection`.
+### What is reported
+
+A game's data is buckets, `\<name>_<n>\<value>`, n the player's number in
+that game (0, 1 ... as they first appear). Each player first gets
+`ctime_<n>` (seconds since the game began), `player_<n>` (the name),
+`pid_<n>` (the profile id) and `auth_<n>` = MD5 (hex) of the password
+followed by the game's challenge. That challenge is the connection's id XOR
+0x38f371e6 as 8 hex digits, each byte raised by its place + 0x11. Then the
+keys, by number; a key set twice keeps its last value, and `3_<n>` is the
+board of the player's last result:
+
+| Board | Keys | When |
+|---|---|---|
+| 20 + route: best laps | 6 car id, 7 bhp, 9 best lap (ms), 26 top speed (mph) × 1000, 8 route | a circuit or sprint finished (or abandoned / restarted with a lap) **by a logged-in player, in any race, online or not**; point to point never |
+| 10 + district: Show Off | 15 score, 16 car id, 17 district | a Show Off finished with 0 < score ≤ 20,000,000 |
+| 1: the world ranking | 36 = 1 | an online race with more than one racer loaded, every local player |
+| | 1 name, 36 = 0, 12 wins or 13 losses (totals, a win: first and finished), 2 the new rating when it changed | an online circuit or sprint's end, each local player |
+| | 36 = 0, 14 disconnects, 13 losses, 2 rating | the read-back found the server still holding 36 = 1 (a race never finished): a disconnect, a loss and −20 |
+| 4: pink slips | 31 = 1 (and 36 = 1 on board 1) | a pink slip raced |
+| | 33 pink slips won and 37 the value of the cars won (when 0 < value < 999,999), or 34 lost; then the race's end as above with place 1 or 2 | a pink slip settled |
+
+Routes are numbered as the route table: 12 per district (district d's are
+12(d − 1) + 1 ...: R1..R4, the four reversed, the Show Off route, the
+sprint, P2P, P2P reversed); districts 1..9 in the order Angel North
+Central, Campbell Hills, Downtown Angel City, East Angel Island, Engstrom
+District, Southside Beach, West Anderson, Angel Westside, Angel
+SuperSpeedway.
+
+### The rating
+
+A new player has 10000. After a race each machine works out its own
+players' ratings only: for each racer in place order (the player too, a
+racer with no stats left out), with n the player's place, s = (n − 1) − i
+for the racer in place i (0-based); a racer gone before finishing gives
+s = −racers, the player gone gives s = +racers (a gone and unfinished
+other skipped); s = 0 with n = 2 counts 1. Then the gap d = own − other
+(negated when s < 0) picks the step: the first of −3200, −1600, −800,
+−400, −150, 150, 400, 800, 1600, 3200 that d is below gives its index
+(0..9), none gives 10; s > 0 takes the step off (not below 0), else adds
+it. Above 9,999,999 it starts again at 10000. Two players at 10000: the
+winner 10010, the other 9990.
+
+The port: `net::online::StatsConnection`, `StatsGame`, `ratingAfterRace`.
 
 ## Leaderboards
 
@@ -368,10 +409,30 @@ The scoreboard and the players' own stats are plain HTTP GETs to
 | a table with no player | `leaderboard_<lb>.html` |
 | players' own stats | `userstats.asp?v=2&ps=1&lb=1` (board 1) or `userstats.asp?lb=<lb>`, then `&pid0=<p>&pid1=<p>...` |
 
-The boards: 1 the world ranking, 4 pink slips, 10 + district the Show Off
-scores, 20 + route the lap times. The answers' layout is not written up yet.
+The boards are those of [Stats](#stats). The scoreboard asks 20 rows at a
+time, by turns around the player and without one; a board's record asks
+`records.asp` (one row).
 
-The port: `net::online::HttpGet` and the paths beside it.
+**The answers** are one field per line (each line ending `\n`), with one
+more `\n` at the end:
+
+- a table: the number of rows, a total (shown as an extra row when not 0),
+  then each row's fields in a fixed order (keys are never named): best
+  laps: rank, name, best lap (ms), car id, bhp, top speed × 1000; Show Off:
+  rank, name, score, car id; pink slips: rank, name, won, lost, value won;
+  the world ranking: rank, rating, name, wins, losses, disconnects. A name
+  must be 1..31 bytes, else it is dropped (and the columns shift). Asked
+  around a player whose name is in no row, the original shows a message.
+- `records.asp`: `1`, a total, the best lap (ms) or the score.
+- `userstats.asp`: no header; per player asked, 9 lines: rating, wins,
+  losses, disconnects, race in progress (key 36), rank, pink slips won,
+  pink slips lost, value won. An empty line leaves that value as it was.
+
+The original asks every 5 s for up to 6 players' stats in one request.
+The players' windows show RATING, RANK ("-" for 0), WON, LOST (wins +
+losses, as the original) and DISCONNECTS as a percentage of the races.
+
+The port: `net::online::HttpGet` and the paths beside it, `readUserStats`, `readStatsTable`.
 
 ## Getting through routers
 
