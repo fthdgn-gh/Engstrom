@@ -226,7 +226,7 @@ bool readGearboxEntry(CareerState& state, const std::vector<uint8_t>& entry) {
         const uint8_t* at = entry.data() + kGearboxHeader + size_t(i) * kGearboxRecord;
         const size_t place = size_t(at[0]) | size_t(at[1]) << 8;
         const char* name = reinterpret_cast<const char*>(at + 4);
-        const std::string saved(name, strnlen(name, kGearboxName));
+        const std::string saved = core::fixedText(name, kGearboxName);
         if (place >= state.garage.size() || recordName(state.garage[place], kGearboxName - 1) != saved) continue;
         state.garage[place].gearboxFitted = std::min<uint8_t>(at[2], 3);
         state.garage[place].gearboxOwned = uint8_t(at[3] & 7);
