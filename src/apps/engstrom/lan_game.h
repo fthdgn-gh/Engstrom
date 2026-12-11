@@ -25,6 +25,9 @@ public:
         uint16_t search = net::lan::kSearchPort;
         uint16_t game = net::lan::kGamePort;
         uint16_t searchTo = net::lan::kSearchPort;
+        // (Testing, --lan-fail-sends) the game port's sends fail from this
+        // many seconds after the network starts; < 0 never.
+        float failSendsAfter = -1;
     };
 
     // Null, with the reason in `error`, when the network cannot be started
@@ -39,12 +42,17 @@ public:
     net::lan::LanSession& session() { return *session_; }
 
     // Once a frame: the network, the session's timers; then its events.
-    void update(float seconds) { session_->update(seconds); }
+    void update(float seconds) {
+        clock_ += seconds;
+        session_->update(seconds);
+    }
     std::vector<net::lan::SessionEvent> takeEvents() { return session_->takeEvents(); }
 
 private:
     LanGame() = default;
     std::unique_ptr<net::UdpSocket> search_, game_;
+    std::unique_ptr<net::Datagrams> failing_;  // (testing) game_ refusing sends from a time
+    float clock_ = 0;
     std::unique_ptr<net::lan::LanTransport> transport_;
     std::unique_ptr<net::lan::LanSession> session_;
     std::mt19937 random_{std::random_device{}()};

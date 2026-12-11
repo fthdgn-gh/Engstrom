@@ -25,6 +25,7 @@ constexpr float kFadeIn = 1.0f;
 constexpr size_t kPlayerLine = 167;  // english.txt "Player"
 // english.txt 1537 "Leave game session?", 2008 "Leave Session".
 constexpr int kLeaveGameSession = 1537, kEndRace = 2007;
+constexpr int kNetworkError = 1678;  // "A network error has occurred."
 constexpr size_t kLeaveSession = 2008;
 
 } // namespace
@@ -80,6 +81,12 @@ void PauseMenu::makePause(int player) {
 void PauseMenu::setTestDrive() {
     testDrive_ = true;
     pause_->eraseMenuItem("MENU", "restart");
+}
+
+void PauseMenu::tellNetworkError(const input::Actions& ui, bool overPause) {
+    if (asking_ == Asking::NetworkError || asking_ == Asking::HostGone) return;
+    tell(ui, Asking::NetworkError, lines({kNetworkError}), overPause);
+    core::logInfo("race: a network error");
 }
 
 void PauseMenu::setLan(bool host) {
@@ -265,7 +272,12 @@ void PauseMenu::askQuitReplay(const input::Actions& ui) {
 }
 
 void PauseMenu::tellAndLeave(const input::Actions& ui, const std::string& text, bool overPause) {
-    if (asking_ == Asking::HostGone) return;
+    if (asking_ == Asking::HostGone || tellingNetworkError()) return;
+    tell(ui, Asking::HostGone, text, overPause);
+    core::logInfo("race: the LAN game's host is gone");
+}
+
+void PauseMenu::tell(const input::Actions& ui, Asking what, const std::string& text, bool overPause) {
     keys_.holdAll(ui);
     input_ = {};
     latched_ = {};
@@ -276,8 +288,7 @@ void PauseMenu::tellAndLeave(const input::Actions& ui, const std::string& text, 
         if (pausedBy_ != 0) makePause(0);
         showPause();
     }
-    ask(Asking::HostGone, text, MsgBox::Choices::Ok);
-    core::logInfo("race: the LAN game's host is gone");
+    ask(what, text, MsgBox::Choices::Ok);
 }
 
 void PauseMenu::ask(Asking what, const std::string& text, MsgBox::Choices choices) {
@@ -341,7 +352,7 @@ PauseMenu::Command PauseMenu::step(frontend::UiCode code) {
         case State::Closedown:
             if (++updates_ < kClosedownUpdates) return Command::None;
             state_ = State::Closed;
-            leavingHostGone_ = false;
+            leavingHostGone_ = leavingNetworkError_ = false;
             core::logInfo("race: left");
             return Command::Leave;
         case State::FadeIn:
@@ -409,7 +420,8 @@ PauseMenu::Command PauseMenu::answered(MsgBox::Answer answer) {
         return Command::None;
     }
     leavingHostGone_ = what == Asking::HostGone;
-    if (what == Asking::HostGone ||
+    leavingNetworkError_ = what == Asking::NetworkError;
+    if (what == Asking::HostGone || what == Asking::NetworkError ||
         (yes && (what == Asking::Abandon || what == Asking::QuitReplay || what == Asking::LeaveLan))) {
         state_ = State::Closedown;
         closedown_->opened(navigator_);

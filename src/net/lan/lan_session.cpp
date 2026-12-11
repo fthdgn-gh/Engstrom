@@ -15,6 +15,7 @@ LanSession::LanSession(LanTransport& transport, Hooks hooks) : transport_(transp
 
 void LanSession::host(std::u16string name, std::vector<LocalPlayer> players, int most) {
     locals_ = std::move(players);
+    leftLost_ = false;
     transport_.host(std::move(name), int(locals_.size()), most);
     addLocals();
     sequence_ = 0;
@@ -23,6 +24,7 @@ void LanSession::host(std::u16string name, std::vector<LocalPlayer> players, int
 
 void LanSession::join(const FoundGame& game, std::vector<LocalPlayer> players) {
     locals_ = std::move(players);
+    leftLost_ = false;
     transport_.join(game, int(locals_.size()));
     addLocals();
     sequence_ = 0;
@@ -32,6 +34,11 @@ void LanSession::join(const FoundGame& game, std::vector<LocalPlayer> players) {
 void LanSession::leave() {
     transport_.leave();
     endSession();
+}
+
+void LanSession::leaveLost() {
+    leave();
+    leftLost_ = true;
 }
 
 void LanSession::addLocals() {

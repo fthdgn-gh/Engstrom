@@ -395,6 +395,7 @@ private:
     bool driving_ = false;       // the player drives (the motion blur is made then)
     int followed_ = -1;          // the car the cameras follow; -1 the player's
     bool spectateHeld_ = false;  // a watched race's car switch held
+    bool lanNetworkError_ = false;  // a LAN race's network lost: its box shown
     // The name tags (docs/formats/opponents.md, "Name tags"): by car, and
     // how long they still show (>= 0; else the panic marks).
     std::vector<NameTag> nameTags_;

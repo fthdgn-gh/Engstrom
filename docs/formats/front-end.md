@@ -552,6 +552,13 @@ takes everyone back to the lobby (stage 0), a client leaves the session for
 `link_search`. A pause stops only that machine's race; its car goes on being
 sent, marked paused.
 
+Sending failing for 3 s (seen two frames running): "A network error has
+occurred." (1678) with CONTINUE, over `hud_pause` while the player's race is
+not finished; CONTINUE leaves the session (host or client), closes the
+network and goes back to the main menu (`menu`). (The game also gives a
+host whose network comes back a 9 s way out; whether that can happen on a
+LAN is open, Engstrom has none. Engstrom's box is `msgbox`, modal.)
+
 The port: `engstrom::LanScreens`, `play::LanRace`.
 
 ## Open

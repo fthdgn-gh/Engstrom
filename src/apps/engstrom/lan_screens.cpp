@@ -107,6 +107,10 @@ std::string LanScreens::line(size_t n) const {
     return n < strings_.size() ? strings_[n] : std::string();
 }
 
+bool LanScreens::leftLost() const {
+    return game_ && game_->session().leftLost();
+}
+
 void LanScreens::close() {
     if (game_) game_->session().leave();
     game_.reset();

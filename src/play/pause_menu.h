@@ -73,6 +73,12 @@ public:
     // `text` with CONTINUE, over hud_pause when `overPause` (the host fell
     // silent) or over the race (it left); CONTINUE leaves the race.
     void tellAndLeave(const input::Actions& ui, const std::string& text, bool overPause);
+    // "A network error has occurred." (1678) with CONTINUE, over hud_pause
+    // when `overPause` (the player's race not finished); CONTINUE leaves the
+    // race.
+    void tellNetworkError(const input::Actions& ui, bool overPause);
+    // That box is up, or the way out after it.
+    bool tellingNetworkError() const { return asking_ == Asking::NetworkError || leavingNetworkError_; }
     // That box, or the way out after it, is up.
     bool tellingHostGone() const { return asking_ == Asking::HostGone || leavingHostGone_; }
 
@@ -106,9 +112,11 @@ public:
 
 private:
     enum class State { Closed, Menu, Box, Loading, Closedown, FadeIn, Options, OptionsPage };
-    enum class Asking { None, Restart, Abandon, NotYet, QuitReplay, HostGone, LeaveLan };
+    enum class Asking { None, Restart, Abandon, NotYet, QuitReplay, HostGone, LeaveLan, NetworkError };
     void ask(Asking what, const std::string& text, MsgBox::Choices choices);
     void renameQuit();  // a LAN client's ABANDON RACE: Leave Session
+    // A notice with CONTINUE that leaves the race (over hud_pause or alone).
+    void tell(const input::Actions& ui, Asking what, const std::string& text, bool overPause);
     std::string lines(std::initializer_list<int> ids) const;
     Command step(frontend::UiCode code);  // one game frame (1/60 s)
     Command stepMenu(frontend::UiCode code, float seconds);
@@ -138,7 +146,8 @@ private:
     float pending_ = 0;         // seconds not yet stepped
     std::unique_ptr<FrontEndWindow> pause_, loading_, closedown_;
     std::unique_ptr<MsgBox> box_;
-    bool leavingHostGone_ = false;  // the host-gone box answered: closing down
+    bool leavingHostGone_ = false;      // the host-gone box answered: closing down
+    bool leavingNetworkError_ = false;  // the network-error box answered: closing down
     int lan_ = 0;                   // a LAN race: 1 host, 2 client
     std::unique_ptr<scene::UiScreen> fade_;  // closedown's black box, for the fade in
     OptionsHooks optionsHooks_;

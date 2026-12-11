@@ -47,6 +47,10 @@ public:
     // This machine's way out (the pause's ABANDON, the results' row): the
     // host takes everyone back to the lobby, a client leaves the session.
     void quit();
+    // The network lost (sending failing for 3 s), seen two frames running.
+    bool networkLost();
+    // Its box answered: this machine leaves, network lost (host or not).
+    void leaveLost() { session_.leaveLost(); }
 
     // The start's hold before the session's start clock: the grid sweep's
     // view, no count shown (the count shows from 3 s).
@@ -60,6 +64,7 @@ private:
     std::vector<bool> reported_;  // finishes told
     std::vector<int> recovers_;   // put-backs told
     bool begun_ = false;
+    int lostFrames_ = 0;
 };
 
 } // namespace play

@@ -818,7 +818,11 @@ bool TrackSession::paused(float seconds, Event& event) {
     // The pause menu, while it is up (docs/formats/race-hud.md, "The pause").
     switch (pause_->update(*uiActions_, seconds, secondUi_.get())) {
         case PauseMenu::Command::Leave:
-            if (lan_ && !pause_->tellingHostGone()) lan_->quit();   // (the host gone: nothing to tell)
+            if (lan_ && lanNetworkError_) {
+                lan_->leaveLost();
+            } else if (lan_ && !pause_->tellingHostGone()) {
+                lan_->quit();  // (the host gone: nothing to tell)
+            }
             if (!replayScreen_ && !config_.replay) submitBestLap();  // ABANDON's YES
             event = Event::Leave;
             return true;
@@ -899,8 +903,19 @@ TrackSession::Event TrackSession::update(float seconds) {
     // The pause: nothing of the race moves while it is up (the race, its
     // clock and countdown, the opening's cameras, the replay).
     Event event = Event::None;
+    // The network lost (docs/formats/front-end.md, "LAN"): its box over the
+    // pause, once; CONTINUE leaves the session for the main menu.
+    if (lan_ && pause_ && !lanNetworkError_ && !pause_->tellingHostGone() && lan_->networkLost()) {
+        lanNetworkError_ = true;
+        const int me = driver_->session().playerIndex();
+        pause_->tellNetworkError(*uiActions_, me >= 0 && !driver_->session().car(me).finished);
+        if (sound_) sound_->setMuted(true);
+        if (speech_) speech_->setMuted(true);
+        if (config_.music) config_.music->setPaused(true);
+    }
     // The host took everyone back to the lobby (gone, it says so first).
-    if (lan_ && lan_->over() && !(pause_ && pause_->tellingHostGone())) return Event::Leave;
+    if (lan_ && lan_->over() && !(pause_ && (pause_->tellingHostGone() || pause_->tellingNetworkError())))
+        return Event::Leave;
     if (pause_ && paused(seconds, event)) {
         if (lan_) lan_->afterSteps(driver_->session(), true);  // the others see the car paused
         updateFeedback(seconds, false);                        // the pause: the wheel at rest

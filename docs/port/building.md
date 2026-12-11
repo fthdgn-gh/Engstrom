@@ -156,6 +156,13 @@ The game's testing options (developer builds only):
 - `--diagnostics`: the log's diagnostics on (below).
 - `--show-mirror`: a wet race draws the puddles' mirror (what the wet road
   reflects) in the screen's top right corner.
+- `--lan-ports SEARCH,GAME,SEARCHTO`: the LAN game's ports, to run two or
+  three copies on one machine, each with its own `--settings` folder: the
+  host `18666,18667,28666`, a second copy `28666,28667,18666`, a third
+  `38666,38667,18666` (each searches towards the host's search port).
+- `--lan-fail-sends SECONDS`: from that many seconds after the LAN network
+  starts, every send on the game port fails (the race's network-error box
+  after 3 s).
 
 On a console (no command line) the user folder's `dev.toml` sets these too:
 

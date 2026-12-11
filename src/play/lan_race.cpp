@@ -197,6 +197,11 @@ bool LanRace::gone(int car) const {
     return !p || p->values.gone;
 }
 
+bool LanRace::networkLost() {
+    lostFrames_ = session_.inSession() && session_.networkLost() ? lostFrames_ + 1 : 0;
+    return lostFrames_ >= 2;
+}
+
 void LanRace::quit() {
     if (!session_.inSession()) return;
     if (session_.hosting()) {

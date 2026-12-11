@@ -1905,9 +1905,16 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             if (s.time < 3.0f / 60.0f || window(name).transitions().running()) return;
             afterRace_ = false;
             audio_.startMusic();
-            // The LAN game: its lobby, or the game list when the session was lost.
-            const char* word = afterRaceNews_ ? "news" : custom_.shared() && !lan_.inSession() ? "lost" : "done";
-            if (auto route = customRoute(name, word)) follow(*route);
+            // The LAN game: its lobby, the game list when the session was lost,
+            // the main menu (the network closed) after a network error.
+            const bool network = custom_.shared() && lan_.leftLost();
+            const char* word = afterRaceNews_                         ? "news"
+                               : network                              ? "network"
+                               : custom_.shared() && !lan_.inSession() ? "lost"
+                                                                       : "done";
+            const auto route = customRoute(name, word);
+            if (network) lan_.close();
+            if (route) follow(*route);
             return;
         }
         if (s.time > 0.1f && kind == "customloading" && custom_.shared()) {

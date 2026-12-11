@@ -742,6 +742,7 @@ on.done = "goto instant_manu"
 on.split_done = "goto multi"  # after a split-screen race
 on.lan_done   = "goto link_lobby"   # after a LAN race
 on.lan_lost   = "goto link_search"  # ... the session lost
+on.lan_network = "goto menu"        # ... a network error (the network closed)
 
 # --- Extras --------------------------------------------------------------------------
 # docs/formats/front-end.md, "Extras": the game's code takes the REPLAYS row

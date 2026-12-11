@@ -134,7 +134,11 @@ bool parseArgs(int argc, char** argv, Args& a) {
         } else if (arg == "--lan-ports" && hasValue) {
             unsigned search = 0, game = 0, to = 0;
             if (std::sscanf(argv[++i], "%u,%u,%u", &search, &game, &to) != 3) return false;
-            a.lanPorts = engstrom::LanGame::Ports{uint16_t(search), uint16_t(game), uint16_t(to)};
+            const float fail = a.lanPorts ? a.lanPorts->failSendsAfter : -1.0f;
+            a.lanPorts = engstrom::LanGame::Ports{uint16_t(search), uint16_t(game), uint16_t(to), fail};
+        } else if (arg == "--lan-fail-sends" && hasValue) {
+            if (!a.lanPorts) a.lanPorts = engstrom::LanGame::Ports{};
+            a.lanPorts->failSendsAfter = std::strtof(argv[++i], nullptr);
 #endif
         } else {
             return false;
@@ -921,7 +925,7 @@ int run(int argc, char** argv) {
                      "testing: [--first WINDOW] [--shots DIR] [--autopilot] [--no-intro] [--mute] [--ui-anchored] "
                      "[--ui-scaled-text] "
                      "[--pad-prompts LAYOUT] [--keys SCRIPT] [--diagnostics] [--show-mirror] "
-                     "[--lan-ports SEARCH,GAME,SEARCHTO]\n"
+                     "[--lan-ports SEARCH,GAME,SEARCHTO] [--lan-fail-sends SECONDS]\n"
 #endif
         );
         return 2;

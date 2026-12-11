@@ -41,6 +41,8 @@ public:
     bool inSession() const { return game_ && game_->session().inSession(); }
     bool hosting() const { return game_ && game_->session().hosting(); }
     void close();
+    // The session was left for a network error (net::lan::LanSession::leftLost).
+    bool leftLost() const;
 
     // What a step asks of the front end: a route of the window to follow, a
     // message of the flow file to show, the box up closed, a window to go to.

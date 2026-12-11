@@ -128,6 +128,13 @@ public:
     void host(std::u16string name, std::vector<LocalPlayer> players, int most = kMostPlayers);
     void join(const FoundGame& game, std::vector<LocalPlayer> players);
     void leave();
+    // Leaving because the network is lost (the race's "A network error has
+    // occurred."): as leave(), and remembered (leftLost) till the next
+    // host or join.
+    void leaveLost();
+    bool leftLost() const { return leftLost_; }
+    // Sending has failed for 3 s (LanTransport::networkLost).
+    bool networkLost() const { return transport_.networkLost(); }
 
     // Time passes: the transport, the messages, the session's timers.
     void update(float seconds);
@@ -220,6 +227,7 @@ private:
     std::vector<SessionEvent> events_;
     RaceSettings settings_;
     int stage_ = stage::kLobby;
+    bool leftLost_ = false;
     uint32_t sequence_ = 0;
     bool watchOnly_ = false;
     bool countdown_ = false;
