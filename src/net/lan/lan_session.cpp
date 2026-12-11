@@ -148,8 +148,10 @@ void LanSession::retry() {
 void LanSession::hostUpdate(float seconds) {
     switch (stage_) {
         case stage::kCarChoice: {
-            const bool allReady = std::all_of(players_.begin(), players_.end(),
-                                              [](const SessionPlayer& p) { return p.values.ready != 0; });
+            bool allReady = std::all_of(players_.begin(), players_.end(),
+                                        [](const SessionPlayer& p) { return p.values.ready != 0; });
+            // A pink slip: its two players, no fewer.
+            if (career_.on && career_.pinkSlip && players_.size() != size_t(kPinkSlipPlayers)) allReady = false;
             if ((countdown_ && countdownTime_ >= kLaunchAfter) || allReady) launch();
             break;
         }
@@ -358,7 +360,7 @@ void LanSession::onCarChoice(uint32_t from, const CarChoice& c) {
     if (from == LanTransport::kHost) {
         if (!c.ready) {
             setCountdown(false);
-        } else if (!was) {
+        } else if (!was && countsDown()) {
             setCountdown(true);
         }
     }
@@ -414,7 +416,8 @@ void LanSession::endStage() {
         }
         if (!watchOnly_) emit(SessionEvent::Kind::RaceEnded);
         static constexpr int32_t kPoints[] = {10, 6, 4, 3, 1};
-        if (rules_.placePoints) {
+        // (A career team race's points are its crews', as they come home.)
+        if (rules_.placePoints && !(career_.on && career_.team > 1)) {
             for (size_t k = 0; k < order_.size() && k < 5; ++k) {
                 SessionPlayer* p = find(order_[k].first, order_[k].second);
                 if (!p || !p->values.finished) continue;
@@ -443,6 +446,7 @@ void LanSession::endStage() {
         p.sendTimer = 0;
     }
     order_.clear();
+    crewsHome_.clear();
     loaded_.clear();
     startClock_ = raceClock_ = 0;
     allDoneTimer_ = 0;
@@ -463,9 +467,14 @@ void LanSession::setStage(int next) {
 // each machine the roster as it knows the machines. The roster alone moves
 // the clients to loading: a 0x0a would clear its racers again.
 void LanSession::launch() {
+    // A career game's: a pink slip races its two players or no one; a
+    // Sprint the first four ready.
+    if (career_.on && career_.pinkSlip && players_.size() != size_t(kPinkSlipPlayers)) return;
+    const bool sprint = career_.on && careerRaceType(settings_.carGroup) == CareerRaceType::Sprint;
+    const size_t most = sprint ? size_t(kSprintRacers) : size_t(kRosterSlots);
     std::vector<SessionPlayer*> racers;
     for (auto& p : players_) {
-        if (p.values.ready && racers.size() < size_t(kRosterSlots)) racers.push_back(&p);
+        if (p.values.ready && racers.size() < most) racers.push_back(&p);
     }
     setCountdown(false);
     if (racers.empty()) return;
@@ -527,6 +536,12 @@ std::vector<uint8_t> LanSession::stateMessage() const {
     return sessionState(s);
 }
 
+CareerRaceType careerRaceType(int32_t value) {
+    // As the original's receivers read it: 1 Sprint, 2 Show Off, else a
+    // circuit race (3, solo, is never offered online).
+    return value == 1 ? CareerRaceType::Sprint : value == 2 ? CareerRaceType::ShowOff : CareerRaceType::Circuit;
+}
+
 void LanSession::setCountdown(bool on) {
     if (on == countdown_) return;
     countdown_ = on;
@@ -554,7 +569,7 @@ void LanSession::setReady(uint32_t index, bool ready) {
     if (transport_.hosting()) {
         if (!ready) {
             setCountdown(false);
-        } else if (!was) {
+        } else if (!was && countsDown()) {
             setCountdown(true);
         }
     }

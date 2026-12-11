@@ -272,6 +272,97 @@ void raceTests() {
           "race: everyone finished or gone, back to the lobby; the gone dropped");
 }
 
+// --- An online career game's rules ---
+void careerTests() {
+    // A team race of two: A's Ann and a crew mate, B's Bo and one.
+    {
+        Network n;
+        Machine a(n, kA, 8), b(n, kB, 9);
+        std::vector<Machine*> ab = {&a, &b};
+        const L::CareerRules team{true, 2, false};
+        a.session->setCareer(team);
+        b.session->setCareer(team);
+        a.session->host(u"Crews", {local("Ann", "NISSAN_350Z"), local(":CPU1", "MAZDA_RX8")}, 6);
+        b.session->join(searchAndFind(b, ab), {local("Bo", "SUBARU_IMPREZA"), local(":CPU1", "HONDA_S2000")});
+        run(ab, 3.0f);
+        a.session->setStage(L::stage::kCarChoice);
+        run(ab, 0.5f);
+        for (Machine* m : ab) {
+            for (uint32_t i = 0; i < 2; ++i) m->session->setReady(i, true);
+        }
+        run(ab, 1.0f);
+        for (Machine* m : ab) m->session->raceBegins();
+        run(ab, 5.0f);
+        check(a.session->stage() == L::stage::kRace && a.session->players().size() == 4, "career team: racing, 4 cars");
+        a.session->finish(0, 60.0f, 20.0f);
+        run(ab, 0.5f);
+        check(!a.session->countdownRunning() && !b.session->countdownRunning(),
+              "career team: a first finisher alone does not start the race's end");
+        b.session->finish(0, 61.0f, 20.0f);
+        b.session->finish(1, 62.0f, 20.0f);
+        run(ab, 0.5f);
+        check(a.session->countdownRunning() && b.session->countdownRunning(),
+              "career team: one machine's crew all home starts it");
+        a.session->finish(1, 63.0f, 20.0f);
+        run(ab, 0.5f);
+        const L::SessionPlayer* boMate = a.session->player(a.named("Bo")->machine, 1);
+        check(a.named("Bo")->values.points == 10 && boMate && boMate->values.points == 10 &&
+                  b.named("Ann")->values.points == 6 && a.named("Ann")->values.points == 6,
+              "career team: the crews' points 10 and 6 on each driver, by the last car home");
+        run(ab, 12.0f);
+        check(a.session->stage() == L::stage::kLobby && a.named("Ann")->values.points == 6,
+              "career team: no points by place on top");
+    }
+    // A pink slip: no launch count; two players race.
+    {
+        Network n;
+        Machine a(n, kA, 18), b(n, kB, 19);
+        std::vector<Machine*> ab = {&a, &b};
+        const L::CareerRules slip{true, 1, true};
+        a.session->setCareer(slip);
+        b.session->setCareer(slip);
+        a.session->host(u"Slip", {local("Ann", "NISSAN_350Z")}, 2);
+        run(ab, 0.5f);
+        a.session->setStage(L::stage::kCarChoice);
+        a.session->setReady(0, true);
+        run(ab, 1.0f);
+        check(!a.session->countdownRunning() && a.session->stage() == L::stage::kCarChoice,
+              "pink slip: the host's ready starts no count, alone it does not launch");
+        a.session->setStage(L::stage::kLobby);
+        b.session->join(searchAndFind(b, ab), {local("Bo", "SUBARU_IMPREZA")});
+        run(ab, 3.0f);
+        a.session->setStage(L::stage::kCarChoice);
+        run(ab, 0.5f);
+        a.session->setReady(0, true);
+        b.session->setReady(0, true);
+        run(ab, 1.0f);
+        check(a.session->stage() == L::stage::kLoading && !b.session->watchOnly(), "pink slip: both ready, launched");
+    }
+    // A Sprint: the first four ready race.
+    {
+        Network n;
+        Machine a(n, kA, 28), b(n, kB, 29);
+        std::vector<Machine*> ab = {&a, &b};
+        const L::CareerRules solo{true, 1, false};
+        a.session->setCareer(solo);
+        b.session->setCareer(solo);
+        a.session->host(u"Sprint", {local("Ann", "NISSAN_350Z"), local("Al", "MAZDA_RX8")});
+        b.session->join(searchAndFind(b, ab),
+                        {local("Bo", "SUBARU_IMPREZA"), local("Bea", "HONDA_S2000"), local("Bix", "HONDA_S2000")});
+        run(ab, 3.0f);
+        a.session->setStage(L::stage::kCarChoice);
+        a.session->setCarGroup(1);  // Sprint
+        run(ab, 0.5f);
+        for (uint32_t i = 0; i < 2; ++i) a.session->setReady(i, true);
+        for (uint32_t i = 0; i < 3; ++i) b.session->setReady(i, true);
+        run(ab, 1.0f);
+        int racing = 0;
+        for (const auto& p : b.session->players()) racing += p.values.notRacing == 0 ? 1 : 0;
+        check(a.session->stage() == L::stage::kLoading && racing == 4 && a.named("Bix")->values.notRacing,
+              "career sprint: four of five race, the fifth ready left out");
+    }
+}
+
 } // namespace
 
 int main() {
@@ -429,6 +520,7 @@ int main() {
 
     remoteCarTests();
     raceTests();
+    careerTests();
 
     std::printf("%s (%d failure(s))\n", failures ? "FAILED" : "passed", failures);
     return failures ? 1 : 0;

@@ -242,8 +242,38 @@ void LanSession::onFinished(uint32_t machine, const Finished& f) {
     p->values.bestLap = f.bestLap;
     const bool first = !anyFinished_;
     anyFinished_ = true;
-    startRaceEnds();
+    if (career_.on && career_.team > 1) {
+        // A team race: its end counts down once one machine's crew is home.
+        crewFinished(machine);
+    } else {
+        startRaceEnds();
+    }
     emit(SessionEvent::Kind::Finished, machine, f.index, false, first ? 1 : 0);
+}
+
+bool LanSession::crewHome(uint32_t machine) const {
+    bool any = false;
+    for (const SessionPlayer& p : players_) {
+        if (p.machine != machine || p.values.notRacing) continue;
+        if (!p.values.finished) return false;
+        any = true;
+    }
+    return any;
+}
+
+// A team race's crew all home: the race's end counts down; the crew takes
+// the next place, and this machine's crew its points (10, 6, 4) on each of
+// its players, sent (0x1b). A crew is placed by its last car home.
+void LanSession::crewFinished(uint32_t machine) {
+    if (!crewHome(machine) || std::find(crewsHome_.begin(), crewsHome_.end(), machine) != crewsHome_.end()) return;
+    startRaceEnds();
+    const size_t place = crewsHome_.size();
+    crewsHome_.push_back(machine);
+    static constexpr int32_t kCrewPoints[] = {10, 6, 4};
+    if (machine != kMe || place >= 3) return;
+    for (const SessionPlayer& p : std::vector<SessionPlayer>(players_)) {
+        if (p.mine()) setPoints(p.index, p.values.points + kCrewPoints[place]);
+    }
 }
 
 void LanSession::startRaceEnds() {

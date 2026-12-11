@@ -114,8 +114,21 @@ struct RaceRules {
     bool leaderNotices = true;  // the leader's notices
 };
 
+// An online career game's rules (docs/formats/front-end.md, "Online
+// career"): the drivers per crew, the pink slip. Its race type comes as the
+// car group's message (0x08): careerRaceType().
+struct CareerRules {
+    bool on = false;
+    int team = 1;
+    bool pinkSlip = false;
+};
+enum class CareerRaceType { Circuit, Sprint, ShowOff };
+CareerRaceType careerRaceType(int32_t value);
+
 class LanSession {
 public:
+    static constexpr int kSprintRacers = 4;  // a career Sprint's racers at most
+    static constexpr int kPinkSlipPlayers = 2;
     static constexpr float kAskEvery = 2.0f;      // 0x00, and 0x0b at the car choice
     static constexpr float kLaunchAfter = 30.0f;  // from a host player's ready
     static constexpr float kLoadingWait = 60.0f;  // for the machines' 0x0f
@@ -183,6 +196,10 @@ public:
     // The race: its first frame (loading done, 0x0f to the host); every step,
     // each of this machine's cars; a finish; the Show Off's own messages.
     void setRules(const RaceRules& rules) { rules_ = rules; }
+    // An online career game's (set on hosting and joining; off for any
+    // other game).
+    void setCareer(const CareerRules& rules) { career_ = rules; }
+    const CareerRules& career() const { return career_; }
     void raceBegins();
     void setCarState(uint32_t index, const CarState& state);
     void setLooseParts(uint32_t index, uint8_t bits);
@@ -253,6 +270,11 @@ private:
     float countdownTime_ = 0;
     float retryTimer_ = 0;
     RaceRules rules_;
+    CareerRules career_;
+    std::vector<uint32_t> crewsHome_;  // a team race's machines whose crews are all home, in order
+    bool crewHome(uint32_t machine) const;
+    void crewFinished(uint32_t machine);
+    bool countsDown() const { return !(career_.on && career_.pinkSlip); }
     std::vector<uint32_t> loaded_;  // host: the machines that sent 0x0f
     float startClock_ = 0, raceClock_ = 0, clockAskTimer_ = 0;
     float allDoneTimer_ = 0, placesTimer_ = 0, leaderTimer_ = 0, partsTimer_ = 0;
