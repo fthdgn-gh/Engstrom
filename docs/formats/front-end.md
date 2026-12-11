@@ -573,6 +573,75 @@ LAN is open, Engstrom has none. Engstrom's box is `msgbox`, modal.)
 
 The port: `engstrom::LanScreens`, `play::LanRace`.
 
+## Online
+
+The protocols: [online.md](online.md). GameSpy's servers are gone; Engstrom
+speaks the same protocols to the servers of a domain the player chooses
+(LOGON's SERVER row, Engstrom's: `[online] domain` in the settings), so any
+server that speaks them (such as a self-hosted OpenSpy) works, with copies of
+the original pointed at it too.
+
+**The login comes first.** ONLINE on the main menu opens `online_main` when
+logged in, else `online_logon_gs` (CONNECT, CREATE PROFILE; the EULA row is
+hidden). The forms (`online_connect_gs`: NICKNAME, EMAIL, PASSWORD, SUBMIT;
+`online_create_gs`: those and VERIFY PASSWORD) open with no row focused;
+after the keyboard the next row is focused, and that stays for the next
+opening. CONNECT starts from the account kept in the profile
+(`settings.dat`). SUBMIT checks, in order: a nickname (1538), an email
+`x@y.z` (1539), a password (1540), VERIFY the same (1541); replacing the
+kept account asks 1644 (NO first); then "Logging into account..." (1670)
+until logged in or an error line (below).
+
+| Login error (GP code) | Line |
+|---|---|
+| 0x004, 0x104, 0x202 | 1637 |
+| 0x102, 0x201 | 765 |
+| 0x103 | 766 |
+| 0x105 | 768 |
+| 0x106 | 769 |
+| 0x108 | 771 |
+| any other | 770 |
+
+**The keyboard online** (`keyboard`, titles 683..688): the old value is the
+starting text, which the first key replaces. Allowed: printable ASCII but
+`!` `,` `\`, a space in the nickname only, none of `@ + : #` first. At most
+30 (nickname, password, verify) or 50 (email) characters; past 26 the text
+shows in `STRING_SMALL`. Passwords show one `*` per character. The nickname
+alone is checked against the bad words ("Illegal name.", 1738). SELECT3
+(SYMBOLS, shown here only) puts ``" # $ % & ' ( ) * + / : ; < = > ? [ ] ^ _ `
+{ | } ~`` on the letter keys; CAPS leaves it. BACK discards the edit.
+
+**ONLINE** (`online_main`): QUICK JOIN, SEARCH, CREATE (all to
+`online_mode`: ARCADE or CAREER), FRIENDS, SCOREBOARD, SIGN OUT (1583); the
+bottom line shows "ONLINE: <nickname>". BACK keeps the login.
+
+**CREATE** (arcade, `online_arcade_create`): ACCESS (Public 691 / Private
+692), MODS ALLOWED (NONE / STANDARD / PROTOTYPE, 1907..1909), PERFORMANCE
+GROUP (GROUP G..A 716..722, ALL CARS 723), COLLISION (YES / NO); SUBMIT
+hosts: "CREATING GAME..." (681) until the master has listed the game (the
+first time only), then the LAN lobby (`link_lobby`) as in [LAN](#lan); a
+failure shows jettext 110. The listing follows the session (players, racing).
+
+**SEARCH** (`online_arcade_search`; QUICK JOIN opens it too): MINIMUM
+PLAYERS, STATUS (Waiting 667 / Racing 666 / Any 668), PERFORMANCE GROUP,
+MODS ALLOWED, COLLISION (Any too); SUBMIT searches. QUICK JOIN waits 3 s
+after the first game found, then joins the first one waiting (else the
+first one): "JOINING GAME..." (680); none found asks jettext 109 (YES
+first: CREATE).
+
+**The results** (`online_arcade_results`): TITLE "SEARCHING..." (679), then
+"select a game" (677) or "NO GAMES FOUND" (1548). Columns HOST NAME (at most
+16 characters), USED (players in it), OPEN (free places), QUALITY (1 +
+trunc(5 x quality) `+`, quality = 1 - ping x 0.0033); only games with 1..5
+players and 1..5 free places are rows; best quality first, refreshed every
+second, the selection staying on its game. The selected game's STATUS,
+LEVEL, MODS ALLOWED, COLLISION show below. ACCEPT joins (hidden with no
+row), REFRESH searches again, CREATE opens the create page, BACK stops.
+
+The port: `engstrom::OnlineScreens`, `net::online::OnlinePlay`. Not yet:
+the online career, FRIENDS, SCOREBOARD, voice; the create and search
+choices are not yet kept in the profile.
+
 ## Open
 
 - The startup screen's real duration, and whether the disclaimer's 5 s
