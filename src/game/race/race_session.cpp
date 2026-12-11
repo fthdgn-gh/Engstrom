@@ -1,5 +1,7 @@
 #include "game/race/race_session.h"
 
+#include "game/race/car_value.h"
+
 #include "core/text.h"
 #include "game/ai/ai_controls.h"
 #include "game/ai/race_line_geometry.h"
@@ -86,6 +88,7 @@ int RaceSession::addCar(const std::string& name, const assets::CarDynamics& dyna
     car.vehicle = std::make_unique<physics::Vehicle>(dynamics, upgrades, std::move(shapes));
     tuneForRace(*car.vehicle, player, carCornering(name, dynamics));
     car.topTorqueRpm = dynamics.torqueCurveRpm.empty() ? 0.0f : dynamics.torqueCurveRpm.back();
+    car.bhp = carBhp(dynamics, upgrades.turbo);
     car.parts = parts;
     car.effects = CarEffects(uint32_t(cars_.size() + 1) * 40503u);
     // Unworn, writing from these dynamics (game::addRaceEntry gives the bases
@@ -458,6 +461,9 @@ void RaceSession::step() {
             car.vehicle->setLocalVelocity({0.0f, 0.001f, 0.0f});
         }
         car.vehicle->limitTilt();  // the racer's frame update, after the step
+        // The fastest it has gone, in mph (the online lap boards').
+        const core::Vec3 v = car.vehicle->velocity();
+        car.topSpeed = std::max(car.topSpeed, std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z) * 2.235f);
         car.vehicle->scrape(kStep);
         if (car.remote && phase_ != Phase::Countdown) car.remote->pull(*car.vehicle);
         if (!keyed && !car.remote) {

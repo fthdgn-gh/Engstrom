@@ -133,6 +133,7 @@ public:
     net::lan::LanSession* lanRaceSession() { return raceWanted_ && lanRace_ ? lan_.session() : nullptr; }
     const std::vector<std::pair<uint32_t, uint32_t>>& lanRaceCars() const { return lan_.cars(); }
     bool lanCarsCollide() const { return online_.carsCollide(); }
+    OnlineScreens& online() { return online_; }
     // Split screen (docs/formats/split-screen.md): the devices each frame
     // (SPLITSCREEN's grey, player 2's PRESS START), the UI maps the players'
     // menus read, and, for a split-screen race, the players' seats.

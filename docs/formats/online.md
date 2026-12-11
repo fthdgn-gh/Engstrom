@@ -374,6 +374,12 @@ board of the player's last result:
 | 4: pink slips | 31 = 1 (and 36 = 1 on board 1) | a pink slip raced |
 | | 33 pink slips won and 37 the value of the cars won (when 0 < value < 999,999), or 34 lost; then the race's end as above with place 1 or 2 | a pink slip settled |
 
+Engstrom reports the best laps of arcade, custom and SOLO circuits and
+sprints and every Show Off score while logged in; which of the career's
+races the original reports is open. The top speed is the fastest the
+player's car went (the original's own record of it for a player's car is
+not checked).
+
 Routes are numbered as the route table: 12 per district (district d's are
 12(d − 1) + 1 ...: R1..R4, the four reversed, the Show Off route, the
 sprint, P2P, P2P reversed); districts 1..9 in the order Angel North

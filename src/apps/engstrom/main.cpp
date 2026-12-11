@@ -780,6 +780,14 @@ SessionEnd runSession(Session& session) {
                 c.submitRecord = [&](const std::string& world, const std::string& car, float score) {
                     profiles.submitRecord(world, car, score, current);
                 };
+                if (frontEnd.online().loggedIn()) {
+                    c.reportOnline = [&](const play::TrackSession::Config::OnlineResult& r) {
+                        if (r.score > 0)
+                            frontEnd.online().reportShowOff(r.world, r.car, r.score);
+                        else
+                            frontEnd.online().reportLap(r.world, r.car, r.bhp, r.bestLap, r.topSpeed);
+                    };
+                }
                 c.autopilot = args.autopilot;
                 c.intro = args.intro;
                 c.pauseMenu = true;

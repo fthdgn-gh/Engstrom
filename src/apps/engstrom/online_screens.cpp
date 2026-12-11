@@ -1,5 +1,6 @@
 #include "online_screens.h"
 
+#include "assets/frontend/high_scores.h"
 #include "assets/frontend/languages.h"
 #include "core/log.h"
 #include "core/text.h"
@@ -7,6 +8,7 @@
 #include "net/udp_socket.h"
 
 #include <algorithm>
+#include <chrono>
 
 namespace engstrom {
 
@@ -61,6 +63,7 @@ void OnlineScreens::signOut() {
     lan_.close();
     if (account_) account_->logout();
     account_.reset();
+    stats_.reset();
     login_.reset();
     nick_.clear();
 }
@@ -73,6 +76,15 @@ OnlineScreens::Ask OnlineScreens::update(float seconds) {
             account_ = login_->takeAccount();
             login_.reset();
             nick_ = edit_.nick;
+            // The stats while logged in.
+            if (!network_) network_ = std::make_unique<net::online::SystemNetwork>(everyServerAt_);
+            const net::online::Game game;
+            stats_ = std::make_unique<net::online::OnlineStats>(
+                *network_, game, net::online::Servers::forDomain(game, domain_),
+                net::online::OnlineStats::Player{account_->profileId(), edit_.nick, edit_.password},
+                uint32_t(std::chrono::duration_cast<std::chrono::milliseconds>(
+                             std::chrono::steady_clock::now().time_since_epoch())
+                             .count()));
             core::logInfo("online: logged in as " + nick_);
             ask.closeMessage = true;
             ask.window = "online_main";
@@ -92,6 +104,7 @@ OnlineScreens::Ask OnlineScreens::update(float seconds) {
             signOut();
         }
     }
+    if (stats_) stats_->update(seconds);
     if (play_) {
         play_->update(seconds);
         keepListing();
@@ -594,6 +607,36 @@ OnlineScreens::Ask OnlineScreens::stepQuick(float seconds) {
     const int pick = search->preferred();
     if (pick < 0) return {"", "online_none_found", true, "", false};
     return joinFound(search->found()[size_t(pick)]);
+}
+
+namespace {
+
+// A name's place in a numbered config list (any case); 0 when not there.
+int placeIn(const std::vector<std::string>& list, const std::string& name) {
+    for (size_t i = 1; i < list.size(); ++i) {
+        if (core::toLower(list[i]) == core::toLower(name)) return int(i);
+    }
+    return 0;
+}
+
+} // namespace
+
+void OnlineScreens::reportLap(const std::string& world, const std::string& car, int bhp, float bestLap,
+                              float topSpeed) {
+    if (!stats_) return;
+    static const std::vector<std::string> routes = assets::readNumberedList("record-routes.toml");
+    static const std::vector<std::string> cars = assets::readNumberedList("car-table.toml");
+    stats_->lapTime(placeIn(routes, world), placeIn(cars, car), bhp, bestLap, topSpeed);
+}
+
+void OnlineScreens::reportShowOff(const std::string& world, const std::string& car, int score) {
+    if (!stats_) return;
+    static const std::vector<std::string> routes = assets::readNumberedList("record-routes.toml");
+    static const std::vector<std::string> cars = assets::readNumberedList("car-table.toml");
+    const int route = placeIn(routes, world);
+    if (route <= 0) return;
+    // Twelve routes a district, in the districts' order.
+    stats_->showOffScore((route - 1) / 12 + 1, score, placeIn(cars, car));
 }
 
 bool OnlineScreens::carsCollide() const {

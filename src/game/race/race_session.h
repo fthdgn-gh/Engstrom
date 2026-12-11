@@ -58,7 +58,9 @@ public:
     enum class Phase { Countdown, Racing, Finished };
 
     struct Car {
-        std::string name;  // car id
+        std::string name;    // car id
+        int bhp = 0;         // its power with its parts, as shown
+        float topSpeed = 0;  // the fastest it has gone, mph
         bool player = false;
         // A player's car: which player drives it (0; 1 the second in split
         // screen, docs/formats/split-screen.md). -1: the AI's.

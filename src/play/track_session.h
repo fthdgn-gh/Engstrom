@@ -121,6 +121,16 @@ public:
         // (docs/formats/race-hud.md, "Lap records"): the route's world, the
         // player's car, the score. None: records are not kept.
         std::function<void(const std::string& world, const std::string& car, float score)> submitRecord;
+        // The online stats (docs/formats/online.md, "What is reported"): a
+        // best lap (seconds; top speed mph) or a Show Off score, with the
+        // route's world, the car and its bhp. None: not logged in.
+        struct OnlineResult {
+            std::string world, car;
+            int bhp = 0;
+            float bestLap = 0, topSpeed = 0;
+            int score = 0;  // a Show Off's
+        };
+        std::function<void(const OnlineResult&)> reportOnline;
         // A key prompt texture's UI action (a tap on the pause's prompts);
         // none: the prompts take no taps.
         std::function<std::string(const std::string&)> promptAction;
@@ -283,6 +293,7 @@ private:
     // lap; Show Off its score) and a YES to the pause's RESTART or ABANDON.
     void submitBestLap();
     void submitShowOff(float score);
+    void reportLap();
     void updateFeedback(float seconds, bool racing);
     void takeOptions();
     void applyOptions();

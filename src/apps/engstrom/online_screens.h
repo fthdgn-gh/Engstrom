@@ -18,6 +18,7 @@
 #include "net/online/online_login.h"
 #include "net/online/online_network.h"
 #include "net/online/online_play.h"
+#include "net/online/online_stats.h"
 #include "play/front_end_window.h"
 
 #include <cstdint>
@@ -58,6 +59,12 @@ public:
     void setEveryServerAt(uint32_t ip) { everyServerAt_ = ip; }
 
     bool loggedIn() const { return account_ != nullptr; }
+    // A race's best lap or Show Off score, for the online stats (logged in
+    // only): the route's world, the car, its bhp, the lap (s) and top speed
+    // (mph), or the score.
+    void reportLap(const std::string& world, const std::string& car, int bhp, float bestLap, float topSpeed);
+    void reportShowOff(const std::string& world, const std::string& car, int score);
+    net::online::OnlineStats* stats() { return stats_.get(); }
     // Signed out: the account's connection closed, the game left.
     void signOut();
 
@@ -165,6 +172,7 @@ private:
     bool accountChanged_ = false;
     std::unique_ptr<net::online::Login> login_;
     std::unique_ptr<net::online::AccountConnection> account_;
+    std::unique_ptr<net::online::OnlineStats> stats_;
     std::string nick_;  // the account logged in with
     int messageLine_ = 0;
 

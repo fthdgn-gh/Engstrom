@@ -660,6 +660,7 @@ void TrackSession::submitBestLap() {
     // The player's best lap (none: 0, never a record). Split screen: the
     // faster of the two players' with the car that set it, under player
     // 1's name (docs/formats/split-screen.md).
+    reportLap();
     if (!config_.submitRecord || !config_.race || !driver_) return;
     const game::RaceSession& s = driver_->session();
     if (s.playerIndex() < 0) return;
@@ -674,6 +675,24 @@ void TrackSession::submitBestLap() {
         }
     }
     if (best > 0.0f) config_.submitRecord(config_.race->location, car, best);
+}
+
+void TrackSession::reportLap() {
+    // A circuit's or a sprint's best lap (point to point never, the career
+    // not: OPEN which of its races the original reports), the player's car.
+    if (!config_.reportOnline || !config_.race || config_.race->career || !driver_) return;
+    const std::string& type = config_.race->type;
+    if (type != "Circuit" && type != "Sprint" && type != "Solo") return;
+    const game::RaceSession& s = driver_->session();
+    const int i = s.playerIndex();
+    if (i < 0 || s.car(i).race.bestLap() <= 0.0f) return;
+    Config::OnlineResult r;
+    r.world = config_.race->location;
+    r.car = s.car(i).name;
+    r.bhp = s.car(i).bhp;
+    r.bestLap = s.car(i).race.bestLap();
+    r.topSpeed = s.car(i).topSpeed;
+    config_.reportOnline(r);
 }
 
 void TrackSession::secondControlsSaved() {
@@ -692,6 +711,14 @@ void TrackSession::secondControlsSaved() {
 
 void TrackSession::submitShowOff(float score) {
     if (config_.submitRecord && config_.race) config_.submitRecord(config_.race->location, config_.car, score);
+    if (config_.reportOnline && config_.race && !config_.race->career && driver_ &&
+        driver_->session().playerIndex() >= 0) {
+        Config::OnlineResult r;
+        r.world = config_.race->location;
+        r.car = driver_->session().car(driver_->session().playerIndex()).name;
+        r.score = int(score);
+        config_.reportOnline(r);
+    }
 }
 
 void TrackSession::updateFeedback(float seconds, bool racing) {
