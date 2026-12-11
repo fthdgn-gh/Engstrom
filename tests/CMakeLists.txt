@@ -71,6 +71,11 @@ target_link_libraries(net_test PRIVATE engstrom_net)
 target_compile_options(net_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME net COMMAND net_test ${PROJECT_SOURCE_DIR}/data/certs/cacert.pem)
 
+add_executable(lan_test lan_test.cpp)
+target_link_libraries(lan_test PRIVATE engstrom_net)
+target_compile_options(lan_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME lan COMMAND lan_test)
+
 add_executable(mod_installer_test mod_installer_test.cpp)
 target_link_libraries(mod_installer_test PRIVATE engstrom_net)
 target_compile_options(mod_installer_test PRIVATE ${ENGSTROM_WARNINGS})

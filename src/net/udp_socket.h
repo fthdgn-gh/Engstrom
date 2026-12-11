@@ -25,6 +25,10 @@ struct Address {
 // "192.168.1.15:8667", for the log.
 std::string toString(const Address& address);
 
+// The IPv4 address this machine sends from to reach `ip` (the system's route,
+// nothing is sent); 0 when there is none.
+uint32_t localAddressToward(uint32_t ip);
+
 // 255.255.255.255: every machine on the local network.
 constexpr uint32_t kBroadcastIp = 0xffffffffu;
 

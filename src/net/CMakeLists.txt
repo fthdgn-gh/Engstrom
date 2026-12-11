@@ -5,6 +5,8 @@
 add_library(engstrom_net STATIC
     catalog.cpp
     https.cpp
+    lan/lan_packets.cpp
+    lan/lan_transport.cpp
     mod_installer.cpp
     network.cpp
     sha256.cpp

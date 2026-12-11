@@ -46,6 +46,22 @@ std::string toString(const Address& a) {
            std::to_string((a.ip >> 8) & 0xff) + "." + std::to_string(a.ip & 0xff) + ":" + std::to_string(a.port);
 }
 
+uint32_t localAddressToward(uint32_t ip) {
+    if (!startNetwork(nullptr)) return 0;
+    // A UDP socket "connected" picks its route and source without sending.
+    const Handle h = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (h == kNone) return 0;
+    uint32_t local = 0;
+    const sockaddr_in to = toSockaddr({ip, 9});
+    if (connect(h, reinterpret_cast<const sockaddr*>(&to), sizeof to) == 0) {
+        sockaddr_in self{};
+        socklen_t size = sizeof self;
+        if (getsockname(h, reinterpret_cast<sockaddr*>(&self), &size) == 0) local = ntohl(self.sin_addr.s_addr);
+    }
+    closeHandle(h);
+    return local;
+}
+
 std::unique_ptr<UdpSocket> UdpSocket::open(uint16_t port, bool broadcast, std::string* error) {
     if (!startNetwork(error)) return nullptr;
     const Handle h = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);

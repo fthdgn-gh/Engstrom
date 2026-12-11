@@ -1,0 +1,279 @@
+// The LAN transport (src/net/lan, docs/formats/network.md): its bytes against
+// the document, then three machines over an in-memory network: search, join,
+// the full mesh, reliable delivery through loss, refusal, leaving, time-outs.
+
+#include "net/lan/lan_packets.h"
+#include "net/lan/lan_transport.h"
+#include "net/lan/scramble.h"
+
+#include <cstdio>
+#include <deque>
+#include <functional>
+#include <map>
+#include <memory>
+#include <vector>
+
+namespace {
+
+int failures = 0;
+
+void check(bool ok, const char* what) {
+    std::printf("%s: %s\n", ok ? "ok  " : "FAIL", what);
+    if (!ok) ++failures;
+}
+
+using net::Address;
+using net::lan::FoundGame;
+using net::lan::LanEvent;
+using net::lan::LanTransport;
+
+// Datagrams between endpoints by address; a broadcast reaches every endpoint on
+// its port, the sender's too (as on a real network). `drop` can lose any.
+struct Network {
+    struct Endpoint;
+    std::map<std::pair<uint32_t, uint16_t>, Endpoint*> endpoints;
+    std::function<bool(const Address& from, const Address& to, const std::vector<uint8_t>&)> drop;
+
+    struct Endpoint : net::Datagrams {
+        Network* network = nullptr;
+        Address self;
+        std::deque<std::pair<Address, std::vector<uint8_t>>> inbox;
+        bool send(const Address& to, const uint8_t* data, size_t size) override {
+            const std::vector<uint8_t> bytes(data, data + size);
+            for (auto& [key, e] : network->endpoints) {
+                const bool reaches = to.ip == net::kBroadcastIp ? key.second == to.port
+                                                                : key == std::make_pair(to.ip, to.port);
+                if (!reaches) continue;
+                if (network->drop && network->drop(self, e->self, bytes)) continue;
+                e->inbox.emplace_back(self, bytes);
+            }
+            return true;
+        }
+        bool receive(Address& from, std::vector<uint8_t>& data) override {
+            if (inbox.empty()) return false;
+            from = inbox.front().first;
+            data = std::move(inbox.front().second);
+            inbox.pop_front();
+            return true;
+        }
+    };
+};
+
+struct Machine {
+    Network::Endpoint search, game;
+    std::unique_ptr<LanTransport> lan;
+    std::vector<LanEvent> events;
+
+    Machine(Network& n, uint32_t ip, uint32_t seed) {
+        for (auto* e : {&search, &game}) e->network = &n;
+        search.self = {ip, net::lan::kSearchPort};
+        game.self = {ip, net::lan::kGamePort};
+        n.endpoints[{ip, net::lan::kSearchPort}] = &search;
+        n.endpoints[{ip, net::lan::kGamePort}] = &game;
+        LanTransport::Hooks hooks;
+        hooks.localAddressToward = [ip](uint32_t) { return ip; };
+        hooks.random = [seed]() mutable { return seed = seed * 1103515245u + 12345u; };
+        lan = std::make_unique<LanTransport>(search, game, hooks);
+    }
+    void tick(float seconds) {
+        lan->update(seconds);
+        for (auto& e : lan->takeEvents()) events.push_back(std::move(e));
+    }
+    int count(LanEvent::Kind k) const {
+        int n = 0;
+        for (const auto& e : events) n += e.kind == k;
+        return n;
+    }
+    const LanEvent* last(LanEvent::Kind k) const {
+        for (auto it = events.rbegin(); it != events.rend(); ++it) {
+            if (it->kind == k) return &*it;
+        }
+        return nullptr;
+    }
+};
+
+void run(std::vector<Machine*> ms, float seconds, float step = 0.1f) {
+    for (float t = 0; t < seconds; t += step) {
+        for (Machine* m : ms) m->tick(step);
+    }
+}
+
+constexpr uint32_t kA = 0x0a000001, kB = 0x0a000002, kC = 0x0a000003;
+
+FoundGame found(Machine& m) { return m.lan->games().empty() ? FoundGame{} : m.lan->games().front(); }
+
+} // namespace
+
+int main() {
+    // --- Bytes, as docs/formats/network.md writes them ---
+    {
+        std::vector<uint8_t> zeros(16, 0);
+        net::lan::scramble(zeros.data(), zeros.size());
+        const std::vector<uint8_t> stream = {0x0d, 0x7c, 0xcf, 0xf6, 0x21, 0xc0, 0x83, 0x5a,
+                                             0x75, 0x44, 0x77, 0xfe, 0x09, 0x08, 0xab, 0xe2};
+        check(zeros == stream, "scramble: the key stream");
+        std::vector<uint8_t> clock = {0x11};
+        net::lan::scramble(clock.data(), 1);
+        check(clock[0] == 0x1c, "scramble: the start-clock request's first byte 0x1c");
+
+        const auto join = net::lan::reliable(0x01020304, net::lan::numbered(0xdb, 1));
+        check(join.size() == 19 && join[0] == 0xd5 && join[4] == 4 && join[7] == 1 && join[8] == 0xdb &&
+                  join[0xc] == 1,
+              "packets: the join, 19 bytes in its reliable wrapper");
+
+        net::lan::GameReply r;
+        r.nonce = {1, 2, 3, 4, 5, 6, 7, 8};
+        r.name = u"Engstrom";
+        r.players = 1;
+        r.most = 6;
+        r.host = {0xc0a8010f, 8667};
+        const auto bytes = net::lan::searchReply(r);
+        check(bytes.size() == 100 && bytes[0] == 0xdc && bytes[8] == 8 && bytes[0xc] == 'E' && bytes[0xd] == 0 &&
+                  bytes[0x1c] == 0 && bytes[0x4c] == 1 && bytes[0x50] == 6,
+              "packets: the search reply's name and counts");
+        check(bytes[0x54] == 2 && bytes[0x55] == 0 && bytes[0x56] == 0x21 && bytes[0x57] == 0xdb &&
+                  bytes[0x58] == 192 && bytes[0x5b] == 15,
+              "packets: sockaddr_in (family little-endian, port big-endian, address in network order)");
+        const auto back = net::lan::readSearchReply(bytes);
+        check(back && back->name == u"Engstrom" && back->host == r.host && back->nonce == r.nonce,
+              "packets: the reply read back");
+        net::lan::GameReply longName = r;
+        longName.name = std::u16string(40, u'x');
+        const auto cut = net::lan::readSearchReply(net::lan::searchReply(longName));
+        check(cut && cut->name.size() == 31, "packets: a name kept to 31 characters");
+    }
+
+    // --- Three machines ---
+    Network n;
+    Machine a(n, kA, 1), b(n, kB, 2), c(n, kC, 3);
+    a.lan->host(u"Garage night", 1);
+    b.lan->startSearch();
+    run({&a, &b, &c}, 1.5f);
+    check(b.lan->games().size() == 1 && found(b).name == u"Garage night" && found(b).players == 1 &&
+              found(b).most == 6 && found(b).joinAt == Address{kA, 8667},
+          "search: the host's game found");
+
+    b.lan->join(found(b), 1);
+    run({&a, &b, &c}, 1.0f);
+    check(b.count(LanEvent::Kind::Joined) == 1 && b.lan->inGame(), "join: accepted");
+    check(a.count(LanEvent::Kind::MachineJoined) == 1 && a.lan->players() == 2, "join: the host counts two");
+    const uint32_t bId = a.last(LanEvent::Kind::MachineJoined)->machine;
+    check(bId != LanTransport::kHost, "join: the joiner's id is not the host's");
+
+    c.lan->startSearch();
+    run({&a, &b, &c}, 1.5f);
+    check(found(c).players == 2, "search: the count updated");
+    c.lan->join(found(c), 1);
+    run({&a, &b, &c}, 1.0f);
+    check(c.lan->machines().size() == 2 && b.lan->machines().size() == 2 && a.lan->machines().size() == 2,
+          "join: every machine knows the other two");
+
+    // A session message to everyone, reliable, through loss: the first two
+    // datagrams from B to A are lost; the resend gets through, once.
+    int lost = 0;
+    n.drop = [&](const Address& from, const Address& to, const std::vector<uint8_t>&) {
+        return from.ip == kB && to.ip == kA && to.port == 8667 && lost++ < 2;
+    };
+    b.lan->send(LanTransport::kEveryone, {0x05, 0, 0, 0, 3, 0, 0, 0}, true);
+    run({&a, &b, &c}, 7.0f);
+    n.drop = nullptr;
+    check(a.count(LanEvent::Kind::Message) == 1 && a.last(LanEvent::Kind::Message)->machine == bId &&
+              a.last(LanEvent::Kind::Message)->message.size() == 8 &&
+              a.last(LanEvent::Kind::Message)->message[4] == 3,
+          "reliable: through two losses, delivered once");
+    check(c.count(LanEvent::Kind::Message) == 1 && c.last(LanEvent::Kind::Message)->machine == bId,
+          "reliable: a client reaches another client directly");
+
+    // Lost acks: the message comes again, is acked again, delivered once.
+    lost = 0;
+    n.drop = [&](const Address& from, const Address& to, const std::vector<uint8_t>&) {
+        return from.ip == kA && to.ip == kB && to.port == 8667 && lost++ < 1;
+    };
+    const int before = a.count(LanEvent::Kind::Message);
+    b.lan->send(LanTransport::kHost, {0x06, 0, 0, 0, 2, 0, 0, 0}, true);
+    run({&a, &b, &c}, 5.0f);
+    n.drop = nullptr;
+    check(a.count(LanEvent::Kind::Message) == before + 1, "reliable: a duplicate is not delivered twice");
+
+    // A stranger's session message is dropped.
+    {
+        Network::Endpoint stranger;
+        stranger.network = &n;
+        stranger.self = {0x0a000063, 8667};
+        std::vector<uint8_t> msg = {0x05, 0, 0, 0, 9, 0, 0, 0};
+        net::lan::scramble(msg.data(), msg.size());
+        stranger.send({kA, 8667}, msg.data(), msg.size());
+        const int had = a.count(LanEvent::Kind::Message);
+        run({&a}, 0.2f);
+        check(a.count(LanEvent::Kind::Message) == had, "receive: not from a machine of the game, dropped");
+    }
+
+    // C leaves cleanly.
+    c.lan->leave();
+    run({&a, &b}, 0.5f);
+    check(a.last(LanEvent::Kind::MachineLeft) && !a.last(LanEvent::Kind::MachineLeft)->timedOut &&
+              a.lan->players() == 2 && b.lan->machines().size() == 1,
+          "leave: the others drop it at once");
+
+    // A full game refuses.
+    {
+        Network m;
+        Machine h(m, kA, 7), j1(m, kB, 8), j2(m, kC, 9);
+        h.lan->host(u"Two", 1, 2);
+        j1.lan->startSearch();
+        j2.lan->startSearch();
+        run({&h, &j1, &j2}, 1.5f);
+        j1.lan->join(found(j1), 1);
+        run({&h, &j1, &j2}, 1.0f);
+        j2.lan->join(found(j2), 1);
+        run({&h, &j1, &j2}, 1.0f);
+        check(j1.lan->inGame() && j2.count(LanEvent::Kind::Refused) == 1 && !j2.lan->inGame(),
+              "join: past the most players, refused");
+    }
+
+    // The host stops answering: after 25 s the clients' game is over.
+    run({&b}, 26.0f, 0.5f);
+    check(b.last(LanEvent::Kind::HostLeft) && b.last(LanEvent::Kind::HostLeft)->timedOut && !b.lan->inGame(),
+          "time-out: the host unheard for 25 s");
+
+    // Joining nobody gives up after 15 s.
+    {
+        Network m;
+        Machine j(m, kB, 4);
+        FoundGame ghost;
+        ghost.joinAt = {kA, 8667};
+        j.lan->join(ghost, 1);
+        run({&j}, 16.0f, 0.5f);
+        check(j.count(LanEvent::Kind::JoinTimedOut) == 1, "join: no answer for 15 s");
+    }
+
+    // A host whose reply names another adapter: the searcher joins the
+    // reply's source, with the port written in it.
+    {
+        Network m;
+        Machine s(m, kB, 5);
+        std::vector<uint8_t> query;
+        m.drop = [&](const Address&, const Address& to, const std::vector<uint8_t>& bytes) {
+            if (to.port == 8666 && !bytes.empty() && bytes[0] == 0xdd) query = bytes;
+            return false;
+        };
+        s.lan->startSearch();
+        s.tick(1.1f);
+        const bool sawSearch = query.size() == 9;
+        check(sawSearch, "search: broadcast, 9 bytes");
+        if (!sawSearch) return 1;
+        net::lan::GameReply r;
+        std::copy(query.begin() + 1, query.end(), r.nonce.begin());
+        r.name = u"Original";
+        r.players = 1;
+        r.most = 6;
+        r.host = {0xac100001, 8667};  // a virtual adapter's address
+        const auto bytes = net::lan::searchReply(r);
+        s.search.inbox.emplace_back(Address{kA, 8666}, bytes);
+        s.tick(0.1f);
+        check(found(s).joinAt == Address{kA, 8667}, "search: joins the reply's source address");
+    }
+
+    std::printf(failures ? "%d failure(s)\n" : "passed (0 failure(s))\n", failures);
+    return failures ? 1 : 0;
+}
