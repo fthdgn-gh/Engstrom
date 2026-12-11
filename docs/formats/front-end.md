@@ -676,8 +676,11 @@ laps are reported), captioned as the custom race's.
 
 **FRIENDS and PLAYERS** (`online_friends`, `online_players`, each with an
 options window). FRIENDS opens from ONLINE; inside a session, PLAYERS is
-SELECT4 and FRIENDS SELECT5 (pad RB / LB), and BACK returns to the
-session's window. The lists refill every second: FRIENDS in the account's
+SELECT4 and FRIENDS SELECT5 (pad RB / LB), opened after this machine's
+players are un-readied (as the original); BACK returns to the session's
+window, and they follow the session's stage as its windows do. (The
+original's keyboard has them on F2 / F1 in its DirectInput map only; the
+keyboard map Engstrom reads has no key for them yet.) The lists refill every second: FRIENDS in the account's
 record order, with the state (1968 Playing, 1493 Online, 1967 Offline)
 and an icon, the first that fits: game invite received, invite sent,
 friend request received, request sent, online. A sent request or invite

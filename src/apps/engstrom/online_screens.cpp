@@ -510,7 +510,7 @@ OnlineScreens::Ask OnlineScreens::stepArcadeCreate(play::FrontEndWindow& w, fron
     session.host(std::u16string(nick_.begin(), nick_.end()),
                  {net::lan::LocalPlayer{name.substr(0, 16), {}, account_ ? account_->profileId() : 0}}, kMostPlayers);
     // The session's id: random, as the original's.
-    hostedSession_ = uint32_t(random_()) | 1u;
+    hostedSession_ = (uint32_t(random_()) & 0x7fffffffu) | 1u;  // rand() + (rand() << 16): never negative
     joinedSession_ = 0;
     play_->host(hostedGame());
     raceCollision_ = arcade_.collision;
@@ -649,8 +649,16 @@ void OnlineScreens::sessionEvents(const std::vector<net::lan::SessionEvent>& eve
     using K = net::lan::SessionEvent::Kind;
     for (const net::lan::SessionEvent& e : events) {
         if (e.kind == K::PlayerKnown) {
-            if (const net::lan::SessionPlayer* p = s->player(e.machine, e.index); p && p->profile)
+            if (const net::lan::SessionPlayer* p = s->player(e.machine, e.index); p && p->profile) {
                 stats_->ask(p->profile);
+                // The players met (PLAYERS lists them after the session's).
+                const bool known = std::any_of(met_.begin(), met_.end(),
+                                               [&](const SocialScreens::Player& m) { return m.profile == p->profile; });
+                if (!p->mine() && !known) {
+                    met_.insert(met_.begin(), {p->profile, p->name});
+                    if (met_.size() > kMostMet) met_.pop_back();
+                }
+            }
         } else if (e.kind == K::StageChanged && s->stage() == net::lan::stage::kRace && !s->watchOnly()) {
             // Loaded with more than one racer: the race is started.
             int racers = 0;

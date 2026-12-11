@@ -285,6 +285,11 @@ int main() {
                             "juicedpc://10.0.0.6:8667/?session=2\\final\\") != std::string::npos &&
                   list.find(16) && list.find(16)->inviteSent,
               "friends: an invite carries our game's location");
+        for (int i = 0; i < 9; ++i) list.tick();
+        const bool stillSent = list.find(16) && list.find(16)->inviteSent;
+        list.tick();
+        check(stillSent && list.find(16) && !list.find(16)->inviteSent,
+              "friends: an unanswered invite forgotten at the tenth refill");
         server->send(
             std::string("\\bm\\101\\f\\17\\date\\0\\msg\\|p|10362|l|juicedpc://10.0.0.7:8667/?session=3\\final\\"));
         account.update(0.1f);
@@ -1003,6 +1008,33 @@ int main() {
                   f[0].marks() == 5,
               "search: the games kept, valid by players and open slots, 5 marks from the list");
         check(search.preferred() == 1, "search: quick match takes the first valid game not racing");
+        // One game asked for again (a friend's): its full rules pushed.
+        search.searchAt({0x01010109, 8667});
+        list.update(0.016f);
+        std::vector<uint8_t> asked;
+        serverEnd->receive(asked);
+        // A connection of its own with no list (options 2): the header, our
+        // address, then the push.
+        const size_t requestSize = size_t(asked[0]) << 8 | asked[1];
+        const uint8_t* challenge2 = &asked[9 + 2 * (game.name.size() + 1)];
+        O::GoaCipher cipher2(game.secretKey, challenge2, salt);
+        std::vector<uint8_t> head = {9, 9, 9, 9, 0x21, 0xdb};
+        std::vector<uint8_t> rec = {0x80 | 0x10 | 0x01, 1, 1, 1, 9, 0x21, 0xdb};
+        for (const char* t : {"key54", "pal", "key53", "7", "key50", "1", "key51", "5", ""}) {
+            rec.insert(rec.end(), t, t + std::strlen(t) + 1);
+        }
+        std::vector<uint8_t> push = {0, uint8_t(rec.size() + 3), 2};
+        push.insert(push.end(), rec.begin(), rec.end());
+        head.insert(head.end(), push.begin(), push.end());
+        cipher2.encrypt(head.data(), head.size());
+        std::vector<uint8_t> wire2 = {0xec, uint8_t(3 ^ 0xea), 1, 2, 3};
+        wire2.insert(wire2.end(), head.begin(), head.end());
+        serverEnd->send(wire2.data(), wire2.size());
+        search.update(0.016f);
+        const uint8_t* again = asked.data() + requestSize;
+        check(asked.size() == requestSize + 9 && again[2] == 1 && search.done() && search.found().size() == 1 &&
+                  search.found()[0].name == "pal" && search.found()[0].sessionId == 7 && search.found()[0].valid,
+              "search: one game asked for by its address, found from its rules");
     }
 
     // --- online play: the names, then hosting through the master ---

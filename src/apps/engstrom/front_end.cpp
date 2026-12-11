@@ -1409,9 +1409,28 @@ frontend::UiCode FrontEnd::stepLan(frontend::UiCode code) {
     // The windows of a session (docs/formats/front-end.md, "LAN").
     static const std::set<std::string> kSessionWindows = {"link_lobby",     "instant_manu", "instant_setup",
                                                           "instant_selcar", "link_selcar",  "custom_loader"};
+    // PLAYERS and FRIENDS opened over the session follow it too.
+    static const std::set<std::string> kOverSession = {"online_players", "online_player_options", "online_friends",
+                                                       "online_friend_options"};
     const std::string top = navigator_.top();
-    if (!lan_.inSession() || navigator_.pending() || raceWanted_ || afterRace_ || !kSessionWindows.count(top))
+    const bool over = kOverSession.count(top) && online_.overSession();
+    if (!lan_.inSession() || navigator_.pending() || raceWanted_ || afterRace_ ||
+        (!kSessionWindows.count(top) && !over))
         return code;
+    if (over) {
+        // Back to the session's window when its stage moves on (BACK and the
+        // rows are the window's own).
+        const std::string want = lan_.stageWindow();
+        if (!want.empty() && want != online_.socialReturn() &&
+            !(want == "link_selcar" && online_.socialReturn() == "instant_selcar") &&
+            (want == "link_lobby" || want == "custom_loader" || !lan_.hosting())) {
+            if (navigator_.message()) closeMessage();
+            online_.socialFrom("");
+            navigator_.request(frontend::Navigator::Move::SwitchTo, want);
+            return frontend::UiCode::None;
+        }
+        return code;
+    }
     // Every machine on its stage's window (a question up goes). The host's
     // own screens set the stage as they fill: it follows only the lobby
     // (everyone taken back) and the launch, which the session makes.
@@ -1972,8 +1991,14 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         followLan(name, lan_.stepSearch(window(name), code, sounds_, chosenProfile_, seconds));
     } else if ((kind == "linklobby" || kind == "linkselcar") && lan_.online() &&
                (code == frontend::UiCode::Select4 || code == frontend::UiCode::Select5)) {
-        // Online: PLAYERS (SELECT4) and FRIENDS (SELECT5) over the session.
+        // Online: PLAYERS (SELECT4) and FRIENDS (SELECT5) over the session,
+        // this machine's players un-readied first (as the original).
         sounds_.play("CLICK");
+        if (net::lan::LanSession* session = lan_.session()) {
+            for (const net::lan::SessionPlayer& p : session->players()) {
+                if (p.mine()) session->setReady(p.index, false);
+            }
+        }
         online_.socialFrom(name);
         navigator_.request(frontend::Navigator::Move::SwitchTo,
                            code == frontend::UiCode::Select4 ? "online_players" : "online_friends");

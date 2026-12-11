@@ -143,6 +143,8 @@ public:
     // Opened over a session window (its SELECT4 / SELECT5): BACK goes back
     // to it, else to ONLINE.
     void socialFrom(const std::string& window) { socialReturn_ = window; }
+    bool overSession() const { return !socialReturn_.empty(); }
+    const std::string& socialReturn() const { return socialReturn_; }
     Ask questionAnswered(bool yes);
 
     // "No game sessions found. Do you want to create one?" answered.
