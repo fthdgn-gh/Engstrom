@@ -760,7 +760,12 @@ host's own.
 
 The port: `engstrom::OnlineCareerScreens`, `game::career` online_career.
 Not yet: the session after the lobby (race type, SELECT DRIVERS, SELECT
-CARS, GRID, team races' points, pink slips).
+CARS, GRID, pink slips); until then a career game's lobby does not move on.
+The session's career rules are in (`net::lan::CareerRules`): a pink slip
+races its two players with no launch count, a career Sprint the first four
+ready, a team race's end counts down once one machine's crew is all home,
+and each crew takes 10 / 6 / 4 points by its last car home (instead of the
+points by place).
 
 ## Open
 

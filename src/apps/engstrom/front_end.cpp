@@ -2005,6 +2005,9 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         navigator_.request(frontend::Navigator::Move::SwitchTo,
                            code == frontend::UiCode::Select4 ? "online_players" : "online_friends");
     } else if (kind == "linklobby") {
+        // An online career game's set-up after the lobby is not ported yet
+        // (branch online-career-setup): its host's SELECT waits.
+        if (online_.careerGame() && code == frontend::UiCode::Select) code = frontend::UiCode::None;
         followLan(name, lan_.stepLobby(window(name), code, sounds_));
     } else if (kind == "linkselcar") {
         followLan(name, lan_.stepCarChoice(window(name), code, sounds_));
