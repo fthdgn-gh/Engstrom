@@ -21,6 +21,7 @@ add_library(engstrom_net STATIC
     online/nat_negotiation.cpp
     online/online_login.cpp
     online/online_network.cpp
+    online/online_play.cpp
     sha256.cpp
     tcp_stream.cpp
     udp_socket.cpp

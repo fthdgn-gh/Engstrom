@@ -127,6 +127,8 @@ public:
     // players (1 or 2).
     void host(std::u16string name, std::vector<LocalPlayer> players, int most = kMostPlayers);
     void join(const FoundGame& game, std::vector<LocalPlayer> players);
+    // Joining a game whose join the matchmaking has started (online).
+    void joinStarted(std::vector<LocalPlayer> players);
     void leave();
     // Leaving because the network is lost (the race's "A network error has
     // occurred."): as leave(), and remembered (leftLost) till the next

@@ -23,9 +23,13 @@ void LanSession::host(std::u16string name, std::vector<LocalPlayer> players, int
 }
 
 void LanSession::join(const FoundGame& game, std::vector<LocalPlayer> players) {
+    transport_.join(game, int(players.size()));
+    joinStarted(std::move(players));
+}
+
+void LanSession::joinStarted(std::vector<LocalPlayer> players) {
     locals_ = std::move(players);
     leftLost_ = false;
-    transport_.join(game, int(locals_.size()));
     addLocals();
     sequence_ = 0;
     stage_ = stage::kLobby;

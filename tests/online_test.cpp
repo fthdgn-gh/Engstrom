@@ -10,6 +10,7 @@
 #include "net/online/matchmaking.h"
 #include "net/online/nat_negotiation.h"
 #include "net/online/online_login.h"
+#include "net/online/online_play.h"
 #include "test_network.h"
 
 #include <cstdio>
@@ -608,6 +609,47 @@ int main() {
         for (int i = 0; i < 60 * 17; ++i) alone.update(1.0f / 60);
         check(alone.result() == O::NatNegotiation::Result::Failed && alone.failure() == 2,
               "natneg: no servers: fails after the INIT tries (about 16 s)");
+    }
+
+    // --- online play: the names, then hosting through the master ---
+    {
+        FakeNetwork n;
+        const O::Servers servers = O::Servers::forDomain(game, "example.org");
+        n.names = {{servers.master, 0x0b000001}, {servers.natneg1, 0x0b000002}, {servers.natneg2, 0x0b000003}};
+        test::Network::Endpoint& masterEnd = n.serverAt({0x0b000001, 27900});
+        test::Network::Endpoint& search = n.serverAt({0x0a000002, 8666});
+        test::Network::Endpoint& gamePort = n.serverAt({0x0a000002, 8667});
+        net::lan::LanTransport::Hooks lh;
+        lh.random = [] { return 5u; };
+        net::lan::LanTransport lan(search, gamePort, lh);
+        O::OnlinePlay::Hooks ph;
+        ph.random = [] { return 0x11223344u; };
+        ph.localAddressToward = [](uint32_t) { return 0x0a000002u; };
+        O::OnlinePlay play(n, game, servers, lan, ph);
+        play.update(0.016f);
+        check(play.ready() && !play.failed(), "online play: the servers' names looked up");
+        lan.host(u"fthdgn", 1, 6);
+        play.host(hosted);
+        play.update(0.016f);
+        Address from;
+        std::vector<uint8_t> beat;
+        check(masterEnd.receive(from, beat) && beat[0] == 3 && from == Address{0x0a000002, 8667} &&
+                  field(fields(beat), "localip0") == "10.0.0.2",
+              "online play: the heartbeat to the master, from the game port");
+        check(!play.listed(), "online play: not listed before the challenge");
+        std::vector<uint8_t> ch = {0xfe, 0xfd, 1, beat[1], beat[2], beat[3], beat[4]};
+        const std::string text = "XYZ010203041388";
+        ch.insert(ch.end(), text.begin(), text.end());
+        ch.push_back(0);
+        masterEnd.send({0x0a000002, 8667}, ch.data(), ch.size());
+        lan.update(0.016f);
+        play.update(0.016f);
+        check(play.listed() && play.matchmaking()->ourPublicIp() == 0x04030201u,
+              "online play: listed once the master's challenge came");
+        FakeNetwork none;
+        O::OnlinePlay nowhere(none, game, servers, lan, ph);
+        nowhere.update(0.016f);
+        check(nowhere.failed(), "online play: unknown names fail");
     }
 
     // --- matchmaking: a host and two joiners behind one router ---

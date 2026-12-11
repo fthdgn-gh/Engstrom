@@ -56,6 +56,10 @@ public:
     void changeHosted(const HostedGame& game);
     void stopHosting();
     HostingReports* reports() { return reports_.get(); }
+    // The master has listed our game (its challenge told us our public
+    // address).
+    bool listed() const { return listed_; }
+    uint32_t ourPublicIp() const { return ourPublicIp_; }
 
     // --- a joiner ---
     // Joining `game` with our `players`; `ourPublicIp` as the master told us
@@ -98,6 +102,7 @@ private:
     lan::LanTransport& transport_;
     Hooks hooks_;
     std::unique_ptr<HostingReports> reports_;
+    bool listed_ = false;
     std::vector<Client> clients_;  // the host's
     int players_ = 0;              // ours, joining
     uint32_t ourPublicIp_ = 0;

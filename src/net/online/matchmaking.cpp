@@ -69,12 +69,17 @@ void Matchmaking::send(const Address& to, const std::vector<uint8_t>& m) {
 
 void Matchmaking::host(const HostedGame& game, const Address& master) {
     stopHosting();
+    listed_ = false;
     clients_.clear();
     HostingReports::Hooks h;
     h.send = [this](const Address& to, const std::vector<uint8_t>& d) { return transport_.sendDatagram(to, d); };
     h.localAddresses = {hooks_.privateIp};
     h.localPort = transport_.gamePort();
     h.random = hooks_.random;
+    h.publicAddress = [this](uint32_t ip, uint16_t) {
+        ourPublicIp_ = ip;
+        listed_ = true;
+    };
     h.natCookie = [this](uint32_t cookie) {
         // A joiner wants a way in: we negotiate as index 0.
         if (pending_.size() < kMostPending) pending_.push_back({cookie, 0, 0, 0, true});
