@@ -725,8 +725,9 @@ Territory, 186 Make, 187 Model; a press sets CRITERIA to 1); CAR CRITERIA
 models 1..52, the car table's order, 211 + v; "None" (164) for type None,
 which does not change); PINK SLIP EVENT (on sets TEAM RACE SOLO);
 COLLISION. On opening PINK SLIP is NO, and the classes are kept within the
-garage's: UPPER no stronger than the weakest car's class, LOWER no weaker
-than the best car's. Values are yellow (0xffecc003), red (0xffbc381d) when
+garage's: UPPER no weaker than the weakest car's class, LOWER no stronger
+than the best car's (by index: UPPER at most the weakest car's, LOWER at
+least the best car's). Values are yellow (0xffecc003), red (0xffbc381d) when
 the career cannot enter such a game: TEAM RACE above the crew's drivers
 (the player included), the criteria with too few matching cars, the classes
 with too few matching cars in range, PINK SLIP with 55 cars.

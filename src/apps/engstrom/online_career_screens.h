@@ -30,12 +30,10 @@ class OnlineCareerScreens {
 public:
     explicit OnlineCareerScreens(const std::vector<std::string>& strings) : strings_(strings) {}
 
-    // The profile's: the pages' choices (settings.dat), and its autosave
-    // (a pink slip needs it on).
+    // The profile's: the pages' choices (settings.dat).
     struct Store {
         std::function<assets::OnlineCareerChoices()> load;
         std::function<bool(const assets::OnlineCareerChoices&)> save;
-        std::function<bool()> autosave;
     };
     void setStore(Store store) { store_ = std::move(store); }
     // The career the pages read; null when the profile has none.
@@ -45,8 +43,8 @@ public:
     // career, 665 no cars), or 0.
     int refused() const;
 
-    // What a page asks: back, a box (`line`: english.txt's, or -1 the port's
-    // pink-slip text), a game hosted with game(), or searched with search().
+    // What a page asks: back, a box (`line`, english.txt's), a game hosted
+    // with game(), or searched with search().
     struct Ask {
         enum class Kind { None, Back, Message, Host, Search };
         Kind kind = Kind::None;

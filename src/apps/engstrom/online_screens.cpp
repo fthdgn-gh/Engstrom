@@ -559,7 +559,6 @@ OnlineScreens::Ask OnlineScreens::careerAsk(const OnlineCareerScreens::Ask& a, c
         case K::Back:
             return {"back", "", false, "", false};
         case K::Message:
-            if (a.line < 0) return {"", "online_career_autosave", false, "", false};
             messageLine_ = a.line;
             return {"", "online_error", false, "", false};
         case K::Host:

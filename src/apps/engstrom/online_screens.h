@@ -55,8 +55,7 @@ public:
         std::function<bool(const assets::OnlineCareerChoices&)> saveCareer;
     };
     void setAccountStore(AccountStore store) {
-        // (The port always autosaves: a pink slip needs no check of it.)
-        careerPages_.setStore({store.loadCareer, store.saveCareer, nullptr});
+        careerPages_.setStore({store.loadCareer, store.saveCareer});
         store_ = std::move(store);
     }
     // The servers' domain (the options' online.domain), and where a change

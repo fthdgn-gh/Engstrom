@@ -197,8 +197,7 @@ OnlineCareerScreens::Ask OnlineCareerScreens::stepCreate(play::FrontEndWindow& w
         return {};
     }
     if (code != C::Select || !focus_->focused("B_SUBMIT")) return {};
-    // A pink slip needs autosave on (the original's box has no text).
-    if (game_.pinkSlip && store_.autosave && !store_.autosave()) return {Ask::Kind::Message, -1};
+    // (A pink slip needs autosave on in the original: the port always saves.)
     if (const int problem = game::career::entryProblem(garage(), game_)) return {Ask::Kind::Message, problem};
     sounds.play("CLICK");
     save();
@@ -266,7 +265,6 @@ OnlineCareerScreens::Ask OnlineCareerScreens::stepSearch(play::FrontEndWindow& w
         return {};
     }
     if (code != C::Select || !focus_->focused("B_SUBMIT")) return {};
-    if (search_.pinkSlip && store_.autosave && !store_.autosave()) return {Ask::Kind::Message, -1};
     if (const int problem = game::career::entryProblem(garage(), search_)) return {Ask::Kind::Message, problem};
     sounds.play("CLICK");
     save();
