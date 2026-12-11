@@ -68,11 +68,17 @@ RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene
             core::logWarning(std::string("no race map: ") + e.what());
         }
     }
-    if (screen_ && driver && track) openRaceHud(o, *track, race);
+    // (A LAN watcher's hud_spectator has no HUD of its own: the game's text only.)
+    if (screen_ && driver && track && !watcher_) openRaceHud(o, *track, race);
+    if (watcher_) {
+        core::GameFiles files(o.gameDir);
+        files.mount("scripts.dat");
+        strings_ = assets::readGameText(files);
+    }
     if (screen_ && split()) blank_ = std::make_unique<scene::UiScreen>(device, o.gameDir, "blank_split");
     // TRACK MAP off: the game hides every element whose name has "MAP".
     if (!o.trackMap) hideMap();
-    if (driver && (o.debugHud || !raceHud_)) debugHud_ = std::make_unique<Hud>(device);
+    if (driver && (o.debugHud || (!raceHud_ && !watcher_))) debugHud_ = std::make_unique<Hud>(device);
     hudTime_ = driver ? driver->time() : 0.0f;
 }
 

@@ -44,6 +44,13 @@ public:
     int nextToWatch(int current) const;
     // Race car `car`'s player has left.
     bool gone(int car) const;
+    // Race car `car`'s label (docs/formats/front-end.md, "LAN"): the other
+    // machines' cars not gone, and this machine's once finished; the
+    // player's name cut to 15 characters, " (PAUSED)" (`strings` line 53)
+    // while its machine is paused. Empty: none.
+    std::string label(const game::RaceSession& race, int car, const std::vector<std::string>& strings) const;
+    // Stages 10 and 11: "Waiting for players..." shows.
+    bool waiting() const;
     // This machine's way out (the pause's ABANDON, the results' row): the
     // host takes everyone back to the lobby, a client leaves the session.
     void quit();

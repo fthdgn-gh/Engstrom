@@ -539,9 +539,21 @@ SELECT takes the next one round the session's table that races and has not
 left, and a followed car whose player leaves is swapped at once. It never
 finishes; it leaves with everyone when the host goes back to the lobby.
 (**Open:** the game's CHANGE_CAMERA cycle for a watcher (its views 0, 1, 5)
-is Engstrom's usual one; the name labels' look, all cars' labels, " (PAUSED)"
-(53) and "Waiting for players..." (54) are not drawn yet; with nobody left
-the game turns to a TV camera, Engstrom stays on the last car.)
+is Engstrom's usual one; with nobody left the game turns to a TV camera,
+Engstrom stays on the last car; whether the watcher sees the race's notices,
+which Engstrom shows on the race HUD it does not have.)
+
+**Labels.** In a LAN race the cars' labels take the place of the name tags
+and the "!" marks: every other machine's car that has not left, and this
+machine's own once it has finished; the player's name cut to 15
+characters, with " (PAUSED)" (53) while that machine is paused. goodtime11,
+opaque yellow (`0xFFFFFF00`, read as ARGB as the "!" marks are; **Open:**
+the byte order), 120 cm over the car, the text's baseline there and centred
+across it, fading out by 100 m of depth. They show for 2 s after a crew
+order key (the four DRIVER_TACTICS; the third row is off in a LAN race),
+and always for a watcher, whose followed car's label is moved to the view's
+bottom centre. In stages 10 and 11 "Waiting for players..." (54) is drawn in
+the same font and colour at the view's middle.
 In a LAN race `hud_pause` has no RESTART; a client's ABANDON RACE reads
 "Leave Session" (2008) and asks "Leave game session? / ARE YOU SURE?" (1537,
 86), the host's asks as offline (84, 1823, 86). `hud_race_results` has no

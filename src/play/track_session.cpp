@@ -967,6 +967,8 @@ TrackSession::Event TrackSession::update(float seconds) {
         nameTagTimer_ -= seconds;
         for (const char* order : {"DRIVER_TACTICS_UP", "DRIVER_TACTICS_RIGHT", "DRIVER_TACTICS_DOWN",
                                   "DRIVER_TACTICS_LEFT", "DRIVER_TACTICS3_UP", "DRIVER_TACTICS3_DOWN"}) {
+            // (A LAN race: the crew orders' four only.)
+            if (lan_ && std::string(order).rfind("DRIVER_TACTICS3", 0) == 0) continue;
             if (actions_->active(order)) nameTagTimer_ = 2.0f;
         }
     }
@@ -1636,13 +1638,25 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
                 pv.width = uiWidth;
                 pv.height = height;
                 pv.across = width;
-                if (nameTagTimer_ >= 0.0f && !nameTags_.empty())
-                    drawNameTags(device_, *screen_->window(), driver_->session(), pv, nameTags_);
-                else
-                    drawPanicMarks(device_, *screen_->window(), driver_->session(), pv);
-                if (lan_ && driver_->session().playerIndex() < 0)
-                    drawFollowedName(device_, *screen_->window(), pv,
-                                     driver_->session().car(driver_->viewedIndex()).driverName);
+                const game::RaceSession& session = driver_->session();
+                if (lan_) {
+                    // A LAN race: its labels in place of the tags and marks;
+                    // a watcher's always, the others' 2 s after an order key.
+                    const bool watcher = session.playerIndex() < 0;
+                    const std::vector<std::string>& strings = screen_->strings();
+                    if (watcher || nameTagTimer_ > 0.0f) {
+                        std::vector<std::string> labels(size_t(session.carCount()));
+                        for (int i = 0; i < session.carCount(); ++i) labels[size_t(i)] = lan_->label(session, i, strings);
+                        drawOnlineLabels(device_, *screen_->window(), session, pv, labels,
+                                         watcher ? driver_->viewedIndex() : -1);
+                    }
+                    if (lan_->waiting() && strings.size() > 54)
+                        drawWaitingLine(device_, *screen_->window(), pv, strings[54]);
+                } else if (nameTagTimer_ >= 0.0f && !nameTags_.empty()) {
+                    drawNameTags(device_, *screen_->window(), session, pv, nameTags_);
+                } else {
+                    drawPanicMarks(device_, *screen_->window(), session, pv);
+                }
             }
             screen_->draw(device_, showHud, inIntro && !hudInIntro_, elapsed);
         }

@@ -93,12 +93,32 @@ void drawNameTags(gfx::Device& device, scene::UiScreen& screen, const game::Race
     }
 }
 
-void drawFollowedName(gfx::Device& device, scene::UiScreen& screen, const PanicView& v, const std::string& name) {
-    if (v.width <= 0.0f || v.height <= 0.0f || name.empty()) return;
-    const float colour[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-    const float w = screen.textWidth(v.width, v.height, kFont, name);
-    screen.drawText(device, v.width, v.height, kFont, std::trunc(v.width * 0.5f - w * 0.5f), std::trunc(v.height * 0.84f),
-                    name, colour);
+void drawOnlineLabels(gfx::Device& device, scene::UiScreen& screen, const game::RaceSession& session,
+                      const PanicView& v, const std::vector<std::string>& labels, int followed) {
+    if (v.width <= 0.0f || v.height <= 0.0f || v.fovX <= 0.0f || v.fovY <= 0.0f) return;
+    for (int i = 0; i < session.carCount() && size_t(i) < labels.size(); ++i) {
+        const std::string& text = labels[size_t(i)];
+        if (text.empty()) continue;
+        const float w = screen.textWidth(v.width, v.height, kFont, text);
+        if (i == followed) {
+            const float colour[4] = {1.0f, 1.0f, 0.0f, 1.0f};
+            screen.drawText(device, v.width, v.height, kFont, std::trunc(v.width * 0.5f - w * 0.5f),
+                            std::trunc(v.height * 0.84f), text, colour);
+            continue;
+        }
+        float sx = 0, sy = 0, z = 0;
+        if (!project(session, i, kAbove, kFade, v, sx, sy, z)) continue;
+        const float colour[4] = {1.0f, 1.0f, 0.0f, 1.0f - z / kFade};
+        screen.drawText(device, v.width, v.height, kFont, std::trunc(sx - w * 0.5f), std::trunc(sy), text, colour);
+    }
+}
+
+void drawWaitingLine(gfx::Device& device, scene::UiScreen& screen, const PanicView& v, const std::string& text) {
+    if (v.width <= 0.0f || v.height <= 0.0f || text.empty()) return;
+    const float colour[4] = {1.0f, 1.0f, 0.0f, 1.0f};
+    const float w = screen.textWidth(v.width, v.height, kFont, text);
+    screen.drawText(device, v.width, v.height, kFont, std::trunc(v.width * 0.5f - w * 0.5f), std::trunc(v.height * 0.5f),
+                    text, colour);
 }
 
 } // namespace play

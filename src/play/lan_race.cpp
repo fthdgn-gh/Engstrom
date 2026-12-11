@@ -202,6 +202,29 @@ bool LanRace::networkLost() {
     return lostFrames_ >= 2;
 }
 
+std::string LanRace::label(const game::RaceSession& race, int car, const std::vector<std::string>& strings) const {
+    if (car < 0 || size_t(car) >= cars_.size() || car >= race.carCount()) return {};
+    const Key& key = cars_[size_t(car)];
+    const net::lan::SessionPlayer* p = session_.player(key.first, key.second);
+    if (!p || p->values.gone) return {};
+    if (key.first == kMe && !race.car(car).finished) return {};
+    // The first 15 characters (UTF-8: a character's first byte is not 10xxxxxx).
+    std::string text;
+    int characters = 0;
+    for (const char c : p->name) {
+        if ((static_cast<unsigned char>(c) & 0xc0) != 0x80 && ++characters > 15) break;
+        text += c;
+    }
+    if (text.empty()) return {};
+    if (key.first != kMe && p->remote.has() && p->remote.target().paused && strings.size() > 53) text += strings[53];
+    return text;
+}
+
+bool LanRace::waiting() const {
+    const int stage = session_.stage();
+    return session_.inSession() && stage >= net::lan::stage::kLoaded && stage <= net::lan::stage::kStartClock;
+}
+
 void LanRace::quit() {
     if (!session_.inSession()) return;
     if (session_.hosting()) {
