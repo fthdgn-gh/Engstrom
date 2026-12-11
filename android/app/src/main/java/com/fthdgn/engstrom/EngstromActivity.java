@@ -1,10 +1,12 @@
 package com.fthdgn.engstrom;
 
 import android.content.ContentResolver;
+import android.content.Context;
 import android.content.Intent;
 import android.content.UriPermission;
 import android.database.Cursor;
 import android.net.Uri;
+import android.net.wifi.WifiManager;
 import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
 import android.util.Log;
@@ -30,9 +32,42 @@ public class EngstromActivity extends SDLActivity {
     private static volatile int pickState = 0;
     private static volatile String pickedUri = "";
 
+    // Held while in the foreground so Wi-Fi does not drop incoming broadcast
+    // packets: without it a LAN host never hears the search broadcasts and
+    // stays invisible, though it can still join a game (unicast replies are
+    // not dropped). docs/port/android.md, "LAN".
+    private WifiManager.MulticastLock multicastLock;
+
     @Override
     protected String[] getLibraries() {
         return new String[] {"main"};
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        try {
+            if (multicastLock == null) {
+                WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                if (wifi != null) {
+                    multicastLock = wifi.createMulticastLock("engstrom-lan");
+                    multicastLock.setReferenceCounted(false);
+                }
+            }
+            if (multicastLock != null && !multicastLock.isHeld()) multicastLock.acquire();
+        } catch (Exception e) {
+            Log.w(TAG, "no multicast lock (hosting a LAN game may not work): " + e);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        try {
+            if (multicastLock != null && multicastLock.isHeld()) multicastLock.release();
+        } catch (Exception e) {
+            Log.w(TAG, "multicast lock not released: " + e);
+        }
+        super.onPause();
     }
 
     /** Opens Android's folder picker; pickState() says when it closes. */

@@ -101,6 +101,18 @@ place (checked on the Flip7: a minute away from the menus). Android may
 still end a game left in the background long enough; nothing is kept for
 that yet.
 
+## LAN
+
+Android's Wi-Fi drops incoming broadcast and multicast packets unless the
+app holds a `WifiManager.MulticastLock`. Without it, Engstrom can still
+**join** a LAN game (it broadcasts a search and the host answers by
+unicast, which is not dropped), but it cannot **host**: the host is found
+only by receiving the searchers' broadcast, and that never arrives. So
+`EngstromActivity` holds a multicast lock while in the foreground
+(`onResume`/`onPause`), with the `CHANGE_WIFI_MULTICAST_STATE` permission.
+Found on the console test (2026-12-11): a PC-hosted three-way race worked,
+but an Android host was invisible to the others.
+
 ## The GPU
 
 SDL_gpu draws with Vulkan. Of the features SDL asks a Vulkan device for by
