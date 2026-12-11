@@ -159,7 +159,9 @@ adapters (virtual ones too) the first may not be the one the others reach,
 and then joining fails. Engstrom stays compatible but avoids this:
 
 - as a host, it writes the address it would send from to reach the
-  searcher (the source of the search tells it which network);
+  searcher (the source of the search tells it which network), and sends
+  the reply to the searcher as well as broadcasting it (a broadcast leaves
+  by one adapter only);
 - as a searcher, it joins the source address of the reply, with the
   port written inside it.
 
@@ -238,7 +240,7 @@ kept by every machine for every player:
 | not racing | 1 outside a race, and for those left out of it | the roster (0 for each listed player); 1 again at every stage change |
 | ready | the car is chosen | 0x0b |
 | grid slot | the start position, 0 first | the roster |
-| race distance | how far along the route, metres, rounded | the car state (0x14) |
+| race distance | how far along the route, rounded (**Open:** its unit) | the car state (0x14) |
 | finished, race time, best lap | at the finish | 0x13 |
 | place | 1 first | 0x17 (the host, for the receiver's own players only) |
 | gone | left during the race | a machine leaving |
@@ -263,7 +265,7 @@ also sends the newcomer **0x02** with its first player's car.
 | 0x02 | 0x7c | yes | `[4]` index, `[8]` car block | a player choosing a car, to all; and to a newcomer | the player's car |
 | 0x03 | 0x21 | yes | `[1]` district key, 32 bytes | host, setting up | the district |
 | 0x04 | 0x21 | yes | `[1]` route key, 32 bytes | host | the route |
-| 0x05 | 8 | yes | `[4]` laps | host | the laps |
+| 0x05 | 8 | yes | `[4]` laps | host; also on reaching the car choice with a point-to-point route (**Open:** the value then) | the laps |
 | 0x06 | 8 | yes | `[4]` time of day | host | |
 | 0x07 | 8 | yes | `[4]` weather (1 clear, 2 wet) | host | |
 | 0x08 | 8 | yes | `[4]` race type | host | |
@@ -280,7 +282,7 @@ also sends the newcomer **0x02** with its first player's car.
 | 0x14 | 0x4c | no | `[4]` index, `[8]` the sender's race clock, `[0xc]` car state (below) | each racing player, every 0.1 s (4 players: 0.12, 5: 0.16, 6: 0.2) | the remote car |
 | 0x15 | 0xc | no | `[4]` index, `[8]` one byte of loose-part bits | every 5 s in the race | which body parts have come off |
 | 0x17 | 0xc | yes | `[4]` index, `[8]` place | host, to a player's machine when its place changes | the place |
-| 0x18 | 0xc | yes | `[4]` machine, `[8]` byte index: the new leader | host, to each remote player (twice to a machine with two) | the "NEW LEADER" notice |
+| 0x18 | 0xc | yes | `[4]` machine, `[8]` byte index: the new leader | host, to each remote player (twice to a machine with two) | the new-leader notice (**Open:** which text line; "NEW LEADER" fits) |
 | 0x19 | 0xc | | `[4]` index, `[8]` score | Show Off | |
 | 0x1a | 0xc | yes | `[4]` index, `[8]` move | Show Off, a special move | its notice |
 | 0x1b | 0xc | yes | `[4]` index, `[8]` points total | team races, Show Off | the points |
@@ -425,8 +427,8 @@ The host moves the session through stages and announces each with 0x0a:
 | Stage | What |
 |---|---|
 | 0 | the lobby (`link_lobby`) |
-| 1 | the race type (`instant_manu`) |
-| 2-7 | the host on a set-up page: 2 district, 3 time limit, 4 route, 5 laps, 6 time of day, 7 weather (clients follow on the same page) |
+| 1 | the race type (`instant_manu`) (**Open:** the lobby's way into stages 1 and 2 is not fully traced) |
+| 2-7 | the host on a set-up page, clients following on the same page; probably 2 district, 3 time limit, 4 route, 5 laps, 6 time of day, 7 weather (**Open:** read from which page sets which stage, not from the pages' effects) |
 | 8 | the car choice (`link_selcar`): when a host player is ready, the race launches after 30 s, or as soon as every player is ready |
 | 9 | loading: the host picks the racers (the ready players), shuffles the grid, sends each machine the roster |
 | 10 | loaded: each client sends 0x0f; when all have (or after 60 s) the host sends 0x10 |
@@ -442,5 +444,7 @@ Every machine sorts the racers once a second: finishers first by race
 time; then those still racing before those gone; then by race distance,
 further first. Only the host's order counts: it tells each machine its
 own players' places (0x17) and, more than 10 s into a race with no one
-finished, a new leader (0x18) to everyone. Every 20 s each machine shows
+finished, a new leader (0x18) to everyone. Equal distances never compare
+as equal (the game's sort answers "after" for a tie), and the distances are
+compared as unsigned numbers. Every 20 s each machine shows
 the leader again ("1st: name").

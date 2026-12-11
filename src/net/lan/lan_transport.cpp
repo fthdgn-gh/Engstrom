@@ -193,7 +193,11 @@ void LanTransport::receiveSearchPort() {
             reply.most = most_;
             reply.host = {local, kGamePort};
             const std::vector<uint8_t> r = searchReply(reply);
+            // Broadcast as the game does, and to the searcher too: a broadcast
+            // leaves by one network adapter only, which may not be the
+            // searcher's. The game takes either (it matches the nonce).
             searchPort_.send({kBroadcastIp, kSearchPort}, r.data(), r.size());
+            if (from.port == kSearchPort) searchPort_.send(from, r.data(), r.size());
         } else if (data[0] == type::kSearchReply && mode_ == Mode::Searching) {
             const auto reply = readSearchReply(data);
             if (!reply || reply->nonce != nonce_) continue;
@@ -307,9 +311,12 @@ void LanTransport::onJoinRequest(const Address& from, int players) {
         return;
     }
     uint32_t id = sequence_++;
-    if (id == kHost || id == kEveryone) id = sequence_++;  // never the host's id or "everyone"
+    while (id == kHost || id == kEveryone || id == kThisMachine) id = sequence_++;  // ids the session gives meanings
     const std::vector<Machine> older = machines_;
     const uint32_t local = hooks_.localAddressToward ? hooks_.localAddressToward(from.ip) : 0;
+    // The original game sends to the address written here; Engstrom to the
+    // one it joined.
+    if (local == 0) core::logWarning("lan: no route back to " + toString(from) + ": the original game cannot join us");
     sendTo(from, machine({kHost, localPlayers_, {local, kGamePort}}), true);
     for (const Machine& m : older) {
         sendTo(m.address, machine({id, players, from}), true);

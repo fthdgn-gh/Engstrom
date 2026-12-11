@@ -50,6 +50,8 @@ public:
     // To every machine of the game.
     static constexpr uint32_t kEveryone = 0xfffffffeu;
     static constexpr uint32_t kHost = 0;
+    // "This machine" in the session's messages (the roster, the new leader).
+    static constexpr uint32_t kThisMachine = 0xffffffffu;
 
     struct Hooks {
         // The IPv4 address this machine sends from to reach `ip` (0: unknown).

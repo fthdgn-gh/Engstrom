@@ -5,6 +5,7 @@
 #include "net/lan/lan_packets.h"
 #include "net/lan/lan_transport.h"
 #include "net/lan/scramble.h"
+#include "net/udp_socket.h"
 
 #include <cstdio>
 #include <deque>
@@ -184,6 +185,27 @@ int main() {
     check(c.count(LanEvent::Kind::Message) == 1 && c.last(LanEvent::Kind::Message)->machine == bId,
           "reliable: a client reaches another client directly");
 
+    // The bytes on the wire, from the document's key stream rather than our
+    // encoder: a reliable wrapper starts 0xd8, its ack 0xd9, and the
+    // sequence in bytes 4..7 is XORed with 21 c0 83 5a.
+    {
+        std::vector<uint8_t> wrapper, ack;
+        n.drop = [&](const Address& from, const Address& to, const std::vector<uint8_t>& bytes) {
+            if (to.port != 8667 || bytes.size() < 8) return false;
+            if (from.ip == kB && to.ip == kA && bytes[0] == 0xd8) wrapper = bytes;
+            if (from.ip == kA && to.ip == kB && bytes[0] == 0xd9 && bytes.size() == 8) ack = bytes;
+            return false;
+        };
+        b.lan->send(LanTransport::kHost, {0x07, 0, 0, 0, 1, 0, 0, 0}, true);
+        run({&a, &b}, 0.3f);
+        n.drop = nullptr;
+        check(wrapper.size() == 19, "wire: a reliable 8-byte message is 19 bytes, starting 0xd8");
+        check(ack.size() == 8 && wrapper.size() >= 8 && ack[4] == wrapper[4] && ack[5] == wrapper[5] &&
+                  ack[6] == wrapper[6] && ack[7] == wrapper[7],
+              "wire: the ack (0xd9) carries the same scrambled sequence");
+        check(wrapper.size() > 8 && uint8_t(wrapper[8] ^ 0x75) == 0x07, "wire: the inner message from byte 8");
+    }
+
     // Lost acks: the message comes again, is acked again, delivered once.
     lost = 0;
     n.drop = [&](const Address& from, const Address& to, const std::vector<uint8_t>&) {
@@ -272,6 +294,44 @@ int main() {
         s.search.inbox.emplace_back(Address{kA, 8666}, bytes);
         s.tick(0.1f);
         check(found(s).joinAt == Address{kA, 8667}, "search: joins the reply's source address");
+    }
+
+    // Real sockets on the loopback (free ports, so no search: the joiner is
+    // told the host's port), with the system's route lookup.
+    {
+        std::string why;
+        auto hs = net::UdpSocket::open(0, true, &why), hg = net::UdpSocket::open(0, false, &why);
+        auto js = net::UdpSocket::open(0, true, &why), jg = net::UdpSocket::open(0, false, &why);
+        check(hs && hg && js && jg, "loopback: four sockets");
+        if (hs && hg && js && jg) {
+            constexpr uint32_t kLoopback = 0x7f000001;
+            check(net::localAddressToward(kLoopback) == kLoopback, "loopback: the route to 127.0.0.1 is 127.0.0.1");
+            LanTransport::Hooks hooks;
+            hooks.localAddressToward = net::localAddressToward;
+            uint32_t seed = 11;
+            hooks.random = [&] { return seed = seed * 1103515245u + 12345u; };
+            LanTransport host(*hs, *hg, hooks), joiner(*js, *jg, hooks);
+            host.host(u"Loopback", 1);
+            FoundGame g;
+            g.joinAt = {kLoopback, hg->port()};
+            joiner.join(g, 1);
+            std::vector<LanEvent> got;
+            for (int i = 0; i < 200 && got.empty(); ++i) {
+                host.update(0.01f);
+                joiner.update(0.01f);
+                for (auto& e : joiner.takeEvents())
+                    if (e.kind == LanEvent::Kind::Joined) got.push_back(e);
+            }
+            check(!got.empty() && host.players() == 2, "loopback: joined over real sockets");
+            joiner.send(LanTransport::kHost, {0x05, 0, 0, 0, 2, 0, 0, 0}, true);
+            bool message = false;
+            for (int i = 0; i < 200 && !message; ++i) {
+                joiner.update(0.01f);
+                host.update(0.01f);
+                for (auto& e : host.takeEvents()) message = message || e.kind == LanEvent::Kind::Message;
+            }
+            check(message, "loopback: a session message arrived");
+        }
     }
 
     std::printf(failures ? "%d failure(s)\n" : "passed (0 failure(s))\n", failures);
