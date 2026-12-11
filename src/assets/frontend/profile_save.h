@@ -77,4 +77,14 @@ OnlineAccount readOnlineAccount(const std::vector<uint8_t>& settings);
 // `settings` is too short.
 bool writeOnlineAccount(std::vector<uint8_t>& settings, const OnlineAccount& account);
 
+// settings.dat's online arcade choices: the CREATE page's and the SEARCH
+// page's (9999: any).
+struct OnlineArcadeChoices {
+    int access = 0, group = 9999, mods = 1, collision = 1;                                             // CREATE
+    int minPlayers = 1, status = 9999, searchGroup = 9999, searchMods = 9999, searchCollision = 9999;  // SEARCH
+};
+// The defaults when `settings` is too short.
+OnlineArcadeChoices readOnlineArcade(const std::vector<uint8_t>& settings);
+bool writeOnlineArcade(std::vector<uint8_t>& settings, const OnlineArcadeChoices& choices);
+
 } // namespace assets

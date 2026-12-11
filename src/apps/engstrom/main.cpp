@@ -454,15 +454,23 @@ SessionEnd runSession(Session& session) {
     };
     frontEnd.setProfiles(std::move(actions), current);
     // The online account: in the profile in use's settings.dat, as the game keeps it.
-    frontEnd.setOnlineAccountStore({[&] {
-                                        const auto own = current.empty() ? std::nullopt : profiles.settings(current);
-                                        return own ? assets::readOnlineAccount(*own) : assets::OnlineAccount{};
-                                    },
-                                    [&](const assets::OnlineAccount& account) {
-                                        auto own = current.empty() ? std::nullopt : profiles.settings(current);
-                                        return own && assets::writeOnlineAccount(*own, account) &&
-                                               profiles.writeSettings(current, *own);
-                                    }});
+    frontEnd.setOnlineAccountStore(
+        {[&] {
+             const auto own = current.empty() ? std::nullopt : profiles.settings(current);
+             return own ? assets::readOnlineAccount(*own) : assets::OnlineAccount{};
+         },
+         [&](const assets::OnlineAccount& account) {
+             auto own = current.empty() ? std::nullopt : profiles.settings(current);
+             return own && assets::writeOnlineAccount(*own, account) && profiles.writeSettings(current, *own);
+         },
+         [&] {
+             const auto own = current.empty() ? std::nullopt : profiles.settings(current);
+             return own ? assets::readOnlineArcade(*own) : assets::OnlineArcadeChoices{};
+         },
+         [&](const assets::OnlineArcadeChoices& choices) {
+             auto own = current.empty() ? std::nullopt : profiles.settings(current);
+             return own && assets::writeOnlineArcade(*own, choices) && profiles.writeSettings(current, *own);
+         }});
     // The driver in use from the last run: their options as their profile
     // has them now (the game may have changed them since).
     if (const auto own = current.empty() ? std::nullopt : profiles.settings(current);

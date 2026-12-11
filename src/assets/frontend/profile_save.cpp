@@ -195,6 +195,47 @@ bool writeOnlineAccount(std::vector<uint8_t>& settings, const OnlineAccount& acc
     return true;
 }
 
+namespace {
+
+// The arcade choices' fields (docs/formats/saves.md): CREATE's record at
+// 0x165 (its name, 0x169, written by the game when hosting, left as it is
+// here), SEARCH's at 0x19d.
+constexpr size_t kArcadeAccess = 0x165, kArcadeGroup = 0x191, kArcadeMods = 0x195, kArcadeCollision = 0x199,
+                 kSearchFirst = 0x19d, kArcadeEnd = 0x1b1;
+
+int32_t readI32(const std::vector<uint8_t>& s, size_t at) {
+    return int32_t(uint32_t(s[at]) | uint32_t(s[at + 1]) << 8 | uint32_t(s[at + 2]) << 16 | uint32_t(s[at + 3]) << 24);
+}
+
+void writeI32(std::vector<uint8_t>& s, size_t at, int32_t v) {
+    for (int k = 0; k < 4; ++k) s[at + size_t(k)] = uint8_t(uint32_t(v) >> (8 * k));
+}
+
+} // namespace
+
+OnlineArcadeChoices readOnlineArcade(const std::vector<uint8_t>& settings) {
+    OnlineArcadeChoices c;
+    if (settings.size() < kArcadeEnd) return c;
+    c.access = readI32(settings, kArcadeAccess);
+    c.group = readI32(settings, kArcadeGroup);
+    c.mods = readI32(settings, kArcadeMods);
+    c.collision = readI32(settings, kArcadeCollision);
+    int* search[] = {&c.minPlayers, &c.status, &c.searchGroup, &c.searchMods, &c.searchCollision};
+    for (size_t k = 0; k < 5; ++k) *search[k] = readI32(settings, kSearchFirst + 4 * k);
+    return c;
+}
+
+bool writeOnlineArcade(std::vector<uint8_t>& settings, const OnlineArcadeChoices& c) {
+    if (settings.size() < kArcadeEnd) return false;
+    writeI32(settings, kArcadeAccess, c.access);
+    writeI32(settings, kArcadeGroup, c.group);
+    writeI32(settings, kArcadeMods, c.mods);
+    writeI32(settings, kArcadeCollision, c.collision);
+    const int search[] = {c.minPlayers, c.status, c.searchGroup, c.searchMods, c.searchCollision};
+    for (size_t k = 0; k < 5; ++k) writeI32(settings, kSearchFirst + 4 * k, search[k]);
+    return true;
+}
+
 std::vector<uint8_t> newProfileSettings(const std::string& crew, int logo, bool kph) {
     // docs/formats/saves.md, "settings.dat": the game's defaults for a new
     // driver, field by field.

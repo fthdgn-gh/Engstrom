@@ -39,6 +39,9 @@ public:
     struct AccountStore {
         std::function<assets::OnlineAccount()> load;
         std::function<bool(const assets::OnlineAccount&)> save;
+        // The arcade pages' choices.
+        std::function<assets::OnlineArcadeChoices()> loadArcade;
+        std::function<bool(const assets::OnlineArcadeChoices&)> saveArcade;
     };
     void setAccountStore(AccountStore store) { store_ = std::move(store); }
     // The servers' domain (the options' online.domain), and where a change
@@ -128,6 +131,9 @@ private:
     void showSearch(play::FrontEndWindow& w) const;
     Ask stepQuick(float seconds);
     Ask joinFound(const net::online::FoundGame& game);
+    // The arcade choices from the profile, and back to it.
+    void loadArcadeChoices();
+    void saveArcadeChoices() const;
     void fillResults(play::FrontEndWindow& w);
     void showDetails(play::FrontEndWindow& w) const;
     const net::online::FoundGame* selectedGame(play::FrontEndWindow& w) const;

@@ -337,7 +337,21 @@ OnlineScreens::Ask OnlineScreens::stepMode(play::FrontEndWindow& w, frontend::Ui
 
 // --- the arcade game's CREATE ------------------------------------------------------------
 
+void OnlineScreens::loadArcadeChoices() {
+    if (!store_.loadArcade) return;
+    const assets::OnlineArcadeChoices c = store_.loadArcade();
+    arcade_ = {c.access, c.group, c.mods, c.collision};
+    criteria_ = {c.minPlayers, c.status, c.searchGroup, c.searchMods, c.searchCollision};
+}
+
+void OnlineScreens::saveArcadeChoices() const {
+    if (!store_.saveArcade) return;
+    store_.saveArcade({arcade_.access, arcade_.group, arcade_.mods, arcade_.collision, criteria_.minPlayers,
+                       criteria_.status, criteria_.group, criteria_.mods, criteria_.collision});
+}
+
 void OnlineScreens::openArcadeCreate(play::FrontEndWindow& w) {
+    loadArcadeChoices();
     arcadeFocus_ = std::make_unique<frontend::ButtonFocus>(w.screen().window());
     // The cars of the group: not listed yet.
     w.screen().setVisible("CARMENU", false);
@@ -419,6 +433,7 @@ OnlineScreens::Ask OnlineScreens::stepArcadeCreate(play::FrontEndWindow& w, fron
     }
     if (code != C::Select || id != "B_SUBMIT") return {};
     sounds.play("CLICK");
+    saveArcadeChoices();
     if (!play_ || !lan_.game()) {
         messageLine_ = -110;
         return {"", "online_network_lost", false, "", false};
@@ -455,6 +470,7 @@ void OnlineScreens::keepListing() {
 // --- SEARCH -----------------------------------------------------------------------------
 
 void OnlineScreens::openSearch(play::FrontEndWindow& w) {
+    loadArcadeChoices();
     searchFocus_ = std::make_unique<frontend::ButtonFocus>(w.screen().window());
     showSearch(w);
 }
@@ -514,6 +530,7 @@ OnlineScreens::Ask OnlineScreens::stepSearch(play::FrontEndWindow& w, frontend::
     }
     if (code != C::Select || id != "B_SUBMIT" || !play_ || !play_->search()) return {};
     sounds.play("CLICK");
+    saveArcadeChoices();
     profileName_ = profileName;
     const bool quick = action_ == 0;
     play_->search()->searchArcade(criteria_, quick);

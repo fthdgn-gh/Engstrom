@@ -8,6 +8,7 @@
 #include "game/arcade/arcade_unlocks.h"
 #include "game/custom/custom_race.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -308,6 +309,21 @@ void testSave() {
               at(0x255) == 0x3dcccccd && std::string(reinterpret_cast<const char*>(&settings[0x28d])) == "none",
           "a new driver's settings.dat: volumes, cars, logo, MPH, crew name, lobbies, steering, scheme, voice");
     check(assets::newProfileSettings("x", 0, true)[0x040] == 0, "UNITS 0 (KPH) for a language other than English");
+    // The online arcade choices: a new driver's, then kept.
+    std::vector<uint8_t> own = settings;
+    const assets::OnlineArcadeChoices fresh = assets::readOnlineArcade(own);
+    check(fresh.access == 0 && fresh.group == 9999 && fresh.mods == 1 && fresh.collision == 1 &&
+              fresh.minPlayers == 1 && fresh.status == 9999 && fresh.searchCollision == 9999,
+          "a new driver's online arcade choices: public, any group, standard mods, collision; any game");
+    assets::OnlineArcadeChoices mine{1, 3, 2, 0, 4, 0, 7, 0, 1};
+    const bool written = assets::writeOnlineArcade(own, mine);
+    const assets::OnlineArcadeChoices back = assets::readOnlineArcade(own);
+    check(written && back.access == 1 && back.group == 3 && back.mods == 2 && back.collision == 0 &&
+              back.minPlayers == 4 && back.status == 0 && back.searchGroup == 7 && back.searchMods == 0 &&
+              back.searchCollision == 1 &&
+              std::equal(own.begin() + 0x169, own.begin() + 0x189, settings.begin() + 0x169) && own[0x191] == 3 &&
+              own[0x19d] == 4,
+          "the online arcade choices are kept at 0x165 and 0x19d, the lobby name untouched");
 }
 
 int main() {
