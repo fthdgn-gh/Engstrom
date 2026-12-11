@@ -14,6 +14,7 @@
 #include "game/career/career_respect.h"
 #include "game/career/career_save.h"
 #include "game/career/career_styling.h"
+#include "game/career/online_career.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -111,6 +112,82 @@ bool eventsHold(const Career& career) {
 } // namespace
 
 int main() {
+    {
+        // The online career's entry checks, in the original's order.
+        OnlineGarage g;
+        check(entryProblem(g, OnlineCareerGame{}) == 665, "online career: no cars");
+        g.cars = {{3, 1, 1, 2}, {5, 1, 2, 20}, {7, 2, 7, 13}};  // class, territory, make, model
+        g.crew = 2;
+        OnlineCareerGame c;
+        check(entryProblem(g, c) == 0, "online career: SOLO, any class, no criterion");
+        c.team = 3;
+        check(entryProblem(g, c) == 661, "online career: three drivers need three in the crew");
+        c.team = 2;
+        c.lower = 4;  // classes 0..4: one car
+        check(entryProblem(g, c) == 662, "online career: too few cars in the power range");
+        c.lower = 7;
+        c.criteriaType = 1;
+        c.criteria = 2;  // USA: one car
+        check(entryProblem(g, c) == 662 && !hasCriterionCars(g, 2, 1, 2),
+              "online career: the range test counts the criterion");
+        c.criteria = 1;
+        check(entryProblem(g, c) == 0, "online career: two Japanese cars");
+        c.lower = 4;
+        c.team = 1;
+        c.criteriaType = 3;
+        c.criteria = 13;  // the class-7 car's model, out of the range
+        check(entryProblem(g, c) == 662, "online career: the model out of the range");
+        c.lower = 7;
+        c.criteria = 14;
+        check(entryProblem(g, c) == 662 && !hasCriterionCars(g, 1, 3, 14), "online career: no such model");
+        g.full = true;
+        c.criteriaType = 0;
+        c.pinkSlip = 1;
+        check(entryProblem(g, c) == 1614, "online career: a pink slip with a full garage");
+
+        // CREATE's steps.
+        OnlineCareerGame k;
+        check(!stepField(k, CareerField::Upper, 1) && k.upper == 0,
+              "online career: UPPER at the strongest class stays (no click)");
+        stepField(k, CareerField::Lower, 1);
+        stepField(k, CareerField::Lower, 1);
+        check(k.lower == 5, "online career: LOWER RIGHT is a stronger class");
+        k.upper = 5;
+        stepField(k, CareerField::Lower, 1);
+        check(k.lower == 4 && k.upper == 4, "online career: UPPER follows LOWER down");
+        stepField(k, CareerField::Team, -1);
+        check(k.team == 3, "online career: TEAM RACE wraps 1 -> 3");
+        stepField(k, CareerField::PinkSlip, 1);
+        check(k.pinkSlip == 1 && k.team == 1, "online career: a pink slip is SOLO");
+        stepField(k, CareerField::CriteriaType, -1);
+        check(k.criteriaType == 3 && k.criteria == 1, "online career: TYPE wraps, CRITERIA back to 1");
+        stepField(k, CareerField::Criteria, -1);
+        check(k.criteria == 52, "online career: models wrap 1 -> 52");
+
+        // SEARCH's.
+        OnlineCareerSearch s;
+        stepField(s, CareerField::Status, -1);
+        check(s.status == 1, "online career: STATUS LEFT from Any is Racing");
+        stepField(s, CareerField::CriteriaType, -1);
+        check(s.criteriaType == 3 && s.criteria == 1, "online career: TYPE LEFT from Any is Model");
+        stepField(s, CareerField::CriteriaType, -1);
+        check(s.criteriaType == 2, "online career: TYPE LEFT leaves Model");
+        stepField(s, CareerField::Criteria, -1);
+        check(s.criteria == kOnlineAny, "online career: CRITERIA below 1 is Any");
+        stepField(s, CareerField::CriteriaType, 1);
+        stepField(s, CareerField::CriteriaType, 1);
+        check(s.criteriaType == kOnlineAny && s.criteria == kOnlineAny, "online career: TYPE Any, no hidden CRITERIA");
+        s.criteriaType = 2;
+        s.criteria = kOnlineAny;
+        g.full = false;
+        check(entryProblem(g, s) == 0, "online career: a type with CRITERIA Any is no criterion");
+        stepField(s, CareerField::MinPlayers, 1);
+        stepField(s, CareerField::PinkSlip, 1);
+        check(s.pinkSlip == 1 && s.minPlayers == 1 && s.team == 1, "online career: a pink-slip search is one on one");
+        int lower = 7, upper = 0;
+        fitClasses(lower, upper, 3, 5);
+        check(lower == 7 && upper == 0, "online career: classes kept within the garage's");
+    }
     {
         // A neon destroyed in a race: its slot empty until a full repair puts
         // it back; another race first clears the damage flag, so it stays lost.

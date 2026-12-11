@@ -27,6 +27,7 @@ add_library(engstrom_game STATIC
     career/career_styling.cpp
     career/career_data.cpp
     career/career_hosting.cpp
+    career/online_career.cpp
     career/career_bets.cpp
     career/career_meeting.cpp
     career/career_phone.cpp
