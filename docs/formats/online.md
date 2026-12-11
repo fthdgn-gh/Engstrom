@@ -477,6 +477,28 @@ texts always inline (no `FF`, no index); 3 keep-alive, sent back as it
 came; 4 a game gone (`<ip> <port>`). A length under 3 or over 4096 ends the
 connection.
 
+### Searching
+
+The arcade search's filter: `key52 = 0 and key56 = 0 and key50 >= <MIN
+PLAYERS>`, then ` and key51 > 0` for a quick match, then ` and key55 =`
+STATUS, ` and key58 =` CAR CLASS, ` and key57 =` MODS, ` and key65 =`
+COLLISION, each left out when "any" (9999). So only public arcade games are
+listed. The keys asked: key50..key53, key54, key55, key56, key58, key57,
+key65.
+
+Each game listed becomes an entry: valid when its keys came and
+0 < key50 < 6 and 0 < key51 < 6; quality 1 - ping x 0.0033 (0..1), and 1 for
+a game known from the list only (no ping); its marks: none at quality 0,
+else 1 + trunc(5 x quality), at most 5. The same address replaces its entry;
+otherwise an entry is added while there are fewer than 25 (5 for a quick
+match), else a valid one takes the place of the first valid entry of lower
+quality. Best quality first.
+
+The search ends with the list, or after 10 s; until then, each second, the
+games without keys are asked for again through the list server. A quick
+match takes, 3 s after the first valid game came (or as the search ends),
+the first valid game not racing (key55 0), else the first valid one.
+
 ### The reply's cipher
 
 The reply starts with a header: `n = (byte 0 XOR 0xEC) + 2` bytes (only the

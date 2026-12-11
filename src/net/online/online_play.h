@@ -5,9 +5,11 @@
 // hosts a game on the master's list or joins one.
 
 #include "net/lan/lan_transport.h"
+#include "net/online/game_search.h"
 #include "net/online/gamespy.h"
 #include "net/online/matchmaking.h"
 #include "net/online/online_network.h"
+#include "net/online/server_list.h"
 
 #include <cstdint>
 #include <functional>
@@ -39,6 +41,10 @@ public:
     bool listed() const { return matchmaking_ && matchmaking_->listed(); }
 
     // --- a joiner (once ready) ---
+    // The search (the list server's).
+    GameSearch* search() { return search_.get(); }
+    // Joining a game found (with our `players`).
+    void join(const FoundGame& game, int players);
     void join(const ListedGame& game, int players, uint32_t ourPublicIp);
 
     Matchmaking* matchmaking() { return matchmaking_.get(); }
@@ -50,7 +56,9 @@ private:
     lan::LanTransport& transport_;
     Hooks hooks_;
     bool failed_ = false;
-    std::unique_ptr<NameLookup> master_, natneg1_, natneg2_;
+    std::unique_ptr<NameLookup> master_, natneg1_, natneg2_, list_;
+    std::unique_ptr<ServerList> serverList_;
+    std::unique_ptr<GameSearch> search_;
     std::unique_ptr<Matchmaking> matchmaking_;
 };
 

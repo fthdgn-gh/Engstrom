@@ -15,6 +15,7 @@
 #include "test_network.h"
 
 #include <cstdio>
+#include <cstring>
 #include <deque>
 #include <map>
 #include <memory>
@@ -710,11 +711,70 @@ int main() {
               "server list: a NAT cookie to a game (00 13 02 ip port FD FC ...)");
     }
 
+    // --- searching: the filter, the entries ---
+    {
+        O::ArcadeCriteria c;
+        c.minPlayers = 2;
+        c.group = 3;
+        check(O::GameSearch::arcadeFilter(c, true) ==
+                  "key52 = 0 and key56 = 0 and key50 >= 2 and key51 > 0 and key58 = 3",
+              "search: the arcade filter (any criteria left out)");
+        std::unique_ptr<net::Stream> serverEnd;
+        O::ServerList list(
+            game,
+            [&] {
+                auto [ours, theirs] = net::streamPair();
+                serverEnd = std::move(theirs);
+                return std::move(ours);
+            },
+            [] { return 3u; });
+        O::GameSearch search(list);
+        search.searchArcade(O::ArcadeCriteria{}, false);
+        list.update(0.016f);
+        std::vector<uint8_t> request;
+        serverEnd->receive(request);
+        // The list: keys 50, 51, 55 (bytes) and 54 (text); three games: one
+        // racing, one waiting, one full (open slots 0: not valid).
+        std::vector<uint8_t> plain = {9, 9, 9, 9, 0x21, 0xdb, 4};
+        for (const char* k : {"key50", "key51", "key55"}) {
+            plain.push_back(1);
+            plain.insert(plain.end(), k, k + 5);
+            plain.push_back(0);
+        }
+        plain.push_back(0);
+        for (const char* k : {"key54"}) plain.insert(plain.end(), k, k + 6);
+        plain.push_back(0);  // no popular texts
+        const auto game_ = [&](uint8_t last, uint8_t players, uint8_t open, uint8_t racing, const char* name) {
+            plain.insert(plain.end(), {0x41, 1, 1, 1, last, players, open, racing, 0xff});
+            plain.insert(plain.end(), name, name + std::strlen(name) + 1);
+        };
+        game_(1, 2, 4, 1, "racer");
+        game_(2, 1, 5, 0, "waiter");
+        game_(3, 6, 0, 0, "full");
+        plain.insert(plain.end(), {0, 0xff, 0xff, 0xff, 0xff});
+        const uint8_t* challenge = &request[9 + 2 * (game.name.size() + 1)];
+        std::vector<uint8_t> salt = {1, 2, 3};
+        O::GoaCipher cipher(game.secretKey, challenge, salt);
+        cipher.encrypt(plain.data(), plain.size());
+        std::vector<uint8_t> wire = {0xec, uint8_t(3 ^ 0xea), 1, 2, 3};
+        wire.insert(wire.end(), plain.begin(), plain.end());
+        serverEnd->send(wire.data(), wire.size());
+        search.update(0.016f);
+        const auto& f = search.found();
+        check(search.done() && f.size() == 3 && f[0].valid && f[1].valid && !f[2].valid && f[1].name == "waiter" &&
+                  f[0].marks() == 5,
+              "search: the games kept, valid by players and open slots, 5 marks from the list");
+        check(search.preferred() == 1, "search: quick match takes the first valid game not racing");
+    }
+
     // --- online play: the names, then hosting through the master ---
     {
         FakeNetwork n;
         const O::Servers servers = O::Servers::forDomain(game, "example.org");
-        n.names = {{servers.master, 0x0b000001}, {servers.natneg1, 0x0b000002}, {servers.natneg2, 0x0b000003}};
+        n.names = {{servers.master, 0x0b000001},
+                   {servers.natneg1, 0x0b000002},
+                   {servers.natneg2, 0x0b000003},
+                   {servers.list, 0x0b000004}};
         test::Network::Endpoint& masterEnd = n.serverAt({0x0b000001, 27900});
         test::Network::Endpoint& search = n.serverAt({0x0a000002, 8666});
         test::Network::Endpoint& gamePort = n.serverAt({0x0a000002, 8667});
