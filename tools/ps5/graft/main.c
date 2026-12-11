@@ -76,9 +76,12 @@ int main(void) {
     // carrying an earlier graft), so we skip any that already has the files
     // and graft the one that does not — the freshly launched game. We keep
     // polling, so the live sandbox is caught even when a stale one sits there.
+    // Some launches also make a protected base sandbox that refuses the mount
+    // (EPERM); we skip to the writable one and report each failure only once.
     const size_t idLen = strlen(ENGSTROM_TITLE_ID);
     const int kTries = 1200; // ~2 minutes at 100 ms
     int grafted = 0;
+    char lastFail[256] = {0};
     for (int tries = 0; tries < kTries && !grafted; ++tries) {
         DIR* dir = opendir("/mnt/sandbox");
         if (dir) {
@@ -109,8 +112,9 @@ int main(void) {
                 if (nmount(iov, n, 0) == 0) {
                     REPORT("grafted %s -> %s\n", HOST_DIR, target);
                     grafted = 1;
-                } else {
-                    REPORT("nmount failed onto %s (errno %d)\n", target, errno);
+                } else if (strcmp(lastFail, sandbox) != 0) {
+                    REPORT("nmount failed onto %s (errno %d), trying others\n", target, errno);
+                    snprintf(lastFail, sizeof lastFail, "%s", sandbox);
                 }
             }
             closedir(dir);
