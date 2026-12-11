@@ -1,5 +1,7 @@
 #include "net/online/hosting_reports.h"
 
+#include "core/byte_reader.h"
+
 // docs/formats/online.md, "Hosting reports".
 
 #include "core/log.h"
@@ -270,8 +272,8 @@ bool HostingReports::receive(const Address& from, const uint8_t* data, size_t si
                 waiting_ = -1;
                 core::logWarning(
                     "online: the master server refused the game (" +
-                    std::string(reinterpret_cast<const char*>(body + 1),
-                                bodySize > 1 ? strnlen(reinterpret_cast<const char*>(body + 1), bodySize - 1) : 0) +
+                    (bodySize > 1 ? core::fixedText(reinterpret_cast<const char*>(body + 1), bodySize - 1)
+                                  : std::string()) +
                     ")");
             }
             return true;
