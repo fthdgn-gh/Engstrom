@@ -17,6 +17,7 @@ add_library(engstrom_net STATIC
     online/availability.cpp
     online/gamespy.cpp
     online/hosting_reports.cpp
+    online/nat_negotiation.cpp
     sha256.cpp
     tcp_stream.cpp
     udp_socket.cpp

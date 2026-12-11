@@ -273,3 +273,59 @@ connect".
 The original keeps the account (password included) in the player's profile
 as plain text, written before the login is known to work. **Open** for
 Engstrom: where to keep it.
+
+## Getting through routers
+
+Two machines behind home routers cannot simply send to each other. When
+the list says a game cannot be reached directly, the joiner and the host
+both run GameSpy's NAT negotiation (version 2) with the same 32-bit
+**cookie**: each tells the two negotiation servers (`natneg1`, `natneg2`,
+27901/UDP) about itself, the servers send each the other's address, and the
+two ping each other until both have heard the other. What reaches the other
+machine in the end is the **game's own socket**, so the game then plays
+through the hole the pings opened.
+
+Every packet starts with a header:
+
+| Offset | Size | Meaning |
+|---|---|---|
+| 0 | 6 | `FD FC 1E 66 6A B2` |
+| 6 | 1 | version, 2 |
+| 7 | 1 | type |
+| 8 | 4 | the cookie, big-endian |
+
+| Type | Name | Sent by | After the header |
+|---|---|---|---|
+| 0 | INIT | machine | `[0x0c]` port type, `[0x0d]` client index, `[0x0e]` 1 (the game's socket is used), `[0x0f]` private IPv4 (network order), `[0x13]` port (big-endian), `[0x15]` the game's name and a NUL |
+| 1 | INIT_ACK | server | `[0x0c]` the port type acknowledged |
+| 2 | ERT_TEST | server | (0x15 bytes) |
+| 3 | ERT_ACK | machine | the ERT_TEST's 0x15 bytes with the type changed, back to its sender from the machine's own socket |
+| 5 | CONNECT | server | `[0x0c]` the other machine's IPv4, `[0x10]` its port (big-endian), `[0x12]` got-your-data, `[0x13]` finished: 0 go on, 1 or 2 or other an error |
+| 6 | CONNECT_ACK | machine | 0x15 bytes, `[0x0d]` client index, the rest zeros (the original's are leftover memory) |
+| 7 | PING | machine | `[0x0c]` the other's IPv4, `[0x10]` its port, `[0x12]` got-remote-data, `[0x13]` finished; 20 bytes |
+
+The client index is 0 for the host (or the older of two clients) and 1 for
+the machine coming in. The private address is the machine's first in
+10/8, 172.16/12 or 192.168/16 (else its last that is not 127.0.0.1).
+
+**INIT** goes three times, by port type: 0 from the game's socket to
+natneg1, 1 from the negotiation's own socket to natneg1, 2 from its own
+socket to natneg2; each until acknowledged, every 0.5 s, 30 resends at most.
+Only type 2 carries the local port (the original learns it after sending
+the first two). (**Open:** the original's destination ports for types 0 and
+1; 27901 is used.)
+
+**Then**, once all three are acknowledged, up to 60 s for a CONNECT. A
+CONNECT (finished 0) gives the other machine's address: it is answered
+with CONNECT_ACK (every time it comes), and the machine pings that address
+from the game's socket every 0.7 s, 20 resends at most.
+
+**Pings**: a ping received makes its source the other machine's address.
+Without got-your-data set, it is answered with a ping. With it set, both
+have heard each other: the negotiation is done, the other machine reached
+at that ping's source. A machine done still answers pings whose finished
+byte is 0.
+
+**Failures**: 1 no CONNECT in 60 s (or a CONNECT with finished 1), 2 the
+INIT or PING tries used up (or finished 2), 3 another CONNECT error. The
+game itself cancels a negotiation after 20 s.

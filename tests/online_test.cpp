@@ -6,6 +6,7 @@
 #include "net/online/availability.h"
 #include "net/online/gamespy.h"
 #include "net/online/hosting_reports.h"
+#include "net/online/nat_negotiation.h"
 #include "test_network.h"
 
 #include <cstdio>
@@ -290,6 +291,96 @@ int main() {
         A silent(std::move(ours3), game, {"a", "b@c", "d"}, false, {});
         for (int i = 0; i < 60 * 31; ++i) silent.update(1.0f / 60);
         check(silent.state() == A::State::Failed && silent.errorCode() == A::kTimedOut, "accounts: a silent server");
+    }
+
+    // --- NAT negotiation: two machines, a stand-in for natneg1 and natneg2 ---
+    {
+        test::Network network;
+        struct Machine {
+            test::Network::Endpoint game, own;
+        };
+        test::Network::Endpoint natneg1, natneg2;
+        Machine m[2];
+        const auto attach = [&](test::Network::Endpoint& e, Address at) {
+            e.network = &network;
+            e.self = at;
+            network.endpoints[{at.ip, at.port}] = &e;
+        };
+        attach(natneg1, {0x0b000001, 27901});
+        attach(natneg2, {0x0b000002, 27901});
+        attach(m[0].game, {0x01010101, 8667});
+        attach(m[0].own, {0x01010101, 50000});
+        attach(m[1].game, {0x02020202, 8667});
+        attach(m[1].own, {0x02020202, 50001});
+        const Address servers[2] = {natneg1.self, natneg2.self};
+        std::vector<O::NatNegotiation> n;
+        for (int i = 0; i < 2; ++i) {
+            O::NatNegotiation::Hooks h;
+            h.sendFromGame = [&, i](const Address& to, const std::vector<uint8_t>& d) {
+                return m[i].game.send(to, d.data(), d.size());
+            };
+            h.own = &m[i].own;
+            h.localAddress = 0xc0a80000u + uint32_t(i);
+            h.gamePort = 8667;
+            n.emplace_back(game, servers, 0xcafe0001u, uint8_t(i), h);
+        }
+        // The stand-in: acks every INIT; once both machines' game-socket INIT
+        // (port type 0) came, sends each a CONNECT with the other's address.
+        Address seen[2] = {};
+        int inits = 0;
+        bool connected = false;
+        const auto serve = [&](test::Network::Endpoint& server) {
+            Address from;
+            std::vector<uint8_t> d;
+            while (server.receive(from, d)) {
+                if (d.size() < 0x15 || d[7] != 0) continue;
+                ++inits;
+                std::vector<uint8_t> ack(d.begin(), d.begin() + 12);
+                ack[7] = 1;
+                ack.resize(0x15, 0);
+                ack[0x0c] = d[0x0c];
+                server.send(from, ack.data(), ack.size());
+                if (d[0x0c] == 0) seen[d[0x0d]] = from;
+            }
+            if (!connected && seen[0].ip && seen[1].ip) {
+                connected = true;
+                for (int i = 0; i < 2; ++i) {
+                    const Address other = seen[1 - i];
+                    std::vector<uint8_t> c = {0xfd, 0xfc, 0x1e, 0x66, 0x6a, 0xb2, 2, 5, 0xca, 0xfe, 0x00, 0x01};
+                    for (int s2 = 24; s2 >= 0; s2 -= 8) c.push_back(uint8_t(other.ip >> s2));
+                    c.push_back(uint8_t(other.port >> 8));
+                    c.push_back(uint8_t(other.port));
+                    c.push_back(0);
+                    c.push_back(0);
+                    server.send(seen[i], c.data(), c.size());
+                }
+            }
+        };
+        for (int frame = 0; frame < 600; ++frame) {
+            serve(natneg1);
+            serve(natneg2);
+            for (int i = 0; i < 2; ++i) {
+                Address from;
+                std::vector<uint8_t> d;
+                while (m[i].game.receive(from, d)) n[i].receive(from, d.data(), d.size());
+                n[i].update(1.0f / 60);
+            }
+        }
+        check(inits >= 6, "natneg: three INITs from each machine");
+        check(n[0].result() == O::NatNegotiation::Result::Done && n[1].result() == O::NatNegotiation::Result::Done,
+              "natneg: both done");
+        check(n[0].reached() == m[1].game.self && n[1].reached() == m[0].game.self,
+              "natneg: each reached the other's game socket");
+
+        test::Network quiet;
+        test::Network::Endpoint lonelyGame, lonelyOwn;
+        lonelyGame.network = lonelyOwn.network = &quiet;
+        O::NatNegotiation::Hooks h;
+        h.own = &lonelyOwn;
+        O::NatNegotiation alone(game, servers, 1, 0, h);
+        for (int i = 0; i < 60 * 17; ++i) alone.update(1.0f / 60);
+        check(alone.result() == O::NatNegotiation::Result::Failed && alone.failure() == 2,
+              "natneg: no servers: fails after the INIT tries (about 16 s)");
     }
 
     std::printf(failures ? "%d failed\n" : "all passed\n", failures);
