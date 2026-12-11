@@ -1,15 +1,18 @@
-// Net (src/net): addresses, redirects, SHA-256, the trusted certificates.
+// Net (src/net): addresses, redirects, SHA-256, the trusted certificates,
+// UDP over the loopback.
 // Offline; with ENGSTROM_NET_TEST_URL set, also a real HTTPS fetch of it
 // (a developer's check, never in CI).
 
 #include "net/fetch.h"
 #include "net/sha256.h"
+#include "net/udp_socket.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -51,6 +54,27 @@ int main(int argc, char** argv) {
     auto fetcher = net::httpsFetcher(bundle, &error);
     check(fetcher != nullptr, "https: the shipped certificates read");
     check(net::httpsFetcher("not a certificate", &error) == nullptr, "https: no roots, no fetcher");
+
+    // UDP: two sockets on free ports, one datagram each way over the loopback.
+    {
+        std::string why;
+        auto a = net::UdpSocket::open(0, true, &why), b = net::UdpSocket::open(0, false, &why);
+        check(a && b && a->port() && b->port() != a->port(), "udp: two sockets on free ports");
+        if (a && b) {
+            constexpr uint32_t kLoopback = 0x7f000001;
+            net::Address from;
+            std::vector<uint8_t> got;
+            check(!b->receive(from, got), "udp: nothing waiting, no wait");
+            const uint8_t hello[] = {0xdd, 1, 2, 3};
+            check(a->send({kLoopback, b->port()}, hello, sizeof hello), "udp: sent");
+            bool arrived = false;
+            for (int i = 0; i < 1000 && !arrived; ++i) arrived = b->receive(from, got);
+            check(arrived && got == std::vector<uint8_t>(hello, hello + 4) && from.port == a->port() &&
+                      from.ip == kLoopback,
+                  "udp: the datagram and its sender");
+            check(net::toString({0xc0a8010f, 8667}) == "192.168.1.15:8667", "udp: an address for the log");
+        }
+    }
 
     if (const char* url = std::getenv("ENGSTROM_NET_TEST_URL"); url && fetcher) {
         std::string body;

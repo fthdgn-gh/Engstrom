@@ -1,5 +1,6 @@
 # Net: getting mods from the internet (docs/port/modding.md, "Getting mods"):
 # HTTPS over the target's sockets with Mbed TLS, the catalogs, the installer.
+# The LAN game's UDP datagrams (docs/formats/network.md).
 
 add_library(engstrom_net STATIC
     catalog.cpp
@@ -7,6 +8,7 @@ add_library(engstrom_net STATIC
     mod_installer.cpp
     network.cpp
     sha256.cpp
+    udp_socket.cpp
 )
 target_include_directories(engstrom_net PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_link_libraries(engstrom_net PUBLIC engstrom_core PRIVATE mbedtls mbedx509 mbedcrypto)
