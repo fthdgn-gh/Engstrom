@@ -8,6 +8,7 @@
 #include "test_network.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <memory>
 #include <set>
@@ -87,6 +88,189 @@ L::FoundGame searchAndFind(Machine& m, std::vector<Machine*> all) {
 }
 
 constexpr uint32_t kA = 0x0a000001, kB = 0x0a000002, kC = 0x0a000003, kD = 0x0a000004;
+
+const SessionEvent* lastOf(const Machine& m, SessionEvent::Kind k) {
+    for (auto it = m.events.rbegin(); it != m.events.rend(); ++it) {
+        if (it->kind == k) return &*it;
+    }
+    return nullptr;
+}
+
+L::CarState at(float distance) {
+    L::CarState s;
+    s.raceDistance = distance;
+    return s;
+}
+
+bool near(float a, float b, float within = 1e-3f) {
+    return std::fabs(a - b) <= within;
+}
+
+// --- A remote car's arithmetic ---
+void remoteCarTests() {
+    L::CarState s;
+    s.velocity = {1, 0, 0};
+    auto e = L::extrapolate(s, 0.5f);
+    check(near(e.position[0], 0.5f) && near(e.position[2], 0), "remote car: moved on by its velocity");
+    const float h = std::sqrt(0.5f);
+    s.orientation = {0, h, 0, h};  // a quarter turn about y: the car's x is the world's -z
+    e = L::extrapolate(s, 0.5f);
+    check(near(e.position[0], 0) && near(e.position[2], -0.5f), "remote car: the velocity is in the car's frame");
+    L::CarState spin;
+    spin.angularVelocity = {0, 1, 0};
+    e = L::extrapolate(spin, 0.1f);
+    check(near(e.orientation[1], 0.05f, 2e-3f) && near(e.orientation[3], 1.0f, 2e-3f),
+          "remote car: turned by its spin");
+
+    L::RemoteCar r;
+    L::CarState still;
+    still.position = {5, 0, 5};
+    check(r.receive(1.0f, still) && r.takeJump() && !r.takeJump(), "remote car: the first state jumps there");
+    check(!r.receive(1.0f, still) && !r.receive(0.9f, still), "remote car: an older state dropped");
+    L::CarState moving = still;
+    moving.velocity = {10, 0, 0};
+    r.step(0.5f);  // half a second ahead of the sender
+    r.receive(1.1f, moving);
+    check(near(r.target().position[0], 5 + 10 * 0.1f * 0.96f),
+          "remote car: moved on by the lag, at most 0.1 s, x 0.96");
+    L::CarState back = moving;
+    back.putBack = true;
+    check(r.receive(1.2f, back) && r.takeJump(), "remote car: put back on the track jumps");
+
+    L::BodyMotion body;
+    L::CarState target;
+    target.position = {10, 1, 40};
+    target.velocity = {1, 0, 0};
+    const auto b = L::blendTowards(body, target);
+    check(near(b.position[0], 0.7f) && near(b.position[1], 0.21f) && near(b.position[2], 40) &&
+              near(b.velocity[0], 0.07f),
+          "remote car: blended 7 % (height 21 %), a jump past 30 m");
+}
+
+// --- A race: loading, the start clock, states, places, the leader, finishes, the end ---
+void raceTests() {
+    Network n;
+    Machine a(n, kA, 5), b(n, kB, 6), c(n, kC, 7);
+    std::vector<Machine*> abc = {&a, &b, &c};
+    a.session->host(u"Race night", {local("Ann", "NISSAN_350Z")});
+    b.session->join(searchAndFind(b, abc), {local("Bo", "SUBARU_IMPREZA"), local("Bea", "HONDA_S2000")});
+    run(abc, 1.0f);
+    c.session->join(searchAndFind(c, abc), {local("Cy", "MAZDA_RX8")});
+    run(abc, 3.0f);
+    const uint32_t bId = a.named("Bo")->machine;
+
+    a.session->setStage(L::stage::kCarChoice);
+    run(abc, 0.5f);
+    for (Machine* m : abc) {
+        for (uint32_t i = 0; i < m->session->players().size(); ++i) {
+            if (m->session->player(LanTransport::kThisMachine, i)) m->session->setReady(i, true);
+        }
+    }
+    run(abc, 1.0f);
+    check(
+        a.session->stage() == L::stage::kLoading && c.session->stage() == L::stage::kLoading && !c.session->watchOnly(),
+        "race: every player ready, launched");
+
+    b.session->raceBegins();
+    c.session->raceBegins();
+    run(abc, 1.0f);
+    check(b.session->stage() == L::stage::kLoaded && a.session->stage() == L::stage::kLoading,
+          "race: loaded clients wait for the host");
+    a.session->raceBegins();
+    float clientBehind = 0;
+    bool sawClock = false;
+    for (int i = 0; i < 20; ++i) {
+        run(abc, 0.1f);
+        if (a.session->stage() == L::stage::kStartClock && b.session->stage() == L::stage::kStartClock) {
+            sawClock = true;
+            clientBehind = std::max(clientBehind, std::fabs(a.session->startClock() - b.session->startClock()));
+        }
+    }
+    check(sawClock && clientBehind < 0.25f, "race: every machine loaded, the start clock kept with the host's");
+    run(abc, 2.0f);
+    check(a.session->stage() == L::stage::kRace && b.session->stage() == L::stage::kRace &&
+              c.session->stage() == L::stage::kRace,
+          "race: 3 s later, racing everywhere");
+
+    // States: positions and distances. Bo leads, then Bea, Ann, Cy.
+    auto drive = [&](float ann, float bo, float bea, float cy) {
+        a.session->setCarState(0, at(ann));
+        L::CarState boState = at(bo);
+        boState.position = {1, 2, 3};
+        b.session->setCarState(0, boState);
+        b.session->setCarState(1, at(bea));
+        c.session->setCarState(0, at(cy));
+    };
+    drive(100, 300, 200, 50);
+    run(abc, 1.5f);
+    const L::RemoteCar* boOnA = a.session->remoteCar(bId, 0);
+    check(boOnA && boOnA->has() && near(boOnA->target().position[0], 1, 0.01f) &&
+              a.named("Bo")->values.raceDistance == 300,
+          "race: another machine's car state arrives (0x14)");
+    check(b.named("Bo")->values.place == 1 && b.named("Bea")->values.place == 2 && c.named("Cy")->values.place == 4 &&
+              a.named("Ann")->values.place == 3,
+          "race: the host's places reach each player's machine (0x17)");
+    std::vector<std::string> order;
+    for (const auto* p : c.session->order()) order.push_back(p->name);
+    check(order == std::vector<std::string>{"Bo", "Bea", "Ann", "Cy"}, "race: every machine sorts the places");
+
+    // A new leader after 10 s: everyone told.
+    run(abc, 9.0f);
+    drive(500, 300, 200, 50);
+    run(abc, 1.5f);
+    const auto* leader = lastOf(b, SessionEvent::Kind::Leader);
+    check(leader && leader->value == 1 && leader->machine == LanTransport::kHost && leader->index == 0 &&
+              lastOf(a, SessionEvent::Kind::Leader),
+          "race: a new leader past 10 s, told everyone (0x18)");
+
+    // Ann finishes, then Bo; the race ends 63 s after the first finish.
+    a.session->finish(0, 95.5f, 30.25f);
+    run(abc, 0.5f);
+    const auto* fin = lastOf(c, SessionEvent::Kind::Finished);
+    check(fin && fin->value == 1 && c.named("Ann")->values.finished && near(c.named("Ann")->values.raceTime, 95.5f) &&
+              c.session->countdownRunning(),
+          "race: a finish reaches everyone, the race-ends count starts");
+    b.session->finish(0, 99.0f, 31.0f);
+    run(abc, 4.0f);
+    const auto* ends = lastOf(b, SessionEvent::Kind::RaceEndsIn);
+    check(ends && ends->value == 60, "race: \"Race ends in 60 seconds\"");
+    run(abc, 60.0f);
+    check(a.session->stage() == L::stage::kLobby && b.session->stage() == L::stage::kLobby &&
+              c.session->stage() == L::stage::kLobby,
+          "race: 63 s after the first finish, back to the lobby");
+    bool pointsEverywhere = true;
+    for (Machine* m : abc) {
+        pointsEverywhere = pointsEverywhere && m->named("Ann")->values.points == 10 &&
+                           m->named("Bo")->values.points == 6 && m->named("Bea")->values.points == 0 &&
+                           m->named("Cy")->values.races == 1 && m->named("Ann")->values.races == 1;
+    }
+    check(pointsEverywhere, "race: points by place for the finishers, a race for every racer, on every machine");
+
+    // A second race where everyone finishes: back 10 s after.
+    a.session->setStage(L::stage::kCarChoice);
+    run(abc, 0.5f);
+    for (Machine* m : abc) {
+        for (uint32_t i = 0; i < 2; ++i) {
+            if (m->session->player(LanTransport::kThisMachine, i)) m->session->setReady(i, true);
+        }
+    }
+    run(abc, 1.0f);
+    for (Machine* m : abc) m->session->raceBegins();
+    run(abc, 4.0f);
+    check(a.session->stage() == L::stage::kRace, "race: the second race under way");
+    c.session->leave();
+    run({&a, &b}, 0.5f);
+    check(a.named("Cy") && a.named("Cy")->values.gone, "race: a leaver stays in the race, gone");
+    a.session->finish(0, 50, 25);
+    b.session->finish(0, 51, 25);
+    b.session->finish(1, 52, 25);
+    run({&a, &b}, 9.0f);
+    check(a.session->stage() == L::stage::kRace, "race: everyone done, still 10 s of results");
+    run({&a, &b}, 2.0f);
+    check(a.session->stage() == L::stage::kLobby && b.session->stage() == L::stage::kLobby && !a.named("Cy") &&
+              a.named("Ann")->values.points == 20 && b.named("Bea")->values.points == 4,
+          "race: everyone finished or gone, back to the lobby; the gone dropped");
+}
 
 } // namespace
 
@@ -242,6 +426,9 @@ int main() {
     run({&b}, 0.5f);
     check(b.count(SessionEvent::Kind::Ended) == 1 && !b.session->inSession() && b.session->players().size() == 1,
           "host left: the session ends");
+
+    remoteCarTests();
+    raceTests();
 
     std::printf("%s (%d failure(s))\n", failures ? "FAILED" : "passed", failures);
     return failures ? 1 : 0;

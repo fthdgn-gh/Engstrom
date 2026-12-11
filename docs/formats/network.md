@@ -289,7 +289,7 @@ also sends the newcomer **0x02** with its first player's car.
 
 A machine that leaves is reported to the session by the transport; during
 a race its players are marked gone (and timed out or not), otherwise they
-are removed. Engstrom drops such gone players at the next stage change.
+are removed; the gone go at the next stage change.
 
 **Open:** whether 0x01 is sent reliably (the game decides through code we
 could not read); 0x0c and 0x19's reliability. Engstrom sends 0x01
@@ -436,8 +436,19 @@ The host moves the session through stages and announces each with 0x0a:
 | 11 | the start clock: 3 s, clients keeping their clock with the host's (0x11/0x12) |
 | 12 | the race; after the first finish, warnings at 60 and 10 s, back to the lobby at 63 s; or 10 s after every racer has finished or gone |
 
-Every stage change resets each player's ready, finished, race values and
-place, and marks them not racing.
+Every stage change, on every machine, first ends the stage. Leaving stage
+12, each finisher gets lobby points by the last place order (10, 6, 4, 3, 1
+for the first five) and every racer one more race; the points are skipped
+for some race types (**Open:** which; Show Off pays its own through 0x1b).
+Then the gone players are dropped, and each player's ready, finished, race
+values and place are cleared and they are marked not racing.
+
+The count of a stage is one timer: 30 s to the launch (8), 60 s for the
+loading (10, from a machine's own first race frame), 63 s to the race's end
+(12, from the first finish, with "Race ends in 60 / 10 seconds"). A client
+whose loading wait runs out goes to stage 11 alone. A client starts its
+start clock at 0 when 0x10 arrives (Engstrom's reading: the document does not
+show where the game zeroes it), then corrects it by each 0x12.
 
 ## Places
 
@@ -448,4 +459,5 @@ own players' places (0x17) and, more than 10 s into a race with no one
 finished, a new leader (0x18) to everyone. Equal distances never compare
 as equal (the game's sort answers "after" for a tie), and the distances are
 compared as unsigned numbers. Every 20 s each machine shows
-the leader again ("1st: name").
+the leader again ("1st: name"). Engstrom keeps a tie in the table's order
+(the game's `qsort` with that rule leaves it to the library).

@@ -11,11 +11,13 @@
 // passed. Its timers run on that time, not on frames.
 
 #include "net/lan/lan_transport.h"
+#include "net/lan/remote_car.h"
 #include "net/lan/session_messages.h"
 
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace net::lan {
@@ -44,6 +46,13 @@ struct SessionPlayer {
     std::string name;
     CarBlock car;
     PlayerValues values;
+    // In the race: another machine's car as its states (0x14) move it; this
+    // machine's car as the race last told the session.
+    RemoteCar remote;
+    CarState state;
+    bool hasState = false;
+    uint8_t looseParts = 0;  // body parts come off (0x15)
+    float sendTimer = 0;
     bool mine() const { return machine == LanTransport::kThisMachine; }
 };
 
@@ -68,17 +77,42 @@ struct SessionEvent {
         StageChanged,      // stage()
         CountdownChanged,  // countdownRunning()
         Launched,          // the racers and the grid are set (stage 9); watchOnly() says whether we race
+        Finished,          // a player finished (`value` 1 for the race's first finisher)
+        PlaceChanged,      // one of this machine's players' place (`value`)
+        Leader,            // show "NEW LEADER: name" (`value` 1) or "1st: name" (0) for the player
+        RaceEndsIn,        // show "Race ends in `value` seconds"
+        PutBack,           // the player's car is put back on the track (its state said so)
+        LooseParts,        // the player's car lost body parts (`value`: the bits)
+        ShowOffScore,      // its Show Off score (`value`)
+        ShowOffMove,       // its special move (`value`)
+        PointsChanged,     // its lobby points
     };
     Kind kind = Kind::StageChanged;
     uint32_t machine = 0;
     uint32_t index = 0;
     bool timedOut = false;
+    int32_t value = 0;
+};
+
+// What the race type asks of the session; the front end knows the type.
+struct RaceRules {
+    bool placePoints = true;    // 10/6/4/3/1 by place at the race's end
+    bool leaderNotices = true;  // the leader's notices
 };
 
 class LanSession {
 public:
     static constexpr float kAskEvery = 2.0f;      // 0x00, and 0x0b at the car choice
     static constexpr float kLaunchAfter = 30.0f;  // from a host player's ready
+    static constexpr float kLoadingWait = 60.0f;  // for the machines' 0x0f
+    static constexpr float kStartClock = 3.0f;
+    static constexpr float kClockAskEvery = 0.4f;
+    static constexpr float kRaceEnds = 63.0f;     // from the first finish
+    static constexpr float kAllDoneWait = 10.0f;  // after every racer finished or gone
+    static constexpr float kPlacesEvery = 1.0f;
+    static constexpr float kLeaderEvery = 20.0f;
+    static constexpr float kLeaderAfter = 10.0f;  // no new-leader notice before
+    static constexpr float kLoosePartsEvery = 5.0f;
 
     struct Hooks {
         // 32 random bits: the grid's shuffle.
@@ -105,15 +139,34 @@ public:
     const RaceSettings& setUp() const { return settings_; }
     const std::vector<SessionPlayer>& players() const { return players_; }
     const SessionPlayer* player(uint32_t machine, uint32_t index) const;
-    // The 30 s launch count: running, and its seconds left.
+    // The count of the stage: 30 s to the launch (8), 60 s for the loading
+    // (10), 63 s to the race's end (12): running, and its seconds left.
     bool countdownRunning() const { return countdown_; }
     float countdownLeft() const;
+    // The start clock (stage 11) and the race clock (12), in seconds.
+    float startClock() const { return startClock_; }
+    float raceClock() const { return raceClock_; }
+    // The racers in place order, as last sorted (once a second).
+    std::vector<const SessionPlayer*> order() const;
     // From the roster: this machine only watches the race.
     bool watchOnly() const { return watchOnly_; }
 
     // This machine's players (`index` 0 first).
     void chooseCar(uint32_t index, const CarBlock& car);  // 0x02 to all
     void setReady(uint32_t index, bool ready);            // 0x0b to all
+
+    // The race: its first frame (loading done, 0x0f to the host); every step,
+    // each of this machine's cars; a finish; the Show Off's own messages.
+    void setRules(const RaceRules& rules) { rules_ = rules; }
+    void raceBegins();
+    void setCarState(uint32_t index, const CarState& state);
+    void setLooseParts(uint32_t index, uint8_t bits);
+    void finish(uint32_t index, float raceTime, float bestLap);
+    void showOffScore(uint32_t index, int32_t score);
+    void showOffMove(uint32_t index, int32_t move);
+    void setPoints(uint32_t index, int32_t total);
+    // Another machine's car, for the race to step and blend.
+    RemoteCar* remoteCar(uint32_t machine, uint32_t index);
 
     // The host's set-up, sent to all as it changes.
     void setDistrict(const std::string& key);
@@ -129,7 +182,8 @@ public:
 
 private:
     SessionPlayer* find(uint32_t machine, uint32_t index);
-    void emit(SessionEvent::Kind kind, uint32_t machine = 0, uint32_t index = 0, bool timedOut = false);
+    void emit(SessionEvent::Kind kind, uint32_t machine = 0, uint32_t index = 0, bool timedOut = false,
+              int32_t value = 0);
     void addLocals();
     void onTransport(const LanEvent& e);
     void onMessage(uint32_t from, const std::vector<uint8_t>& m);
@@ -137,11 +191,22 @@ private:
     void onSessionState(const SessionState& s);
     void onCarChoice(uint32_t from, const CarChoice& c);
     void onRoster(const Roster& r);
+    void onRaceMessage(uint32_t from, const std::vector<uint8_t>& m);
     void onMachineLeft(uint32_t machine, bool timedOut);
     void endSession();
-    void resetForStage();  // every stage change: not racing, values cleared
-    void retry();          // every 2 s: 0x00 for the unknown, 0x0b at the car choice
+    void endStage();  // every stage change: the race's points, the gone dropped, values cleared
+    void retry();     // every 2 s: 0x00 for the unknown, 0x0b at the car choice
     void hostUpdate(float seconds);
+    void countdownUpdate(float seconds);
+    void raceUpdate(float seconds);
+    void clientClock(float seconds);
+    void startTheClock();  // host: 0x10 to all, stage 11
+    void enterRace();      // stage 12
+    void sortPlaces();
+    void onFinished(uint32_t machine, const Finished& f);
+    void onLeader(uint32_t machine, uint32_t index, bool changed);
+    void startRaceEnds();
+    float sendPeriod() const;
     void launch();
     std::vector<uint8_t> rosterFor(uint32_t machine, bool watchOnly) const;
     std::vector<uint8_t> stateMessage() const;
@@ -160,6 +225,12 @@ private:
     bool countdown_ = false;
     float countdownTime_ = 0;
     float retryTimer_ = 0;
+    RaceRules rules_;
+    std::vector<uint32_t> loaded_;  // host: the machines that sent 0x0f
+    float startClock_ = 0, raceClock_ = 0, clockAskTimer_ = 0;
+    float allDoneTimer_ = 0, placesTimer_ = 0, leaderTimer_ = 0, partsTimer_ = 0;
+    bool anyFinished_ = false, warned60_ = false, warned10_ = false;
+    std::vector<std::pair<uint32_t, uint32_t>> order_;  // (machine, index)
 };
 
 } // namespace net::lan

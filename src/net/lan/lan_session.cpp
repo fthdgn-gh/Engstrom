@@ -55,8 +55,8 @@ void LanSession::endSession() {
     stage_ = stage::kLobby;
     sequence_ = 0;
     watchOnly_ = false;
+    endStage();
     setCountdown(false);
-    resetForStage();
 }
 
 const SessionPlayer* LanSession::player(uint32_t machine, uint32_t index) const {
@@ -70,16 +70,29 @@ SessionPlayer* LanSession::find(uint32_t machine, uint32_t index) {
     return const_cast<SessionPlayer*>(std::as_const(*this).player(machine, index));
 }
 
+// The game's count shows only for the launch and the race's end.
 float LanSession::countdownLeft() const {
-    return countdown_ ? std::max(0.0f, kLaunchAfter - countdownTime_) : 0.0f;
+    if (!countdown_) return 0.0f;
+    if (stage_ == stage::kCarChoice) return std::max(0.0f, kLaunchAfter - countdownTime_);
+    if (stage_ == stage::kRace) return std::max(0.0f, kRaceEnds - countdownTime_);
+    return 0.0f;
 }
 
-void LanSession::emit(SessionEvent::Kind kind, uint32_t machine, uint32_t index, bool timedOut) {
+std::vector<const SessionPlayer*> LanSession::order() const {
+    std::vector<const SessionPlayer*> out;
+    for (const auto& [machine, index] : order_) {
+        if (const auto* p = player(machine, index)) out.push_back(p);
+    }
+    return out;
+}
+
+void LanSession::emit(SessionEvent::Kind kind, uint32_t machine, uint32_t index, bool timedOut, int32_t value) {
     SessionEvent e;
     e.kind = kind;
     e.machine = machine;
     e.index = index;
     e.timedOut = timedOut;
+    e.value = value;
     events_.push_back(e);
 }
 
@@ -94,13 +107,18 @@ void LanSession::update(float seconds) {
     for (const auto& e : transport_.takeEvents()) onTransport(e);
     if (!transport_.inGame()) return;
 
-    if (countdown_) countdownTime_ += seconds;
+    if (stage_ == stage::kRace) raceUpdate(seconds);
     retryTimer_ += seconds;
     if (retryTimer_ >= kAskEvery) {
         retryTimer_ = 0;
         retry();
     }
-    if (transport_.hosting()) hostUpdate(seconds);
+    countdownUpdate(seconds);
+    if (transport_.hosting()) {
+        hostUpdate(seconds);
+    } else {
+        clientClock(seconds);
+    }
 }
 
 void LanSession::retry() {
@@ -113,11 +131,43 @@ void LanSession::retry() {
     }
 }
 
-void LanSession::hostUpdate(float) {
-    if (stage_ != stage::kCarChoice) return;
-    const bool allReady =
-        std::all_of(players_.begin(), players_.end(), [](const SessionPlayer& p) { return p.values.ready != 0; });
-    if ((countdown_ && countdownTime_ >= kLaunchAfter) || (!players_.empty() && allReady)) launch();
+// The host's side of the stages: the launch (8), every machine loaded (10),
+// the start clock (11), every racer done (12).
+void LanSession::hostUpdate(float seconds) {
+    switch (stage_) {
+        case stage::kCarChoice: {
+            const bool allReady = std::all_of(players_.begin(), players_.end(),
+                                              [](const SessionPlayer& p) { return p.values.ready != 0; });
+            if ((countdown_ && countdownTime_ >= kLaunchAfter) || allReady) launch();
+            break;
+        }
+        case stage::kLoaded: {
+            bool all = true;
+            for (uint32_t machine : transport_.machines()) {
+                const bool races = std::any_of(players_.begin(), players_.end(), [&](const SessionPlayer& p) {
+                    return p.machine == machine && p.values.notRacing == 0;
+                });
+                if (races && std::find(loaded_.begin(), loaded_.end(), machine) == loaded_.end()) all = false;
+            }
+            if (all) startTheClock();
+            break;
+        }
+        case stage::kStartClock:
+            startClock_ += seconds;
+            if (startClock_ > kStartClock) enterRace();
+            break;
+        case stage::kRace: {
+            const bool allDone = std::all_of(players_.begin(), players_.end(), [](const SessionPlayer& p) {
+                return p.values.notRacing || p.values.finished || p.values.gone;
+            });
+            if (!allDone) break;
+            allDoneTimer_ += seconds;
+            if (allDoneTimer_ > kAllDoneWait) setStage(stage::kLobby);
+            break;
+        }
+        default:
+            break;
+    }
 }
 
 // --- The transport's events ---
@@ -245,7 +295,8 @@ void LanSession::onMessage(uint32_t from, const std::vector<uint8_t>& m) {
             if (auto r = readRoster(m); r && !transport_.hosting()) onRoster(*r);
             break;
         default:
-            break;  // the race's messages, and ids the game ignores
+            onRaceMessage(from, m);  // the race's, and ids the game ignores
+            break;
     }
 }
 
@@ -272,10 +323,10 @@ void LanSession::onPlayerInfo(uint32_t from, const PlayerInfo& info) {
 
 void LanSession::onSessionState(const SessionState& s) {
     if (s.sequence <= sequence_) return;
+    endStage();
     sequence_ = s.sequence;
     stage_ = s.stage;
     settings_ = s.settings;
-    resetForStage();
     emit(SessionEvent::Kind::SetUpChanged);
     emit(SessionEvent::Kind::StageChanged);
 }
@@ -307,6 +358,7 @@ void LanSession::onRoster(const Roster& r) {
     watchOnly_ = r.watchOnly;
     stage_ = stage::kLoading;
     setCountdown(false);
+    warned60_ = warned10_ = false;
     for (const auto& rp : r.players) {
         const uint32_t machine = uint32_t(rp.machine);
         SessionPlayer* p = find(machine, rp.index);
@@ -334,9 +386,25 @@ void LanSession::onRoster(const Roster& r) {
 
 // --- Stages ---
 
-// Players kept as gone through a race go with its end (Engstrom's: the
-// document does not say when the game drops them).
-void LanSession::resetForStage() {
+// Every stage change, on every machine, before the new stage: leaving a race
+// pays the lobby points by the last place order (finishers only) and counts
+// a race for each racer; then the gone go, and every player is out of the
+// race again.
+void LanSession::endStage() {
+    if (stage_ == stage::kRace) {
+        static constexpr int32_t kPoints[] = {10, 6, 4, 3, 1};
+        if (rules_.placePoints) {
+            for (size_t k = 0; k < order_.size() && k < 5; ++k) {
+                SessionPlayer* p = find(order_[k].first, order_[k].second);
+                if (!p || !p->values.finished) continue;
+                p->values.points += kPoints[k];
+                emit(SessionEvent::Kind::PointsChanged, p->machine, p->index, false, p->values.points);
+            }
+        }
+        for (auto& p : players_) {
+            if (p.values.notRacing == 0) ++p.values.races;
+        }
+    }
     players_.erase(std::remove_if(players_.begin(), players_.end(),
                                   [](const SessionPlayer& p) { return p.values.gone && !p.mine(); }),
                    players_.end());
@@ -348,14 +416,23 @@ void LanSession::resetForStage() {
         p.values.raceTime = 0;
         p.values.bestLap = 0;
         p.values.place = 0;
+        p.remote.clear();
+        p.hasState = false;
+        p.looseParts = 0;
+        p.sendTimer = 0;
     }
+    order_.clear();
+    loaded_.clear();
+    startClock_ = raceClock_ = 0;
+    allDoneTimer_ = 0;
+    anyFinished_ = false;
 }
 
 void LanSession::setStage(int next) {
     if (!transport_.hosting()) return;
+    endStage();
     stage_ = next;
     ++sequence_;
-    resetForStage();
     setCountdown(false);
     transport_.send(LanTransport::kEveryone, stateMessage(), true);
     emit(SessionEvent::Kind::StageChanged);
