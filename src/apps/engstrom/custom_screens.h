@@ -52,6 +52,10 @@ public:
                   bool widescreen, const game::ArcadeProgress& progress, const assets::ArcadeRaces& races);
     ~CustomScreens();
 
+    // The display names of a car group's cars (0 = GROUP G .. 6 = GROUP A);
+    // none past the groups.
+    std::vector<std::string> groupCarNames(int group) const;
+
     // What a screen's step asks of the front end.
     enum class Choice {
         None,

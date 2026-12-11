@@ -621,6 +621,10 @@ GROUP (GROUP G..A 716..722, ALL CARS 723), COLLISION (YES / NO); SUBMIT
 hosts: "CREATING GAME..." (681) until the master has listed the game (the
 first time only), then the LAN lobby (`link_lobby`) as in [LAN](#lan); a
 failure shows jettext 110. The listing follows the session (players, racing).
+While PERFORMANCE GROUP has the focus the CARS IN GROUP panel (every
+`CARMENU` element) shows the group's cars (ALL CARS: one line, 1910; Any:
+none), with a swoosh as it shows and hides. On a field the footer shows
+CHANGE with its arrows, on SUBMIT the SUBMIT key (SEARCH the same).
 
 **SEARCH** (`online_arcade_search`; QUICK JOIN opens it too): MINIMUM
 PLAYERS, STATUS (Waiting 667 / Racing 666 / Any 668), PERFORMANCE GROUP,
@@ -639,8 +643,7 @@ LEVEL, MODS ALLOWED, COLLISION show below. ACCEPT joins (hidden with no
 row), REFRESH searches again, CREATE opens the create page, BACK stops.
 
 The port: `engstrom::OnlineScreens`, `net::online::OnlinePlay`. Not yet:
-the online career, FRIENDS, SCOREBOARD, voice, CREATE's list of the
-group's cars. The CREATE and SEARCH choices are kept in the profile's
+the online career, FRIENDS, SCOREBOARD, voice. The CREATE and SEARCH choices are kept in the profile's
 `settings.dat` (0x165, 0x19d) on SUBMIT, as the game does.
 
 ## Open

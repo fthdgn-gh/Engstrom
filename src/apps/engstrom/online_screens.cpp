@@ -17,8 +17,8 @@ constexpr size_t kOnline = 1493;
 constexpr size_t kChooseNick = 683, kEnterNick = 684, kEnterEmail = 685, kChoosePassword = 686, kVerifyPassword = 687,
                  kEnterPassword = 688;
 constexpr int kBadNick = 1538, kBadEmail = 1539, kBadPassword = 1540, kPasswordsDiffer = 1541;
-constexpr size_t kPublic = 691, kPrivate = 692, kFirstGroup = 716, kAllCars = 723, kFirstMods = 1907, kYes = 105,
-                 kAny = 668;
+constexpr size_t kPublic = 691, kPrivate = 692, kFirstGroup = 716, kAllCars = 723, kAllCarsLine = 1910,
+                 kFirstMods = 1907, kYes = 105, kAny = 668;
 constexpr int kNeedCareer = 660;
 constexpr size_t kWaiting = 667, kRacing = 666;
 constexpr size_t kSearching = 679, kSelectGame = 677, kNoGames = 1548;
@@ -30,11 +30,6 @@ constexpr int kMostPlayers = 6;
 // (Engstrom's) the master's challenge awaited this long before CREATING
 // GAME... gives up (the original waits without end).
 constexpr float kListingGivesUp = 30.0f;
-
-// What a field may not start with (the original's keyboards).
-bool badFirst(const std::string& s) {
-    return !s.empty() && std::string("@+:#").find(s[0]) != std::string::npos;
-}
 
 bool validEmail(const std::string& e) {
     const size_t at = e.find('@');
@@ -353,8 +348,9 @@ void OnlineScreens::saveArcadeChoices() const {
 void OnlineScreens::openArcadeCreate(play::FrontEndWindow& w) {
     loadArcadeChoices();
     arcadeFocus_ = std::make_unique<frontend::ButtonFocus>(w.screen().window());
-    // The cars of the group: not listed yet.
-    w.screen().setVisible("CARMENU", false);
+    // CARS IN GROUP shows while PERFORMANCE GROUP has the focus.
+    carsShown_ = false;
+    showCarPanel(w, false);
     showArcade(w);
 }
 
@@ -370,9 +366,46 @@ void OnlineScreens::showArcade(play::FrontEndWindow& w) const {
     s.setText("COLLISION", arcade_.collision ? line(kYes) : line(kYes + 1));
     if (!arcadeFocus_) return;
     for (const std::string& id : arcadeFocus_->buttons()) s.setHighlighted(id, arcadeFocus_->focused(id));
-    // On SUBMIT the CHANGE arrows go.
+    // On SUBMIT the CHANGE arrows go and SUBMIT shows; on a field the reverse.
+    if (arcadeFocus_->focused().empty()) return;
     const bool onSubmit = arcadeFocus_->focused("B_SUBMIT");
-    for (const char* id : {"ARROW1", "ARROW2", "CHANGE"}) s.setVisible(id, !onSubmit);
+    for (const char* id : {"ARROW1", "ARROW2", "CHANGETEXT"}) s.setVisible(id, !onSubmit);
+    for (const char* id : {"SEL_BUT", "SEL_TEXT"}) s.setVisible(id, onSubmit);
+}
+
+void OnlineScreens::showCarPanel(play::FrontEndWindow& w, bool show) {
+    // Every element named with CARMENU (the original shows and hides by name).
+    for (const char* id : {"CARMENU", "CARMENU_BG", "CARMENU_TITLE", "CARMENU_LINE"}) w.screen().setVisible(id, show);
+}
+
+void OnlineScreens::showGroupCars(play::FrontEndWindow& w, frontend::UiSounds& sounds) {
+    const bool show = arcadeFocus_ && arcadeFocus_->focused("B_LEVEL");
+    if (show != carsShown_) {
+        carsShown_ = show;
+        sounds.play("SWOOSH");
+        showCarPanel(w, show);
+    }
+    if (!show) return;
+    // The group's cars; ALL CARS one line (1910); any group none.
+    std::vector<std::string> captions;
+    if (arcade_.group == 7) {
+        captions.push_back(line(kAllCarsLine));
+    } else if (arcade_.group != kAnyValue) {
+        captions = lan_.custom().groupCarNames(arcade_.group);
+    }
+    std::vector<frontend::MenuItem> items;
+    for (const std::string& c : captions) {
+        frontend::MenuItem item;
+        item.caption = c;
+        item.action = "none";
+        items.push_back(item);
+    }
+    w.screen().setMenuItems("CARMENU", captions);
+    if (frontend::Menu* list = w.menus().find("CARMENU")) {
+        list->setItems(items);
+        list->select(int(items.size() / 2));
+        list->dropHighlight();
+    }
 }
 
 net::online::HostedGame OnlineScreens::hostedGame() const {
@@ -413,6 +446,7 @@ OnlineScreens::Ask OnlineScreens::stepArcadeCreate(play::FrontEndWindow& w, fron
     if (code == C::Up || code == C::Down) {
         if (arcadeFocus_->step(code)) sounds.play("SELECT");
         showArcade(w);
+        showGroupCars(w, sounds);
         return {};
     }
     if (code == C::Left || code == C::Right) {
@@ -429,6 +463,7 @@ OnlineScreens::Ask OnlineScreens::stepArcadeCreate(play::FrontEndWindow& w, fron
         }
         if (id != "B_SUBMIT") sounds.play("SELECT");
         showArcade(w);
+        showGroupCars(w, sounds);
         return {};
     }
     if (code != C::Select || id != "B_SUBMIT") return {};
@@ -487,8 +522,11 @@ void OnlineScreens::showSearch(play::FrontEndWindow& w) const {
     s.setText("COLLISION", anyOr(criteria_.collision, criteria_.collision ? line(kYes) : line(kYes + 1)));
     if (!searchFocus_) return;
     for (const std::string& id : searchFocus_->buttons()) s.setHighlighted(id, searchFocus_->focused(id));
+    if (searchFocus_->focused().empty()) return;
     const bool onSubmit = searchFocus_->focused("B_SUBMIT");
-    for (const char* id : {"ARROW1", "ARROW2", "CHANGE"}) s.setVisible(id, !onSubmit);
+    for (const char* id : {"ARROW1", "ARROW2", "CHANGETEXT"}) s.setVisible(id, !onSubmit);
+    // As CREATE (SEARCH's own rule not read).
+    for (const char* id : {"SEL_BUT", "SEL_TEXT"}) s.setVisible(id, onSubmit);
 }
 
 OnlineScreens::Ask OnlineScreens::stepSearch(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds,

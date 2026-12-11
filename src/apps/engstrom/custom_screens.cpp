@@ -81,6 +81,16 @@ const std::vector<std::string>& CustomScreens::groupCars() const {
     return size_t(choices_.group) < groups_.size() ? groups_[size_t(choices_.group)] : none;
 }
 
+std::vector<std::string> CustomScreens::groupCarNames(int group) const {
+    std::vector<std::string> names;
+    if (group < 0 || size_t(group) >= groups_.size()) return names;
+    for (const std::string& car : groups_[size_t(group)]) {
+        const assets::CarDef* def = cars_.find(car);
+        names.push_back(def ? def->displayName : car);
+    }
+    return names;
+}
+
 std::unique_ptr<game::ArcadeUnlocks> CustomScreens::makeUnlocks() const {
     if (shared_) return std::make_unique<game::ArcadeUnlocks>(game::ArcadeUnlocks::everything());
     if (!save_) return std::make_unique<game::ArcadeUnlocks>(progress_, races_);

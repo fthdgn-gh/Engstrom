@@ -126,6 +126,8 @@ private:
     void showForm(play::FrontEndWindow& w) const;
     void startLogin();
     void showArcade(play::FrontEndWindow& w) const;
+    void showGroupCars(play::FrontEndWindow& w, frontend::UiSounds& sounds);
+    static void showCarPanel(play::FrontEndWindow& w, bool show);
     net::online::HostedGame hostedGame() const;
     void keepListing();
     void showSearch(play::FrontEndWindow& w) const;
@@ -175,6 +177,7 @@ private:
         int collision = 1;  // 1 on
     } arcade_;
     std::unique_ptr<frontend::ButtonFocus> arcadeFocus_;
+    bool carsShown_ = false;  // CARS IN GROUP shown
     std::unique_ptr<net::online::OnlinePlay> play_;
     bool creating_ = false;
     float creatingFor_ = 0;
