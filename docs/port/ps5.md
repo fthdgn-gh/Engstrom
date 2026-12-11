@@ -79,13 +79,31 @@ Installed, the title lives where the system keeps installed games (its own
 files read-only, as in a folder title). The folder title and the package
 have the same title ID: use one or the other.
 
-**Open:** the package is not in releases. Installed (2026-12-09, etaHEN's
-installer), the title runs in the console's sandbox: it sees its own
-folder and none of `/data`, so it never finds `/data/engstrom/` (its log
-there stays untouched). The folder title, started by ShadowMountPlus, sees
-`/data`. The package needs a way out of the sandbox, or folders a
-sandboxed title can see, before it ships; CI still builds it (the `ps5`
-job's `-ps5-pkg` artifact) for trying.
+An installed package runs in the console's app sandbox, whose root is
+remapped, so `/data` (and so `/data/engstrom/`) is not visible to it — the
+folder title sees `/data` only because ShadowMountPlus grafts it in. See
+"Reading the game files" for how the package reaches its files without
+depending on ShadowMountPlus. The package is not yet in releases; CI builds
+it (the `ps5` job's `-ps5-pkg` artifact).
+
+## Reading the game files
+
+The game files and Engstrom's own files are in `/data/engstrom` (the one
+path `kPs5DataDir` in `platform_sdl3.cpp`). A packaged title cannot see
+`/data` from inside its sandbox, and we do not want to depend on
+ShadowMountPlus. Instead a small **loader payload**, pushed to the console's
+ELF loader (port 9021) at launch, grafts the real `/data/engstrom` into the
+running Engstrom process's sandbox — scoped to that one folder, not the
+whole filesystem — using the documented `ps5-payload-sdk` kernel helpers
+(`kernel_get_proc_filedesc`, the `FD_JDIR` sandbox vnode, and a scoped
+nullfs mount). After that Engstrom's own `open("/data/engstrom/...")`
+resolves there, with no mount daemon and no files bundled in the package.
+
+The payload can land a moment after the app starts, so on PS5 the game
+retries the folder search for up to 15 seconds before the "files not found"
+screen (`resolveGameFolderOnPlatform` in `main.cpp`); a late push still
+recovers. Requires a jailbroken console with kstuff active and the ELF
+loader listening (the user's setup: firmware 12.60).
 
 ## The console's specifics
 

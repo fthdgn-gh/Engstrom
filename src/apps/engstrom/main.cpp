@@ -48,6 +48,7 @@
 #include <array>
 #include <chrono>
 #include <cstdio>
+#include <thread>
 #include <cstdlib>
 #include <ctime>
 #include <exception>
@@ -963,6 +964,32 @@ SessionEnd runSession(Session& session) {
     return frontEnd.modsChanged() ? SessionEnd::ModsChanged : SessionEnd::Quit;
 }
 
+// The game folder, found as resolveGameFolder finds it. On PS5 the folder
+// (/data/engstrom) is grafted into the app's sandbox by a loader payload
+// pushed at launch (docs/port/ps5.md, "Reading the game files"); it can land
+// a moment after the app starts, so there the search is retried for a short
+// while before the "files not found" screen is shown. A folder given on the
+// command line, or the no-game test, is not retried.
+std::string resolveGameFolderOnPlatform(const std::string& given, const std::string& programFolder,
+                                        bool searchNothing) {
+#ifdef __PROSPERO__
+    if (given.empty() && !searchNothing) {
+        constexpr auto kWaitFor = std::chrono::seconds(15);
+        const auto start = std::chrono::steady_clock::now();
+        for (;;) {
+            try {
+                return play::resolveGameFolder(given, programFolder, searchNothing);
+            } catch (const play::ProblemError&) {
+                if (std::chrono::steady_clock::now() - start >= kWaitFor) throw;
+                core::logInfo("the game files are not in place yet; waiting for the loader payload");
+                std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            }
+        }
+    }
+#endif
+    return play::resolveGameFolder(given, programFolder, searchNothing);
+}
+
 int run(int argc, char** argv) {
     Args args;
     if (!parseArgs(argc, argv, args)) {
@@ -1004,7 +1031,7 @@ int run(int argc, char** argv) {
 #else
     const bool searchNothing = false;
 #endif
-    settings.gameDir = play::resolveGameFolder(args.game, programFolder, searchNothing);
+    settings.gameDir = resolveGameFolderOnPlatform(args.game, programFolder, searchNothing);
     // The port's files and the mods (the user folder's mods/).
     useMods(programFolder, platform::settingsFolder());
 

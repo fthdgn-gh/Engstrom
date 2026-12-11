@@ -720,12 +720,21 @@ bool displayChangeable() {
 #endif
 }
 
+#ifdef __PROSPERO__
+// Where the game files and Engstrom's own files live on PS5. Installed as a
+// package, Engstrom runs in an app sandbox that does not see /data; a small
+// loader payload pushed at launch grafts the real /data/engstrom into the
+// sandbox at this same path (docs/port/ps5.md, "Reading the game files").
+// Graft it somewhere else by changing this one constant.
+constexpr const char* kPs5DataDir = "/data/engstrom";
+#endif
+
 std::string defaultSettingsFolder() {
 #ifdef __PROSPERO__
     // The PS5 (homebrew): beside the game files, outside the title's folder,
     // so reinstalling or updating Engstrom keeps them.
-    SDL_CreateDirectory("/data/engstrom");
-    return "/data/engstrom/";
+    SDL_CreateDirectory(kPs5DataDir);
+    return std::string(kPs5DataDir) + "/";
 #elif defined(__SWITCH__)
     // The Switch 2 (homebrew): a folder of its own on the SD card, beside
     // the NRO's usual place.
@@ -835,7 +844,7 @@ std::vector<std::string> gameFolderHints() {
     // The PS5: /data/engstrom itself (the user's folder; the game's files
     // and Engstrom's share no names), then the first USB drives' engstrom
     // folders. (The title's own folder is tried before these.)
-    return {"/data/engstrom", "/mnt/usb0/engstrom", "/mnt/usb1/engstrom"};
+    return {kPs5DataDir, "/mnt/usb0/engstrom", "/mnt/usb1/engstrom"};
 #elif defined(__SWITCH__)
     // The Switch 2: the user's folder itself, then a top-level one.
     return {"sdmc:/switch/engstrom", "sdmc:/engstrom"};
