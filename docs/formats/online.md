@@ -402,6 +402,31 @@ address reached for the joiner's JOIN. One negotiation runs at a time (16
 more may wait); each is given up after 20 s from its start, the host's
 included while it waits for the JOIN.
 
+## Logging in
+
+Going online takes, in order: the availability check (above), then the
+accounts connection's login (or new account, then login). Neither name
+known, a socket that cannot be opened, or the service saying it is down:
+"Failed to connect" (english.txt 770). The original waits for ever on a
+"down" answer; Engstrom shows that line.
+
+The account's error codes give the original's texts:
+
+| Code | Line |
+|---|---|
+| 4, 0x104, 0x202 | 1637 "Invalid password for this email account" |
+| 0x102, 0x201 | 765 "NICKNAME is not valid" |
+| 0x103 | 766 "EMAIL is not valid" |
+| 0x105 | 768 "Unknown profile" |
+| 0x106 | 769 "Profile has been deleted" |
+| 0x108 | 771 "Could not authentication this profile" (sic) |
+| any other (and Engstrom's time-out) | 770 "Failed to connect" |
+
+(The original's login waits for ever after a few of the others, 6 and 7
+among them; Engstrom shows 770 for them.) Logged in, the status is set to 1
+"Online" with no location; the original sends it about a second later,
+Engstrom at once.
+
 ## The server list
 
 Searching asks the list server (`juicedpc.ms3.<domain>`, 28910/TCP) for the

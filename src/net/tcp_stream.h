@@ -60,20 +60,28 @@ private:
 // what one sends the other receives. Closing either closes both.
 std::pair<std::unique_ptr<Stream>, std::unique_ptr<Stream>> streamPair();
 
+// A host name being looked up, polled.
+class NameLookup {
+public:
+    virtual ~NameLookup() = default;
+    virtual bool done() const = 0;
+    // Its IPv4 address, host byte order; 0 when the name is unknown (or not
+    // done yet).
+    virtual uint32_t ip() const = 0;
+};
+
 // A host name looked up on a thread of its own (the system's lookup may
-// wait seconds); polled with done(). Letting it go never waits: an
-// unfinished lookup ends on its own.
-class HostLookup {
+// wait seconds). Letting it go never waits: an unfinished lookup ends on
+// its own.
+class HostLookup : public NameLookup {
 public:
     explicit HostLookup(const std::string& host);
-    ~HostLookup();
+    ~HostLookup() override;
     HostLookup(const HostLookup&) = delete;
     HostLookup& operator=(const HostLookup&) = delete;
 
-    bool done() const;
-    // Its IPv4 address, host byte order; 0 when the name is unknown (or not
-    // done yet).
-    uint32_t ip() const;
+    bool done() const override;
+    uint32_t ip() const override;
 
 private:
     struct State;

@@ -9,9 +9,13 @@
 #include "net/online/hosting_reports.h"
 #include "net/online/matchmaking.h"
 #include "net/online/nat_negotiation.h"
+#include "net/online/online_login.h"
 #include "test_network.h"
 
 #include <cstdio>
+#include <deque>
+#include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -55,6 +59,61 @@ struct Sent {
     std::vector<uint8_t> data;
 };
 
+// The online parts' network, in memory: names by a table, sockets as
+// endpoints of a test network, connections as stream pairs whose other ends
+// the test plays the servers on.
+struct FakeNetwork : O::Network {
+    struct Known : net::NameLookup {
+        uint32_t address = 0;
+        bool done() const override { return true; }
+        uint32_t ip() const override { return address; }
+    };
+    struct Socket : net::Datagrams {
+        test::Network::Endpoint* endpoint;
+        bool send(const Address& to, const uint8_t* data, size_t size) override {
+            return endpoint->send(to, data, size);
+        }
+        bool receive(Address& from, std::vector<uint8_t>& data) override { return endpoint->receive(from, data); }
+    };
+    std::map<std::string, uint32_t> names;
+    test::Network network;
+    std::deque<test::Network::Endpoint> endpoints;
+    uint32_t ourIp = 0x0a000002;
+    uint16_t nextPort = 50000;
+    std::vector<std::pair<Address, std::unique_ptr<net::Stream>>> connections;  // the servers' ends
+
+    std::unique_ptr<net::NameLookup> lookUp(const std::string& host) override {
+        auto k = std::make_unique<Known>();
+        const auto it = names.find(host);
+        k->address = it == names.end() ? 0 : it->second;
+        return k;
+    }
+    std::unique_ptr<net::Datagrams> openDatagrams() override {
+        endpoints.emplace_back();
+        test::Network::Endpoint& e = endpoints.back();
+        e.network = &network;
+        e.self = {ourIp, nextPort++};
+        network.endpoints[{e.self.ip, e.self.port}] = &e;
+        auto s = std::make_unique<Socket>();
+        s->endpoint = &e;
+        return s;
+    }
+    std::unique_ptr<net::Stream> connect(const Address& to) override {
+        auto [ours, theirs] = net::streamPair();
+        connections.emplace_back(to, std::move(theirs));
+        return std::move(ours);
+    }
+    // A server's endpoint at `at`.
+    test::Network::Endpoint& serverAt(const Address& at) {
+        endpoints.emplace_back();
+        test::Network::Endpoint& e = endpoints.back();
+        e.network = &network;
+        e.self = at;
+        network.endpoints[{at.ip, at.port}] = &e;
+        return e;
+    }
+};
+
 } // namespace
 
 int main() {
@@ -69,6 +128,94 @@ int main() {
     check(servers.accounts == "gpcm.example.net" && servers.stats == "juicedpc.gamestats.example.net",
           "names: accounts and stats");
     check(O::base64NoPad({'a', 'b', 'c', 'd'}) == "YWJjZAAA", "base64: a short group, no '='");
+
+    // --- logging in: the names, the availability check, the account ---
+    {
+        using L = O::Login;
+        const auto take = [](net::Stream& s) {
+            std::vector<uint8_t> b;
+            s.receive(b);
+            return std::string(b.begin(), b.end());
+        };
+        const O::Servers servers = O::Servers::forDomain(game, "example.org");
+        // Plays the servers: the availability answer `status`, then the
+        // accounts server's challenge, and its answer to the login `answer`
+        // ("" the proof).
+        std::string seenByAccounts;
+        const auto run = [&](FakeNetwork& n, L& login, int status, const std::string& error) {
+            seenByAccounts.clear();
+            test::Network::Endpoint& available = n.serverAt({0x0b000001, 27900});
+            for (int i = 0; i < 10 && login.result() == L::Result::Working; ++i) {
+                login.update(0.016f);
+                Address from;
+                std::vector<uint8_t> q;
+                if (available.receive(from, q)) {
+                    const uint8_t a[] = {0xfe, 0xfd, 0x09, 0, 0, 0, uint8_t(status)};
+                    available.send(from, a, sizeof a);
+                }
+                if (!n.connections.empty()) {
+                    net::Stream& gp = *n.connections[0].second;
+                    const std::string got = take(gp);
+                    seenByAccounts += got;
+                    if (n.connections.size() == 1 && got.empty() && i < 9) {
+                        gp.send(std::string("\\lc\\1\\challenge\\SC\\id\\1\\final\\"));
+                    }
+                    if (got.rfind("\\login\\", 0) == 0) {
+                        const auto f = O::parseFields(got.substr(0, got.find("\\final\\")));
+                        if (error.empty()) {
+                            gp.send("\\lc\\2\\sesskey\\1\\userid\\5\\profileid\\7\\proof\\" +
+                                    O::AccountConnection::loginHash("pass", "fthdgn@me@example.com", "SC",
+                                                                    O::field(f, "challenge")) +
+                                    "\\id\\1\\final\\");
+                        } else {
+                            gp.send("\\error\\\\err\\" + error + "\\fatal\\\\errmsg\\no\\final\\");
+                        }
+                    }
+                }
+            }
+        };
+        {
+            FakeNetwork n;
+            n.names = {{servers.available, 0x0b000001}, {servers.accounts, 0x0b000002}};
+            L login(n, game, servers, {"fthdgn", "me@example.com", "pass"}, false, [] { return 0u; });
+            run(n, login, 0, "");
+            check(login.result() == L::Result::LoggedIn && n.connections.size() == 1 &&
+                      n.connections[0].first == Address{0x0b000002, 29900},
+                  "login: availability asked, then the account logged in at gpcm:29900");
+            auto account = login.takeAccount();
+            check(account && account->state() == O::AccountConnection::State::LoggedIn &&
+                      seenByAccounts.find("\\status\\1\\") != std::string::npos,
+                  "login: the status Online sent");
+        }
+        {
+            FakeNetwork n;
+            n.names = {{servers.available, 0x0b000001}, {servers.accounts, 0x0b000002}};
+            L login(n, game, servers, {"fthdgn", "me@example.com", "pass"}, false, [] { return 0u; });
+            run(n, login, 0, "260");
+            check(login.result() == L::Result::Failed && login.failedLine() == L::kBadPassword,
+                  "login: a wrong password (0x104) shows line 1637");
+        }
+        {
+            FakeNetwork n;
+            n.names = {{servers.available, 0x0b000001}, {servers.accounts, 0x0b000002}};
+            L login(n, game, servers, {"fthdgn", "me@example.com", "pass"}, true, [] { return 0u; });
+            run(n, login, 1, "");
+            check(login.result() == L::Result::Failed && login.failedLine() == L::kFailedToConnect &&
+                      n.connections.empty(),
+                  "login: a service down is Failed to connect, no account contacted");
+        }
+        {
+            FakeNetwork n;
+            L login(n, game, servers, {"fthdgn", "me@example.com", "pass"}, false, [] { return 0u; });
+            login.update(0.016f);
+            check(login.result() == L::Result::Failed && login.failedLine() == L::kFailedToConnect,
+                  "login: an unknown server name is Failed to connect");
+        }
+        check(L::lineFor(0x102) == 765 && L::lineFor(0x103) == 766 && L::lineFor(0x105) == 768 &&
+                  L::lineFor(0x106) == 769 && L::lineFor(0x108) == 771 && L::lineFor(0x107) == 770 &&
+                  L::lineFor(4) == 1637,
+              "login: the errors' lines as the original's");
+    }
 
     // --- the ciphers, against values taken from the original's own code ---
     check(O::challengeAnswer("g3J8df2", "ABCDEFGHIJ") == "2ovkpCiRVYiQPgAA" &&

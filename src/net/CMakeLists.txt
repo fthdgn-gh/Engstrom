@@ -19,6 +19,8 @@ add_library(engstrom_net STATIC
     online/hosting_reports.cpp
     online/matchmaking.cpp
     online/nat_negotiation.cpp
+    online/online_login.cpp
+    online/online_network.cpp
     sha256.cpp
     tcp_stream.cpp
     udp_socket.cpp
