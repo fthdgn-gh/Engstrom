@@ -70,58 +70,56 @@ int main(void) {
         printf(__VA_ARGS__);             \
     } while (0)
 
-    // Wait for the installed title's sandbox to appear: /mnt/sandbox/<TITLE_ID>_<n>.
-    // Pushed before launch, we poll until the game creates it (up to a few
-    // minutes), so the graft is in place before the game looks for its files.
+    // Graft into the live game's sandbox. Pushed before launch, we poll
+    // /mnt/sandbox for the title's sandbox(es): there may be more than one
+    // (a crashed run leaves a stale /mnt/sandbox/<TITLE_ID>_<n> behind, still
+    // carrying an earlier graft), so we skip any that already has the files
+    // and graft the one that does not — the freshly launched game. We keep
+    // polling, so the live sandbox is caught even when a stale one sits there.
     const size_t idLen = strlen(ENGSTROM_TITLE_ID);
-    const int kTries = 1800; // ~3 minutes at 100 ms
-    char sandbox[256] = {0};
-    for (int tries = 0; tries < kTries && !sandbox[0]; ++tries) {
+    const int kTries = 1200; // ~2 minutes at 100 ms
+    int grafted = 0;
+    for (int tries = 0; tries < kTries && !grafted; ++tries) {
         DIR* dir = opendir("/mnt/sandbox");
         if (dir) {
             struct dirent* e;
-            while ((e = readdir(dir))) {
-                if (strncmp(e->d_name, ENGSTROM_TITLE_ID, idLen) == 0) {
-                    snprintf(sandbox, sizeof sandbox, "/mnt/sandbox/%s", e->d_name);
-                    break;
+            while ((e = readdir(dir)) && !grafted) {
+                if (strncmp(e->d_name, ENGSTROM_TITLE_ID, idLen) != 0) continue;
+
+                char sandbox[256];
+                snprintf(sandbox, sizeof sandbox, "/mnt/sandbox/%s", e->d_name);
+
+                // Already grafted (a known game file shows through)? Leave it.
+                char probe[600];
+                snprintf(probe, sizeof probe, "%s%s/scripts.dat", sandbox, GUEST_SUBPATH);
+                if (access(probe, F_OK) == 0) continue;
+
+                char target[512], parent[512];
+                snprintf(parent, sizeof parent, "%s/data", sandbox);
+                snprintf(target, sizeof target, "%s%s", sandbox, GUEST_SUBPATH);
+                mkdir(parent, 0777);
+                mkdir(target, 0777);
+
+                // A nullfs bind of HOST_DIR, scoped to this one folder.
+                struct iovec iov[8];
+                int n = 0;
+                opt(iov, &n, "fstype", "nullfs", sizeof "nullfs");
+                opt(iov, &n, "fspath", target, strlen(target) + 1);
+                opt(iov, &n, "target", HOST_DIR, strlen(HOST_DIR) + 1);
+                if (nmount(iov, n, 0) == 0) {
+                    REPORT("grafted %s -> %s\n", HOST_DIR, target);
+                    grafted = 1;
+                } else {
+                    REPORT("nmount failed onto %s (errno %d)\n", target, errno);
                 }
             }
             closedir(dir);
         }
-        if (!sandbox[0]) usleep(100 * 1000);
+        if (!grafted) usleep(100 * 1000);
     }
 
-    if (!sandbox[0]) {
-        REPORT("no %s sandbox after waiting: did Engstrom launch?\n", ENGSTROM_TITLE_ID);
-        if (log) fclose(log);
-        kernel_set_proc_rootdir(pid, ourRoot);
-        return 1;
-    }
-    REPORT("found sandbox %s\n", sandbox);
-
-    // The mount point inside that sandbox, and its parent, made if need be.
-    char target[512], parent[512];
-    snprintf(parent, sizeof parent, "%s/data", sandbox);
-    snprintf(target, sizeof target, "%s%s", sandbox, GUEST_SUBPATH);
-    mkdir(parent, 0777);
-    mkdir(target, 0777);
-
-    // Graft the one folder in, read-write (a nullfs bind of HOST_DIR).
-    struct iovec iov[8];
-    int n = 0;
-    opt(iov, &n, "fstype", "nullfs", sizeof "nullfs");
-    opt(iov, &n, "fspath", target, strlen(target) + 1);
-    opt(iov, &n, "target", HOST_DIR, strlen(HOST_DIR) + 1);
-    int r = nmount(iov, n, 0);
-
-    if (r == 0)
-        REPORT("grafted %s -> %s\n", HOST_DIR, target);
-    else if (errno == EBUSY)
-        REPORT("already grafted onto %s (EBUSY)\n", target);
-    else
-        REPORT("nmount failed onto %s (errno %d)\n", target, errno);
-
+    if (!grafted) REPORT("no ungrafted %s sandbox seen: did Engstrom launch?\n", ENGSTROM_TITLE_ID);
     if (log) fclose(log);
     kernel_set_proc_rootdir(pid, ourRoot);
-    return (r == 0 || errno == EBUSY) ? 0 : 1;
+    return grafted ? 0 : 1;
 }
