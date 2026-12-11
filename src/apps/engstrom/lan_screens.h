@@ -18,6 +18,7 @@
 #include "play/turntable_view.h"
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -44,6 +45,18 @@ public:
     // The network started (if it is not), for the LAN game or the online
     // one; false: it could not be.
     bool startNetwork();
+    // The online game's session (the matchmaking brought the machines
+    // together): leaving goes to ONLINE, not the game list, and nothing
+    // searches the LAN. `closing`: called before the network closes.
+    void setOnline(bool online, std::function<void()> closing = nullptr) {
+        online_ = online;
+        closing_ = std::move(closing);
+    }
+    bool online() const { return online_; }
+    // A join the matchmaking started: its events end it as a LAN join's.
+    void setJoining() { joining_ = true; }
+    // The window a session left goes back to.
+    std::string listWindow() const { return online_ ? "online_main" : "link_search"; }
     // The session was left for a network error (net::lan::LanSession::leftLost).
     bool leftLost() const;
 
@@ -100,6 +113,8 @@ public:
     const std::vector<std::pair<uint32_t, uint32_t>>& cars() const { return cars_; }
 
 private:
+    bool online_ = false;
+    std::function<void()> closing_;
     std::string line(size_t n) const;
     void fillGames(play::FrontEndWindow& w);
     void fillSlots(play::FrontEndWindow& w);

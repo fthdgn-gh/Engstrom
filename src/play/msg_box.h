@@ -24,6 +24,8 @@ public:
            const frontend::Navigator& navigator);
 
     Choices choices() const { return choices_; }
+    // A question that starts on YES (most start on NO).
+    void startOnYes();
 
     // One step: the box takes input once its transitions are over. A move
     // plays SELECT; SELECT plays CLICK and answers.

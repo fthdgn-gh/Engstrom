@@ -691,12 +691,34 @@ on.back = "goto menu"
 kind      = "OnlineMode"
 menu      = "MENU"
 follow    = "BACKMENU"
+on.search = "goto online_arcade_search"
 on.create = "goto online_bg"
 on.back   = "goto online_main"
 
 # A backdrop; the window on top is the code's (the CREATE page, ...).
 [window.online_bg]
 kind = "OnlineBg"
+
+[window.online_arcade_search]
+kind       = "OnlineArcadeSearch"
+on.results = "goto online_arcade_results"
+on.back    = "goto online_main"
+
+[window.online_arcade_results]
+kind    = "OnlineArcadeResults"
+on.back = "goto online_main"
+
+# "JOINING GAME..." (680) while a join (or QUICK JOIN's search) runs.
+[message.online_joining]
+choices = "none"
+lines   = [680]
+
+# jettext's "No game sessions found. Do you want to create one?" (109);
+# the original starts on YES.
+[message.online_none_found]
+choices   = "yesno"
+jet_lines = [109]
+start     = "yes"
 
 [window.online_arcade_create]
 kind    = "OnlineArcadeCreate"
@@ -822,6 +844,7 @@ on.split_done = "goto multi"  # after a split-screen race
 on.lan_done   = "goto link_lobby"   # after a LAN race
 on.lan_lost   = "goto link_search"  # ... the session lost
 on.lan_network = "goto menu"        # ... a network error (the network closed)
+on.online_lost = "goto online_main" # the online game's: back to ONLINE
 
 # --- Extras --------------------------------------------------------------------------
 # docs/formats/front-end.md, "Extras": the game's code takes the REPLAYS row

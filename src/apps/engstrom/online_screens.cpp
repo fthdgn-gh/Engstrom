@@ -20,6 +20,9 @@ constexpr int kBadNick = 1538, kBadEmail = 1539, kBadPassword = 1540, kPasswords
 constexpr size_t kPublic = 691, kPrivate = 692, kFirstGroup = 716, kAllCars = 723, kFirstMods = 1907, kYes = 105,
                  kAny = 668;
 constexpr int kNeedCareer = 660;
+constexpr size_t kWaiting = 667, kRacing = 666;
+// QUICK JOIN joins this long after the first valid game came.
+constexpr float kQuickWaits = 3.0f;
 
 constexpr int kAnyValue = 9999;
 constexpr int kMostPlayers = 6;
@@ -95,6 +98,11 @@ OnlineScreens::Ask OnlineScreens::update(float seconds) {
     }
     if (play_) {
         play_->update(seconds);
+        keepListing();
+        if (quick_) {
+            const Ask q = stepQuick(seconds);
+            if (!q.window.empty() || !q.message.empty() || !q.route.empty()) return q;
+        }
         if (creating_) {
             creatingFor_ += seconds;
             if (play_->listed()) {
@@ -271,6 +279,7 @@ void OnlineScreens::openMain(play::FrontEndWindow& w) {
     w.screen().setText("ONLINE", line(kOnline) + ": " + nick_.substr(0, 20));
     // The game's network and the matchmaking, kept while ONLINE's windows are
     // up.
+    lan_.setOnline(true, [this] { play_.reset(); });
     if (!play_ && lan_.startNetwork()) {
         if (!network_) network_ = std::make_unique<net::online::SystemNetwork>(everyServerAt_);
         const net::online::Game game;
@@ -324,7 +333,7 @@ OnlineScreens::Ask OnlineScreens::stepMode(play::FrontEndWindow& w, frontend::Ui
         backdropChild_ = "online_arcade_create";
         return {"create", "", false, "", false};
     }
-    return {"", "not_yet", false, "", false};  // the search: next
+    return {"search", "", false, "", false};
 }
 
 // --- the arcade game's CREATE ------------------------------------------------------------
@@ -360,7 +369,8 @@ net::online::HostedGame OnlineScreens::hostedGame() const {
     const net::lan::LanSession* s = lan_.game() ? &lan_.game()->session() : nullptr;
     g.players = s ? int(s->players().size()) : 1;
     g.openSlots = kMostPlayers - g.players;
-    g.playing = false;
+    // Racing once the race loads.
+    g.playing = s && s->stage() >= net::lan::stage::kLoading;
     for (int id = 0; id < 12; ++id) {
         net::online::HostedGame::Attribute a;
         a.id = id;
@@ -368,7 +378,11 @@ net::online::HostedGame OnlineScreens::hostedGame() const {
             a.isText = true;
             a.text = nick_;
         }
-        a.number = id == 3 ? arcade_.mods : id == 4 ? arcade_.group : id == 11 ? arcade_.collision : 0;
+        a.number = id == 1    ? int(g.playing)
+                   : id == 3  ? arcade_.mods
+                   : id == 4  ? arcade_.group
+                   : id == 11 ? arcade_.collision
+                              : 0;
         g.attributes.push_back(a);
     }
     return g;
@@ -420,6 +434,128 @@ OnlineScreens::Ask OnlineScreens::stepArcadeCreate(play::FrontEndWindow& w, fron
     creating_ = true;
     creatingFor_ = 0;
     return {"", "online_creating", false, "", false};
+}
+
+// --- the hosted game kept current ----------------------------------------------------
+
+void OnlineScreens::keepListing() {
+    net::lan::LanSession* s = lan_.session();
+    const bool hosting = s && s->hosting() && play_->matchmaking() && play_->matchmaking()->reports();
+    if (!hosting) {
+        if (play_->matchmaking() && play_->matchmaking()->reports() && !creating_) play_->stopHosting();
+        return;
+    }
+    const net::online::HostedGame g = hostedGame();
+    if (g.players != listedPlayers_ || g.playing != listedPlaying_) {
+        listedPlayers_ = g.players;
+        listedPlaying_ = g.playing;
+        play_->changeHosted(g);
+    }
+}
+
+// --- SEARCH -----------------------------------------------------------------------------
+
+void OnlineScreens::openSearch(play::FrontEndWindow& w) {
+    searchFocus_ = std::make_unique<frontend::ButtonFocus>(w.screen().window());
+    showSearch(w);
+}
+
+void OnlineScreens::showSearch(play::FrontEndWindow& w) const {
+    scene::UiScreen& s = w.screen();
+    const auto anyOr = [&](int v, const std::string& text) { return v == kAnyValue ? line(kAny) : text; };
+    s.setText("MIN_PLAYERS", std::to_string(criteria_.minPlayers));
+    s.setText("STATUS", anyOr(criteria_.status, line(criteria_.status == 1 ? kRacing : kWaiting)));
+    s.setText("LEVEL",
+              anyOr(criteria_.group,
+                    line(criteria_.group == 7 ? kAllCars : kFirstGroup + size_t(std::max(0, criteria_.group)))));
+    s.setText("MODS", anyOr(criteria_.mods, line(kFirstMods + size_t(std::clamp(criteria_.mods, 0, 2)))));
+    s.setText("COLLISION", anyOr(criteria_.collision, criteria_.collision ? line(kYes) : line(kYes + 1)));
+    if (!searchFocus_) return;
+    for (const std::string& id : searchFocus_->buttons()) s.setHighlighted(id, searchFocus_->focused(id));
+    const bool onSubmit = searchFocus_->focused("B_SUBMIT");
+    for (const char* id : {"ARROW1", "ARROW2", "CHANGE"}) s.setVisible(id, !onSubmit);
+}
+
+OnlineScreens::Ask OnlineScreens::stepSearch(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds,
+                                             const std::string& profileName) {
+    using C = frontend::UiCode;
+    if (!searchFocus_ || quick_ || joining_) return {};
+    if (code == C::Back) {
+        sounds.play("CLICK");
+        return {"back", "", false, "", false};
+    }
+    const std::string id = core::toUpper(searchFocus_->focused());
+    if (code == C::Up || code == C::Down) {
+        if (searchFocus_->step(code)) sounds.play("SELECT");
+        showSearch(w);
+        return {};
+    }
+    const auto cycle = [](int v, std::initializer_list<int> order, int step) {
+        const std::vector<int> o(order);
+        size_t at = 0;
+        while (at < o.size() && o[at] != v) ++at;
+        if (at == o.size()) return o[0];
+        return o[(at + o.size() + size_t(step + int(o.size()))) % o.size()];
+    };
+    if (code == C::Left || code == C::Right) {
+        const int step = code == C::Right ? 1 : -1;
+        if (id == "B_MIN_PLAYERS") {
+            // 1..5, held at the ends without a sound.
+            const int v = std::clamp(criteria_.minPlayers + step, 1, 5);
+            if (v == criteria_.minPlayers) return {};
+            criteria_.minPlayers = v;
+        }
+        if (id == "B_STATUS") criteria_.status = cycle(criteria_.status, {0, 1, kAnyValue}, step);
+        if (id == "B_LEVEL") criteria_.group = cycle(criteria_.group, {0, 1, 2, 3, 4, 5, 6, 7, kAnyValue}, step);
+        if (id == "B_MODS") criteria_.mods = cycle(criteria_.mods, {0, 1, 2, kAnyValue}, step);
+        if (id == "B_COLLISION") criteria_.collision = cycle(criteria_.collision, {0, 1, kAnyValue}, step);
+        if (id != "B_SUBMIT") sounds.play("SELECT");
+        showSearch(w);
+        return {};
+    }
+    if (code != C::Select || id != "B_SUBMIT" || !play_ || !play_->search()) return {};
+    sounds.play("CLICK");
+    profileName_ = profileName;
+    const bool quick = action_ == 0;
+    play_->search()->searchArcade(criteria_, quick);
+    if (!quick) return {"results", "", false, "", false};
+    // QUICK JOIN: the session left, JOINING GAME... while the search runs.
+    if (auto* s = lan_.session(); s && s->inSession()) s->leave();
+    quick_ = true;
+    quickWaited_ = 0;
+    return {"", "online_joining", false, "", false};
+}
+
+OnlineScreens::Ask OnlineScreens::stepQuick(float seconds) {
+    net::online::GameSearch* search = play_->search();
+    if (!search) return {};
+    bool anyValid = false;
+    for (const auto& f : search->found()) anyValid = anyValid || f.valid;
+    // 3 s after the first valid game, or the search's end.
+    quickWaited_ = anyValid ? quickWaited_ + seconds : 0.0f;
+    if (quickWaited_ <= kQuickWaits && !search->done()) return {};
+    quick_ = false;
+    search->cancel();
+    const int pick = search->preferred();
+    if (pick < 0) return {"", "online_none_found", true, "", false};
+    return joinFound(search->found()[size_t(pick)]);
+}
+
+OnlineScreens::Ask OnlineScreens::joinFound(const net::online::FoundGame& game) {
+    net::lan::LanSession* s = lan_.session();
+    if (!s || !play_) return {};
+    if (s->inSession()) s->leave();
+    const std::string name = profileName_.empty() ? std::string("PLAYER") : profileName_;
+    play_->join(game, 1);
+    s->joinStarted({net::lan::LocalPlayer{name.substr(0, 16), {}}});
+    lan_.setJoining();
+    return {"", "online_joining", true, "", false};
+}
+
+OnlineScreens::Ask OnlineScreens::noneFoundAnswered(bool yes) {
+    if (!yes) return {};
+    backdropChild_ = "online_arcade_create";
+    return {"", "", false, "online_bg", false};
 }
 
 } // namespace engstrom

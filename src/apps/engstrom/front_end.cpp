@@ -191,6 +191,7 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "onlineaccount") online_.openForm(w, core::toLower(name) == "online_create_gs");
         if (kind == "onlinemain") online_.openMain(w);
         if (kind == "onlinearcadecreate") online_.openArcadeCreate(w);
+        if (kind == "onlinearcadesearch") online_.openSearch(w);
         if (kind == "onlinebg" && !online_.backdropChild().empty())
             navigator_.request(frontend::Navigator::Move::Open, online_.backdropChild());
         // Split screen's menu: no player 2 yet; SPLITSCREEN with two devices.
@@ -692,6 +693,7 @@ void FrontEnd::showMessage(const std::string& name) {
                                                  : none ? play::MsgBox::Choices::None
                                                         : play::MsgBox::Choices::Ok,
                                                  navigator_);
+    if (yesNo && m->get("start") == "yes") messageBox_->startOnYes();
     messageName_ = name;
     navigator_.showMessage({text(*m),
                             yesNo  ? frontend::Navigator::Message::Choices::YesNo
@@ -756,6 +758,10 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
             online_.signOut();
             navigator_.request(frontend::Navigator::Move::SwitchTo, "menu");
         }
+        return;
+    }
+    if (name == "online_none_found") {
+        followOnline(navigator_.top(), online_.noneFoundAnswered(answer == play::MsgBox::Answer::Yes));
         return;
     }
     if (name == "online_no_server" || name == "online_error" || name == "online_network_lost") return;
@@ -1280,6 +1286,9 @@ void FrontEnd::followCustom(const std::string& name, CustomScreens::Choice c) {
 }
 
 std::optional<frontend::Flow::Route> FrontEnd::customRoute(const std::string& name, const std::string& action) const {
+    if (custom_.shared() && lan_.online()) {
+        if (auto route = flow_.route(name, "online_" + action)) return route;
+    }
     if (custom_.shared()) {
         if (auto route = flow_.route(name, "lan_" + action)) return route;
     }
@@ -1950,6 +1959,8 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         followOnline(name, online_.stepMain(window(name), code, sounds_));
     } else if (kind == "onlinemode") {
         followOnline(name, online_.stepMode(window(name), code, sounds_));
+    } else if (kind == "onlinearcadesearch") {
+        followOnline(name, online_.stepSearch(window(name), code, sounds_, chosenProfile_));
     } else if (kind == "onlinearcadecreate") {
         followOnline(name, online_.stepArcadeCreate(window(name), code, sounds_, chosenProfile_));
     } else if (kind == "splitcar") {

@@ -103,6 +103,13 @@ public:
     Ask stepArcadeCreate(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds,
                          const std::string& profileName);
 
+    // --- SEARCH (its criteria), and QUICK JOIN ---
+    void openSearch(play::FrontEndWindow& w);
+    Ask stepSearch(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds,
+                   const std::string& profileName);
+    // "No game sessions found. Do you want to create one?" answered.
+    Ask noneFoundAnswered(bool yes);
+
     // The online_bg backdrop's window on top.
     const std::string& backdropChild() const { return backdropChild_; }
 
@@ -113,6 +120,10 @@ private:
     void startLogin();
     void showArcade(play::FrontEndWindow& w) const;
     net::online::HostedGame hostedGame() const;
+    void keepListing();
+    void showSearch(play::FrontEndWindow& w) const;
+    Ask stepQuick(float seconds);
+    Ask joinFound(const net::online::FoundGame& game);
 
     const std::vector<std::string>& strings_;
     const std::vector<std::string>& jetText_;
@@ -154,6 +165,14 @@ private:
     std::unique_ptr<net::online::OnlinePlay> play_;
     bool creating_ = false;
     float creatingFor_ = 0;
+    int listedPlayers_ = -1;
+    bool listedPlaying_ = false;
+    // The search's criteria, QUICK JOIN's wait, the join.
+    net::online::ArcadeCriteria criteria_;
+    std::unique_ptr<frontend::ButtonFocus> searchFocus_;
+    bool quick_ = false, joining_ = false;
+    float quickWaited_ = 0;
+    std::string profileName_;
 };
 
 } // namespace engstrom

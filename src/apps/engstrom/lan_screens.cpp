@@ -112,6 +112,7 @@ bool LanScreens::leftLost() const {
 }
 
 void LanScreens::close() {
+    if (closing_) closing_();
     if (game_) game_->session().leave();
     game_.reset();
     joining_ = false;
@@ -134,6 +135,7 @@ bool LanScreens::startNetwork() {
 }
 
 bool LanScreens::openSearch(play::FrontEndWindow& w) {
+    online_ = false;
     if (!startNetwork()) return false;
     if (game_->session().inSession()) game_->session().leave();
     game_->transport().startSearch();
@@ -504,8 +506,8 @@ LanScreens::Ask LanScreens::leave() {
         return {};
     }
     session.leave();
-    game_->transport().startSearch();
-    return {"", "", false, "link_search"};
+    if (!online_) game_->transport().startSearch();
+    return {"", "", false, listWindow()};
 }
 
 LanScreens::Ask LanScreens::events(const std::vector<net::lan::SessionEvent>& events) {
@@ -522,12 +524,12 @@ LanScreens::Ask LanScreens::events(const std::vector<net::lan::SessionEvent>& ev
             case K::Refused:
             case K::JoinTimedOut:
                 joining_ = false;
-                if (game_) game_->transport().startSearch();
+                if (game_ && !online_) game_->transport().startSearch();
                 ask = {"", e.kind == K::Refused ? "lan_full" : "lan_failed", true, ""};
                 break;
             case K::Ended:
-                if (game_) game_->transport().startSearch();
-                ask = {"", e.timedOut ? "lan_failed" : "lan_host_left", true, "link_search"};
+                if (game_ && !online_) game_->transport().startSearch();
+                ask = {"", e.timedOut ? "lan_failed" : "lan_host_left", true, listWindow()};
                 break;
             default:
                 break;

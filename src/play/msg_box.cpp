@@ -40,6 +40,13 @@ MsgBox::MsgBox(gfx::Device& device, const ScreenSettings& settings, const std::s
     if (menu && back) back->follow(menu->selected());
 }
 
+void MsgBox::startOnYes() {
+    frontend::Menu* menu = window_.menus().find("MSG_MENU");
+    frontend::Menu* back = window_.menus().find("MSG_MENU_BACK");
+    if (menu) menu->select(menu->find("yes"));
+    if (menu && back) back->follow(menu->selected());
+}
+
 MsgBox::Answer MsgBox::step(frontend::UiCode code, float seconds, frontend::UiSounds& sounds) {
     // Input while the box comes in completes its transitions and counts at
     // once, as in every window (docs/formats/front-end.md, "Input").
