@@ -329,6 +329,33 @@ The original keeps the account (password included) in the player's profile
 as plain text, written before the login is known to work. **Open** for
 Engstrom: where to keep it.
 
+## Stats
+
+Once logged in, the original keeps a connection to the stats server,
+`<game>.gamestats.<domain>` on TCP **29920**, connecting again whenever it
+is down. Every message either way is XORed with `GameSpy3D` (the key's
+bytes in turn from the message's first byte); a message the client sends is
+followed by a plain `\final\`.
+
+1. The server's challenge: the client waits for 38 bytes, XORs them and
+   reads `\challenge\<c>`.
+2. It answers `\auth\\gamename\juicedpc\response\<r>\port\0\id\1`, where
+   `h = 0; for each byte b (signed): h = b - h * 0x63306ce7` (32-bit), and
+   `r` = MD5 (lower-case hex) of the decimal `h` (signed) followed by the
+   secret key.
+3. The server's `\sesskey\<n>` is the connection's id.
+4. A game: `\newgame\\connid\<id>\sesskey\<g>`, where `g` starts at the
+   clock's milliseconds and counts up by one per game; its results:
+   `\updgame\\sesskey\<g>\done\1\gamedata\<data>`, every `\` in the data
+   made `0x01`.
+
+The connection, its log-in and the challenge each give up after 10 s.
+The original also keeps results made with no connection in `gstats.dat`,
+sent on the next connection; Engstrom does not. What each game reports
+(its keys) is not written up yet.
+
+The port: `net::online::StatsConnection`.
+
 ## Getting through routers
 
 Two machines behind home routers cannot simply send to each other. When

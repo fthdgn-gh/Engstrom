@@ -13,6 +13,7 @@
 #include "net/online/online_login.h"
 #include "net/online/online_play.h"
 #include "net/online/server_list.h"
+#include "net/online/stats_connection.h"
 #include "test_network.h"
 
 #include <cstdio>
@@ -294,6 +295,50 @@ int main() {
         check(!O::FriendList::parseLocation("", ip, port, session) &&
                   O::FriendList::gameLocation("juicedpc", 0, 0, 5) == "juicedpc://0.0.0.0:0/?session=5",
               "friends: locations");
+    }
+
+    // --- the stats server's connection ---
+    {
+        using S = O::StatsConnection;
+        check(S::xorText(S::xorText("\\challenge\\ABC")) == "\\challenge\\ABC" && S::xorText("G")[0] == 0,
+              "stats: XOR with GameSpy3D");
+        // h = c - h * 0x63306ce7, over signed characters.
+        check(S::challengeHash("A") == 65u && S::challengeHash("AB") == uint32_t(66u - 65u * 0x63306ce7u),
+              "stats: the challenge's hash");
+        auto [ours, server] = net::streamPair();
+        S stats(std::move(ours), O::Game{}, 1000);
+        const auto take = [&server = *server] {
+            std::vector<uint8_t> b;
+            server.receive(b);
+            return std::string(b.begin(), b.end());
+        };
+        const std::string hello = "\\basic\\\\secure\\\\challenge\\XYZXYZXYZXYZXYZXYZXYZ\\";
+        server->send(S::xorText(hello));
+        stats.update(0.1f);
+        const std::string auth = take();
+        check(auth.size() > 7 && auth.substr(auth.size() - 7) == "\\final\\" &&
+                  S::xorText(auth.substr(0, auth.size() - 7)) == S::authMessage("XYZXYZXYZXYZXYZXYZXYZ", O::Game{}) &&
+                  S::authMessage("XYZ", O::Game{}).rfind("\\auth\\\\gamename\\juicedpc\\response\\", 0) == 0,
+              "stats: the challenge (38 bytes) answered, XORed, a plain \\final\\ after");
+        server->send(S::xorText("\\lc\\2\\sesskey\\77") + "\\final\\");
+        stats.update(0.1f);
+        check(stats.state() == S::State::Connected && stats.connectionId() == 77, "stats: the session key taken");
+        const uint32_t game = stats.newGame();
+        const std::string ng = take();
+        check(game == 1000 && S::xorText(ng.substr(0, ng.size() - 7)) == "\\newgame\\\\connid\\77\\sesskey\\1000",
+              "stats: a new game");
+        stats.sendResults(game, "\\1_7\\racer");
+        const std::string up = take();
+        check(S::xorText(up.substr(0, up.size() - 7)) ==
+                  "\\updgame\\\\sesskey\\1000\\done\\1\\gamedata\\\x01"
+                  "1_7\x01racer",
+              "stats: the results, their \\ made 0x01");
+        auto [quiet, quietServer] = net::streamPair();
+        S silent(std::move(quiet), O::Game{}, 0);
+        for (int i = 0; i < 95; ++i) silent.update(0.1f);
+        const bool waiting = silent.state() == S::State::Authenticating;
+        for (int i = 0; i < 10; ++i) silent.update(0.1f);
+        check(waiting && silent.state() == S::State::Failed && quietServer, "stats: given up after 10 s");
     }
 
     // --- the ciphers, against values taken from the original's own code ---
