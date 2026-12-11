@@ -76,6 +76,11 @@ target_link_libraries(lan_test PRIVATE engstrom_net)
 target_compile_options(lan_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME lan COMMAND lan_test)
 
+add_executable(lan_session_test lan_session_test.cpp)
+target_link_libraries(lan_session_test PRIVATE engstrom_net)
+target_compile_options(lan_session_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME lan_session COMMAND lan_session_test)
+
 add_executable(mod_installer_test mod_installer_test.cpp)
 target_link_libraries(mod_installer_test PRIVATE engstrom_net)
 target_compile_options(mod_installer_test PRIVATE ${ENGSTROM_WARNINGS})

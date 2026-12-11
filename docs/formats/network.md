@@ -289,10 +289,11 @@ also sends the newcomer **0x02** with its first player's car.
 
 A machine that leaves is reported to the session by the transport; during
 a race its players are marked gone (and timed out or not), otherwise they
-are removed.
+are removed. Engstrom drops such gone players at the next stage change.
 
 **Open:** whether 0x01 is sent reliably (the game decides through code we
-could not read); 0x0c and 0x19's reliability.
+could not read); 0x0c and 0x19's reliability. Engstrom sends 0x01
+reliably: the 0x00 retry heals a loss either way.
 
 ### Player info (0x01)
 
