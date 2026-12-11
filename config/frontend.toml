@@ -695,6 +695,7 @@ kind      = "OnlineMode"
 menu      = "MENU"
 follow    = "BACKMENU"
 on.search = "goto online_arcade_search"
+on.career_search = "goto online_career_search"
 on.create = "goto online_bg"
 on.back   = "goto online_main"
 
@@ -752,6 +753,22 @@ start     = "yes"
 
 [window.online_arcade_create]
 kind    = "OnlineArcadeCreate"
+on.back = "goto online_main"
+
+# The online career's pages (docs/formats/front-end.md, "Online career");
+# its results are the arcade's window kind, with the career's details.
+[window.online_career_create]
+kind    = "OnlineCareerCreate"
+on.back = "goto online_main"
+
+[window.online_career_search]
+kind       = "OnlineCareerSearch"
+on.results = "goto online_career_results"
+on.back    = "goto online_main"
+
+[window.online_career_results]
+kind    = "OnlineArcadeResults"
+menu    = "M_HOST_NAME"
 on.back = "goto online_main"
 
 # "Please enter a valid nickname." and the other SUBMIT checks, and a

@@ -24,6 +24,18 @@ struct ArcadeCriteria {
     int collision = 9999;
 };
 
+// A career game's search (the online career's SEARCH record): classes as
+// indices (0 the strongest); 9999 "Any".
+struct CareerCriteria {
+    int minPlayers = 1;
+    int status = 9999;
+    int team = 9999;
+    int lower = 7, upper = 0;
+    int criteriaType = 9999, criteria = 9999;
+    int pinkSlip = 0;
+    int collision = 9999;
+};
+
 struct FoundGame {
     ListedServer server;
     bool valid = false;  // its keys known, 0 < players < 6 and 0 < open slots < 6
@@ -33,6 +45,9 @@ struct FoundGame {
     std::string name;
     bool playing = false;
     int group = 0, mods = 0, collision = 0;
+    // A career game's settings (keys 56, 59..64).
+    bool career = false;
+    int pinkSlip = 0, team = 1, lower = 7, upper = 0, criteriaType = 0, criteria = 0;
     float quality = 0;  // 0..1, 1 - ping x 0.0033 (games known from the list only: 1)
     // The quality's marks, 0..5.
     int marks() const;
@@ -45,6 +60,7 @@ public:
     explicit GameSearch(ServerList& list) : list_(list) {}
 
     void searchArcade(const ArcadeCriteria& criteria, bool quick);
+    void searchCareer(const CareerCriteria& criteria, bool quick);
     // The one game at `server` (a friend's), through the list server: done
     // once its keys come, or after the search's time.
     void searchAt(const Address& server);
@@ -61,6 +77,8 @@ public:
     // The filter for `criteria`, for tests.
     static std::string arcadeFilter(const ArcadeCriteria& criteria, bool quick);
     static std::vector<std::string> arcadeKeys();
+    static std::string careerFilter(const CareerCriteria& criteria, bool quick);
+    static std::vector<std::string> careerKeys();
 
 private:
     static constexpr float kSearchLasts = 10.0f, kAskAgainEvery = 1.0f;

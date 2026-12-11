@@ -124,7 +124,10 @@ public:
     // The online game (docs/formats/front-end.md, "Online"): the account in
     // the profile in use, the servers' domain, (testing) every server at one
     // address; each frame, its login and matchmaking.
-    void setOnlineAccountStore(OnlineScreens::AccountStore store) { online_.setAccountStore(std::move(store)); }
+    void setOnlineAccountStore(OnlineScreens::AccountStore store) {
+        online_.setAccountStore(std::move(store));
+        online_.setCareer([this] { return career_.onlineCareer(); });
+    }
     void setOnlineDomain(std::string domain, std::function<void(const std::string&)> saved) {
         online_.setDomain(std::move(domain), std::move(saved));
     }

@@ -130,7 +130,12 @@ Attributes (ids 0..11, all sent): 0 the game's name (text), 1 playing (0,
 then 1 once the race is loading), 2 career (0 arcade, 1 career). An arcade
 game: 3 the mods allowed (0 none, 1 standard, 2 prototype), 4 the
 performance group (0..6 groups G..A, 7 all cars), 11 collision (1 on, 0
-off), 5..10 zero. (A career game's are listed with the career windows.)
+off), 5..10 zero. A career game: 3 and 4 zero, 5 pink slip, 6 drivers per
+crew (1..3), 7 the lower class, 8 the upper class (indices, 0 the
+strongest: 800..1200 bhp, then 100 bhp steps down to 7, 0..199), 9 the
+criteria type (0 none, 1 territory, 2 make, 3 model), 10 the criteria, 11
+collision. A pink-slip game is listed as 1 player and 1 open place (2 at
+most); any other career game as its drivers per crew and 6 minus them.
 
 ### Timings
 
@@ -638,6 +643,16 @@ STATUS, ` and key58 =` CAR CLASS, ` and key57 =` MODS, ` and key65 =`
 COLLISION, each left out when "any" (9999). So only public arcade games are
 listed. The keys asked: key50..key53, key54, key55, key56, key58, key57,
 key65.
+
+The career search's: `key52 = 0 and key56 = 1 and key50 >= <MIN PLAYERS>`,
+` and key51 > 0` for a quick match, ` and key55 =` STATUS unless any, then
+always ` and key62 <= <LOWER> and key61 >= <UPPER>` (the class ranges
+overlap), ` and key63 =` CRITERIA TYPE, ` and key64 =` CRITERIA (each
+unless any), always ` and key59 =` PINK SLIP, then ` and key60 =` TEAM RACE
+and ` and key65 =` COLLISION unless any. The keys asked: key50..key56,
+key60..key64, key59, key65. (The original also sent key64 while its page
+showed CRITERIA as "Any" or "None": Engstrom's page keeps CRITERIA "Any"
+then, so the filter matches what is shown.)
 
 Each game listed becomes an entry: valid when its keys came and
 0 < key50 < 6 and 0 < key51 < 6; quality 1 - ping x 0.0033 (0..1), and 1 for

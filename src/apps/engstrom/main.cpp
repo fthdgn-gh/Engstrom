@@ -470,6 +470,14 @@ SessionEnd runSession(Session& session) {
          [&](const assets::OnlineArcadeChoices& choices) {
              auto own = current.empty() ? std::nullopt : profiles.settings(current);
              return own && assets::writeOnlineArcade(*own, choices) && profiles.writeSettings(current, *own);
+         },
+         [&] {
+             const auto own = current.empty() ? std::nullopt : profiles.settings(current);
+             return own ? assets::readOnlineCareer(*own) : assets::OnlineCareerChoices{};
+         },
+         [&](const assets::OnlineCareerChoices& choices) {
+             auto own = current.empty() ? std::nullopt : profiles.settings(current);
+             return own && assets::writeOnlineCareer(*own, choices) && profiles.writeSettings(current, *own);
          }});
     // The driver in use from the last run: their options as their profile
     // has them now (the game may have changed them since).

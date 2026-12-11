@@ -236,6 +236,30 @@ bool writeOnlineArcade(std::vector<uint8_t>& settings, const OnlineArcadeChoices
     return true;
 }
 
+namespace {
+
+// CREATE's fields: ACCESS, then (after its name and two unread values) the
+// rest from 0x1dd; SEARCH's nine from 0x1f9.
+constexpr size_t kCareerCreate[8] = {0x1b1, 0x1dd, 0x1e1, 0x1e5, 0x1e9, 0x1ed, 0x1f1, 0x1f5};
+constexpr size_t kCareerSearch = 0x1f9, kCareerEnd = 0x21d;
+
+} // namespace
+
+OnlineCareerChoices readOnlineCareer(const std::vector<uint8_t>& settings) {
+    OnlineCareerChoices c;
+    if (settings.size() < kCareerEnd) return c;
+    for (size_t k = 0; k < c.create.size(); ++k) c.create[k] = readI32(settings, kCareerCreate[k]);
+    for (size_t k = 0; k < c.search.size(); ++k) c.search[k] = readI32(settings, kCareerSearch + 4 * k);
+    return c;
+}
+
+bool writeOnlineCareer(std::vector<uint8_t>& settings, const OnlineCareerChoices& c) {
+    if (settings.size() < kCareerEnd) return false;
+    for (size_t k = 0; k < c.create.size(); ++k) writeI32(settings, kCareerCreate[k], c.create[k]);
+    for (size_t k = 0; k < c.search.size(); ++k) writeI32(settings, kCareerSearch + 4 * k, c.search[k]);
+    return true;
+}
+
 std::vector<uint8_t> newProfileSettings(const std::string& crew, int logo, bool kph) {
     // docs/formats/saves.md, "settings.dat": the game's defaults for a new
     // driver, field by field.

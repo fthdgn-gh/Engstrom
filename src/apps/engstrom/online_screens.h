@@ -20,6 +20,7 @@
 #include "net/online/online_network.h"
 #include "net/online/online_play.h"
 #include "net/online/online_stats.h"
+#include "online_career_screens.h"
 #include "play/front_end_window.h"
 #include "scoreboard_screen.h"
 #include "social_screens.h"
@@ -49,8 +50,15 @@ public:
         // The arcade pages' choices.
         std::function<assets::OnlineArcadeChoices()> loadArcade;
         std::function<bool(const assets::OnlineArcadeChoices&)> saveArcade;
+        // The online career pages' choices.
+        std::function<assets::OnlineCareerChoices()> loadCareer;
+        std::function<bool(const assets::OnlineCareerChoices&)> saveCareer;
     };
-    void setAccountStore(AccountStore store) { store_ = std::move(store); }
+    void setAccountStore(AccountStore store) {
+        // (The port always autosaves: a pink slip needs no check of it.)
+        careerPages_.setStore({store.loadCareer, store.saveCareer, nullptr});
+        store_ = std::move(store);
+    }
     // The servers' domain (the options' online.domain), and where a change
     // of it is kept.
     void setDomain(std::string domain, std::function<void(const std::string&)> saved) {
@@ -62,6 +70,11 @@ public:
     void setEveryServerAt(uint32_t ip) { everyServerAt_ = ip; }
 
     bool loggedIn() const { return account_ != nullptr; }
+    // The online career's source: the profile's career (null: none).
+    void setCareer(std::function<game::career::Career*()> career) { careerSource_ = std::move(career); }
+    // The game hosted or joined is a career game; its settings.
+    bool careerGame() const { return careerGame_; }
+    const game::career::OnlineCareerGame& careerSettings() const { return careerSettings_; }
     // A race's best lap or Show Off score, for the online stats (logged in
     // only): the route's world, the car, its bhp, the lap (s) and top speed
     // (mph), or the score.
@@ -134,6 +147,14 @@ public:
     void openScoreboard(play::FrontEndWindow& w);
     Ask stepScoreboard(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds, float seconds);
 
+    // --- the online career's CREATE and SEARCH ---
+    void openCareerCreate(play::FrontEndWindow& w) { careerPages_.openCreate(w); }
+    Ask stepCareerCreate(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds,
+                         const std::string& profileName);
+    void openCareerSearch(play::FrontEndWindow& w) { careerPages_.openSearch(w); }
+    Ask stepCareerSearch(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds,
+                         const std::string& profileName);
+
     // --- FRIENDS and PLAYERS (and their options) ---
     void openSocial(play::FrontEndWindow& w, const std::string& name);
     Ask stepSocial(play::FrontEndWindow& w, const std::string& name, frontend::UiCode code, frontend::UiSounds& sounds,
@@ -167,6 +188,8 @@ private:
     void showSearch(play::FrontEndWindow& w) const;
     Ask stepQuick(float seconds);
     Ask joinFound(const net::online::FoundGame& game);
+    // A career game's checks (the career, its cars), then joinFound.
+    Ask joinChecked(const net::online::FoundGame& game);
     // The arcade choices from the profile, and back to it.
     void loadArcadeChoices();
     void saveArcadeChoices() const;
@@ -198,6 +221,19 @@ private:
     std::unique_ptr<net::online::OnlineStats> stats_;
     bool raceReported_ = false;  // this race's start was reported
     std::unique_ptr<ScoreboardScreen> scoreboard_;
+    // The online career's pages, its source, the game's kind and settings.
+    OnlineCareerScreens careerPages_;
+    std::function<game::career::Career*()> careerSource_;
+    bool careerGame_ = false;
+    game::career::OnlineCareerGame careerSettings_;
+    Ask careerAsk(const OnlineCareerScreens::Ask& a, const std::string& profileName);
+    // The game hosted (as CREATE chose, arcade or career).
+    Ask startHosting(const std::string& profileName);
+    // This machine's players in a game: the player, then (a career team
+    // race) the crew mates' places.
+    std::vector<net::lan::LocalPlayer> localPlayers(const std::string& profileName, int team) const;
+    int mostPlayers() const { return careerGame_ && careerSettings_.pinkSlip ? 2 : kMostInGame; }
+    static constexpr int kMostInGame = 6;
     // The friends (with the login), the players met, the social windows.
     std::unique_ptr<net::online::FriendList> friends_;
     std::vector<SocialScreens::Player> met_;

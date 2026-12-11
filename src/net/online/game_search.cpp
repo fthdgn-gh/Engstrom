@@ -27,6 +27,40 @@ std::vector<std::string> GameSearch::arcadeKeys() {
     return {"key50", "key51", "key52", "key53", "key54", "key55", "key56", "key58", "key57", "key65"};
 }
 
+std::string GameSearch::careerFilter(const CareerCriteria& c, bool quick) {
+    // Public career games; the class ranges overlap; the rest when not
+    // "Any" (the pink slip always).
+    const auto n = [](int v) { return std::to_string(v); };
+    std::string f = "key52 = 0 and key56 = 1 and key50 >= " + n(c.minPlayers);
+    if (quick) f += " and key51 > 0";
+    if (c.status != kAny) f += " and key55 = " + n(c.status);
+    f += " and key62 <= " + n(c.lower) + " and key61 >= " + n(c.upper);
+    if (c.criteriaType != kAny) f += " and key63 = " + n(c.criteriaType);
+    if (c.criteria != kAny) f += " and key64 = " + n(c.criteria);
+    f += " and key59 = " + n(c.pinkSlip);
+    if (c.team != kAny) f += " and key60 = " + n(c.team);
+    if (c.collision != kAny) f += " and key65 = " + n(c.collision);
+    return f;
+}
+
+std::vector<std::string> GameSearch::careerKeys() {
+    // 50..53, then 54 + the attributes' ids 0, 1, 2, 6, 7, 8, 9, 10, 5, 11.
+    return {"key50", "key51", "key52", "key53", "key54", "key55", "key56",
+            "key60", "key61", "key62", "key63", "key64", "key59", "key65"};
+}
+
+void GameSearch::searchCareer(const CareerCriteria& criteria, bool quick) {
+    single_ = false;
+    found_.clear();
+    most_ = quick ? 5 : 25;
+    done_ = false;
+    searching_ = sinceAsked_ = 0;
+    list_.changed = [this](size_t i) {
+        if (i < list_.servers().size()) take(list_.servers()[i]);
+    };
+    list_.search(careerFilter(criteria, quick), careerKeys());
+}
+
 void GameSearch::searchAt(const Address& server) {
     list_.cancel();
     found_.clear();
@@ -73,6 +107,13 @@ void GameSearch::take(const ListedServer& s) {
         g.group = s.number("key58");
         g.mods = s.number("key57");
         g.collision = s.number("key65");
+        g.career = s.number("key56") != 0;
+        g.pinkSlip = s.number("key59");
+        g.team = s.number("key60", 1);
+        g.lower = s.number("key61", 7);
+        g.upper = s.number("key62");
+        g.criteriaType = s.number("key63");
+        g.criteria = s.number("key64");
         g.valid = g.players > 0 && g.players < 6 && g.openSlots > 0 && g.openSlots < 6;
     }
     // The same address: replaced; else added while there is room; full: it

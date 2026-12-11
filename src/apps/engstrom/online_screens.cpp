@@ -21,14 +21,12 @@ constexpr size_t kChooseNick = 683, kEnterNick = 684, kEnterEmail = 685, kChoose
 constexpr int kBadNick = 1538, kBadEmail = 1539, kBadPassword = 1540, kPasswordsDiffer = 1541;
 constexpr size_t kPublic = 691, kPrivate = 692, kFirstGroup = 716, kAllCars = 723, kAllCarsLine = 1910,
                  kFirstMods = 1907, kYes = 105, kAny = 668;
-constexpr int kNeedCareer = 660;
 constexpr size_t kWaiting = 667, kRacing = 666;
 constexpr size_t kSearching = 679, kSelectGame = 677, kNoGames = 1548;
 // QUICK JOIN joins this long after the first valid game came.
 constexpr float kQuickWaits = 3.0f;
 
 constexpr int kAnyValue = 9999;
-constexpr int kMostPlayers = 6;
 constexpr size_t kMostMet = 20;  // the players met, kept for PLAYERS (Engstrom's count)
 // (Engstrom's) the master's challenge awaited this long before CREATING
 // GAME... gives up (the original waits without end).
@@ -47,7 +45,7 @@ std::string stars(const std::string& s) {
 
 OnlineScreens::OnlineScreens(const std::vector<std::string>& strings, const std::vector<std::string>& jetText,
                              LanScreens& lan)
-    : strings_(strings), jetText_(jetText), lan_(lan) {}
+    : strings_(strings), jetText_(jetText), lan_(lan), careerPages_(strings) {}
 
 OnlineScreens::~OnlineScreens() = default;
 
@@ -349,9 +347,20 @@ OnlineScreens::Ask OnlineScreens::stepMode(play::FrontEndWindow& w, frontend::Ui
     if (!item) return {};
     sounds.play("CLICK");
     if (item->action == "career") {
-        (void)kNeedCareer;
-        return {"", "not_yet", false, "", false};
+        // ONLINE CAREER RACE: the profile's career, with cars (660, 665).
+        careerPages_.setCareer(careerSource_ ? careerSource_() : nullptr);
+        if (const int refused = careerPages_.refused()) {
+            messageLine_ = refused;
+            return {"", "online_error", false, "", false};
+        }
+        careerGame_ = true;
+        if (action_ == 2) {
+            backdropChild_ = "online_career_create";
+            return {"create", "", false, "", false};
+        }
+        return {"career_search", "", false, "", false};
     }
+    careerGame_ = false;
     if (action_ == 2) {
         backdropChild_ = "online_arcade_create";
         return {"create", "", false, "", false};
@@ -441,10 +450,11 @@ net::online::HostedGame OnlineScreens::hostedGame() const {
     net::online::HostedGame g;
     g.name = nick_;
     g.sessionId = hostedSession_;
-    g.isPrivate = arcade_.access != 0;
+    g.isPrivate = (careerGame_ ? careerSettings_.access : arcade_.access) != 0;
+    g.career = careerGame_;
     const net::lan::LanSession* s = lan_.game() ? &lan_.game()->session() : nullptr;
     g.players = s ? int(s->players().size()) : 1;
-    g.openSlots = kMostPlayers - g.players;
+    g.openSlots = mostPlayers() - g.players;
     // Racing once the race loads.
     g.playing = s && s->stage() >= net::lan::stage::kLoading;
     for (int id = 0; id < 12; ++id) {
@@ -454,11 +464,19 @@ net::online::HostedGame OnlineScreens::hostedGame() const {
             a.isText = true;
             a.text = nick_;
         }
-        a.number = id == 1    ? int(g.playing)
-                   : id == 3  ? arcade_.mods
-                   : id == 4  ? arcade_.group
-                   : id == 11 ? arcade_.collision
-                              : 0;
+        if (careerGame_) {
+            // docs/formats/online.md, "Career games": keys 55..65.
+            const game::career::OnlineCareerGame& c = careerSettings_;
+            const int values[12] = {0,       int(g.playing), 1,          0,          0, c.pinkSlip, c.team, c.lower,
+                                    c.upper, c.criteriaType, c.criteria, c.collision};
+            a.number = values[id];
+        } else {
+            a.number = id == 1    ? int(g.playing)
+                       : id == 3  ? arcade_.mods
+                       : id == 4  ? arcade_.group
+                       : id == 11 ? arcade_.collision
+                                  : 0;
+        }
         g.attributes.push_back(a);
     }
     return g;
@@ -499,6 +517,21 @@ OnlineScreens::Ask OnlineScreens::stepArcadeCreate(play::FrontEndWindow& w, fron
     if (code != C::Select || id != "B_SUBMIT") return {};
     sounds.play("CLICK");
     saveArcadeChoices();
+    careerGame_ = false;
+    return startHosting(profileName);
+}
+
+std::vector<net::lan::LocalPlayer> OnlineScreens::localPlayers(const std::string& profileName, int team) const {
+    const std::string name = profileName.empty() ? std::string("PLAYER") : profileName;
+    std::vector<net::lan::LocalPlayer> players = {
+        net::lan::LocalPlayer{name.substr(0, 16), {}, account_ ? account_->profileId() : 0}};
+    // A team race's crew mates: places of their own, named as the
+    // original's (":CPU1", ":CPU2").
+    for (int i = 1; i < team; ++i) players.push_back({":CPU" + std::to_string(i), {}, 0});
+    return players;
+}
+
+OnlineScreens::Ask OnlineScreens::startHosting(const std::string& profileName) {
     if (!play_ || !lan_.game()) {
         messageLine_ = -110;
         return {"", "online_network_lost", false, "", false};
@@ -506,17 +539,61 @@ OnlineScreens::Ask OnlineScreens::stepArcadeCreate(play::FrontEndWindow& w, fron
     // The LAN game's session, hosted; the game on the master's list.
     net::lan::LanSession& session = lan_.game()->session();
     if (session.inSession()) session.leave();
-    const std::string name = profileName.empty() ? std::string("PLAYER") : profileName;
     session.host(std::u16string(nick_.begin(), nick_.end()),
-                 {net::lan::LocalPlayer{name.substr(0, 16), {}, account_ ? account_->profileId() : 0}}, kMostPlayers);
+                 localPlayers(profileName, careerGame_ ? careerSettings_.team : 1), mostPlayers());
     // The session's id: random, as the original's.
     hostedSession_ = (uint32_t(random_()) & 0x7fffffffu) | 1u;  // rand() + (rand() << 16): never negative
     joinedSession_ = 0;
     play_->host(hostedGame());
-    raceCollision_ = arcade_.collision;
+    raceCollision_ = careerGame_ ? careerSettings_.collision : arcade_.collision;
     creating_ = true;
     creatingFor_ = 0;
     return {"", "online_creating", false, "", false};
+}
+
+// --- the online career's CREATE and SEARCH ---------------------------------------------
+
+OnlineScreens::Ask OnlineScreens::careerAsk(const OnlineCareerScreens::Ask& a, const std::string& profileName) {
+    using K = OnlineCareerScreens::Ask::Kind;
+    switch (a.kind) {
+        case K::Back:
+            return {"back", "", false, "", false};
+        case K::Message:
+            if (a.line < 0) return {"", "online_career_autosave", false, "", false};
+            messageLine_ = a.line;
+            return {"", "online_error", false, "", false};
+        case K::Host:
+            careerGame_ = true;
+            careerSettings_ = careerPages_.game();
+            return startHosting(profileName);
+        case K::Search: {
+            if (!play_ || !play_->search()) return {};
+            careerGame_ = true;
+            profileName_ = profileName;
+            const bool quick = action_ == 0;
+            play_->search()->searchCareer(careerPages_.criteria(), quick);
+            if (!quick) return {"results", "", false, "", false};
+            if (auto* s = lan_.session(); s && s->inSession()) s->leave();
+            quick_ = true;
+            quickWaited_ = 0;
+            return {"", "online_joining", false, "", false};
+        }
+        case K::None:
+            break;
+    }
+    return {};
+}
+
+OnlineScreens::Ask OnlineScreens::stepCareerCreate(play::FrontEndWindow& w, frontend::UiCode code,
+                                                   frontend::UiSounds& sounds, const std::string& profileName) {
+    if (creating_) return {};
+    return careerAsk(careerPages_.stepCreate(w, code, sounds), profileName);
+}
+
+OnlineScreens::Ask OnlineScreens::stepCareerSearch(play::FrontEndWindow& w, frontend::UiCode code,
+                                                   frontend::UiSounds& sounds, const std::string& profileName) {
+    if (quick_ || joining_) return {};
+    return careerAsk(careerPages_.stepSearch(w, code, sounds), profileName);
 }
 
 // --- the hosted game kept current ----------------------------------------------------
@@ -626,7 +703,7 @@ OnlineScreens::Ask OnlineScreens::stepQuick(float seconds) {
     search->cancel();
     const int pick = search->preferred();
     if (pick < 0) return {"", "online_none_found", true, "", false};
-    return joinFound(search->found()[size_t(pick)]);
+    return joinChecked(search->found()[size_t(pick)]);
 }
 
 namespace {
@@ -716,17 +793,37 @@ bool OnlineScreens::carsCollide() const {
     return !lan_.online() || raceCollision_ != 0;
 }
 
+OnlineScreens::Ask OnlineScreens::joinChecked(const net::online::FoundGame& game) {
+    if (game.career) {
+        // The career's checks first (660, 665, then the game's settings).
+        careerPages_.setCareer(careerSource_ ? careerSource_() : nullptr);
+        if (const int refused = careerPages_.joinRefused(game)) {
+            messageLine_ = refused;
+            Ask a;
+            a.closeMessage = true;
+            a.message = "online_error";
+            return a;
+        }
+    }
+    return joinFound(game);
+}
+
 OnlineScreens::Ask OnlineScreens::joinFound(const net::online::FoundGame& game) {
     net::lan::LanSession* s = lan_.session();
     if (!s || !play_) return {};
     if (s->inSession()) s->leave();
-    const std::string name = profileName_.empty() ? std::string("PLAYER") : profileName_;
-    play_->join(game, 1);
+    // A career game: the player and the team's crew mates (its settings
+    // kept for the race).
+    careerGame_ = game.career;
+    if (careerGame_) careerSettings_ = OnlineCareerScreens::settingsOf(game);
+    const std::vector<net::lan::LocalPlayer> players =
+        localPlayers(profileName_, careerGame_ ? careerSettings_.team : 1);
+    play_->join(game, int(players.size()));
     joinedGame_ = game.server.publicAddress;
     joinedSession_ = game.sessionId;
     hostedSession_ = 0;
     raceCollision_ = game.collision;
-    s->joinStarted({net::lan::LocalPlayer{name.substr(0, 16), {}, account_ ? account_->profileId() : 0}});
+    s->joinStarted(players);
     lan_.setJoining();
     return {"", "online_joining", true, "", false};
 }
@@ -853,7 +950,7 @@ OnlineScreens::Ask OnlineScreens::stepFriendJoin() {
         friendJoin_ = false;
         const net::online::FoundGame g = search->found().front();
         search->cancel();
-        return joinFound(g);
+        return joinChecked(g);
     }
     if (!search->done()) return {};
     // "This game session is no longer available."
@@ -896,7 +993,7 @@ OnlineScreens::Ask OnlineScreens::stepScoreboard(play::FrontEndWindow& w, fronte
 
 OnlineScreens::Ask OnlineScreens::noneFoundAnswered(bool yes) {
     if (!yes) return {};
-    backdropChild_ = "online_arcade_create";
+    backdropChild_ = careerGame_ ? "online_career_create" : "online_arcade_create";
     return {"", "", false, "online_bg", false};
 }
 
@@ -929,6 +1026,8 @@ void OnlineScreens::fillResults(play::FrontEndWindow& w) {
         open.push_back(std::to_string(g.openSlots));
         quality.push_back(std::string(size_t(g.marks()), '+'));
         frontend::MenuItem item;
+        // A career game the career cannot enter: greyed.
+        item.enabled = !careerGame_ || careerPages_.rowEnabled(g);
         item.action = "game";
         item.value = float(shownGames_.size());
         items.push_back(item);
@@ -962,6 +1061,10 @@ const net::online::FoundGame* OnlineScreens::selectedGame(play::FrontEndWindow& 
 void OnlineScreens::showDetails(play::FrontEndWindow& w) const {
     scene::UiScreen& s = w.screen();
     const net::online::FoundGame* g = selectedGame(w);
+    if (careerGame_) {
+        careerPages_.showDetails(w, g);
+        return;
+    }
     if (!g) {
         for (const char* id : {"LEVEL", "MODS", "COLLISION", "M_STATUS"}) s.setText(id, "");
         return;
@@ -999,14 +1102,18 @@ OnlineScreens::Ask OnlineScreens::stepResults(play::FrontEndWindow& w, frontend:
     if (code == C::Select2 && search->done()) {
         // REFRESH: the search again.
         sounds.play("CLICK");
-        search->searchArcade(criteria_, false);
+        if (careerGame_) {
+            search->searchCareer(careerPages_.criteria(), false);
+        } else {
+            search->searchArcade(criteria_, false);
+        }
         shownGames_.clear();
         fillResults(w);
         return {};
     }
     if (code == C::Select3) {
         sounds.play("CLICK");
-        backdropChild_ = "online_arcade_create";
+        backdropChild_ = careerGame_ ? "online_career_create" : "online_arcade_create";
         return {"", "", false, "online_bg", false};
     }
     if (code != C::Select) return {};
@@ -1015,7 +1122,7 @@ OnlineScreens::Ask OnlineScreens::stepResults(play::FrontEndWindow& w, frontend:
     sounds.play("CLICK");
     const net::online::FoundGame chosen = *g;
     search->cancel();
-    return joinFound(chosen);
+    return joinChecked(chosen);
 }
 
 } // namespace engstrom

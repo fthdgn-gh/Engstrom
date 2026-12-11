@@ -956,6 +956,16 @@ int main() {
 
     // --- searching: the filter, the entries ---
     {
+        O::CareerCriteria career;
+        career.lower = 5;
+        career.upper = 2;
+        career.criteriaType = 2;
+        career.criteria = 4;
+        career.team = 2;
+        check(O::GameSearch::careerFilter(career, false) ==
+                  "key52 = 0 and key56 = 1 and key50 >= 1 and key62 <= 5 and key61 >= 2 and key63 = 2 and key64 = 4 "
+                  "and key59 = 0 and key60 = 2",
+              "search: a career game's filter (classes overlapping, the pink slip always)");
         O::ArcadeCriteria c;
         c.minPlayers = 2;
         c.group = 3;

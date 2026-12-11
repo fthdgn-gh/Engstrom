@@ -706,6 +706,61 @@ The port: `engstrom::OnlineScreens`, `engstrom::ScoreboardScreen`,
 career, voice. The CREATE and SEARCH choices are kept in the profile's
 `settings.dat` (0x165, 0x19d) on SUBMIT, as the game does.
 
+## Online career
+
+ONLINE CAREER RACE (MODE SELECT's second row) needs the profile's career
+past its intro (Engstrom's reading of the game's "career loaded"; else
+english.txt 660) with cars in its garage (665). Then CREATE opens
+`online_career_create`, SEARCH and QUICK JOIN `online_career_search`.
+
+**CREATE**: ACCESS (691 Public / 692 Private); TEAM RACE, the drivers per
+crew (492 SOLO, 493 "2,2,2 TEAM RACE", 494 "3 ON 3 TEAM RACE"; LEFT /
+RIGHT wrap, more than one clears PINK SLIP); UPPER and LOWER CAR CLASS
+(class indices 0..7, 0 the strongest: 800..1200 bhp, 700..799, and so on
+to 0..199; RIGHT is stronger; UPPER shows its class's top power, LOWER its
+bottom, `"%d "` + 484 "bhp"; each held at 0 and 7 with no sound, the other
+bound following so that UPPER <= LOWER); CAR CRITERIA TYPE (184 None, 185
+Territory, 186 Make, 187 Model; a press sets CRITERIA to 1); CAR CRITERIA
+(territories 1..3 Japan, USA, Europe, lines 188 + v; makes 1..17, 193 + v;
+models 1..52, the car table's order, 211 + v; "None" (164) for type None,
+which does not change); PINK SLIP EVENT (on sets TEAM RACE SOLO);
+COLLISION. On opening PINK SLIP is NO, and the classes are kept within the
+garage's: UPPER no stronger than the weakest car's class, LOWER no weaker
+than the best car's. Values are yellow (0xffecc003), red (0xffbc381d) when
+the career cannot enter such a game: TEAM RACE above the crew's drivers
+(the player included), the criteria with too few matching cars, the classes
+with too few matching cars in range, PINK SLIP with 55 cars.
+
+**SEARCH**: MINIMUM PLAYERS 1..5 (above 1 clears PINK SLIP), GAME STATUS
+(Waiting, Racing, Any), TEAM RACE (1..3, Any; above 1 clears PINK SLIP), the
+classes as CREATE, CRITERIA TYPE (None, Territory, Make, Model, Any),
+CRITERIA (1..n, Any), PINK SLIP (on: TEAM RACE 1, MINIMUM PLAYERS 1),
+COLLISION (NO, YES, Any). Not ported from the original: its CRITERIA TYPE
+LEFT could not leave Model, and a TYPE press left a hidden CRITERIA of 1
+that still filtered while "Any" or "None" was shown; a type with CRITERIA
+"Any" was always refused (662). Engstrom's CRITERIA is "Any" whenever the
+type has no values, and a type with CRITERIA "Any" tests no criterion.
+
+**SUBMIT** (both) checks, in order: no cars (665), more drivers per crew
+than the crew has (661), fewer cars of the criterion in the class range
+than drivers (662), fewer of the criterion at all (663 territory, else 664),
+a pink slip with 55 cars (1614); each refusal is a CONTINUE box. A pink
+slip also needs autosave on (the original's box for that has no text);
+Engstrom always autosaves. The choices are kept in the profile's
+`settings.dat` (CREATE at 0x1b1, SEARCH at 0x1f9).
+
+**The results** (`online_career_results`): a row is grey when the career
+could not enter its game (the checks above, the pink slip's aside); the
+details are STATUS, TEAM RACE, UPPER / LOWER CAR CLASS, CRITERIA TYPE,
+CRITERIA, PINKSLIP (no COLLISION). Choosing a game (and QUICK JOIN's
+pick, and a friend's game) runs the checks first. Joining a team race
+brings the player and the crew mates' places (":CPU1", ":CPU2"), as the
+host's own.
+
+The port: `engstrom::OnlineCareerScreens`, `game::career` online_career.
+Not yet: the session after the lobby (race type, SELECT DRIVERS, SELECT
+CARS, GRID, team races' points, pink slips).
+
 ## Open
 
 - The startup screen's real duration, and whether the disclaimer's 5 s

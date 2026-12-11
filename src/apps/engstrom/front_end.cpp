@@ -191,6 +191,8 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "onlineaccount") online_.openForm(w, core::toLower(name) == "online_create_gs");
         if (kind == "onlinemain") online_.openMain(w);
         if (kind == "onlinearcadecreate") online_.openArcadeCreate(w);
+        if (kind == "onlinecareercreate") online_.openCareerCreate(w);
+        if (kind == "onlinecareersearch") online_.openCareerSearch(w);
         if (kind == "onlinearcadesearch") online_.openSearch(w);
         if (kind == "onlinearcaderesults") online_.openResults(w);
         if (kind == "onlinestats") online_.openScoreboard(w);
@@ -2022,6 +2024,10 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         followOnline(name, online_.stepScoreboard(window(name), code, sounds_, seconds));
     } else if (kind == "onlinearcadesearch") {
         followOnline(name, online_.stepSearch(window(name), code, sounds_, chosenProfile_));
+    } else if (kind == "onlinecareercreate") {
+        followOnline(name, online_.stepCareerCreate(window(name), code, sounds_, chosenProfile_));
+    } else if (kind == "onlinecareersearch") {
+        followOnline(name, online_.stepCareerSearch(window(name), code, sounds_, chosenProfile_));
     } else if (kind == "onlinearcadecreate") {
         followOnline(name, online_.stepArcadeCreate(window(name), code, sounds_, chosenProfile_));
     } else if (kind == "splitcar") {

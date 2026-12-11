@@ -75,6 +75,11 @@ public:
     int noticeLine() const { return noticeLine_; }
 
     game::career::Career* career() { return career_.get(); }
+    // The online career's view of the profile's career (docs/formats/
+    // front-end.md, "Online career"): the one open, else the one saved;
+    // null when the profile has none past its intro (the game's "no career
+    // save game").
+    game::career::Career* onlineCareer();
     CareerCalendar* calendar() { return calendar_.get(); }
 
     // The header: CASH and DATE as they are now.
@@ -82,6 +87,8 @@ public:
 
 private:
     bool loadData();
+    // The career open, else the profile's read; false when there is none.
+    bool loadSaved();
     std::string line(int n) const;
 
     std::string gameDir_;
@@ -93,6 +100,8 @@ private:
     std::shared_ptr<const game::career::CareerData> data_;
     core::CrtRandom random_;
     std::unique_ptr<game::career::Career> career_;
+    std::string careerOf_;  // the profile career_ is of
+    std::string profileName() const { return profile_.name ? profile_.name() : std::string(); }
     std::unique_ptr<CareerCalendar> calendar_;
     int noticeLine_ = 0;
 };

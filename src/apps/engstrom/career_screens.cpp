@@ -46,6 +46,7 @@ CareerScreens::Entry CareerScreens::enter() {
     // continued or begun again; otherwise a new one begins.
     if (!loadData()) return Entry::Failed;
     career_ = std::make_unique<game::career::Career>(data_, random_);
+    careerOf_ = profileName();
     if (profile_.crew) career_->setPlayerCrew(profile_.crew());
     calendar_ = std::make_unique<CareerCalendar>(*career_, strings_);
     if (profile_.read) {
@@ -138,22 +139,33 @@ bool CareerScreens::save() {
     return true;
 }
 
-bool CareerScreens::cheat(const std::function<void(game::career::Career&, const std::string& playerName)>& apply) {
-    if (!career_) {
-        if (!profile_.read || !loadData()) return false;
-        const auto section = profile_.read();
-        if (!section) return false;
-        try {
-            auto career = std::make_unique<game::career::Career>(data_, random_);
-            if (profile_.crew) career->setPlayerCrew(profile_.crew());
-            career->load(game::career::readCareerSave(*section), readAdded());
-            career_ = std::move(career);
-            calendar_ = std::make_unique<CareerCalendar>(*career_, strings_);
-        } catch (const std::exception& e) {
-            core::logWarning(std::string("cheats: the career could not be read: ") + e.what());
-            return false;
-        }
+bool CareerScreens::loadSaved() {
+    // (Another profile's career open: the profile's own read instead.)
+    if (career_ && careerOf_ == profileName()) return true;
+    if (!profile_.read || !loadData()) return false;
+    const auto section = profile_.read();
+    if (!section) return false;
+    try {
+        auto career = std::make_unique<game::career::Career>(data_, random_);
+        if (profile_.crew) career->setPlayerCrew(profile_.crew());
+        career->load(game::career::readCareerSave(*section), readAdded());
+        career_ = std::move(career);
+        careerOf_ = profileName();
+        calendar_ = std::make_unique<CareerCalendar>(*career_, strings_);
+    } catch (const std::exception& e) {
+        core::logWarning(std::string("career: the profile's career could not be read: ") + e.what());
+        return false;
     }
+    return true;
+}
+
+game::career::Career* CareerScreens::onlineCareer() {
+    if (!loadSaved() || !career_->state().introDone) return nullptr;
+    return career_.get();
+}
+
+bool CareerScreens::cheat(const std::function<void(game::career::Career&, const std::string& playerName)>& apply) {
+    if (!loadSaved()) return false;
     apply(*career_, profile_.name ? profile_.name() : std::string());
     return save();
 }

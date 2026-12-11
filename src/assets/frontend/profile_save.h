@@ -87,4 +87,15 @@ struct OnlineArcadeChoices {
 OnlineArcadeChoices readOnlineArcade(const std::vector<uint8_t>& settings);
 bool writeOnlineArcade(std::vector<uint8_t>& settings, const OnlineArcadeChoices& choices);
 
+// The online career pages' choices (settings.dat 0x1b1 CREATE, 0x1f9
+// SEARCH; docs/formats/saves.md): CREATE's access, team, lower and upper
+// class, criteria type, criteria, pink slip, collision; SEARCH's minimum
+// players, status, then the same from team (9999 "Any").
+struct OnlineCareerChoices {
+    std::array<int, 8> create{0, 1, 7, 0, 0, 0, 0, 1};
+    std::array<int, 9> search{1, 9999, 9999, 7, 0, 9999, 9999, 0, 9999};
+};
+OnlineCareerChoices readOnlineCareer(const std::vector<uint8_t>& settings);
+bool writeOnlineCareer(std::vector<uint8_t>& settings, const OnlineCareerChoices& choices);
+
 } // namespace assets
