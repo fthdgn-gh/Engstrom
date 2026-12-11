@@ -142,6 +142,7 @@ public:
         // each car's player in it, in the entries' order.
         net::lan::LanSession* lan = nullptr;
         std::vector<LanRace::Key> lanCars;
+        bool carsCollide = true;  // false: an online game's COLLISION NO
         // The game's exposure (play::Exposure; needs the motion blur's
         // image). The game sets it on (the viewer leaves it off; whether
         // the game runs it in a race is open); with `options`, only while
@@ -392,9 +393,9 @@ private:
     void followCar(ViewCameras& view, int target, const input::Actions* a, bool finished, float seconds,
                    bool openingEnded);
     bool chasing_ = false;
-    bool driving_ = false;       // the player drives (the motion blur is made then)
-    int followed_ = -1;          // the car the cameras follow; -1 the player's
-    bool spectateHeld_ = false;  // a watched race's car switch held
+    bool driving_ = false;          // the player drives (the motion blur is made then)
+    int followed_ = -1;             // the car the cameras follow; -1 the player's
+    bool spectateHeld_ = false;     // a watched race's car switch held
     bool lanNetworkError_ = false;  // a LAN race's network lost: its box shown
     // The name tags (docs/formats/opponents.md, "Name tags"): by car, and
     // how long they still show (>= 0; else the panic marks).

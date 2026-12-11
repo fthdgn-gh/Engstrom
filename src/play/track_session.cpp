@@ -286,6 +286,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
     // A LAN race: the other machines' cars driven by theirs; no track intro
     // (the start waits for the session's clock).
     if (driver_ && c.lan) lan_ = std::make_unique<LanRace>(*c.lan, c.lanCars, driver_->session());
+    if (driver_) driver_->session().setCarsCollide(c.carsCollide);
     if (driver_ && c.race && !c.replay && !c.attract && c.intro && c.race->type != "Solo" && !c.lan) {
         opening_ = std::make_unique<RaceOpening>(c.gameDir, c.track, *track_, collision_.get(), *driver_, recording_);
     }
@@ -1646,7 +1647,8 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
                     const std::vector<std::string>& strings = screen_->strings();
                     if (watcher || nameTagTimer_ > 0.0f) {
                         std::vector<std::string> labels(size_t(session.carCount()));
-                        for (int i = 0; i < session.carCount(); ++i) labels[size_t(i)] = lan_->label(session, i, strings);
+                        for (int i = 0; i < session.carCount(); ++i)
+                            labels[size_t(i)] = lan_->label(session, i, strings);
                         drawOnlineLabels(device_, *screen_->window(), session, pv, labels,
                                          watcher ? driver_->viewedIndex() : -1);
                     }

@@ -449,7 +449,8 @@ void RaceSession::step() {
         }
         car.offroad.apply(*car.vehicle, kStep, wet_);
         car.controls = c;
-        car.vehicle->step(kStep, c, ground_, vehicles);
+        static const std::vector<physics::Vehicle*> kNone;
+        car.vehicle->step(kStep, c, ground_, carsCollide_ ? vehicles : kNone);
         if (phase_ == Phase::Countdown) {
             // Held still: the game sets each car's velocity to (0, 0.001, 0)
             // m/s in its frame after every step, its turning kept.

@@ -747,6 +747,7 @@ SessionEnd runSession(Session& session) {
                 if (net::lan::LanSession* session = frontEnd.lanRaceSession()) {
                     c.lan = session;
                     c.lanCars = frontEnd.lanRaceCars();
+                    c.carsCollide = frontEnd.lanCarsCollide();
                 }
                 // Split screen: the two players on the devices split_selcar gave them.
                 if (const auto seats = frontEnd.raceSeats()) {

@@ -480,6 +480,7 @@ OnlineScreens::Ask OnlineScreens::stepArcadeCreate(play::FrontEndWindow& w, fron
     session.host(std::u16string(nick_.begin(), nick_.end()), {net::lan::LocalPlayer{name.substr(0, 16), {}}},
                  kMostPlayers);
     play_->host(hostedGame());
+    raceCollision_ = arcade_.collision;
     creating_ = true;
     creatingFor_ = 0;
     return {"", "online_creating", false, "", false};
@@ -595,12 +596,17 @@ OnlineScreens::Ask OnlineScreens::stepQuick(float seconds) {
     return joinFound(search->found()[size_t(pick)]);
 }
 
+bool OnlineScreens::carsCollide() const {
+    return !lan_.online() || raceCollision_ != 0;
+}
+
 OnlineScreens::Ask OnlineScreens::joinFound(const net::online::FoundGame& game) {
     net::lan::LanSession* s = lan_.session();
     if (!s || !play_) return {};
     if (s->inSession()) s->leave();
     const std::string name = profileName_.empty() ? std::string("PLAYER") : profileName_;
     play_->join(game, 1);
+    raceCollision_ = game.collision;
     s->joinStarted({net::lan::LocalPlayer{name.substr(0, 16), {}}});
     lan_.setJoining();
     return {"", "online_joining", true, "", false};

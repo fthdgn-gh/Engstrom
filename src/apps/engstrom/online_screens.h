@@ -32,6 +32,9 @@ namespace engstrom {
 
 class OnlineScreens {
 public:
+    // The race's cars hit one another: false only in an online game with
+    // COLLISION NO (a LAN game's cars always do).
+    bool carsCollide() const;
     OnlineScreens(const std::vector<std::string>& strings, const std::vector<std::string>& jetText, LanScreens& lan);
     ~OnlineScreens();
 
@@ -127,6 +130,7 @@ private:
     void startLogin();
     void showArcade(play::FrontEndWindow& w) const;
     void showGroupCars(play::FrontEndWindow& w, frontend::UiSounds& sounds);
+    int raceCollision_ = 1;  // the online game's COLLISION (hosted or joined)
     static void showCarPanel(play::FrontEndWindow& w, bool show);
     net::online::HostedGame hostedGame() const;
     void keepListing();

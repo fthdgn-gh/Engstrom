@@ -163,6 +163,9 @@ public:
 
     // Car `car` driven from another machine from now on (null: the AI again).
     void setRemote(int car, RemoteDriver* driver) { cars_[size_t(car)].remote = driver; }
+    // An online game's COLLISION NO: the cars pass through one another
+    // (track contact unchanged).
+    void setCarsCollide(bool on) { carsCollide_ = on; }
     // A remote car finishes when its machine says so, at the race time it
     // sent (its crossing here, a moment off, does not count).
     void finishRemote(int car, float raceTime);
@@ -468,6 +471,7 @@ private:
     float leadHold_ = 0, leadPause_ = 0;
     bool leadTiming_ = false;
     void trackLeader();
+    bool carsCollide_ = true;
     std::vector<Car> cars_;
     Phase phase_ = Phase::Countdown;
     float clock_;  // race time; negative during the countdown

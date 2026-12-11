@@ -625,6 +625,11 @@ While PERFORMANCE GROUP has the focus the CARS IN GROUP panel (every
 `CARMENU` element) shows the group's cars (ALL CARS: one line, 1910; Any:
 none), with a swoosh as it shows and hides. On a field the footer shows
 CHANGE with its arrows, on SUBMIT the SUBMIT key (SEARCH the same).
+COLLISION NO (an online setting only: a LAN game's cars always collide)
+takes every car out of the contacts between bodies for the race: the cars
+pass through one another, the track's contact unchanged. Whether they also
+pass through the knock-over props is the original's rule too; Engstrom's
+props are not placed by any race.
 
 **SEARCH** (`online_arcade_search`; QUICK JOIN opens it too): MINIMUM
 PLAYERS, STATUS (Waiting 667 / Racing 666 / Any 668), PERFORMANCE GROUP,
