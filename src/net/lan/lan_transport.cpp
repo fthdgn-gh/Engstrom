@@ -73,6 +73,12 @@ uint32_t LanTransport::addPeer(uint32_t id, const Address& address, int players)
     return id;
 }
 
+void LanTransport::joinRefused() {
+    if (mode_ != Mode::Joining) return;
+    core::logInfo("lan: the game is full");
+    endGame(LanEvent::Kind::Refused, false);
+}
+
 bool LanTransport::sendDatagram(const Address& to, const std::vector<uint8_t>& data) {
     return gamePort_.send(to, data.data(), data.size());
 }

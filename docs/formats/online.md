@@ -329,3 +329,53 @@ byte is 0.
 **Failures**: 1 no CONNECT in 60 s (or a CONNECT with finished 1), 2 the
 INIT or PING tries used up (or finished 2), 3 another CONNECT error. The
 game itself cancels a negotiation after 20 s.
+
+## Joining
+
+Once a joiner has picked a game from the list, the matchmaking brings the
+machines together; the LAN game's session then runs as on a LAN. Its
+messages are the LAN transport's type 0xd2, always reliable, sent to
+addresses that need not be machines of the game yet:
+
+| Kind | Name | Size | After `D2 C8 2A <kind>` | From, to |
+|---|---|---|---|---|
+| 0 | JOIN | 0x2c | `[4]` 1 sent directly, 0 after a negotiation; `[8]` the joiner's public address; `[0x18]` its private address; `[0x28]` its players | joiner to host |
+| 1 | REFUSED | 4 | | host to joiner: no room |
+| 2 | NEGOTIATE | 0x14 | `[4]` cookie, `[8]` the other client's machine id, `[0xc]` its players, `[0x10]` client index | host to two clients |
+| 3 | PEER | 0x1c | `[4]` an address, `[0x14]` a machine id, `[0x18]` its players | host to clients |
+
+Numbers are little-endian; addresses are the 16-byte `sockaddr_in` of
+[network.md](network.md). The joiner's public address is the one the master
+told it, with **its own game port**; its private address, its first local
+one with that port.
+
+**The joiner** chooses, from the game's flags in the list:
+
+1. the host has a private address (flag 2) and the same public address as
+   ours: JOIN, direct, to the host's private address at **our own** game
+   port (the original's choice: both use 8667);
+2. else the host is reached directly (flag 1): JOIN, direct, to its public
+   address;
+3. else a negotiation: a random cookie goes to the host through the master
+   (the list server passes it on, the host's reports hear of it), and both
+   negotiate, the joiner as index 1. Done, the joiner sends JOIN (not
+   direct) to the address reached.
+
+The join counts as the transport's: the host's 15 s give-up covers it all,
+and a failed negotiation shows only as that give-up.
+
+**The host**, on a JOIN (one not sent directly is taken only after a
+negotiation, from the address it reached):
+
+1. adds the joiner as a machine of the game (a new id), or answers REFUSED
+   when its players do not fit;
+2. sends it PEER with id 0 (itself, the address all zeros: the joiner takes
+   the address it joined) and the host's players;
+3. for each client already in: behind the same public address, each gets a
+   PEER with the other's private address; otherwise a random cookie and a
+   NEGOTIATE to each, index 0 to the older client and 1 to the new one.
+   After such a negotiation the two add each other; nothing more is sent.
+
+A PEER with id 0 completes the join; any other adds that machine. The host
+answers a negotiation cookie from its reports as index 0. One negotiation
+runs at a time (16 more may wait); each is given up after 20 s.

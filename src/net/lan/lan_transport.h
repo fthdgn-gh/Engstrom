@@ -110,6 +110,10 @@ public:
     // kEveryone when the game has no room for `players`. On a client the id
     // the host gave (kHost: the join is complete).
     uint32_t addPeer(uint32_t id, const Address& address, int players);
+    // The online host refused us (its own message, as 0xda here).
+    void joinRefused();
+    // This machine's players.
+    int localPlayers() const { return localPlayers_; }
     // The game port's number (the one the master server is told).
     uint16_t gamePort() const { return hooks_.gamePort; }
 

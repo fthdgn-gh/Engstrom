@@ -2,10 +2,12 @@
 // servers' names, the availability check, the hosting reports with a fake
 // master (heartbeats, timings, the challenge, echoes, client messages).
 
+#include "net/lan/lan_transport.h"
 #include "net/online/accounts.h"
 #include "net/online/availability.h"
 #include "net/online/gamespy.h"
 #include "net/online/hosting_reports.h"
+#include "net/online/matchmaking.h"
 #include "net/online/nat_negotiation.h"
 #include "test_network.h"
 
@@ -381,6 +383,93 @@ int main() {
         for (int i = 0; i < 60 * 17; ++i) alone.update(1.0f / 60);
         check(alone.result() == O::NatNegotiation::Result::Failed && alone.failure() == 2,
               "natneg: no servers: fails after the INIT tries (about 16 s)");
+    }
+
+    // --- matchmaking: a host and two joiners behind one router ---
+    {
+        using net::lan::LanEvent;
+        using net::lan::LanTransport;
+        test::Network network;
+        struct Machine {
+            test::Network::Endpoint search, gamePort;
+            std::unique_ptr<LanTransport> lan;
+            std::unique_ptr<O::Matchmaking> match;
+            std::vector<LanEvent> events;
+        };
+        Machine m[3];
+        const uint32_t ips[3] = {0x01010101, 0x0a000002, 0x0a000003};  // the host; two clients on one LAN
+        uint32_t seed = 7;
+        for (int i = 0; i < 3; ++i) {
+            for (auto* e : {&m[i].search, &m[i].gamePort}) e->network = &network;
+            m[i].search.self = {ips[i], 8666};
+            m[i].gamePort.self = {ips[i], 8667};
+            network.endpoints[{ips[i], 8666}] = &m[i].search;
+            network.endpoints[{ips[i], 8667}] = &m[i].gamePort;
+            LanTransport::Hooks h;
+            h.random = [&seed] { return seed = seed * 1103515245u + 12345u; };
+            m[i].lan = std::make_unique<LanTransport>(m[i].search, m[i].gamePort, h);
+            O::Matchmaking::Hooks mh;
+            mh.random = h.random;
+            mh.privateIp = ips[i];
+            m[i].match = std::make_unique<O::Matchmaking>(*m[i].lan, mh);
+        }
+        const auto run = [&](int frames) {
+            for (int f = 0; f < frames; ++f) {
+                for (auto& x : m) {
+                    x.lan->update(1.0f / 60);
+                    x.match->update(1.0f / 60);
+                    for (auto& e : x.lan->takeEvents()) x.events.push_back(e);
+                }
+            }
+        };
+        const auto has = [](const Machine& x, LanEvent::Kind k) {
+            for (const auto& e : x.events) {
+                if (e.kind == k) return true;
+            }
+            return false;
+        };
+        m[0].lan->host(u"fthdgn", 1, 3);
+        O::ListedGame listed;
+        listed.publicAddress = {ips[0], 8667};
+        listed.flags = 1;  // reached directly
+        m[1].match->join(listed, 1, 0x02020202);
+        run(10);
+        check(has(m[1], LanEvent::Kind::Joined) && m[0].lan->machines().size() == 1, "matchmaking: a direct join");
+        m[2].match->join(listed, 1, 0x02020202);
+        run(10);
+        check(has(m[2], LanEvent::Kind::Joined) && m[0].lan->machines().size() == 2, "matchmaking: a second join");
+        check(m[1].lan->machines().size() == 2 && m[2].lan->machines().size() == 2,
+              "matchmaking: the two clients, behind one router, know each other");
+
+        // A third joiner: no room (most 3).
+        test::Network::Endpoint s4, g4;
+        s4.network = g4.network = &network;
+        s4.self = {0x03030303, 8666};
+        g4.self = {0x03030303, 8667};
+        network.endpoints[{s4.self.ip, 8666}] = &s4;
+        network.endpoints[{g4.self.ip, 8667}] = &g4;
+        LanTransport t4(s4, g4, {});
+        O::Matchmaking mm4(t4, {});
+        std::vector<LanEvent> e4;
+        mm4.join(listed, 1, 0x03030303);
+        for (int f = 0; f < 10; ++f) {
+            run(1);
+            t4.update(1.0f / 60);
+            mm4.update(1.0f / 60);
+            for (auto& e : t4.takeEvents()) e4.push_back(e);
+        }
+        bool refused = false;
+        for (const auto& e : e4) refused |= e.kind == LanEvent::Kind::Refused;
+        check(refused, "matchmaking: a full game refuses");
+    }
+    {
+        const auto j = O::Matchmaking::joinMessage(true, {0x02020202, 8667}, {0x0a000002, 8667}, 1);
+        check(j.size() == 0x2c && j[0] == 0xd2 && j[1] == 0xc8 && j[2] == 0x2a && j[3] == 0 && j[4] == 1 && j[8] == 2 &&
+                  j[0xa] == 0x21 && j[0xb] == 0xdb && j[0xc] == 2 && j[0x28] == 1,
+              "matchmaking: the JOIN's bytes");
+        const auto n = O::Matchmaking::negotiateMessage(0x11223344, 5, 2, 1);
+        check(n.size() == 0x14 && n[3] == 2 && n[4] == 0x44 && n[8] == 5 && n[0xc] == 2 && n[0x10] == 1,
+              "matchmaking: the NEGOTIATE's bytes");
     }
 
     std::printf(failures ? "%d failed\n" : "all passed\n", failures);
