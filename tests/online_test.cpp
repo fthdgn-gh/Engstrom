@@ -8,6 +8,7 @@
 #include "net/online/friends.h"
 #include "net/online/gamespy.h"
 #include "net/online/hosting_reports.h"
+#include "net/online/http_get.h"
 #include "net/online/matchmaking.h"
 #include "net/online/nat_negotiation.h"
 #include "net/online/online_login.h"
@@ -339,6 +340,34 @@ int main() {
         const bool waiting = silent.state() == S::State::Authenticating;
         for (int i = 0; i < 10; ++i) silent.update(0.1f);
         check(waiting && silent.state() == S::State::Failed && quietServer, "stats: given up after 10 s");
+    }
+
+    // --- the leaderboards' requests ---
+    {
+        check(
+            O::leaderboardPath("juicedpc", 25, 7, 10) == "/juicedpc/leaderboard.asp?leaderboard=25&pid=7&rows=10&v=3" &&
+                O::recordsPath("juicedpc", 12) == "/juicedpc/records.asp?v=2&leaderboard=12" &&
+                O::leaderboardPagePath("juicedpc", 4) == "/juicedpc/leaderboard_4.html" &&
+                O::userStatsPath("juicedpc", 1, {7, 8}) == "/juicedpc/userstats.asp?v=2&ps=1&lb=1&pid0=7&pid1=8" &&
+                O::userStatsPath("juicedpc", 4, {7}) == "/juicedpc/userstats.asp?lb=4&pid0=7",
+            "leaderboards: the addresses as the original's");
+        FakeNetwork n;
+        n.names = {{"gamestats.example.net", 0x0b000009}};
+        O::HttpGet get(n, "gamestats.example.net", "/juicedpc/records.asp?v=2&leaderboard=1");
+        for (int i = 0; i < 3; ++i) get.update(0.1f);
+        check(n.connections.size() == 1 && n.connections[0].first == Address{0x0b000009, 80}, "http: port 80");
+        net::Stream& server = *n.connections[0].second;
+        std::vector<uint8_t> b;
+        server.receive(b);
+        const std::string request(b.begin(), b.end());
+        check(request.rfind("GET /juicedpc/records.asp?v=2&leaderboard=1 HTTP/1.0\r\nHost: gamestats.example.net\r\n",
+                            0) == 0,
+              "http: the request");
+        server.send(std::string("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\nrow1\nrow2\n"));
+        server.close();
+        get.update(0.1f);
+        check(get.state() == O::HttpGet::State::Done && get.status() == 200 && get.body() == "row1\nrow2\n",
+              "http: the answer's status and body");
     }
 
     // --- the ciphers, against values taken from the original's own code ---

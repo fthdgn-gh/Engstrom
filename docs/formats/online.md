@@ -356,6 +356,23 @@ sent on the next connection; Engstrom does not. What each game reports
 
 The port: `net::online::StatsConnection`.
 
+## Leaderboards
+
+The scoreboard and the players' own stats are plain HTTP GETs to
+`gamestats.<domain>` (port 80), paths under `/<game>/`:
+
+| Asked | Path |
+|---|---|
+| a table around a player | `leaderboard.asp?leaderboard=<lb>&pid=<profile>&rows=<rows>&v=3` |
+| a board's record (one row, no player) | `records.asp?v=2&leaderboard=<lb>` |
+| a table with no player | `leaderboard_<lb>.html` |
+| players' own stats | `userstats.asp?v=2&ps=1&lb=1` (board 1) or `userstats.asp?lb=<lb>`, then `&pid0=<p>&pid1=<p>...` |
+
+The boards: 1 the world ranking, 4 pink slips, 10 + district the Show Off
+scores, 20 + route the lap times. The answers' layout is not written up yet.
+
+The port: `net::online::HttpGet` and the paths beside it.
+
 ## Getting through routers
 
 Two machines behind home routers cannot simply send to each other. When

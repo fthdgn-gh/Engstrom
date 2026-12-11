@@ -18,6 +18,7 @@ add_library(engstrom_net STATIC
     online/friends.cpp
     online/gamespy.cpp
     online/hosting_reports.cpp
+    online/http_get.cpp
     online/matchmaking.cpp
     online/nat_negotiation.cpp
     online/online_login.cpp
