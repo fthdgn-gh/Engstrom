@@ -395,7 +395,7 @@ other skipped); s = 0 with n = 2 counts 1. Then the gap d = own − other
 it. Above 9,999,999 it starts again at 10000. Two players at 10000: the
 winner 10010, the other 9990.
 
-The port: `net::online::StatsConnection`, `StatsGame`, `ratingAfterRace`.
+The port: `net::online::StatsConnection`, `StatsGame`, `ratingAfterRace`; `OnlineStats` keeps it all while logged in (the connection made again 10 s after it drops, the results kept until it is up, the player's stats read back every 5 s).
 
 ## Leaderboards
 

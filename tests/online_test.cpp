@@ -13,6 +13,7 @@
 #include "net/online/nat_negotiation.h"
 #include "net/online/online_login.h"
 #include "net/online/online_play.h"
+#include "net/online/online_stats.h"
 #include "net/online/server_list.h"
 #include "net/online/stats_connection.h"
 #include "net/online/stats_report.h"
@@ -402,6 +403,59 @@ int main() {
             O::readStatsTable("2\n9\n1\nAlice\n61234\n12\n285\n158200\n2\nBob\n62000\n3\n200\n150000\n\n", 6, 1);
         check(t.total == 9 && t.rows.size() == 2 && t.rows[0][1] == "Alice" && t.rows[1][2] == "62000",
               "stats: a lap-times table");
+    }
+
+    // --- the stats while logged in ---
+    {
+        using S = O::StatsConnection;
+        FakeNetwork n;
+        const O::Game game;
+        const O::Servers servers = O::Servers::forDomain(game, "example.net");
+        n.names = {{servers.stats, 0x0b000005}, {servers.leaderboards, 0x0b000006}};
+        O::OnlineStats stats(n, game, servers, {7, "racer", "pw"}, 500);
+        stats.lapTime(5, 12, 285, 61.234f, 158.2f);  // before the server is up: kept
+        for (int i = 0; i < 3; ++i) stats.update(0.1f);
+        const auto server = [&](uint16_t port) -> net::Stream* {
+            for (auto& [to, s] : n.connections) {
+                if (to.port == port) return s.get();
+            }
+            return nullptr;
+        };
+        net::Stream* gs = server(29920);
+        check(gs != nullptr, "online stats: connected to the stats server");
+        const auto take = [](net::Stream& s) {
+            std::vector<uint8_t> b;
+            s.receive(b);
+            return std::string(b.begin(), b.end());
+        };
+        if (gs) {
+            gs->send(S::xorText("\\basic\\\\secure\\\\challenge\\XYZXYZXYZXYZXYZXYZXYZ\\"));
+            stats.update(0.1f);
+            take(*gs);
+            gs->send(S::xorText("\\lc\\2\\sesskey\\77") + "\\final\\");
+            stats.update(0.1f);
+            std::string sent;
+            for (const std::string& m : {take(*gs)}) sent = m;
+            const std::string plain = S::xorText(sent);
+            check(plain.find("ewgame") != std::string::npos && sent.find("\\final\\") != std::string::npos &&
+                      S::xorText(sent.substr(sent.find("\\final\\") + 7)).find("\\updgame\\\\sesskey\\500\\") == 0,
+                  "online stats: the kept lap sent once the server is up");
+        }
+        for (int i = 0; i < 60; ++i) stats.update(0.1f);
+        net::Stream* web = server(80);
+        check(web != nullptr, "online stats: the player's stats asked");
+        if (web) {
+            const std::string request = take(*web);
+            check(request.find("/juicedpc/userstats.asp?v=2&ps=1&lb=1&pid0=7 ") != std::string::npos,
+                  "online stats: userstats for the player");
+            web->send(std::string("HTTP/1.0 200 OK\r\n\r\n10020\n3\n1\n0\n1\n12\n0\n0\n0\n"));
+            web->close();
+            stats.update(0.1f);
+            stats.update(0.1f);
+            check(stats.own().known && stats.own().rating == 10000 && stats.own().disconnects == 1 &&
+                      stats.own().losses == 2,
+                  "online stats: a race still going on the server is a disconnect (-20)");
+        }
     }
 
     // --- the ciphers, against values taken from the original's own code ---

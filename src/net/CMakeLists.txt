@@ -24,6 +24,7 @@ add_library(engstrom_net STATIC
     online/online_login.cpp
     online/online_network.cpp
     online/online_play.cpp
+    online/online_stats.cpp
     online/server_list.cpp
     online/stats_report.cpp
     online/stats_connection.cpp
