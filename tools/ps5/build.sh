@@ -162,6 +162,13 @@ tail -1 "$build/build.log"
 title_id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["titleId"])' "$here/cmake/ps5/sce_sys/param.json")
 app=$dist/$title_id
 [[ -f $app/eboot.bin ]] || die "no $app/eboot.bin after the link"
+
+step "5b. the graft loader helper (tools/ps5/graft), bundled in the title"
+rm -f "$here/tools/ps5/graft/engstrom-graft.elf"
+make -C "$here/tools/ps5/graft" PS5_PAYLOAD_SDK="$sdk" TITLE_ID="$title_id" || die "building the graft helper"
+cp "$here/tools/ps5/graft/engstrom-graft.elf" "$app/engstrom-graft.elf"
+echo "engstrom-graft.elf -> $app/"
+
 {
     echo "Engstrom PS5 build, $(date -u '+%Y-%m-%d %H:%M UTC')"
     echo "Engstrom $(git -C "$here" rev-parse HEAD 2> /dev/null || echo 'not committed')$(git -C "$here" diff --quiet 2> /dev/null || echo ' (with local changes)')"

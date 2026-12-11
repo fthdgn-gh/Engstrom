@@ -91,19 +91,37 @@ it (the `ps5` job's `-ps5-pkg` artifact).
 The game files and Engstrom's own files are in `/data/engstrom` (the one
 path `kPs5DataDir` in `platform_sdl3.cpp`). A packaged title cannot see
 `/data` from inside its sandbox, and we do not want to depend on
-ShadowMountPlus. Instead a small **loader payload**, pushed to the console's
-ELF loader (port 9021) at launch, grafts the real `/data/engstrom` into the
-running Engstrom process's sandbox — scoped to that one folder, not the
-whole filesystem — using the documented `ps5-payload-sdk` kernel helpers
-(`kernel_get_proc_filedesc`, the `FD_JDIR` sandbox vnode, and a scoped
-nullfs mount). After that Engstrom's own `open("/data/engstrom/...")`
-resolves there, with no mount daemon and no files bundled in the package.
+ShadowMountPlus. Instead a small **loader helper** (`tools/ps5/graft/`)
+grafts the real `/data/engstrom` into the game's sandbox — scoped to that one
+folder, not the whole filesystem — with no mount daemon and no game files
+bundled in the package.
 
-The payload can land a moment after the app starts, so on PS5 the game
-retries the folder search for up to 15 seconds before the "files not found"
-screen (`resolveGameFolderOnPlatform` in `main.cpp`); a late push still
-recovers. Requires a jailbroken console with kstuff active and the ELF
-loader listening (the user's setup: firmware 12.60).
+The helper (`engstrom-graft.elf`) is built in step 5b of `tools/ps5/build.sh`
+and shipped inside the package at `/app0`. At startup, before it reads its
+files, Engstrom hands the helper to the console's ELF loader itself
+(`pushGraftPayload` in `main.cpp`): it streams the raw ELF over a TCP
+connection to `127.0.0.1:9021` and closes, the way `prospero-deploy` does,
+and the loader runs it. So there is no manual step; the one requirement is a
+jailbroken console with the ELF loader listening. (`tools/ps5/graft.sh`
+`<host>` can still push it by hand for a test.)
+
+The helper swaps its own sandbox root for the kernel root (the
+`ps5-payload-sdk` `list_files` pattern), then looks in `/mnt/sandbox` for the
+title's sandbox dir (`PPSA98371_<n>`) and nullfs-binds `/data/engstrom` onto
+the same path inside it. After that Engstrom's own `open("/data/engstrom/...")`
+resolves there. It writes `/data/engstrom/graft-result.txt` as a record.
+
+Two wrinkles the helper handles, both found on the console (2026-12-11):
+a launch makes a protected base sandbox `PPSA98371_000` that refuses the
+mount (`EPERM`) as well as the writable `PPSA98371_001` the game runs in, so
+the helper skips any sandbox that already has the files and grafts the one
+that does not; and a crashed run leaves a stale sandbox behind, so it keeps
+polling to catch the live one. The game also retries the folder search for
+up to 15 s before the "files not found" screen
+(`resolveGameFolderOnPlatform` in `main.cpp`), covering the gap between the
+push and the graft landing. The graft itself is proven end to end on firmware
+12.60 with kstuff (read and write both work through the mount); the
+self-push over `127.0.0.1:9021` is the remaining thing to confirm live.
 
 ## The console's specifics
 

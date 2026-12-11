@@ -53,10 +53,19 @@
 #include <ctime>
 #include <exception>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
+
+#ifdef __PROSPERO__
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
 
 #ifdef __APPLE__
 #include <TargetConditionals.h>
@@ -964,16 +973,71 @@ SessionEnd runSession(Session& session) {
     return frontEnd.modsChanged() ? SessionEnd::ModsChanged : SessionEnd::Quit;
 }
 
+#ifdef __PROSPERO__
+// Hand the bundled graft helper (/app0/engstrom-graft.elf) to the console's
+// ELF loader on 127.0.0.1:9021, the way prospero-deploy does: stream the raw
+// ELF over a TCP connection and close. The loader runs it, and it grafts
+// /data/engstrom into this app's sandbox (docs/port/ps5.md, "Reading the game
+// files"). Best effort: if the loader is not listening we just log it and the
+// "files not found" screen follows as before.
+void pushGraftPayload(const std::string& programFolder) {
+    const std::string path = programFolder + "/engstrom-graft.elf";
+    std::ifstream file(path, std::ios::binary);
+    if (!file) {
+        core::logInfo("graft: no helper at " + path);
+        return;
+    }
+    const std::vector<char> elf((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    if (elf.empty()) {
+        core::logInfo("graft: the helper is empty");
+        return;
+    }
+
+    const int sock = socket(AF_INET, SOCK_STREAM, 0);
+    if (sock < 0) {
+        core::logInfo("graft: socket() failed");
+        return;
+    }
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(9021);
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    if (connect(sock, reinterpret_cast<sockaddr*>(&addr), sizeof addr) != 0) {
+        core::logInfo("graft: the ELF loader is not listening on 127.0.0.1:9021");
+        close(sock);
+        return;
+    }
+    size_t sent = 0;
+    while (sent < elf.size()) {
+        const ssize_t n = send(sock, elf.data() + sent, elf.size() - sent, 0);
+        if (n <= 0) break;
+        sent += static_cast<size_t>(n);
+    }
+    shutdown(sock, SHUT_WR); // the loader runs the ELF once it reads EOF
+    close(sock);
+    core::logInfo("graft: sent the helper to the ELF loader (" + std::to_string(sent) + " bytes)");
+}
+#endif
+
 // The game folder, found as resolveGameFolder finds it. On PS5 the folder
-// (/data/engstrom) is grafted into the app's sandbox by a loader payload
-// pushed at launch (docs/port/ps5.md, "Reading the game files"); it can land
-// a moment after the app starts, so there the search is retried for a short
-// while before the "files not found" screen is shown. A folder given on the
-// command line, or the no-game test, is not retried.
+// (/data/engstrom) is grafted into the app's sandbox by the graft helper,
+// which the app hands to the ELF loader itself (docs/port/ps5.md, "Reading
+// the game files"); the graft lands a moment after that, so there the search
+// is retried for a short while before the "files not found" screen is shown.
+// A folder given on the command line, or the no-game test, is not retried.
 std::string resolveGameFolderOnPlatform(const std::string& given, const std::string& programFolder,
                                         bool searchNothing) {
 #ifdef __PROSPERO__
     if (given.empty() && !searchNothing) {
+        // A folder install (ShadowMountPlus already grafts /data) finds the
+        // files at once; only a packaged title, whose sandbox hides /data,
+        // needs the graft helper, so push it only when the files are missing.
+        try {
+            return play::resolveGameFolder(given, programFolder, searchNothing);
+        } catch (const play::ProblemError&) {
+            core::logInfo("the game files are not in place; handing the graft helper to the ELF loader");
+        }
+        pushGraftPayload(programFolder);
         constexpr auto kWaitFor = std::chrono::seconds(15);
         const auto start = std::chrono::steady_clock::now();
         for (;;) {
@@ -981,7 +1045,6 @@ std::string resolveGameFolderOnPlatform(const std::string& given, const std::str
                 return play::resolveGameFolder(given, programFolder, searchNothing);
             } catch (const play::ProblemError&) {
                 if (std::chrono::steady_clock::now() - start >= kWaitFor) throw;
-                core::logInfo("the game files are not in place yet; waiting for the loader payload");
                 std::this_thread::sleep_for(std::chrono::milliseconds(300));
             }
         }
