@@ -14,6 +14,7 @@ add_library(engstrom_net STATIC
     mod_installer.cpp
     network.cpp
     sha256.cpp
+    tcp_stream.cpp
     udp_socket.cpp
 )
 target_include_directories(engstrom_net PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
