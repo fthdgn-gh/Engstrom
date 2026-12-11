@@ -126,7 +126,7 @@ bool LanScreens::startNetwork() {
         std::string error;
         game_ = LanGame::open(ports_, &error);
         if (!game_) {
-            core::logWarning("lan: the network could not be started: " + error);
+            core::logError("lan: the network could not be started: " + error);
             return false;
         }
     }

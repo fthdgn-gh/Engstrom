@@ -123,7 +123,13 @@ that does not; and a crashed run leaves a stale sandbox behind, so it keeps
 polling to catch the live one. The game also retries the folder search for
 up to 15 s before the "files not found" screen
 (`resolveGameFolderOnPlatform` in `main.cpp`), covering the gap between the
-push and the graft landing. Proven end to end on firmware 12.60 with kstuff
+push and the graft landing. A graft can land later than that (seen on the
+console, 2026-12-11): the "files not found" screen then asks about once a
+second whether the files are in place (`ErrorScreenOptions::recheck`) and,
+once they are, ends with `Recovered`, and Engstrom starts again and finds
+them. The log lives in the grafted folder too, so it cannot open before the
+graft: the lines so far are kept and written when it opens, right after the
+search finds the files. Proven end to end on firmware 12.60 with kstuff
 (2026-12-11): installing the package and launching it is all it takes — the
 game self-pushes the helper, the loader grafts `/data/engstrom`, and read and
 write both work through the mount. A folder install with ShadowMountPlus finds
@@ -145,7 +151,8 @@ its files first and never pushes.
   on a first run: R2 / L2 throttle and brake, the face buttons as the PS
   Vita's.
 - **The log**: `/data/engstrom/engstrom.log`, started afresh each run and
-  never past 1 MiB. A release build logs errors only; for a full log, a
+  never past 1 MiB; for a package, opened once the graft lands (above). A
+  release build logs errors only; for a full log, a
   build with `ENGSTROM_PS5_BUILD=build/ps5-logs
   ENGSTROM_PS5_CMAKE_ARGS=-DENGSTROM_LOGS=ON tools/ps5/build.sh` (and a
   `/data/engstrom/dev.toml` with `[log] diagnostics = true` for every

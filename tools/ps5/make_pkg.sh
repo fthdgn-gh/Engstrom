@@ -26,6 +26,7 @@ ALEMBIC_URL=https://github.com/fthdgn-gh/Alembic.git
 ALEMBIC_REV=3cca8f8ae3a589149e81ed3b60b3c6f6f0a3c222
 work=${ENGSTROM_PS5_DEPS:-$HOME/engstrom-ps5-deps}
 build=${ENGSTROM_PS5_BUILD:-$here/build/ps5-release}
+build=$(realpath -m -- "$build") # whole: the link runs inside the build folder
 step() { printf '\n==> %s\n' "$*"; }
 die() { printf 'PACKAGE STOPPED: %s\n' "$*" >&2; exit 1; }
 

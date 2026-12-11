@@ -259,6 +259,7 @@ ProblemEnd run(const Problem& problem, const ErrorScreenOptions& options) {
     size_t shot = 0;
     int frames = 0;
     bool picking = false;  // the system's folder picker is open
+    float nextRecheck = 1.0f;
     for (;;) {
         platform::InputState input;
         window->pollEvents(input);
@@ -282,6 +283,17 @@ ProblemEnd run(const Problem& problem, const ErrorScreenOptions& options) {
         }
 
         const float t = std::chrono::duration<float>(std::chrono::steady_clock::now() - start).count();
+        // The problem gone by itself (options.recheck, about once a second,
+        // never each frame: it may read files): start again.
+        if (options.recheck && t >= nextRecheck) {
+            nextRecheck = t + 1.0f;
+            bool gone = false;
+            try {
+                gone = options.recheck();
+            } catch (...) {
+            }
+            if (gone) return ProblemEnd::Recovered;
+        }
         size_t page = size_t(t / options.seconds) % pages.size();
         float alpha = 1.0f;
         if (pages.size() > 1) {

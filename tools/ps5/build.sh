@@ -25,6 +25,7 @@ here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd) # the repository
 source "$here/tools/ps5/pins.sh"
 work=${ENGSTROM_PS5_DEPS:-$HOME/engstrom-ps5-deps}
 build=${ENGSTROM_PS5_BUILD:-$here/build/ps5-release}
+build=$(realpath -m -- "$build") # whole: the link runs inside the build folder
 dist=$build/dist
 step() { printf '\n==> %s\n' "$*"; }
 die() { printf 'BUILD STOPPED: %s\n' "$*" >&2; exit 1; }
