@@ -35,8 +35,12 @@ public class EngstromActivity extends SDLActivity {
     // Held while in the foreground so Wi-Fi does not drop incoming broadcast
     // packets: without it a LAN host never hears the search broadcasts and
     // stays invisible, though it can still join a game (unicast replies are
-    // not dropped). docs/port/android.md, "LAN".
+    // not dropped). The Wi-Fi lock keeps the radio awake so those broadcasts
+    // arrive promptly rather than only at the radio's power-save wake-ups,
+    // which otherwise makes a host take a while to appear. Gameplay is
+    // unicast and unaffected. docs/port/android.md, "LAN".
     private WifiManager.MulticastLock multicastLock;
+    private WifiManager.WifiLock wifiLock;
 
     @Override
     protected String[] getLibraries() {
@@ -47,16 +51,23 @@ public class EngstromActivity extends SDLActivity {
     protected void onResume() {
         super.onResume();
         try {
-            if (multicastLock == null) {
-                WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-                if (wifi != null) {
+            WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wifi != null) {
+                if (multicastLock == null) {
                     multicastLock = wifi.createMulticastLock("engstrom-lan");
                     multicastLock.setReferenceCounted(false);
                 }
+                if (wifiLock == null) {
+                    int mode = android.os.Build.VERSION.SDK_INT >= 29 ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                                                                      : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
+                    wifiLock = wifi.createWifiLock(mode, "engstrom-lan");
+                    wifiLock.setReferenceCounted(false);
+                }
             }
             if (multicastLock != null && !multicastLock.isHeld()) multicastLock.acquire();
+            if (wifiLock != null && !wifiLock.isHeld()) wifiLock.acquire();
         } catch (Exception e) {
-            Log.w(TAG, "no multicast lock (hosting a LAN game may not work): " + e);
+            Log.w(TAG, "no Wi-Fi lock (hosting a LAN game may be slow to appear): " + e);
         }
     }
 
@@ -64,8 +75,9 @@ public class EngstromActivity extends SDLActivity {
     protected void onPause() {
         try {
             if (multicastLock != null && multicastLock.isHeld()) multicastLock.release();
+            if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
         } catch (Exception e) {
-            Log.w(TAG, "multicast lock not released: " + e);
+            Log.w(TAG, "Wi-Fi lock not released: " + e);
         }
         super.onPause();
     }

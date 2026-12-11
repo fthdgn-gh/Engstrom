@@ -110,8 +110,13 @@ unicast, which is not dropped), but it cannot **host**: the host is found
 only by receiving the searchers' broadcast, and that never arrives. So
 `EngstromActivity` holds a multicast lock while in the foreground
 (`onResume`/`onPause`), with the `CHANGE_WIFI_MULTICAST_STATE` permission.
+It also holds a Wi-Fi lock (`WIFI_MODE_FULL_LOW_LATENCY`, or
+`FULL_HIGH_PERF` before API 29), which keeps the radio awake: without it a
+host still appears, but slowly, because the radio only takes in broadcasts
+at its power-save wake-ups. Gameplay is unicast and needs neither.
 Found on the console test (2026-12-11): a PC-hosted three-way race worked,
-but an Android host was invisible to the others.
+but an Android host was invisible to the others (multicast lock), then slow
+to appear once it could be seen (Wi-Fi lock).
 
 ## The GPU
 
