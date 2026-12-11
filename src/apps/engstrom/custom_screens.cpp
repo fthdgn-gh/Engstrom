@@ -91,6 +91,11 @@ std::vector<std::string> CustomScreens::groupCarNames(int group) const {
     return names;
 }
 
+std::string CustomScreens::carName(const std::string& car) const {
+    const assets::CarDef* def = cars_.find(car);
+    return def ? def->displayName : car;
+}
+
 std::unique_ptr<game::ArcadeUnlocks> CustomScreens::makeUnlocks() const {
     if (shared_) return std::make_unique<game::ArcadeUnlocks>(game::ArcadeUnlocks::everything());
     if (!save_) return std::make_unique<game::ArcadeUnlocks>(progress_, races_);

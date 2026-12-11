@@ -374,6 +374,13 @@ board of the player's last result:
 | 4: pink slips | 31 = 1 (and 36 = 1 on board 1) | a pink slip raced |
 | | 33 pink slips won and 37 the value of the cars won (when 0 < value < 999,999), or 34 lost; then the race's end as above with place 1 or 2 | a pink slip settled |
 
+Online, each machine learns the others' profile ids from their player
+info: online, it carries `1` at +0x58 and the account's record from +0x5c,
+whose profile id is 4 bytes in (the rest of that record, at most 0x80
+bytes, is not decoded; Engstrom sends the id alone). A race "with more than
+one racer" starts when the session reaches the race; it ends when the
+session leaves it (the host's place order), a circuit or sprint only.
+
 Engstrom reports the best laps of arcade, custom and SOLO circuits and
 sprints and every Show Off score while logged in; which of the career's
 races the original reports is open. The top speed is the fastest the

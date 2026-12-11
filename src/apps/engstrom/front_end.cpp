@@ -193,6 +193,7 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "onlinearcadecreate") online_.openArcadeCreate(w);
         if (kind == "onlinearcadesearch") online_.openSearch(w);
         if (kind == "onlinearcaderesults") online_.openResults(w);
+        if (kind == "onlinestats") online_.openScoreboard(w);
         if (kind == "onlinebg" && !online_.backdropChild().empty())
             navigator_.request(frontend::Navigator::Move::Open, online_.backdropChild());
         // Split screen's menu: no player 2 yet; SPLITSCREEN with two devices.
@@ -1385,6 +1386,7 @@ void FrontEnd::addServerRow(play::FrontEndWindow& w) {
 }
 
 void FrontEnd::lanEvents(const std::vector<net::lan::SessionEvent>& events) {
+    online_.sessionEvents(events, lan_.race() ? lan_.race()->type : std::string());
     const LanScreens::Ask ask = lan_.events(events);
     // In a race: the race says it (play::TrackSession::lanEvents).
     if (raceWanted_) return;
@@ -1970,6 +1972,8 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         followOnline(name, online_.stepMode(window(name), code, sounds_));
     } else if (kind == "onlinearcaderesults") {
         followOnline(name, online_.stepResults(window(name), code, sounds_, seconds));
+    } else if (kind == "onlinestats") {
+        followOnline(name, online_.stepScoreboard(window(name), code, sounds_, seconds));
     } else if (kind == "onlinearcadesearch") {
         followOnline(name, online_.stepSearch(window(name), code, sounds_, chosenProfile_));
     } else if (kind == "onlinearcadecreate") {

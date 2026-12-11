@@ -686,6 +686,7 @@ kind    = "OnlineMain"
 menu    = "MENU"
 follow  = "BACKMENU"
 on.mode = "goto online_mode"
+on.rankings = "goto online_stats"
 on.back = "goto menu"
 
 [window.online_mode]
@@ -704,6 +705,12 @@ kind = "OnlineBg"
 kind       = "OnlineArcadeSearch"
 on.results = "goto online_arcade_results"
 on.back    = "goto online_main"
+
+# SCOREBOARD: the leaderboards (the code asks them).
+[window.online_stats]
+kind    = "OnlineStats"
+menu    = "M_COL1"
+on.back = "goto online_main"
 
 [window.online_arcade_results]
 kind    = "OnlineArcadeResults"

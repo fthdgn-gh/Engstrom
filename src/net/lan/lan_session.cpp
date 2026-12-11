@@ -56,6 +56,7 @@ void LanSession::addLocals() {
         p.known = true;
         p.name = locals_[i].name.substr(0, kMostNameChars);
         p.car = locals_[i].car;
+        p.profile = locals_[i].profile;
         players_.push_back(std::move(p));
     }
 }
@@ -248,7 +249,7 @@ void LanSession::onMessage(uint32_t from, const std::vector<uint8_t>& m) {
         case msg::kInfoRequest:
             if (auto index = readValue(m)) {
                 if (const auto* p = player(kMe, *index))
-                    transport_.send(from, playerInfo({p->index, p->name, p->values}), true);
+                    transport_.send(from, playerInfo({p->index, p->name, p->values, p->profile}), true);
             }
             break;
         case msg::kPlayerInfo:
@@ -320,6 +321,7 @@ void LanSession::onPlayerInfo(uint32_t from, const PlayerInfo& info) {
     p->known = true;
     p->name = info.name;
     p->values = info.values;
+    p->profile = info.profile;
     emit(SessionEvent::Kind::PlayerKnown, from, info.index);
 
     if (transport_.hosting()) {
@@ -403,6 +405,14 @@ void LanSession::onRoster(const Roster& r) {
 // race again.
 void LanSession::endStage() {
     if (stage_ == stage::kRace) {
+        outcome_ = {};
+        outcome_.anyFinished = anyFinished_;
+        for (const auto& [machine, index] : order_) {
+            if (const SessionPlayer* p = find(machine, index)) {
+                outcome_.places.push_back({p->mine(), p->profile, p->values.gone != 0, p->values.finished != 0});
+            }
+        }
+        if (!watchOnly_) emit(SessionEvent::Kind::RaceEnded);
         static constexpr int32_t kPoints[] = {10, 6, 4, 3, 1};
         if (rules_.placePoints) {
             for (size_t k = 0; k < order_.size() && k < 5; ++k) {

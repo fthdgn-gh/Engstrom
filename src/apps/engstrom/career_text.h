@@ -12,6 +12,8 @@ namespace engstrom {
 
 // "$5,000" (French "5.000 $", Italian "$5.000").
 std::string careerMoney(int value);
+// "5,000" ("5.000" in French and Italian): the game's thousands.
+std::string careerThousands(int value);
 // "1st JANUARY" (French "1er", Spanish "1 de  JANUARY"); `strings`: the
 // language's english.txt lines.
 std::string careerDate(const game::career::Date& date, const std::vector<std::string>& strings);

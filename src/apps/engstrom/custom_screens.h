@@ -55,6 +55,11 @@ public:
     // The display names of a car group's cars (0 = GROUP G .. 6 = GROUP A);
     // none past the groups.
     std::vector<std::string> groupCarNames(int group) const;
+    // A car id's name as the game shows it (the id when unknown).
+    std::string carName(const std::string& car) const;
+    // District `district`'s route worlds (config/custom-race.toml's
+    // districts, in the texts' order), read once.
+    const std::vector<std::string>& routesOf(int district) { return districtRoutes(district); }
 
     // What a screen's step asks of the front end.
     enum class Choice {

@@ -35,6 +35,7 @@ public:
 
     // The custom race's screens (its car groups).
     const CustomScreens& custom() const { return custom_; }
+    CustomScreens& custom() { return custom_; }
 
     // Two copies on one machine (--lan-ports): the ports the next opening takes.
     void setPorts(const LanGame::Ports& ports) { ports_ = ports; }

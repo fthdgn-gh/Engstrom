@@ -647,8 +647,36 @@ second, the selection staying on its game. The selected game's STATUS,
 LEVEL, MODS ALLOWED, COLLISION show below. ACCEPT joins (hidden with no
 row), REFRESH searches again, CREATE opens the create page, BACK stops.
 
-The port: `engstrom::OnlineScreens`, `net::online::OnlinePlay`. Not yet:
-the online career, FRIENDS, SCOREBOARD, voice. The CREATE and SEARCH choices are kept in the profile's
+**SCOREBOARD** (`online_stats`): a category (WORLD RANKING, TOP LAP TIMES,
+TOP SHOW-OFF SCORE, PINK SLIPS) on the bar; nothing is asked on opening.
+SELECT on TOP SHOW-OFF SCORE moves on to a district (576..584), on TOP LAP
+TIMES to a district and then a route; otherwise it asks the table, at most
+once a second, by turns around the player ("YOUR POSITION", 1606, the
+first) and from the top ("TOP STATS", 1605): SEL_TEXT names the next ask
+(1560 SELECT while a selector is still to choose). A selector's change sets
+YOUR POSITION again; a new category clears the table. BACK goes back a
+selector, then to ONLINE. "ACCESSING" (BUSYICON, BUSYTEXT) shows while a
+request is out. Columns, headed RANK (1596) and NICKNAME (1559):
+
+| Category | COL2 | COL3 | COL4 |
+|---|---|---|---|
+| world ranking | SCORE (568): the rating | WINS (564) | RACES (1612): wins + losses |
+| lap times | LAP TIME (557), `mm:ss:hh` | CAR (559) | |
+| Show Off | SCORE, with thousands | CAR | |
+| pink slips | WINS | RACES: won + lost | WINNINGS (774), `$n` |
+
+A row whose car is not known is left out. A total above 0 adds a last row
+"TOTAL: n" (1662) under RANK. The player's own row is selected, else the
+sixth. A YOUR POSITION answer without the player's name shows 1660 "Your
+nickname was not found on this scoreboard!" and stays; a failed request
+shows 602 and goes to ONLINE. The lap boards' routes: the original lists
+the district's routes of three kinds (which kinds is open); Engstrom
+lists its circuits, their reverses and its sprint (the routes whose best
+laps are reported), captioned as the custom race's.
+
+The port: `engstrom::OnlineScreens`, `engstrom::ScoreboardScreen`,
+`net::online::OnlinePlay`. Not yet: the online career, FRIENDS, PLAYERS,
+voice. The CREATE and SEARCH choices are kept in the profile's
 `settings.dat` (0x165, 0x19d) on SUBMIT, as the game does.
 
 ## Open

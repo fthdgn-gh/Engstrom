@@ -83,6 +83,8 @@ struct PlayerInfo {
     uint32_t index = 0;
     std::string name;  // one byte per character
     PlayerValues values;
+    // Online: the player's GameSpy profile id (0 none, as on a LAN).
+    uint32_t profile = 0;
 };
 
 // What the host sets up.

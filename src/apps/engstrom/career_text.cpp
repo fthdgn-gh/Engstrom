@@ -28,6 +28,11 @@ int careerClassHigh(int carClass) {
 std::string careerMoney(int value) {
     // docs/formats/career.md, "The screens": thousands by ',' ('.' in French
     // and Italian), the dollar first (last in French).
+    const std::string out = careerThousands(value);
+    return assets::language().id == "french" ? out + " $" : "$" + out;
+}
+
+std::string careerThousands(int value) {
     const std::string& lang = assets::language().id;
     const char separator = lang == "french" || lang == "italian" ? '.' : ',';
     const std::string digits = std::to_string(std::abs(value));
@@ -37,7 +42,7 @@ std::string careerMoney(int value) {
         out += digits[i];
     }
     if (value < 0) out = "-" + out;
-    return lang == "french" ? out + " $" : "$" + out;
+    return out;
 }
 
 std::string careerDate(const game::career::Date& date, const std::vector<std::string>& strings) {

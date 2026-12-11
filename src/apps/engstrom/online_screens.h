@@ -20,6 +20,7 @@
 #include "net/online/online_play.h"
 #include "net/online/online_stats.h"
 #include "play/front_end_window.h"
+#include "scoreboard_screen.h"
 
 #include <cstdint>
 #include <functional>
@@ -65,6 +66,9 @@ public:
     void reportLap(const std::string& world, const std::string& car, int bhp, float bestLap, float topSpeed);
     void reportShowOff(const std::string& world, const std::string& car, int score);
     net::online::OnlineStats* stats() { return stats_.get(); }
+    // The session's events of this frame (online): its races' start and end
+    // for the stats; `raceType` the session race's (RaceSpec::type).
+    void sessionEvents(const std::vector<net::lan::SessionEvent>& events, const std::string& raceType);
     // Signed out: the account's connection closed, the game left.
     void signOut();
 
@@ -124,6 +128,10 @@ public:
     void openResults(play::FrontEndWindow& w);
     Ask stepResults(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds, float seconds);
 
+    // --- SCOREBOARD ---
+    void openScoreboard(play::FrontEndWindow& w);
+    Ask stepScoreboard(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds, float seconds);
+
     // "No game sessions found. Do you want to create one?" answered.
     Ask noneFoundAnswered(bool yes);
 
@@ -173,6 +181,8 @@ private:
     std::unique_ptr<net::online::Login> login_;
     std::unique_ptr<net::online::AccountConnection> account_;
     std::unique_ptr<net::online::OnlineStats> stats_;
+    bool raceReported_ = false;  // this race's start was reported
+    std::unique_ptr<ScoreboardScreen> scoreboard_;
     std::string nick_;  // the account logged in with
     int messageLine_ = 0;
 

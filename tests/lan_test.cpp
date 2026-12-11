@@ -75,7 +75,9 @@ void run(std::vector<Machine*> ms, float seconds, float step = 0.1f) {
 
 constexpr uint32_t kA = 0x0a000001, kB = 0x0a000002, kC = 0x0a000003;
 
-FoundGame found(Machine& m) { return m.lan->games().empty() ? FoundGame{} : m.lan->games().front(); }
+FoundGame found(Machine& m) {
+    return m.lan->games().empty() ? FoundGame{} : m.lan->games().front();
+}
 
 } // namespace
 
@@ -92,8 +94,7 @@ int main() {
         check(clock[0] == 0x1c, "scramble: the start-clock request's first byte 0x1c");
 
         const auto join = net::lan::reliable(0x01020304, net::lan::numbered(0xdb, 1));
-        check(join.size() == 19 && join[0] == 0xd5 && join[4] == 4 && join[7] == 1 && join[8] == 0xdb &&
-                  join[0xc] == 1,
+        check(join.size() == 19 && join[0] == 0xd5 && join[4] == 4 && join[7] == 1 && join[8] == 0xdb && join[0xc] == 1,
               "packets: the join, 19 bytes in its reliable wrapper");
 
         net::lan::GameReply r;
@@ -151,6 +152,12 @@ int main() {
         std::fill(unended.begin() + 8, unended.begin() + 0x24, uint8_t('Z'));
         const auto readBack = L::readPlayerInfo(unended);
         check(readBack && readBack->name.size() == 26, "session: a name without its end read to 26 characters");
+        check(info[0x58] == 0 && readBack->profile == 0, "session: player info on a LAN has no account");
+        p.profile = 0x01020304;
+        const auto online = L::playerInfo(p);
+        const auto onlineBack = L::readPlayerInfo(online);
+        check(online[0x58] == 1 && online[0x60] == 4 && onlineBack && onlineBack->profile == 0x01020304,
+              "session: online player info carries the profile id");
 
         L::Roster r;
         r.settings.district = "district1";
@@ -167,8 +174,8 @@ int main() {
         }
         const auto ro = L::roster(r);
         check(ro.size() == 0x444 && ro[1] == 'd' && ro[0x21] == 'r' && ro[0x44] == 2 && ro[0x54] == 3 &&
-                  ro[0x5c] == 3 && ro[0x64] == 0xff && ro[0x68] == 7 && ro[0x90 + 26] == 'P' &&
-                  ro[0x42c] == 2 && ro[0x430] == 1,
+                  ro[0x5c] == 3 && ro[0x64] == 0xff && ro[0x68] == 7 && ro[0x90 + 26] == 'P' && ro[0x42c] == 2 &&
+                  ro[0x430] == 1,
               "session: the roster's columns");
         const auto rb = L::readRoster(ro);
         check(rb && rb->players.size() == 3 && rb->players[1].machine == -1 && rb->players[2].name == "P2" &&
@@ -239,8 +246,7 @@ int main() {
     run({&a, &b, &c}, 7.0f);
     n.drop = nullptr;
     check(a.count(LanEvent::Kind::Message) == 1 && a.last(LanEvent::Kind::Message)->machine == bId &&
-              a.last(LanEvent::Kind::Message)->message.size() == 8 &&
-              a.last(LanEvent::Kind::Message)->message[4] == 3,
+              a.last(LanEvent::Kind::Message)->message.size() == 8 && a.last(LanEvent::Kind::Message)->message[4] == 3,
           "reliable: through two losses, delivered once");
     check(c.count(LanEvent::Kind::Message) == 1 && c.last(LanEvent::Kind::Message)->machine == bId,
           "reliable: a client reaches another client directly");

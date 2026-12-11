@@ -44,6 +44,7 @@ struct SessionPlayer {
     uint32_t index = 0;
     bool known = false;  // its player info (0x01) has come
     std::string name;
+    uint32_t profile = 0;  // online: its GameSpy profile id
     CarBlock car;
     PlayerValues values;
     // In the race: another machine's car as its states (0x14) move it; this
@@ -60,6 +61,18 @@ struct SessionPlayer {
 struct LocalPlayer {
     std::string name;
     CarBlock car;
+    uint32_t profile = 0;  // online: its GameSpy profile id
+};
+
+// A race as it ended (the online stats': docs/formats/online.md).
+struct RaceOutcome {
+    struct Racer {
+        bool mine = false;
+        uint32_t profile = 0;
+        bool gone = false, finished = false;
+    };
+    std::vector<Racer> places;  // in place order
+    bool anyFinished = false;
 };
 
 struct SessionEvent {
@@ -86,6 +99,7 @@ struct SessionEvent {
         ShowOffScore,      // its Show Off score (`value`)
         ShowOffMove,       // its special move (`value`)
         PointsChanged,     // its lobby points
+        RaceEnded,         // the race is over (raceOutcome())
     };
     Kind kind = Kind::StageChanged;
     uint32_t machine = 0;
@@ -159,6 +173,8 @@ public:
     std::vector<const SessionPlayer*> order() const;
     // From the roster: this machine only watches the race.
     bool watchOnly() const { return watchOnly_; }
+    // The race last ended (RaceEnded).
+    const RaceOutcome& raceOutcome() const { return outcome_; }
 
     // This machine's players (`index` 0 first).
     void chooseCar(uint32_t index, const CarBlock& car);  // 0x02 to all
@@ -232,6 +248,7 @@ private:
     bool leftLost_ = false;
     uint32_t sequence_ = 0;
     bool watchOnly_ = false;
+    RaceOutcome outcome_;
     bool countdown_ = false;
     float countdownTime_ = 0;
     float retryTimer_ = 0;

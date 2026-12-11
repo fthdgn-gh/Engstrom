@@ -227,7 +227,13 @@ std::vector<uint8_t> playerInfo(const PlayerInfo& p) {
     putU32(o, at + 40, uint32_t(v.races));
     putU32(o, at + 44, uint32_t(v.showOffScore));
     putU32(o, at + 48, v.timedOut);
-    return o;  // +0x58 = 0: no online account
+    // Online: +0x58 = 1 and the account's record from +0x5c, its profile id 4
+    // bytes in (the rest of the record is not sent: docs/formats/network.md).
+    if (p.profile != 0) {
+        putU32(o, 0x58, 1);
+        putU32(o, 0x5c + 4, p.profile);
+    }
+    return o;
 }
 
 std::optional<PlayerInfo> readPlayerInfo(const std::vector<uint8_t>& m) {
@@ -249,6 +255,7 @@ std::optional<PlayerInfo> readPlayerInfo(const std::vector<uint8_t>& m) {
     p.values.races = int32_t(getU32(v + 40));
     p.values.showOffScore = int32_t(getU32(v + 44));
     p.values.timedOut = getU32(v + 48);
+    if (getU32(&m[0x58]) != 0) p.profile = getU32(&m[0x5c + 4]);
     return p;
 }
 

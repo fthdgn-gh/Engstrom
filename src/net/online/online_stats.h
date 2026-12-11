@@ -45,6 +45,8 @@ public:
     // An online race's end: the player's place (1-based) and the racers in
     // place order (the player at `self`).
     void raceFinished(int place, int self, const std::vector<RatedRacer>& racers);
+    // A client's race ended with nobody finished: only key 36 = 0.
+    void raceCleared();
 
     // --- the players' stats ---
     const PlayerStats& own() const { return records_.at(player_.profile).stats; }

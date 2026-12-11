@@ -181,6 +181,13 @@ void OnlineStats::raceStarted() {
     send();
 }
 
+void OnlineStats::raceCleared() {
+    records_[player_.profile].racing = 0;
+    begin(board::kWorldRanking);
+    set(key::kRacing, 0);
+    send();
+}
+
 void OnlineStats::raceFinished(int place, int self, const std::vector<RatedRacer>& racers) {
     Record& own = records_[player_.profile];
     own.racing = 0;

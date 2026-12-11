@@ -318,6 +318,7 @@ OnlineScreens::Ask OnlineScreens::stepMain(play::FrontEndWindow& w, frontend::Ui
         return {"mode", "", false, "", false};
     }
     if (item->action == "sign_out") return {"", "online_sign_out", false, "", false};
+    if (item->action == "rankings") return {"rankings", "", false, "", false};
     return {"", "not_yet", false, "", false};
 }
 
@@ -490,8 +491,8 @@ OnlineScreens::Ask OnlineScreens::stepArcadeCreate(play::FrontEndWindow& w, fron
     net::lan::LanSession& session = lan_.game()->session();
     if (session.inSession()) session.leave();
     const std::string name = profileName.empty() ? std::string("PLAYER") : profileName;
-    session.host(std::u16string(nick_.begin(), nick_.end()), {net::lan::LocalPlayer{name.substr(0, 16), {}}},
-                 kMostPlayers);
+    session.host(std::u16string(nick_.begin(), nick_.end()),
+                 {net::lan::LocalPlayer{name.substr(0, 16), {}, account_ ? account_->profileId() : 0}}, kMostPlayers);
     play_->host(hostedGame());
     raceCollision_ = arcade_.collision;
     creating_ = true;
@@ -621,6 +622,51 @@ int placeIn(const std::vector<std::string>& list, const std::string& name) {
 
 } // namespace
 
+void OnlineScreens::sessionEvents(const std::vector<net::lan::SessionEvent>& events, const std::string& raceType) {
+    // The online stats of a session's races (docs/formats/online.md, "What
+    // is reported").
+    net::lan::LanSession* s = lan_.session();
+    if (!stats_ || !s || !lan_.online()) return;
+    using K = net::lan::SessionEvent::Kind;
+    for (const net::lan::SessionEvent& e : events) {
+        if (e.kind == K::PlayerKnown) {
+            if (const net::lan::SessionPlayer* p = s->player(e.machine, e.index); p && p->profile)
+                stats_->ask(p->profile);
+        } else if (e.kind == K::StageChanged && s->stage() == net::lan::stage::kRace && !s->watchOnly()) {
+            // Loaded with more than one racer: the race is started.
+            int racers = 0;
+            for (const net::lan::SessionPlayer& p : s->players()) racers += p.values.notRacing == 0 ? 1 : 0;
+            if (racers > 1) {
+                raceReported_ = true;
+                stats_->raceStarted();
+            }
+        } else if (e.kind == K::RaceEnded && raceReported_) {
+            raceReported_ = false;
+            const net::lan::RaceOutcome& o = s->raceOutcome();
+            // A circuit or a sprint only; the host with nobody finished
+            // reports nothing, a client clears its race.
+            if (o.places.size() < 2 || (raceType != "Circuit" && raceType != "Sprint")) continue;
+            if (!o.anyFinished) {
+                if (!s->hosting()) stats_->raceCleared();
+                continue;
+            }
+            std::vector<net::online::RatedRacer> racers;
+            int self = -1;
+            for (size_t i = 0; i < o.places.size(); ++i) {
+                const net::lan::RaceOutcome::Racer& r = o.places[i];
+                net::online::RatedRacer rated;
+                const net::online::PlayerStats* known = r.profile ? stats_->find(r.profile) : nullptr;
+                rated.rating = r.mine ? stats_->own().rating : known ? known->rating : 0;
+                rated.gone = r.gone;
+                rated.finished = r.finished;
+                racers.push_back(rated);
+                if (r.mine && self < 0 && r.profile) self = int(i);
+            }
+            if (self >= 0) stats_->raceFinished(self + 1, self, racers);
+        }
+    }
+}
+
 void OnlineScreens::reportLap(const std::string& world, const std::string& car, int bhp, float bestLap,
                               float topSpeed) {
     if (!stats_) return;
@@ -650,9 +696,38 @@ OnlineScreens::Ask OnlineScreens::joinFound(const net::online::FoundGame& game) 
     const std::string name = profileName_.empty() ? std::string("PLAYER") : profileName_;
     play_->join(game, 1);
     raceCollision_ = game.collision;
-    s->joinStarted({net::lan::LocalPlayer{name.substr(0, 16), {}}});
+    s->joinStarted({net::lan::LocalPlayer{name.substr(0, 16), {}, account_ ? account_->profileId() : 0}});
     lan_.setJoining();
     return {"", "online_joining", true, "", false};
+}
+
+// --- SCOREBOARD ------------------------------------------------------------------------
+
+void OnlineScreens::openScoreboard(play::FrontEndWindow& w) {
+    if (!scoreboard_) {
+        ScoreboardScreen::Data d;
+        d.strings = &strings_;
+        d.routes = [this](int district) { return lan_.custom().routesOf(district); };
+        d.carName = [this](const std::string& car) { return lan_.custom().carName(car); };
+        scoreboard_ = std::make_unique<ScoreboardScreen>(std::move(d));
+    }
+    scoreboard_->open(w);
+}
+
+OnlineScreens::Ask OnlineScreens::stepScoreboard(play::FrontEndWindow& w, frontend::UiCode code,
+                                                 frontend::UiSounds& sounds, float seconds) {
+    if (!scoreboard_ || !account_) return {};
+    if (!network_) network_ = std::make_unique<net::online::SystemNetwork>(everyServerAt_);
+    const net::online::Game game;
+    const ScoreboardScreen::Ask a =
+        scoreboard_->step(w, code, sounds, seconds, *network_, net::online::Servers::forDomain(game, domain_),
+                          {account_->profileId(), nick_});
+    if (a.back) return {"back", "", false, "", false};
+    if (a.message != 0) {
+        messageLine_ = a.message;
+        return {"", "online_error", false, a.toMain ? "online_main" : "", false};
+    }
+    return {};
 }
 
 OnlineScreens::Ask OnlineScreens::noneFoundAnswered(bool yes) {
