@@ -96,14 +96,18 @@ grafts the real `/data/engstrom` into the game's sandbox — scoped to that one
 folder, not the whole filesystem — with no mount daemon and no game files
 bundled in the package.
 
-The helper (`engstrom-graft.elf`) is built in step 5b of `tools/ps5/build.sh`
-and shipped inside the package at `/app0`. At startup, before it reads its
-files, Engstrom hands the helper to the console's ELF loader itself
-(`pushGraftPayload` in `main.cpp`): it streams the raw ELF over a TCP
-connection to `127.0.0.1:9021` and closes, the way `prospero-deploy` does,
-and the loader runs it. So there is no manual step; the one requirement is a
+The helper (`engstrom-graft.elf`) is built in step 4c of `tools/ps5/build.sh`
+and its bytes are **compiled into the eboot** (`tools/ps5/embed_payload.py`
+writes `graft_payload_ps5.h`, `kGraftPayload`). It is not shipped as a file:
+a packaged title cannot read an ELF back out of `/app0` intact, because
+Alembic fake-signs executables and compresses the package's PFS, so a
+`read()` there returns a reprocessed, short file. At startup, before it reads
+its game files, Engstrom hands the embedded helper to the console's ELF loader
+itself (`pushGraftPayload` in `main.cpp`): it streams the raw ELF over a TCP
+connection to `127.0.0.1:9021` and closes, the way `prospero-deploy` does, and
+the loader runs it. So there is no manual step; the one requirement is a
 jailbroken console with the ELF loader listening. (`tools/ps5/graft.sh`
-`<host>` can still push it by hand for a test.)
+`<host>` can still push a standalone build by hand for a test.)
 
 The helper swaps its own sandbox root for the kernel root (the
 `ps5-payload-sdk` `list_files` pattern), then looks in `/mnt/sandbox` for the
@@ -119,9 +123,11 @@ that does not; and a crashed run leaves a stale sandbox behind, so it keeps
 polling to catch the live one. The game also retries the folder search for
 up to 15 s before the "files not found" screen
 (`resolveGameFolderOnPlatform` in `main.cpp`), covering the gap between the
-push and the graft landing. The graft itself is proven end to end on firmware
-12.60 with kstuff (read and write both work through the mount); the
-self-push over `127.0.0.1:9021` is the remaining thing to confirm live.
+push and the graft landing. Proven end to end on firmware 12.60 with kstuff
+(2026-12-11): installing the package and launching it is all it takes — the
+game self-pushes the helper, the loader grafts `/data/engstrom`, and read and
+write both work through the mount. A folder install with ShadowMountPlus finds
+its files first and never pushes.
 
 ## The console's specifics
 

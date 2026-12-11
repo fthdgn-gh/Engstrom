@@ -16,3 +16,4 @@ __pycache__/
 android/.gradle/
 android/local.properties
 tools/ps5/graft/*.elf
+src/apps/engstrom/graft_payload_ps5.h

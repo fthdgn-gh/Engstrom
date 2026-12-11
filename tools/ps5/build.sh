@@ -140,6 +140,14 @@ if [[ ! -f $here/build/deps/ffmpeg-ps5/lib/libavcodec.a ]]; then
 fi
 echo "FFmpeg: $here/build/deps/ffmpeg-ps5"
 
+step "4c. the graft loader helper (tools/ps5/graft), embedded in the eboot"
+graft_title=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["titleId"])' "$here/cmake/ps5/sce_sys/param.json")
+rm -f "$here/tools/ps5/graft/engstrom-graft.elf"
+make -C "$here/tools/ps5/graft" PS5_PAYLOAD_SDK="$sdk" TITLE_ID="$graft_title" || die "building the graft helper"
+python3 "$here/tools/ps5/embed_payload.py" "$here/tools/ps5/graft/engstrom-graft.elf" \
+    "$here/src/apps/engstrom/graft_payload_ps5.h" || die "embedding the graft helper"
+echo "graft helper embedded ($(stat -c%s "$here/tools/ps5/graft/engstrom-graft.elf") bytes)"
+
 step "5. Engstrom (the payload SDK's toolchain, SDL3 with SDL_GPU on, RADV) into $build"
 export PS5_CLANG=${PS5_CLANG:-$(command -v clang)}
 export PS5_DIST_DIR=$dist
@@ -162,12 +170,6 @@ tail -1 "$build/build.log"
 title_id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["titleId"])' "$here/cmake/ps5/sce_sys/param.json")
 app=$dist/$title_id
 [[ -f $app/eboot.bin ]] || die "no $app/eboot.bin after the link"
-
-step "5b. the graft loader helper (tools/ps5/graft), bundled in the title"
-rm -f "$here/tools/ps5/graft/engstrom-graft.elf"
-make -C "$here/tools/ps5/graft" PS5_PAYLOAD_SDK="$sdk" TITLE_ID="$title_id" || die "building the graft helper"
-cp "$here/tools/ps5/graft/engstrom-graft.elf" "$app/engstrom-graft.elf"
-echo "engstrom-graft.elf -> $app/"
 
 {
     echo "Engstrom PS5 build, $(date -u '+%Y-%m-%d %H:%M UTC')"
