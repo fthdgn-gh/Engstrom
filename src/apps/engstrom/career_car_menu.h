@@ -30,7 +30,7 @@ public:
         None,
         Leave,      // LEAVE WORKSHOP or BACK: to the car collection
         Spec,       // CAR SPEC
-        NotYet,     // a shop, the scheme, a drive: not in Engstrom yet
+        NotYet,     // a row the menu does not know (none in the game's ui.dat)
         AskRepair,  // "Repair this car for"
         NoCash,     // the repair costs more than the money
         AskSell,    // "Sell this car for"

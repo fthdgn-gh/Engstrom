@@ -1169,10 +1169,6 @@ void FrontEnd::followCustom(const std::string& name, CustomScreens::Choice c) {
             sounds_.play("CLICK");
             showMessage("custom_automod");
             return;
-        case C::NotYet:
-            sounds_.play("CLICK");
-            showMessage("not_yet");
-            return;
         default:
             break;
     }
@@ -2335,9 +2331,6 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             case SC::Done:
                 leave("done");
                 break;
-            case SC::NotYet:
-                showMessage("not_yet");
-                break;
             case SC::Ask:
                 if (styling_.canBuy()) {
                     showMessage("career_style_buy");
@@ -2369,9 +2362,6 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 break;
             case C::Next:
                 if (auto route = flow_.route(name, "next")) follow(*route);
-                break;
-            case C::NotYet:
-                showMessage("not_yet");
                 break;
             case C::Go:
                 if (parts_.go() == "suppliers") styling_.makersOf(int(assets::PartCategory::Exhaust), parts_.level());

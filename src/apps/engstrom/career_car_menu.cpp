@@ -146,7 +146,7 @@ CareerCarMenu::Choice CareerCarMenu::step(play::FrontEndWindow& w, frontend::UiC
         sounds.play("CLICK");
         return Choice::AskRepair;
     }
-    return Choice::NotYet;  // cust, shop, scheme, rolling, testtrack
+    return Choice::NotYet;  // a row of a mod's ui.dat this menu does not know
 }
 
 void CareerCarMenu::hideMenu(play::FrontEndWindow& w) {

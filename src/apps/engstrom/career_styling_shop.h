@@ -43,7 +43,6 @@ public:
         Back,    // to the parent (route "back")
         Go,      // to go() (route by that name)
         Done,    // bought: to the parent (route "done")
-        NotYet,  // not in Engstrom yet
         Ask,     // the price (buymod; canBuy() first)
         Box,     // a notice (boxLine())
     };

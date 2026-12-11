@@ -57,7 +57,6 @@ public:
         Enter,       // on to the next screen
         Locked,      // the NO sound
         AskMod,      // the car screen asks AUTO-MOD CAR? (answerMod)
-        NotYet,      // a choice the port does not have (SOLO)
         Go,          // the setup is done: the race
         SecondLeft,  // split screen: player 2 let their device go (BACK while not ready)
     };

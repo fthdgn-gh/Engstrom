@@ -35,7 +35,7 @@ public:
     // --- The categories. Opened: the power again; a prototype gained or
     // lost (its box line, 0 none).
     int openCategories(play::FrontEndWindow& w, play::FrontEndWindow& carMenu);
-    enum class Choice { None, Back, Next, NotYet, Spec, Ask, Refused, Hint, Go, AskGears };
+    enum class Choice { None, Back, Next, Spec, Ask, Refused, Hint, Go, AskGears };
     const std::string& go() const { return go_; }
     Choice stepCategories(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
 
