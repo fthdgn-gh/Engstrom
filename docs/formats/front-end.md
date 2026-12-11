@@ -639,8 +639,9 @@ LEVEL, MODS ALLOWED, COLLISION show below. ACCEPT joins (hidden with no
 row), REFRESH searches again, CREATE opens the create page, BACK stops.
 
 The port: `engstrom::OnlineScreens`, `net::online::OnlinePlay`. Not yet:
-the online career, FRIENDS, SCOREBOARD, voice; the create and search
-choices are not yet kept in the profile.
+the online career, FRIENDS, SCOREBOARD, voice, CREATE's list of the
+group's cars. The CREATE and SEARCH choices are kept in the profile's
+`settings.dat` (0x165, 0x19d) on SUBMIT, as the game does.
 
 ## Open
 
