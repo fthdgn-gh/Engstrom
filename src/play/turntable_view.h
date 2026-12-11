@@ -36,7 +36,8 @@ public:
         core::Vec3 eye{0, 180, -760};  // cm, looking at (0, 20, 0)
         float zoom = 0.6f;             // the lens (scene::viewLens)
         bool mirror = true;            // the car's reflection in the floor (the game's own switch)
-        bool disc = true;              // the white disc and the neon under the car (one switch in the game)
+        bool disc = true;              // the white disc under the car
+        bool neon = true;              // a fitted neon's glow under it (the game's flag of its own)
     };
     // `widescreen`: the game's option (the view's lens, scene::viewLens).
     TurntableView(gfx::Device& device, const std::string& installDir, bool widescreen);

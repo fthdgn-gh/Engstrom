@@ -204,8 +204,7 @@ assets::CarLook CustomScreens::lookOf(const game::CustomChoices::Car& car, uint3
     return dressed(car, seed).second;
 }
 
-std::pair<game::RaceEntry, assets::CarLook> CustomScreens::dressed(const game::CustomChoices::Car& car,
-                                                                   uint32_t seed) {
+std::pair<game::RaceEntry, assets::CarLook> CustomScreens::dressed(const game::CustomChoices::Car& car, uint32_t seed) {
     game::RaceSpec one;
     game::RaceSpecCar player;
     player.car = car.car;

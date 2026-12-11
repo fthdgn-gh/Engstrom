@@ -209,10 +209,10 @@ private:
     void showSplitCar(play::FrontEndWindow& w, int player);
     bool tutorialAsked_ = false;
     bool shared_ = false;
-    std::string followed_;  // the host's setup last followed (page and values)
+    std::string followed_;                  // the host's setup last followed (page and values)
     std::pair<size_t, int> keptCar_{0, 0};  // (car slot, group)
-    size_t carSlot_ = 0;  // the car shown, in its group (kept when the group changes; 0 past its end)
-    uint32_t seed_ = 1;   // the player's car's draws (its dress and parts), new with each mod
+    size_t carSlot_ = 0;                    // the car shown, in its group (kept when the group changes; 0 past its end)
+    uint32_t seed_ = 1;                     // the player's car's draws (its dress and parts), new with each mod
 };
 
 } // namespace engstrom

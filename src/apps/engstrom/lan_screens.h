@@ -15,7 +15,9 @@
 #include "game/race/race_spec.h"
 #include "lan_game.h"
 #include "play/front_end_window.h"
+#include "play/turntable_view.h"
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -26,7 +28,9 @@ namespace engstrom {
 
 class LanScreens {
 public:
-    LanScreens(const std::vector<std::string>& strings, const std::string& installDir, CustomScreens& custom);
+    LanScreens(gfx::Device& device, const std::vector<std::string>& strings, const std::string& installDir,
+               bool widescreen, CustomScreens& custom);
+    ~LanScreens();
 
     // Two copies on one machine (--lan-ports): the ports the next opening takes.
     void setPorts(const LanGame::Ports& ports) { ports_ = ports; }
@@ -64,6 +68,11 @@ public:
     void setupDone();  // the host's last page chosen: the car choice, on every machine
 
     void openCarChoice(play::FrontEndWindow& w);
+    // The car choice's six turning cars, each frame drawn; let go as a race
+    // loads; their lens (the widescreen option).
+    void stepViews(play::FrontEndWindow& w, float seconds);
+    void releaseViews();
+    void setWidescreen(bool on);
     Ask stepCarChoice(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
 
     // The window the session's stage puts this machine on ("" none: no
@@ -91,6 +100,9 @@ private:
     void fillSlots(play::FrontEndWindow& w);
     void showCars(play::FrontEndWindow& w);
 
+    const game::PartsData& parts();
+
+    gfx::Device& device_;
     const std::vector<std::string>& strings_;
     std::string installDir_;
     CustomScreens& custom_;
@@ -98,6 +110,12 @@ private:
     std::unique_ptr<LanGame> game_;
     std::vector<net::Address> shown_;  // the game list's games, by row (after NEW GAME)
     std::unique_ptr<game::PartsData> parts_;
+    bool widescreen_ = true;
+    struct CarView {
+        std::unique_ptr<play::TurntableView> turntable;
+        std::string shown;  // the car block shown (its key)
+    };
+    std::array<CarView, 6> views_;
     float refresh_ = 0;     // the game list's: rebuilt each second
     bool joining_ = false;  // JOINING GAME... up
     // The host's set-up as last sent (-1, "": not yet).

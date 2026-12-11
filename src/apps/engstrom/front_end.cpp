@@ -74,7 +74,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       movies_(device, settings.gameDir),
       arcade_(device, settings.gameDir, strings_, settings.widescreen),
       custom_(device, settings.gameDir, strings_, settings.widescreen, *arcade_.progress(), arcade_.races()),
-      lan_(strings_, settings.gameDir, custom_),
+      lan_(device, strings_, settings.gameDir, settings.widescreen, custom_),
       extras_(strings_, [this] { return recordsPath_ ? recordsPath_() : std::string(); }),
       career_(settings.gameDir, strings_),
       events_(device, settings.gameDir, strings_, settings.widescreen),
@@ -696,6 +696,7 @@ void FrontEnd::applyDisplay(const game::Options& o) {
     settings_.widescreen = o.widescreen;
     arcade_.setWidescreen(o.widescreen);
     custom_.setWidescreen(o.widescreen);
+    lan_.setWidescreen(o.widescreen);
     flyby_.setWidescreen(o.widescreen);
     if (applyDisplay_) applyDisplay_(o);
 }
@@ -1000,6 +1001,7 @@ void FrontEnd::releaseForRace() {
     // goes with the shops' pointers to it: no race starts from a shop, and
     // the menu makes it again as it opens.
     carMenu_.releaseView();
+    lan_.releaseViews();
     preview_.forgetView();
     styling_.forgetView();
     gridWalk_.releaseViews();
@@ -2810,6 +2812,7 @@ void FrontEnd::draw(gfx::Device& device, float width, float height, float second
     if (topKind == "careergridwalk") gridWalk_.animate(window(top), frameSeconds);
     if (topKind == "careerbet" || topKind == "careerbetafter") betScene_.animate(window(top), frameSeconds);
     if (topKind == "customcar" || topKind == "customsetup") custom_.stepViews(window(top), frameSeconds);
+    if (topKind == "linkselcar") lan_.stepViews(window(top), frameSeconds);
     if (topKind == "splitcar") custom_.stepSplitViews(window(top), frameSeconds);
     const bool boxOpen = messageBox_ != nullptr;
     static core::Section& windows = core::section("menu draw: windows");

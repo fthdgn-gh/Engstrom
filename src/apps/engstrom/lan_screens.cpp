@@ -38,6 +38,18 @@ std::string slot(const char* name, int k) {
     return id;
 }
 
+// A car block's identity for the car views: what its dress is made from.
+std::string carKey(const net::lan::CarBlock& b) {
+    std::string key = b.carId;
+    char colours[80];
+    std::snprintf(colours, sizeof colours, "/%08x/%08x/%08x/%08x/%08x/", b.paintBase, b.paintMetallic, b.paintPearl,
+                  b.neon, b.rim);
+    key += colours;
+    key.append(reinterpret_cast<const char*>(b.visual.data()), b.visual.size());
+    key.append(reinterpret_cast<const char*>(b.performance.data()), b.performance.size());
+    return key;
+}
+
 bool pointToPoint(const std::string& route) {
     return game::routeKind(route) == game::RouteKind::PointToPoint;
 }
@@ -80,8 +92,16 @@ int stageOf(game::CustomPage page) {
 
 } // namespace
 
-LanScreens::LanScreens(const std::vector<std::string>& strings, const std::string& installDir, CustomScreens& custom)
-    : strings_(strings), installDir_(installDir), custom_(custom) {}
+LanScreens::LanScreens(gfx::Device& device, const std::vector<std::string>& strings, const std::string& installDir,
+                       bool widescreen, CustomScreens& custom)
+    : device_(device), strings_(strings), installDir_(installDir), custom_(custom), widescreen_(widescreen) {}
+
+LanScreens::~LanScreens() = default;
+
+const game::PartsData& LanScreens::parts() {
+    if (!parts_) parts_ = std::make_unique<game::PartsData>(game::loadPartsData(installDir_));
+    return *parts_;
+}
 
 std::string LanScreens::line(size_t n) const {
     return n < strings_.size() ? strings_[n] : std::string();
@@ -324,6 +344,26 @@ void LanScreens::openCarChoice(play::FrontEndWindow& w) {
         s.setText(slot("NAME%d", k), "");
         s.setVisible(slot("VOICE%d", k), false);
         s.setVisible(slot("PS2_CAR%d", k), false);
+        // Its car turning: in at 3/4 of a turn, 0.4 rad a second, seen from
+        // 180 cm up and 5 m back with the lens at zoom 1 (the style's angles
+        // negated); no reflection or disc, a neon's glow.
+        CarView& view = views_[size_t(k - 1)];
+        if (!view.turntable) {
+            play::TurntableView::Style style;
+            style.startYaw = -2.356f;
+            style.spin = -0.4f;
+            style.eye = {0, 180, -500};
+            style.zoom = 1.0f;
+            style.mirror = false;
+            style.disc = false;
+            view.turntable = std::make_unique<play::TurntableView>(device_, installDir_, widescreen_, style);
+        }
+        view.turntable->restart();
+        view.shown.clear();
+        s.setView(slot("CAR3D%d", k), [this, k](gfx::Device& d, const scene::UiScreen::ViewRect& r) {
+            const CarView& v = views_[size_t(k - 1)];
+            if (v.turntable && !v.shown.empty()) v.turntable->draw(d, r);
+        });
     }
     const net::lan::RaceSettings& set = session.setUp();
     s.setText("LOCATION", custom_.districtCaption(set.district));
@@ -356,6 +396,15 @@ void LanScreens::showCars(play::FrontEndWindow& w) {
         s.setVisible(slot("READY%d", k), p && p->values.ready);
         s.setVisible(slot("NOTREADY%d", k), p && !p->values.ready);
         s.setText(slot("CARNAME%d", k), p && !p->car.carId.empty() ? custom_.carCaption(p->car.carId) : std::string());
+        // The car, as the race will dress it, when its block changes.
+        CarView& view = views_[size_t(k - 1)];
+        const std::string key = p && !p->car.carId.empty() ? carKey(p->car) : std::string();
+        if (key != view.shown) {
+            view.shown = key;
+            if (!key.empty() && view.turntable) {
+                view.turntable->show(p->car.carId, play::lanCar(p->car, p->name, parts().catalogue).look);
+            }
+        }
     }
     // CHANGE CAR while this machine's player is not ready.
     const net::lan::SessionPlayer* me = session.player(net::lan::LanTransport::kThisMachine, 0);
@@ -388,6 +437,32 @@ LanScreens::Ask LanScreens::stepCarChoice(play::FrontEndWindow& w, frontend::UiC
     }
     showCars(w);
     return {};
+}
+
+void LanScreens::stepViews(play::FrontEndWindow& w, float seconds) {
+    for (int k = 1; k <= kSlots; ++k) {
+        CarView& view = views_[size_t(k - 1)];
+        if (!view.turntable || view.shown.empty()) {
+            w.screen().setAlpha(slot("CARFADE%d", k), 1.0f);
+            continue;
+        }
+        view.turntable->step(seconds);
+        w.screen().setAlpha(slot("CARFADE%d", k), 1.0f - view.turntable->visibility());
+    }
+}
+
+void LanScreens::releaseViews() {
+    for (CarView& view : views_) {
+        view.turntable.reset();
+        view.shown.clear();
+    }
+}
+
+void LanScreens::setWidescreen(bool on) {
+    widescreen_ = on;
+    for (CarView& view : views_) {
+        if (view.turntable) view.turntable->setWidescreen(on);
+    }
 }
 
 // --- The session --------------------------------------------------------------------
@@ -469,7 +544,7 @@ bool LanScreens::buildRace() {
     std::stable_sort(grid.begin(), grid.end(),
                      [](const auto* a, const auto* b) { return a->values.gridSlot < b->values.gridSlot; });
     if (grid.empty()) return false;
-    if (!parts_) parts_ = std::make_unique<game::PartsData>(game::loadPartsData(installDir_));
+    const game::PartsData& data = parts();
     const net::lan::RaceSettings& set = session.setUp();
     game::RaceSpec spec;
     spec.custom = true;
@@ -482,7 +557,7 @@ bool LanScreens::buildRace() {
     int opponent = 1;
     std::string log;
     for (const net::lan::SessionPlayer* p : grid) {
-        play::LanCar car = play::lanCar(p->car, p->name, parts_->catalogue);
+        play::LanCar car = play::lanCar(p->car, p->name, data.catalogue);
         car.entry.player = p->mine() && p->index == 0 && !session.watchOnly();
         car.entry.driver = car.entry.player ? 0 : opponent++;
         game::RaceSpecCar specCar;

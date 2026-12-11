@@ -49,7 +49,7 @@ TurntableView::TurntableView(gfx::Device& device, const std::string& installDir,
     }
     try {
         if (style_.disc) disc_ = std::make_unique<scene::PropModel>(device_, files_, "arcade_shadow");
-        if (style_.disc) neon_ = std::make_unique<scene::PropModel>(device_, files_, "gen_neon");
+        if (style_.neon) neon_ = std::make_unique<scene::PropModel>(device_, files_, "gen_neon");
     } catch (const std::exception& e) {
         core::logWarning(std::string("turntable: ") + e.what());
     }
