@@ -279,8 +279,12 @@ place as a digit + "st"/"nd"/"rd"/"th" (37–40) + " place" (41). A 5 s timer
 ("WINNER" stays); at 0 it asks for **`hud_race_results`**: the finishers
 in order, two columns of three rows, each the driver, the crew (english.txt
 108 + crew; 108 is "Player's crew"), the car's display name and race time,
-refilled as more cars finish; the respect icon and counter are the career's
-(below).
+refilled as more cars finish; a row of a car still racing reads
+"----------" for the driver and car and "--:--:--" for the time and,
+oddly, the crew; rows past the field are hidden. (A crew race and a
+network race fill their rows by their own code, with the same two strings
+in other columns: open; Engstrom leaves those rows blank.) The respect
+icon and counter are the career's (below).
 Its menu is horizontal, `OptionCentered`: RETRY, REPLAY, CONTINUE, a quarter
 of the width apart, the selected one (CONTINUE in a gameplay video) in the
 middle in its HighFont, so RETRY sits half off the left edge. The UI map's

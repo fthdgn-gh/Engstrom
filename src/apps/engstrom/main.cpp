@@ -798,7 +798,8 @@ SessionEnd runSession(Session& session) {
                 // The lap records: shown from Engstrom's copy (else the game's
                 // file), a new one written to the copy, held by the profile.
                 c.screen.records = profiles.recordsPath();
-                c.screen.crewName = profiles.crew(current).name;           // the results' TEAM
+                c.screen.crewName = profiles.crew(current).name;  // the results' TEAM
+                c.screen.network = c.lan != nullptr;
                 c.money = [](int v) { return engstrom::careerMoney(v); };  // the name tags' stakes
                 c.submitRecord = [&](const std::string& world, const std::string& car, float score) {
                     profiles.submitRecord(world, car, score, current);

@@ -213,7 +213,13 @@ void TvCamera::smoothLook(core::Vec3 target, float dt) {
         if (up) {
             if (*v[i] < 0.008f) *v[i] += std::fabs(std::sin(e[i])) * dt * 0.36f;
         } else if (*v[i] > -0.008f) {
-            *v[i] -= std::fabs(std::sin(e[i])) * dt * 0.36f;
+            // (The game's slip: pitch's step down comes off all three.)
+            const float step = std::fabs(std::sin(e[i])) * dt * 0.36f;
+            if (i == 0) {
+                for (float* w : v) *w -= step;
+            } else {
+                *v[i] -= step;
+            }
         }
         *angle[i] = wrapPi(*angle[i] + *v[i] * dt * 60.0f + e[i] * pull[i] * dt);
     }

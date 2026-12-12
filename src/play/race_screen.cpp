@@ -517,8 +517,16 @@ void RaceScreen::fillSprintResults() {
 void RaceScreen::fillResults() {
     // Refilled as cars finish: row i the
     // i-th finisher: driver, crew (english.txt 108 + crew), car and race
-    // time; rows for cars still racing blank, rows past the field hidden.
+    // time; rows past the field hidden. Rows for cars still racing show
+    // dashes (the game's TEAM column takes the time's); a crew race's and
+    // a network race's are left blank (their rows' columns: open).
     const game::RaceSession& session = driver_->session();
+    bool crewRace = false;  // (the player's crew mates racing)
+    for (int i = 0; i < session.carCount(); ++i) {
+        const game::RaceSession::Car& c = session.car(i);
+        crewRace = crewRace || (c.crew == 0 && c.member != 0 && !c.player);
+    }
+    const bool dashes = !options_.network && !crewRace;
     std::vector<int> order(size_t(session.finishers()), -1);
     for (int i = 0; i < session.carCount(); ++i) {
         const game::RaceSession::Car& c = session.car(i);
@@ -530,7 +538,10 @@ void RaceScreen::fillResults() {
         for (const char* id : {"POSBAR", "POS", "NAME", "TEAM", "CAR", "TIME"}) results_->setVisible(id + n, inField);
         const int who = row < int(order.size()) ? order[size_t(row)] : -1;
         if (who < 0) {
-            for (const char* id : {"NAME", "TEAM", "CAR", "TIME"}) results_->setText(id + n, "");
+            results_->setText("NAME" + n, dashes ? "----------" : "");
+            results_->setText("TEAM" + n, dashes ? "--:--:--" : "");
+            results_->setText("CAR" + n, dashes ? "----------" : "");
+            results_->setText("TIME" + n, dashes ? "--:--:--" : "");
             continue;
         }
         const game::RaceSession::Car& c = session.car(who);

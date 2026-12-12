@@ -41,6 +41,8 @@ struct ScreenSettings {
     // The player's crew's name (the profile's) for the results' TEAM column;
     // empty: the game text's "Player's crew".
     std::string crewName;
+    // A network race: its results rows are filled the session's way.
+    bool network = false;
 };
 
 } // namespace play

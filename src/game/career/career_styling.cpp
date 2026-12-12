@@ -27,7 +27,15 @@ namespace {
 
 // The brands drawn for CUSTOM lines without one, in cardefs order (the
 // game draws them as it loads the file; Open: the generator's state then,
-// taken as the runtime's first draws).
+// taken as the runtime's first draws). A line of no visual slot (the
+// cardefs' WMIR_L / WMIR_R) is skipped before its draw.
+bool isVisualSlot(const std::string& name) {
+    for (const char* slot : assets::kVisualSlotNames) {
+        if (core::toLower(name) == core::toLower(slot)) return true;
+    }
+    return false;
+}
+
 const std::map<const assets::CarPart*, std::string>& drawnBrands(const CareerData& data) {
     static std::map<const assets::CarPart*, std::string> brands;
     static const CareerData* drawnFor = nullptr;
@@ -38,7 +46,8 @@ const std::map<const assets::CarPart*, std::string>& drawnBrands(const CareerDat
         core::CrtRandom random;
         for (const assets::CarDef& def : data.parts->carDefs.cars) {
             for (const assets::CarPart& p : def.customParts) {
-                if (p.brand.empty()) brands[&p] = random.below(3) == 2 ? "NUUK" : "AERO";
+                if (!p.brand.empty() || !isVisualSlot(p.slot)) continue;
+                brands[&p] = random.below(3) == 2 ? "NUUK" : "AERO";
             }
         }
         drawnFor = &data;

@@ -1449,8 +1449,9 @@ already have this mod" (103). Then back to STYLING.
   skirts): [None (164) when the car allows none,] STOCK (102), then each
   CUSTOM part by its brand's logo (`UI_<BRAND>_OFF` / `_ON`; a cardefs
   line without a brand draws one as the game loads the file: `rand() %
-  3`, 2 NUUK, else AERO; Open: the generator's state then, taken as its
-  first draws). The fitted entry is highlighted (a stock slot counts as
+  3`, 2 NUUK, else AERO; a line whose slot is none of the nine (the
+  shipped `WMIR_L` / `WMIR_R`) is dropped before its draw; Open: the
+  generator's state then, taken as its first draws). The fitted entry is highlighted (a stock slot counts as
   entry 0). Prices: None $500, the fitted one $0, STOCK $500, entry j
   $500 × (j + 4). Entry j is unlocked when j ≤ the player's unlock for the
   car's slot + 1 (LOCKED shown, SELECT plays NO).

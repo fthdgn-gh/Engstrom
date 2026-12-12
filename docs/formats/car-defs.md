@@ -54,7 +54,7 @@ ENGINE_SOUND 350z
 | `STANDARD <slot> "<mesh>"` | The stock part for a slot |
 | `STANDARDWHEELS "<mesh>"` | Stock wheel mesh, used at all four wheel nodes |
 | `STANDARDEXHAUST "<mesh>"` | Stock exhaust mesh |
-| `CUSTOM <slot> <mesh> [brand]` | An optional part and its brand (`WINGS`, `KAMINARI`, `VEILSIDE`, `NUUK`, `AERO`, ...) |
+| `CUSTOM <slot> <mesh> [brand]` | An optional part and its brand (`WINGS`, `KAMINARI`, `VEILSIDE`, `NUUK`, `AERO`, ...); a slot other than the nine visual slots (the shipped `WMIR_L` / `WMIR_R`) is ignored |
 | `ALLOW_NONE <slot>` | The slot may be left empty |
 | `ENGINE_SOUND <bank>` | Audio bank under `audio/cars/` |
 | `BORROW <car>` | (Engstrom's own, for mods) `cars/<car>.dat` searched after the car's own archive, for meshes and textures it lacks; that car's `_PRIMER` and `_BODY` materials take this car's paint |
