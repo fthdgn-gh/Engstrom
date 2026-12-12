@@ -26,4 +26,21 @@ OnlineStake stakeOnlineCar(Career& career, int raced, const CarRecord& opponent,
 enum class StakeResult { Won, Lost, Draw };
 void settleOnlineStake(Career& career, OnlineStake& stake, StakeResult result);
 
+// What decides it. Back in the lobby with both players: the higher lobby
+// points win, equal ones draw; with the opponent gone, the host wins when it
+// had not finished first, a client loses. The race left before the lobby:
+// won when this player had finished first, the host had left, or (hosting)
+// the opponent had quit (not lost its connection).
+struct StakeFacts {
+    bool inLobby = false;
+    int players = 0;                     // in the lobby
+    int ownPoints = 0, otherPoints = 0;  // the lobby points, both players there
+    bool hosting = false;
+    bool finishedFirst = false;           // this machine's player first home
+    bool opponentLeftUnfinished = false;  // the opponent left, not first home
+    bool opponentQuit = false;            // ... by quitting
+    bool hostLeft = false;
+};
+StakeResult stakeResult(const StakeFacts& f);
+
 } // namespace game::career

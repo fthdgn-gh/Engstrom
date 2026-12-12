@@ -382,6 +382,8 @@ private:
     } pinkWatch_;
     std::string stakeBox_;  // the result's box, for ONLINE (or the main menu) after a race left
     void watchStake(const std::vector<net::lan::SessionEvent>& events);
+    game::career::StakeFacts stakeFacts() const;
+    void settleStake(game::career::StakeResult result, const char* how);
     void settleStakeInLobby();
     void settleStakeOnLeave();
     CareerGridWalk gridWalk_;

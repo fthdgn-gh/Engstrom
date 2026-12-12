@@ -26,8 +26,11 @@ void settleOnlineStake(Career& career, OnlineStake& stake, StakeResult result) {
     CareerState& s = career.state();
     if (result == StakeResult::Won && int(s.garage.size()) < kGarageSize) {
         CarRecord car = stake.opponent;
-        car.hasDamageGrid = true;  // a fresh one
-        car.damage.fill(0);
+        // Handed over fit to race (Engstrom's choice: what the original's
+        // car holds beyond its network record is open): no damage or wear,
+        // a full nitro tank.
+        car.hasDamageGrid = true;
+        repairCar(car);
         computePower(car, career.data());
         s.garage.push_back(car);
         unlockFittedParts(s.player, car, career.data());
@@ -36,6 +39,15 @@ void settleOnlineStake(Career& career, OnlineStake& stake, StakeResult result) {
     }
     career.garageChanged();
     stake = {};
+}
+
+StakeResult stakeResult(const StakeFacts& f) {
+    if (f.inLobby) {
+        if (f.players < 2) return f.hosting && f.opponentLeftUnfinished ? StakeResult::Won : StakeResult::Lost;
+        if (f.ownPoints == f.otherPoints) return StakeResult::Draw;
+        return f.ownPoints > f.otherPoints ? StakeResult::Won : StakeResult::Lost;
+    }
+    return f.finishedFirst || f.hostLeft || (f.hosting && f.opponentQuit) ? StakeResult::Won : StakeResult::Lost;
 }
 
 } // namespace game::career

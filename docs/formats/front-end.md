@@ -831,13 +831,14 @@ A pink slip is two players, one car each, one race a session:
   car itself, its wear and nitro kept.)
 - **In the race**, quitting asks "Quitting will result in a race forfeit
   and loss of your car." (1599) and "ARE YOU SURE?" (86), unless the
-  opponent has quit.
+  opponent has quit; its YES leaves the session, the host's too (the
+  client then wins, the host gone).
 - **Back in the lobby**: the higher lobby points of the two win (equal:
   a draw, nothing changes); with the opponent gone, the host wins when it
   had not finished first, a client loses. A win adds the opponent's car
-  (as it raced: undamaged, its fitted parts' levels unlocked for that
-  model; what it holds beyond its network record, such as its nitro, is
-  open in the original); a loss removes the garage's last car (the staked
+  (as it raced, its fitted parts' levels unlocked for that model; in
+  Engstrom without damage or wear and with a full nitro tank: what the
+  original's holds beyond its network record is open); a loss removes the garage's last car (the staked
   one). "CONGRATULATIONS! You have won your opponent's car!" (670) or "BAD
   LUCK! You have lost your car!" (671), none on a draw; the career saved;
   then the session is left for ONLINE.

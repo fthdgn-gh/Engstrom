@@ -225,9 +225,9 @@ bool LanRace::waiting() const {
     return session_.inSession() && stage >= net::lan::stage::kLoaded && stage <= net::lan::stage::kStartClock;
 }
 
-void LanRace::quit() {
+void LanRace::quit(bool leaveSession) {
     if (!session_.inSession()) return;
-    if (session_.hosting()) {
+    if (session_.hosting() && !leaveSession) {
         session_.setStage(net::lan::stage::kLobby);
     } else {
         session_.leave();

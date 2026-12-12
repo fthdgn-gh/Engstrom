@@ -60,6 +60,9 @@ public:
     // loss of your car." (1599) and "ARE YOU SURE?"; off once the opponent
     // has quit.
     void setPinkSlip(bool on) { pinkSlip_ = on; }
+    // The last Leave was that question's YES: the session is left (the host
+    // too), not only the race.
+    bool forfeiting() const { return forfeiting_; }
     // The LAN results' End Race / Leave Session: the host "End Race / ARE
     // YOU SURE?" (2007, 86), a client 1537, 86; NO first, over the results.
     // YES leaves the race (Command::Leave after the closedown), NO goes back
@@ -154,7 +157,7 @@ private:
     bool leavingHostGone_ = false;      // the host-gone box answered: closing down
     bool leavingNetworkError_ = false;  // the network-error box answered: closing down
     int lan_ = 0;                       // a LAN race: 1 host, 2 client
-    bool pinkSlip_ = false;
+    bool pinkSlip_ = false, forfeiting_ = false;
     std::unique_ptr<scene::UiScreen> fade_;  // closedown's black box, for the fade in
     OptionsHooks optionsHooks_;
     std::unique_ptr<OptionsScreens> options_;

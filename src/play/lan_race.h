@@ -52,8 +52,9 @@ public:
     // Stages 10 and 11: "Waiting for players..." shows.
     bool waiting() const;
     // This machine's way out (the pause's ABANDON, the results' row): the
-    // host takes everyone back to the lobby, a client leaves the session.
-    void quit();
+    // host takes everyone back to the lobby, a client leaves the session;
+    // with `leaveSession` (a pink slip forfeited) the host leaves it too.
+    void quit(bool leaveSession = false);
     // The network lost (sending failing for 3 s), seen two frames running.
     bool networkLost();
     // Its box answered: this machine leaves, network lost (host or not).

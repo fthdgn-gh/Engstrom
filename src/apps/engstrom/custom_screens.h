@@ -96,6 +96,8 @@ public:
     // An online career game's race type, the host's (a client's highlight
     // follows it; the setup's pages are the type's).
     void followType(play::FrontEndWindow& w, game::CustomType type);
+    // A session's race back to the plain race (an online career's type gone).
+    void resetType() { choices_.type = game::CustomType::Race; }
     bool shared() const { return shared_; }
     const game::CustomChoices& choices() const { return choices_; }
     game::CustomPage page() const { return page_; }

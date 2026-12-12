@@ -577,9 +577,9 @@ int main() {
               "online pink slip: saved without the raced car, which comes back last");
         OnlineStake won = stake;
         settleOnlineStake(career, won, StakeResult::Won);
-        check(!won.on && s.garage.size() == 3 && recordCar(s.garage.back(), *data) == 30 &&
-                  s.garage.back().damage[0] == 0,
-              "online pink slip: a win adds the opponent's car, undamaged");
+        check(
+            !won.on && s.garage.size() == 3 && recordCar(s.garage.back(), *data) == 30 && !needsRepair(s.garage.back()),
+            "online pink slip: a win adds the opponent's car, fit to race");
         s.garage.pop_back();
         OnlineStake lost = stake;
         settleOnlineStake(career, lost, StakeResult::Lost);
@@ -588,6 +588,44 @@ int main() {
         OnlineStake draw = stake;
         settleOnlineStake(career, draw, StakeResult::Draw);
         check(!draw.on && s.garage.size() == 1, "online pink slip: a draw changes nothing");
+    }
+    {
+        // Who wins a pink slip.
+        using R = StakeResult;
+        const auto lobby = [](int own, int other, bool hosting) {
+            StakeFacts f;
+            f.inLobby = true;
+            f.players = 2;
+            f.ownPoints = own;
+            f.otherPoints = other;
+            f.hosting = hosting;
+            return stakeResult(f);
+        };
+        check(lobby(10, 6, false) == R::Won && lobby(6, 10, true) == R::Lost && lobby(0, 0, true) == R::Draw,
+              "online pink slip: the lobby points decide, equal ones draw");
+        StakeFacts alone;
+        alone.inLobby = true;
+        alone.players = 1;
+        alone.opponentLeftUnfinished = true;
+        StakeFacts aloneHost = alone;
+        aloneHost.hosting = true;
+        StakeFacts aloneBeaten = aloneHost;
+        aloneBeaten.opponentLeftUnfinished = false;
+        check(stakeResult(aloneHost) == R::Won && stakeResult(alone) == R::Lost && stakeResult(aloneBeaten) == R::Lost,
+              "online pink slip: the opponent gone, the host wins unless beaten, a client loses");
+        StakeFacts left;
+        StakeFacts first = left;
+        first.finishedFirst = true;
+        StakeFacts hostGone = left;
+        hostGone.hostLeft = true;
+        StakeFacts quitOnHost = left;
+        quitOnHost.hosting = true;
+        quitOnHost.opponentQuit = true;
+        StakeFacts quitOnClient = left;
+        quitOnClient.opponentQuit = true;
+        check(stakeResult(left) == R::Lost && stakeResult(first) == R::Won && stakeResult(hostGone) == R::Won &&
+                  stakeResult(quitOnHost) == R::Won && stakeResult(quitOnClient) == R::Lost,
+              "online pink slip: the race left: first home, the host gone or quit on, else lost");
     }
     std::printf("%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;

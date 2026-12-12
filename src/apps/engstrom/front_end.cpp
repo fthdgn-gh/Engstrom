@@ -186,6 +186,7 @@ void FrontEnd::opened(const std::string& name) {
             lan_.openLobby(w);
             careerSetUp_.lobbyOpened();
             careerSetUp_.setSources(career_.onlineCareer(), lan_.session());
+            if (!careerSession()) custom_.resetType();
             if (careerSetUp_.staked()) settleStakeInLobby();
         }
         if (kind == "linkselcar") lan_.openCarChoice(w);
@@ -1393,29 +1394,41 @@ void FrontEnd::watchStake(const std::vector<net::lan::SessionEvent>& events) {
     }
 }
 
+game::career::StakeFacts FrontEnd::stakeFacts() const {
+    game::career::StakeFacts f;
+    f.hosting = pinkWatch_.hosting;
+    f.finishedFirst = pinkWatch_.finishedFirst;
+    f.opponentLeftUnfinished = pinkWatch_.leaverUnplaced;
+    f.opponentQuit = pinkWatch_.opponentQuit;
+    f.hostLeft = pinkWatch_.hostLeft;
+    return f;
+}
+
+void FrontEnd::settleStake(game::career::StakeResult result, const char* how) {
+    using R = game::career::StakeResult;
+    careerSetUp_.settle(result);
+    career_.save();
+    core::logInfo(std::string("online pink slip: ") +
+                  (result == R::Won    ? "won"
+                   : result == R::Lost ? "lost"
+                                       : "a draw") +
+                  how);
+}
+
 void FrontEnd::settleStakeInLobby() {
-    // Back in the lobby: the higher lobby points of the two win (equal: a
-    // draw); the opponent gone, the host wins when it had not finished
-    // first, a client loses. Then the box, the save and the session left.
+    // Back in the lobby (the rules: game::career::stakeResult); then the box,
+    // the save and the session left.
     using R = game::career::StakeResult;
     const net::lan::LanSession* session = lan_.session();
     if (!session) return;
-    const std::vector<net::lan::SessionPlayer>& players = session->players();
-    R result = R::Lost;
-    if (players.size() < 2) {
-        result = pinkWatch_.hosting && pinkWatch_.leaverUnplaced ? R::Won : R::Lost;
-    } else if (players[0].values.points == players[1].values.points) {
-        result = R::Draw;
-    } else {
-        const net::lan::SessionPlayer& winner =
-            players[0].values.points > players[1].values.points ? players[0] : players[1];
-        result = winner.mine() ? R::Won : R::Lost;
+    game::career::StakeFacts f = stakeFacts();
+    f.inLobby = true;
+    f.players = int(session->players().size());
+    for (const net::lan::SessionPlayer& p : session->players()) {
+        (p.mine() ? f.ownPoints : f.otherPoints) = p.values.points;
     }
-    careerSetUp_.settle(result);
-    career_.save();
-    core::logInfo(std::string("online pink slip: ") + (result == R::Won    ? "won"
-                                                       : result == R::Lost ? "lost"
-                                                                           : "a draw"));
+    const R result = game::career::stakeResult(f);
+    settleStake(result, "");
     if (result == R::Draw) {
         followLan(navigator_.top(), lan_.leave());
         return;
@@ -1424,14 +1437,11 @@ void FrontEnd::settleStakeInLobby() {
 }
 
 void FrontEnd::settleStakeOnLeave() {
-    // The race left before the lobby: won when this machine's player had
-    // finished first, the host had left, or (hosting) the opponent quit.
+    // The race left before the lobby.
     using R = game::career::StakeResult;
-    const bool won = pinkWatch_.finishedFirst || pinkWatch_.hostLeft || (pinkWatch_.hosting && pinkWatch_.opponentQuit);
-    careerSetUp_.settle(won ? R::Won : R::Lost);
-    career_.save();
-    core::logInfo(std::string("online pink slip: ") + (won ? "won" : "lost") + " (the race left)");
-    stakeBox_ = won ? "online_pinkslip_won" : "online_pinkslip_lost";
+    const R result = game::career::stakeResult(stakeFacts());
+    settleStake(result, " (the race left)");
+    stakeBox_ = result == R::Won ? "online_pinkslip_won" : "online_pinkslip_lost";
 }
 
 void FrontEnd::openCareerType(play::FrontEndWindow& w) {

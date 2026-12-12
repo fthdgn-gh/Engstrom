@@ -855,7 +855,7 @@ bool TrackSession::paused(float seconds, Event& event) {
             if (lan_ && lanNetworkError_) {
                 lan_->leaveLost();
             } else if (lan_ && !pause_->tellingHostGone()) {
-                lan_->quit();  // (the host gone: nothing to tell)
+                lan_->quit(pause_->forfeiting());  // (the host gone: nothing to tell)
             }
             if (!replayScreen_ && !config_.replay) submitBestLap();  // ABANDON's YES
             event = Event::Leave;

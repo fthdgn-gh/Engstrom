@@ -425,6 +425,7 @@ PauseMenu::Command PauseMenu::answered(MsgBox::Answer answer) {
     }
     leavingHostGone_ = what == Asking::HostGone;
     leavingNetworkError_ = what == Asking::NetworkError;
+    forfeiting_ = yes && what == Asking::Abandon && pinkSlip_;
     if (what == Asking::HostGone || what == Asking::NetworkError ||
         (yes && (what == Asking::Abandon || what == Asking::QuitReplay || what == Asking::LeaveLan))) {
         state_ = State::Closedown;
