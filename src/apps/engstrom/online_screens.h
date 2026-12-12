@@ -228,6 +228,7 @@ private:
     Ask careerAsk(const OnlineCareerScreens::Ask& a, const std::string& profileName);
     // The game hosted (as CREATE chose, arcade or career).
     Ask startHosting(const std::string& profileName);
+    net::lan::CareerRules careerRules() const;
     // This machine's players in a game: the player, then (a career team
     // race) the crew mates' places.
     std::vector<net::lan::LocalPlayer> localPlayers(const std::string& profileName, int team) const;

@@ -121,6 +121,10 @@ struct CareerRules {
     bool on = false;
     int team = 1;
     bool pinkSlip = false;
+    // The cars it takes: the class range (indices, 0 the strongest) and the
+    // criterion (type 0 none, 1 territory, 2 make, 3 model).
+    int lower = 7, upper = 0;
+    int criteriaType = 0, criteria = 0;
 };
 enum class CareerRaceType { Circuit, Sprint, ShowOff };
 CareerRaceType careerRaceType(int32_t value);

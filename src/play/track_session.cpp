@@ -600,6 +600,7 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
     const bool sprint = config_.race && config_.race->type == "Sprint";
     if (intro) {
         sprintSeries_ = {};
+        if (config_.lan) sprintSeries_.heats = 1;  // a session's sprint: one heat
         if (config_.race && config_.intro && !solo) {
             opening_ = std::make_unique<RaceOpening>(config_.gameDir, config_.track, *track_, collision_.get(),
                                                      *driver_, recording_);

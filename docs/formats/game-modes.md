@@ -299,14 +299,14 @@ Race type 6, a drag:
   CHANGE" (79), above "LATE CHANGE" (80); feedback only. No shift light (the
   HUD hides `GEARLIGHT1`), no driving aids or splits.
 - **AI**: nitro on straights from 5 m/s, in short bursts; at most 4 cars.
-- **Heats**: three offline, the grid moving round a point each heat (see
-  "The grid"), "HEAT n / 3" (554) for 4 s at each start. Each
-  heat gives 6, 4 and 2 points to the first three; points and race time
-  carry over. At the finish the camera stays on the chase view and
-  `hud_sprint_results` opens at once: a row per car, its place, driver,
-  crew, car and "points - (time)"; OK shows NEXT HEAT, OK again starts the
-  next heat; after the last the rows are the standings by points, ties by
-  total time.
+- **Heats**: three offline, one in a network session; the grid moving
+  round a point each heat (see "The grid"), "HEAT n / 3" (554) for 4 s at
+  each start. Each heat gives 6, 4 and 2 points to the first three;
+  points and race time carry over. At the finish the camera stays on the
+  chase view and `hud_sprint_results` opens at once: a row per car, its
+  place, driver, crew, car and "points - (time)"; OK shows NEXT HEAT, OK
+  again starts the next heat; after the last the rows are the standings by
+  points, ties by total time.
 
 Not found: a launch control or a lane lock (the search was not
 exhaustive). The port shows a heat's rows with the points so far and the

@@ -67,6 +67,7 @@ void LanSession::endSession() {
     stage_ = stage::kLobby;
     sequence_ = 0;
     watchOnly_ = false;
+    career_ = {};  // the next game an arcade one unless its maker sets a career game's
     endStage();
     setCountdown(false);
 }

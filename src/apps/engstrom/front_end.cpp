@@ -79,6 +79,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       extras_(strings_, [this] { return recordsPath_ ? recordsPath_() : std::string(); }),
       career_(settings.gameDir, strings_),
       events_(device, settings.gameDir, strings_, settings.widescreen),
+      careerSetUp_(device, settings.gameDir, strings_, settings.widescreen),
       gridWalk_(device, settings.gameDir, strings_, settings.widescreen),
       adviceScreen_(strings_),
       betScene_(device, settings.gameDir, strings_, settings.widescreen),
@@ -181,7 +182,11 @@ void FrontEnd::opened(const std::string& name) {
         // The LAN game's: the game list (the network started, else a
         // notice), the lobby, the car choice.
         if (kind == "linksearch" && !lan_.openSearch(w)) showMessage("lan_no_network");
-        if (kind == "linklobby") lan_.openLobby(w);
+        if (kind == "linklobby") {
+            lan_.openLobby(w);
+            careerSetUp_.lobbyOpened();
+            careerSetUp_.setSources(career_.onlineCareer(), lan_.session());
+        }
         if (kind == "linkselcar") lan_.openCarChoice(w);
         // The online game's (a login first, as in the original).
         if (kind == "onlinelogon") {
@@ -229,6 +234,16 @@ void FrontEnd::opened(const std::string& name) {
         }
         if (kind == "customcar") custom_.openCar(w);
         if (kind == "customtype") custom_.openType(w);
+        if (kind == "customtype" && careerSession()) {
+            openCareerType(w);
+            stale_.insert(core::toLower(name));  // (its rows erased: made again for the next opening)
+        }
+        // The online career's set-up.
+        if (kind == "onlinecareerdrivers" || kind == "onlinecareercars" || kind == "onlinecareergrid")
+            careerSetUp_.setSources(career_.onlineCareer(), lan_.session());
+        if (kind == "onlinecareerdrivers") careerSetUp_.openDrivers(w);
+        if (kind == "onlinecareercars") careerSetUp_.openCars(w);
+        if (kind == "onlinecareergrid") careerSetUp_.openGrid(w);
         if (kind == "customsetup") {
             custom_.openSetup(w);
             lan_.openSetup(w);
@@ -562,6 +577,7 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
     if (const std::string what = message.get("career_text"); !what.empty()) {
         if (what == "fee") out += events_.feeText();
         if (what == "repair") out += " " + careerMoney(events_.repairCost());
+        if (what == "online_repair") out += " " + careerMoney(careerSetUp_.repairCost());
         if (what == "bet_ask") {
             for (int l : betScene_.askLines()) {
                 if (l < 0 || size_t(l) >= strings_.size()) continue;
@@ -724,6 +740,7 @@ void FrontEnd::applyDisplay(const game::Options& o) {
     arcade_.setWidescreen(o.widescreen);
     custom_.setWidescreen(o.widescreen);
     lan_.setWidescreen(o.widescreen);
+    careerSetUp_.setWidescreen(o.widescreen);
     flyby_.setWidescreen(o.widescreen);
     if (applyDisplay_) applyDisplay_(o);
 }
@@ -999,6 +1016,10 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
         events_.leave();
         gridWalk_.close();
     }
+    if (name == "online_career_repair" && answer == play::MsgBox::Answer::Yes && !navigator_.top().empty()) {
+        careerSetUp_.repair(window(navigator_.top()));
+        return;
+    }
     // A car repaired before it races.
     if (name == "career_repair" && answer == play::MsgBox::Answer::Yes && !navigator_.top().empty()) {
         events_.repair(window(navigator_.top()));
@@ -1059,6 +1080,7 @@ void FrontEnd::releaseForRace() {
     arcade_.releaseViews();
     custom_.releaseViews();
     events_.releaseViews();
+    careerSetUp_.releaseViews();
     dealer_.releaseViews();
     dyno_.releaseViews();
     host_.releaseViews();
@@ -1306,6 +1328,12 @@ void FrontEnd::followCustom(const std::string& name, CustomScreens::Choice c) {
 }
 
 std::optional<frontend::Flow::Route> FrontEnd::customRoute(const std::string& name, const std::string& action) const {
+    // An online career game's setup: on to its drivers or cars.
+    if (custom_.shared() && careerSession() && action == "go") {
+        frontend::Flow::Route r;
+        r.target = careerSetUp_.entryWindow();
+        return r;
+    }
     if (custom_.shared() && lan_.online()) {
         if (auto route = flow_.route(name, "online_" + action)) return route;
     }
@@ -1316,6 +1344,74 @@ std::optional<frontend::Flow::Route> FrontEnd::customRoute(const std::string& na
         if (auto route = flow_.route(name, "split_" + action)) return route;
     }
     return flow_.route(name, action);
+}
+
+bool FrontEnd::careerSession() const {
+    return lan_.online() && lan_.inSession() && online_.careerGame();
+}
+
+std::string FrontEnd::sessionWindow() const {
+    // An online career game's (docs/formats/front-end.md, "Online career"):
+    // the race type in place of the car group, its set-up in place of the
+    // car choice.
+    const std::string want = lan_.stageWindow();
+    if (!careerSession()) return want;
+    if (want == "instant_manu") return "instant_seltype";
+    if (want == "link_selcar") return careerSetUp_.entryWindow();
+    return want;
+}
+
+void FrontEnd::openCareerType(play::FrontEndWindow& w) {
+    // No SOLO on a session; a team race only RACE; SPRINT with four
+    // entries at most (every machine's crew mates counted). Each erased row
+    // takes a bar with it: CRUISE the first, the others the last.
+    const net::lan::LanSession* session = lan_.session();
+    if (!session) return;
+    const int team = online_.careerSettings().team;
+    if (w.eraseMenuItem("MENU", "solo")) w.eraseLastMenuItem("BACKMENU");
+    if (team > 1 && w.eraseMenuItem("MENU", "cruise")) w.eraseMenuItemAt("BACKMENU", 0);
+    if ((team > 1 || session->players().size() > size_t(net::lan::LanSession::kSprintRacers)) &&
+        w.eraseMenuItem("MENU", "sprint"))
+        w.eraseLastMenuItem("BACKMENU");
+    // A Show Off is not raced over the network yet: its row stays, greyed.
+    if (frontend::Menu* menu = w.menus().find("MENU")) {
+        if (const int i = menu->find("cruise"); i >= 0) menu->setEnabled(i, false);
+        if (const frontend::MenuItem* item = menu->selectedItem(); item && !item->enabled) menu->select(0);
+    }
+    careerTypeSent_ = -1;
+    if (!lan_.hosting()) {
+        // A client waits ("please wait...").
+        w.screen().setText("INSTRUCTION", strings_.size() > 1551 ? strings_[1551] : std::string());
+        for (const char* id : {"SEL_TEXT", "SELECTA"}) w.screen().setVisible(id, false);
+        return;
+    }
+    stepCareerType(w, CustomScreens::Choice::None);
+}
+
+void FrontEnd::stepCareerType(play::FrontEndWindow& w, CustomScreens::Choice c) {
+    net::lan::LanSession* session = lan_.session();
+    frontend::Menu* menu = w.menus().find("MENU");
+    if (!session || !menu) return;
+    if (!lan_.hosting()) {
+        // The host's type highlighted (and its setup pages).
+        const net::lan::CareerRaceType type = net::lan::careerRaceType(session->setUp().carGroup);
+        custom_.followType(w, type == net::lan::CareerRaceType::Sprint    ? game::CustomType::Sprint
+                              : type == net::lan::CareerRaceType::ShowOff ? game::CustomType::ShowOff
+                                                                          : game::CustomType::Race);
+        return;
+    }
+    // The host's type, sent as it opens and as it is chosen: the row's value
+    // (0 race, 1 sprint, 2 Show Off). (The original's opening sends the
+    // row's index instead, which a client reads as another type when
+    // SPRINT is erased but SHOWOFF kept; Engstrom sends the value both
+    // times.)
+    const frontend::MenuItem* item = menu->selectedItem();
+    if (!item) return;
+    const int value = int(item->value);
+    if (careerTypeSent_ < 0 || (c == CustomScreens::Choice::Enter && value != careerTypeSent_)) {
+        careerTypeSent_ = value;
+        session->setCarGroup(value);
+    }
 }
 
 void FrontEnd::followLan(const std::string& name, const LanScreens::Ask& ask) {
@@ -1409,8 +1505,17 @@ void FrontEnd::lanEvents(const std::vector<net::lan::SessionEvent>& events) {
 
 frontend::UiCode FrontEnd::stepLan(frontend::UiCode code) {
     // The windows of a session (docs/formats/front-end.md, "LAN").
-    static const std::set<std::string> kSessionWindows = {"link_lobby",     "instant_manu", "instant_setup",
-                                                          "instant_selcar", "link_selcar",  "custom_loader"};
+    static const std::set<std::string> kSessionWindows = {"link_lobby",
+                                                          "instant_manu",
+                                                          "instant_seltype",
+                                                          "instant_setup",
+                                                          "instant_selcar",
+                                                          "link_selcar",
+                                                          "custom_loader",
+                                                          OnlineCareerSetUp::kDrivers,
+                                                          OnlineCareerSetUp::kCars,
+                                                          OnlineCareerSetUp::kLoad,
+                                                          OnlineCareerSetUp::kGrid};
     // PLAYERS and FRIENDS opened over the session follow it too.
     static const std::set<std::string> kOverSession = {"online_players", "online_player_options", "online_friends",
                                                        "online_friend_options"};
@@ -1422,7 +1527,7 @@ frontend::UiCode FrontEnd::stepLan(frontend::UiCode code) {
     if (over) {
         // Back to the session's window when its stage moves on (BACK and the
         // rows are the window's own).
-        const std::string want = lan_.stageWindow();
+        const std::string want = sessionWindow();
         if (!want.empty() && want != online_.socialReturn() &&
             !(want == "link_selcar" && online_.socialReturn() == "instant_selcar") &&
             (want == "link_lobby" || want == "custom_loader" || !lan_.hosting())) {
@@ -1436,11 +1541,13 @@ frontend::UiCode FrontEnd::stepLan(frontend::UiCode code) {
     // Every machine on its stage's window (a question up goes). The host's
     // own screens set the stage as they fill: it follows only the lobby
     // (everyone taken back) and the launch, which the session makes.
-    std::string want = lan_.stageWindow();
+    std::string want = sessionWindow();
     if (lan_.hosting() && want != "link_lobby" && want != "custom_loader") want.clear();
-    const bool fits = want == top || (want == "link_selcar" && top == "instant_selcar");
+    // (The career's set-up: any of its windows is the stage's.)
+    const bool fits = want == top || (want == "link_selcar" && top == "instant_selcar") ||
+                      (OnlineCareerSetUp::isSetUpWindow(want) && OnlineCareerSetUp::isSetUpWindow(top));
     if (!want.empty() && !fits) {
-        if (messageName_.rfind("lan_", 0) == 0) closeMessage();
+        if (messageName_.rfind("lan_", 0) == 0 || messageName_.rfind("online_career_repair", 0) == 0) closeMessage();
         navigator_.request(frontend::Navigator::Move::SwitchTo, want);
         return frontend::UiCode::None;
     }
@@ -1452,7 +1559,8 @@ frontend::UiCode FrontEnd::stepLan(frontend::UiCode code) {
         return frontend::UiCode::None;
     }
     // A client's group and setup follow the host: its keys move nothing.
-    if (!lan_.hosting() && (top == "instant_manu" || top == "instant_setup")) return frontend::UiCode::None;
+    if (!lan_.hosting() && (top == "instant_manu" || top == "instant_seltype" || top == "instant_setup"))
+        return frontend::UiCode::None;
     return code;
 }
 
@@ -1986,13 +2094,15 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                                                                : custom_.stepSetup(w, code, sounds_);
         // The LAN game's set-up: a client follows the host, the host's choices go out.
         if (kind == "customgroups") lan_.stepGroups(w);
+        if (kind == "customtype" && careerSession()) stepCareerType(w, c);
         if (kind == "customsetup") lan_.stepSetup(w);
         if (kind == "customsetup" && c == CustomScreens::Choice::Go) lan_.setupDone();
         followCustom(name, c);
     } else if (kind == "linksearch") {
         followLan(name, lan_.stepSearch(window(name), code, sounds_, chosenProfile_, seconds));
-    } else if ((kind == "linklobby" || kind == "linkselcar") && lan_.online() &&
-               (code == frontend::UiCode::Select4 || code == frontend::UiCode::Select5)) {
+    } else if ((kind == "linklobby" || kind == "linkselcar" || kind == "onlinecareerdrivers" ||
+                kind == "onlinecareercars" || kind == "onlinecareergrid") &&
+               lan_.online() && (code == frontend::UiCode::Select4 || code == frontend::UiCode::Select5)) {
         // Online: PLAYERS (SELECT4) and FRIENDS (SELECT5) over the session,
         // this machine's players un-readied first (as the original).
         sounds_.play("CLICK");
@@ -2001,14 +2111,35 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 if (p.mine()) session->setReady(p.index, false);
             }
         }
-        online_.socialFrom(name);
+        // (Back from the career's set-up: the GRID once reached, else the
+        // set-up from its start.)
+        online_.socialFrom(OnlineCareerSetUp::isSetUpWindow(name) ? careerSetUp_.entryWindow() : name);
         navigator_.request(frontend::Navigator::Move::SwitchTo,
                            code == frontend::UiCode::Select4 ? "online_players" : "online_friends");
+    } else if (kind == "onlinecareerdrivers") {
+        if (careerSetUp_.stepDrivers(window(name), code, sounds_))
+            navigator_.request(frontend::Navigator::Move::SwitchTo, OnlineCareerSetUp::kCars);
+    } else if (kind == "onlinecareercars") {
+        switch (careerSetUp_.stepCars(window(name), code, sounds_)) {
+            case OnlineCareerSetUp::CarsAsk::Repair:
+                showMessage("online_career_repair");
+                break;
+            case OnlineCareerSetUp::CarsAsk::NoCash:
+                showMessage("online_career_repair_nocash");
+                break;
+            case OnlineCareerSetUp::CarsAsk::Go:
+                navigator_.request(frontend::Navigator::Move::SwitchTo, OnlineCareerSetUp::kLoad);
+                break;
+            case OnlineCareerSetUp::CarsAsk::None:
+                break;
+        }
+    } else if (kind == "onlinecareergrid") {
+        careerSetUp_.stepGrid(window(name), code, sounds_);
     } else if (kind == "linklobby") {
-        // An online career game's set-up after the lobby is not ported yet
-        // (branch online-career-setup): its host's SELECT waits.
-        if (online_.careerGame() && code == frontend::UiCode::Select) code = frontend::UiCode::None;
-        followLan(name, lan_.stepLobby(window(name), code, sounds_));
+        // An online career game's host goes on to the race type.
+        LanScreens::Ask ask = lan_.stepLobby(window(name), code, sounds_);
+        if (careerSession() && ask.route == "select") ask.route = "career_select";
+        followLan(name, ask);
     } else if (kind == "linkselcar") {
         followLan(name, lan_.stepCarChoice(window(name), code, sounds_));
     } else if (kind == "onlinelogon") {
@@ -2988,6 +3119,8 @@ void FrontEnd::draw(gfx::Device& device, float width, float height, float second
     if (topKind == "arcaderaces") arcade_.stepRaceViews(window(top), frameSeconds);
     if (topKind == "careercalendar" && career_.calendar()) career_.calendar()->animate(window(top), frameSeconds);
     if (topKind == "careercars") events_.stepViews(window(top), frameSeconds);
+    if (topKind == "onlinecareercars" || topKind == "onlinecareergrid")
+        careerSetUp_.stepViews(window(top), frameSeconds);
     if (topKind == "careerdealer" || topKind == "careerworkshop") dealer_.animateList(window(top), frameSeconds);
     if (topKind == "careercarbuy") dealer_.animateBuy(frameSeconds);
     // A car's menu keeps its garage view moving under the shops over it.

@@ -38,6 +38,7 @@
 #include "input/actions.h"
 #include "input/split_seats.h"
 #include "lan_screens.h"
+#include "online_career_setup.h"
 #include "online_screens.h"
 #include "play/controls_screen.h"
 #include "play/front_end_audio.h"
@@ -361,6 +362,14 @@ private:
     ExtrasScreens extras_;
     CareerScreens career_;
     CareerEventScreens events_;
+    OnlineCareerSetUp careerSetUp_;  // the online career's drivers, cars and grid
+    // The window a session's stage puts every machine on (an online career
+    // game's race type and set-up windows its own).
+    std::string sessionWindow() const;
+    bool careerSession() const;
+    void openCareerType(play::FrontEndWindow& w);
+    void stepCareerType(play::FrontEndWindow& w, CustomScreens::Choice c);
+    int careerTypeSent_ = -1;  // the race type the host sent last
     CareerGridWalk gridWalk_;
     CareerAdviceScreen adviceScreen_;
     CareerBetScene betScene_;

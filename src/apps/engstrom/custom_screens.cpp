@@ -609,8 +609,8 @@ CustomScreens::Choice CustomScreens::stepSetup(play::FrontEndWindow& w, frontend
         showPage(w);
         return Choice::None;
     }
-    if (shared_) return Choice::Go;  // (the LAN game builds its race from the session)
-    // Sprint and Show Off take the district's route of their kind.
+    // Sprint and Show Off take the district's route of their kind (an
+    // online career game's too: the session sends it).
     if (choices_.type == CustomType::Sprint || choices_.type == CustomType::ShowOff) {
         const auto route =
             game::firstRouteOf(districtRoutes(lastDistrict_),
@@ -618,6 +618,7 @@ CustomScreens::Choice CustomScreens::stepSetup(play::FrontEndWindow& w, frontend
         if (!route) return Choice::Locked;
         choices_.route = *route;
     }
+    if (shared_) return Choice::Go;  // (the LAN game builds its race from the session)
     build();
     return Choice::Go;
 }
@@ -658,6 +659,14 @@ void CustomScreens::setShared(bool shared) {
         choices_.type = CustomType::Race;
         choices_.opponents = 0;
     }
+}
+
+void CustomScreens::followType(play::FrontEndWindow& w, CustomType type) {
+    choices_.type = type;
+    frontend::Menu* menu = w.menus().find("MENU");
+    if (!menu) return;
+    const char* action = type == CustomType::Sprint ? "sprint" : type == CustomType::ShowOff ? "cruise" : "race";
+    if (const int i = menu->find(action); i >= 0 && i != menu->selected()) menu->select(i);
 }
 
 void CustomScreens::followGroup(play::FrontEndWindow& w, int group) {

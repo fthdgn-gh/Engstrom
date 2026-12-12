@@ -26,8 +26,8 @@
 namespace play {
 
 // A sprint's heats (docs/formats/game-modes.md, "Sprint"): three offline,
-// each car's points (6 / 4 / 2 for the first three) and race time carried
-// from heat to heat.
+// one in a network session; each car's points (6 / 4 / 2 for the first
+// three) and race time carried from heat to heat.
 struct SprintSeries {
     int heat = 0, heats = 3;
     std::vector<int> points;   // per car, the heats before this one

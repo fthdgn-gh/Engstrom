@@ -640,6 +640,7 @@ on.back = "goto multi"
 [window.link_lobby]
 kind      = "LinkLobby"
 on.select = "goto instant_manu"
+on.career_select = "goto instant_seltype"  # an online career game's
 
 [window.link_selcar]
 kind      = "LinkSelCar"
@@ -873,6 +874,39 @@ menu      = "MENU"
 follow    = "BACKMENU"
 on.select = "goto instant_setup"
 on.back   = "goto instant_selcar"
+
+# --- The online career's set-up ---------------------------------------------------
+# docs/formats/front-end.md, "Online career": after the race type and the
+# setup pages, SELECT DRIVERS (a team race), SELECT CARS, PLEASE WAIT, the
+# GRID. The session's stage moves every machine on (the code).
+[window.cmsonlinecrewracesetup]
+kind = "OnlineCareerDrivers"
+
+[window.cmsonlineracesetup]
+kind = "OnlineCareerCars"
+
+[window.online_careerload]
+ui   = "careerload"
+kind = "Timed"
+time = 0.05
+next = "cmsonlinegridwalk"
+
+[window.cmsonlinegridwalk]
+kind = "OnlineCareerGrid"
+
+# A damaged car: "Repair this car for" (462), the cost, "ARE YOU SURE?" (86)
+# or "INSUFFICIENT CASH" (1884).
+[message.online_career_repair]
+choices     = "yesno"
+lines       = [462]
+career_text = "online_repair"
+then_lines  = [86]
+
+[message.online_career_repair_nocash]
+choices     = "ok"
+lines       = [462]
+career_text = "online_repair"
+then_lines  = [1884]
 
 [window.instant_setup]
 kind    = "CustomSetup"

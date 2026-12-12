@@ -759,13 +759,59 @@ brings the player and the crew mates' places (":CPU1", ":CPU2"), as the
 host's own.
 
 The port: `engstrom::OnlineCareerScreens`, `game::career` online_career.
-Not yet: the session after the lobby (race type, SELECT DRIVERS, SELECT
-CARS, GRID, pink slips); until then a career game's lobby does not move on.
-The session's career rules are in (`net::lan::CareerRules`): a pink slip
-races its two players with no launch count, a career Sprint the first four
-ready, a team race's end counts down once one machine's crew is all home,
-and each crew takes 10 / 6 / 4 points by its last car home (instead of the
-points by place).
+
+### The session
+
+Every machine follows the session's stage as on the LAN, with these
+windows in place of the arcade game's:
+
+- **The race type** (`instant_seltype`, in place of the car group): no
+  SOLO on a session; a team race offers only RACE (SHOWOFF's row and the
+  first bar go); SPRINT only with four entries at most, every machine's
+  crew mates counted. The host's row value goes out as the car group's
+  message (0 race, 1 Sprint, 2 Show Off) when the window opens and when it
+  is chosen; clients show "please wait..." (1551) and highlight it.
+  (The original's opening sends the row's index instead, which a client
+  reads as Sprint while SHOWOFF stands where SPRINT was erased; Engstrom
+  sends the value both times.) Engstrom greys SHOWOFF until a Show Off is
+  raced over the network.
+- **The setup pages** as the LAN game's; a Sprint or Show Off takes its
+  district's first route of its kind, which the host sends as the route.
+- **SELECT DRIVERS** (`cmsonlinecrewracesetup`, a team race only): the
+  hired crew, a portrait each (`ui_crewmember_%02d`); the player is chosen
+  at the start and cannot be taken out; "SELECT DRIVERS: " (1790) and the
+  number still to choose; TYPE "2,2,2 TEAM RACE" (493) or "3 ON 3 TEAM
+  RACE" (494); with all chosen the focus goes to CONTINUE, which only then
+  goes on.
+- **SELECT CARS** (`cmsonlineracesetup`): the garage's cars within the
+  game's class range and criterion, " (D)" damaged, " (P)" prototype, then
+  GO (29). One car per driver, in order; a chosen car is taken back by
+  choosing it again; each pick goes out at once as that driver's car. A
+  damaged car asks "Repair this car for" (462) with the cost and "ARE YOU
+  SURE?" (86), YES paying from the career's money and repairing it; without
+  the money "INSUFFICIENT CASH" (1884). With the last car chosen the
+  highlight jumps to GO; GO with every driver's car -> PLEASE WAIT
+  (`careerload`) -> the GRID.
+- **GRID** (`cmsonlinegridwalk`): six slots, each entry's name, its car
+  turning and its power ("%.0f " + 484 "bhp"), READY / NOT READY; it opens
+  not ready. SELECT readies (or un-readies) all of this machine's drivers
+  together; the launch count as `link_selcar`'s. A machine that leaves the
+  set-up for PLAYERS or FRIENDS comes back to the GRID if it had reached
+  it, else to the set-up's start.
+
+BACK in any of them asks the session's question, and takes this machine's
+drivers' ready back.
+
+The race: a Circuit (laps as chosen), a Sprint (one run, at most four
+racers) or a Show Off (morning, dry); points by place except a Show Off's
+and a team race's; the leader's notices in a race only. The session's
+career rules (`net::lan::CareerRules`): a pink slip races its two players
+with no launch count, a team race's end counts down once one machine's crew
+is all home, and each crew takes 10 / 6 / 4 points by its last car home.
+A crew mate's car is driven by the AI (how the original steers them is
+open), under its session name (":CPU1").
+
+Not yet: the pink slip's stake and its settling.
 
 ## Open
 

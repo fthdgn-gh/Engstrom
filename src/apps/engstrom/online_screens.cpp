@@ -531,6 +531,20 @@ std::vector<net::lan::LocalPlayer> OnlineScreens::localPlayers(const std::string
     return players;
 }
 
+net::lan::CareerRules OnlineScreens::careerRules() const {
+    // An online career game's rules for the session (none for an arcade game).
+    net::lan::CareerRules r;
+    if (!careerGame_) return r;
+    r.on = true;
+    r.team = std::clamp(careerSettings_.team, 1, 3);
+    r.pinkSlip = careerSettings_.pinkSlip != 0;
+    r.lower = careerSettings_.lower;
+    r.upper = careerSettings_.upper;
+    r.criteriaType = careerSettings_.criteriaType;
+    r.criteria = careerSettings_.criteria;
+    return r;
+}
+
 OnlineScreens::Ask OnlineScreens::startHosting(const std::string& profileName) {
     if (!play_ || !lan_.game()) {
         messageLine_ = -110;
@@ -541,6 +555,7 @@ OnlineScreens::Ask OnlineScreens::startHosting(const std::string& profileName) {
     if (session.inSession()) session.leave();
     session.host(std::u16string(nick_.begin(), nick_.end()),
                  localPlayers(profileName, careerGame_ ? careerSettings_.team : 1), mostPlayers());
+    session.setCareer(careerRules());
     // The session's id: random, as the original's.
     hostedSession_ = (uint32_t(random_()) & 0x7fffffffu) | 1u;  // rand() + (rand() << 16): never negative
     joinedSession_ = 0;
@@ -823,6 +838,7 @@ OnlineScreens::Ask OnlineScreens::joinFound(const net::online::FoundGame& game) 
     hostedSession_ = 0;
     raceCollision_ = game.collision;
     s->joinStarted(players);
+    s->setCareer(careerRules());
     lan_.setJoining();
     return {"", "online_joining", true, "", false};
 }

@@ -491,8 +491,13 @@ std::string LanScreens::stageWindow() const {
 std::string LanScreens::askLeave() {
     if (!inSession()) return {};
     net::lan::LanSession& session = game_->session();
-    // BACK at the car choice also takes the ready back.
-    if (session.stage() == net::lan::stage::kCarChoice) session.setReady(0, false);
+    // BACK at the car choice also takes the ready back (every driver of this
+    // machine's: an online career team's).
+    if (session.stage() == net::lan::stage::kCarChoice) {
+        for (uint32_t k = 0; k < 3; ++k) {
+            if (session.player(net::lan::LanTransport::kThisMachine, k)) session.setReady(k, false);
+        }
+    }
     if (!session.hosting()) return "lan_leave_client";
     return session.stage() == net::lan::stage::kLobby ? "lan_leave_lobby" : "lan_leave_host";
 }
@@ -559,12 +564,19 @@ bool LanScreens::buildRace() {
     const net::lan::RaceSettings& set = session.setUp();
     game::RaceSpec spec;
     spec.custom = true;
-    spec.type = "Circuit";
+    // An online career game's type is the host's (the car group's message);
+    // a LAN game's always a race.
+    const net::lan::CareerRaceType careerType =
+        session.career().on ? net::lan::careerRaceType(set.carGroup) : net::lan::CareerRaceType::Circuit;
+    const bool sprint = careerType == net::lan::CareerRaceType::Sprint;
+    const bool showOff = careerType == net::lan::CareerRaceType::ShowOff;
+    spec.type = sprint ? "Sprint" : showOff ? "ShowOff" : "Circuit";
     spec.location = set.route;
-    spec.laps = pointToPoint(set.route) ? 1 : std::max(set.laps, 1);
+    spec.laps = sprint || showOff || pointToPoint(set.route) ? 1 : std::max(set.laps, 1);
     static const char* const kTimes[] = {"Morning", "Afternoon", "Evening", "Night"};
-    spec.time = kTimes[std::clamp(set.timeOfDay, 1, 4) - 1];
-    spec.weather = set.weather == 2 ? "Wet" : "Dry";
+    // (A Show Off always by morning and dry, as the custom race's.)
+    spec.time = kTimes[showOff ? 0 : std::clamp(set.timeOfDay, 1, 4) - 1];
+    spec.weather = set.weather == 2 && !showOff ? "Wet" : "Dry";
     int opponent = 1;
     std::string log;
     for (const net::lan::SessionPlayer* p : grid) {
@@ -580,7 +592,8 @@ bool LanScreens::buildRace() {
         cars_.emplace_back(p->machine, p->index);
         log += " " + p->name + ":" + car.entry.car;
     }
-    session.setRules({true, true});
+    // Points by place but a Show Off's; the leader's notices in a race only.
+    session.setRules({!showOff, careerType == net::lan::CareerRaceType::Circuit});
     race_ = std::move(spec);
     core::logInfo("lan race: " + race_->location + ", " + std::to_string(race_->laps) + " laps, " + race_->time + ", " +
                   race_->weather + ";" + log);

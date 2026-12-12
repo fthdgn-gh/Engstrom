@@ -93,6 +93,9 @@ public:
     // the setup pages are the host's, and a client's screens follow what the
     // host sent (`follow...`). Off: the screens are the player's own.
     void setShared(bool shared);
+    // An online career game's race type, the host's (a client's highlight
+    // follows it; the setup's pages are the type's).
+    void followType(play::FrontEndWindow& w, game::CustomType type);
     bool shared() const { return shared_; }
     const game::CustomChoices& choices() const { return choices_; }
     game::CustomPage page() const { return page_; }
