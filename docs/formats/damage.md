@@ -201,4 +201,7 @@ wear and the nitro used are kept too ([car-dynamics.md](car-dynamics.md#wear)).
 
 The replay of saved damage in a race (no car starts one damaged, above). The neon's damage and the crash jolts
 of force feedback ([force-feedback.md](force-feedback.md)) are ported. A
-restart repairs everything in the game (the port does too).
+restart repairs everything in the game (the port does too), but a car
+whose turbo had blown restarts with Turbo 1.3, whatever its part gives
+(its turbo working, and free to blow again). Open: whether a later restart,
+the turbo not blown again, gives the part's value back (Engstrom: it does).

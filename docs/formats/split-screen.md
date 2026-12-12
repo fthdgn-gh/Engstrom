@@ -120,11 +120,12 @@ their view only. Both views play the track intro together.
 
 - Each player drives with the `DRIVER1` map on their own device (the
   controls files have only that map).
-- Shared from player 1's profile: USE STEERING WHEEL, speed-dependent
-  steering, UNITS, DRIVER AIDS, and the gear change's rumble kick.
+- Shared from player 1's profile: USE STEERING WHEEL, UNITS, DRIVER AIDS,
+  and the gear change's rumble kick.
 - Per player, **all kept in player 1's profile** (its `settings.dat`, a
   second value after player 1's: [saves.md](saves.md)): AUTO-GEARS, the
-  camera mode, USE FORCE FEEDBACK and its strength. The PC options pages
+  camera mode, USE FORCE FEEDBACK and its strength, speed-dependent
+  steering (0x229) and steering sensitivity (0x241). The PC options pages
   have no row for player 2's (the console ones had AUTO-GEARS and
   VIBRATION for player 2).
 

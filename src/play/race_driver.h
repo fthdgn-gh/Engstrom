@@ -89,6 +89,15 @@ public:
         for (size_t i = 0; i < models_.size(); ++i) {
             if (scene::CarModel* m = models_[i] ? models_[i].get() : playerModel_) m->repairDents();
         }
+        // A live run after one whose turbo blew: that car's Turbo is 1.3 (the
+        // game's restart sets 1.3, not its part's value; docs/formats/damage.md).
+        // A replay starts as the run it recorded did.
+        if (!replay) {
+            runTurboReset_.assign(cars_.size(), false);
+            for (size_t i = 0; i < cars_.size() && int(i) < session_.carCount(); ++i) {
+                runTurboReset_[i] = session_.car(int(i)).damage.turboBlown();
+            }
+        }
         session_ = game::RaceSession(route_, ground_, laps_, countdown_ ? game::RaceSession::kCountdown : 0.0f);
         // A new live run: tyres and brakes as new (docs/formats/car-dynamics.md,
         // "Wear"), the nitro tank back to the race's start. A replay plays the
@@ -97,6 +106,9 @@ public:
             for (Car& c : cars_) c.entry.parts.tyreWear = c.entry.parts.brakeWear = 0;
         }
         addCars();
+        for (size_t i = 0; i < runTurboReset_.size() && int(i) < session_.carCount(); ++i) {
+            if (runTurboReset_[i]) session_.vehicle(int(i)).setTurbo(kRestartTurbo);
+        }
         session_.setSprint(sprint_);
         session_.placeOnGrid(replay ? replay->heat : heat_);
         session_.setWet(wet_);
@@ -300,22 +312,31 @@ public:
         session_.setHardAi(on);
     }
     // The STEERING WHEEL page's USE STEERING WHEEL and USE SPEED DEPENDENT STEERING.
+    // (Player 2's own speed dependence and sensitivity: setSecondSteering.)
     void setWheel(bool wheel, bool speedDependent, bool multiTurn = false) {
         wheel_ = wheel;
         speedDependent_ = speedDependent;
         multiTurn_ = multiTurn;
-        for (auto& in : inputs_) in->setWheel(wheel, speedDependent, multiTurn);
+        inputs_[0]->setWheel(wheel, speedDependent, multiTurn);
+        inputs_[1]->setWheel(wheel, secondSpeedDependent_.value_or(speedDependent), multiTurn);
     }
     void setStickSensitivity(float s) {
         stickSensitivity_ = s;
-        for (auto& in : inputs_) in->setStickSensitivity(s);
+        inputs_[0]->setStickSensitivity(s);
+        inputs_[1]->setStickSensitivity(secondStickSensitivity_.value_or(s));
+    }
+    void setSecondSteering(bool speedDependent, float sensitivity) {
+        secondSpeedDependent_ = speedDependent;
+        secondStickSensitivity_ = sensitivity;
+        inputs_[1]->setWheel(wheel_, speedDependent, multiTurn_);
+        inputs_[1]->setStickSensitivity(sensitivity);
     }
     void setBrakeReverses(bool on) {
         brakeReverses_ = on;
         inputs_[0]->setBrakeReverses(on);
     }
     // Player 2's (split screen): their own AUTO-GEARS and HOLD BRAKE TO
-    // REVERSE; the steering wheel's settings are player 1's for both.
+    // REVERSE; USE STEERING WHEEL is player 1's for both.
     void setSecondPlayer(bool autoGears, bool brakeReverses) {
         secondAutoGears_ = autoGears;
         secondBrakeReverses_ = brakeReverses;
@@ -519,8 +540,11 @@ private:
     // The session's cars from the race's entries (again on a restart).
     void makeInputs() {
         for (size_t s = 0; s < inputs_.size(); ++s) {
-            inputs_[s] = std::make_unique<game::PlayerInput>(steeringFactors_[s], stickSensitivity_);
-            inputs_[s]->setWheel(wheel_, speedDependent_, multiTurn_);
+            const bool second = s == 1;
+            inputs_[s] = std::make_unique<game::PlayerInput>(
+                steeringFactors_[s], second ? secondStickSensitivity_.value_or(stickSensitivity_) : stickSensitivity_);
+            inputs_[s]->setWheel(wheel_, second ? secondSpeedDependent_.value_or(speedDependent_) : speedDependent_,
+                                 multiTurn_);
         }
         inputs_[0]->setBrakeReverses(brakeReverses_);
         inputs_[1]->setBrakeReverses(secondBrakeReverses_);
@@ -534,6 +558,11 @@ private:
             roll_.push_back({});
         }
     }
+
+    // The cars of the run in the session that restarted after their turbo
+    // blew: Turbo 1.3.
+    static constexpr float kRestartTurbo = 1.3f;
+    std::vector<bool> runTurboReset_;
 
     // What the race was made from, for a restart.
     struct Car {
@@ -558,6 +587,8 @@ private:
     bool autoGears_ = true, hardAi_ = false;
     int heat_ = 0;
     bool wheel_ = false, speedDependent_ = true, multiTurn_ = false;
+    std::optional<bool> secondSpeedDependent_;  // (none: player 1's)
+    std::optional<float> secondStickSensitivity_;
     game::RaceSession::Challenge challenge_ = game::RaceSession::Challenge::None;
     float challengeTarget_ = 0.0f;
     float showOffMinutes_ = 0.0f, showOffMultiplier_ = 1.0f;

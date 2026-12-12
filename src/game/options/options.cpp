@@ -102,6 +102,8 @@ Options parseOptions(const std::string& text, const std::string& source, const O
     read(file, "player-2", "auto-gears", o.secondAutoGears);
     read(file, "player-2", "force-feedback", o.secondForceFeedback);
     read(file, "player-2", "force-feedback-strength", o.secondForceFeedbackStrength, 0.0f, 1.0f);
+    read(file, "player-2", "speed-dependent-steering", o.secondSpeedDependentSteering);
+    read(file, "player-2", "steering-sensitivity", o.secondSteeringSensitivity, 0.0f, 1.0f);
     read(file, "player-2", "controls-preset", o.secondControlsPreset);
     if (const auto reverses = file["player-2"]["brake-reverses"].value<bool>()) o.secondBrakeReverses = *reverses;
     read(file, "controls", "preset", o.controlsPreset);
@@ -150,6 +152,8 @@ std::string writeOptions(const Options& o) {
     out << "[player-2]  # split screen's second player\nauto-gears = " << yes(o.secondAutoGears)
         << "\nforce-feedback = " << yes(o.secondForceFeedback)
         << "  # their pad's rumble\nforce-feedback-strength = " << o.secondForceFeedbackStrength
+        << "\nspeed-dependent-steering = " << yes(o.secondSpeedDependentSteering)
+        << "\nsteering-sensitivity = " << o.secondSteeringSensitivity
         << "\ncontrols-preset = " << quoted(o.secondControlsPreset) << "  # their CONTROLS page's\n";
     if (o.secondBrakeReverses) out << "brake-reverses = " << yes(*o.secondBrakeReverses) << "\n";
     out << "\n";
@@ -218,9 +222,11 @@ bool applyGameSettings(const std::vector<uint8_t>& d, Options& o) {
     o.forceFeedback = i32(0x21d) != 0;
     o.secondForceFeedback = i32(0x221) != 0;
     o.speedDependentSteering = i32(0x225) == 0;  // 0 ticked
+    o.secondSpeedDependentSteering = i32(0x229) == 0;
     o.forceFeedbackStrength = volume(f32(0x22d));
     o.secondForceFeedbackStrength = volume(f32(0x231));
     o.steeringSensitivity = volume(f32(0x23d));
+    o.secondSteeringSensitivity = volume(f32(0x241));
     o.aiDifficulty = i32(0x289) != 0 ? 1 : 0;
     const std::string in = text(0x28d, 0x40), out = text(0x2cd, 0x40);
     if (!in.empty()) o.voiceInput = in;
@@ -251,9 +257,11 @@ bool storeGameSettings(const Options& o, std::vector<uint8_t>& d) {
     i32(0x21d, o.forceFeedback ? 1 : 0);
     i32(0x221, o.secondForceFeedback ? 1 : 0);
     i32(0x225, o.speedDependentSteering ? 0 : 1);
+    i32(0x229, o.secondSpeedDependentSteering ? 0 : 1);
     f32(0x22d, o.forceFeedbackStrength);
     f32(0x231, o.secondForceFeedbackStrength);
     f32(0x23d, o.steeringSensitivity);
+    f32(0x241, o.secondSteeringSensitivity);
     i32(0x289, o.aiDifficulty != 0 ? 1 : 0);
     text(0x28d, 0x40, o.voiceInput);
     text(0x2cd, 0x40, o.voiceOutput);
