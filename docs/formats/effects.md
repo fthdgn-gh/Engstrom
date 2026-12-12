@@ -498,7 +498,10 @@ x × 7, z from 0.8 × the front to the front
 plus 3 × the car's length: on a 350Z about 12.6 m wide and
 13 m long. The game also scales the bounds' x by 1.2 into a
 copy it never reads. In wet daytime races the headlights are on but no beam
-is laid. Port: `GroundDecal::headlightFootprint`.
+is laid. The bumper and bonnet views hide their car with its shadow and
+neon but not its beam (the flag they set on it is not the one its draw
+reads), so the beam stays on the road ahead. Port:
+`GroundDecal::headlightFootprint`.
 
 **Projected shadow** (SHADOWS = YES; the decal is drawn either way). Each
 car's meshes carry dedicated shadow casters: groups with bit 1 of their

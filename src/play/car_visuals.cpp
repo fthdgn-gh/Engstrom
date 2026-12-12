@@ -231,17 +231,20 @@ void CarVisuals::renderShadows(const core::Vec3& eye, bool widescreen) {
 
 void CarVisuals::drawGroundDecals(gfx::Device& device) {
     // Each frame: the shadow and neon, then the headlight beam (docs/formats/effects.md,
-    // "Car shadow and neon").
+    // "Car shadow and neon"). The car an in-car view hides keeps its beam
+    // (the game's flag for it is never read).
     const scene::GroundDecal::GroundQuery query = groundQuery();
     for (size_t i = 0; driver_ && i < groundDecals_.size(); ++i) {
         scene::GroundDecal* decal = groundDecals_[i].get();
-        if (!decal || int(i) == hidden_) continue;
+        if (!decal) continue;
+        const bool hidden = int(i) == hidden_;
         const core::Mat4 placement = driver_->placement(int(i));
         // The projected shadow first, as the game's list has it.
-        if (i < projectedShadows_.size() && projectedShadows_[i] && shadows_) projectedShadows_[i]->draw(device);
-        if (i < secondShadows_.size() && secondShadows_[i] && shadows_) secondShadows_[i]->draw(device);
+        if (!hidden && i < projectedShadows_.size() && projectedShadows_[i] && shadows_)
+            projectedShadows_[i]->draw(device);
+        if (!hidden && i < secondShadows_.size() && secondShadows_[i] && shadows_) secondShadows_[i]->draw(device);
         decal->update(placement, query);
-        if (decal->hasNeon()) {
+        if (!hidden && decal->hasNeon()) {
             // Full colour at night; by day x (0.4 - 0.1 s), s the car's light
             // level over 0.7; off as the car tilts past up.y = 0.75; alpha 0x80.
             const float day = shared_.track.night() ? 1.0f : 0.4f - 0.1f * shade(i);
@@ -259,7 +262,7 @@ void CarVisuals::drawGroundDecals(gfx::Device& device) {
             if (damage.neonGone() || (damage.neonDamaged() && (hash >> 16) % 4 == 0)) rgba[0] = rgba[1] = rgba[2] = 0;
             decal->setNeonColour(rgba);
         }
-        decal->draw(device);
+        if (!hidden) decal->draw(device);
         // The beam goes with broken headlights (docs/formats/damage.md).
         const bool lit = !driver_->session().car(int(i)).damage.headlightsBroken();
         if (scene::GroundDecal* beam = headlightDecals_[i].get(); beam && lit) {
