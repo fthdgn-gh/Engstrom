@@ -811,7 +811,41 @@ is all home, and each crew takes 10 / 6 / 4 points by its last car home.
 A crew mate's car is driven by the AI (how the original steers them is
 open), under its session name (":CPU1").
 
-Not yet: the pink slip's stake and its settling.
+### Pink slips
+
+A pink slip is two players, one car each, one race a session:
+
+- **GRID**: SELECT (to ready) is refused with 55 cars in the garage
+  ("Cannot enter a pinkslip race. You have reached the maximum number of
+  cars allowed.", 1614) or without exactly two players ("You must have 2
+  players for a pink slip race", 1531); else "WARNING! This is a pink slip
+  event. If you lose you will forfeit your car!" (669) and "Accidental power
+  loss or connection problem will also cause you to lose your car. Are you
+  sure you want to continue?" (1942), NO first, YES readies. A ready player
+  whose opponent leaves is un-readied. There is no launch count: the host
+  launches with both ready.
+- **The stake**, as the race starts: the raced car leaves the garage and
+  the career is saved without it, so a crash or a lost connection loses
+  it; then it is put back as the garage's last car. (The original puts
+  back a copy rebuilt from the car's network record; Engstrom puts back the
+  car itself, its wear and nitro kept.)
+- **In the race**, quitting asks "Quitting will result in a race forfeit
+  and loss of your car." (1599) and "ARE YOU SURE?" (86), unless the
+  opponent has quit.
+- **Back in the lobby**: the higher lobby points of the two win (equal:
+  a draw, nothing changes); with the opponent gone, the host wins when it
+  had not finished first, a client loses. A win adds the opponent's car
+  (as it raced: undamaged, its fitted parts' levels unlocked for that
+  model; what it holds beyond its network record, such as its nitro, is
+  open in the original); a loss removes the garage's last car (the staked
+  one). "CONGRATULATIONS! You have won your opponent's car!" (670) or "BAD
+  LUCK! You have lost your car!" (671), none on a draw; the career saved;
+  then the session is left for ONLINE.
+- **The race left** before the lobby: won when the player had finished
+  first, the host had left, or (the host) the opponent had quit; else
+  lost. The box shows on ONLINE (or the main menu).
+
+The port: `game::career` online_pink_slip, `engstrom::OnlineCareerSetUp`.
 
 ## Open
 

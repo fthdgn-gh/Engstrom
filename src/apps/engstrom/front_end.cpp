@@ -186,6 +186,7 @@ void FrontEnd::opened(const std::string& name) {
             lan_.openLobby(w);
             careerSetUp_.lobbyOpened();
             careerSetUp_.setSources(career_.onlineCareer(), lan_.session());
+            if (careerSetUp_.staked()) settleStakeInLobby();
         }
         if (kind == "linkselcar") lan_.openCarChoice(w);
         // The online game's (a login first, as in the original).
@@ -195,6 +196,12 @@ void FrontEnd::opened(const std::string& name) {
         }
         if (kind == "onlineaccount") online_.openForm(w, core::toLower(name) == "online_create_gs");
         if (kind == "onlinemain") online_.openMain(w);
+        // A pink slip left mid-race: its result (the original shows it on
+        // ONLINE or the main menu, whichever comes).
+        if (!stakeBox_.empty() && (kind == "onlinemain" || core::toLower(name) == "menu")) {
+            showMessage(stakeBox_);
+            stakeBox_.clear();
+        }
         if (kind == "onlinearcadecreate") online_.openArcadeCreate(w);
         if (kind == "onlinecareercreate") online_.openCareerCreate(w);
         if (kind == "onlinecareersearch") online_.openCareerSearch(w);
@@ -1016,6 +1023,16 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
         events_.leave();
         gridWalk_.close();
     }
+    // A pink slip: YES to its warning readies; its result's OK in the lobby
+    // leaves the session (one race a session).
+    if (name == "online_pinkslip_warning") {
+        if (answer == play::MsgBox::Answer::Yes) careerSetUp_.toggleReady();
+        return;
+    }
+    if ((name == "online_pinkslip_won" || name == "online_pinkslip_lost") && lan_.inSession()) {
+        followLan(navigator_.top(), lan_.leave());
+        return;
+    }
     if (name == "online_career_repair" && answer == play::MsgBox::Answer::Yes && !navigator_.top().empty()) {
         careerSetUp_.repair(window(navigator_.top()));
         return;
@@ -1361,6 +1378,62 @@ std::string FrontEnd::sessionWindow() const {
     return want;
 }
 
+void FrontEnd::watchStake(const std::vector<net::lan::SessionEvent>& events) {
+    using K = net::lan::SessionEvent::Kind;
+    const net::lan::LanSession* session = lan_.session();
+    for (const net::lan::SessionEvent& e : events) {
+        const bool mine = e.machine == net::lan::LanTransport::kThisMachine;
+        if (e.kind == K::Finished && mine && e.index == 0 && e.value == 1) pinkWatch_.finishedFirst = true;
+        if (e.kind == K::Ended) pinkWatch_.hostLeft = true;
+        if (e.kind == K::PlayerLeft && !mine) {
+            const net::lan::SessionPlayer* p = session ? session->player(e.machine, e.index) : nullptr;
+            if (!p || !(p->values.finished && p->values.place == 1)) pinkWatch_.leaverUnplaced = true;
+            if (!e.timedOut) pinkWatch_.opponentQuit = true;
+        }
+    }
+}
+
+void FrontEnd::settleStakeInLobby() {
+    // Back in the lobby: the higher lobby points of the two win (equal: a
+    // draw); the opponent gone, the host wins when it had not finished
+    // first, a client loses. Then the box, the save and the session left.
+    using R = game::career::StakeResult;
+    const net::lan::LanSession* session = lan_.session();
+    if (!session) return;
+    const std::vector<net::lan::SessionPlayer>& players = session->players();
+    R result = R::Lost;
+    if (players.size() < 2) {
+        result = pinkWatch_.hosting && pinkWatch_.leaverUnplaced ? R::Won : R::Lost;
+    } else if (players[0].values.points == players[1].values.points) {
+        result = R::Draw;
+    } else {
+        const net::lan::SessionPlayer& winner =
+            players[0].values.points > players[1].values.points ? players[0] : players[1];
+        result = winner.mine() ? R::Won : R::Lost;
+    }
+    careerSetUp_.settle(result);
+    career_.save();
+    core::logInfo(std::string("online pink slip: ") + (result == R::Won    ? "won"
+                                                       : result == R::Lost ? "lost"
+                                                                           : "a draw"));
+    if (result == R::Draw) {
+        followLan(navigator_.top(), lan_.leave());
+        return;
+    }
+    showMessage(result == R::Won ? "online_pinkslip_won" : "online_pinkslip_lost");
+}
+
+void FrontEnd::settleStakeOnLeave() {
+    // The race left before the lobby: won when this machine's player had
+    // finished first, the host had left, or (hosting) the opponent quit.
+    using R = game::career::StakeResult;
+    const bool won = pinkWatch_.finishedFirst || pinkWatch_.hostLeft || (pinkWatch_.hosting && pinkWatch_.opponentQuit);
+    careerSetUp_.settle(won ? R::Won : R::Lost);
+    career_.save();
+    core::logInfo(std::string("online pink slip: ") + (won ? "won" : "lost") + " (the race left)");
+    stakeBox_ = won ? "online_pinkslip_won" : "online_pinkslip_lost";
+}
+
 void FrontEnd::openCareerType(play::FrontEndWindow& w) {
     // No SOLO on a session; a team race only RACE; SPRINT with four
     // entries at most (every machine's crew mates counted). Each erased row
@@ -1496,6 +1569,7 @@ void FrontEnd::addServerRow(play::FrontEndWindow& w) {
 }
 
 void FrontEnd::lanEvents(const std::vector<net::lan::SessionEvent>& events) {
+    if (careerSetUp_.staked()) watchStake(events);
     online_.sessionEvents(events, lan_.race() ? lan_.race()->type : std::string());
     const LanScreens::Ask ask = lan_.events(events);
     // In a race: the race says it (play::TrackSession::lanEvents).
@@ -1547,7 +1621,10 @@ frontend::UiCode FrontEnd::stepLan(frontend::UiCode code) {
     const bool fits = want == top || (want == "link_selcar" && top == "instant_selcar") ||
                       (OnlineCareerSetUp::isSetUpWindow(want) && OnlineCareerSetUp::isSetUpWindow(top));
     if (!want.empty() && !fits) {
-        if (messageName_.rfind("lan_", 0) == 0 || messageName_.rfind("online_career_repair", 0) == 0) closeMessage();
+        if (messageName_.rfind("lan_", 0) == 0 || messageName_.rfind("online_career_repair", 0) == 0 ||
+            (messageName_.rfind("online_pinkslip_", 0) == 0 && messageName_ != "online_pinkslip_won" &&
+             messageName_ != "online_pinkslip_lost"))
+            closeMessage();
         navigator_.request(frontend::Navigator::Move::SwitchTo, want);
         return frontend::UiCode::None;
     }
@@ -2134,7 +2211,19 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 break;
         }
     } else if (kind == "onlinecareergrid") {
-        careerSetUp_.stepGrid(window(name), code, sounds_);
+        switch (careerSetUp_.stepGrid(window(name), code, sounds_)) {
+            case OnlineCareerSetUp::GridAsk::PinkSlipGarageFull:
+                showMessage("online_pinkslip_full");
+                break;
+            case OnlineCareerSetUp::GridAsk::PinkSlipTwoPlayers:
+                showMessage("online_pinkslip_two");
+                break;
+            case OnlineCareerSetUp::GridAsk::PinkSlipWarning:
+                showMessage("online_pinkslip_warning");
+                break;
+            case OnlineCareerSetUp::GridAsk::None:
+                break;
+        }
     } else if (kind == "linklobby") {
         // An online career game's host goes on to the race type.
         LanScreens::Ask ask = lan_.stepLobby(window(name), code, sounds_);
@@ -2238,6 +2327,7 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                                : network                               ? "network"
                                : custom_.shared() && !lan_.inSession() ? "lost"
                                                                        : "done";
+            if (careerSetUp_.staked() && !lan_.inSession()) settleStakeOnLeave();
             const auto route = customRoute(name, word);
             if (network) lan_.close();
             if (route) follow(*route);
@@ -2247,6 +2337,13 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             // The LAN game's race, from the session (gone: back to the list).
             lanRace_ = lan_.buildRace();
             raceWanted_ = lanRace_;
+            // A pink slip's stake: the car saved away as the race starts
+            // (once: the loading screen may build the race again).
+            if (lanRace_ && careerSession() && careerSetUp_.pinkSlip() && !careerSetUp_.staked()) {
+                careerSetUp_.stake([this] { career_.save(); });
+                pinkWatch_ = {};
+                pinkWatch_.hosting = lan_.hosting();
+            }
             if (!lanRace_) {
                 if (auto route = customRoute(name, "lost")) follow(*route);
             }

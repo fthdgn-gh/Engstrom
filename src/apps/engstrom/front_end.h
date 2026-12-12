@@ -137,6 +137,7 @@ public:
     net::lan::LanSession* lanRaceSession() { return raceWanted_ && lanRace_ ? lan_.session() : nullptr; }
     const std::vector<std::pair<uint32_t, uint32_t>>& lanRaceCars() const { return lan_.cars(); }
     bool lanCarsCollide() const { return online_.carsCollide(); }
+    bool lanPinkSlip() const { return careerSetUp_.staked(); }
     OnlineScreens& online() { return online_; }
     // Split screen (docs/formats/split-screen.md): the devices each frame
     // (SPLITSCREEN's grey, player 2's PRESS START), the UI maps the players'
@@ -370,6 +371,19 @@ private:
     void openCareerType(play::FrontEndWindow& w);
     void stepCareerType(play::FrontEndWindow& w, CustomScreens::Choice c);
     int careerTypeSent_ = -1;  // the race type the host sent last
+    // An online pink slip's race, watched for its settling
+    // (docs/formats/front-end.md, "Pink slips").
+    struct PinkSlipWatch {
+        bool hosting = false;
+        bool finishedFirst = false;   // this machine's player first home
+        bool leaverUnplaced = false;  // the opponent left not first home
+        bool opponentQuit = false;    // ... by quitting (not a lost connection)
+        bool hostLeft = false;
+    } pinkWatch_;
+    std::string stakeBox_;  // the result's box, for ONLINE (or the main menu) after a race left
+    void watchStake(const std::vector<net::lan::SessionEvent>& events);
+    void settleStakeInLobby();
+    void settleStakeOnLeave();
     CareerGridWalk gridWalk_;
     CareerAdviceScreen adviceScreen_;
     CareerBetScene betScene_;

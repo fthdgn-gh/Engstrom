@@ -25,6 +25,8 @@ constexpr float kFadeIn = 1.0f;
 constexpr size_t kPlayerLine = 167;  // english.txt "Player"
 // english.txt 1537 "Leave game session?", 2008 "Leave Session".
 constexpr int kLeaveGameSession = 1537, kEndRace = 2007;
+// 1599 "Quitting will result in a race forfeit and loss of your car."
+constexpr int kForfeitCar = 1599;
 constexpr int kNetworkError = 1678;  // "A network error has occurred."
 constexpr size_t kLeaveSession = 2008;
 
@@ -103,8 +105,9 @@ void PauseMenu::renameQuit() {
     // (The captions are lines of the window's caption file; the screen
     // takes text. Leave Session is english.txt's.)
     for (const frontend::MenuItem& item : items) {
-        captions.push_back(core::toLower(item.action) == "quit" ? strings_[kLeaveSession]
-                                                                : pause_->screen().caption(std::atoi(item.caption.c_str())));
+        captions.push_back(core::toLower(item.action) == "quit"
+                               ? strings_[kLeaveSession]
+                               : pause_->screen().caption(std::atoi(item.caption.c_str())));
     }
     pause_->screen().setMenuItems("MENU", captions);
     const int selected = menu->selected();
@@ -393,7 +396,8 @@ PauseMenu::Command PauseMenu::stepMenu(frontend::UiCode code, float seconds) {
         ask(Asking::Restart, lines({kRestartRace, kProgressLost, kAreYouSure}), MsgBox::Choices::YesNo);
     if (action == "quit")
         ask(Asking::Abandon,
-            lan_ == 2    ? lines({kLeaveGameSession, kAreYouSure})
+            pinkSlip_    ? lines({kForfeitCar, kAreYouSure})
+            : lan_ == 2  ? lines({kLeaveGameSession, kAreYouSure})
             : testDrive_ ? lines({kQuitRace, kAreYouSure})
                          : lines({kQuitRace, kProgressLost, kAreYouSure}),
             MsgBox::Choices::YesNo);

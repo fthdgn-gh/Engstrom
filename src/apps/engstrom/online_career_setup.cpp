@@ -425,17 +425,57 @@ void OnlineCareerSetUp::showGrid(play::FrontEndWindow& w) {
     s.setText("COUNTDOWN", count);
 }
 
-void OnlineCareerSetUp::stepGrid(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds) {
+bool OnlineCareerSetUp::pinkSlip() const {
+    return session_ && session_->career().on && session_->career().pinkSlip;
+}
+
+void OnlineCareerSetUp::toggleReady() {
+    // Ready, or not, for every driver of this machine.
     if (!session_) return;
-    // SELECT: ready, or not, for every driver of this machine.
+    const bool on = !ready();
+    for (uint32_t k = 0; k < 3; ++k) {
+        if (session_->player(kMe, k)) session_->setReady(k, on);
+    }
+}
+
+OnlineCareerSetUp::GridAsk OnlineCareerSetUp::stepGrid(play::FrontEndWindow& w, frontend::UiCode code,
+                                                       frontend::UiSounds& sounds) {
+    if (!session_) return GridAsk::None;
+    const bool pink = pinkSlip();
+    const bool two = session_->players().size() == size_t(net::lan::LanSession::kPinkSlipPlayers);
+    // A pink slip without its two players: not ready.
+    if (pink && !two && ready()) toggleReady();
+    GridAsk ask = GridAsk::None;
     if (code == frontend::UiCode::Select) {
         sounds.play("CLICK");
-        const bool on = !ready();
-        for (uint32_t k = 0; k < 3; ++k) {
-            if (session_->player(kMe, k)) session_->setReady(k, on);
+        if (pink && !ready()) {
+            if (career_ && career_->state().garage.size() >= size_t(game::career::kGarageSize))
+                ask = GridAsk::PinkSlipGarageFull;
+            else
+                ask = two ? GridAsk::PinkSlipWarning : GridAsk::PinkSlipTwoPlayers;
+        } else {
+            toggleReady();
         }
     }
     showGrid(w);
+    return ask;
+}
+
+void OnlineCareerSetUp::stake(const std::function<void()>& save) {
+    // This machine's car against the other player's, as their blocks race.
+    stake_ = {};
+    if (!career_ || !session_ || !pinkSlip() || cars_[0] < 0) return;
+    for (const net::lan::SessionPlayer& p : session_->players()) {
+        if (p.mine() || p.car.carId.empty()) continue;
+        stake_ = game::career::stakeOnlineCar(*career_, cars_[0], play::carRecordOf(p.car), save);
+        cars_[0] = int(career_->state().garage.size()) - 1;  // (it came back last)
+        return;
+    }
+}
+
+void OnlineCareerSetUp::settle(game::career::StakeResult result) {
+    if (career_) game::career::settleOnlineStake(*career_, stake_, result);
+    stake_ = {};
 }
 
 void OnlineCareerSetUp::stepViews(play::FrontEndWindow& w, float seconds) {

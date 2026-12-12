@@ -908,6 +908,31 @@ lines       = [462]
 career_text = "online_repair"
 then_lines  = [1884]
 
+# A pink slip (the GRID's SELECT): "Cannot enter a pinkslip race. You have
+# reached the maximum number of cars allowed." (1614), "You must have 2
+# players for a pink slip race" (1531), the warning (669, 1942); after the
+# race "CONGRATULATIONS! You have won your opponent's car!" (670) or "BAD
+# LUCK! You have lost your car!" (671).
+[message.online_pinkslip_full]
+choices = "ok"
+lines   = [1614]
+
+[message.online_pinkslip_two]
+choices = "ok"
+lines   = [1531]
+
+[message.online_pinkslip_warning]
+choices = "yesno"
+lines   = [669, 1942]
+
+[message.online_pinkslip_won]
+choices = "ok"
+lines   = [670]
+
+[message.online_pinkslip_lost]
+choices = "ok"
+lines   = [671]
+
 [window.instant_setup]
 kind    = "CustomSetup"
 on.go   = "goto custom_loader"

@@ -153,6 +153,7 @@ public:
         net::lan::LanSession* lan = nullptr;
         std::vector<LanRace::Key> lanCars;
         bool carsCollide = true;  // false: an online game's COLLISION NO
+        bool pinkSlip = false;    // an online career pink slip (its quit question)
         // The game's exposure (play::Exposure; needs the motion blur's
         // image). The game sets it on (the viewer leaves it off; whether
         // the game runs it in a race is open); with `options`, only while

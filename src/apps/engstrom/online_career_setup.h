@@ -11,11 +11,13 @@
 #include "frontend/ui_input.h"
 #include "frontend/ui_sounds.h"
 #include "game/career/career.h"
+#include "game/career/online_pink_slip.h"
 #include "net/lan/lan_session.h"
 #include "play/front_end_window.h"
 #include "play/turntable_view.h"
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -63,8 +65,20 @@ public:
     void repair(play::FrontEndWindow& w);
 
     // --- GRID
+    // A pink slip's SELECT before the ready: refused with a full garage
+    // (1614) or without exactly two players (1531), else the warning (669,
+    // 1942), whose YES readies (toggleReady).
+    enum class GridAsk { None, PinkSlipGarageFull, PinkSlipTwoPlayers, PinkSlipWarning };
     void openGrid(play::FrontEndWindow& w);
-    void stepGrid(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
+    GridAsk stepGrid(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
+    void toggleReady();
+
+    // --- The pink slip's stake (game::career::stakeOnlineCar): at the
+    // launch, with `save` the career's; settled after the race.
+    bool pinkSlip() const;
+    void stake(const std::function<void()>& save);
+    bool staked() const { return stake_.on; }
+    void settle(game::career::StakeResult result);
 
     void stepViews(play::FrontEndWindow& w, float seconds);
 
@@ -95,6 +109,7 @@ private:
     std::vector<int> drivers_ = {0};  // crew slots, in the order chosen; the player first
     std::unique_ptr<frontend::ButtonFocus> driverFocus_;
 
+    game::career::OnlineStake stake_;
     std::array<int, 3> cars_ = {-1, -1, -1};  // garage indices per driver slot
     int chosenCount_ = 0;
     int repairing_ = -1;

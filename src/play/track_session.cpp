@@ -325,6 +325,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         pause_ = std::make_unique<PauseMenu>(device_, c.screen, screen_->strings(), c.uiSound, c.notYet, hooks);
         if (c.race && c.race->type == "TestDrive") pause_->setTestDrive();
         if (lan_) pause_->setLan(lan_->hosting());
+        if (lan_) pause_->setPinkSlip(c.pinkSlip);
     }
     if (lan_ && screen_) screen_->setLan(lan_->hosting());
     // The soundtrack's next track, as the race has loaded (before the intro).
@@ -833,6 +834,10 @@ void TrackSession::lanEvents(const std::vector<net::lan::SessionEvent>& events) 
     // 1645 "The connection to the host has failed." over the pause when it
     // fell silent, 49 "Host has left the game" when it left).
     for (const net::lan::SessionEvent& e : events) {
+        // A pink slip's opponent quit: quitting no longer forfeits the car.
+        if (e.kind == net::lan::SessionEvent::Kind::PlayerLeft && pause_ && !e.timedOut &&
+            e.machine != net::lan::LanTransport::kThisMachine)
+            pause_->setPinkSlip(false);
         if (e.kind != net::lan::SessionEvent::Kind::Ended || !pause_) continue;
         const std::vector<std::string>& strings = screen_->strings();
         const size_t line = e.timedOut ? 1645 : 49;

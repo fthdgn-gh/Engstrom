@@ -15,6 +15,7 @@
 #include "game/career/career_save.h"
 #include "game/career/career_styling.h"
 #include "game/career/online_career.h"
+#include "game/career/online_pink_slip.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -558,6 +559,35 @@ int main() {
         bool topTier = false;
         for (const auto& stock : s.dealer.stock) topTier = topTier || data->cars[size_t(stock.car)].tier == 12;
         check(topTier, "SHOP: the top tier's models in the showroom");
+    }
+    {
+        // An online pink slip: the staked car saved away, back last; a
+        // win, a loss, a draw.
+        const auto data = madeUpData();
+        core::CrtRandom random(7);
+        Career career(data, random);
+        career.startNew("Tester");
+        CareerState& s = career.state();
+        const int raced = recordCar(s.garage[0], *data);
+        CarRecord opponent = newCarRecord(*data, 30);
+        opponent.damage.fill(9);
+        size_t savedCars = 99;
+        OnlineStake stake = stakeOnlineCar(career, 0, opponent, [&] { savedCars = s.garage.size(); });
+        check(stake.on && savedCars == 1 && s.garage.size() == 2 && recordCar(s.garage.back(), *data) == raced,
+              "online pink slip: saved without the raced car, which comes back last");
+        OnlineStake won = stake;
+        settleOnlineStake(career, won, StakeResult::Won);
+        check(!won.on && s.garage.size() == 3 && recordCar(s.garage.back(), *data) == 30 &&
+                  s.garage.back().damage[0] == 0,
+              "online pink slip: a win adds the opponent's car, undamaged");
+        s.garage.pop_back();
+        OnlineStake lost = stake;
+        settleOnlineStake(career, lost, StakeResult::Lost);
+        check(s.garage.size() == 1 && recordCar(s.garage.back(), *data) != raced,
+              "online pink slip: a loss takes the raced car");
+        OnlineStake draw = stake;
+        settleOnlineStake(career, draw, StakeResult::Draw);
+        check(!draw.on && s.garage.size() == 1, "online pink slip: a draw changes nothing");
     }
     std::printf("%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;

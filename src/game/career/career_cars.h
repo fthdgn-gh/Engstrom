@@ -103,5 +103,7 @@ void fitCarTables(PlayerState& player, const CareerData& data);
 // level (the category's first part when the slot is past the list), each
 // visual slot to the fitted index (slot 3: 100, every one).
 void unlockFitted(PlayerState& player, const CarRecord& car, const CareerData& data);
+// The performance categories alone (an online pink slip's win).
+void unlockFittedParts(PlayerState& player, const CarRecord& car, const CareerData& data);
 
 } // namespace game::career

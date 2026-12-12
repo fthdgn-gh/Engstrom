@@ -55,6 +55,11 @@ public:
     // client's ABANDON RACE reads "Leave Session" (2008) and asks "Leave game
     // session? / ARE YOU SURE?" (1537, 86).
     void setLan(bool host);
+    // An online career pink slip's (docs/formats/front-end.md, "Pink
+    // slips"): ABANDON RACE asks "Quitting will result in a race forfeit and
+    // loss of your car." (1599) and "ARE YOU SURE?"; off once the opponent
+    // has quit.
+    void setPinkSlip(bool on) { pinkSlip_ = on; }
     // The LAN results' End Race / Leave Session: the host "End Race / ARE
     // YOU SURE?" (2007, 86), a client 1537, 86; NO first, over the results.
     // YES leaves the race (Command::Leave after the closedown), NO goes back
@@ -148,7 +153,8 @@ private:
     std::unique_ptr<MsgBox> box_;
     bool leavingHostGone_ = false;      // the host-gone box answered: closing down
     bool leavingNetworkError_ = false;  // the network-error box answered: closing down
-    int lan_ = 0;                   // a LAN race: 1 host, 2 client
+    int lan_ = 0;                       // a LAN race: 1 host, 2 client
+    bool pinkSlip_ = false;
     std::unique_ptr<scene::UiScreen> fade_;  // closedown's black box, for the fade in
     OptionsHooks optionsHooks_;
     std::unique_ptr<OptionsScreens> options_;

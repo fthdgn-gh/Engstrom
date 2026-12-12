@@ -770,6 +770,7 @@ SessionEnd runSession(Session& session) {
                     c.lan = session;
                     c.lanCars = frontEnd.lanRaceCars();
                     c.carsCollide = frontEnd.lanCarsCollide();
+                    c.pinkSlip = frontEnd.lanPinkSlip();
                 }
                 // Split screen: the two players on the devices split_selcar gave them.
                 if (const auto seats = frontEnd.raceSeats()) {
