@@ -1347,7 +1347,10 @@ win more mods". **Open:** German puts the pack's name before "BUY".
   `ui_angelnorth`, `ui_westanderson`, `ui_southside`, `ui_eastangel`,
   `ui_engstrom`) lifted 2000 cm over it (the seventh 4000), each tinted
   ARGB (0x33, 255 − a, a, 0), a = min(respect, 1000) × 0.255 of crew k (red
-  at 0, green from 1000; overlay 0 the player's crew). A strip: OVERVIEW
+  at 0, green from 1000; overlay 0 the player's crew): the colour of its
+  `Coloured Spec ABlend` material, which the game switches to Additive
+  (its specular highlight and shininess set to 0.5), so a district glows
+  over the city at alpha 0x33. A strip: OVERVIEW
   (532), then the eight crews (118..125); every visit starts on OVERVIEW,
   all districts shown, the camera orbiting (−0.1 rad/s, pitch held in
   [−1.5, −0.4]) 4 km out; a crew: its district only, the camera gliding
@@ -1361,9 +1364,7 @@ The city map's narration: 4 s after each view change the UI speech bank's
 `narrAC` (overview), `narrSR`, `narrCH`, `narrDT`, `narrANC`, `narrAWS`,
 `narrSB`, `narrEAI`, `narrWA` (crews 1..8); a view change stops the line.
 **Open:** the game's ducking of the music for it (the port keeps the map's
-quarter); the series colours' byte
-order (read as ARGB); how the game's overlay material uses the tint (the
-port multiplies by it).
+quarter); the specular values' effect (the port keeps the material's).
 
 ## Buying parts
 

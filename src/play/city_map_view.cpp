@@ -116,7 +116,9 @@ void CityMapView::draw(gfx::Device& device, const scene::UiScreen::ViewRect& r) 
     for (int k = 0; k < kDistricts; ++k) {
         if (!districts_[size_t(k)] || (view_ != 0 && k != view_)) continue;
         const float lift = k == 6 ? 4000.0f : 2000.0f;
-        districts_[size_t(k)]->draw(device, core::Mat4::translation({0.0f, lift, 0.0f}), tints_[size_t(k)].data());
+        // Added to the city (the game sets its overlay material's Additive).
+        districts_[size_t(k)]->draw(device, core::Mat4::translation({0.0f, lift, 0.0f}), tints_[size_t(k)].data(),
+                                    false, true, true);
     }
     device.endView();
 }

@@ -40,9 +40,10 @@ public:
 
     // Draws it at `placement`. `tint` multiplies every part's colour (null:
     // none); `mirrored`: the placement flips it (a reflection); `additive`:
-    // every part added to what is there (the neon's glow).
+    // every part added to what is there, unlit (the neon's glow), or with
+    // `lit` its material's lighting kept (the city map's districts).
     void draw(gfx::Device& device, const core::Mat4& placement, const float* tint = nullptr, bool mirrored = false,
-              bool additive = false) const;
+              bool additive = false, bool lit = false) const;
 
     // A node whose name contains `part` (any case): its transform in the
     // model's space. None when no node has it.

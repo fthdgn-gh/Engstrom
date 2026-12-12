@@ -202,8 +202,8 @@ gfx::TextureId PropModel::texture(const std::string& path, gfx::Sampler& sampler
     return textures_[base] = id;
 }
 
-void PropModel::draw(gfx::Device& device, const core::Mat4& placement, const float* tint, bool mirrored,
-                     bool additive) const {
+void PropModel::draw(gfx::Device& device, const core::Mat4& placement, const float* tint, bool mirrored, bool additive,
+                     bool lit) const {
     // Opaque parts first, then the blended ones, in the model's order.
     for (int blended = 0; blended < 2; ++blended) {
         for (const Part& p : parts_) {
@@ -222,7 +222,7 @@ void PropModel::draw(gfx::Device& device, const core::Mat4& placement, const flo
             }
             if (additive) {
                 call.blend = gfx::BlendMode::Additive;
-                call.shading = gfx::Shading::Unlit;
+                if (!lit) call.shading = gfx::Shading::Unlit;
             }
             if (tint) {
                 for (int i = 0; i < 4; ++i) call.tint[i] *= tint[i];
