@@ -105,8 +105,6 @@ public:
             std::vector<input::ActionMap> controls;
             input::Seat seat = input::Seat::player(1);
             bool autoGears = true, brakeReverses = false, rumble = true;
-            bool speedDependentSteering = true;
-            float stickSensitivity = 0.5f;
         };
         std::optional<SecondPlayer> secondPlayer;
         // Player 1's devices (split screen: what PRESS START left them, e.g.

@@ -169,7 +169,6 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         driver_->setHardAi(c.hardAi);
         if (c.secondPlayer) {
             driver_->setSecondPlayer(c.secondPlayer->autoGears, c.secondPlayer->brakeReverses);
-            driver_->setSecondSteering(c.secondPlayer->speedDependentSteering, c.secondPlayer->stickSensitivity);
             core::logInfo(std::string("split screen: player 2 on pad ") + std::to_string(c.secondPlayer->seat.gamepad) +
                           ", auto gears " + (c.secondPlayer->autoGears ? "on" : "off") + ", brake reverses " +
                           (c.secondPlayer->brakeReverses ? "on" : "off"));
@@ -792,10 +791,6 @@ void TrackSession::takeOptions() {
     config_.feedbackStrength = o.forceFeedbackStrength;
     config_.speedDependentSteering = o.speedDependentSteering;
     config_.multiTurnWheel = o.multiTurnWheel;
-    if (config_.secondPlayer) {
-        config_.secondPlayer->speedDependentSteering = o.secondSpeedDependentSteering;
-        config_.secondPlayer->stickSensitivity = o.secondSteeringSensitivity;
-    }
     config_.sfxVolume = o.sfx;
     config_.autoGears = o.autoGears;
     config_.hardAi = o.aiDifficulty == 1;
@@ -818,8 +813,6 @@ void TrackSession::applyOptions() {
     if (driver_) {
         driver_->setStickSensitivity(c.stickSensitivity);
         driver_->setWheel(c.steeringWheel, c.speedDependentSteering, c.multiTurnWheel);
-        if (c.secondPlayer)
-            driver_->setSecondSteering(c.secondPlayer->speedDependentSteering, c.secondPlayer->stickSensitivity);
         brakeReverses_ = firstSideways_ || (c.playerControls ? c.playerControls->brakeReverses() : c.brakeReverses);
         driver_->setBrakeReverses(brakeReverses_ || (touchKeys_ && touchKeys_->shown()));
         driver_->setAutoGears(c.autoGears);

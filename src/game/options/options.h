@@ -66,10 +66,6 @@ struct Options {
     bool secondAutoGears = true;
     bool secondForceFeedback = true;
     float secondForceFeedbackStrength = 0.5f;
-    // Their own USE SPEED DEPENDENT STEERING and steering SENSITIVITY (the
-    // game keeps one per player; USE STEERING WHEEL is shared).
-    bool secondSpeedDependentSteering = true;
-    float secondSteeringSensitivity = 0.5f;
     // Player 2's CONTROLS without a driver in use (with one: player 1's
     // profile keeps them): the preset and HOLD BRAKE TO REVERSE.
     std::string secondControlsPreset = "classic";

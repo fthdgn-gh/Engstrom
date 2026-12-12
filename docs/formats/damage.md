@@ -203,5 +203,7 @@ The replay of saved damage in a race (no car starts one damaged, above). The neo
 of force feedback ([force-feedback.md](force-feedback.md)) are ported. A
 restart repairs everything in the game (the port does too), but a car
 whose turbo had blown restarts with Turbo 1.3, whatever its part gives
-(its turbo working, and free to blow again). Open: whether a later restart,
-the turbo not blown again, gives the part's value back (Engstrom: it does).
+(its turbo working, and free to blow again), and keeps 1.3 for later
+restarts: only making the car sets its part's value, and a restart resets
+the cars it has. (The restart's code hides one call: open.) A replay saved
+to a file does not keep a 1.3 start (Engstrom).

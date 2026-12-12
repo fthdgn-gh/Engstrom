@@ -191,10 +191,10 @@ choices):
 | 0x1b1 | online, career CREATE: access, the lobby name, two values no reader reaches, TEAM RACE, the lower and upper classes, CRITERIA TYPE, CRITERIA, PINK SLIP, COLLISION | 0, empty, 0, –, 1, 7, 0, 0, 0, 0, 1 |
 | 0x1f9 | online, career SEARCH: MIN PLAYERS, STATUS, TEAM RACE, the lower and upper classes, CRITERIA TYPE, CRITERIA, PINK SLIP, COLLISION | 1, 9999, 9999, 7, 0, 9999, 9999, 0, 9999 |
 | 0x21d | USE FORCE FEEDBACK (0x221: split screen's player 2, [split-screen.md](split-screen.md#input-and-options)) | 1, 1 |
-| 0x225 | SPEED DEPENDENT STEERING, 0 = ticked (0x229: player 2's, read for their car with USE STEERING WHEEL on) | 0, 0 |
+| 0x225 | SPEED DEPENDENT STEERING, 0 = ticked (0x229: player 2's, read for their car with USE STEERING WHEEL on; no page sets it) | 0, 0 |
 | 0x22d | FORCE FEEDBACK strength (a float; 0x231: split screen's player 2) | 0.5, 0.5 |
 | 0x235 | two values not decoded (**Open:** no reader found) | 1, 1 |
-| 0x23d | STEERING SENSITIVITY (a float; 0x241: player 2's, shaping their pad's or wheel's steering) | 0.5, 0.5 |
+| 0x23d | STEERING SENSITIVITY (a float; 0x241: player 2's, shaping their pad's or wheel's steering; no page sets it) | 0.5, 0.5 |
 | 0x245 | the crew's car scheme, 17 values: base, metallic, pearlescent colours, metallic and pearlescent shine (floats), the dials' two colours, tint (float 0..1), sponsor decals shown, their colour, the decal, its colour, rim colour, rim coloured, rim, neon, its colour (docs/formats/career.md, "The crew's scheme") | white, black, white, 0.5, 0.1, −1, −1, 0.0, 0, −1, −1, −1, −1, 0, −1, −1, −1 |
 | 0x289 | A.I. DIFFICULTY: 0 normal, 1 hard | 0 |
 | 0x28d, 0x2cd | VOICE: the input and output devices' names (64 bytes each, 0-ended) | "none", "none" |

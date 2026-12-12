@@ -779,8 +779,6 @@ SessionEnd runSession(Session& session) {
                     c.secondPlayer->seat = seats->second;
                     c.secondPlayer->autoGears = options.secondAutoGears;
                     c.secondPlayer->rumble = options.secondForceFeedback;
-                    c.secondPlayer->speedDependentSteering = options.secondSpeedDependentSteering;
-                    c.secondPlayer->stickSensitivity = options.secondSteeringSensitivity;
                     c.secondPlayer->playerControls = &secondControls;  // their own, and their pause's CONTROLS
                 }
                 c.looks = frontEnd.raceLooks();

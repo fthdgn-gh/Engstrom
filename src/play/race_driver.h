@@ -89,13 +89,21 @@ public:
         for (size_t i = 0; i < models_.size(); ++i) {
             if (scene::CarModel* m = models_[i] ? models_[i].get() : playerModel_) m->repairDents();
         }
-        // A live run after one whose turbo blew: that car's Turbo is 1.3 (the
-        // game's restart sets 1.3, not its part's value; docs/formats/damage.md).
-        // A replay starts as the run it recorded did.
-        if (!replay) {
-            runTurboReset_.assign(cars_.size(), false);
+        // A live run after one whose turbo blew: that car's Turbo is 1.3 from
+        // then on (the game's restart sets 1.3, and only making the car sets
+        // its part's value; docs/formats/damage.md). A replay starts as the
+        // run it recorded did; the blown turbos are the last live run's, a
+        // replay played since or not.
+        if (!replaying_) {
+            liveTurboBlown_.assign(cars_.size(), false);
             for (size_t i = 0; i < cars_.size() && int(i) < session_.carCount(); ++i) {
-                runTurboReset_[i] = session_.car(int(i)).damage.turboBlown();
+                liveTurboBlown_[i] = session_.car(int(i)).damage.turboBlown();
+            }
+        }
+        if (!replay) {
+            runTurboReset_.resize(cars_.size(), false);
+            for (size_t i = 0; i < liveTurboBlown_.size() && i < runTurboReset_.size(); ++i) {
+                runTurboReset_[i] = runTurboReset_[i] || liveTurboBlown_[i];
             }
         }
         session_ = game::RaceSession(route_, ground_, laps_, countdown_ ? game::RaceSession::kCountdown : 0.0f);
@@ -312,31 +320,24 @@ public:
         session_.setHardAi(on);
     }
     // The STEERING WHEEL page's USE STEERING WHEEL and USE SPEED DEPENDENT STEERING.
-    // (Player 2's own speed dependence and sensitivity: setSecondSteering.)
     void setWheel(bool wheel, bool speedDependent, bool multiTurn = false) {
         wheel_ = wheel;
         speedDependent_ = speedDependent;
         multiTurn_ = multiTurn;
-        inputs_[0]->setWheel(wheel, speedDependent, multiTurn);
-        inputs_[1]->setWheel(wheel, secondSpeedDependent_.value_or(speedDependent), multiTurn);
+        for (auto& in : inputs_) in->setWheel(wheel, speedDependent, multiTurn);
     }
     void setStickSensitivity(float s) {
         stickSensitivity_ = s;
-        inputs_[0]->setStickSensitivity(s);
-        inputs_[1]->setStickSensitivity(secondStickSensitivity_.value_or(s));
-    }
-    void setSecondSteering(bool speedDependent, float sensitivity) {
-        secondSpeedDependent_ = speedDependent;
-        secondStickSensitivity_ = sensitivity;
-        inputs_[1]->setWheel(wheel_, speedDependent, multiTurn_);
-        inputs_[1]->setStickSensitivity(sensitivity);
+        for (auto& in : inputs_) in->setStickSensitivity(s);
     }
     void setBrakeReverses(bool on) {
         brakeReverses_ = on;
         inputs_[0]->setBrakeReverses(on);
     }
     // Player 2's (split screen): their own AUTO-GEARS and HOLD BRAKE TO
-    // REVERSE; USE STEERING WHEEL is player 1's for both.
+    // REVERSE; the steering wheel's settings are player 1's for both (the
+    // game's race reads player 2's own speed dependence and sensitivity,
+    // which no page sets: docs/formats/split-screen.md).
     void setSecondPlayer(bool autoGears, bool brakeReverses) {
         secondAutoGears_ = autoGears;
         secondBrakeReverses_ = brakeReverses;
@@ -540,11 +541,8 @@ private:
     // The session's cars from the race's entries (again on a restart).
     void makeInputs() {
         for (size_t s = 0; s < inputs_.size(); ++s) {
-            const bool second = s == 1;
-            inputs_[s] = std::make_unique<game::PlayerInput>(
-                steeringFactors_[s], second ? secondStickSensitivity_.value_or(stickSensitivity_) : stickSensitivity_);
-            inputs_[s]->setWheel(wheel_, second ? secondSpeedDependent_.value_or(speedDependent_) : speedDependent_,
-                                 multiTurn_);
+            inputs_[s] = std::make_unique<game::PlayerInput>(steeringFactors_[s], stickSensitivity_);
+            inputs_[s]->setWheel(wheel_, speedDependent_, multiTurn_);
         }
         inputs_[0]->setBrakeReverses(brakeReverses_);
         inputs_[1]->setBrakeReverses(secondBrakeReverses_);
@@ -559,10 +557,10 @@ private:
         }
     }
 
-    // The cars of the run in the session that restarted after their turbo
-    // blew: Turbo 1.3.
+    // The cars of the run in the session at Turbo 1.3 (restarted since their
+    // turbo blew); the last live run's blown turbos.
     static constexpr float kRestartTurbo = 1.3f;
-    std::vector<bool> runTurboReset_;
+    std::vector<bool> runTurboReset_, liveTurboBlown_;
 
     // What the race was made from, for a restart.
     struct Car {
@@ -606,4 +604,4 @@ private:
     float reportTimer_ = 0.0f;
 };
 
-} // namespace play
+}  // namespace play
