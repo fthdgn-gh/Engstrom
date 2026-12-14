@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <sstream>
 
 namespace game {
@@ -128,7 +129,10 @@ std::optional<DriveTrace> parseDriveTrace(const std::string& text, std::string* 
             t.wet = value == "wet";
         } else if (key == "controls") {
             t.blendControls = value == "blended";
+        } else if (key == "race") {
+            t.race = std::atoi(value.c_str());
         } else if (key == "parts") {
+            t.partsGiven = true;
             std::istringstream p(value);
             FittedParts& f = t.parts;
             for (int& slot : f.slot) p >> slot;
@@ -156,6 +160,7 @@ std::string formatDriveTrace(const DriveTrace& t) {
     out << "driver " << (t.player ? "player" : "opponent") << '\n';
     out << "weather " << (t.wet ? "wet" : "dry") << '\n';
     out << "controls " << (t.blendControls ? "blended" : "held") << '\n';
+    if (t.race > 0) out << "race " << t.race << '\n';
     out << "# parts: each category's slot (-1 stock), gear slider, chip, nitro tank, tyre and brake wear, horn,"
            " gearbox, custom spoiler, custom front bumper\n";
     out << "parts";
@@ -228,6 +233,7 @@ std::vector<DriveTrace> replayTraces(const ReplayFile& replay, const std::vector
         t.route = replay.route;
         t.car = cars[c];
         if (c < parts.size()) t.parts = parts[c];
+        t.partsGiven = true;
         t.player = false;  // the demo's cars are opponents
         t.wet = replay.weather == 2;
         t.blendControls = true;

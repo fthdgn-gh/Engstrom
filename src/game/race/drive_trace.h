@@ -41,10 +41,14 @@ struct TraceSample {
 };
 
 struct DriveTrace {
-    std::string source;  // where it came from, free text
-    std::string route;   // the route id, e.g. "Downtown_R1"
-    std::string car;     // the car id, e.g. "350Z"
-    FittedParts parts;   // the car as raced (stock without a `parts` line)
+    std::string source;       // where it came from, free text
+    std::string route;        // the route id, e.g. "Downtown_R1"
+    std::string car;          // the car id, e.g. "350Z"
+    FittedParts parts;        // the car as raced (stock without a `parts` line)
+    bool partsGiven = false;  // a `parts` line was read (or the trace was made with them)
+    // The arcade race it was driven in (0: none); without a `parts` line
+    // the car is dressed as that race dresses the player's.
+    int race = 0;
     bool player = true;  // the race's tuning: the player's or an opponent's
     bool wet = false;
     // Whether the controls change between samples the way the game's

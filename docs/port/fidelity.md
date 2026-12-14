@@ -50,6 +50,7 @@ driver player            (or opponent: the race's tuning of the car)
 parts <slots...> <gear slider> <chip> <nitro tank> <tyre wear> <brake wear> <horn> <gearbox> <spoiler> <bumper>
 weather dry              (or wet)
 controls held            (or blended: between samples as the game's replay blends its keys)
+race 59                  (optional: the arcade race driven; dresses the car as that race does)
 s <time> <centre x y z> <orientation x y z w> <velocity x y z> <turning x y z>
   <wheel spin 0-3> <rpm> <gear> <clutch> <throttle> <brake> <handbrake> <steering> <nitro>
   <brake mu> <tyre lateral mu>
@@ -73,6 +74,29 @@ it must pair the state of frame k with the controls and gear read at frame
 k+1.
 
 Traces captured from the original game are not in this repository.
+
+## Captures from the original
+
+They are made by a separate, read-only tool kept outside this repository: it
+reads the running game's memory each frame and writes nothing into it. What
+it must deliver, whatever its workings:
+
+- One sample a frame: the state after the frame's physics step, with the
+  controls the game will use for the next step. The game writes the player's
+  controls after its physics, so a read late in the frame sees them before
+  traction control can touch the throttle.
+- Times from the game's own step lengths, not the wall clock or the race
+  clock (which runs on the raw frame time, not the physics step).
+- A new trace wherever a frame was missed, the physics paused, or a frame
+  took more than one step.
+- The wear's grip as the car has it, when every wheel and tyre share one
+  value.
+
+Arcade races at mod level 4 ("the best") give the same parts every time
+(only the wheels are drawn at random, and they change looks alone), so a
+`race` line is enough to dress the car: race 59, the 350Z on EAST_ANGEL_r2,
+is a solo timed lap in the dry. Lower mod levels draw parts at random, which
+the capture cannot know.
 
 ## Running it
 
@@ -132,11 +156,9 @@ captures are the measurement.
 
 ## Open
 
-- **Captures from the original.** A per-frame trace of the game's own car
-  (its state, its shaped controls and the frame's time), driven solo at a
-  steady 60 frames a second. Manoeuvres: full throttle from a standstill
-  through the gears, braking from speed, a coast down, a steady circle, a
-  slalom.
+- **The first captures.** Race 59 at a steady 60 frames a second:
+  full throttle from a standstill through the gears, braking from speed, a
+  coast down, a steady corner, a slalom, a clean lap.
 - **Pass and fail.** Thresholds per kind once real captures show what the
   numbers look like; until then the report only describes.
 - **Manoeuvre figures.** 0-100 km/h, each gear's top speed, the braking

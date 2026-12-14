@@ -411,6 +411,20 @@ bool checkTraces(const std::string& installDir, std::vector<game::DriveTrace> tr
     for (size_t n = 0; n < traces.size(); ++n) {
         game::DriveTrace& trace = traces[n];
         game::fillVelocities(trace);
+        if (trace.race > 0 && !trace.partsGiven) {
+            // The player's car as that arcade race dresses it.
+            core::GameFiles scripts(installDir);
+            scripts.mount("scripts.dat");
+            auto text = scripts.read("arcaderaces.txt");
+            if (!text) throw std::runtime_error("no arcaderaces.txt in scripts.dat");
+            const assets::ArcadeRaces races =
+                assets::parseArcadeRaces(std::string(text->begin(), text->end()), "arcaderaces.txt");
+            const std::unique_ptr<Race> race = setUp(installDir, races, trace.race, 0.0f);
+            for (int i = 0; i < race->session->carCount(); ++i) {
+                if (race->session->car(i).player) trace.parts = race->session->car(i).parts;
+            }
+            trace.partsGiven = true;
+        }
         std::unique_ptr<physics::CollisionMesh>& ground = grounds[trace.route];
         if (!ground) {
             const game::RaceTrack track = game::loadRaceTrack(installDir, trace.route);
@@ -509,6 +523,7 @@ game::DriveTrace selfTrace(const std::string& installDir, int number, float seco
     t.car = session.car(player).name;
     if (!t.car.empty() && t.car.back() == '*') t.car.pop_back();
     t.parts = session.car(player).parts;
+    t.partsGiven = true;
     t.player = true;
     t.wet = core::toLower(spec.weather) == "wet";
     // From the go: the grid holds the cars still, outside the physics.
