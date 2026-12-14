@@ -737,6 +737,18 @@ Vehicle::State Vehicle::advance(const State& s, const Derivative& d, float h) {
     return r;
 }
 
+Vec3 limitSpin(Vec3 angularMomentum, Vec3 invInertia, float qw, float qx, float qy, float qz) {
+    if (!(invInertia.x > 0 && invInertia.y > 0 && invInertia.z > 0)) return angularMomentum;
+    constexpr float kRollPitch = 12.566371f, kYaw = 4.712389f;
+    const Mat3 r = rotation(qw, qx, qy, qz);
+    const Vec3 lb = r.transposed(angularMomentum);
+    Vec3 w = r * Vec3{lb.x * invInertia.x, lb.y * invInertia.y, lb.z * invInertia.z};
+    w = {std::clamp(w.x, -kRollPitch, kRollPitch), std::clamp(w.y, -kYaw, kYaw),
+         std::clamp(w.z, -kRollPitch, kRollPitch)};
+    const Vec3 wb = r.transposed(w);
+    return r * Vec3{wb.x / invInertia.x, wb.y / invInertia.y, wb.z / invInertia.z};
+}
+
 void Vehicle::fix(State& s, const Quat& inertiaFrame) const {
     // Engine speed between the first and last torque curve points; nitro
     // raises the limit 1.45x.
@@ -748,22 +760,10 @@ void Vehicle::fix(State& s, const Quat& inertiaFrame) const {
     Quat& q = s.orientation;
     const float n = std::sqrt(q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z);
     if (n > 0) q = {q.w / n, q.x / n, q.y / n, q.z / n};
-    // Spin limits: the angular velocity, in the world's axes, within 4 pi
-    // rad/s about x and z and 1.5 pi about y (up); the angular momentum is
-    // made again from it. As the game does, both ways go through the world
-    // inertia of the state evaluated last, not this one's own orientation
-    // (docs/formats/car-dynamics.md, "A frame").
-    if (invInertia_.x > 0 && invInertia_.y > 0 && invInertia_.z > 0) {
-        constexpr float kRollPitch = 12.566371f, kYaw = 4.712389f;
-        const Quat& f = inertiaFrame;
-        const Mat3 r = rotation(f.w, f.x, f.y, f.z);
-        const Vec3 lb = r.transposed(s.angularMomentum);
-        Vec3 w = r * Vec3{lb.x * invInertia_.x, lb.y * invInertia_.y, lb.z * invInertia_.z};
-        w = {std::clamp(w.x, -kRollPitch, kRollPitch), std::clamp(w.y, -kYaw, kYaw),
-             std::clamp(w.z, -kRollPitch, kRollPitch)};
-        const Vec3 wb = r.transposed(w);
-        s.angularMomentum = r * Vec3{wb.x / invInertia_.x, wb.y / invInertia_.y, wb.z / invInertia_.z};
-    }
+    // As the game does, through the world inertia of the state evaluated
+    // last, not this one's own orientation.
+    const Quat& f = inertiaFrame;
+    s.angularMomentum = limitSpin(s.angularMomentum, invInertia_, f.w, f.x, f.y, f.z);
     Coupling::lockWheels(clutch_, gearbox_, drivenWheels_, s.engine, s.wheel.data());
 }
 

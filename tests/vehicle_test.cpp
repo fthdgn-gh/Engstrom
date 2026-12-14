@@ -286,6 +286,22 @@ int main() {
         check(ok, "HandbrakeMu: 0 and 100 kept, 4000 read as 10000, 10000 and 15000 kept");
     }
 
+    // The spin limit goes through the inertia of the orientation it is
+    // given (the stage evaluated before): the same world spin about x is
+    // cut at 4 pi with the car level, and kept with the car turned a
+    // quarter about y, where world x is its stiffer body z.
+    {
+        const core::Vec3 invInertia{1.0f / 1000, 1.0f / 2000, 1.0f / 3000};
+        const core::Vec3 l{20000, 0, 0};  // 20 rad/s about world x when level
+        const core::Vec3 level = physics::limitSpin(l, invInertia, 1, 0, 0, 0);
+        const float h = std::sqrt(0.5f);
+        const core::Vec3 turned = physics::limitSpin(l, invInertia, h, 0, h, 0);
+        check(std::fabs(level.x - 12566.371f) < 1.0f && std::fabs(level.y) < 1e-3f && std::fabs(level.z) < 1e-3f,
+              "spin limit: 20 rad/s about x cut to 4 pi through the level inertia");
+        check(std::fabs(turned.x - 20000.0f) < 1.0f && std::fabs(turned.z) < 1e-2f,
+              "spin limit: the same momentum kept through a quarter-turned inertia (6.7 rad/s)");
+    }
+
     const physics::CollisionMesh ground = makeGround();
 
     // J1CustomCars' gearboxes: 7 and 8 forward gears driven (the game's

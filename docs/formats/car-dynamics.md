@@ -153,7 +153,8 @@ The world inverse inertia used both ways is the one set by the state
 evaluated last (the RK4 limits each stage before setting it), so the limit
 turns with the orientation of a stage behind: the start for the first
 stage, then each stage's predecessor, and the last stage for the result.
-It only differs while the car turns fast.
+It only differs while the car turns fast (`physics::limitSpin`; tested in
+`tests/vehicle_test.cpp`).
 
 Forces for one evaluation:
 
@@ -174,8 +175,10 @@ Forces for one evaluation:
   list of tyre hits, not from the contact's own wheel (a hit keeps its place
   when a deeper one replaces it). With every wheel down in wheel order the two
   agree; with a wheel in the air the later contacts read their neighbour's
-  flag (on a rear-driven car with the front-right airborne, the rear-left
-  tyre reads the front-left's "not driven"). The port casts the tyres in file
+  flag (wheels front-left, front-right, rear-left, rear-right on a
+  rear-driven car with the front-right airborne: the rear-left tyre is
+  second in the list and reads the front-right's "not driven", the
+  rear-right reads the rear-left's "driven"). The port casts the tyres in file
   order, track before other cars; the order the game's collision pass
   reports them in is not decoded.
   An unsteered wheel spinning backwards gets no longitudinal Magic Formula

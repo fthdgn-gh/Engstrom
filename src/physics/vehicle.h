@@ -44,6 +44,13 @@ inline float shapeBrake(float pedal) {
     return pedal * pedal * pedal;
 }
 
+// The game's spin limit (docs/formats/car-dynamics.md, "The state"): the
+// angular velocity in world axes within 4 pi rad/s about x and z and 1.5 pi
+// about y, the angular momentum made again from it. Both ways go through the
+// body inertia (`invInertia`, per axis, 1/(kg m^2)) turned by the orientation
+// (w, x, y, z) given, which in a step is the stage evaluated before.
+core::Vec3 limitSpin(core::Vec3 angularMomentum, core::Vec3 invInertia, float qw, float qx, float qy, float qz);
+
 // Performance parts (nitros.txt, turbos.txt). How the game maps a mod's
 // PHYSICS / DATAVAL values onto these is not decoded yet; 1 = stock.
 struct VehicleUpgrades {
