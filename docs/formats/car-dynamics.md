@@ -126,7 +126,8 @@ any frame rate.
    otherwise its brake moves towards the pedal at 15 per second (minimum 0.05).
 3. Driven wheels spinning (κ > 0.05) get braked by `1 − throttle`; then every
    driven wheel's brake is scaled by `1 − throttle/2`.
-4. `ASR` (traction control): when the largest driven slip exceeds
+4. `ASR` (traction control): when the largest driven slip (driven read by
+   the place in the hit list, as for power wheelspin below) exceeds
    `(1 − ASRFactor)·3 + 0.2` (0.29 for the 350Z) the throttle is cut to
    `1 − min(slip, 1)`. Off while steering hard (|steer| ≥ 0.75) below 8.94 m/s.
 5. The automatic gearbox runs (below) if no driven wheel slips more than 0.8.
@@ -163,6 +164,15 @@ Forces for one evaluation:
   −0.6, and with ground tilt (normal's up component below 1, zero at 0.8).
   The rest is sliding friction `μ·Fz` (the tyre's `Mu` times the track surface's μ) against the patch's slip velocity
   (×0.4 when slow or locked, ×0.1 for power wheelspin, linear below 1 m/s).
+  "Power wheelspin" is κ > 1 with throttle above 0.5 on a driven wheel, but
+  the game takes "driven" from the wheel at the contact's place in the step's
+  list of tyre hits, not from the contact's own wheel (a hit keeps its place
+  when a deeper one replaces it). With every wheel down in wheel order the two
+  agree; with a wheel in the air the later contacts read their neighbour's
+  flag (on a rear-driven car with the front-right airborne, the rear-left
+  tyre reads the front-left's "not driven"). The port casts the tyres in file
+  order, track before other cars; the order the game's collision pass
+  reports them in is not decoded.
   An unsteered wheel spinning backwards gets no longitudinal Magic Formula
   force: the code adds it and takes it away again (kept as coded).
 - Tyre forces turn the body with **half** their torque; the suspension with

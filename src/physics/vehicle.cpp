@@ -425,8 +425,10 @@ void Vehicle::castRays(const CollisionMesh* ground) {
     // compression is how far End sits below it.
     const Quat& q = state_.orientation;
     const Mat3 r = rotation(q.w, q.x, q.y, q.z);
+    tyreHits_ = 0;
     for (Tyre& t : tyres_) {
         t.hit = false;
+        t.listIndex = -1;
         t.other = nullptr;
         if (!ground) continue;
         const Vec3 from = (state_.position + r * t.point) * 100.0f;
@@ -439,6 +441,7 @@ void Vehicle::castRays(const CollisionMesh* ground) {
         RayHit hit;
         if (!ground->raycast(o, dv, len, hit)) continue;
         t.hit = true;
+        t.listIndex = tyreHits_++;
         t.groundNormal = {hit.normal[0], hit.normal[1], hit.normal[2]};
         // Soft surfaces (grass, gravel) sit lower than their triangles, as the game's track query has them.
         const assets::CollisionSurface& surface = ground->surface(hit.surface);
@@ -545,6 +548,8 @@ void Vehicle::tyresOnCar(const Triangle& face, Vehicle* other) {
         if (t.hit) {
             const Vec3 end = state_.position + r * t.end;
             if (!(depth > core::dot(t.groundPoint - end, t.groundNormal))) continue;
+        } else {
+            t.listIndex = tyreHits_++;  // a deeper hit keeps its place in the list
         }
         t.hit = true;
         t.groundPoint = modelToWorld(at) * 0.01f;
@@ -782,7 +787,7 @@ struct TyrePatch {
 };
 
 TyrePatch tyrePatch(const TyreContact& t, const assets::DynamicsWheel& wheel, float spin, float steer,
-                    const BodyMotion& body, float localGravity, float throttle, Vec3 groundVelocity) {
+                    const BodyMotion& body, float localGravity, float drivenThrottle, Vec3 groundVelocity) {
     TyrePatch p;
     const Mat3& r = body.rotation;
     const float radius = wheel.radius;
@@ -853,7 +858,7 @@ TyrePatch tyrePatch(const TyreContact& t, const assets::DynamicsWheel& wheel, fl
             float f = -(fn * t.mu * t.surfaceMu);
             if (kappa < -0.9f || speed < 8.0f) {
                 f *= 0.4f;
-            } else if (kappa > 1.0f && wheel.drive && throttle > 0.5f) {
+            } else if (kappa > 1.0f && drivenThrottle > 0.5f) {
                 f *= 0.1f;
             }
             if (l < 1.0f) f *= l;
@@ -928,7 +933,11 @@ Vehicle::Derivative Vehicle::evaluate(const State& s, float dt) {
             groundVelocity = t.other->pointVelocity(
                 end + t.groundNormal * std::max(0.0f, core::dot(t.groundPoint - end, t.groundNormal)));
         }
-        const TyrePatch p = tyrePatch(t, w.params, s.wheel[i], steer, body, localGravity_, throttle_, groundVelocity);
+        // The throttle reaches this tyre's grip if the wheel at its place in
+        // the hit list is driven (docs/formats/car-dynamics.md, "Tyre model").
+        const float drivenThrottle = listDriven(t) ? throttle_ : 0.0f;
+        const TyrePatch p =
+            tyrePatch(t, w.params, s.wheel[i], steer, body, localGravity_, drivenThrottle, groundVelocity);
         apply(t.groundNormal * p.load, p.arm, 1.0f);
         apply(r * p.grip, p.arm, 0.5f);  // tyre forces turn the body with half their torque
         // The tyre's push along the wheel slows or speeds the wheel.
@@ -1010,6 +1019,10 @@ Vehicle::Derivative Vehicle::evaluate(const State& s, float dt) {
     return d;
 }
 
+bool Vehicle::listDriven(const Tyre& t) const {
+    return t.listIndex >= 0 && size_t(t.listIndex) < wheels_.size() && wheels_[size_t(t.listIndex)].params.drive;
+}
+
 void Vehicle::drivingAids(float dt, const VehicleControls& c) {
     const Vec3 v = velocity();
     const float speed2 = core::dot(v, v);
@@ -1035,14 +1048,16 @@ void Vehicle::drivingAids(float dt, const VehicleControls& c) {
     for (Wheel& w : wheels_) w.handbrake = c.handbrake;
 
     // Driven wheels that spin get braked off throttle (always, not ASR).
+    // The largest slip is read by place in the hit list, as the tyre grip
+    // reads "driven".
     float maxSlip = 0.0f;
     for (const Tyre& t : tyres_) {
         if (!t.hit) continue;
+        if (listDriven(t)) maxSlip = std::max(maxSlip, t.slip);
         Wheel& w = wheels_[size_t(t.wheel)];
         if (!w.params.drive) continue;
         if (t.slip > 0.05f) w.brake = std::max(w.brake, 1.0f - throttle);
         w.brake *= 1.0f - 0.5f * throttle;
-        maxSlip = std::max(maxSlip, t.slip);
     }
 
     // ASR: cut the throttle as the driven wheels spin. Off when steering

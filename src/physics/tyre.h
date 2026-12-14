@@ -54,6 +54,10 @@ struct TyreContact {
     int surfaceType = 0;  // ... and its type
     TyreModel model;
     bool hit = false;
+    // Where the hit came in this step's list of tyre hits (0 = first). The
+    // game reads a contact's "driven" flag, for the spinning-tyre grip and for
+    // traction control, from the wheel at this place, not from its own wheel.
+    int listIndex = -1;
     core::Vec3 groundPoint, groundNormal;  // world (m)
     // Resting on another car's box instead of the track: that car (its
     // velocity is the ground's) and its box's Restitution; 0: the track.

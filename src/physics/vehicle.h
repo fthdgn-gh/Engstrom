@@ -311,6 +311,7 @@ private:
     core::Vec3 worldToModel(core::Vec3 p) const;         // cm
     void updateWheelCentres();
     void drivingAids(float dt, const VehicleControls& controls);  // ABS and traction control
+    bool listDriven(const Tyre& t) const;  // the wheel at the tyre's place in the hit list is driven
     void automaticGearbox(float dt);                              // shifts while `automatic`
 
     // Parameters.
@@ -345,6 +346,7 @@ private:
     State state_;
     std::vector<Wheel> wheels_;
     std::vector<Tyre> tyres_;
+    int tyreHits_ = 0;  // tyre hits so far this step (the next one's listIndex)
     std::vector<BodyContact> contacts_;
     // Query scratch.
     std::vector<uint32_t> nearTriangles_, nearWalls_;
