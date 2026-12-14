@@ -69,8 +69,19 @@ bool keep(NSURL* url) {
     return true;
 }
 
-// The window the picker goes over: the key window's.
+// The window the picker goes over: SDL's (the game's), else the key window;
+// over whatever that one shows already.
 UIViewController* topController() {
+    int count = 0;
+    if (SDL_Window** windows = SDL_GetWindows(&count)) {
+        UIWindow* window = count > 0 ? (__bridge UIWindow*)SDL_GetPointerProperty(
+                                           SDL_GetWindowProperties(windows[0]), SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr)
+                                     : nil;
+        SDL_free(windows);
+        UIViewController* top = window.rootViewController;
+        while (top.presentedViewController) top = top.presentedViewController;
+        if (top) return top;
+    }
     for (UIScene* scene in [UIApplication sharedApplication].connectedScenes) {
         if (![scene isKindOfClass:[UIWindowScene class]]) continue;
         for (UIWindow* window in ((UIWindowScene*)scene).windows) {
@@ -141,9 +152,13 @@ void pick() {
         UIDocumentPickerViewController* picker =
             [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[ UTTypeFolder ]];
         picker.allowsMultipleSelection = NO;
+        // On the whole screen, as a sheet would leave the game's view half
+        // shown (it is not drawn while the picker is up).
+        picker.modalPresentationStyle = UIModalPresentationFullScreen;
         pickerDelegate = [EngstromFolderPickerDelegate new];
         picker.delegate = pickerDelegate;
         state = 0;
+        SDL_Log("picked folder: the picker over %s", NSStringFromClass([top class]).UTF8String);
         [top presentViewController:picker animated:YES completion:nil];
     }
 }

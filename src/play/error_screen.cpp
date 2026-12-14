@@ -13,6 +13,7 @@
 #include <cmath>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace play {
@@ -280,6 +281,14 @@ ProblemEnd run(const Problem& problem, const ErrorScreenOptions& options) {
             }
         } else if (input.touched || (released && held)) {
             break;
+        }
+        // The picker over the screen: nothing drawn, only its events taken.
+        // (iOS takes the game's view away under it, and asking for a frame
+        // then waits up to a second each time, which kept the picker from
+        // drawing at all: a black screen.)
+        if (picking) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(16));
+            continue;
         }
 
         const float t = std::chrono::duration<float>(std::chrono::steady_clock::now() - start).count();
