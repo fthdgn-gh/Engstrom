@@ -40,6 +40,12 @@ public:
     // effect and message of the code entered (cheatEffect, cheatMessage).
     void openCheats(play::FrontEndWindow& w);
     Choice stepCheats(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
+    // A pointer at x, y on the cheats: a letter there focused; with
+    // `activate` (a tap), one just above it (its UP arrow's place) or below
+    // it stepped as UP or DOWN would, on the next step. `reach`: a finger's
+    // size. True when it was on a letter or its arrows' place.
+    bool pointCheats(play::FrontEndWindow& w, float x, float y, float reach, bool activate,
+                     frontend::UiSounds& sounds);
     const std::string& cheatEffect() const { return cheatEffect_; }
     int cheatMessage() const { return cheatMessage_; }
     // A cheat's own text (cheats.toml `text`) in `language`, else English;
@@ -58,6 +64,7 @@ private:
     int page_ = 0;                                  // the credits'
     std::unique_ptr<frontend::ButtonFocus> focus_;  // the cheats' letters
     char letters_[4] = {'A', 'A', 'A', 'A'};
+    frontend::UiCode pointed_ = frontend::UiCode::None;  // a tap's step, for the next step
     std::string cheatEffect_;
     int cheatMessage_ = 0;
     std::map<std::string, std::string> cheatText_;  // by language id

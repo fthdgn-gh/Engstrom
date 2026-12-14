@@ -1912,6 +1912,10 @@ frontend::UiKeys FrontEnd::tap(float x, float y, const std::function<std::string
     if (name.empty()) return keys;
     play::FrontEndWindow& w = window(name);
     play::FrontEndWindow::Touched t = w.touched(x, y, promptAction, reach);
+    // The cheats' letters: focused, or stepped from their arrows' places
+    // (a tap on a letter must not ACCEPT the code).
+    if (kindOf(name) == "cheats" && t.action.empty() && extras_.pointCheats(w, x, y, reach, true, sounds_))
+        return keys;
     // The controls page keeps its own focus: its cells and rows answer it.
     if (controls_ && t.action.empty() && kindOf(name) == "optionscontrols" &&
         controls_->point(w, t.button, true, sounds_))
@@ -1968,6 +1972,10 @@ void FrontEnd::hover(float x, float y, float reach) {
     play::FrontEndWindow& w = window(name);
     if (w.transitions().running()) return;
     const auto none = [](const std::string&) { return std::string(); };
+    if (kindOf(name) == "cheats") {
+        extras_.pointCheats(w, x, y, reach, false, sounds_);
+        return;
+    }
     const play::FrontEndWindow::Touched t = w.touched(x, y, none, reach);
     if (controls_ && kindOf(name) == "optionscontrols") {
         if (!t.button.empty()) controls_->point(w, t.button, false, sounds_);

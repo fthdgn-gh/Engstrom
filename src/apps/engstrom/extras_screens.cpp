@@ -188,10 +188,32 @@ void ExtrasScreens::showLetters(play::FrontEndWindow& w) {
     }
 }
 
+bool ExtrasScreens::pointCheats(play::FrontEndWindow& w, float x, float y, float reach, bool activate,
+                                frontend::UiSounds& sounds) {
+    if (!focus_) return false;
+    for (const scene::UiScreen::Drawn& d : w.screen().drawn()) {
+        if (!d.button || d.element.size() != 2 || d.element[0] != 'L' || d.element[1] < '1' || d.element[1] > '4')
+            continue;
+        const float wide = std::max(d.w, reach), cx = d.x + d.w * 0.5f;
+        if (std::fabs(x - cx) >= wide * 0.5f || y < d.y - 2.0f * d.h || y >= d.y + 3.0f * d.h) continue;
+        if (!focus_->focused(d.element)) {
+            focus_->focus(d.element);
+            sounds.play("SELECT");
+            showLetters(w);
+        }
+        // (The letter itself only focused; its arrows' places step it.)
+        if (activate && (y < d.y || y >= d.y + d.h)) pointed_ = y < d.y ? frontend::UiCode::Up : frontend::UiCode::Down;
+        return true;
+    }
+    return false;
+}
+
 ExtrasScreens::Choice ExtrasScreens::stepCheats(play::FrontEndWindow& w, frontend::UiCode code,
                                                 frontend::UiSounds& sounds) {
     using C = frontend::UiCode;
     if (!focus_) return Choice::None;
+    if (code == C::None) code = pointed_;
+    pointed_ = C::None;
     if (code == C::Back) return Choice::Back;
     if (code == C::Left || code == C::Right) {
         if (focus_->step(code)) sounds.play("SELECT");
