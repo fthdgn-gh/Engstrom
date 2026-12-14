@@ -40,6 +40,8 @@ void seed(physics::Vehicle& v, const TraceSample& s) {
     d.rpm = s.rpm;
     d.gear = s.gear;
     d.clutch = s.clutch >= 0.0f ? s.clutch : (s.gear == 1 ? 0.0f : 1.0f);
+    d.brakeMu = s.brakeMu;
+    d.tyreLateralMu = s.tyreLateralMu;
     v.setDriveState(d);
 }
 

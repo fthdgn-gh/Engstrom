@@ -100,13 +100,16 @@ public:
     // A car's whole driving state at once, as a drive trace gives it (the
     // fidelity check, docs/port/fidelity.md): the body, the wheels' and the
     // engine's spin, the gear without a shift's re-slip and the clutch's
-    // engagement (0 open .. 1 locked). The automatic's wait starts again.
+    // engagement (0 open .. 1 locked); the wear's brake and tyre grip
+    // (setBrakeMu, setTyreLateralMu) when given (not negative). The
+    // automatic's wait starts again.
     struct DriveState {
         Motion motion;
         std::array<float, 4> wheels{};  // rad/s
         float rpm = 0;
         int gear = 2;  // the game's index
         float clutch = 1;
+        float brakeMu = -1, tyreLateralMu = -1;
     };
     void setDriveState(const DriveState& s);
 
@@ -185,6 +188,10 @@ public:
     // grip (its combined-slip constant follows), every wheel's BrakeMu.
     void setTyreLateralMu(float mu);
     void setBrakeMu(float mu);
+    // What they are now, when every wheel (every tyre) has the same, as
+    // after those writes; else -1 (each still the file's own).
+    float uniformBrakeMu() const;
+    float uniformTyreLateralMu() const;
     float nitroLeft() const { return nitroLeft_; }
     void setNitroLeft(float amount) { nitroLeft_ = amount; }  // ExtremeNitro races keep it full
     core::Vec3 localAngularVelocity() const;                  // rad/s in the car's frame (y: yaw)

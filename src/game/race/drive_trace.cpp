@@ -86,11 +86,11 @@ std::optional<DriveTrace> parseDriveTrace(const std::string& text, std::string* 
         l >> key;
         if (key == "s") {
             TraceSample s;
-            float v[26];
-            bool missing[26] = {};
+            float v[28];
+            bool missing[28] = {};
             int n = 0;
-            while (n < 26 && readFloat(l, v[n], missing[n])) ++n;
-            if (n != 26) return fail("line " + std::to_string(number) + ": a sample needs 26 numbers");
+            while (n < 28 && readFloat(l, v[n], missing[n])) ++n;
+            if (n != 28) return fail("line " + std::to_string(number) + ": a sample needs 28 numbers");
             s.time = v[0];
             s.centre = {v[1], v[2], v[3]};
             s.orientation = {v[4], v[5], v[6], v[7]};
@@ -106,6 +106,8 @@ std::optional<DriveTrace> parseDriveTrace(const std::string& text, std::string* 
             s.controls.handbrake = v[23];
             s.controls.steering = v[24];
             s.controls.nitro = v[25] != 0.0f;
+            s.brakeMu = missing[26] ? -1.0f : v[26];
+            s.tyreLateralMu = missing[27] ? -1.0f : v[27];
             if (!t.samples.empty() && s.time <= t.samples.back().time) {
                 return fail("line " + std::to_string(number) + ": time goes back");
             }
@@ -126,6 +128,18 @@ std::optional<DriveTrace> parseDriveTrace(const std::string& text, std::string* 
             t.wet = value == "wet";
         } else if (key == "controls") {
             t.blendControls = value == "blended";
+        } else if (key == "parts") {
+            std::istringstream p(value);
+            FittedParts& f = t.parts;
+            for (int& slot : f.slot) p >> slot;
+            int spoiler = 0, bumper = 0;
+            p >> f.gearSlider >> f.chip >> f.nitroTank >> f.tyreWear >> f.brakeWear >> f.horn >> f.gearbox >> spoiler >>
+                bumper;
+            if (!p)
+                return fail("line " + std::to_string(number) + ": parts needs " + std::to_string(f.slot.size() + 9) +
+                            " numbers");
+            f.customSpoiler = spoiler != 0;
+            f.customFrontBumper = bumper != 0;
         }  // other keys: for whoever wrote it
     }
     if (t.car.empty() || t.route.empty()) return fail("no car or route");
@@ -142,12 +156,19 @@ std::string formatDriveTrace(const DriveTrace& t) {
     out << "driver " << (t.player ? "player" : "opponent") << '\n';
     out << "weather " << (t.wet ? "wet" : "dry") << '\n';
     out << "controls " << (t.blendControls ? "blended" : "held") << '\n';
+    out << "# parts: each category's slot (-1 stock), gear slider, chip, nitro tank, tyre and brake wear, horn,"
+           " gearbox, custom spoiler, custom front bumper\n";
+    out << "parts";
+    for (const int slot : t.parts.slot) out << ' ' << slot;
+    out << ' ' << t.parts.gearSlider << ' ' << t.parts.chip << ' ' << t.parts.nitroTank << ' ' << t.parts.tyreWear
+        << ' ' << t.parts.brakeWear << ' ' << t.parts.horn << ' ' << t.parts.gearbox << ' '
+        << (t.parts.customSpoiler ? 1 : 0) << ' ' << (t.parts.customFrontBumper ? 1 : 0) << '\n';
     out << "# s time  centre x y z (m)  orientation x y z w  velocity x y z (m/s, car frame)"
            "  turning x y z (rad/s, car frame)  wheels 0-3 (rad/s)  rpm gear clutch"
-           "  throttle brake handbrake steering nitro\n";
+           "  throttle brake handbrake steering nitro  brake mu, tyre lateral mu (- the car's own)\n";
     char buf[512];
     for (const TraceSample& s : t.samples) {
-        std::snprintf(buf, sizeof buf, "s %.4f  %.4f %.4f %.4f  %.6f %.6f %.6f %.6f", s.time, s.centre.x, s.centre.y,
+        std::snprintf(buf, sizeof buf, "s %.6f  %.4f %.4f %.4f  %.6f %.6f %.6f %.6f", s.time, s.centre.x, s.centre.y,
                       s.centre.z, s.orientation[0], s.orientation[1], s.orientation[2], s.orientation[3]);
         out << buf;
         if (s.hasVelocity) {
@@ -167,9 +188,18 @@ std::string formatDriveTrace(const DriveTrace& t) {
             std::snprintf(buf, sizeof buf, " %.3f", s.clutch);
             out << buf;
         }
-        std::snprintf(buf, sizeof buf, "  %.4f %.4f %.0f %.4f %d\n", s.controls.throttle, s.controls.brake,
+        std::snprintf(buf, sizeof buf, "  %.4f %.4f %.0f %.4f %d", s.controls.throttle, s.controls.brake,
                       s.controls.handbrake, s.controls.steering, s.controls.nitro ? 1 : 0);
         out << buf;
+        for (const float mu : {s.brakeMu, s.tyreLateralMu}) {
+            if (mu < 0) {
+                out << " -";
+            } else {
+                std::snprintf(buf, sizeof buf, " %.4f", mu);
+                out << buf;
+            }
+        }
+        out << '\n';
     }
     return out.str();
 }

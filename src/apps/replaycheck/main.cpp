@@ -424,6 +424,13 @@ bool checkTraces(const std::string& installDir, std::vector<game::DriveTrace> tr
                     trace.route.c_str(), trace.samples.size(),
                     double(trace.samples.back().time - trace.samples.front().time), windows.size());
         if (windows.empty()) ok = false;
+        const auto contact = std::count_if(windows.begin(), windows.end(), [](const game::WindowError& w) {
+            return w.kind == game::WindowKind::Contact;
+        });
+        if (!windows.empty() && contact * 2 > long(windows.size())) {
+            std::printf("  warning: %ld of %zu windows touch the track: little clean driving to judge\n", long(contact),
+                        windows.size());
+        }
         for (const std::string& line : game::summarizeWindows(windows)) std::printf("  %s\n", line.c_str());
         for (const game::WindowError& w : windows) {
             if (csv) {
@@ -475,11 +482,11 @@ std::vector<game::DriveTrace> attractTraces(const std::string& installDir, int n
 }
 
 // The harness's own check: Engstrom's car through arcade race `number` for
-// `seconds`, as a trace sampled every step (its exact velocities, or none
-// with `noVelocity`). The autopilot drives a first run, whose controls and
-// gears then drive the car alone, stepped as the race steps a car (the
-// autopilot also pulls its car towards its line, outside the physics). Its
-// windows should come out near zero.
+// `seconds` from the go, as a trace sampled every step (its exact
+// velocities, or none with `noVelocity`). The autopilot drives, its pull
+// towards the line turned off (it moves the car outside the physics); the
+// other cars are left out of the windows, so a race the player drives alone
+// suits it best. Its windows should come out near zero.
 game::DriveTrace selfTrace(const std::string& installDir, int number, float seconds, bool noVelocity) {
     core::GameFiles scripts(installDir);
     scripts.mount("scripts.dat");
@@ -488,54 +495,29 @@ game::DriveTrace selfTrace(const std::string& installDir, int number, float seco
     const assets::ArcadeRaces races =
         assets::parseArcadeRaces(std::string(text->begin(), text->end()), "arcaderaces.txt");
     const assets::ArcadeRace& spec = *races.find(number);
+    const std::unique_ptr<Race> race = setUp(installDir, races, number, 0.0f);
+    game::RaceSession& session = *race->session;
+    session.setAutopilot(true);
+    int player = 0;
+    for (int i = 0; i < session.carCount(); ++i) {
+        if (session.car(i).player) player = i;
+    }
+    session.car(player).ai.setLinePull(false);
     game::DriveTrace t;
     t.source = "self, race " + std::to_string(number) + (noVelocity ? ", no velocity" : "");
     t.route = spec.location;
+    t.car = session.car(player).name;
+    if (!t.car.empty() && t.car.back() == '*') t.car.pop_back();
+    t.parts = session.car(player).parts;
     t.player = true;
     t.wet = core::toLower(spec.weather) == "wet";
-    std::vector<physics::VehicleControls> controls;
-    std::vector<int> gears;
-    physics::Vehicle::DriveState start;
-    {
-        const std::unique_ptr<Race> first = setUp(installDir, races, number, 0.0f);
-        game::RaceSession& session = *first->session;
-        session.setAutopilot(true);
-        int player = 0;
-        for (int i = 0; i < session.carCount(); ++i) {
-            if (session.car(i).player) player = i;
-        }
-        t.car = session.car(player).name;
-        if (!t.car.empty() && t.car.back() == '*') t.car.pop_back();
-        t.parts = session.car(player).parts;
-        // From the go: the grid holds the cars still, outside the physics.
-        while (session.raceTime() <= 0.0f) session.update(game::RaceSession::kStep, {});
-        const physics::Vehicle& v = *session.car(player).vehicle;
-        start.motion = v.motion();
-        start.wheels = v.wheelSpins();
-        start.rpm = v.rpm();
-        start.gear = v.gear();
-        start.clutch = v.clutchLocked() ? 1.0f : v.clutchInUse() ? v.clutchEngage() : 0.0f;
-        while (session.raceTime() < seconds) {
-            session.update(game::RaceSession::kStep, {});
-            controls.push_back(session.car(player).controls);
-            gears.push_back(v.gear());
-        }
-    }
-    const game::RaceTrack track = game::loadRaceTrack(installDir, spec.location);
-    const physics::CollisionMesh ground(track.collision);
-    const game::PartsData parts = game::loadPartsData(installDir);
-    game::RaceCar car = game::loadRaceCar(installDir, t.car, t.parts, &parts);
-    physics::Vehicle v(car.dynamics, car.upgrades, std::move(car.shapes));
-    game::tuneCarForRace(v, true, game::carCornering(t.car, car.dynamics));
-    v.automatic = false;
-    v.setDriveState(start);
-    game::OffroadDrag offroad(69069u);
-    constexpr float dt = game::RaceSession::kStep;
-    for (size_t k = 0; k < controls.size(); ++k) {
+    // From the go: the grid holds the cars still, outside the physics.
+    while (session.raceTime() <= 0.0f) session.update(game::RaceSession::kStep, {});
+    const physics::Vehicle& v = *session.car(player).vehicle;
+    const int start = int(session.steps());
+    while (session.raceTime() < seconds) {
         game::TraceSample s;
-        s.time = float(k) * dt;
-        s.gear = gears[k];
-        if (v.gear() != s.gear) v.setGear(s.gear);  // its clutch as the step starts
+        s.time = float(int(session.steps()) - start) * game::RaceSession::kStep;
         const physics::Vehicle::Motion m = v.motion();
         s.centre = m.centre;
         s.orientation = m.orientation;
@@ -547,11 +529,16 @@ game::DriveTrace selfTrace(const std::string& installDir, int number, float seco
         s.wheelSpin = v.wheelSpins();
         s.rpm = v.rpm();
         s.clutch = v.clutchLocked() ? 1.0f : v.clutchInUse() ? v.clutchEngage() : 0.0f;
-        s.controls = controls[k];
-        offroad.apply(v, dt, t.wet);
-        v.step(dt, s.controls, &ground);
-        v.limitTilt();
-        v.scrape(dt);
+        s.brakeMu = v.uniformBrakeMu();
+        s.tyreLateralMu = v.uniformTyreLateralMu();
+        const int gearBefore = v.gear();
+        session.update(game::RaceSession::kStep, {});
+        // The step's gear: the AI's shift comes before the step (its clutch
+        // then re-slips: the sample's clutch is the one before), the
+        // automatic's within it.
+        s.gear = v.gear();
+        if (s.gear != gearBefore && s.clutch > 0.0f) s.clutch = 0.001f;  // slipping again from nothing
+        s.controls = session.car(player).controls;
         t.samples.push_back(s);
     }
     return t;

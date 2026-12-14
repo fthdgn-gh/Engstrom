@@ -84,6 +84,9 @@ public:
     // (1 - the bend over 6 s) x 105.045, at least the route's MINCORNERSPEED.
     float advisorySpeed(const physics::Vehicle& car, const Situation& s) const;
 
+    // Whether its pull towards the line moves the car (LineKeeper::pulls).
+    void setLinePull(bool on) { keeper_.pulls = on; }
+
     float baseSkill = kDefaultSkill;
     float skillBonus = 0;                          // Pace::Input::skillBonus
     bool named = false;                            // a crew's driver, not a generic one

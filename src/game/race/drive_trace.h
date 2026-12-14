@@ -33,6 +33,9 @@ struct TraceSample {
     float rpm = 0;
     int gear = 2;       // the game's index: 0 reverse, 1 neutral, 2.. first on
     float clutch = -1;  // 0 open .. 1 locked; -1 not known (locked in gear, open in neutral)
+    // The wear's grip as the car has it (every wheel's BrakeMu, every
+    // tyre's lateral mu); -1: the car file's own.
+    float brakeMu = -1, tyreLateralMu = -1;
     // The controls from this sample to the next (after the game's shaping).
     physics::VehicleControls controls;
 };
@@ -41,7 +44,7 @@ struct DriveTrace {
     std::string source;  // where it came from, free text
     std::string route;   // the route id, e.g. "Downtown_R1"
     std::string car;     // the car id, e.g. "350Z"
-    FittedParts parts;   // none in a file: stock
+    FittedParts parts;   // the car as raced (stock without a `parts` line)
     bool player = true;  // the race's tuning: the player's or an opponent's
     bool wet = false;
     // Whether the controls change between samples the way the game's

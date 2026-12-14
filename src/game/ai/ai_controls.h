@@ -52,6 +52,9 @@ public:
 
     float lastOffset() const { return lastOffset_; }  // cm, the latest measured
     void restartPull() { pull_ = 0.0f; }
+    // Whether the pull moves the car (the fidelity check's own drive turns
+    // it off: it is outside the physics).
+    bool pulls = true;
 
 private:
     float lastOffset_ = 0;

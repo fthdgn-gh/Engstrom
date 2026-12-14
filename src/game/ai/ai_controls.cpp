@@ -73,7 +73,7 @@ float LineKeeper::correct(physics::Vehicle& car, const LineOffset& at, const Inp
 
     // The pull: near its line at speed and roughly facing along it, the car
     // is moved towards the line, ramped in over a second.
-    if (in.forward > kPullSpeed && std::fabs(offset) < kOffsetRange && std::fabs(in.angle) < 1.0f) {
+    if (pulls && in.forward > kPullSpeed && std::fabs(offset) < kOffsetRange && std::fabs(in.angle) < 1.0f) {
         const core::Mat4 m = car.placement();
         core::Vec3 off{m.m[3] - at.point.x, 0.0f, m.m[11] - at.point.z};
         const float most = std::clamp(in.forward * kPullRamp, 0.0f, 1.0f) * kPullRate * seconds * pull_;

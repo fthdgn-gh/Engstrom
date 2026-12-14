@@ -202,6 +202,22 @@ void Vehicle::setBrakeMu(float mu) {
     for (Wheel& w : wheels_) w.params.brakeMu = mu;
 }
 
+float Vehicle::uniformBrakeMu() const {
+    if (wheels_.empty()) return -1.0f;
+    for (const Wheel& w : wheels_) {
+        if (w.params.brakeMu != wheels_.front().params.brakeMu) return -1.0f;
+    }
+    return wheels_.front().params.brakeMu;
+}
+
+float Vehicle::uniformTyreLateralMu() const {
+    if (tyres_.empty()) return -1.0f;
+    for (const Tyre& t : tyres_) {
+        if (t.model.lateralMu != tyres_.front().model.lateralMu) return -1.0f;
+    }
+    return tyres_.front().model.lateralMu;
+}
+
 void Vehicle::holdInPlace() {
     state_.position.x = heldAt_.x;
     state_.position.z = heldAt_.z;
@@ -312,6 +328,8 @@ void Vehicle::setDriveState(const DriveState& s) {
     gearbox_.select(s.gear);
     clutch_.setEngagement(s.clutch);
     shiftTimer_ = 0.0f;
+    if (s.brakeMu >= 0.0f) setBrakeMu(s.brakeMu);
+    if (s.tyreLateralMu >= 0.0f) setTyreLateralMu(s.tyreLateralMu);
     setMotion(s.motion);
     setSpins(s.wheels, s.rpm);
 }
