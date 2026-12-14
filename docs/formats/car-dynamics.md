@@ -189,9 +189,14 @@ Forces for one evaluation:
   wheels: in the port's recorded races, with all four wheels down, it
   differs from wheel order in a fifth to a half of the steps. The port
   numbers its tyre hits the same way (`Vehicle::orderTyreHits`), tyres on
-  other cars after; how exactly the game's line-against-triangle test
-  treats a ray ending on a triangle's edge is not decoded (the port's ray
-  test decides).
+  other cars after. A ray is reported by a triangle only if its depth (the
+  ray's length left past the triangle) plus the surface's ground offset is
+  above 0 (on grass a ray that barely reaches the triangle makes no contact
+  at all). OPEN: how the game's line-against-triangle test treats a ray
+  through an edge is not decoded; the gather box is the port's sphere square, while the game's
+  sphere comes from a collider box with a min/max quirk (a point that lowers
+  a minimum never raises the maximum), not ported. A box 0.7 or 1.5 times as
+  wide changes the order in about 1 to 2.5 % of steps.
   An unsteered wheel spinning backwards gets no longitudinal Magic Formula
   force: the code adds it and takes it away again (kept as coded).
 - Tyre forces turn the body with **half** their torque; the suspension with

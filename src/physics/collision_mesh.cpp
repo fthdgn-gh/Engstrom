@@ -218,10 +218,12 @@ bool CollisionMesh::segmentCrosses(uint32_t triangle, const float from[3], const
     const float len = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
     if (len <= 0.0f) return false;
     const float dir[3] = {d[0] / len, d[1] / len, d[2] / len};
-    const auto& v = c_.triangles[triangle].vertices;
+    const assets::CollisionTriangle& tri = c_.triangles[triangle];
+    const auto& v = tri.vertices;
     const float t =
         intersect(from, dir, c_.vertices[v[0]].data(), c_.vertices[v[1]].data(), c_.vertices[v[2]].data());
-    return t >= 0.0f && t <= len;
+    if (t < 0.0f || t > len) return false;
+    return (len - t) + surface(tri.surface).groundOffset() > 0.0f;
 }
 
 bool CollisionMesh::raycastWalls(const float o[3], const float e[3], RayHit& hit) const {

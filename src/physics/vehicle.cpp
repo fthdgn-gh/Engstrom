@@ -462,15 +462,19 @@ void Vehicle::castRays(const CollisionMesh* ground) {
         const float o[3] = {from.x, from.y, from.z}, dv[3] = {dir.x, dir.y, dir.z};
         RayHit hit;
         if (!ground->raycast(o, dv, len, hit)) continue;
+        const Vec3 normal{hit.normal[0], hit.normal[1], hit.normal[2]};
+        // Soft surfaces (grass, gravel) sit lower than their triangles, as the game's track query has them;
+        // the hit's depth (the ray's length past the triangle) plus that offset must stay above 0.
+        const assets::CollisionSurface& surface = ground->surface(hit.surface);
+        const float offset = surface.groundOffset();
+        if (!((len - hit.distance) + offset > 0.0f)) continue;
+        const Vec3 groundPoint = Vec3{hit.point[0], hit.point[1], hit.point[2]} + normal * offset;
         t.hit = true;
         t.listIndex = tyreHits_++;
-        t.groundNormal = {hit.normal[0], hit.normal[1], hit.normal[2]};
-        // Soft surfaces (grass, gravel) sit lower than their triangles, as the game's track query has them.
-        const assets::CollisionSurface& surface = ground->surface(hit.surface);
+        t.groundNormal = normal;
         t.surfaceMu = surface.mu;  // the contact's mu is the tyre's times the surface's
         t.surfaceType = int(surface.type);
-        const float offset = surface.groundOffset();
-        t.groundPoint = (Vec3{hit.point[0], hit.point[1], hit.point[2]} + t.groundNormal * offset) * 0.01f;
+        t.groundPoint = groundPoint * 0.01f;
     }
     // The game's walk of the track for this car, once a step: the tyres'
     // and the hull's hits come in its order.

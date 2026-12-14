@@ -70,7 +70,10 @@ public:
     bool hasIndex() const { return !c_.index.nodes.empty(); }
     void gatherInOrder(float minX, float minZ, float maxX, float maxZ, GatherStart& start,
                        std::vector<uint32_t>& triangles, std::vector<uint8_t>& seen) const;
-    // Whether the segment from `from` to `to` crosses the triangle (either face).
+    // Whether the segment from `from` to `to` crosses the triangle (either
+    // face) with its depth (the length left past the triangle, along the
+    // segment) still positive once the surface's ground offset is added:
+    // what the game reports as a hit.
     bool segmentCrosses(uint32_t triangle, const float from[3], const float to[3]) const;
 
     const assets::TrackCollision& data() const { return c_; }
