@@ -196,13 +196,16 @@ PointerTarget pointerTarget(const std::vector<PointerItem>& items, float x, floa
         }
         // A prompt: its picture, a finger's height at least, and the
         // caption beside it (to its right, about four times its height).
-        const std::string action = d.texture.empty() ? std::string() : promptAction(d.texture);
+        // The game's small up/down pair (the car select's COLOR): UP on its
+        // top half, DOWN on its bottom one, UP on its caption.
+        const bool upDown = d.texture == "ui_arrow_mini";
+        const std::string action = upDown ? std::string("UP") : d.texture.empty() ? std::string() : promptAction(d.texture);
         if (action.empty()) continue;
         const float tall = std::max(d.h, reach), cy = d.y + d.h * 0.5f;
         if (x < d.x - tall * 0.25f || x >= d.x + d.w + tall * 4.0f || y < cy - tall * 0.5f || y >= cy + tall * 0.5f) {
             continue;
         }
-        out.action = action;
+        out.action = upDown && x < d.x + d.w && y >= d.y + d.h * 0.5f ? std::string("DOWN") : action;
         return out;
     }
     return out;

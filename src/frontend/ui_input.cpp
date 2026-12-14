@@ -16,6 +16,8 @@ UiKeys keysFor(const std::string& action) {
     keys.select = action == "SELECT";
     keys.start = action == "START";
     keys.back = action == "BACK" || action == "BACK2";
+    keys.up = action == "UP", keys.down = action == "DOWN";
+    keys.left = action == "LEFT", keys.right = action == "RIGHT";
     for (size_t i = 0; i < keys.extra.size(); ++i) keys.extra[i] = action == "SELECT" + std::to_string(i + 2);
     return keys;
 }

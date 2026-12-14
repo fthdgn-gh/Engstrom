@@ -626,6 +626,17 @@ void testPointerTarget() {
     check(t.row < 0 && t.button.empty(), "pointer: beyond the widest row, nothing");
     t = pointerTarget(items, 640, 310, 30, prompt);
     check(t.action == "BACK", "pointer: a prompt's caption beside it");
+    PointerItem ud;
+    ud.texture = "ui_arrow_mini", ud.element = "UPDOWN", ud.x = 600, ud.y = 500, ud.w = 32, ud.h = 24;
+    items.push_back(ud);
+    t = pointerTarget(items, 610, 505, 30, none);
+    check(t.action == "UP", "pointer: an up/down pair's top half: UP");
+    t = pointerTarget(items, 610, 520, 30, none);
+    check(t.action == "DOWN", "pointer: ... its bottom half: DOWN");
+    t = pointerTarget(items, 680, 520, 30, none);
+    check(t.action == "UP", "pointer: ... its caption: UP");
+    check(frontend::keysFor("DOWN").down && frontend::keysFor("LEFT").left, "keys for a direction's action");
+    items.pop_back();
     PointerItem bar;  // VOL_BUT's bar, between its minus and plus
     bar.bar = "meter", bar.element = "VOL", bar.x = 120, bar.y = 248, bar.w = 150, bar.h = 8;
     items.push_back(bar);

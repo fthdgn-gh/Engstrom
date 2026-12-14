@@ -77,6 +77,8 @@ No overlay: the player touches the game's own screens.
   the caption to its right (four of its heights), at least 0.09 screen
   heights tall. Prompts are looked for in the top window, then the overlay
   and the windows below it (the footer is often another window's).
+- **Up/down pictures** (`ui_arrow_mini`, the car select's COLOR): UP on
+  the picture's top half, DOWN on its bottom half, UP on its caption.
 - **Message boxes**: an OK box answers a tap anywhere; YES / NO answers
   with the row touched (taken, then chosen once shown), or a prompt.
 - **Anywhere**: a tap counts as a key pressed and a finger on the screen as

@@ -33,7 +33,8 @@ struct UiKeys {
     std::array<bool, 6> extra{};  // SELECT2 .. SELECT7
 };
 
-// The keys a UI action (SELECT, START, BACK, BACK2, SELECT2..SELECT7) is:
+// The keys a UI action (SELECT, START, BACK, BACK2, SELECT2..SELECT7, UP, DOWN,
+// LEFT, RIGHT) is:
 // a key prompt's, as a touch on it presses it.
 UiKeys keysFor(const std::string& action);
 
