@@ -331,9 +331,11 @@ PauseMenu::Command PauseMenu::update(const input::Actions& ui, float seconds, co
     while (pending_ >= kFrame && command == Command::None && state_ != State::Closed) {
         pending_ -= kFrame;
         sounds_.step(kFrame);
-        if (holdSeconds_ > 0.0f) {
+        if (holding_ && state_ != State::OptionsPage) holding_ = false, holdSeconds_ = 0.0f;
+        if (holding_ || holdSeconds_ > 0.0f) {
             (hold_ < 0 ? latched_.left : latched_.right) = true;
-            holdSeconds_ -= kFrame;
+            if (holding_) heldFor_ += kFrame;
+            if (!holding_) holdSeconds_ -= kFrame;
         }
         // A tap's row, button or answer, taken and shown: now chosen.
         if (laterActive_) {
@@ -523,6 +525,25 @@ bool PauseMenu::pressBar(float x, float y, float reach) {
     if (!w || w->transitions().running()) return false;
     const auto none = [](const std::string&) { return std::string(); };
     return w->pressBar(w->touched(x, y, none, reach), x, y);
+}
+
+bool PauseMenu::pressHold(float x, float y, float reach) {
+    releaseHold();
+    if (state_ != State::OptionsPage) return false;
+    FrontEndWindow* w = pointerWindow();
+    if (!w || w->transitions().running()) return false;
+    const auto none = [](const std::string&) { return std::string(); };
+    const FrontEndWindow::Touched t = w->touched(x, y, none, reach);
+    if (!t.slider || t.arrow == 0) return false;
+    if (w->tap(t).moved) sounds_.play("SELECT");  // (its row or button taken; the hold moves it)
+    hold_ = t.arrow, holding_ = true, heldFor_ = 0.0f;
+    return true;
+}
+
+void PauseMenu::releaseHold() {
+    if (!holding_) return;
+    holding_ = false;
+    holdSeconds_ = std::max(0.0f, 0.2f - heldFor_);  // (a tap: 0.2 s in all)
 }
 
 void PauseMenu::dragBar(float x, float y) {

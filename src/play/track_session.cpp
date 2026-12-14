@@ -1747,6 +1747,13 @@ void TrackSession::takeGestures() {
             if (e.kind == Kind::Down && !barFinger_ && pause_->pressBar(e.at.x * sw - left, e.at.y * sh, 0.09f * sh)) {
                 barFinger_ = e.at.id;
                 gestures_.capture(e.at.id);
+            } else if (e.kind == Kind::Down && !holdFinger_ &&
+                       pause_->pressHold(e.at.x * sw - left, e.at.y * sh, 0.09f * sh)) {
+                holdFinger_ = e.at.id;  // (a slider's - or +: moved while held)
+                gestures_.capture(e.at.id);
+            } else if (holdFinger_ && *holdFinger_ == e.at.id && e.kind == Kind::Up) {
+                pause_->releaseHold();
+                holdFinger_.reset();
             } else if (barFinger_ && *barFinger_ == e.at.id && e.kind != Kind::Down) {
                 if (!e.canceled) pause_->dragBar(e.at.x * sw - left, e.at.y * sh);
                 if (e.kind == Kind::Up) {
@@ -1755,9 +1762,9 @@ void TrackSession::takeGestures() {
                 }
             }
         }
-    } else if (barFinger_) {
-        if (pause_) pause_->releaseBar();
-        barFinger_.reset();
+    } else if (barFinger_ || holdFinger_) {
+        if (pause_) pause_->releaseBar(), pause_->releaseHold();
+        barFinger_.reset(), holdFinger_.reset();
     }
     const auto gestures = gestures_.update(devices.pointerEvents, window_.timeSeconds(), sw / std::max(sh, 1.0f));
     if (!touchKeys_ || touchKeys_->shown()) return;

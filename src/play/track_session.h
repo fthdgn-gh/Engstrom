@@ -387,7 +387,8 @@ private:
     TouchMade touchMade_;
     bool touchAllowed_ = false;   // a race on one screen, its options given
     input::Gestures gestures_;    // taps and swipes on the pause and the results
-    std::optional<uint64_t> barFinger_;  // the finger holding a pause page's bar
+    std::optional<uint64_t> barFinger_;   // the finger holding a pause page's bar
+    std::optional<uint64_t> holdFinger_;  // ... or a slider's - or +
     bool pauseWaits_ = false;     // after a resume: PAUSE let go before it pauses again
     bool brakeReverses_ = false;  // player 1's HOLD BRAKE TO REVERSE (the touch keys' aside)
     bool pauseRequested_ = false;

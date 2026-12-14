@@ -645,6 +645,7 @@ SessionEnd runSession(Session& session) {
     platform::InputState input;
     float wheelNotches = 0.0f;  // the mouse wheel's turns not yet given as moves
     std::optional<uint64_t> barFinger;  // the finger (or mouse) holding a menu's bar
+    std::optional<uint64_t> holdFinger;  // ... or holding a slider's - or +
     std::deque<frontend::UiCode> swipeSteps;  // a drag's steps not yet given (one a step, as the wheel's)
     if (reloaded) {
         // The press that left the MODS screen counts no more: keys and
@@ -934,12 +935,19 @@ SessionEnd runSession(Session& session) {
                     frontEnd.pressBar(e.at.x * sw - left, e.at.y * sh, 0.09f * sh, sh)) {
                     barFinger = e.at.id;
                     gestures.capture(e.at.id);
+                } else if (e.kind == Kind::Down && !holdFinger &&
+                           frontEnd.pressHold(e.at.x * sw - left, e.at.y * sh, 0.09f * sh)) {
+                    holdFinger = e.at.id;  // (a slider's - or +: moved while held)
+                    gestures.capture(e.at.id);
                 } else if (barFinger && *barFinger == e.at.id && e.kind == Kind::Move) {
                     frontEnd.dragBar(e.at.x * sw - left, e.at.y * sh);
                 } else if (barFinger && *barFinger == e.at.id && e.kind == Kind::Up) {
                     if (!e.canceled) frontEnd.dragBar(e.at.x * sw - left, e.at.y * sh);
                     frontEnd.releaseBar();
                     barFinger.reset();
+                } else if (holdFinger && *holdFinger == e.at.id && e.kind == Kind::Up) {
+                    frontEnd.releaseHold();
+                    holdFinger.reset();
                 }
             }
             for (const input::Gesture& g :

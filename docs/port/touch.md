@@ -64,7 +64,10 @@ No overlay: the player touches the game's own screens.
 - **Values**: an option's ‹ › arrows (`ui_arrows`) answer on their whole
   value line: the left half steps the value back, the right half on (its row
   or button taken first, in the same tap). A slider's − + (`ui_opts_minus`,
-  `ui_opts_plus`) move it for a moment (10 %), a finger's size at least.
+  `ui_opts_plus`, a finger's size at least) move it while a finger stays
+  on them, 0.2 s at least (a tap: 10 %); that finger makes no tap or swipe.
+  An option's arrows step once a tap (a finger resting on YES / NO must
+  not flip it back and forth).
 - **Bars**: a finger (or the left button) down on a slider's bar (a
   `Meter` or `Slider` element; a finger high at least, not over a row's or
   button's own box) sets it there, to its tenths (the pages show ten

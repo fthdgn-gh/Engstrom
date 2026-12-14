@@ -104,6 +104,11 @@ public:
     bool pressBar(float x, float y, float reach, float height);
     void dragBar(float x, float y);
     void releaseBar();
+    // A finger down on a slider's - or +: its row or button taken and the
+    // slider moved while the finger stays (0.2 s at least, a tap's 10 %);
+    // true when it was one (that finger then gives no tap or swipe).
+    bool pressHold(float x, float y, float reach);
+    void releaseHold();
 
     // A race to run: its loading screen is up (the app loads and runs it,
     // then calls raceEnded).
@@ -479,6 +484,9 @@ private:
     // A tap on a slider's - or +: the direction held this long (s).
     frontend::UiKeys touchHold_;
     float touchHoldSeconds_ = 0.0f;
+    bool touchHeld_ = false;      // ... a finger still on it (pressHold)
+    float touchHeldFor_ = 0.0f;   // ... how long so far
+    std::string touchHeldWindow_;  // ... on which window (another up: let go)
     // A tap's row or button taken now and chosen once drawn (its window's).
     play::FrontEndWindow::PointerOutcome later_;
     std::string laterWindow_;  // "" none; kLaterMessage: the message box's YES / NO

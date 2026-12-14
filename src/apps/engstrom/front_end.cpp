@@ -1833,10 +1833,12 @@ void FrontEnd::step(frontend::UiCode code, const frontend::UiKeys& held, bool an
     static core::Section& windowStep = core::section("menu step: window");
     static core::Section& screenStep = core::section("menu step: screen");
     held_ = held;
-    if (touchHoldSeconds_ > 0.0f) {
+    if (touchHeld_ && navigator_.top() != touchHeldWindow_) touchHeld_ = false, touchHoldSeconds_ = 0.0f;
+    if (touchHeld_ || touchHoldSeconds_ > 0.0f) {
         held_.left = held_.left || touchHold_.left;
         held_.right = held_.right || touchHold_.right;
-        touchHoldSeconds_ -= seconds;
+        if (touchHeld_) touchHeldFor_ += seconds;
+        if (!touchHeld_) touchHoldSeconds_ -= seconds;
     }
     clock_ += seconds;
     stepSoundtrack(seconds);
@@ -1983,6 +1985,29 @@ void FrontEnd::hover(float x, float y, float reach) {
         return;
     }
     if (w.hover(t)) touchMoved_ = true;
+}
+
+bool FrontEnd::pressHold(float x, float y, float reach) {
+    releaseHold();
+    if (navigator_.frozen() || navigator_.message() || navigator_.pending()) return false;
+    const std::string name = navigator_.top();
+    if (name.empty()) return false;
+    play::FrontEndWindow& w = window(name);
+    if (w.transitions().running()) return false;
+    const auto none = [](const std::string&) { return std::string(); };
+    const play::FrontEndWindow::Touched t = w.touched(x, y, none, reach);
+    if (!t.slider || t.arrow == 0) return false;
+    if (w.tap(t).moved) touchMoved_ = true;  // (its row or button taken; the hold moves it)
+    touchHold_ = {};
+    (t.arrow < 0 ? touchHold_.left : touchHold_.right) = true;
+    touchHeld_ = true, touchHeldFor_ = 0.0f, touchHeldWindow_ = name;
+    return true;
+}
+
+void FrontEnd::releaseHold() {
+    if (!touchHeld_) return;
+    touchHeld_ = false;
+    touchHoldSeconds_ = std::max(0.0f, 0.2f - touchHeldFor_);  // (a tap: 0.2 s in all)
 }
 
 std::string FrontEnd::kindOf(const std::string& name) const {

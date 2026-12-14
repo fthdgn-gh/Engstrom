@@ -123,6 +123,10 @@ public:
     bool pressBar(float x, float y, float reach);
     void dragBar(float x, float y);
     void releaseBar();
+    // A finger down on a slider's - or +: moved while it stays (0.2 s at
+    // least); true when it was one.
+    bool pressHold(float x, float y, float reach);
+    void releaseHold();
 
     // Over the race's frame (after its HUD).
     void draw(gfx::Device& device, float width, float height, float elapsed, float frameSeconds);
@@ -161,6 +165,8 @@ private:
     frontend::UiKeys latched_;  // this frame's presses, until a step takes them
     frontend::UiKeys touched_;  // tap() and swipe()'s, for the next update
     std::deque<frontend::UiCode> swipes_;  // a drag's steps not yet given
+    bool holding_ = false;  // a finger still on a slider's - or + (pressHold)
+    float heldFor_ = 0;     // ... how long so far
     int hold_ = 0;              // a slider's - or + tapped: held that way...
     float holdSeconds_ = 0.0f;  // ... this long yet
     // A tap's row or button (or a box's answer: no window) to choose once shown.
