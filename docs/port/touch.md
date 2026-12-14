@@ -198,4 +198,7 @@ player 1's, in a race on one screen:
 - Long lists: a drag walks the highlight (above); scrolling the view on
   its own, the selection left where it is, would need the lists' drawing
   to scroll apart from their selection.
+- Android: targeting API 36 ends the opt-out from predictive back
+  (`enableOnBackInvokedCallback="false"` in the manifest; API 35 now):
+  check how SDL3 then gives Back before raising the target.
 - The phone check of all of this (live-session-checks).
