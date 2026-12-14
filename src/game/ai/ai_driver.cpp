@@ -29,6 +29,20 @@ core::Vec3 positionOf(const physics::Vehicle& car) {
     return {m.m[3], m.m[7], m.m[11]};
 }
 
+constexpr float kOnItsSideBrake = 0.8f;
+constexpr float kRearSlide = 0.02f;  // the rear pair's lateral slip past the front pair's
+
+// Before traffic (docs/formats/opponents.md, "Speed"): a car on its side
+// brakes 0.8 off the throttle; a rear sliding more than the front lets go
+// of the brake.
+Traffic::Pedals tippedAndSliding(Traffic::Pedals pedals, const AiDriver::Situation& s) {
+    if (s.onItsSide) pedals = {0.0f, kOnItsSideBrake};
+    const float front = std::max(s.wheelLateral[0], s.wheelLateral[1]);
+    const float rear = std::max(s.wheelLateral[2], s.wheelLateral[3]);
+    if (rear - front > kRearSlide) pedals.brake = 0.0f;
+    return pedals;
+}
+
 } // namespace
 
 const ProgressLine& AiDriver::drivenLine(const Situation& s) const {
@@ -198,6 +212,7 @@ void AiDriver::speed(const physics::Vehicle& car, const Situation& s, float seco
     const SpeedControl control = speedControl(forward, target);
     Traffic::Pedals pedals{control.throttle, control.brake};
     if (forward < kRollingBack && !recovery_.reversing()) pedals = {0.0f, 1.0f};
+    pedals = tippedAndSliding(pedals, s);
 
     Traffic::Road road;
     road.speed = forward;

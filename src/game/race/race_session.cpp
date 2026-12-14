@@ -362,6 +362,8 @@ void RaceSession::step() {
         s.hard = hardAi_;
         s.done = car.finished && progressLines_[0].pointToPoint();
         s.averageSlide = car.effects.averageSlide();
+        for (size_t w = 0; w < 4; ++w) s.wheelLateral[w] = car.effects.wheels()[w].lateral;
+        s.onItsSide = car.effects.onItsSide();
         s.raceLaps = laps_;
         s.extremeNitro = extremeNitro_;
         s.carCount = int(cars_.size());

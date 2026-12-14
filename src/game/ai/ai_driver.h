@@ -14,6 +14,7 @@
 #include "game/race/race_progress.h"
 #include "physics/vehicle.h"
 
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -51,6 +52,10 @@ public:
         float aiLevelThrottle = 0.25f;  // a negative level's share on the throttle (the career intro: 0.1)
         bool hard = false;              // the A.I. DIFFICULTY option is HARD
         float averageSlide = 0;         // the car's wheels' average slide (the wheel effects')
+        // The wheel effects' lateral slip fraction of wheels 0-3 (0 off the
+        // ground), and whether the car lies on its side.
+        std::array<float, 4> wheelLateral{};
+        bool onItsSide = false;
         int raceLaps = 1;               // the race's laps
         bool extremeNitro = false;      // an ExtremeNitro race: nitro whenever at full throttle
         bool player = false;            // the player's own car (the autopilot, or after its finish)

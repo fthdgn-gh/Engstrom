@@ -45,6 +45,9 @@ public:
     float averageSpin() const { return averageSpin_; }
     float averageSlide() const { return averageSlide_; }
     float averageLateral() const { return averageLateral_; }
+    // On its side: exactly two wheels down, and wheels 0 and 2, or 1 and 3,
+    // both off the ground (docs/formats/opponents.md, "Speed").
+    bool onItsSide() const { return onItsSide_; }
 
     // The skid sound (one per car): its amount (4 x lateral + slide + spin
     // of the wheel skidding most), on sand or grass (else tarmac), and its
@@ -75,6 +78,7 @@ public:
 private:
     std::array<Wheel, 4> wheels_;
     float averageSpin_ = 0, averageSlide_ = 0, averageLateral_ = 0;
+    bool onItsSide_ = false;
     float skidAmount_ = 0;
     bool skidOffRoad_ = false;
     int skidPitch_ = 30000;

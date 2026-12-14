@@ -99,6 +99,12 @@ Not ported yet in steering: an oversteer correction from per-wheel values
    `clamp((S − v)/15)` (rolling backwards faster than 1 m/s: brake 1
    instead); more than 1 m/s over, brake `clamp((v − S)/10, 0, 0.95)`; else
    coast. After a point-to-point finish: brake 0.4.
+4. **On its side** (exactly two wheels down, and wheels 0 and 2, or 1 and
+   3, both off the ground): brake 0.8, throttle 0.
+5. **Rear sliding**: when the larger lateral slip fraction of wheels 2 and
+   3 is more than 0.02 above that of wheels 0 and 1 (the wheel effects'
+   per-wheel value, `|slip velocity across| / contact speed` above 4 m/s,
+   [audio-banks.md](audio-banks.md)), the brake is let go. Then traffic.
 
 The skill comes from the next section.
 

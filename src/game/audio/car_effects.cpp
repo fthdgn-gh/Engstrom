@@ -65,6 +65,12 @@ void CarEffects::update(const physics::Vehicle& car, float seconds, bool player)
         // The crunch: the suspension jumping in one step.
         if (player && std::fabs(w.compression - w.lastCompression) >= kCrunch) ++crunches_[size_t(i)];
     }
+    {
+        int down = 0;
+        for (int i = 0; i < count; ++i) down += wheels_[size_t(i)].contact;
+        const auto off = [&](int i) { return i >= count || !wheels_[size_t(i)].contact; };
+        onItsSide_ = down == 2 && ((off(0) && off(2)) || (off(1) && off(3)));
+    }
     averageSpin_ = sumSpin * 0.25f;
     averageSlide_ = sumSlide * 0.25f;
     averageLateral_ = sumLateral * 0.25f;
