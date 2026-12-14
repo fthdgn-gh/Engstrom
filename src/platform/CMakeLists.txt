@@ -5,6 +5,13 @@ if(ENGSTROM_PLATFORM STREQUAL "sdl3")
     target_link_libraries(engstrom_platform PUBLIC SDL3::SDL3 engstrom_core)
     if(ANDROID)
         target_sources(engstrom_platform PRIVATE sdl3/android_files.cpp sdl3/android_picked_folder.cpp)
+    elseif(IOS)
+        # The folder picker (UIKit, Objective-C++ with ARC; the language
+        # enabled at the top, CMakeLists.txt).
+        target_sources(engstrom_platform PRIVATE sdl3/ios_picked_folder.mm)
+        set_source_files_properties(sdl3/ios_picked_folder.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+        target_link_libraries(engstrom_platform PRIVATE "-framework Foundation" "-framework UIKit"
+                                                        "-framework UniformTypeIdentifiers")
     endif()
 else()
     message(FATAL_ERROR "Unknown ENGSTROM_PLATFORM '${ENGSTROM_PLATFORM}'")

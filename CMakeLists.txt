@@ -95,6 +95,11 @@ set_property(CACHE ENGSTROM_PLATFORM PROPERTY STRINGS sdl3)
 set_property(CACHE ENGSTROM_GFX PROPERTY STRINGS sdl_gpu vitagl)
 set_property(CACHE ENGSTROM_AUDIO PROPERTY STRINGS sdl3)
 
+# iOS: its folder picker is Objective-C++ (src/platform/sdl3/ios_picked_folder.mm).
+if(IOS)
+    enable_language(OBJCXX)
+endif()
+
 include(cmake/Dependencies.cmake)
 
 if(MSVC)

@@ -69,11 +69,34 @@ iPad) > Engstrom, and a Mac's Finder when the device is connected:
   folder (`platform::defaultSettingsFolder`), as on Android.
 
 When the game's files are not found, the error screen names the Files
-app's place (`platform::gameFolderShown`).
+app's place (`platform::gameFolderShown`) and offers to choose a folder.
+
+## Choosing a folder
+
+Instead of copying, the player can choose the Juiced folder wherever the
+Files app reaches it: on the device, a USB drive or card reader, iCloud
+Drive, a network share. SDL3 has no folder dialog on iOS, so
+`src/platform/sdl3/ios_picked_folder.mm` opens UIKit's
+`UIDocumentPickerViewController` for folders (`UTTypeFolder`) over the
+game, from the error screen (a tap or a button, as on Android).
+
+- iOS grants the app the folder as a security-scoped URL: while Engstrom
+  accesses it (all its life), the folder is read by path like any other,
+  so `core::storage` needs nothing of its own (Android's picker needs a
+  served tree, `/@picked/`).
+- The grant is kept as bookmark data in `picked-folder.bookmark` in
+  Engstrom's private folder (Library/Application Support/Engstrom/, not
+  the shared Documents) and opened again at the next start; tried first, as
+  on Android. A bookmark gone stale (the folder moved) is written again; one
+  that no longer opens is "no access" on the error screen.
+- iCloud Drive keeps files not downloaded yet as placeholders
+  (`.<name>.icloud`): opening the folder asks iCloud for all of them, and
+  until they are down the game's check lists what is missing (start again
+  once they are). Copying to the device stays the surest way.
 
 ## Open
 
-- The first build in CI, and its fixes.
+- The folder picker on a device (written, not run).
 - `platform::gameFolderShown` is English: into `data/error-screen.toml`
   with the other texts.
 - The first run: on the simulator (needs a simulator build of FFmpeg and a
