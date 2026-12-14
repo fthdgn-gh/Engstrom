@@ -21,29 +21,54 @@ the finger has gone that far; that finger then taps no more).
 
 No overlay: the player touches the game's own screens.
 
-- **Rows**: `scene::UiScreen` records where each draw put every menu row in
-  view (inside a clipped menu's box, slid in) and every element showing a
-  texture (`drawn()`). A tap on a row of the top window chooses it as a
-  move would (`Menu::moveTo`: the highlight eases there, SELECT plays, the
-  help text follows); a tap on the chosen row is SELECT. A horizontal
-  menu's other rows are LEFT or RIGHT. A bar list's rows count as its text
-  list's (`WindowMenus::leaderOf`).
-- **Arrows and sliders**: an option's ‹ › arrows (`ui_arrows`) and a
-  slider's − + (`ui_opts_minus`, `ui_opts_plus`) choose their row and step
-  it LEFT or RIGHT, a finger's size at least.
+- **One tap**: what a finger (or a click) is on is worked out by
+  `frontend::pointerTarget` from where the window last drew its rows,
+  buttons and pictures (`scene::UiScreen::drawn()`); the front end, the
+  race's pause and the message boxes share it (`FrontEndWindow::tap`). A tap
+  on a row takes it as a move would (`Menu::moveTo`: the highlight eases
+  there, SELECT plays, the help text follows) and chooses it once the window
+  has shown it: one tap, as the keys' move then ENTER. A tap on the taken
+  row chooses it at once. A horizontal menu's other item is only taken. A
+  bar list's rows count as its text list's (`WindowMenus::leaderOf`).
+- **Rows' size**: a menu's rows answer across its widest row and down to
+  halfway to the rows next to them (half a finger at most), so a short
+  caption is as easy to hit as a long one.
+- **Buttons** (`frontend::ButtonFocus`: the options pages, the calendar,
+  the keyboard, the grid walk...): a tap asks for the focus
+  (`ButtonFocus::request`); the window's next step moves it there and says
+  it moved, so the window shows it and plays its sound as for a key. A
+  button whose value arrows or slider step (an option) is only taken; any
+  other is then chosen, as a row is.
+- **Values**: an option's ‹ › arrows (`ui_arrows`) answer on their whole
+  value line: the left half steps the value back, the right half on (its row
+  or button taken first, in the same tap). A slider's − + (`ui_opts_minus`,
+  `ui_opts_plus`) move it for a moment (10 %), a finger's size at least.
 - **Prompts**: a key prompt's texture (`config/prompts.toml`: `ui_selecta`
   SELECT, `ui_back` BACK...) is that key, touched anywhere on its picture or
   the caption to its right (four of its heights), at least 0.09 screen
   heights tall. Prompts are looked for in the top window, then the overlay
   and the windows below it (the footer is often another window's).
-- **Message boxes**: an OK box answers a tap anywhere; YES / NO moves to
-  the row touched, and the chosen row (or a prompt) answers.
+- **Message boxes**: an OK box answers a tap anywhere; YES / NO answers
+  with the row touched (taken, then chosen once shown), or a prompt.
 - **Anywhere**: a tap counts as a key pressed and a finger on the screen as
   a key held, so the logo movies, the intro and PRESS START go as they do
   for a key (the THQ logo 0.4 s after, Juice Games' while held).
 - **Swipes**: a direction, as the pad's.
 - **Back**: Android's Back button is Escape, the game's BACK. iOS has no
   system Back: there the BACK prompts are the way back.
+
+## Mouse
+
+The menus work with the mouse as PC games' do. Moving it (no button held)
+takes the row or button under it, with the move's sound
+(`FrontEnd::hover`, `PauseMenu::hover`; not while a window slides in), so
+a click chooses it at once; the keys and the pad keep the highlight until
+the mouse moves again. A left click is a tap of any length. The wheel
+moves up and down a notch at a time; the right button and the mouse's
+back button are BACK. The cursor shows while the mouse is used and hides
+once a key, a pad or a finger is; in a race it shows only on the pause
+and the results. `engstrom --keys` moves it with `hover:<x>:<y>` and turns
+the wheel with `wheel:<notches>` (a script's run ignores the real mouse).
 
 A tap near pictures that finds nothing is logged ("touch: nothing at...",
 with the textures at that height), the way to see on a phone what a screen
@@ -124,6 +149,9 @@ player 1's, in a race on one screen:
 - The Vita: the front screen's keys work (tried on a Vita with CI's build,
   2026-12-09). To check: the rear touchpad stays out (SDL's "Back" panel),
   and the keys at 16:9 (above).
-- Screens that are not menus: the name keyboard, the colour chart, the
-  dealer's lists (the options pages' buttons and arrows take taps).
-- Sliders and LEFT / RIGHT options by swiping on the row.
+- Sliders: a tap or a drag on the bar to set it; swiping on an option's row.
+- The colour chart, the controls page's cells, the cheats' letters, the
+  pink slip's stake and the showroom cars (turned by a drag): no pointer
+  way yet. SELECT4..SELECT7 have no prompt to tap.
+- Long lists: a drag to scroll (a swipe moves one row).
+- The phone check of all of this (live-session-checks).

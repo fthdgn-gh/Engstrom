@@ -114,6 +114,9 @@ public:
     void tap(float x, float y, const std::function<std::string(const std::string&)>& promptAction, float reach);
     // A swipe: a direction, as the pad's.
     void swipe(int dx, int dy);
+    // The mouse moved to x, y with no button held: the row or button under
+    // it taken (as the front end's hover).
+    void hover(float x, float y, float reach);
 
     // Over the race's frame (after its HUD).
     void draw(gfx::Device& device, float width, float height, float elapsed, float frameSeconds);
@@ -151,6 +154,14 @@ private:
     frontend::UiInput input_;
     frontend::UiKeys latched_;  // this frame's presses, until a step takes them
     frontend::UiKeys touched_;  // tap() and swipe()'s, for the next update
+    int hold_ = 0;              // a slider's - or + tapped: held that way...
+    float holdSeconds_ = 0.0f;  // ... this long yet
+    // A tap's row or button (or a box's answer: no window) to choose once shown.
+    FrontEndWindow::PointerOutcome later_;
+    FrontEndWindow* laterWindow_ = nullptr;
+    bool laterActive_ = false, laterStepped_ = false, laterDrawn_ = false;
+    void later(FrontEndWindow* w, const FrontEndWindow::PointerOutcome& o);
+    FrontEndWindow* pointerWindow() const;  // the window a pointer works: the menu, OPTIONS or a page
     float pending_ = 0;         // seconds not yet stepped
     std::unique_ptr<FrontEndWindow> pause_, loading_, closedown_;
     std::unique_ptr<MsgBox> box_;

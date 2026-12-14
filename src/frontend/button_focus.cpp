@@ -78,7 +78,20 @@ void ButtonFocus::setNeighbour(const std::string& id, UiCode direction, const st
     if (Button* b = find(id)) b->next[direction] = core::toLower(to);
 }
 
+void ButtonFocus::request(const std::string& id) {
+    if (const Button* b = find(id)) requested_ = b->id;
+}
+
 bool ButtonFocus::step(UiCode code) {
+    if (!requested_.empty()) {
+        const Button* to = find(requested_);
+        requested_.clear();
+        if (to && !to->hidden && to->id != focused_) {
+            focused_ = to->id;
+            return true;
+        }
+        if (to && !to->hidden) return false;  // (there already: the step's direction is the value's)
+    }
     if (code != UiCode::Up && code != UiCode::Down && code != UiCode::Left && code != UiCode::Right) return false;
     Button* current = find(focused_);
     if (!current) return false;

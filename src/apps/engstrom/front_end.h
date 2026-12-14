@@ -93,6 +93,9 @@ public:
     // play::FrontEndWindow::touched takes them.
     frontend::UiKeys tap(float x, float y, const std::function<std::string(const std::string&)>& promptAction,
                          float reach);
+    // The mouse moved to x, y (no button held): the row or button under it
+    // taken, as a move would (docs/port/touch.md, "Mouse").
+    void hover(float x, float y, float reach);
 
     // A race to run: its loading screen is up (the app loads and runs it,
     // then calls raceEnded).
@@ -468,9 +471,11 @@ private:
     // A tap on a slider's - or +: the direction held this long (s).
     frontend::UiKeys touchHold_;
     float touchHoldSeconds_ = 0.0f;
-    // A tap on a button: true when the window's focus has it (focused now,
-    // or SELECT if it was already).
-    bool tapButton(play::FrontEndWindow& w, const std::string& id, frontend::UiKeys& keys);
+    // A tap's row or button taken now and chosen once drawn (its window's).
+    play::FrontEndWindow::PointerOutcome later_;
+    std::string laterWindow_;  // "" none; kLaterMessage: the message box's YES / NO
+    static constexpr const char* kLaterMessage = "\x01message";
+    bool laterStepped_ = false, laterDrawn_ = false;
     std::function<void()> saveOptions_;
     frontend::UiKeys held_;  // this step's held directions
     frontend::UiSounds sounds_;

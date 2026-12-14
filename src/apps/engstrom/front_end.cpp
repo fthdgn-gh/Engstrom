@@ -10,7 +10,6 @@
 #include "core/log.h"
 #include "core/sections.h"
 #include "core/text.h"
-#include "frontend/button_focus.h"
 #include "game/career/career_cheats.h"
 #include "platform/platform.h"
 #include "video/decoder.h"
@@ -1857,6 +1856,14 @@ void FrontEnd::step(frontend::UiCode code, const frontend::UiKeys& held, bool an
         showMessage("mods_failed");
     }
     if (navigator_.message()) {
+        if (laterWindow_ == kLaterMessage) {
+            if (laterDrawn_) {
+                if (code == frontend::UiCode::None) code = frontend::UiCode::Select;
+                laterWindow_.clear();
+            } else {
+                laterStepped_ = true;
+            }
+        }
         stepMessage(code, seconds);
         if (navigator_.message() && navigator_.message()->modal) return;
         code = frontend::UiCode::None;  // the box took it
@@ -1864,6 +1871,16 @@ void FrontEnd::step(frontend::UiCode code, const frontend::UiKeys& held, bool an
     const std::string name = navigator_.top();
     if (name.empty()) return;
     play::FrontEndWindow& w = window(name);
+    // A tap's row or button, taken and shown: now chosen.
+    if (!laterWindow_.empty()) {
+        if (laterDrawn_) {
+            if (laterWindow_ == name && code == frontend::UiCode::None && w.stillTaken(later_))
+                code = frontend::UiCode::Select;
+            laterWindow_.clear();
+        } else {
+            laterStepped_ = true;  // (the step that takes it; then a draw shows it)
+        }
+    }
     frontend::Menu::Step m;
     {
         const core::SectionTimer timer(windowStep);
@@ -1882,13 +1899,22 @@ frontend::UiKeys FrontEnd::tap(float x, float y, const std::function<std::string
     frontend::UiKeys keys;
     const std::string name = navigator_.top();
     if (navigator_.frozen()) return keys;
-    if (navigator_.message()) return messageBox_ ? messageBox_->tap(x, y, promptAction, reach) : keys;
+    if (navigator_.message()) {
+        if (!messageBox_) return keys;
+        keys = messageBox_->tap(x, y, promptAction, reach);
+        // YES or NO taken by the tap: chosen once shown, as a row is.
+        if (keys.up || keys.down) {
+            laterWindow_ = kLaterMessage;
+            laterStepped_ = laterDrawn_ = false;
+        }
+        return keys;
+    }
     if (name.empty()) return keys;
     play::FrontEndWindow& w = window(name);
     play::FrontEndWindow::Touched t = w.touched(x, y, promptAction, reach);
     // A key prompt may be another window's: the overlay's, or one below
     // the top (the footer); only its prompts answer, not its rows.
-    if (t.row < 0 && t.action.empty()) {
+    if (t.row < 0 && t.action.empty() && t.button.empty() && t.arrow == 0) {
         std::vector<std::string> others;
         if (!navigator_.overlay().empty()) others.push_back(navigator_.overlay());
         const std::vector<std::string>& stack = navigator_.stack();
@@ -1903,26 +1929,7 @@ frontend::UiKeys FrontEnd::tap(float x, float y, const std::function<std::string
             }
         }
     }
-    if (t.arrow != 0) {
-        // The arrow's row or button chosen (if another), then its value
-        // stepped; a slider's for a moment (it moves while held: 10%).
-        if (t.row >= 0 && t.row != t.selected) {
-            if (frontend::Menu* menu = w.menus().find(t.menu); menu && menu->moveTo(t.row)) touchMoved_ = true;
-        }
-        if (!t.button.empty()) {
-            frontend::UiKeys ignored;
-            tapButton(w, t.button, ignored);
-        }
-        (t.arrow < 0 ? keys.left : keys.right) = true;
-        if (t.slider) {
-            touchHold_ = {};
-            (t.arrow < 0 ? touchHold_.left : touchHold_.right) = true;
-            touchHoldSeconds_ = 0.2f;
-        }
-        return keys;
-    }
-    if (!t.button.empty() && tapButton(w, t.button, keys)) return keys;
-    if (t.row < 0 && t.action.empty()) {
+    if (t.row < 0 && t.action.empty() && t.button.empty() && t.arrow == 0) {
         // (On a phone the log is the only way to see what was missed; a tap
         // where nothing is drawn, as on a movie, is no miss.)
         std::string near;
@@ -1934,30 +1941,30 @@ frontend::UiKeys FrontEnd::tap(float x, float y, const std::function<std::string
         }
         return keys;
     }
-    if (t.row >= 0) {
-        if (t.across && t.row != t.selected) {
-            (t.row < t.selected ? keys.left : keys.right) = true;
-        } else if (t.row == t.selected) {
-            keys.select = true;
-        } else if (frontend::Menu* menu = w.menus().find(t.menu); menu && menu->moveTo(t.row)) {
-            touchMoved_ = true;
-        }
-        return keys;
+    const play::FrontEndWindow::PointerOutcome o = w.tap(t);
+    if (o.moved) touchMoved_ = true;
+    if (o.hold != 0) {
+        // A slider's - or + moves it for a moment (it moves while held: 10%).
+        touchHold_ = {};
+        (o.hold < 0 ? touchHold_.left : touchHold_.right) = true;
+        touchHoldSeconds_ = 0.2f;
     }
-    return frontend::keysFor(t.action);
+    if (o.selectLater) {
+        later_ = o;
+        laterWindow_ = name;
+        laterStepped_ = laterDrawn_ = false;
+    }
+    return o.keys;
 }
 
-bool FrontEnd::tapButton(play::FrontEndWindow& w, const std::string& id, frontend::UiKeys& keys) {
-    frontend::ButtonFocus* focus = frontend::ButtonFocus::of(w.screen().window());
-    if (!focus || !focus->shown(id)) return false;
-    if (focus->focused(id)) {
-        keys.select = true;
-        return true;
-    }
-    focus->focus(id);
-    for (const std::string& b : focus->buttons()) w.screen().setHighlighted(b, focus->focused(b));
-    touchMoved_ = true;
-    return true;
+void FrontEnd::hover(float x, float y, float reach) {
+    if (navigator_.frozen() || navigator_.message() || navigator_.pending()) return;
+    const std::string name = navigator_.top();
+    if (name.empty()) return;
+    play::FrontEndWindow& w = window(name);
+    if (w.transitions().running()) return;
+    const auto none = [](const std::string&) { return std::string(); };
+    if (w.hover(w.touched(x, y, none, reach))) touchMoved_ = true;
 }
 
 void FrontEnd::stepInfo(const std::string& name, const std::string& kind, frontend::UiCode code, float seconds) {
@@ -3218,6 +3225,7 @@ void FrontEnd::raceEnded(const std::vector<game::ArcadeProgress::Result>& result
 
 void FrontEnd::draw(gfx::Device& device, float width, float height, float seconds, float frameSeconds) {
     movies_.advance(frameSeconds);
+    if (!laterWindow_.empty() && laterStepped_) laterDrawn_ = true;
     // The race list's car and map move with every frame drawn, not by the
     // game's steps: on a screen faster than 60 Hz they would judder.
     const std::string top = navigator_.top();

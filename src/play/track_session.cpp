@@ -1716,6 +1716,17 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     device_.endFrame();
 }
 
+bool TrackSession::pointerMenuUp() const {
+    return (pause_ && pause_->frozen()) || (screen_ && screen_->resultsUp());
+}
+
+void TrackSession::hover(float x, float y) {
+    if (!pause_ || !pause_->frozen() || !touchAllowed_) return;
+    const float sw = float(config_.screen.windowWidth), sh = float(config_.screen.windowHeight);
+    const float left = (sw - config_.screen.layoutWidth()) * 0.5f;
+    pause_->hover(x * sw - left, y * sh, 0.04f * sh);
+}
+
 void TrackSession::takeGestures() {
     // Touch (docs/port/touch.md): with the race keys hidden, a tap on the
     // pause takes its row or prompt, on the results their row; elsewhere

@@ -1,7 +1,5 @@
 #include "play/pause_menu.h"
 
-#include "frontend/button_focus.h"
-
 #include "core/log.h"
 #include "core/text.h"
 
@@ -329,6 +327,21 @@ PauseMenu::Command PauseMenu::update(const input::Actions& ui, float seconds, co
     while (pending_ >= kFrame && command == Command::None && state_ != State::Closed) {
         pending_ -= kFrame;
         sounds_.step(kFrame);
+        if (holdSeconds_ > 0.0f) {
+            (hold_ < 0 ? latched_.left : latched_.right) = true;
+            holdSeconds_ -= kFrame;
+        }
+        // A tap's row, button or answer, taken and shown: now chosen.
+        if (laterActive_) {
+            if (laterDrawn_) {
+                const bool still = laterWindow_ ? laterWindow_ == pointerWindow() && laterWindow_->stillTaken(later_)
+                                                : state_ == State::Box;
+                if (still) latched_.select = true;
+                laterActive_ = false;
+            } else {
+                laterStepped_ = true;
+            }
+        }
         command = step(input_.step(latched_, kFrame));
         latched_.start = latched_.select = latched_.back = false;
         latched_.extra = {};
@@ -440,52 +453,36 @@ PauseMenu::Command PauseMenu::answered(MsgBox::Answer answer) {
     return Command::None;
 }
 
+FrontEndWindow* PauseMenu::pointerWindow() const {
+    return state_ == State::Menu          ? pause_.get()
+           : state_ == State::Options     ? optionsMenu_.get()
+           : state_ == State::OptionsPage ? page_
+                                          : nullptr;
+}
+
 void PauseMenu::tap(float x, float y, const std::function<std::string(const std::string&)>& promptAction, float reach) {
     frontend::UiKeys keys;
     if (state_ == State::Box && box_) {
         keys = box_->tap(x, y, promptAction, reach);
+        // YES or NO taken by the tap: chosen once shown.
+        if (keys.up || keys.down) later(nullptr, {});
     } else {
-        FrontEndWindow* w = state_ == State::Menu          ? pause_.get()
-                            : state_ == State::Options     ? optionsMenu_.get()
-                            : state_ == State::OptionsPage ? page_
-                                                           : nullptr;
+        FrontEndWindow* w = pointerWindow();
         if (!w) return;
         FrontEndWindow::Touched t = w->touched(x, y, promptAction, reach);
         // The options' key prompts are their background's.
         if (t.row < 0 && t.action.empty() && t.arrow == 0 && t.button.empty() && optionsBg_ &&
             (state_ == State::Options || state_ == State::OptionsPage))
             t = optionsBg_->touched(x, y, promptAction, reach);
-        // A page's button (its rows): a tap takes it, a second chooses it.
-        const auto button = [&](const std::string& id) {
-            frontend::ButtonFocus* focus = frontend::ButtonFocus::of(w->screen().window());
-            if (!focus || !focus->shown(id)) return false;
-            if (focus->focused(id)) return true;
-            focus->focus(id);
-            for (const std::string& b : focus->buttons()) w->screen().setHighlighted(b, focus->focused(b));
-            sounds_.play("SELECT");
-            return false;
-        };
-        if (t.arrow != 0) {
-            // The arrow's row or button chosen (if another), then its value
-            // stepped.
-            if (t.row >= 0 && t.row != t.selected) {
-                if (frontend::Menu* menu = w->menus().find(t.menu)) menu->moveTo(t.row);
-            }
-            if (!t.button.empty()) button(t.button);
-            (t.arrow < 0 ? keys.left : keys.right) = true;
-        } else if (!t.button.empty()) {
-            keys.select = button(t.button);
-        } else if (t.row >= 0) {
-            if (t.across && t.row != t.selected) {
-                (t.row < t.selected ? keys.left : keys.right) = true;
-            } else if (t.row == t.selected) {
-                keys.select = true;
-            } else if (frontend::Menu* menu = w->menus().find(t.menu); menu && menu->moveTo(t.row)) {
-                sounds_.play("SELECT");
-            }
-        } else if (!t.action.empty()) {
-            keys = frontend::keysFor(t.action);
+        const FrontEndWindow::PointerOutcome o = w->tap(t);
+        keys = o.keys;
+        if (o.moved) sounds_.play("SELECT");
+        if (o.hold != 0) {
+            // A slider's - or + moves it for a moment (as the menus' do).
+            hold_ = o.hold;
+            holdSeconds_ = 0.2f;
         }
+        if (o.selectLater) later(w, o);
     }
     touched_.left = touched_.left || keys.left, touched_.right = touched_.right || keys.right;
     touched_.up = touched_.up || keys.up, touched_.down = touched_.down || keys.down;
@@ -494,12 +491,28 @@ void PauseMenu::tap(float x, float y, const std::function<std::string(const std:
     for (size_t i = 0; i < keys.extra.size(); ++i) touched_.extra[i] = touched_.extra[i] || keys.extra[i];
 }
 
+void PauseMenu::later(FrontEndWindow* w, const FrontEndWindow::PointerOutcome& o) {
+    later_ = o;
+    laterWindow_ = w;
+    laterActive_ = true;
+    laterStepped_ = laterDrawn_ = false;
+}
+
+void PauseMenu::hover(float x, float y, float reach) {
+    if (state_ == State::Box) return;
+    FrontEndWindow* w = pointerWindow();
+    if (!w || w->transitions().running()) return;
+    const auto none = [](const std::string&) { return std::string(); };
+    if (w->hover(w->touched(x, y, none, reach))) sounds_.play("SELECT");
+}
+
 void PauseMenu::swipe(int dx, int dy) {
     touched_.left = touched_.left || dx < 0, touched_.right = touched_.right || dx > 0;
     touched_.up = touched_.up || dy < 0, touched_.down = touched_.down || dy > 0;
 }
 
 void PauseMenu::draw(gfx::Device& device, float width, float height, float elapsed, float frameSeconds) {
+    if (laterActive_ && laterStepped_) laterDrawn_ = true;
     switch (state_) {
         case State::Closed:
             return;

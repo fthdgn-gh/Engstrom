@@ -28,6 +28,8 @@
 //   tap:<x>:<y>[:<seconds>]                     a finger's tap there (fractions
 //                                               of the window: tap:0.5:0.25),
 //                                               held that long (0.08 s)
+//   hover:<x>:<y>                               the mouse moved there, no button held
+//   wheel:<notches>                             the mouse wheel turned (positive: away)
 //   <key or pad word>:<seconds>                 hold it that long (up:20 drives)
 //   until:<screen>                              wait until that screen is up (a front
 //                                               end window's name, or `race`), then
@@ -67,14 +69,14 @@ public:
 
 private:
     struct Step {
-        enum class Kind { Key, Pad, PadConnected, Tap, Wait, Until, Shot, Quit, Command, Text } kind = Kind::Wait;
+        enum class Kind { Key, Pad, PadConnected, Tap, Hover, Wheel, Wait, Until, Shot, Quit, Command, Text } kind = Kind::Wait;
         std::string screen;      // Until
         std::string onlyOn;      // if:<screen>: the step only on that screen
         bool connected = false;  // PadConnected
         platform::Key key = platform::Key::Count;
         int padButton = -1, padAxis = -1;  // Pad: a button, or an axis (a trigger) pulled
         double seconds = 0;                // Wait: the wait; Key, Pad: the hold
-        float x = 0, y = 0;                // Tap: where
+        float x = 0, y = 0;                // Tap, Hover: where; Wheel: x the notches
     };
     std::vector<Step> steps_;
     size_t next_ = 0;

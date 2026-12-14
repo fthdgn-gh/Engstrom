@@ -9,6 +9,7 @@ add_library(engstrom_frontend STATIC
     menu.cpp
     mod_list.cpp
     navigator.cpp
+    pointer_target.cpp
     transition.cpp
     ui_input.cpp
     ui_sounds.cpp

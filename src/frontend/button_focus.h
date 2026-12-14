@@ -33,6 +33,11 @@ public:
     bool focused(const std::string& id) const;  // any case
     bool shown(const std::string& id) const;    // a button of its, not hidden (any case)
     void focus(const std::string& id);          // any case; unknown ids are ignored
+    // A pointer on button `id`: the next step() moves the focus there (and
+    // says it moved, so the window shows it and plays its sound as for a
+    // key) instead of following that step's direction.
+    void request(const std::string& id);
+    bool requested() const { return !requested_.empty(); }
     void setHidden(const std::string& id, bool hidden);
     // The button `id` now moves to `to` on `direction` (Up, Down, Left, Right).
     void setNeighbour(const std::string& id, UiCode direction, const std::string& to);
@@ -53,6 +58,7 @@ private:
     std::map<std::string, Button> buttons_;  // by lower-case id
     std::vector<std::string> order_;
     std::string focused_;
+    std::string requested_;  // request()'s button, until the next step
 };
 
 } // namespace frontend

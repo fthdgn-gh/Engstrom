@@ -24,6 +24,13 @@ struct InputState {
     float dragX = 0, dragY = 0;
     float panX = 0, panY = 0;
     float wheel = 0;  // positive = away from the user
+    // The mouse (not the one a system makes of a finger) moved this frame
+    // with no button held: where it is, as fractions of the window (the
+    // menus take what is under it).
+    bool hovered = false;
+    float hoverX = 0, hoverY = 0;
+    bool hoverScripted = false;  // ... by Window::scriptHover, not the mouse
+    bool mouseBack = false;  // its right button or its back button pressed (the menus' BACK)
     // Keys pressed this frame (edge-triggered), for simple viewer controls.
     bool keyNext = false, keyPrevious = false, keyReset = false, keyPaint = false;
     bool keyScreenshot = false;  // F12 (not bound by the game's racing controls)
@@ -179,6 +186,15 @@ public:
     // A finger of the script's (one) put down, moved or lifted at x, y
     // (fractions of the window).
     virtual void scriptPointer(PointerEvent::Kind kind, float x, float y) = 0;
+    // The mouse moved there (no button held), as the next pollEvents says;
+    // its wheel turned `notches` (positive away from the user).
+    virtual void scriptHover(float x, float y) {
+        (void)x, (void)y;
+    }
+    virtual void scriptWheel(float notches) { (void)notches; }
+    // The races keep the mouse's cursor hidden; the menus show it while the
+    // mouse is used and hide it when a key, a pad or a finger is.
+    virtual void setCursorInRace(bool inRace) { (void)inRace; }
 
     // Rumbles gamepad `index` (as in devices().gamepads): low- and
     // high-frequency motors 0..1, for `milliseconds`. Ignored when the pad

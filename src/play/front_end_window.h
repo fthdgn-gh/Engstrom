@@ -6,6 +6,7 @@
 // (docs/formats/front-end.md).
 
 #include "frontend/navigator.h"
+#include "frontend/ui_input.h"
 #include "frontend/window_menus.h"
 #include "frontend/window_transitions.h"
 #include "play/movie_player.h"
@@ -73,11 +74,33 @@ public:
                               // above, -1 if none at its height, or its button below)
         bool slider = false;  // ... a slider's -/+ (it moves while held)
         std::string button;   // a Button element touched (or the arrow's at its height); "" none
+        bool valueRow = false;  // ... one whose value arrows or a slider step (a tap takes it, no SELECT)
     };
     // `promptAction`: the UI action of a prompt texture ("" none);
     // `reach`: how tall a prompt is to a finger at least (pixels).
     Touched touched(float x, float y, const std::function<std::string(const std::string&)>& promptAction,
                     float reach) const;
+    // What a tap (or a click) on `t` does (docs/port/touch.md, "Menus"):
+    // a value's arrow steps it (its row or button taken first); a row or a
+    // button not taken yet is taken and then chosen (`selectLater`: once
+    // the window has shown it), one whose value arrows step only taken; the
+    // taken row or button is chosen; a prompt is its key.
+    struct PointerOutcome {
+        frontend::UiKeys keys;     // for this step
+        bool moved = false;        // a row was taken (play SELECT)
+        bool selectLater = false;  // SELECT once drawn, if the row or button is still the one taken
+        std::string menu;          // ... that row's menu
+        int row = -1;
+        std::string button;        // ... or that button
+        int hold = 0;              // a slider's - or +: held that way a moment
+    };
+    PointerOutcome tap(const Touched& t);
+    // The mouse over `t`: its row or button taken (nothing chosen). True
+    // when a row was taken (play SELECT; a button's window plays its own).
+    bool hover(const Touched& t);
+    // Whether the row or button a later SELECT was for is still the one taken.
+    bool stillTaken(const PointerOutcome& o) const;
+
     // The textures drawn within `reach` of height y, as "element/texture@x,y,wxh"
     // (for the log, when a touch finds nothing).
     std::string texturesNear(float y, float reach) const;

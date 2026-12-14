@@ -8,6 +8,7 @@
 #include "frontend/flow.h"
 #include "frontend/menu.h"
 #include "frontend/navigator.h"
+#include "frontend/pointer_target.h"
 #include "frontend/transition.h"
 #include "frontend/ui_input.h"
 #include "frontend/ui_sounds.h"
@@ -545,6 +546,85 @@ void testButtonFocus() {
     check(f.step(UiCode::Down) && f.focused("C_BUT"), "buttons: rewired by the window's code");
     f.focus("b_but");
     check(f.focused("B_BUT") && !f.step(UiCode::Select), "buttons: focus set by code; SELECT does not move it");
+    f.setHidden("B_BUT", false);
+    f.request("a_but");
+    check(f.focused("B_BUT") && f.requested(), "buttons: a pointer's request waits for the next step");
+    check(f.step(UiCode::Down) && f.focused("A_BUT") && !f.requested(),
+          "buttons: the step takes the request (and says it moved), not its direction");
+    f.request("A_BUT");
+    check(!f.step(UiCode::Right) && f.focused("A_BUT"), "buttons: a request for the focused one: no move, no direction");
+}
+
+void testPointerTarget() {
+    const auto none = [](const std::string&) { return std::string(); };
+    const auto prompt = [](const std::string& t) { return t == "ui_back" ? std::string("BACK") : std::string(); };
+    // An options page: two buttons, each with a value line (< value >)
+    // under its name, then a slider (- bars +), and a menu of two rows.
+    std::vector<PointerItem> items;
+    const auto add = [&](PointerItem i) { items.push_back(i); };
+    PointerItem b;
+    b.button = true;
+    b.element = "GEARS_BUT", b.x = 100, b.y = 100, b.w = 200, b.h = 20;
+    add(b);
+    b.element = "MAP_BUT", b.y = 160;
+    add(b);
+    b.element = "VOL_BUT", b.y = 220;
+    add(b);
+    PointerItem a;
+    a.texture = "ui_arrows", a.w = 10, a.h = 12;
+    a.element = "L1", a.x = 100, a.y = 126;
+    add(a);
+    a.element = "R1", a.x = 280;
+    add(a);
+    a.element = "R2", a.y = 186;  // (the right one first)
+    add(a);
+    a.element = "L2", a.x = 100;
+    add(a);
+    PointerItem m;
+    m.w = 12, m.h = 12, m.y = 246;
+    m.texture = "ui_opts_minus", m.element = "MINUS", m.x = 100;
+    add(m);
+    m.texture = "ui_opts_plus", m.element = "PLUS", m.x = 280;
+    add(m);
+    PointerItem r;
+    r.menu = "MENU", r.element = "MENU", r.h = 20;
+    r.row = 0, r.x = 400, r.y = 400, r.w = 60;
+    add(r);
+    r.row = 1, r.y = 420, r.w = 160;
+    add(r);
+    PointerItem p;
+    p.texture = "ui_back", p.element = "BACKP", p.x = 600, p.y = 300, p.w = 20, p.h = 20;
+    add(p);
+
+    PointerTarget t = pointerTarget(items, 285, 132, 30, none);
+    check(t.arrow == 1 && t.button == "GEARS_BUT" && t.valueRow, "pointer: a right arrow steps its button's value on");
+    t = pointerTarget(items, 160, 132, 30, none);
+    check(t.arrow == -1 && t.button == "GEARS_BUT", "pointer: the value's left half steps back");
+    t = pointerTarget(items, 230, 192, 30, none);
+    check(t.arrow == 1 && t.button == "MAP_BUT", "pointer: the right half on (a pair found either way round)");
+    t = pointerTarget(items, 105, 252, 30, none);
+    check(t.arrow == -1 && t.slider && t.button == "VOL_BUT", "pointer: a slider's minus");
+    t = pointerTarget(items, 150, 105, 30, none);
+    check(t.arrow == 0 && t.button == "GEARS_BUT" && t.valueRow, "pointer: a button's name: the button (a value row)");
+    t = pointerTarget(items, 540, 405, 30, none);
+    check(t.menu == "MENU" && t.row == 0, "pointer: a short row answers across its menu's widest row");
+    t = pointerTarget(items, 420, 419, 30, none);
+    check(t.menu == "MENU" && t.row == 0, "pointer: between two rows, the nearer one (row 0 ends at 420)");
+    t = pointerTarget(items, 420, 443, 30, none);
+    check(t.row == 1, "pointer: below the last row, half a finger");
+    t = pointerTarget(items, 420, 460, 30, none);
+    check(t.row < 0, "pointer: ... no further");
+    t = pointerTarget(items, 420, 412, 30, none);
+    check(t.row == 0, "pointer: touching rows do not grow over each other (row 1 is looked at first)");
+    t = pointerTarget(items, 600, 405, 30, none);
+    check(t.row < 0 && t.button.empty(), "pointer: beyond the widest row, nothing");
+    t = pointerTarget(items, 640, 310, 30, prompt);
+    check(t.action == "BACK", "pointer: a prompt's caption beside it");
+    items[3].visible = false;
+    t = pointerTarget(items, 160, 132, 30, none);
+    check(t.arrow == 0, "pointer: a hidden arrow makes no pair (the value line no longer answers)");
+    t = pointerTarget(items, 285, 132, 30, none);
+    check(t.arrow == 1 && t.button == "GEARS_BUT", "pointer: ... its partner answers alone");
 }
 
 void testColourChart() {
@@ -568,6 +648,7 @@ void testColourChart() {
 int main() {
     testColourChart();
     testButtonFocus();
+    testPointerTarget();
     testInput();
     testTransitions();
     testMenu();

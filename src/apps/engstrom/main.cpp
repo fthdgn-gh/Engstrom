@@ -640,6 +640,7 @@ SessionEnd runSession(Session& session) {
     [[maybe_unused]] bool probeKeysDown = false;                 // (testing) F9 / SELECT + L last frame
     [[maybe_unused]] int probe = 0;                              // (testing) the device's render probe
     platform::InputState input;
+    float wheelNotches = 0.0f;  // the mouse wheel's turns not yet given as moves
     if (reloaded) {
         // The press that left the MODS screen counts no more: keys and
         // buttons still down are taken as held since before.
@@ -692,6 +693,10 @@ SessionEnd runSession(Session& session) {
         for (const char c : due.typed) frontEnd.type(c);
 #endif
         window->pollEvents(input);
+#if ENGSTROM_DEV_TOOLS
+        // (A script's run: the real mouse lying on the window moves nothing.)
+        if (!keyScript.empty() && !input.hoverScripted) input.hovered = false;
+#endif
         promptTracker.update(window->devices());
         frontEnd.setPromptPad(promptDevice().pad);
         // The pad in use gone (fewer pads, the prompts a pad's): a race
@@ -847,6 +852,8 @@ SessionEnd runSession(Session& session) {
             if (probeKeys && !probeKeysDown && device->setProbe(probe + 1)) ++probe;
             probeKeysDown = probeKeys;
 #endif
+            window->setCursorInRace(!race->pointerMenuUp());
+            if (input.hovered) race->hover(input.hoverX, input.hoverY);
             const play::TrackSession::Event event = race->update(seconds);
             if (event == play::TrackSession::Event::Leave && attract) {
                 // The attract demo over: back to the title screen.
@@ -883,6 +890,7 @@ SessionEnd runSession(Session& session) {
                     frontEnd.testDriveEnded(f.tyreWear, f.brakeWear, f.nitroTank);
                 }
                 race.reset();
+                window->setCursorInRace(false);
                 logHolding("after the race");
                 menuStats.reset();
                 music.stop();  // leaving the race stops the soundtrack (the menu loop comes back)
@@ -919,6 +927,8 @@ SessionEnd runSession(Session& session) {
                     const frontend::UiKeys t = frontEnd.tap(g.x * sw - left, g.y * sh, action, 0.09f * sh);
                     latched.left = latched.left || t.left;
                     latched.right = latched.right || t.right;
+                    latched.up = latched.up || t.up;  // (a message box's other answer)
+                    latched.down = latched.down || t.down;
                     latched.start = latched.start || t.start;
                     latched.select = latched.select || t.select;
                     latched.back = latched.back || t.back;
@@ -930,6 +940,19 @@ SessionEnd runSession(Session& session) {
                     latched.up = latched.up || g.dy < 0;
                     latched.down = latched.down || g.dy > 0;
                 }
+            }
+            // The mouse: what it moves over is taken (as a key's move would),
+            // its wheel moves up and down a notch at a time, its right (or
+            // back) button is BACK.
+            if (input.hovered) frontEnd.hover(input.hoverX * sw - left, input.hoverY * sh, 0.04f * sh);
+            wheelNotches = std::clamp(wheelNotches + input.wheel, -3.0f, 3.0f);
+            if ((wheelNotches >= 1.0f || wheelNotches <= -1.0f) && !latched.up && !latched.down) {  // (one a step)
+                (wheelNotches > 0.0f ? latched.up : latched.down) = true;
+                wheelNotches -= wheelNotches > 0.0f ? 1.0f : -1.0f;
+            }
+            if (input.mouseBack) {
+                latched.back = true;
+                latchedPress = true;
             }
         }
         // The right stick turns the menus' car views (the dealer's, the

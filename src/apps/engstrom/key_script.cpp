@@ -88,6 +88,25 @@ KeyScript::KeyScript(const std::string& script) {
             steps_.push_back(s);
             continue;
         }
+        // "hover:<x>:<y>": the mouse moved there; "wheel:<notches>": its wheel turned.
+        if (word.rfind("hover:", 0) == 0) {
+            char* end = nullptr;
+            s.kind = Step::Kind::Hover;
+            s.x = std::strtof(word.c_str() + 6, &end);
+            if (!end || *end != ':') throw std::invalid_argument("--keys: bad hover '" + word + "'");
+            s.y = std::strtof(end + 1, &end);
+            if (!end || *end != '\0') throw std::invalid_argument("--keys: bad hover '" + word + "'");
+            steps_.push_back(s);
+            continue;
+        }
+        if (word.rfind("wheel:", 0) == 0) {
+            char* end = nullptr;
+            s.kind = Step::Kind::Wheel;
+            s.x = std::strtof(word.c_str() + 6, &end);
+            if (!end || *end != '\0' || s.x == 0.0f) throw std::invalid_argument("--keys: bad wheel '" + word + "'");
+            steps_.push_back(s);
+            continue;
+        }
         // "word:seconds": a key or pad button held that long ("arcade:<n>"
         // is a command).
         if (const size_t colon = word.find(':'); colon != std::string::npos && word.rfind("arcade:", 0) != 0) {
@@ -188,6 +207,14 @@ KeyScript::Due KeyScript::update(double now, platform::Window& window, const std
                 fingerDown_ = true, fingerX_ = s.x, fingerY_ = s.y;
                 releaseAt_ = now + s.seconds;
                 readyAt_ = releaseAt_ + kGap;
+                break;
+            case Step::Kind::Hover:
+                window.scriptHover(s.x, s.y);
+                readyAt_ = now + kGap;
+                break;
+            case Step::Kind::Wheel:
+                window.scriptWheel(s.x);
+                readyAt_ = now + kGap;
                 break;
             case Step::Kind::Until:
                 break;

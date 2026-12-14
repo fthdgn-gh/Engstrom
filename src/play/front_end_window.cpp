@@ -1,6 +1,8 @@
 #include "play/front_end_window.h"
 
 #include "core/text.h"
+#include "frontend/button_focus.h"
+#include "frontend/pointer_target.h"
 
 #include <algorithm>
 #include <cmath>
@@ -152,88 +154,93 @@ void FrontEndWindow::draw(gfx::Device& device, MoviePlayer& movies, float width,
 FrontEndWindow::Touched FrontEndWindow::touched(float x, float y,
                                                 const std::function<std::string(const std::string&)>& promptAction,
                                                 float reach) const {
-    Touched out;
-    const std::vector<scene::UiScreen::Drawn>& drawn = screen_->drawn();
-    // An option's arrow or a slider's minus or plus first (a wide row may
-    // lie under it): ui_arrows is a pair beside its row, left or right of
-    // its pair.
-    for (auto it = drawn.rbegin(); it != drawn.rend(); ++it) {
-        const scene::UiScreen::Drawn& d = *it;
-        if (d.texture == "ui_arrows" || d.texture == "ui_opts_minus" || d.texture == "ui_opts_plus") {
-            const float padX = std::max(0.0f, reach - d.w) * 0.5f, padY = std::max(0.0f, reach - d.h) * 0.5f;
-            if (x < d.x - padX || x >= d.x + d.w + padX || y < d.y - padY || y >= d.y + d.h + padY) continue;
-            if (!screen_->visible(d.element)) continue;
-            const float cy = d.y + d.h * 0.5f;
-            out.arrow = d.texture == "ui_opts_minus" ? -1 : 1;
-            out.slider = d.texture != "ui_arrows";
-            for (const scene::UiScreen::Drawn& o : drawn) {
-                if (d.texture != "ui_arrows") break;
-                if (&o != &d && o.texture == "ui_arrows" && std::fabs(o.y + o.h * 0.5f - cy) < d.h && o.x > d.x) {
-                    out.arrow = -1;  // (its pair is to its right)
-                }
-            }
-            for (const scene::UiScreen::Drawn& r : drawn) {
-                if (r.row < 0 || cy < r.y || cy >= r.y + r.h || r.across || !screen_->visible(r.element)) continue;
-                const std::string leader = menus_->leaderOf(r.element);
-                if (const frontend::Menu* menu = menus_->find(leader)) {
-                    out.menu = leader, out.row = r.row, out.selected = menu->selected();
-                    break;
-                }
-            }
-            for (const scene::UiScreen::Drawn& b : drawn) {
-                if (out.row >= 0) break;
-                if (b.button && cy >= b.y && cy < b.y + b.h && screen_->visible(b.element)) {
-                    out.button = b.element;
-                    break;
-                }
-            }
-            // An options page's arrows sit on the value's line under their
-            // button's name: the nearest button just above.
-            if (out.row < 0 && out.button.empty()) {
-                float nearest = d.h * 3.0f;
-                for (const scene::UiScreen::Drawn& b : drawn) {
-                    if (!b.button || !screen_->visible(b.element)) continue;
-                    const float gap = cy - (b.y + b.h);
-                    if (gap >= 0.0f && gap < nearest) {
-                        nearest = gap;
-                        out.button = b.element;
-                    }
-                }
-            }
-            return out;
-        }
-    }
-    for (auto it = drawn.rbegin(); it != drawn.rend(); ++it) {
-        const scene::UiScreen::Drawn& d = *it;
+    std::vector<frontend::PointerItem> items;
+    items.reserve(screen_->drawn().size());
+    for (const scene::UiScreen::Drawn& d : screen_->drawn()) {
+        frontend::PointerItem i;
+        i.x = d.x, i.y = d.y, i.w = d.w, i.h = d.h;
+        i.element = d.element, i.row = d.row, i.across = d.across;
+        i.texture = d.texture, i.button = d.button;
+        i.visible = screen_->visible(d.element);
         if (d.row >= 0) {
-            if (x < d.x || x >= d.x + d.w || y < d.y || y >= d.y + d.h) continue;
-            if (!screen_->visible(d.element)) continue;
             const std::string leader = menus_->leaderOf(d.element);
-            const frontend::Menu* menu = menus_->find(leader);
-            if (!menu) continue;  // (a menu no one steps: the race's)
-            out.menu = leader, out.row = d.row, out.across = d.across, out.selected = menu->selected();
-            return out;
+            if (menus_->find(leader)) i.menu = leader;  // (else a menu no one steps: the race's)
         }
-        // A button: its box, a finger's height at least.
-        if (d.button) {
-            const float pad = std::max(0.0f, reach - d.h) * 0.5f;
-            if (x < d.x || x >= d.x + d.w || y < d.y - pad || y >= d.y + d.h + pad) continue;
-            if (!screen_->visible(d.element)) continue;
-            out.button = d.element;
-            return out;
-        }
-        // A prompt: its picture, a finger's height at least, and the
-        // caption beside it (to its right, about four times its height).
-        const std::string action = d.texture.empty() ? std::string() : promptAction(d.texture);
-        if (action.empty()) continue;
-        const float tall = std::max(d.h, reach), cy = d.y + d.h * 0.5f;
-        if (x < d.x - tall * 0.25f || x >= d.x + d.w + tall * 4.0f || y < cy - tall * 0.5f || y >= cy + tall * 0.5f) {
-            continue;
-        }
-        out.action = action;
+        items.push_back(std::move(i));
+    }
+    const frontend::PointerTarget t = frontend::pointerTarget(items, x, y, reach, promptAction);
+    Touched out;
+    out.menu = t.menu, out.row = t.row, out.across = t.across;
+    if (const frontend::Menu* menu = t.menu.empty() ? nullptr : menus_->find(t.menu)) out.selected = menu->selected();
+    out.action = t.action, out.arrow = t.arrow, out.slider = t.slider;
+    out.button = t.button, out.valueRow = t.valueRow;
+    return out;
+}
+
+FrontEndWindow::PointerOutcome FrontEndWindow::tap(const Touched& t) {
+    PointerOutcome out;
+    frontend::ButtonFocus* focus = frontend::ButtonFocus::of(screen_->window());
+    const auto takeButton = [&](const std::string& id) {
+        if (!focus || !focus->shown(id)) return false;
+        if (!focus->focused(id)) focus->request(id);
+        return true;
+    };
+    frontend::Menu* menu = t.menu.empty() ? nullptr : menus_->find(t.menu);
+    if (t.arrow != 0) {
+        if (menu && t.row >= 0 && t.row != t.selected && menu->moveTo(t.row)) out.moved = true;
+        if (!t.button.empty()) takeButton(t.button);
+        (t.arrow < 0 ? out.keys.left : out.keys.right) = true;
+        if (t.slider) out.hold = t.arrow;
         return out;
     }
+    if (!t.button.empty()) {
+        if (!focus || !focus->shown(t.button)) return out;
+        if (focus->focused(t.button) && !focus->requested()) {
+            // (An option's name: its value is the arrows'; SELECT there may
+            // mean NEXT, as on the host's setup.)
+            out.keys.select = !t.valueRow;
+        } else {
+            focus->request(t.button);
+            out.button = t.button;
+            out.selectLater = !t.valueRow;
+        }
+        return out;
+    }
+    if (menu && t.row >= 0) {
+        if (t.row == t.selected) {
+            out.keys.select = true;
+        } else if (menu->moveTo(t.row) && menu->selected() == t.row) {
+            out.moved = true;
+            // (A horizontal menu's other item is only taken: its rows are
+            // often a value's, and SELECT goes on.)
+            if (!t.across) {
+                out.selectLater = true;
+                out.menu = t.menu, out.row = t.row;
+            }
+        }
+        return out;
+    }
+    if (!t.action.empty()) out.keys = frontend::keysFor(t.action);
     return out;
+}
+
+bool FrontEndWindow::hover(const Touched& t) {
+    if (!t.button.empty()) {
+        frontend::ButtonFocus* focus = frontend::ButtonFocus::of(screen_->window());
+        if (focus && focus->shown(t.button) && !focus->focused(t.button)) focus->request(t.button);
+        return false;
+    }
+    frontend::Menu* menu = t.menu.empty() ? nullptr : menus_->find(t.menu);
+    return menu && t.row >= 0 && t.row != t.selected && !menu->slidingIn() && menu->moveTo(t.row);
+}
+
+bool FrontEndWindow::stillTaken(const PointerOutcome& o) const {
+    if (!o.button.empty()) {
+        const frontend::ButtonFocus* focus = frontend::ButtonFocus::of(screen_->window());
+        return focus && focus->focused(o.button);
+    }
+    const frontend::Menu* menu = o.menu.empty() ? nullptr : menus_->find(o.menu);
+    return menu && menu->selected() == o.row;
 }
 
 std::string FrontEndWindow::texturesNear(float y, float reach) const {

@@ -362,6 +362,15 @@ public:
 
     void pollEvents(InputState& input) override {
         input = InputState{};
+        if (scriptedHover_) {
+            input.hovered = true;
+            input.hoverX = scriptedHoverX_, input.hoverY = scriptedHoverY_;
+            input.hoverScripted = true;
+            scriptedHover_ = false;
+        }
+        input.wheel = scriptedWheel_;
+        scriptedWheel_ = 0.0f;
+        bool mouseUsed = false, otherUsed = false;
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             switch (e.type) {
@@ -369,6 +378,15 @@ public:
                     input.quitRequested = true;
                     break;
                 case SDL_EVENT_MOUSE_MOTION:
+                    if (e.motion.which != SDL_TOUCH_MOUSEID) {
+                        mouseUsed = true;
+                        int w = 0, h = 0;
+                        if (!input.hoverScripted && !(e.motion.state & (SDL_BUTTON_LMASK | SDL_BUTTON_RMASK)) &&
+                            SDL_GetWindowSize(window_, &w, &h) && w > 0 && h > 0) {
+                            input.hovered = true;
+                            input.hoverX = e.motion.x / float(w), input.hoverY = e.motion.y / float(h);
+                        }
+                    }
                     if (e.motion.state & SDL_BUTTON_LMASK) {
                         input.dragX += e.motion.xrel;
                         input.dragY += e.motion.yrel;
@@ -380,10 +398,15 @@ public:
                     }
                     break;
                 case SDL_EVENT_MOUSE_WHEEL:
-                    input.wheel += e.wheel.y;
+                    input.wheel += e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e.wheel.y : e.wheel.y;
+                    mouseUsed = true;
                     break;
                 case SDL_EVENT_MOUSE_BUTTON_DOWN:
                 case SDL_EVENT_MOUSE_BUTTON_UP:
+                    if (e.button.which != SDL_TOUCH_MOUSEID) mouseUsed = true;
+                    if (e.button.down && e.button.which != SDL_TOUCH_MOUSEID &&
+                        (e.button.button == SDL_BUTTON_RIGHT || e.button.button == SDL_BUTTON_X1))
+                        input.mouseBack = true;
                     if (e.button.button == SDL_BUTTON_LEFT) {
                         mousePointer(e.button.down ? PointerEvent::Kind::Down : PointerEvent::Kind::Up, e.button.which,
                                      e.button.x, e.button.y);
@@ -398,7 +421,7 @@ public:
                     if (const char* panel = SDL_GetTouchDeviceName(e.tfinger.touchID);
                         panel && std::string_view(panel) == "Back")
                         break;
-                    if (e.type == SDL_EVENT_FINGER_DOWN) input.touched = true;
+                    if (e.type == SDL_EVENT_FINGER_DOWN) input.touched = true, otherUsed = true;
                     const PointerEvent::Kind kind = e.type == SDL_EVENT_FINGER_DOWN     ? PointerEvent::Kind::Down
                                                     : e.type == SDL_EVENT_FINGER_MOTION ? PointerEvent::Kind::Move
                                                                                         : PointerEvent::Kind::Up;
@@ -407,7 +430,12 @@ public:
                                               e.type == SDL_EVENT_FINGER_CANCELED});
                     break;
                 }
+                case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+                case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
+                    otherUsed = true;
+                    break;
                 case SDL_EVENT_KEY_DOWN:
+                    otherUsed = true;
                     // A key pressed this frame counts as down for it, even if
                     // it was let go again before the state is read (a quick
                     // tap between two frames).
@@ -466,6 +494,16 @@ public:
                 default:
                     break;
             }
+        }
+        // The cursor: hidden in races; in the menus shown while the mouse
+        // is used, hidden once a key, a pad or a finger is.
+        if (mouseUsed && !otherUsed) cursorWanted_ = true;
+        if (otherUsed) cursorWanted_ = false;
+        const bool show = cursorWanted_ && !cursorInRace_;
+        if (show != cursorShown_) {
+            if (show) SDL_ShowCursor();
+            else SDL_HideCursor();
+            cursorShown_ = show;
         }
         refreshDevices();
     }
@@ -535,6 +573,12 @@ public:
     void scriptPointer(PointerEvent::Kind kind, float x, float y) override {
         pointerEvents_.push_back({kind, {kScriptedPointer, x, y}});
     }
+    void scriptHover(float x, float y) override {
+        scriptedHover_ = true;
+        scriptedHoverX_ = x, scriptedHoverY_ = y;
+    }
+    void scriptWheel(float notches) override { scriptedWheel_ += notches; }
+    void setCursorInRace(bool inRace) override { cursorInRace_ = inRace; }
 
 private:
     static constexpr uint64_t kScriptedPointer = Pointer::kMouse - 1;
@@ -549,6 +593,9 @@ private:
     }
 
     std::vector<PointerEvent> pointerEvents_;                              // since the devices were last refreshed
+    bool scriptedHover_ = false;
+    float scriptedHoverX_ = 0, scriptedHoverY_ = 0, scriptedWheel_ = 0;
+    bool cursorWanted_ = true, cursorShown_ = true, cursorInRace_ = false;
     std::array<bool, size_t(Key::Count)> tapped_{};                        // keys pressed since the state was last read
     std::array<bool, size_t(Key::Count)> scripted_{};                      // held by scriptKey
     Gamepad scriptedPad_{"scripted pad", GamepadFamily::Letters, {}, {}};  // scriptPadButton / scriptPadAxis

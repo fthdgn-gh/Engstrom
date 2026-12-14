@@ -29,7 +29,8 @@ std::vector<Gesture> Gestures::update(const std::vector<platform::PointerEvent>&
             t.swiped = true;
         }
         if (e.kind == Kind::Up) {
-            if (!t.swiped && !e.canceled && moved < kTapSlop && now - t.since <= kTapSeconds) {
+            if (!t.swiped && !e.canceled && moved < kTapSlop &&
+                (now - t.since <= kTapSeconds || e.at.id == platform::Pointer::kMouse)) {  // (a click as slow as it likes)
                 out.push_back({Gesture::Kind::Tap, t.x0, t.y0});
             }
             tracks_.erase(it);

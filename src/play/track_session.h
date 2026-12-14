@@ -206,6 +206,11 @@ public:
     // orbit); switching to the chase camera puts it behind the car at once.
     void setChasing(bool on);
     bool chasing() const { return chasing_; }
+    // The pause menu or the results are up (they take the mouse: its cursor shows).
+    bool pointerMenuUp() const;
+    // The mouse moved with no button held, to x, y (fractions of the
+    // window): the pause menu takes the row under it.
+    void hover(float x, float y);
 
     // A camera of the caller's, used when not chasing.
     struct View {
