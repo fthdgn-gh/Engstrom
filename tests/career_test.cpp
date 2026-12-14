@@ -344,8 +344,13 @@ int main() {
         CareerData data;
         auto parts = std::make_shared<game::PartsData>();
         using PC = assets::PartCategory;
-        for (int level : {0, 1, 2}) parts->catalogue.parts[size_t(PC::Exhaust)].push_back({level});
-        parts->catalogue.parts[size_t(PC::Brake)].push_back({1});
+        const auto atLevel = [](int level) {
+            assets::PerformancePart p;
+            p.level = level;
+            return p;
+        };
+        for (int level : {0, 1, 2}) parts->catalogue.parts[size_t(PC::Exhaust)].push_back(atLevel(level));
+        parts->catalogue.parts[size_t(PC::Brake)].push_back(atLevel(1));
         data.parts = parts;
         PlayerState p;
         for (auto& car : p.partUnlocks) car.fill(-1);
