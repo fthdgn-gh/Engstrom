@@ -178,9 +178,20 @@ Forces for one evaluation:
   flag (wheels front-left, front-right, rear-left, rear-right on a
   rear-driven car with the front-right airborne: the rear-left tyre is
   second in the list and reads the front-right's "not driven", the
-  rear-right reads the rear-left's "driven"). The port casts the tyres in file
-  order, track before other cars; the order the game's collision pass
-  reports them in is not decoded.
+  rear-right reads the rear-left's "driven"). The game's collision pass
+  reports the track before other cars, and on the track walks the gathered
+  ground triangles one by one, testing every line collider against each:
+  so a tyre's place is set by the first gathered triangle its ray crosses
+  (colliders in file order within one triangle). The gather is a depth-first
+  walk of the `.cld` quadtree (children x<,z< / x>,z< / x<,z> / x>,z>; a
+  leaf's triangles in stored order; each triangle once; [track.md](track.md),
+  "Collision (.cld)"), so the order follows the track's triangles, not the
+  wheels: in the port's recorded races, with all four wheels down, it
+  differs from wheel order in a fifth to a half of the steps. The port
+  numbers its tyre hits the same way (`Vehicle::orderTyreHits`), tyres on
+  other cars after; how exactly the game's line-against-triangle test
+  treats a ray ending on a triangle's edge is not decoded (the port's ray
+  test decides).
   An unsteered wheel spinning backwards gets no longitudinal Magic Formula
   force: the code adds it and takes it away again (kept as coded).
 - Tyre forces turn the body with **half** their torque; the suspension with

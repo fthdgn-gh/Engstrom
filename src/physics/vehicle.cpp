@@ -450,6 +450,45 @@ void Vehicle::castRays(const CollisionMesh* ground) {
         const float offset = surface.groundOffset();
         t.groundPoint = (Vec3{hit.point[0], hit.point[1], hit.point[2]} + t.groundNormal * offset) * 0.01f;
     }
+    if (ground && ground->hasIndex() && tyreHits_ > 0) orderTyreHits(*ground);
+}
+
+// The game meets a car's tyre hits in its track walk's order: each gathered
+// triangle in turn, every wheel ray against it, so a tyre takes its place in
+// the hit list at the first triangle its ray crosses (docs/formats/
+// car-dynamics.md, "Tyre model"). The box is the bounding sphere's square,
+// as for the hull.
+void Vehicle::orderTyreHits(const CollisionMesh& ground) {
+    const Vec3 c = modelToWorld(boundsCentre_);
+    const float rad = boundsRadius_;
+    ground.gatherInOrder(c.x - rad, c.z - rad, c.x + rad, c.z + rad, gatherStart_, orderedTriangles_,
+                         seenTriangles_);
+    const Quat& q = state_.orientation;
+    const Mat3 r = rotation(q.w, q.x, q.y, q.z);
+    struct Ray {
+        float from[3], to[3];
+    };
+    std::array<Ray, kMaxWheels> rays{};
+    for (size_t i = 0; i < tyres_.size() && i < rays.size(); ++i) {
+        const Vec3 from = (state_.position + r * tyres_[i].point) * 100.0f;
+        const Vec3 to = (state_.position + r * tyres_[i].end) * 100.0f;
+        rays[i] = {{from.x, from.y, from.z}, {to.x, to.y, to.z}};
+        tyres_[i].listIndex = -1;
+    }
+    int next = 0;
+    for (uint32_t triangle : orderedTriangles_) {
+        if (next == tyreHits_) break;
+        for (size_t i = 0; i < tyres_.size() && i < rays.size(); ++i) {
+            Tyre& t = tyres_[i];
+            if (!t.hit || t.listIndex >= 0) continue;
+            if (ground.segmentCrosses(triangle, rays[i].from, rays[i].to)) t.listIndex = next++;
+        }
+    }
+    // A hit the walk did not meet (outside the box) comes after, in file order.
+    for (Tyre& t : tyres_) {
+        if (t.hit && t.listIndex < 0) t.listIndex = next++;
+    }
+    tyreHits_ = next;
 }
 
 void Vehicle::collide(const CollisionMesh* ground, const std::vector<Vehicle*>& others) {

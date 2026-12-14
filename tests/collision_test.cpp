@@ -87,6 +87,43 @@ int main() {
     const float past[3] = {2500, 150, 1000}, pastEnd[3] = {2500, 150, -500};
     check(!walled.raycastWalls(past, pastEnd, hit), "beyond a chain's last point: no wall");
 
+    // The game's quadtree gather: a root split at (2000, 2000) over four
+    // leaves, which list the road's triangles 1, 0 and the step's 3, 2 (and
+    // again in the far leaves). The walk meets them in the tree's order,
+    // each once, and remembers the deepest node holding a small box.
+    {
+        assets::TrackCollision q = c;
+        q.index.minX = q.index.minZ = 0;
+        q.index.maxX = q.index.maxZ = 4000;
+        q.index.nodes.resize(5);
+        q.index.nodes[0].splitX = q.index.nodes[0].splitZ = 2000;
+        q.index.nodes[0].children = {1, 2, 3, 4};
+        const std::vector<std::vector<uint32_t>> leaves = {{1, 0}, {3, 2}, {0, 1}, {2, 3}};
+        for (size_t i = 0; i < 4; ++i) {
+            q.index.nodes[i + 1].leaf = true;
+            q.index.nodes[i + 1].triangles = leaves[i];
+        }
+        const physics::CollisionMesh indexed(q, 500.0f);
+        physics::CollisionMesh::GatherStart start;
+        std::vector<uint32_t> found;
+        std::vector<uint8_t> seen;
+        indexed.gatherInOrder(-10, -10, 4010, 4010, start, found, seen);
+        check(found == std::vector<uint32_t>{1, 0, 3, 2}, "quadtree gather: the tree's order, each triangle once");
+        check(!start.valid, "quadtree gather: a box over the whole tree starts at the root next time");
+        indexed.gatherInOrder(100, 100, 500, 500, start, found, seen);
+        check(found == std::vector<uint32_t>{1, 0} && start.valid && start.node == 1,
+              "quadtree gather: a box inside the first leaf is remembered there");
+        indexed.gatherInOrder(100, 2500, 500, 2900, start, found, seen);
+        check(found == std::vector<uint32_t>{0, 1} && start.valid && start.node == 3,
+              "quadtree gather: a box outside the remembered node walks from the root");
+        bool clear = true;
+        for (uint8_t s : seen) clear = clear && s == 0;
+        check(clear, "quadtree gather: the scratch marks are cleared");
+        const float from[3] = {500, 500, 3000}, to[3] = {500, -500, 3000};
+        check(indexed.segmentCrosses(1, from, to) && !indexed.segmentCrosses(0, from, to),
+              "a wheel ray crosses the triangle under it only");
+    }
+
     std::printf("%s (%d failure(s))\n", failures ? "FAILED" : "passed", failures);
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }

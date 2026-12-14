@@ -147,6 +147,7 @@ int main(int argc, char** argv) {
                 } else if (ext == ".cld") {
                     const auto c = assets::parseTrackCollision(*data, name);
                     if (c.triangles.empty()) throw core::ParseError(name + ": no triangles");
+                    if (c.index.nodes.empty()) throw core::ParseError(name + ": no quadtree");
                 } else if (ext == ".d8f") {
                     const auto font = assets::parseD8f(*data, name);
                     if (font.glyphs.empty() || font.pages.empty()) throw core::ParseError(name + ": no glyphs");

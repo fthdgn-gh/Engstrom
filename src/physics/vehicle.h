@@ -356,6 +356,10 @@ private:
     std::vector<Wheel> wheels_;
     std::vector<Tyre> tyres_;
     int tyreHits_ = 0;  // tyre hits so far this step (the next one's listIndex)
+    CollisionMesh::GatherStart gatherStart_;  // the game's per-body start of its track walk
+    std::vector<uint32_t> orderedTriangles_;
+    std::vector<uint8_t> seenTriangles_;
+    void orderTyreHits(const CollisionMesh& ground);
     std::vector<BodyContact> contacts_;
     // Query scratch.
     std::vector<uint32_t> nearTriangles_, nearWalls_;

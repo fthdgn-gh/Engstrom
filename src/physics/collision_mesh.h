@@ -3,7 +3,8 @@
 // A track's collision (assets::TrackCollision): its ground triangles and its
 // walls, with ray casts and box queries through a uniform grid over the
 // ground plane built at load. The game has its own quadtree in the .cld
-// file; the queries find the same triangles and walls.
+// file; the queries find the same triangles and walls, and gatherInOrder
+// walks the quadtree itself where the game's order matters.
 // Units: centimetres, as the track.
 
 #include "assets/track/track_collision.h"
@@ -53,6 +54,24 @@ public:
     // box, each once (indices into data().triangles and walls()).
     void gather(float minX, float minZ, float maxX, float maxZ, std::vector<uint32_t>& triangles,
                 std::vector<uint32_t>& walls) const;
+
+    // The game's own gather (docs/formats/track.md, "Collision (.cld)"): the
+    // triangles over the box in the order its quadtree walk meets them, each
+    // once, as the game tests a body against the track. Each body keeps
+    // where its last walk could start (the deepest node holding its box);
+    // the next walk starts there if the box is still inside, else at the
+    // root. `seen` is scratch, one byte a triangle, left all zero.
+    struct GatherStart {
+        const CollisionMesh* mesh = nullptr;  // whose node it is
+        bool valid = false;
+        uint32_t node = 0;
+        float minX = 0, minZ = 0, maxX = 0, maxZ = 0;
+    };
+    bool hasIndex() const { return !c_.index.nodes.empty(); }
+    void gatherInOrder(float minX, float minZ, float maxX, float maxZ, GatherStart& start,
+                       std::vector<uint32_t>& triangles, std::vector<uint8_t>& seen) const;
+    // Whether the segment from `from` to `to` crosses the triangle (either face).
+    bool segmentCrosses(uint32_t triangle, const float from[3], const float to[3]) const;
 
     const assets::TrackCollision& data() const { return c_; }
     const std::vector<Wall>& walls() const { return walls_; }

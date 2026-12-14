@@ -43,13 +43,30 @@ struct CollisionEdge {
     bool endsChain() const { return normal[3] < 0.9999f || normal[3] > 1.0001f; }
 };
 
+// The game's spatial index over the ground plane: a quadtree whose inner
+// nodes split x and z, and whose leaves list the triangles and edges over
+// them (a triangle in every leaf it reaches). Its order decides the order
+// the game meets triangles in (docs/formats/track.md, "Collision (.cld)").
+struct CollisionQuadNode {
+    bool leaf = false;
+    float splitX = 0, splitZ = 0;  // inner nodes
+    // Inner nodes: the children (x < splitX, z < splitZ), (x >, z <),
+    // (x <, z >), (x >, z >), as indices into CollisionIndex::nodes.
+    std::array<uint32_t, 4> children{};
+    std::vector<uint32_t> triangles, edges;  // leaves, in stored order
+};
+
+struct CollisionIndex {
+    float minX = 0, minZ = 0, maxX = 0, maxZ = 0;  // the root's extent, cm
+    std::vector<CollisionQuadNode> nodes;          // nodes[0] is the root; empty: no index
+};
+
 struct TrackCollision {
     std::vector<CollisionSurface> surfaces;
     std::vector<std::array<float, 3>> vertices;  // cm, track space
     std::vector<CollisionTriangle> triangles;
     std::vector<CollisionEdge> edges;
-    // The game's spatial index follows (about 1 MB); not decoded, the port
-    // builds its own.
+    CollisionIndex index;
 };
 
 TrackCollision parseTrackCollision(const std::vector<uint8_t>& data, const std::string& name);

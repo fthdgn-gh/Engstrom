@@ -162,6 +162,67 @@ bool CollisionMesh::raycast(const float o[3], const float d[3], float maxDistanc
     return found;
 }
 
+void CollisionMesh::gatherInOrder(float minX, float minZ, float maxX, float maxZ, GatherStart& start,
+                                  std::vector<uint32_t>& triangles, std::vector<uint8_t>& seen) const {
+    triangles.clear();
+    if (!hasIndex()) return;
+    const assets::CollisionIndex& index = c_.index;
+    if (seen.size() < c_.triangles.size()) seen.assign(c_.triangles.size(), 0);
+    struct Box {
+        float minX, minZ, maxX, maxZ;
+    };
+    // A walk from the remembered node only while the box is strictly inside it.
+    uint32_t from = 0;
+    Box fromBox{index.minX, index.minZ, index.maxX, index.maxZ};
+    if (start.mesh != this) start = {};
+    start.mesh = this;
+    if (start.valid && minZ > start.minZ && start.maxZ > maxZ && minX > start.minX && start.maxX > maxX) {
+        from = start.node;
+        fromBox = {start.minX, start.minZ, start.maxX, start.maxZ};
+    } else {
+        start.valid = false;
+    }
+    const auto walk = [&](const auto& self, uint32_t n, Box b) -> void {
+        if (!(minZ <= b.maxZ && b.minZ <= maxZ && minX <= b.maxX && b.minX <= maxX)) return;
+        if (b.minZ < minZ && maxZ < b.maxZ && b.minX < minX && maxX < b.maxX) start = {this, true, n, b.minX, b.minZ, b.maxX, b.maxZ};
+        const assets::CollisionQuadNode& node = index.nodes[n];
+        if (!node.leaf) {
+            const float sx = node.splitX, sz = node.splitZ;
+            self(self, node.children[0], {b.minX, b.minZ, sx, sz});
+            self(self, node.children[1], {sx, b.minZ, b.maxX, sz});
+            self(self, node.children[2], {b.minX, sz, sx, b.maxZ});
+            self(self, node.children[3], {sx, sz, b.maxX, b.maxZ});
+            return;
+        }
+        // A triangle over the box (strictly, by its corners), the first time.
+        for (uint32_t t : node.triangles) {
+            if (seen[t]) continue;
+            const auto& v = c_.triangles[t].vertices;
+            const auto& a = c_.vertices[v[0]];
+            const auto& b2 = c_.vertices[v[1]];
+            const auto& c = c_.vertices[v[2]];
+            if ((minX < a[0] || minX < b2[0] || minX < c[0]) && (a[0] < maxX || b2[0] < maxX || c[0] < maxX) &&
+                (minZ < a[2] || minZ < b2[2] || minZ < c[2]) && (a[2] < maxZ || b2[2] < maxZ || c[2] < maxZ)) {
+                triangles.push_back(t);
+                seen[t] = 1;
+            }
+        }
+    };
+    walk(walk, from, fromBox);
+    for (uint32_t t : triangles) seen[t] = 0;
+}
+
+bool CollisionMesh::segmentCrosses(uint32_t triangle, const float from[3], const float to[3]) const {
+    const float d[3] = {to[0] - from[0], to[1] - from[1], to[2] - from[2]};
+    const float len = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    if (len <= 0.0f) return false;
+    const float dir[3] = {d[0] / len, d[1] / len, d[2] / len};
+    const auto& v = c_.triangles[triangle].vertices;
+    const float t =
+        intersect(from, dir, c_.vertices[v[0]].data(), c_.vertices[v[1]].data(), c_.vertices[v[2]].data());
+    return t >= 0.0f && t <= len;
+}
+
 bool CollisionMesh::raycastWalls(const float o[3], const float e[3], RayHit& hit) const {
     if (wallCells_.empty()) return false;
     int x0, z0, x1, z1;

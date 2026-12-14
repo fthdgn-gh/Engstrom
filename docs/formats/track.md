@@ -504,12 +504,34 @@ All 108 parse
 | edge count | uint32 | |
 | per edge | float ×4, float ×4 | Walls as polylines: edge *i* runs from its point to edge *i + 1*'s, along a horizontal normal facing the road (w 1). A normal w other than 1 ends a chain (no wall to the next point). Checked on all 125 routes: every other edge's normal is perpendicular to its segment |
 | per edge | uint8 | Surface index (`& 0x7f`; always 0, the ±100 m wall); padded to 4 bytes |
-| rest | | A 0x60-byte object and the game's spatial index (about 1 MB); not decoded |
+| index box | float ×4 | The quadtree's extent: min x, min z, max x, max z (cm) |
+| index size | uint32 | Bytes of nodes that follow; the file ends with them |
+| nodes | | The quadtree in pre-order (a node, then its four children's subtrees) |
+
+**Quadtree nodes.** Each starts with a flags word (bit 0: a leaf; the game
+sets bit 1 on nodes that live in the file). An inner node is 32 bytes:
+flags, four child slots (filled when the game links the tree, 0 in the
+file), split x, split z (floats), an unused word; its children cover
+(x < split, z < split), (x >, z <), (x <, z >), (x >, z >) in that order. A
+leaf is 20 bytes: flags, triangle count, a slot, edge count, a slot, then
+the triangle indices and the edge indices (uint32). A triangle sits in
+every leaf it reaches (Angel North r1: 2306 triangles, 66271 references,
+13789 leaves, depth 11). Checked on all 108 shipped `.cld`: the nodes fill
+the size exactly and every index is in range.
+
+**The game's gather** over an xz box (a body's bounding sphere's square):
+depth first from the root, into a node whose extent overlaps the box (edges
+inclusive), children in the order above; in a leaf, each triangle not yet
+taken whose corners reach strictly inside the box on both axes, in stored
+order. Each body remembers the deepest node strictly holding its box and
+starts its next gather there while the box stays strictly inside it, else
+from the root. The order matters: the cars' tyre contacts are numbered in
+it ([car-dynamics.md](car-dynamics.md), "Tyre model").
 
 The port keeps the triangles and walls in its own grid
-(`physics::CollisionMesh`) for the cars' ray casts and hull queries; the
-game's quadtree (inner nodes split x and z, leaves list
-triangles and edges) answers the same queries.
+(`physics::CollisionMesh`) for the cars' ray casts and hull queries, and
+walks the game's quadtree where the order matters
+(`CollisionMesh::gatherInOrder`).
 
 ## Byte maps (`.pqh`, `.sqh`)
 
@@ -602,8 +624,7 @@ placed vertices and UVs).
 
 ## Open
 
-- The end of `.d8w`; the `.cld` 0x60-byte
-  object (world clipping planes?) and the quadtree's file layout; `.ocl`; what `.spl` `POINT`'s last two values
+- The end of `.d8w`; `.ocl`; what `.spl` `POINT`'s last two values
   mean.
 - How the ambient colour is scaled for the shaders. The lighting is not
   right yet by eye. (The sky gradient, the sky dome above; the sun and
