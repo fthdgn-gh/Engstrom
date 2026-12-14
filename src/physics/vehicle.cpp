@@ -737,7 +737,7 @@ Vehicle::State Vehicle::advance(const State& s, const Derivative& d, float h) {
     return r;
 }
 
-void Vehicle::fix(State& s) const {
+void Vehicle::fix(State& s, const Quat& inertiaFrame) const {
     // Engine speed between the first and last torque curve points; nitro
     // raises the limit 1.45x.
     if (engine_.hasCurve()) s.engine = std::clamp(s.engine, engine_.idleSpeed(), engine_.limit(nitroOn_));
@@ -750,10 +750,13 @@ void Vehicle::fix(State& s) const {
     if (n > 0) q = {q.w / n, q.x / n, q.y / n, q.z / n};
     // Spin limits: the angular velocity, in the world's axes, within 4 pi
     // rad/s about x and z and 1.5 pi about y (up); the angular momentum is
-    // made again from it.
+    // made again from it. As the game does, both ways go through the world
+    // inertia of the state evaluated last, not this one's own orientation
+    // (docs/formats/car-dynamics.md, "A frame").
     if (invInertia_.x > 0 && invInertia_.y > 0 && invInertia_.z > 0) {
         constexpr float kRollPitch = 12.566371f, kYaw = 4.712389f;
-        const Mat3 r = rotation(q.w, q.x, q.y, q.z);
+        const Quat& f = inertiaFrame;
+        const Mat3 r = rotation(f.w, f.x, f.y, f.z);
         const Vec3 lb = r.transposed(s.angularMomentum);
         Vec3 w = r * Vec3{lb.x * invInertia_.x, lb.y * invInertia_.y, lb.z * invInertia_.z};
         w = {std::clamp(w.x, -kRollPitch, kRollPitch), std::clamp(w.y, -kYaw, kYaw),
@@ -1160,17 +1163,18 @@ void Vehicle::step(float seconds, const VehicleControls& controls, const Collisi
 
     // RK4, the car's integrator method 2; every stage gets
     // the full step.
+    // Each stage's limits use the orientation evaluated before it.
     const State s0 = state_;
     const Derivative k1 = evaluate(s0, dt);
-    State s = advance(s0, k1, dt * 0.5f);
-    fix(s);
-    const Derivative k2 = evaluate(s, dt);
-    s = advance(s0, k2, dt * 0.5f);
-    fix(s);
-    const Derivative k3 = evaluate(s, dt);
-    s = advance(s0, k3, dt);
-    fix(s);
-    const Derivative k4 = evaluate(s, dt);
+    State s1 = advance(s0, k1, dt * 0.5f);
+    fix(s1, s0.orientation);
+    const Derivative k2 = evaluate(s1, dt);
+    State s2 = advance(s0, k2, dt * 0.5f);
+    fix(s2, s1.orientation);
+    const Derivative k3 = evaluate(s2, dt);
+    State s3 = advance(s0, k3, dt);
+    fix(s3, s2.orientation);
+    const Derivative k4 = evaluate(s3, dt);
     Derivative sum;
     sum.velocity = (k1.velocity + (k2.velocity + k3.velocity) * 2.0f + k4.velocity);
     sum.spin = {
@@ -1181,7 +1185,7 @@ void Vehicle::step(float seconds, const VehicleControls& controls, const Collisi
     sum.engine = k1.engine + 2 * (k2.engine + k3.engine) + k4.engine;
     for (size_t i = 0; i < kMaxWheels; ++i) sum.wheel[i] = k1.wheel[i] + 2 * (k2.wheel[i] + k3.wheel[i]) + k4.wheel[i];
     state_ = advance(s0, sum, dt / 6.0f);
-    fix(state_);
+    fix(state_, s3.orientation);
     projectOutOfContacts();
     // The creep killer: below 0.3 m/s the body loses 2 m/s^2 of its speed
     // (its spin kept); slower than one step of that, it turns round with

@@ -287,7 +287,9 @@ private:
 
     static State advance(const State& s, const Derivative& d, float h);
     Derivative evaluate(const State& s, float dt);  // the forces and derivatives
-    void fix(State& s) const;                       // limits and the locked clutch
+    // Limits and the locked clutch. The spin limit converts through the
+    // inertia turned by `inertiaFrame`: the orientation last evaluated.
+    void fix(State& s, const Quat& inertiaFrame) const;
     void castRays(const CollisionMesh* ground);
     void collide(const CollisionMesh* ground, const std::vector<Vehicle*>& others);  // the hull's hits
     // The wheel rays on one face of another car's box (model space, cm).

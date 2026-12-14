@@ -149,6 +149,11 @@ tensor (the 350Z: 1363, 1515, 1212 kg·m²). Momentum is clamped
 to ±150 m/s × Mass sideways and −100…+20 m/s × Mass vertically, then the
 angular velocity (world axes, from the world inverse inertia) to ±4π rad/s
 about x and z and ±1.5π about y, the angular momentum made again from it.
+The world inverse inertia used both ways is the one set by the state
+evaluated last (the RK4 limits each stage before setting it), so the limit
+turns with the orientation of a stage behind: the start for the first
+stage, then each stage's predecessor, and the last stage for the result.
+It only differs while the car turns fast.
 
 Forces for one evaluation:
 
