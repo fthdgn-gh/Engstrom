@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <vector>
 
 namespace play {
 
@@ -28,6 +29,13 @@ const core::Vec3 kStartEye{0, 70, 0};      // the .ui's camera, which glides to 
 const core::Vec3 kStartLook{650, 0, 0};
 
 float stickX = 0, stickY = 0;  // the right stick this frame (setStick)
+constexpr float kPi = 3.14159265f;
+float dragYaw = 0, dragPitch = 0;  // a finger's turn not yet taken (drag)
+struct Drawn {
+    float rect[4] = {0, 0, 0, 0};
+    std::chrono::steady_clock::time_point at;
+};
+std::vector<Drawn> drawnViews;  // where views were drawn lately (turnableAt)
 
 core::Mat4 scaling(float x, float y, float z) {
     core::Mat4 m = core::Mat4::identity();
@@ -200,6 +208,21 @@ void ShowroomView::setStick(float x, float y) {
     stickY = y;
 }
 
+void ShowroomView::drag(float across, float down) {
+    // (Half of it here: the step the drag is taken on also moves the orbit
+    // by the speed it leaves.)
+    dragYaw += across * kPi * 0.5f, dragPitch += down * kPi * 0.5f;
+}
+
+bool ShowroomView::turnableAt(float x, float y) {
+    const auto now = std::chrono::steady_clock::now();
+    for (const Drawn& d : drawnViews) {
+        if (now - d.at > std::chrono::milliseconds(200)) continue;
+        if (x >= d.rect[0] && x < d.rect[0] + d.rect[2] && y >= d.rect[1] && y < d.rect[1] + d.rect[3]) return true;
+    }
+    return false;
+}
+
 void ShowroomView::holdOrbit(float pitch, float yaw) {
     held_ = true;
     pitch_ = pitch;
@@ -224,10 +247,18 @@ void ShowroomView::tick() {
     // frame; the pitch kept within -0.628..-0.1 (a new car's yaw within
     // +-0.5). Held (stylingmenu): the angles set, no stick, no turning.
     if (kind_ == Kind::New) spin_ = wrapPi(spin_ + kSpin * kStep);
+    const bool dragged = dragYaw != 0.0f || dragPitch != 0.0f;
+    if (!held_ && dragged) {
+        // A finger's turn: the orbit follows it, and keeps its speed to ease out.
+        yaw_ = wrapPi(yaw_ - dragYaw);
+        pitch_ = wrapPi(pitch_ - dragPitch);
+        yawSpeed_ = -dragYaw, pitchSpeed_ = dragPitch;
+    }
+    dragYaw = dragPitch = 0;
     if (!held_) {
         yawSpeed_ += stickX * kStep * 0.2f;
         pitchSpeed_ += stickY * kStep * 0.2f;
-        if (stickX != 0.0f || stickY != 0.0f) {
+        if (stickX != 0.0f || stickY != 0.0f || dragged) {
             idle_ = 5.0f;
         } else if (idle_ <= 0.0f) {
             yawSpeed_ = kStep * (kind_ == Kind::New ? 0.0f : -0.1f);
@@ -295,6 +326,17 @@ void ShowroomView::pose(const physics::Vehicle& vehicle, float seconds) {
 
 void ShowroomView::draw(gfx::Device& device, const scene::UiScreen::ViewRect& r) const {
     if (r.screenWidth <= 0.0f || r.screenHeight <= 0.0f) return;
+    {
+        const auto now = std::chrono::steady_clock::now();
+        drawnViews.erase(std::remove_if(drawnViews.begin(), drawnViews.end(),
+                                        [&](const Drawn& d) { return now - d.at > std::chrono::seconds(1); }),
+                         drawnViews.end());
+        const auto same = std::find_if(drawnViews.begin(), drawnViews.end(),
+                                       [&](const Drawn& d) { return std::equal(r.rect, r.rect + 4, d.rect); });
+        Drawn& d = same != drawnViews.end() ? *same : drawnViews.emplace_back();
+        std::copy(r.rect, r.rect + 4, d.rect);
+        d.at = now;
+    }
     gfx::FrameParams view;
     const core::Vec3 look{eye_.x + std::sin(lookYaw_) * std::cos(lookPitch_), eye_.y + std::sin(lookPitch_),
                           eye_.z + std::cos(lookYaw_) * std::cos(lookPitch_)};

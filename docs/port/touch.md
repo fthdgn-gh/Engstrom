@@ -45,6 +45,12 @@ No overlay: the player touches the game's own screens.
 - **Cheats** (`ExtrasScreens::pointCheats`): a tap on a letter focuses
   it (ACCEPT stays the prompt's); a tap just above a letter steps it as UP,
   just below as DOWN (where the focused letter's arrows show).
+- **Car views** (the dealer's, the workshop's, the dyno's:
+  `play::ShowroomView`): a finger (or the left button) down on one where
+  no row, button or prompt is turns it as it moves (a screen height about
+  half a turn; the turning eases out after, and the view's own orbit comes
+  back 5 s later, as after the stick). That finger makes no swipe: the
+  screen's other directions are swiped beside the car.
 - **Close buttons**: buttons padded to a finger's height overlap where
   they sit close; the one touched on its own box answers, else the nearest.
 - **The controls page** keeps its own focus (`ControlsScreen::point`): a
@@ -170,7 +176,6 @@ player 1's, in a race on one screen:
   2026-12-09). To check: the rear touchpad stays out (SDL's "Back" panel),
   and the keys at 16:9 (above).
 - Swiping on an option's row to step it.
-- The pink slip's stake and the showroom cars (turned by a drag): no
-  pointer way yet. SELECT4..SELECT7 have no prompt to tap.
+- The pink slip's stake: no pointer way yet. SELECT4..SELECT7 have no prompt to tap.
 - Long lists: a drag to scroll (a swipe moves one row).
 - The phone check of all of this (live-session-checks).

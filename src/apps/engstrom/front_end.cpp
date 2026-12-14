@@ -12,6 +12,7 @@
 #include "core/text.h"
 #include "game/career/career_cheats.h"
 #include "platform/platform.h"
+#include "play/showroom_view.h"
 #include "video/decoder.h"
 
 #include <algorithm>
@@ -1989,7 +1990,7 @@ std::string FrontEnd::kindOf(const std::string& name) const {
     return e ? core::toLower(e->get("kind")) : std::string();
 }
 
-bool FrontEnd::pressBar(float x, float y, float reach) {
+bool FrontEnd::pressBar(float x, float y, float reach, float height) {
     releaseBar();
     if (navigator_.frozen() || navigator_.message() || navigator_.pending()) return false;
     const std::string name = navigator_.top();
@@ -1997,18 +1998,31 @@ bool FrontEnd::pressBar(float x, float y, float reach) {
     play::FrontEndWindow& w = window(name);
     if (w.transitions().running()) return false;
     const auto none = [](const std::string&) { return std::string(); };
-    if (!w.pressBar(w.touched(x, y, none, reach), x, y)) return false;
+    const play::FrontEndWindow::Touched t = w.touched(x, y, none, reach);
+    if (!w.pressBar(t, x, y)) {
+        // A car's view, nothing of the window's own over it: turned by the finger.
+        const bool nothing = t.row < 0 && t.button.empty() && t.action.empty() && t.arrow == 0;
+        if (!nothing || !play::ShowroomView::turnableAt(x, y)) return false;
+        turning_ = true, turnX_ = x, turnY_ = y, turnHeight_ = std::max(height, 1.0f);
+    }
     barWindow_ = name;
     return true;
 }
 
 void FrontEnd::dragBar(float x, float y) {
-    if (!barWindow_.empty() && barWindow_ == navigator_.top()) window(barWindow_).dragBar(x, y);
+    if (barWindow_.empty() || barWindow_ != navigator_.top()) return;
+    if (turning_) {
+        play::ShowroomView::drag((x - turnX_) / turnHeight_, (y - turnY_) / turnHeight_);
+        turnX_ = x, turnY_ = y;
+        return;
+    }
+    window(barWindow_).dragBar(x, y);
 }
 
 void FrontEnd::releaseBar() {
     if (const auto it = windows_.find(core::toLower(barWindow_)); it != windows_.end() && it->second) it->second->releaseBar();
     barWindow_.clear();
+    turning_ = false;
 }
 
 void FrontEnd::stepInfo(const std::string& name, const std::string& kind, frontend::UiCode code, float seconds) {

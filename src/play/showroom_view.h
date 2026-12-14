@@ -49,6 +49,13 @@ public:
     void resumeOrbit() { held_ = false; }
     // The right stick this frame (-1..1; the views on screen turn with it).
     static void setStick(float x, float y);
+    // A finger's (or the mouse's) drag on a view: across and down, in screen
+    // heights; it turns the orbit (a screen height: about half a turn), the
+    // turning easing out after it.
+    static void drag(float across, float down);
+    // Whether a view was drawn at x, y (the UI's pixels) in the last 0.2 s:
+    // a finger there turns it.
+    static bool turnableAt(float x, float y);
     // The dynamometer's car as its physics has it, on its rollers: its
     // body, its wheels (their suspension, steering and turning), the rollers
     // turning with them.

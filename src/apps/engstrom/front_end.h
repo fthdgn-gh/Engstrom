@@ -97,9 +97,11 @@ public:
     // taken, as a move would (docs/port/touch.md, "Mouse").
     void hover(float x, float y, float reach);
     // A finger (or the left button) down at x, y: on a bar (a meter, a
-    // slider), the bar is held and set there, and true (that finger then
-    // gives no tap or swipe); its moves drag it until it is let go.
-    bool pressBar(float x, float y, float reach);
+    // slider, a colour chart), the bar is held and set there, and true
+    // (that finger then gives no tap or swipe); its moves drag it until it
+    // is let go. On a car's view (play::ShowroomView) where nothing else
+    // is, its moves turn the view. `height`: the screen's (pixels).
+    bool pressBar(float x, float y, float reach, float height);
     void dragBar(float x, float y);
     void releaseBar();
 
@@ -482,6 +484,8 @@ private:
     std::string laterWindow_;  // "" none; kLaterMessage: the message box's YES / NO
     std::string kindOf(const std::string& name) const;  // a window's kind in the flow file (lower case)
     std::string barWindow_;  // the window whose bar a finger holds
+    bool turning_ = false;   // ... no bar: a car's view it turns
+    float turnX_ = 0, turnY_ = 0, turnHeight_ = 1;  // ... where it was last, the screen's height
     static constexpr const char* kLaterMessage = "\x01message";
     bool laterStepped_ = false, laterDrawn_ = false;
     std::function<void()> saveOptions_;

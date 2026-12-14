@@ -929,7 +929,7 @@ SessionEnd runSession(Session& session) {
             for (const platform::PointerEvent& e : window->devices().pointerEvents) {
                 using Kind = platform::PointerEvent::Kind;
                 if (e.kind == Kind::Down && !barFinger &&
-                    frontEnd.pressBar(e.at.x * sw - left, e.at.y * sh, 0.09f * sh)) {
+                    frontEnd.pressBar(e.at.x * sw - left, e.at.y * sh, 0.09f * sh, sh)) {
                     barFinger = e.at.id;
                     gestures.capture(e.at.id);
                 } else if (barFinger && *barFinger == e.at.id && e.kind == Kind::Move) {
