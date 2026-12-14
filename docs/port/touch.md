@@ -51,6 +51,9 @@ No overlay: the player touches the game's own screens.
   half a turn; the turning eases out after, and the view's own orbit comes
   back 5 s later, as after the stick). That finger makes no swipe: the
   screen's other directions are swiped beside the car.
+- **The race's pause** by pointer in split screen and replays too (it
+  covers the screen and either player's keys work it, so the pointer
+  does); a tap during their race is nothing (no touch keys there).
 - **Race results** (`RaceScreen::tap`, `hover`): a tap on a row takes it
   and chooses it once shown; on the taken row, chooses it. The mouse over
   a row takes it. A points table (OK only) answers a tap anywhere.

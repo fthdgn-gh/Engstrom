@@ -122,6 +122,10 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         uiActions_ = std::make_unique<input::Actions>(controls, "UI", c.seat);
         // Player 1's touch keys in a race on one screen (docs/port/touch.md).
         touchAllowed_ = c.options && c.race && !c.secondPlayer && !c.replay && !c.attract;
+        // The pause and the results by pointer (a finger, the mouse): in split
+        // screen and replays too (the pause covers the screen; either
+        // player's keys work it, so does the pointer).
+        pointerMenus_ = c.options && !c.attract;
         makeTouchKeys();
         auto cld = track_->readRouteFile(".cld");
         if (!cld) throw std::runtime_error("the route has no collision (.cld)");
@@ -1721,7 +1725,7 @@ bool TrackSession::pointerMenuUp() const {
 }
 
 void TrackSession::hover(float x, float y) {
-    if (!touchAllowed_) return;
+    if (!pointerMenus_) return;
     const float sw = float(config_.screen.windowWidth), sh = float(config_.screen.windowHeight);
     const float left = (sw - config_.screen.layoutWidth()) * 0.5f;
     if (pause_ && pause_->frozen()) {
@@ -1741,7 +1745,8 @@ void TrackSession::takeGestures() {
     const float sw = float(config_.screen.windowWidth), sh = float(config_.screen.windowHeight);
     const float left = (sw - config_.screen.layoutWidth()) * 0.5f;
     // A finger down on an options page's bar holds it (no tap or swipe).
-    if (touchKeys_ && !touchKeys_->shown() && pause_ && pause_->frozen()) {
+    const bool keysUp = touchKeys_ && touchKeys_->shown();
+    if (pointerMenus_ && !keysUp && pause_ && pause_->frozen()) {
         for (const platform::PointerEvent& e : devices.pointerEvents) {
             using Kind = platform::PointerEvent::Kind;
             if (e.kind == Kind::Down && !barFinger_ && pause_->pressBar(e.at.x * sw - left, e.at.y * sh, 0.09f * sh)) {
@@ -1767,7 +1772,7 @@ void TrackSession::takeGestures() {
         barFinger_.reset(), holdFinger_.reset();
     }
     const auto gestures = gestures_.update(devices.pointerEvents, window_.timeSeconds(), sw / std::max(sh, 1.0f));
-    if (!touchKeys_ || touchKeys_->shown()) return;
+    if (keysUp || !pointerMenus_) return;
     for (const input::Gesture& g : gestures) {
         if (pause_ && pause_->frozen()) {
             if (g.kind == input::Gesture::Kind::Swipe) {
@@ -1782,7 +1787,7 @@ void TrackSession::takeGestures() {
         } else if (g.kind == input::Gesture::Kind::Tap) {
             if (screen_ && screen_->resultsUp()) {
                 screen_->tap(g.x * sw - left, g.y * sh);
-            } else {
+            } else if (touchKeys_) {  // (a race on one screen: the intro skipped)
                 uiActions_->feed({{"SELECT", 1.0f}});
             }
         }

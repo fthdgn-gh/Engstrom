@@ -386,6 +386,7 @@ private:
     };
     TouchMade touchMade_;
     bool touchAllowed_ = false;   // a race on one screen, its options given
+    bool pointerMenus_ = false;   // the pause and the results by pointer (not attract)
     input::Gestures gestures_;    // taps and swipes on the pause and the results
     std::optional<uint64_t> barFinger_;   // the finger holding a pause page's bar
     std::optional<uint64_t> holdFinger_;  // ... or a slider's - or +
