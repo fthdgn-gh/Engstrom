@@ -352,10 +352,12 @@ jobs:
   # macOS runner (the iOS SDK), FFmpeg built for it and kept until its script
   # changes. The app bundle as an IPA (Payload/Engstrom.app), signed ad hoc:
   # AltStore, SideStore or Sideloadly sign it again with the installer's
-  # Apple ID when installing.
+  # Apple ID when installing. Allowed to fail until it has built once (a
+  # failed ios job must not stop the release of the others).
   ios:
     name: ios
     runs-on: macos-15
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
 

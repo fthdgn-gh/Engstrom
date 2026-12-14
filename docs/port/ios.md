@@ -6,8 +6,10 @@ and SDL_gpu draws with Metal. The touch controls are Android's
 (docs/port/touch.md): menus by tapping, the race keys, tilt steering by the
 accelerometer; pads through Apple's Game Controller framework.
 
-Status: started 2026-12-14. CI builds it; it has not yet run on a device or
-the simulator, so it is not in releases (`.github/workflows/release.yml`).
+Status: started 2026-12-14, written on Windows and not yet built: CI's
+`ios` job is its first build (allowed to fail until it passes). It has
+not run on a device or the simulator, so it is not in releases
+(`.github/workflows/release.yml`).
 
 ## What it needs
 
@@ -52,8 +54,9 @@ it ad hoc and uploads it as `engstrom-<version>-ios`.
 The IPA is not signed for a device: an installer signs it with your Apple
 ID as it installs (AltStore, SideStore, Sideloadly). With a free Apple ID
 the app runs for 7 days before it has to be signed again; a paid developer
-account gives a year. (The App Store and TestFlight need a paid account,
-and the App Store's terms and the GPL are a known conflict: not planned.)
+account gives a year. The App Store and TestFlight need a paid account,
+and whether the App Store's terms fit the GPL is OPEN (a known conflict):
+undecided.
 
 ## Where the files go
 
@@ -70,6 +73,9 @@ app's place (`platform::gameFolderShown`).
 
 ## Open
 
+- The first build in CI, and its fixes.
+- `platform::gameFolderShown` is English: into `data/error-screen.toml`
+  with the other texts.
 - The first run: on the simulator (needs a simulator build of FFmpeg and a
   simulator preset) or a device.
 - The race's touch keys and the safe area (the notch, the home bar).

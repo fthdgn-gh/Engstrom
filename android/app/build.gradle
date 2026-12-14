@@ -78,6 +78,13 @@ android {
         release {
             minifyEnabled = false
             if (releaseKeystore) signingConfig = signingConfigs.release
+            // The game alone, as every release (CMakeLists.txt: Gradle
+            // configures CMake as RelWithDebInfo, where they are on).
+            externalNativeBuild {
+                cmake {
+                    arguments '-DENGSTROM_DEV_TOOLS=OFF', '-DENGSTROM_LOGS=OFF'
+                }
+            }
         }
     }
 
