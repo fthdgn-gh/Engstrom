@@ -19,7 +19,9 @@
 # for cross builds (e.g. --target-os=mingw32 --arch=x86_64 --enable-cross-compile;
 # the PS Vita's: tools/vita/build_ffmpeg.sh; Android's: tools/android/build_ffmpeg.sh;
 # an Intel Mac build on Apple silicon: CC="cc -arch x86_64" with
-# --arch=x86_64 --enable-cross-compile).
+# --arch=x86_64 --enable-cross-compile; iOS: CC="xcrun -sdk iphoneos clang
+# -target arm64-apple-ios15.0" with --target-os=darwin --arch=aarch64
+# --enable-cross-compile).
 # FFMPEG_PATCHES: patch files for the target (the Vita's).
 # CMake finds the default install dir by itself (the target's, as above);
 # another with -DENGSTROM_FFMPEG_DIR=<install-dir>.
@@ -45,6 +47,7 @@ case "$machine" in
     *ps5* | *prospero*) platform=ps5 ;;
     *vita*) platform=vita ;;
     *android*) platform=android ;;
+    *-ios*) platform=ios ;;
     *mingw* | *windows*) platform=windows ;;
     *apple* | *darwin*) platform=macos ;;
     *linux*) platform=linux ;;

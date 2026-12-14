@@ -81,8 +81,24 @@ elseif(NINTENDO_SWITCH2)
 endif()
 
 # Its icon (docs/branding/, made by tools/make_branding.py): a resource in
-# the Windows executable; on macOS the game is an app bundle with the .icns.
-if(WIN32)
+# the Windows executable; on macOS the game is an app bundle with the .icns;
+# on iOS an app bundle too (docs/port/ios.md), its Info.plist and icons from
+# cmake/ios/.
+if(IOS)
+    file(GLOB _ios_icons "${PROJECT_SOURCE_DIR}/cmake/ios/AppIcon*.png")
+    target_sources(engstrom PRIVATE ${_ios_icons})
+    set_source_files_properties(${_ios_icons} PROPERTIES MACOSX_PACKAGE_LOCATION .)
+    set_target_properties(engstrom PROPERTIES
+        MACOSX_BUNDLE TRUE
+        OUTPUT_NAME Engstrom
+        MACOSX_BUNDLE_INFO_PLIST "${PROJECT_SOURCE_DIR}/cmake/ios/Info.plist.in"
+        MACOSX_BUNDLE_BUNDLE_NAME Engstrom
+        # As Android's application ID: the stores' name for the game.
+        MACOSX_BUNDLE_GUI_IDENTIFIER com.fthdgn.engstrom
+        MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}
+        MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
+        XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2")
+elseif(WIN32)
     enable_language(RC)
     set(ENGSTROM_ICON_ICO "${PROJECT_SOURCE_DIR}/docs/branding/icon.ico")
     configure_file(engstrom.rc.in ${CMAKE_CURRENT_BINARY_DIR}/engstrom.rc @ONLY)
@@ -105,8 +121,11 @@ endif()
 # own pictures (data/: the pads' prompt pictures, the window's icon) where
 # the game looks for them, its program folder (platform::executableFolder,
 # SDL's base path): next to the executable, but in a macOS app bundle its
-# Contents/Resources (Contents/MacOS is for code only).
-if(APPLE)
+# Contents/Resources (Contents/MacOS is for code only); an iOS bundle is
+# flat, everything at its top.
+if(IOS)
+    set(_port_files "$<TARGET_BUNDLE_DIR:engstrom>")
+elseif(APPLE)
     set(_port_files "$<TARGET_BUNDLE_CONTENT_DIR:engstrom>/Resources")
 else()
     set(_port_files "$<TARGET_FILE_DIR:engstrom>")

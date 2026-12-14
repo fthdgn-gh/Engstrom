@@ -32,11 +32,26 @@ Then, in `android/`: `gradlew assembleDebug` (the APK in
 the emulator attached.
 
 CI (`.github/workflows/build.yml`, the `android` job) does the same on
-Ubuntu with JDK 21 and uploads the debug APK as
-`engstrom-<version>-android`. Its debug key is the runner's, not yours: a
-phone with an APK from another machine has to uninstall that first, and
-uninstalling deletes `Android/data/com.fthdgn.engstrom/files/` (the game's
-files, if they were copied there; a chosen folder stays).
+Ubuntu with JDK 21. With the release key in the repository's secrets it
+builds the release APK signed with it (`gradlew assembleRelease`) and
+uploads it as `engstrom-<version>-android`, which releases carry (the APK
+on its own too); without them (pull requests, forks) the debug APK as
+`engstrom-<version>-android-debug`, which releases leave out.
+
+### Signing
+
+Android installs an update only over an APK signed with the same key, so
+every release is signed with one key, kept forever and never in the
+repository. `android/app/build.gradle` reads it from the environment:
+`ENGSTROM_ANDROID_KEYSTORE` (the keystore file), `..._KEYSTORE_PASSWORD`,
+`ENGSTROM_ANDROID_KEY_ALIAS`, `ENGSTROM_ANDROID_KEY_PASSWORD`; without
+them the release APK is left unsigned. CI's secrets: `ANDROID_KEYSTORE`
+(the keystore in base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+`ANDROID_KEY_PASSWORD`. Lose the key and players must uninstall to update
+(which deletes `Android/data/com.fthdgn.engstrom/files/`); back it up.
+
+A debug APK's key is the machine's own: over an APK from another machine
+(or the release) it installs only after uninstalling that one.
 
 What the build does:
 
@@ -138,4 +153,4 @@ instead (`device_sdl_gpu.cpp`, `createDevice`; the log says so).
   phone should say tap.
 - Touch controls in races: a layout per race type (docs/port/touch.md,
   "Open").
-- Release signing and the store.
+- The store (Google Play: an app bundle, Play App Signing).

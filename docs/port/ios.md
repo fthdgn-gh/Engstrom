@@ -1,0 +1,78 @@
+# iOS and iPadOS
+
+Engstrom on iPhone and iPad is the same game in SDL3's iOS shell: SDL's app
+delegate calls the game's `main` (`SDL_main.h`, src/apps/engstrom/main.cpp),
+and SDL_gpu draws with Metal. The touch controls are Android's
+(docs/port/touch.md): menus by tapping, the race keys, tilt steering by the
+accelerometer; pads through Apple's Game Controller framework.
+
+Status: started 2026-12-14. CI builds it; it has not yet run on a device or
+the simulator, so it is not in releases (`.github/workflows/release.yml`).
+
+## What it needs
+
+- An iPhone or iPad on iOS / iPadOS 15 or later (SDL_gpu's Metal backend
+  needs iOS 13 and an A9 GPU; 15 is the port's floor).
+- Your own copy of Juiced: the game's files are copied into the app's
+  folder.
+
+## How it is built
+
+On a Mac with Xcode (the iOS SDK), Ninja and CMake:
+
+```sh
+CC="xcrun -sdk iphoneos clang -target arm64-apple-ios15.0" \
+  FFMPEG_CONFIGURE_EXTRA="--target-os=darwin --arch=aarch64 --enable-cross-compile" \
+  sh tools/build_ffmpeg.sh          # FFmpeg into build/deps/ffmpeg-ios-arm64
+cmake --preset ios-arm64-release
+cmake --build --preset ios-arm64-release
+```
+
+The preset (`CMakePresets.json`) sets `CMAKE_SYSTEM_NAME` iOS, the
+`iphoneos` SDK, arm64 and iOS 15; its build preset builds the game alone
+(`engstrom` and its `config/` and `data/`). The app bundle is
+`build/ios-arm64-release/src/apps/engstrom/Engstrom.app`, flat as iOS
+wants: the executable, `Info.plist`, the icons, `config/` and `data/` at
+its top (SDL's base path is the bundle).
+
+- `cmake/ios/Info.plist.in`: the bundle ID `com.fthdgn.engstrom` (as
+  Android's application ID), iPhone and iPad, landscape both ways, full
+  screen without a status bar (an empty `UILaunchScreen`, no storyboard),
+  Metal required, pads, and the Documents folder shared with the Files
+  app.
+- `cmake/ios/AppIcon*.png`: the icon at iPhone's and iPad's sizes, square
+  and opaque (the system rounds it), made by `tools/make_branding.py`.
+
+CI (`.github/workflows/build.yml`, the `ios` job, macOS runner) builds the
+same, packs the bundle as an IPA (`Payload/Engstrom.app`, zipped), signs
+it ad hoc and uploads it as `engstrom-<version>-ios`.
+
+## Installing
+
+The IPA is not signed for a device: an installer signs it with your Apple
+ID as it installs (AltStore, SideStore, Sideloadly). With a free Apple ID
+the app runs for 7 days before it has to be signed again; a paid developer
+account gives a year. (The App Store and TestFlight need a paid account,
+and the App Store's terms and the GPL are a known conflict: not planned.)
+
+## Where the files go
+
+The app's Documents folder, which the Files app shows as On My iPhone (or
+iPad) > Engstrom, and a Mac's Finder when the device is connected:
+
+- the game's files: copied into that folder itself, or a `Juiced` folder
+  in it (`platform::gameFolderHints`);
+- Engstrom's own (settings, controls, the log, profile copies): the same
+  folder (`platform::defaultSettingsFolder`), as on Android.
+
+When the game's files are not found, the error screen names the Files
+app's place (`platform::gameFolderShown`).
+
+## Open
+
+- The first run: on the simulator (needs a simulator build of FFmpeg and a
+  simulator preset) or a device.
+- The race's touch keys and the safe area (the notch, the home bar).
+- Releases: the IPA in the release once it has run on a device.
+- Pausing when the app goes to the background (SDL's events), and Back
+  (iOS has none: the menus' on-screen BACK).

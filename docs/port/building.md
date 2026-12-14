@@ -297,6 +297,10 @@ in `ux0:data/Engstrom/` beside Engstrom's own, else the same folder on
 the app's external files folder, `Android/data/com.fthdgn.engstrom/files/`,
 beside Engstrom's own.
 
+**iOS / iPadOS** (started; [ios.md](ios.md)): the game's files in the
+app's Documents folder (the Files app: On My iPhone / iPad > Engstrom), or a
+`Juiced` folder in it, beside Engstrom's own.
+
 The examples use `build/linux-x64`; on Windows the folder is
 `build/windows-x64` (and the programs end in `.exe`).
 
@@ -446,8 +450,11 @@ own (the run's page: that job, "Re-run").
 The PS5 title, the Vita's VPK and the Switch 2's NRO are jobs of their
 own, `-ps5`, `-vita` and `-switch2` ([ps5.md](ps5.md), [vita.md](vita.md),
 [switch2.md](switch2.md)). Android's job, `-android`, builds the Gradle
-project's debug APK for both ABIs ([android.md](android.md)); it stays
-out of releases until the release APK is signed. `<version>-<commit>` is the project's
+project's release APK for both ABIs, signed with the release key from the
+repository's secrets (`-android-debug`, the debug APK, without them, out of
+releases; [android.md](android.md), "Signing"). iOS's job, `-ios`, builds
+the app as an IPA signed ad hoc ([ios.md](ios.md)); it stays out of
+releases until it has run on a device. `<version>-<commit>` is the project's
 version and the commit (`0.0.2-1a2b3c4`; `tools/ci_version.sh`); a
 release renames them without the commit. A newer push to the same branch
 cancels the run before it.
@@ -503,7 +510,8 @@ To release:
    version is compiled in): each byte for byte as uploaded and attested,
    the PS5's named after its title ID (`PPSA98371.zip`, as the catalog takes it; not its debug
    package yet: [ps5.md](ps5.md), "The package"), the Vita's VPK on its own as well (`engstrom-<version>-vita.vpk`, for
-   VitaDB), and `SHA256SUMS`.
+   VitaDB), Android's signed APK too (`engstrom-<version>-android.apk`: a
+   release with no signed APK fails), and `SHA256SUMS`.
 3. Write the notes on the draft (they are the store's release notes too) and
    publish it.
 4. The stores ([stores.md](stores.md)): ProsperoStore's daily job proposes

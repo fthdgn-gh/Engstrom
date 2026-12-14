@@ -268,6 +268,9 @@ std::string target();
 // in the order to try (the PS5's /data/engstrom...); none on a
 // desktop, where the player names the folder or Engstrom finds it.
 std::vector<std::string> gameFolderHints();
+// Backend: the first of them as the player finds it (iOS: the Files app's
+// name for the app's folder); its path elsewhere.
+std::string gameFolderShown();
 // Backend: choosing the game's folder with the system's own picker (Android,
 // whose apps cannot read other folders by path): whether there is one.
 bool canPickGameFolder();

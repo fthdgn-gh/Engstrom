@@ -6,7 +6,12 @@
 # 26.04 container, its dependencies kept until their pins change.
 # The PS Vita (homebrew) too: tools/vita/build.sh in VitaSDK's image,
 # FFmpeg kept until its scripts change.
-# Android: its Gradle project's debug APK (not in releases until signed).
+# Android: its Gradle project's release APK, signed with the release key from
+# the repository's secrets (in releases); without them (pull requests) the
+# debug APK, which releases leave out.
+#
+# iOS / iPadOS: the app bundle as an IPA, signed ad hoc (the installer signs
+# it again), not in releases until it has run on a device.
 #
 # Every artifact is named engstrom-<version>-<commit>-<target>
 # (tools/ci_version.sh: the version in CMakeLists.txt and the commit) and
@@ -343,11 +348,86 @@ jobs:
           subject-name: engstrom-${{ steps.version.outputs.name }}-switch2.zip
           subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
 
+  # iOS / iPadOS (docs/port/ios.md): the ios-arm64-release preset on the
+  # macOS runner (the iOS SDK), FFmpeg built for it and kept until its script
+  # changes. The app bundle as an IPA (Payload/Engstrom.app), signed ad hoc:
+  # AltStore, SideStore or Sideloadly sign it again with the installer's
+  # Apple ID when installing.
+  ios:
+    name: ios
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version
+        id: version
+        shell: bash
+        run: bash tools/ci_version.sh
+
+      - name: CMake and Ninja
+        uses: lukka/get-cmake@v4.5.1
+
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@v1
+        with:
+          key: ios-arm64
+          max-size: 1G
+
+      - name: FFmpeg cache
+        id: ffmpeg
+        uses: actions/cache@v6
+        with:
+          path: build/deps/ffmpeg-ios-arm64
+          key: ffmpeg-ios-arm64-${{ hashFiles('tools/build_ffmpeg.sh') }}
+
+      - name: FFmpeg
+        if: steps.ffmpeg.outputs.cache-hit != 'true'
+        run: |
+          CC="xcrun -sdk iphoneos clang -target arm64-apple-ios15.0" \
+            FFMPEG_CONFIGURE_EXTRA="--target-os=darwin --arch=aarch64 --enable-cross-compile" \
+            sh tools/build_ffmpeg.sh
+
+      - name: Build
+        run: |
+          bash tools/ci_configure.sh ios-arm64-release
+          cmake --build --preset ios-arm64-release
+
+      - name: Older ccache copies
+        if: github.ref == 'refs/heads/main'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash tools/ci_cache_prune.sh "ccache-ios-arm64-"
+
+      - name: Package
+        run: |
+          mkdir -p dist/engstrom Payload
+          cp -R build/ios-arm64-release/src/apps/engstrom/Engstrom.app Payload/
+          codesign --force --sign - --timestamp=none Payload/Engstrom.app
+          zip -qry dist/engstrom/engstrom-ios.ipa Payload
+          cp LICENSE README.md dist/engstrom/
+
+      - name: Upload
+        id: upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: engstrom-${{ steps.version.outputs.name }}-ios
+          path: dist/engstrom
+
+      - name: Attest
+        if: github.event_name != 'pull_request' && !github.event.repository.private
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: engstrom-${{ steps.version.outputs.name }}-ios.zip
+          subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
+
   # Android (docs/port/android.md): the Gradle project in android/, its NDK
-  # and CMake at the versions it names. The debug APK, for both ABIs: a
-  # release one needs the release signing (not yet), so it stays out of the
-  # release job. Its debug key is this runner's own: over an APK installed
-  # from another machine it installs only after uninstalling that one.
+  # and CMake at the versions it names, both ABIs. With the release key in
+  # the repository's secrets (ANDROID_KEYSTORE: the keystore in base64,
+  # ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD) the
+  # release APK signed with it, the artifact `android` (in releases: every
+  # release signed alike installs over the one before). Without (pull
+  # requests, forks): the debug APK, `android-debug`, its key this runner's
+  # own, which releases leave out.
   android:
     name: android
     runs-on: ubuntu-24.04
@@ -395,12 +475,34 @@ jobs:
           key: android
           max-size: 1G
 
+      - name: Release key
+        id: key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/engstrom-release.jks"
+            echo "ENGSTROM_ANDROID_KEYSTORE=$RUNNER_TEMP/engstrom-release.jks" >> "$GITHUB_ENV"
+            echo "target=android" >> "$GITHUB_OUTPUT"
+          else
+            echo "No release key in the secrets: the debug APK"
+            echo "target=android-debug" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build
         env:
           CMAKE_C_COMPILER_LAUNCHER: ccache
           CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          ENGSTROM_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ENGSTROM_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ENGSTROM_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         working-directory: android
-        run: ./gradlew --no-daemon assembleDebug
+        run: |
+          if [ "${{ steps.key.outputs.target }}" = android ]; then
+            ./gradlew --no-daemon assembleRelease
+          else
+            ./gradlew --no-daemon assembleDebug
+          fi
 
       - name: Older ccache copies
         if: github.event_name != 'pull_request'
@@ -411,19 +513,23 @@ jobs:
       - name: Package
         run: |
           mkdir -p dist/engstrom
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist/engstrom/engstrom-android-debug.apk
+          if [ "${{ steps.key.outputs.target }}" = android ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk dist/engstrom/engstrom-android.apk
+          else
+            cp android/app/build/outputs/apk/debug/app-debug.apk dist/engstrom/engstrom-android-debug.apk
+          fi
           cp LICENSE README.md dist/engstrom/
 
       - name: Upload
         id: upload
         uses: actions/upload-artifact@v7
         with:
-          name: engstrom-${{ steps.version.outputs.name }}-android
+          name: engstrom-${{ steps.version.outputs.name }}-${{ steps.key.outputs.target }}
           path: dist/engstrom
 
       - name: Attest
         if: github.event_name != 'pull_request' && !github.event.repository.private
         uses: actions/attest-build-provenance@v4
         with:
-          subject-name: engstrom-${{ steps.version.outputs.name }}-android.zip
+          subject-name: engstrom-${{ steps.version.outputs.name }}-${{ steps.key.outputs.target }}.zip
           subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}

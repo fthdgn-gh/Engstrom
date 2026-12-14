@@ -29,6 +29,18 @@
       "cacheVariables": { "CMAKE_OSX_DEPLOYMENT_TARGET": "11.0" }
     },
     {
+      "name": "ios",
+      "hidden": true,
+      "inherits": "base",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" },
+      "cacheVariables": {
+        "CMAKE_SYSTEM_NAME": "iOS",
+        "CMAKE_OSX_SYSROOT": "iphoneos",
+        "CMAKE_OSX_ARCHITECTURES": "arm64",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "15.0"
+      }
+    },
+    {
       "name": "windows-x64",
       "displayName": "Windows x64 (developer: tools, tests)",
       "inherits": "windows",
@@ -103,6 +115,12 @@
       "displayName": "macOS Intel release",
       "inherits": "macos",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "CMAKE_OSX_ARCHITECTURES": "x86_64" }
+    },
+    {
+      "name": "ios-arm64-release",
+      "displayName": "iOS / iPadOS release (unsigned: signed when installed)",
+      "inherits": "ios",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
     }
   ],
   "buildPresets": [
@@ -117,7 +135,8 @@
     { "name": "macos-arm64", "configurePreset": "macos-arm64" },
     { "name": "macos-arm64-release", "configurePreset": "macos-arm64-release" },
     { "name": "macos-x64", "configurePreset": "macos-x64" },
-    { "name": "macos-x64-release", "configurePreset": "macos-x64-release" }
+    { "name": "macos-x64-release", "configurePreset": "macos-x64-release" },
+    { "name": "ios-arm64-release", "configurePreset": "ios-arm64-release", "targets": ["engstrom", "engstrom_port_files"] }
   ],
   "testPresets": [
     { "name": "windows-x64", "configurePreset": "windows-x64", "output": { "outputOnFailure": true } },

@@ -17,6 +17,11 @@ def versionParts = (file("$repo/CMakeLists.txt").text =~ /project\(Engstrom VERS
 def versionText = "${versionParts[1]}.${versionParts[2]}.${versionParts[3]}"
 def versionNumber = versionParts[1].toInteger() * 10000 + versionParts[2].toInteger() * 100 + versionParts[3].toInteger()
 
+// The release key (docs/port/android.md, "Signing"): given by the
+// environment (CI: the repository's secrets), never kept in the repository.
+// Without it the release APK is left unsigned.
+def releaseKeystore = System.getenv('ENGSTROM_ANDROID_KEYSTORE')
+
 def sdlJava = layout.buildDirectory.dir("sdl-$sdlTag").get().asFile
 def engstromAssets = layout.buildDirectory.dir('engstrom-assets').get().asFile
 
@@ -58,9 +63,21 @@ android {
         }
     }
 
+    signingConfigs {
+        release {
+            if (releaseKeystore) {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv('ENGSTROM_ANDROID_KEYSTORE_PASSWORD')
+                keyAlias = System.getenv('ENGSTROM_ANDROID_KEY_ALIAS')
+                keyPassword = System.getenv('ENGSTROM_ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled = false
+            if (releaseKeystore) signingConfig = signingConfigs.release
         }
     }
 

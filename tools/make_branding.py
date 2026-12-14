@@ -8,7 +8,7 @@ Outputs: banner.svg, banner.png (1280 x 320), icon.svg, icon.png (512),
 icon.ico (16..256), icon.icns (macOS, 16..1024); and the PS Vita's LiveArea
 images in cmake/vita/sce_sys/, the PS5's backgrounds in cmake/ps5/sce_sys/ and
 the Switch 2's NRO icon, cmake/switch2/icon.jpg; Android's launcher icons in
-android/app/src/main/res/mipmap-*/.
+android/app/src/main/res/mipmap-*/; the iOS app's icons in cmake/ios/.
 Needs Pillow and, for the PS5's BC7, numpy.
 """
 
@@ -490,6 +490,20 @@ def android_icons(out):
         img.resize((size, size), Image.LANCZOS).save(os.path.join(folder, "ic_launcher.png"))
 
 
+IOS_OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cmake", "ios")
+
+
+def ios_icons(out):
+    """The iOS app's icons (its Info.plist names them, CFBundleIconFiles):
+    square and opaque, the system rounds them; iPhone 60 pt at 2x and 3x,
+    iPad 76 pt and 83.5 pt at 2x."""
+    img, _ = icon_drawing(radius=0)
+    img = img.convert("RGB")
+    for name, size in (("AppIcon60x60@2x", 120), ("AppIcon60x60@3x", 180), ("AppIcon76x76@2x~ipad", 152),
+                       ("AppIcon83.5x83.5@2x~ipad", 167)):
+        img.resize((size, size), Image.LANCZOS).save(os.path.join(out, name + ".png"))
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     banner(os.path.join(OUT, "banner.png"), os.path.join(OUT, "banner.svg"))
@@ -499,8 +513,9 @@ def main():
     ps5_backgrounds(PS5_OUT)
     switch2_icon(SWITCH2_OUT)
     android_icons(ANDROID_OUT)
+    ios_icons(IOS_OUT)
     print("written to", os.path.normpath(OUT), os.path.normpath(VITA_OUT), os.path.normpath(PS5_OUT),
-          os.path.normpath(SWITCH2_OUT), "and", os.path.normpath(ANDROID_OUT))
+          os.path.normpath(SWITCH2_OUT), os.path.normpath(ANDROID_OUT), "and", os.path.normpath(IOS_OUT))
 
 
 if __name__ == "__main__":

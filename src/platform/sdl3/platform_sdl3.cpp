@@ -794,6 +794,12 @@ std::string defaultSettingsFolder() {
 #elif defined(SDL_PLATFORM_ANDROID)
     // Android: the app's external files folder, beside the game's files.
     return android_files::userFolder();
+#elif defined(SDL_PLATFORM_IOS)
+    // iOS: the app's Documents folder, which the Files app shows (On My
+    // iPhone / iPad > Engstrom: UIFileSharingEnabled), beside the game's
+    // files (docs/port/ios.md).
+    const char* path = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);  // owned by SDL
+    return path ? std::string(path) : std::string();
 #else
     // No organisation folder: %APPDATA%\Engstrom\ on Windows,
     // ~/.local/share/Engstrom/ on Linux (XDG_DATA_HOME),
@@ -901,8 +907,23 @@ std::vector<std::string> gameFolderHints() {
 #elif defined(SDL_PLATFORM_ANDROID)
     // Android: the app's external files folder (the settings' too).
     return {android_files::userFolder()};
+#elif defined(SDL_PLATFORM_IOS)
+    // iOS: the app's Documents folder itself, or a Juiced folder in it
+    // (a folder copied over whole).
+    const std::string documents = defaultSettingsFolder();
+    if (documents.empty()) return {};
+    return {documents, documents + "Juiced"};
 #else
     return {};
+#endif
+}
+
+std::string gameFolderShown() {
+#ifdef SDL_PLATFORM_IOS
+    return "Files > On My iPhone (iPad) > Engstrom";
+#else
+    const std::vector<std::string> hints = gameFolderHints();
+    return hints.empty() ? std::string() : hints.front();
 #endif
 }
 

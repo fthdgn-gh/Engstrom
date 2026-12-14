@@ -56,11 +56,12 @@ std::string verdict(const std::string& folder) {
 std::vector<Message> whatToDo() {
     const std::vector<std::string> hints = platform::gameFolderHints();
     if (platform::canPickGameFolder() && !hints.empty()) {
-        return {Message::text("todo_console_copy", {Message::plain(hints.front())}), Message::text("todo_pick"),
+        return {Message::text("todo_console_copy", {Message::plain(platform::gameFolderShown())}), Message::text("todo_pick"),
                 Message::text("todo_console_own")};
     }
     if (!hints.empty()) {
-        return {Message::text("todo_console_copy", {Message::plain(hints.front())}), Message::text("todo_console_own")};
+        return {Message::text("todo_console_copy", {Message::plain(platform::gameFolderShown())}),
+                Message::text("todo_console_own")};
     }
     return {Message::text("todo_desktop_put"),
             Message::text("todo_desktop_game", {Message::text("example_command", {Message::text("example_folder")})}),
