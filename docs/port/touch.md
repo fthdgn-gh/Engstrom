@@ -39,13 +39,21 @@ No overlay: the player touches the game's own screens.
   it moved, so the window shows it and plays its sound as for a key. A
   button whose value arrows or slider step (an option) is only taken; any
   other is then chosen, as a row is.
+- **Close buttons**: buttons padded to a finger's height overlap where
+  they sit close; the one touched on its own box answers, else the nearest.
+- **The controls page** keeps its own focus (`ControlsScreen::point`): a
+  tap on a cell focuses it and waits for its key or button at once, on the
+  preset steps it on, on HOLD BRAKE TO REVERSE flips it; a tap anywhere
+  while a cell waits gives up the wait (as ESC). The mouse over a cell
+  focuses it.
 - **Values**: an option's ‹ › arrows (`ui_arrows`) answer on their whole
   value line: the left half steps the value back, the right half on (its row
   or button taken first, in the same tap). A slider's − + (`ui_opts_minus`,
   `ui_opts_plus`) move it for a moment (10 %), a finger's size at least.
 - **Bars**: a finger (or the left button) down on a slider's bar (a
   `Meter` or `Slider` element; a finger high at least, not over a row's or
-  button's own box) sets it there and holds it: the value follows the
+  button's own box) sets it there, to its tenths (the pages show ten
+  blocks), and holds it: the value follows the
   finger until it lifts, and that finger makes no tap or swipe. Its row or
   button is taken. The page takes the value as it takes a held key's
   (`FrontEndWindow::takeBarValue`); the pause's pages the same.
@@ -156,7 +164,7 @@ player 1's, in a race on one screen:
   2026-12-09). To check: the rear touchpad stays out (SDL's "Back" panel),
   and the keys at 16:9 (above).
 - Swiping on an option's row to step it.
-- The colour chart, the controls page's cells, the cheats' letters, the
+- The colour chart, the cheats' letters, the
   pink slip's stake and the showroom cars (turned by a drag): no pointer
   way yet. SELECT4..SELECT7 have no prompt to tap.
 - Long lists: a drag to scroll (a swipe moves one row).

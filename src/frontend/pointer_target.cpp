@@ -136,6 +136,17 @@ PointerTarget pointerTarget(const std::vector<PointerItem>& items, float x, floa
         if (!out.button.empty()) out.valueRow = true;
         return out;
     }
+    // Buttons padded to a finger's height overlap where they sit close (the
+    // controls page): the one touched on its own box, else the nearest.
+    const PointerItem* nearestButton = nullptr;
+    float nearestGap = 0.0f;
+    for (const PointerItem& d : items) {
+        if (!d.button || !d.visible) continue;
+        const float pad = std::max(0.0f, reach - d.h) * 0.5f;
+        if (x < d.x || x >= d.x + d.w || y < d.y - pad || y >= d.y + d.h + pad) continue;
+        const float gap = y < d.y ? d.y - y : y >= d.y + d.h ? y - (d.y + d.h) : 0.0f;
+        if (!nearestButton || gap < nearestGap) nearestButton = &d, nearestGap = gap;
+    }
     // A menu's rows answer across its widest row.
     std::map<std::string, std::pair<float, float>> span;
     for (const PointerItem& r : items) {
@@ -168,8 +179,7 @@ PointerTarget pointerTarget(const std::vector<PointerItem>& items, float x, floa
         }
         // A button: its box, a finger's height at least.
         if (d.button) {
-            const float pad = std::max(0.0f, reach - d.h) * 0.5f;
-            if (x < d.x || x >= d.x + d.w || y < d.y - pad || y >= d.y + d.h + pad) continue;
+            if (&d != nearestButton) continue;
             out.button = d.element;
             for (const Zone& z : all) {
                 PointerTarget o;

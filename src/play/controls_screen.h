@@ -50,6 +50,12 @@ public:
     enum class Result { None, Done, Back };
     // One step (1/60 s).
     Result step(FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds, float seconds);
+    // A pointer on `button` (a cell, the preset, HOLD BRAKE..., RESET, DONE;
+    // "" none): it is focused, and with `activate` (a tap, a click) used as
+    // at once as SELECT would (a cell waits for its key; the preset steps
+    // on) on the next step. A tap while a cell waits gives up the wait.
+    // True when something was focused or given up.
+    bool point(FrontEndWindow& w, const std::string& button, bool activate, frontend::UiSounds& sounds);
 
 private:
     struct Row {
@@ -95,6 +101,7 @@ private:
     std::vector<input::Binding> bindings_;  // DRIVER1's, game's and user's together
     std::vector<input::Binding> defaults_;  // the game's alone
 
+    frontend::UiCode pointed_ = frontend::UiCode::None;  // a tap's, for the next step
     int focus_ = -2;  // -2 the preset, -1 HOLD BRAKE TO REVERSE, then the rows, RESET TO DEFAULTS, DONE
     Column column_ = Column::Keyboard;
     bool capturing_ = false;

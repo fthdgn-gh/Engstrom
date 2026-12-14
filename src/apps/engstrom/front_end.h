@@ -480,6 +480,7 @@ private:
     // A tap's row or button taken now and chosen once drawn (its window's).
     play::FrontEndWindow::PointerOutcome later_;
     std::string laterWindow_;  // "" none; kLaterMessage: the message box's YES / NO
+    std::string kindOf(const std::string& name) const;  // a window's kind in the flow file (lower case)
     std::string barWindow_;  // the window whose bar a finger holds
     static constexpr const char* kLaterMessage = "\x01message";
     bool laterStepped_ = false, laterDrawn_ = false;

@@ -640,6 +640,18 @@ void testPointerTarget() {
     t = pointerTarget(items, 105, 252, 30, none);
     check(t.bar.empty() && t.arrow == -1, "pointer: the minus beside it still steps");
     items.pop_back();
+    PointerItem near;  // two buttons a finger's padding apart (the controls page's cells)
+    near.button = true, near.element = "CELL_A", near.x = 700, near.y = 100, near.w = 80, near.h = 16;
+    items.push_back(near);
+    near.element = "CELL_B", near.y = 120;
+    items.push_back(near);
+    t = pointerTarget(items, 720, 110, 30, none);
+    check(t.button == "CELL_A", "pointer: close buttons: the one touched on its own box (B drawn later, padded over it)");
+    t = pointerTarget(items, 720, 117, 30, none);
+    check(t.button == "CELL_A", "pointer: ... between them, the nearer");
+    t = pointerTarget(items, 720, 140, 30, none);
+    check(t.button == "CELL_B", "pointer: ... below the last, its padding");
+    items.pop_back(), items.pop_back();
     items[3].visible = false;
     t = pointerTarget(items, 160, 132, 30, none);
     check(t.arrow == 0, "pointer: a hidden arrow makes no pair (the value line no longer answers)");

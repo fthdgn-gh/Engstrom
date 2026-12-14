@@ -1912,6 +1912,10 @@ frontend::UiKeys FrontEnd::tap(float x, float y, const std::function<std::string
     if (name.empty()) return keys;
     play::FrontEndWindow& w = window(name);
     play::FrontEndWindow::Touched t = w.touched(x, y, promptAction, reach);
+    // The controls page keeps its own focus: its cells and rows answer it.
+    if (controls_ && t.action.empty() && kindOf(name) == "optionscontrols" &&
+        controls_->point(w, t.button, true, sounds_))
+        return keys;
     // A key prompt may be another window's: the overlay's, or one below
     // the top (the footer); only its prompts answer, not its rows.
     if (t.row < 0 && t.action.empty() && t.button.empty() && t.arrow == 0) {
@@ -1964,7 +1968,17 @@ void FrontEnd::hover(float x, float y, float reach) {
     play::FrontEndWindow& w = window(name);
     if (w.transitions().running()) return;
     const auto none = [](const std::string&) { return std::string(); };
-    if (w.hover(w.touched(x, y, none, reach))) touchMoved_ = true;
+    const play::FrontEndWindow::Touched t = w.touched(x, y, none, reach);
+    if (controls_ && kindOf(name) == "optionscontrols") {
+        if (!t.button.empty()) controls_->point(w, t.button, false, sounds_);
+        return;
+    }
+    if (w.hover(t)) touchMoved_ = true;
+}
+
+std::string FrontEnd::kindOf(const std::string& name) const {
+    const frontend::Flow::Entry* e = flow_.window(name);
+    return e ? core::toLower(e->get("kind")) : std::string();
 }
 
 bool FrontEnd::pressBar(float x, float y, float reach) {

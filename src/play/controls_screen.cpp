@@ -431,9 +431,54 @@ bool ControlsScreen::save() const {
     return controls_.save(kept);
 }
 
+bool ControlsScreen::point(FrontEndWindow& w, const std::string& button, bool activate, frontend::UiSounds& sounds) {
+    if (capturing_) {
+        if (!activate) return false;
+        capturing_ = false;  // (as ESC)
+        sounds.play("CLICK");
+        show(w);
+        return true;
+    }
+    int focus = 0;
+    Column column = column_;
+    if (button == "CTL_PRESET") {
+        focus = -2;
+    } else if (button == "CTL_REVERSE") {
+        focus = -1;
+    } else if (button == "CTL_RESET") {
+        focus = int(rows_.size());
+    } else if (button == "CTL_DONE") {
+        focus = int(rows_.size()) + 1;
+    } else {
+        bool found = false;
+        for (size_t r = 0; r < rows_.size() && !found; ++r) {
+            for (Column c : {Column::Keyboard, Column::Pad}) {
+                if (button != rowId(c == Column::Keyboard ? "K" : "P", r)) continue;
+                if (c == Column::Keyboard && !keyboardMine()) return false;  // not this player's keys
+                focus = int(r), column = c, found = true;
+                break;
+            }
+        }
+        if (!found) return false;
+    }
+    const bool onRow = focus >= 0 && focus < int(rows_.size());
+    if (focus != focus_ || (onRow && column != column_)) {
+        focus_ = focus;
+        if (onRow) column_ = column;
+        if (!activate) sounds.play("SELECT");
+        show(w);
+    } else if (!activate) {
+        return false;
+    }
+    if (activate) pointed_ = focus == -2 ? frontend::UiCode::Right : frontend::UiCode::Select;
+    return true;
+}
+
 ControlsScreen::Result ControlsScreen::step(FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds,
                                             float seconds) {
     using frontend::UiCode;
+    if (code == UiCode::None) code = pointed_;
+    pointed_ = UiCode::None;
     if (capturing_) {
         // Waiting for a press: the menu keys are the player's to bind; ESC
         // (or the wait running out) gives up.

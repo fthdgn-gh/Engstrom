@@ -195,7 +195,8 @@ void FrontEndWindow::dragBar(float x) {
     if (grabbed_.empty()) return;
     frontend::PointerTarget t;
     t.barFrom = grabFrom_, t.barTo = grabTo_;
-    barValues_[grabbed_] = frontend::barValue(t, x);
+    // (To the bars' tenths: the pages show ten blocks.)
+    barValues_[grabbed_] = std::round(frontend::barValue(t, x) * 10.0f) / 10.0f;
 }
 
 bool FrontEndWindow::takeBarValue(const std::string& id, float& value) {
