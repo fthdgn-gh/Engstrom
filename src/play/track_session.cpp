@@ -1721,10 +1721,14 @@ bool TrackSession::pointerMenuUp() const {
 }
 
 void TrackSession::hover(float x, float y) {
-    if (!pause_ || !pause_->frozen() || !touchAllowed_) return;
+    if (!touchAllowed_) return;
     const float sw = float(config_.screen.windowWidth), sh = float(config_.screen.windowHeight);
     const float left = (sw - config_.screen.layoutWidth()) * 0.5f;
-    pause_->hover(x * sw - left, y * sh, 0.04f * sh);
+    if (pause_ && pause_->frozen()) {
+        pause_->hover(x * sw - left, y * sh, 0.04f * sh);
+    } else if (screen_ && screen_->resultsUp()) {
+        screen_->hover(x * sw - left, y * sh);
+    }
 }
 
 void TrackSession::takeGestures() {

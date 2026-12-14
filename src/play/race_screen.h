@@ -95,7 +95,11 @@ public:
     // A finger's tap at x, y (pixels of the layout area) while the results
     // are up: a row of their menu taken, or chosen if it was; a sprint's
     // results (no rows): their OK. Taken by the next menu().
+    // A tap on the results' row: taken, then chosen once shown (one tap);
+    // on the taken row, chosen.
     void tap(float x, float y);
+    // The mouse over a results row: it is taken.
+    void hover(float x, float y);
     bool resultsUp() const { return results_ != nullptr; }
 
 private:
@@ -159,6 +163,8 @@ private:
     bool leftHeld_ = true, rightHeld_ = true, upHeld_ = true, downHeld_ = true,
          selectHeld_ = true;  // a press, not a hold
     bool tapSelect_ = false;  // tap()'s SELECT
+    int tapRow_ = -1;         // a row a tap took, chosen once drawn
+    mutable bool tapDrawn_ = false;  // ... it has been
     Results resultsJustOpened_ = Results::None;
 };
 

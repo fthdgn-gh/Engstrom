@@ -575,6 +575,7 @@ void RaceScreen::draw(gfx::Device& device, bool showHud, bool hideWindow, float 
     if (driver_ && device_) finish(device, opened);
     if (results_) {
         if (showHud) results_->draw(device, width_, height_, opened - resultsOpened_);
+        if (tapRow_ >= 0) tapDrawn_ = true;
         return;
     }
     if (complete_) {
@@ -597,7 +598,17 @@ void RaceScreen::tap(float x, float y) {
             tapSelect_ = true;
         } else {
             results_->setSelected("MENU", d.row);
+            tapRow_ = d.row, tapDrawn_ = false;
         }
+        return;
+    }
+}
+
+void RaceScreen::hover(float x, float y) {
+    if (!results_ || series_) return;
+    for (const scene::UiScreen::Drawn& d : results_->drawn()) {
+        if (d.row < 0 || x < d.x || x >= d.x + d.w || y < d.y || y >= d.y + d.h) continue;
+        if (d.row != results_->selected("MENU")) results_->setSelected("MENU", d.row);
         return;
     }
 }
@@ -613,8 +624,13 @@ RaceScreen::Choice RaceScreen::menu(const input::Actions& ui) {
     };
     const bool left = pressed("LEFT", leftHeld_), right = pressed("RIGHT", rightHeld_);
     const bool up = pressed("UP", upHeld_), down = pressed("DOWN", downHeld_);
-    const bool select = pressed("SELECT", selectHeld_) || std::exchange(tapSelect_, false);
+    bool select = pressed("SELECT", selectHeld_) || std::exchange(tapSelect_, false);
     if (!results_) return Choice::None;
+    // A row a tap took, now drawn: chosen if it is still the one taken.
+    if (tapRow_ >= 0 && tapDrawn_) {
+        select = select || results_->selected("MENU") == tapRow_;
+        tapRow_ = -1;
+    }
     if (series_) {
         // hud_sprint_results' OK: NEXT HEAT shows, then the
         // next heat starts (restart_race); after the last heat it is over.
