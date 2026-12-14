@@ -1841,6 +1841,10 @@ void FrontEnd::step(frontend::UiCode code, const frontend::UiKeys& held, bool an
         if (!touchHeld_) touchHoldSeconds_ -= seconds;
     }
     clock_ += seconds;
+    if (const std::string up = navigator_.message() ? "\x01" + navigator_.top() : navigator_.top(); up != shownTop_) {
+        shownTop_ = up;
+        shownSince_ = clock_;
+    }
     stepSoundtrack(seconds);
     {
         const core::SectionTimer timer(sounds);
@@ -1902,6 +1906,11 @@ frontend::UiKeys FrontEnd::tap(float x, float y, const std::function<std::string
     frontend::UiKeys keys;
     const std::string name = navigator_.top();
     if (navigator_.frozen()) return keys;
+    if (clock_ - shownSince_ < kTapSettle) {
+        core::logDiagnostic("touch: a tap " + std::to_string(int((clock_ - shownSince_) * 1000)) +
+                            " ms after the screen changed: let go");
+        return keys;
+    }
     if (navigator_.message()) {
         if (!messageBox_) return keys;
         keys = messageBox_->tap(x, y, promptAction, reach);

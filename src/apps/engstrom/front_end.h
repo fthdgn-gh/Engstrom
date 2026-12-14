@@ -504,6 +504,12 @@ private:
     bool raceWanted_ = false;
     bool afterRace_ = false, afterRaceNews_ = false;  // back from a race: the loading screen, then on
     double clock_ = 0;                                // seconds of front end so far (the log)
+    // What was up last step (the top window, or a message box) and since
+    // when: a tap within kTapSettle of a change is let go (a quick second
+    // tap must not choose on the screen the first one opened).
+    std::string shownTop_;
+    double shownSince_ = 0;
+    static constexpr double kTapSettle = 0.25;
     // The workshop's soundtrack (docs/formats/career.md, "The workshop"):
     // the playlist instead of the menu music, its level (a share of MUSIC)
     // easing to its target on the 1/60 s clock.

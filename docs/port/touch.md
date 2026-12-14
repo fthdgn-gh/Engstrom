@@ -87,6 +87,9 @@ No overlay: the player touches the game's own screens.
   the picture's top half, DOWN on its bottom half, UP on its caption.
 - **Message boxes**: an OK box answers a tap anywhere; YES / NO answers
   with the row touched (taken, then chosen once shown), or a prompt.
+- **Settling**: a tap within 0.25 s of the screen changing (a window, a
+  message box, the pause's page) is let go: a quick second tap must not
+  choose on the screen the first one opened (logged with --diagnostics).
 - **Anywhere**: a tap counts as a key pressed and a finger on the screen as
   a key held, so the logo movies, the intro and PRESS START go as they do
   for a key (the THQ logo 0.4 s after, Juice Games' while held).

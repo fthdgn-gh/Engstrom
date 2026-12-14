@@ -331,6 +331,12 @@ PauseMenu::Command PauseMenu::update(const input::Actions& ui, float seconds, co
     while (pending_ >= kFrame && command == Command::None && state_ != State::Closed) {
         pending_ -= kFrame;
         sounds_.step(kFrame);
+        if (pointerWindow() != shownUp_ || int(state_) != shownState_) {
+            shownUp_ = pointerWindow(), shownState_ = int(state_);
+            settle_ = 0.25f;
+        } else {
+            settle_ = std::max(0.0f, settle_ - kFrame);
+        }
         if (holding_ && state_ != State::OptionsPage) holding_ = false, holdSeconds_ = 0.0f;
         if (holding_ || holdSeconds_ > 0.0f) {
             (hold_ < 0 ? latched_.left : latched_.right) = true;
@@ -473,6 +479,7 @@ FrontEndWindow* PauseMenu::pointerWindow() const {
 }
 
 void PauseMenu::tap(float x, float y, const std::function<std::string(const std::string&)>& promptAction, float reach) {
+    if (settle_ > 0.0f) return;  // (just changed: let go)
     frontend::UiKeys keys;
     if (state_ == State::Box && box_) {
         keys = box_->tap(x, y, promptAction, reach);

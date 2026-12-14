@@ -165,6 +165,12 @@ private:
     frontend::UiKeys latched_;  // this frame's presses, until a step takes them
     frontend::UiKeys touched_;  // tap() and swipe()'s, for the next update
     std::deque<frontend::UiCode> swipes_;  // a drag's steps not yet given
+    // What was up last step and how long it still settles: a tap within
+    // 0.25 s of a change is let go (a quick second tap must not choose on
+    // the page the first one opened).
+    const void* shownUp_ = nullptr;
+    int shownState_ = -1;
+    float settle_ = 0;
     bool holding_ = false;  // a finger still on a slider's - or + (pressHold)
     float heldFor_ = 0;     // ... how long so far
     int hold_ = 0;              // a slider's - or + tapped: held that way...
