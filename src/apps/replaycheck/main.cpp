@@ -18,21 +18,44 @@
 // machine that recorded a baseline a replay matches it exactly; elsewhere
 // (another compiler or CPU) small float differences grow, so expect drift
 // late in a race there.
+//
+//   replaycheck <juiced-folder> --trace <file.trace>... [window options]
+//   replaycheck <juiced-folder> --attract <1-3> [--save <folder>] [window options]
+//
+// The fidelity check (docs/port/fidelity.md): a drive trace's car is put in
+// each sample's state, driven with the trace's controls for a short window
+// and compared with the trace there; the errors are summed up by what the
+// car was doing. --attract takes the attract demo's cars as traces (only a
+// shakedown: what physics recorded them is open); --save writes them out.
+// --self <race> <seconds> checks the check: Engstrom's own drive as a
+// trace, with its velocities and without (near zero, else the check is
+// wrong), and as coarse as the attract demo's keys (the error the keys'
+// coarseness alone makes: the floor under --attract's numbers).
+// Window options: --window <s> (0.5), --stride <s> (0.25), --csv <file>
+// (every window's errors).
 
 #include "assets/frontend/arcade_races.h"
 #include "core/game_files.h"
 #include "core/log.h"
 #include "core/text.h"
+#include "game/audio/car_effects.h"
+#include "game/career/career_cars.h"
+#include "game/career/career_data.h"
+#include "game/career/career_race.h"
 #include "game/race/car_looks.h"
 #include "game/race/car_value.h"
+#include "game/race/drive_trace.h"
 #include "game/race/race_car.h"
 #include "game/race/race_session.h"
 #include "game/race/race_spec.h"
 #include "game/race/race_track.h"
 #include "game/race/replay.h"
+#include "game/race/replay_file.h"
 #include "game/race/show_off_zones.h"
+#include "game/race/trace_windows.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -59,8 +82,8 @@ struct CarResult {
     bool finished = false;
     float finishTime = 0;
     int trackContactSteps = 0, carContactSteps = 0;
-    float topSpeed = 0;       // km/h
-    std::vector<float> laps;  // race time at the end of each lap completed (s)
+    float topSpeed = 0;                   // km/h
+    std::vector<float> laps;              // race time at the end of each lap completed (s)
     float tyreWear = -1, brakeWear = -1;  // at the end (game::CarWear); -1: not in the baseline
 };
 
@@ -373,6 +396,243 @@ bool compare(const Run& base, const Run& now) {
     return same;
 }
 
+// The fidelity check's windows over each trace; whether every trace ran.
+bool checkTraces(const std::string& installDir, std::vector<game::DriveTrace> traces,
+                 const game::WindowOptions& options, const std::string& csvPath) {
+    std::ofstream csv;
+    if (!csvPath.empty()) {
+        csv.open(csvPath, std::ios::binary);
+        csv << "trace,start,length,kind,position_cm,heading_deg,speed_ms,lateral_ms,yaw_degs,rpm\n";
+    }
+    const game::PartsData parts = game::loadPartsData(installDir);
+    std::map<std::string, std::unique_ptr<physics::CollisionMesh>> grounds;
+    std::vector<game::WindowError> all;
+    bool ok = true;
+    for (size_t n = 0; n < traces.size(); ++n) {
+        game::DriveTrace& trace = traces[n];
+        game::fillVelocities(trace);
+        std::unique_ptr<physics::CollisionMesh>& ground = grounds[trace.route];
+        if (!ground) {
+            const game::RaceTrack track = game::loadRaceTrack(installDir, trace.route);
+            ground = std::make_unique<physics::CollisionMesh>(track.collision);
+        }
+        game::RaceCar car = game::loadRaceCar(installDir, trace.car, trace.parts, &parts);
+        physics::Vehicle prototype(car.dynamics, car.upgrades, std::move(car.shapes));
+        game::tuneCarForRace(prototype, trace.player, game::carCornering(trace.car, car.dynamics));
+        const std::vector<game::WindowError> windows = game::compareWindows(trace, prototype, ground.get(), options);
+        std::printf("%s: %s on %s, %zu samples, %.1f s, %zu windows\n", trace.source.c_str(), trace.car.c_str(),
+                    trace.route.c_str(), trace.samples.size(),
+                    double(trace.samples.back().time - trace.samples.front().time), windows.size());
+        if (windows.empty()) ok = false;
+        for (const std::string& line : game::summarizeWindows(windows)) std::printf("  %s\n", line.c_str());
+        for (const game::WindowError& w : windows) {
+            if (csv) {
+                char buf[256];
+                std::snprintf(buf, sizeof buf, "%zu,%.3f,%.3f,%s,%.2f,%.3f,%.3f,%.3f,%.3f,%.1f\n", n, double(w.start),
+                              double(w.length), game::windowKindName(w.kind), double(w.position), double(w.heading),
+                              double(w.speed), double(w.lateral), double(w.yawRate), double(w.rpm));
+                csv << buf;
+            }
+            all.push_back(w);
+        }
+    }
+    if (traces.size() > 1) {
+        std::printf("all traces:\n");
+        for (const std::string& line : game::summarizeWindows(all)) std::printf("  %s\n", line.c_str());
+    }
+    return ok;
+}
+
+// The attract demo `number`'s cars as traces (docs/formats/replays.md).
+std::vector<game::DriveTrace> attractTraces(const std::string& installDir, int number) {
+    const std::string base = installDir + "/attracts/attract" + std::to_string(number);
+    const auto hdr = core::GameFiles::readFile(base + ".hdr"), dat = core::GameFiles::readFile(base + ".dat");
+    if (!hdr || !dat) throw std::runtime_error("no " + base + ".hdr/.dat");
+    const game::ReplayFile file = game::readReplayFile(*hdr, *dat);
+    const auto data = game::career::loadCareerData(installDir);
+    if (!data) throw std::runtime_error("no career data");
+    // Each car's id and parts, with its look's body kit (downforce), as the
+    // demo's race dresses them.
+    std::vector<game::RaceEntry> entries;
+    std::vector<assets::CarLook> looks;
+    for (const game::career::CarRecord& record : file.cars) {
+        const int car = game::career::recordCar(record, *data);
+        if (car < 0 || size_t(car) >= data->cars.size()) throw std::runtime_error("an unknown car in " + base);
+        game::RaceEntry e;
+        e.car = data->cars[size_t(car)].id;
+        e.parts = game::career::recordParts(record, false);
+        entries.push_back(e);
+        looks.push_back(game::career::recordLook(record, *data));
+    }
+    game::markBodyKit(entries, looks);
+    std::vector<std::string> cars;
+    std::vector<game::FittedParts> parts;
+    for (const game::RaceEntry& e : entries) {
+        cars.push_back(e.car);
+        parts.push_back(e.parts);
+    }
+    return game::replayTraces(file, cars, parts, "attract" + std::to_string(number));
+}
+
+// The harness's own check: Engstrom's car through arcade race `number` for
+// `seconds`, as a trace sampled every step (its exact velocities, or none
+// with `noVelocity`). The autopilot drives a first run, whose controls and
+// gears then drive the car alone, stepped as the race steps a car (the
+// autopilot also pulls its car towards its line, outside the physics). Its
+// windows should come out near zero.
+game::DriveTrace selfTrace(const std::string& installDir, int number, float seconds, bool noVelocity) {
+    core::GameFiles scripts(installDir);
+    scripts.mount("scripts.dat");
+    auto text = scripts.read("arcaderaces.txt");
+    if (!text) throw std::runtime_error("no arcaderaces.txt in scripts.dat");
+    const assets::ArcadeRaces races =
+        assets::parseArcadeRaces(std::string(text->begin(), text->end()), "arcaderaces.txt");
+    const assets::ArcadeRace& spec = *races.find(number);
+    game::DriveTrace t;
+    t.source = "self, race " + std::to_string(number) + (noVelocity ? ", no velocity" : "");
+    t.route = spec.location;
+    t.player = true;
+    t.wet = core::toLower(spec.weather) == "wet";
+    std::vector<physics::VehicleControls> controls;
+    std::vector<int> gears;
+    physics::Vehicle::DriveState start;
+    {
+        const std::unique_ptr<Race> first = setUp(installDir, races, number, 0.0f);
+        game::RaceSession& session = *first->session;
+        session.setAutopilot(true);
+        int player = 0;
+        for (int i = 0; i < session.carCount(); ++i) {
+            if (session.car(i).player) player = i;
+        }
+        t.car = session.car(player).name;
+        if (!t.car.empty() && t.car.back() == '*') t.car.pop_back();
+        t.parts = session.car(player).parts;
+        // From the go: the grid holds the cars still, outside the physics.
+        while (session.raceTime() <= 0.0f) session.update(game::RaceSession::kStep, {});
+        const physics::Vehicle& v = *session.car(player).vehicle;
+        start.motion = v.motion();
+        start.wheels = v.wheelSpins();
+        start.rpm = v.rpm();
+        start.gear = v.gear();
+        start.clutch = v.clutchLocked() ? 1.0f : v.clutchInUse() ? v.clutchEngage() : 0.0f;
+        while (session.raceTime() < seconds) {
+            session.update(game::RaceSession::kStep, {});
+            controls.push_back(session.car(player).controls);
+            gears.push_back(v.gear());
+        }
+    }
+    const game::RaceTrack track = game::loadRaceTrack(installDir, spec.location);
+    const physics::CollisionMesh ground(track.collision);
+    const game::PartsData parts = game::loadPartsData(installDir);
+    game::RaceCar car = game::loadRaceCar(installDir, t.car, t.parts, &parts);
+    physics::Vehicle v(car.dynamics, car.upgrades, std::move(car.shapes));
+    game::tuneCarForRace(v, true, game::carCornering(t.car, car.dynamics));
+    v.automatic = false;
+    v.setDriveState(start);
+    game::OffroadDrag offroad(69069u);
+    constexpr float dt = game::RaceSession::kStep;
+    for (size_t k = 0; k < controls.size(); ++k) {
+        game::TraceSample s;
+        s.time = float(k) * dt;
+        s.gear = gears[k];
+        if (v.gear() != s.gear) v.setGear(s.gear);  // its clutch as the step starts
+        const physics::Vehicle::Motion m = v.motion();
+        s.centre = m.centre;
+        s.orientation = m.orientation;
+        s.hasVelocity = !noVelocity;
+        if (s.hasVelocity) {
+            s.localVelocity = m.localVelocity;
+            s.localAngularVelocity = m.localAngularVelocity;
+        }
+        s.wheelSpin = v.wheelSpins();
+        s.rpm = v.rpm();
+        s.clutch = v.clutchLocked() ? 1.0f : v.clutchInUse() ? v.clutchEngage() : 0.0f;
+        s.controls = controls[k];
+        offroad.apply(v, dt, t.wet);
+        v.step(dt, s.controls, &ground);
+        v.limitTilt();
+        v.scrape(dt);
+        t.samples.push_back(s);
+    }
+    return t;
+}
+
+// A trace made as coarse as the attract demo's keys (docs/formats/replays.md,
+// ".dat"): every 15th sample (0.25 s at 60 Hz), no velocities, the throttle
+// in thirds and the steering in fifteenths (both rounded toward zero), the
+// brake a bit (played as 0.5), the controls blended between keys.
+game::DriveTrace attractQuality(game::DriveTrace t) {
+    std::vector<game::TraceSample> keys;
+    for (size_t k = 0; k < t.samples.size(); k += 15) {
+        game::TraceSample s = t.samples[k];
+        s.hasVelocity = false;
+        s.clutch = -1.0f;
+        s.controls.throttle = std::floor(std::clamp(s.controls.throttle, 0.0f, 1.0f) * 3.0f) / 3.0f;
+        s.controls.steering = std::floor((std::clamp(s.controls.steering, -1.0f, 1.0f) + 1.0f) * 15.0f) / 15.0f - 1.0f;
+        s.controls.brake = s.controls.brake > 0.0f ? 0.5f : 0.0f;
+        s.controls.handbrake = 0.0f;
+        keys.push_back(s);
+    }
+    t.samples = std::move(keys);
+    t.blendControls = true;
+    t.source += ", attract quality";
+    return t;
+}
+
+int traceMain(const std::string& installDir, int argc, char** argv) {
+    game::WindowOptions options;
+    std::string csv, save;
+    std::vector<game::DriveTrace> traces;
+    try {
+        for (int i = 2; i < argc; ++i) {
+            const std::string a = argv[i];
+            const bool more = i + 1 < argc;
+            if (a == "--window" && more) {
+                options.length = std::strtof(argv[++i], nullptr);
+            } else if (a == "--stride" && more) {
+                options.stride = std::strtof(argv[++i], nullptr);
+            } else if (a == "--csv" && more) {
+                csv = argv[++i];
+            } else if (a == "--save" && more) {
+                save = argv[++i];
+            } else if (a == "--attract" && more) {
+                for (game::DriveTrace& t : attractTraces(installDir, std::atoi(argv[++i]))) traces.push_back(t);
+            } else if (a == "--self" && i + 2 < argc) {
+                const int race = std::atoi(argv[++i]);
+                const float seconds = std::strtof(argv[++i], nullptr);
+                traces.push_back(selfTrace(installDir, race, seconds, false));
+                traces.push_back(selfTrace(installDir, race, seconds, true));
+                traces.push_back(attractQuality(traces.back()));
+            } else if (a == "--trace") {
+                // the files follow
+            } else {
+                std::ifstream in(a, std::ios::binary);
+                if (!in) throw std::runtime_error("cannot read " + a);
+                std::string error;
+                auto t = game::parseDriveTrace(std::string(std::istreambuf_iterator<char>(in), {}), &error);
+                if (!t) throw std::runtime_error(a + ": " + error);
+                if (t->source.empty()) t->source = fs::path(a).filename().string();
+                traces.push_back(std::move(*t));
+            }
+        }
+        if (traces.empty()) throw std::runtime_error("no traces");
+        if (!save.empty()) {
+            fs::create_directories(save);
+            for (size_t n = 0; n < traces.size(); ++n) {
+                std::string name = traces[n].source;
+                std::replace_if(name.begin(), name.end(), [](char c) { return !std::isalnum(uint8_t(c)); }, '_');
+                const fs::path path = fs::path(save) / (name + ".trace");
+                std::ofstream(path, std::ios::binary) << game::formatDriveTrace(traces[n]);
+                std::printf("written: %s\n", path.string().c_str());
+            }
+        }
+        return checkTraces(installDir, std::move(traces), options, csv) ? EXIT_SUCCESS : EXIT_FAILURE;
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "replaycheck: %s\n", e.what());
+        return 1;
+    }
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -380,10 +640,15 @@ int main(int argc, char** argv) {
     if (argc < 3) {
         std::fprintf(stderr,
                      "usage: replaycheck <juiced-folder> <replay.jrp or folder>... [--update]\n"
-                     "       replaycheck <juiced-folder> --autopilot <race> <out.jrp>\n");
+                     "       replaycheck <juiced-folder> --autopilot <race> <out.jrp>\n"
+                     "       replaycheck <juiced-folder> --trace <file.trace>... [--window s] [--stride s] [--csv f]\n"
+                     "       replaycheck <juiced-folder> --attract <1-3> [--save folder] [--window s] ...\n");
         return 2;
     }
     const std::string installDir = argv[1];
+    if (std::string(argv[2]) == "--trace" || std::string(argv[2]) == "--attract" || std::string(argv[2]) == "--self") {
+        return traceMain(installDir, argc, argv);
+    }
     if (argc == 5 && std::string(argv[2]) == "--autopilot") {
         try {
             core::GameFiles scripts(installDir);

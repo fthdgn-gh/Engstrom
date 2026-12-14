@@ -10,6 +10,8 @@
 
 #include "assets/car/car_dynamics.h"
 
+#include <algorithm>
+
 #include <vector>
 
 namespace physics {
@@ -78,6 +80,11 @@ public:
     // off the throttle at idle revs it opens. While slipping it engages at
     // `rate` a second and locks once nearly full.
     void update(bool throttle, bool idling, float rate, float seconds);
+    // Put so (a drive trace's state): 0 open, 1 locked, between slipping.
+    void setEngagement(float engagement) {
+        engagement_ = std::clamp(engagement, 0.0f, 1.0f);
+        state_ = engagement_ <= 0.0f ? State::Open : engagement_ >= 1.0f ? State::Locked : State::Slipping;
+    }
 
 private:
     State state_ = State::Open;

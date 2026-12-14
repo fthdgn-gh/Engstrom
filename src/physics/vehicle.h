@@ -97,6 +97,18 @@ public:
     Motion motion() const;
     void setMotion(const Motion& m);
     std::array<float, 4> wheelSpins() const;  // rad/s, the first four (0 past the wheels)
+    // A car's whole driving state at once, as a drive trace gives it (the
+    // fidelity check, docs/port/fidelity.md): the body, the wheels' and the
+    // engine's spin, the gear without a shift's re-slip and the clutch's
+    // engagement (0 open .. 1 locked). The automatic's wait starts again.
+    struct DriveState {
+        Motion motion;
+        std::array<float, 4> wheels{};  // rad/s
+        float rpm = 0;
+        int gear = 2;  // the game's index
+        float clutch = 1;
+    };
+    void setDriveState(const DriveState& s);
 
     // One game frame (docs/formats/car-dynamics.md, "A frame"): driving aids,
     // gearbox, contacts with `ground` and the `others` (collision impulses,

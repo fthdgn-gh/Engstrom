@@ -91,6 +91,13 @@ int addRaceEntry(RaceSession& session, const RaceEntry& entry, RaceCar car, bool
 // A car's cornering share for the opponents (config/car-classes.toml, else
 // from its driven wheels).
 float carCornering(const std::string& car, const assets::CarDynamics& dynamics);
+// The race's tuning of a car's own copy of its dynamics, by who drives it
+// and its cornering share (the cornering table's class: 0.95 rear-driven,
+// 1.1 the four-wheel-drive and turbo cars). The opponents' cars weigh 1.2
+// times (LocalGravity) with their mass capped at 1666 kg for gravity; the
+// player's rear-driven cars +0.05 LocalGravity, the others of class 2
+// -0.05. docs/formats/car-dynamics.md, "The race's tuning".
+void tuneCarForRace(physics::Vehicle& v, bool player, float cornering);
 
 // The crews from the install's scripts.dat (empty if the file is missing).
 std::vector<assets::Crew> loadCrews(const std::string& installDir);

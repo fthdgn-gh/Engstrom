@@ -3,7 +3,9 @@
 // needed): driving, then hitting a wall and another car.
 
 #include "physics/vehicle.h"
+#include "game/race/drive_trace.h"
 #include "game/race/player_input.h"
+#include "game/race/trace_windows.h"
 
 #include <algorithm>
 #include <array>
@@ -513,6 +515,67 @@ int main() {
             const LiftOff r = liftOff(plain, kmh, 0.25f);
             check(r.frontShareLift > r.frontShareBefore, "lifting off moves load to the front");
         }
+    }
+
+    // The fidelity check's own check (docs/port/fidelity.md): a drive of
+    // this car as a trace, every step, compared window by window with the
+    // same car comes out at zero, with its velocities and without.
+    {
+        const physics::CollisionMesh plain = makeGround(0.0f, 2500000.0f);
+        physics::Vehicle car(makeCar());
+        car.place({0, 0, 0}, 0.0f);
+        car.automatic = false;
+        const physics::Vehicle prototype = car;
+        game::DriveTrace trace;
+        trace.car = "test";
+        trace.route = "plain";
+        for (int k = 0; k < 6 * 60; ++k) {
+            const float t = float(k) / 60.0f;
+            game::TraceSample s;
+            s.time = t;
+            const physics::Vehicle::Motion m = car.motion();
+            s.centre = m.centre;
+            s.orientation = m.orientation;
+            s.hasVelocity = true;
+            s.localVelocity = m.localVelocity;
+            s.localAngularVelocity = m.localAngularVelocity;
+            s.wheelSpin = car.wheelSpins();
+            s.rpm = car.rpm();
+            s.gear = t < 2.5f ? 2 : 3;
+            if (car.gear() != s.gear) car.setGear(s.gear);
+            s.clutch = car.clutchLocked() ? 1.0f : car.clutchInUse() ? car.clutchEngage() : 0.0f;
+            s.controls.throttle = t < 4.0f ? 1.0f : 0.0f;
+            s.controls.steering = t > 3.0f && t < 5.0f ? 0.5f : 0.0f;
+            s.controls.brake = t > 4.5f ? 0.6f : 0.0f;
+            car.step(1.0f / 60.0f, s.controls, &plain);
+            car.limitTilt();
+            car.scrape(1.0f / 60.0f);
+            trace.samples.push_back(s);
+        }
+        const auto worst = [](const std::vector<game::WindowError>& ws) {
+            float w = 0;
+            for (const game::WindowError& e : ws) w = std::max(w, e.position);
+            return w;
+        };
+        const std::vector<game::WindowError> exact = game::compareWindows(trace, prototype, &plain);
+        check(exact.size() > 15 && worst(exact) < 0.5f, "a trace of the car's own drive: its windows match");
+
+        std::string error;
+        const auto back = game::parseDriveTrace(game::formatDriveTrace(trace), &error);
+        check(back && back->samples.size() == trace.samples.size() && back->car == "test" &&
+                  std::fabs(back->samples[100].centre.z - trace.samples[100].centre.z) < 1e-3f &&
+                  back->samples[200].gear == 3 && back->samples[250].controls.steering == 0.5f,
+              "a drive trace reads back as written");
+
+        game::DriveTrace guessed = trace;
+        for (game::TraceSample& s : guessed.samples) s.hasVelocity = false;
+        game::fillVelocities(guessed);
+        const game::TraceSample &a = guessed.samples[240], &b = trace.samples[240];  // turning at speed
+        check(std::fabs(a.localVelocity.z - b.localVelocity.z) < 0.05f &&
+                  std::fabs(a.localAngularVelocity.y - b.localAngularVelocity.y) < 0.02f,
+              "velocities made from the samples around match the car's");
+        check(worst(game::compareWindows(guessed, prototype, &plain)) < 5.0f,
+              "... and its windows match within a few cm without them");
     }
 
     std::printf("%s (%d failure(s))\n", failures ? "FAILED" : "passed", failures);

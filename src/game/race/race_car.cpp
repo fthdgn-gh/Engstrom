@@ -168,4 +168,18 @@ int addRaceEntry(RaceSession& session, const RaceEntry& entry, RaceCar car, bool
     return index;
 }
 
+void tuneCarForRace(physics::Vehicle& v, bool player, float cornering) {
+    const int carClass = cornering < 1.0f ? 1 : cornering > 1.0f ? 2 : 0;
+    float lg = v.localGravity(), mass = v.mass();
+    if (!player) {
+        if (mass > 1666.0f) mass = 1666.0f;
+        lg *= 1.2f;
+    } else if (carClass == 1) {
+        lg += 0.05f;
+    } else if (carClass == 2) {
+        lg -= 0.05f;
+    }
+    v.tuneForRace(lg, mass);
+}
+
 } // namespace game

@@ -1,4 +1,4 @@
-# Unit tests that need no game files. Run with: ctest --test-dir build
+# Unit tests that need no game files (but the last). Run with: ctest --test-dir build
 
 add_executable(input_test input_test.cpp)
 target_link_libraries(input_test PRIVATE engstrom_input)
@@ -208,3 +208,12 @@ target_link_libraries(car_package_test PRIVATE engstrom_assets)
 target_compile_definitions(car_package_test PRIVATE ENGSTROM_CONFIG_DIR="${PROJECT_SOURCE_DIR}/config")
 target_compile_options(car_package_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME car_package COMMAND car_package_test)
+
+# The recorded races against their baselines (tests/replays, replaycheck).
+# They need the game's files, so they run only when a Juiced folder is given
+# (-DENGSTROM_GAME_DIR=<folder>); a baseline matches exactly only on the
+# build and machine that wrote it.
+set(ENGSTROM_GAME_DIR "" CACHE PATH "A Juiced install, for the tests that need the game's files")
+if(ENGSTROM_GAME_DIR AND TARGET replaycheck)
+    add_test(NAME replays COMMAND replaycheck "${ENGSTROM_GAME_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/replays")
+endif()

@@ -308,6 +308,14 @@ void Vehicle::setMotion(const Motion& m) {
     updateWheelCentres();
 }
 
+void Vehicle::setDriveState(const DriveState& s) {
+    gearbox_.select(s.gear);
+    clutch_.setEngagement(s.clutch);
+    shiftTimer_ = 0.0f;
+    setMotion(s.motion);
+    setSpins(s.wheels, s.rpm);
+}
+
 std::array<float, 4> Vehicle::wheelSpins() const {
     std::array<float, 4> out{};
     for (size_t w = 0; w < 4 && w < wheels_.size(); ++w) out[w] = state_.wheel[w];
