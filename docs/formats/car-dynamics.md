@@ -636,7 +636,12 @@ front of. Every car puts the plane at 30 cm (35 on one): hull hits above it
 make `[BeginRigidContact]` contacts (sides, roof, walls), below it
 `[BeginSpringContact]` ones (the underbody bottoming out). Up to 35 of each
 per car (150 of each in all, not modelled). `μ` = block `Mu` × surface `μ`,
-restitution = block × surface; compression = depth.
+restitution = block × surface; compression = depth. Contacts come in the
+game's query order: the ground triangles as its quadtree walk meets them
+([track.md](track.md), "Collision (.cld)"), then the walls, then other cars;
+the order decides which contact a knock dents from ([damage.md](damage.md))
+and which are dropped past 35. The port walks the quadtree for the
+triangles and keeps its own order for the walls.
 
 **Forces** (every RK stage, full torque): the compression follows the point
 as it moves along the normal, the point velocity includes the

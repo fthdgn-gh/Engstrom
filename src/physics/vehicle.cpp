@@ -472,19 +472,24 @@ void Vehicle::castRays(const CollisionMesh* ground) {
         const float offset = surface.groundOffset();
         t.groundPoint = (Vec3{hit.point[0], hit.point[1], hit.point[2]} + t.groundNormal * offset) * 0.01f;
     }
-    if (ground && ground->hasIndex() && tyreHits_ > 0) orderTyreHits(*ground);
+    // The game's walk of the track for this car, once a step: the tyres'
+    // and the hull's hits come in its order.
+    orderedTriangles_.clear();
+    if (ground && ground->hasIndex()) {
+        const Vec3 c = modelToWorld(boundsCentre_);
+        const float rad = boundsRadius_;
+        ground->gatherInOrder(c.x - rad, c.z - rad, c.x + rad, c.z + rad, gatherStart_, orderedTriangles_,
+                              seenTriangles_);
+        if (tyreHits_ > 0) orderTyreHits(*ground);
+    }
 }
 
 // The game meets a car's tyre hits in its track walk's order: each gathered
 // triangle in turn, every wheel ray against it, so a tyre takes its place in
 // the hit list at the first triangle its ray crosses (docs/formats/
-// car-dynamics.md, "Tyre model"). The box is the bounding sphere's square,
-// as for the hull.
+// car-dynamics.md, "Tyre model"), over the triangles castRays gathered
+// (the bounding sphere's square, as for the hull).
 void Vehicle::orderTyreHits(const CollisionMesh& ground) {
-    const Vec3 c = modelToWorld(boundsCentre_);
-    const float rad = boundsRadius_;
-    ground.gatherInOrder(c.x - rad, c.z - rad, c.x + rad, c.z + rad, gatherStart_, orderedTriangles_,
-                         seenTriangles_);
     const Quat& q = state_.orientation;
     const Mat3 r = rotation(q.w, q.x, q.y, q.z);
     struct Ray {
@@ -532,8 +537,12 @@ void Vehicle::collide(const CollisionMesh* ground, const std::vector<Vehicle*>& 
         const Vec3 c = modelToWorld(boundsCentre_);
         const float rad = boundsRadius_;
         ground->gather(c.x - rad, c.z - rad, c.x + rad, c.z + rad, nearTriangles_, nearWalls_);
+        // With the game's quadtree, its triangles in its order (castRays
+        // walked it this step): the hits, and so which contact a knock dents
+        // from, come in the game's order. Walls stay in the port's.
+        const std::vector<uint32_t>& triangles = ground->hasIndex() ? orderedTriangles_ : nearTriangles_;
         const assets::TrackCollision& data = ground->data();
-        for (uint32_t i : nearTriangles_) {
+        for (uint32_t i : triangles) {
             const assets::CollisionTriangle& tri = data.triangles[i];
             const assets::CollisionSurface& surface = ground->surface(tri.surface);
             Triangle t;
