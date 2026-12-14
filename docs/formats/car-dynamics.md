@@ -193,10 +193,8 @@ Forces for one evaluation:
   ray's length left past the triangle) plus the surface's ground offset is
   above 0 (on grass a ray that barely reaches the triangle makes no contact
   at all). OPEN: how the game's line-against-triangle test treats a ray
-  through an edge is not decoded; the gather box is the port's sphere square, while the game's
-  sphere comes from a collider box with a min/max quirk (a point that lowers
-  a minimum never raises the maximum), not ported. A box 0.7 or 1.5 times as
-  wide changes the order in about 1 to 2.5 % of steps.
+  through an edge is not decoded. The gather box is the square around the bounding sphere (see
+  Queries).
   An unsteered wheel spinning backwards gets no longitudinal Magic Formula
   force: the code adds it and takes it away again (kept as coded).
 - Tyre forces turn the body with **half** their torque; the suspension with
@@ -600,8 +598,14 @@ Units: collision geometry is in cm in the car's **model** frame; contacts
 convert to m.
 
 **Queries** (the track): what lies under the square around the
-car's bounding sphere (centred on the box around all its
-colliders). Ground triangles: the line colliders as rays (tyres) and the
+car's bounding sphere. The sphere is worked out once, in model space:
+its centre is the middle of a box grown over the line colliders (each
+start, then its end), then the hull's points, then the collidee box's
+points, but per axis a value below the minimum only lowers the minimum and
+is never tested against the maximum (so a first point holding an axis's
+largest value is left out of the maximum; no shipped car's box changes by
+it, a mod's can). The radius is the largest
+distance from that centre to any of those points. Ground triangles: the line colliders as rays (tyres) and the
 hull. Walls: each `.cld` wall segment as two triangles from `low` to `high`
 (its surface, cm about the points' height; ±100 m for every shipped wall),
 facing the road, hull only. A ground triangle's surface with

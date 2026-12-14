@@ -1,6 +1,7 @@
 #include "physics/vehicle.h"
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <cstdint>
 
@@ -140,8 +141,10 @@ Vehicle::Vehicle(const assets::CarDynamics& car, const VehicleUpgrades& upgrades
     }
 
     // The hull's ID, the box's grip, and a sphere around every collider
-    // (centred on their bounding box).
-    Vec3 lo{1e30f, 1e30f, 1e30f}, hi{-1e30f, -1e30f, -1e30f};
+    // (centred on their box, grown as the game grows it: lines' starts and
+    // ends, then the hull's and the box's points, a point that lowers a
+    // minimum never raising the maximum).
+    Vec3 lo{FLT_MAX, FLT_MAX, FLT_MAX}, hi{-FLT_MAX, -FLT_MAX, -FLT_MAX};
     std::vector<Vec3> points;
     for (const auto& col : car.colliders) {
         if (col.kind == assets::DynamicsCollider::Kind::Mesh) hullId_ = col.id;
@@ -157,9 +160,14 @@ Vehicle::Vehicle(const assets::CarDynamics& car, const VehicleUpgrades& upgrades
     for (const auto* shape : {&shapes_.hull, &shapes_.collidee}) {
         for (const auto& p : shape->points) points.push_back(toVec(p));
     }
+    const auto grow = [](float v, float& low, float& high) {
+        if (v < low) low = v;
+        else if (v > high) high = v;
+    };
     for (const Vec3& p : points) {
-        lo = {std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)};
-        hi = {std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
+        grow(p.x, lo.x, hi.x);
+        grow(p.y, lo.y, hi.y);
+        grow(p.z, lo.z, hi.z);
     }
     if (!points.empty()) {
         boundsCentre_ = (lo + hi) * 0.5f;
