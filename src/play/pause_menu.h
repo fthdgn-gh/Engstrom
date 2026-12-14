@@ -22,6 +22,7 @@
 #include "play/ui_keys.h"
 #include "scene/ui/ui_screen.h"
 
+#include <deque>
 #include <functional>
 #include <map>
 #include <memory>
@@ -159,6 +160,7 @@ private:
     frontend::UiInput input_;
     frontend::UiKeys latched_;  // this frame's presses, until a step takes them
     frontend::UiKeys touched_;  // tap() and swipe()'s, for the next update
+    std::deque<frontend::UiCode> swipes_;  // a drag's steps not yet given
     int hold_ = 0;              // a slider's - or + tapped: held that way...
     float holdSeconds_ = 0.0f;  // ... this long yet
     // A tap's row or button (or a box's answer: no window) to choose once shown.

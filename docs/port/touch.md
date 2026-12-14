@@ -79,7 +79,11 @@ No overlay: the player touches the game's own screens.
 - **Anywhere**: a tap counts as a key pressed and a finger on the screen as
   a key held, so the logo movies, the intro and PRESS START go as they do
   for a key (the THQ logo 0.4 s after, Juice Games' while held).
-- **Swipes**: a direction, as the pad's.
+- **Swipes**: a direction, as the pad's; a finger that keeps moving gives
+  another every 0.06 screen heights along the same axis (back the other
+  way: the other direction), so a drag walks the highlight through a long
+  list, which scrolls with it as for the keys. The steps are given one a
+  step, as moves (not a held key's repeat wait).
 - **Back**: Android's Back button is Escape, the game's BACK. iOS has no
   system Back: there the BACK prompts are the way back.
 
@@ -177,5 +181,7 @@ player 1's, in a race on one screen:
   and the keys at 16:9 (above).
 - Swiping on an option's row to step it.
 - The pink slip's stake: no pointer way yet. SELECT4..SELECT7 have no prompt to tap.
-- Long lists: a drag to scroll (a swipe moves one row).
+- Long lists: a drag walks the highlight (above); scrolling the view on
+  its own, the selection left where it is, would need the lists' drawing
+  to scroll apart from their selection.
 - The phone check of all of this (live-session-checks).

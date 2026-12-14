@@ -50,6 +50,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <deque>
 #include <ctime>
 #include <exception>
 #include <filesystem>
@@ -644,6 +645,7 @@ SessionEnd runSession(Session& session) {
     platform::InputState input;
     float wheelNotches = 0.0f;  // the mouse wheel's turns not yet given as moves
     std::optional<uint64_t> barFinger;  // the finger (or mouse) holding a menu's bar
+    std::deque<frontend::UiCode> swipeSteps;  // a drag's steps not yet given (one a step, as the wheel's)
     if (reloaded) {
         // The press that left the MODS screen counts no more: keys and
         // buttons still down are taken as held since before.
@@ -953,11 +955,9 @@ SessionEnd runSession(Session& session) {
                     latched.back = latched.back || t.back;
                     for (size_t i = 0; i < t.extra.size(); ++i) latched.extra[i] = latched.extra[i] || t.extra[i];
                     latchedPress = true;
-                } else if (g.kind == input::Gesture::Kind::Swipe) {
-                    latched.left = latched.left || g.dx < 0;
-                    latched.right = latched.right || g.dx > 0;
-                    latched.up = latched.up || g.dy < 0;
-                    latched.down = latched.down || g.dy > 0;
+                } else if (g.kind == input::Gesture::Kind::Swipe && swipeSteps.size() < 8) {
+                    using C = frontend::UiCode;
+                    swipeSteps.push_back(g.dx < 0 ? C::Left : g.dx > 0 ? C::Right : g.dy < 0 ? C::Up : C::Down);
                 }
             }
             // The mouse: what it moves over is taken (as a key's move would),
@@ -989,9 +989,12 @@ SessionEnd runSession(Session& session) {
             ++steps;
             const frontend::UiKeys stepKeys = latched;
             frontend::UiCode code = uiInput.step(stepKeys, kStep);
-            // The wheel's notches: a move each, one a step (not a held key's
-            // repeat wait), when nothing else is given.
-            if (code == frontend::UiCode::None && std::fabs(wheelNotches) >= 1.0f) {
+            // A drag's steps and the wheel's notches: a move each, one a step
+            // (not a held key's repeat wait), when nothing else is given.
+            if (code == frontend::UiCode::None && !swipeSteps.empty()) {
+                code = swipeSteps.front();
+                swipeSteps.pop_front();
+            } else if (code == frontend::UiCode::None && std::fabs(wheelNotches) >= 1.0f) {
                 code = wheelNotches > 0.0f ? frontend::UiCode::Up : frontend::UiCode::Down;
                 wheelNotches -= wheelNotches > 0.0f ? 1.0f : -1.0f;
             }

@@ -24,11 +24,14 @@ class Gestures {
 public:
     static constexpr float kTapSlop = 0.04f;      // a tap moves less (screen heights)
     static constexpr float kSwipeLength = 0.08f;  // a swipe moves this far
+    static constexpr float kSwipeStep = 0.06f;    // ... then another, each this much further (a drag)
     static constexpr double kTapSeconds = 0.5;    // a tap is let go sooner
 
     // This frame's events at `now` (seconds) on a screen `aspect` (width
     // over height) wide: the gestures they end or make. A swipe is given
-    // once, as soon as it is long enough; that finger then taps no more.
+    // as soon as it is long enough, then again each kSwipeStep further
+    // along its axis (back the other way: the other direction), so a drag
+    // walks a list; that finger then taps no more.
     std::vector<Gesture> update(const std::vector<platform::PointerEvent>& events, double now, float aspect);
     // A finger something else holds (a bar it drags): no tap or swipe from
     // it until it is let go. May come before the update that sees it down.
@@ -39,6 +42,9 @@ private:
         float x0 = 0, y0 = 0;
         double since = 0;
         bool swiped = false;
+        bool held = false;        // captured (capture): no gestures at all
+        bool across = false;      // the swipe's axis
+        float at = 0;             // ... where along it the last swipe was given (screen heights)
     };
     std::map<uint64_t, Track> tracks_;
     std::set<uint64_t> captured_;

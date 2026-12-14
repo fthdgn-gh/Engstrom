@@ -118,6 +118,7 @@ void PauseMenu::askLeaveLan(const input::Actions& ui) {
     input_ = {};
     latched_ = {};
     touched_ = {};
+    swipes_.clear();
     pending_ = 0.0f;
     replay_ = true;  // (the box alone, over the results)
     ask(Asking::LeaveLan, lines({lan_ == 2 ? kLeaveGameSession : kEndRace, kAreYouSure}), MsgBox::Choices::YesNo);
@@ -126,6 +127,7 @@ void PauseMenu::askLeaveLan(const input::Actions& ui) {
 void PauseMenu::open(const input::Actions& ui, int players, int player, const input::Actions* second) {
     if (player != pausedBy_) makePause(player);
     touched_ = {};
+    swipes_.clear();
     players_ = players;
     selectedBy_ = player;
     if (options_) options_->setSplitScreen(players > 1);
@@ -267,6 +269,7 @@ void PauseMenu::askQuitReplay(const input::Actions& ui) {
     input_ = {};
     latched_ = {};
     touched_ = {};
+    swipes_.clear();
     pending_ = 0.0f;
     replay_ = true;
     ask(Asking::QuitReplay, lines({kQuitReplay}), MsgBox::Choices::YesNo);
@@ -283,6 +286,7 @@ void PauseMenu::tell(const input::Actions& ui, Asking what, const std::string& t
     input_ = {};
     latched_ = {};
     touched_ = {};
+    swipes_.clear();
     pending_ = 0.0f;
     replay_ = !overPause;  // (as the replay's question: the box alone)
     if (overPause) {
@@ -342,7 +346,13 @@ PauseMenu::Command PauseMenu::update(const input::Actions& ui, float seconds, co
                 laterStepped_ = true;
             }
         }
-        command = step(input_.step(latched_, kFrame));
+        frontend::UiCode code = input_.step(latched_, kFrame);
+        // A drag's steps: one a step, as moves (not a held key's repeat wait).
+        if (code == frontend::UiCode::None && !swipes_.empty()) {
+            code = swipes_.front();
+            swipes_.pop_front();
+        }
+        command = step(code);
         latched_.start = latched_.select = latched_.back = false;
         latched_.extra = {};
         touched_ = {};  // (a tap's direction: one step)
@@ -524,8 +534,8 @@ void PauseMenu::releaseBar() {
 }
 
 void PauseMenu::swipe(int dx, int dy) {
-    touched_.left = touched_.left || dx < 0, touched_.right = touched_.right || dx > 0;
-    touched_.up = touched_.up || dy < 0, touched_.down = touched_.down || dy > 0;
+    using C = frontend::UiCode;
+    if (swipes_.size() < 8) swipes_.push_back(dx < 0 ? C::Left : dx > 0 ? C::Right : dy < 0 ? C::Up : C::Down);
 }
 
 void PauseMenu::draw(gfx::Device& device, float width, float height, float elapsed, float frameSeconds) {

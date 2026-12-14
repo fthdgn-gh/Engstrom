@@ -539,15 +539,27 @@ RESET = [ { control = "GAMEPAD_START", hold = 1.0 } ]
         out = g.update({ev(K::Move, 3, 0.47f, 0.5f)}, 3.1, 2.0f);  // 0.06 heights left: not yet
         check(out.empty(), "gestures: a short slide is no swipe yet");
         out = g.update({ev(K::Move, 3, 0.45f, 0.51f), ev(K::Move, 3, 0.40f, 0.52f)}, 3.2, 2.0f);
-        check(out.size() == 1 && out[0].kind == input::Gesture::Kind::Swipe && out[0].dx == -1 && out[0].dy == 0,
-              "gestures: further, one swipe left");
-        out = g.update({ev(K::Up, 3, 0.40f, 0.52f)}, 3.3, 2.0f);
+        check(out.size() == 2 && out[0].kind == input::Gesture::Kind::Swipe && out[0].dx == -1 && out[0].dy == 0 &&
+                  out[1].dx == -1,
+              "gestures: further, a swipe left, and a step more (0.2 heights: 0.1, then 0.06 on)");
+        out = g.update({ev(K::Move, 3, 0.43f, 0.52f)}, 3.25, 2.0f);  // back to -0.14: 0.02 short of a step back
+        check(out.empty(), "gestures: back less than a step: nothing");
+        out = g.update({ev(K::Move, 3, 0.49f, 0.52f)}, 3.28, 2.0f);  // -0.02: two steps back (from -0.16)
+        check(out.size() == 2 && out[0].dx == 1 && out[1].dx == 1, "gestures: dragged back: steps the other way");
+        out = g.update({ev(K::Up, 3, 0.49f, 0.52f)}, 3.3, 2.0f);
         check(out.empty(), "gestures: a swiped finger lifted taps nothing");
         g.update({ev(K::Down, 4, 0.2f, 0.2f), ev(K::Down, 5, 0.8f, 0.8f)}, 4.0, 2.0f);
         out = g.update({ev(K::Move, 4, 0.2f, 0.32f), ev(K::Up, 5, 0.8f, 0.8f)}, 4.1, 2.0f);
         check(out.size() == 2 && out[0].kind == input::Gesture::Kind::Swipe && out[0].dy == 1 &&
                   out[1].kind == input::Gesture::Kind::Tap && out[1].x == 0.8f,
               "gestures: two fingers, a swipe down and a tap");
+        g.capture(6);
+        g.update({ev(K::Down, 6, 0.5f, 0.5f)}, 5.0, 2.0f);
+        out = g.update({ev(K::Move, 6, 0.5f, 0.8f), ev(K::Up, 6, 0.5f, 0.8f)}, 5.1, 2.0f);
+        check(out.empty(), "gestures: a captured finger (a bar held) swipes and taps nothing");
+        g.update({ev(K::Down, 6, 0.5f, 0.5f)}, 6.0, 2.0f);
+        out = g.update({ev(K::Up, 6, 0.5f, 0.5f)}, 6.1, 2.0f);
+        check(out.size() == 1 && out[0].kind == input::Gesture::Kind::Tap, "gestures: ... let go, it taps again");
     }
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }
