@@ -195,7 +195,8 @@ void CollisionMesh::gatherInOrder(float minX, float minZ, float maxX, float maxZ
             return;
         }
         // A triangle over the box (strictly, by its corners), the first time.
-        for (uint32_t t : node.triangles) {
+        for (uint32_t k = 0; k < node.triangleCount; ++k) {
+            const uint32_t t = index.triangles[node.firstTriangle + k];
             if (seen[t]) continue;
             const auto& v = c_.triangles[t].vertices;
             const auto& a = c_.vertices[v[0]];

@@ -53,12 +53,15 @@ struct CollisionQuadNode {
     // Inner nodes: the children (x < splitX, z < splitZ), (x >, z <),
     // (x <, z >), (x >, z >), as indices into CollisionIndex::nodes.
     std::array<uint32_t, 4> children{};
-    std::vector<uint32_t> triangles, edges;  // leaves, in stored order
+    // Leaves: their triangles and edges, in stored order, as runs of
+    // CollisionIndex::triangles and ::edges.
+    uint32_t firstTriangle = 0, triangleCount = 0, firstEdge = 0, edgeCount = 0;
 };
 
 struct CollisionIndex {
     float minX = 0, minZ = 0, maxX = 0, maxZ = 0;  // the root's extent, cm
     std::vector<CollisionQuadNode> nodes;          // nodes[0] is the root; empty: no index
+    std::vector<uint32_t> triangles, edges;        // the leaves' lists, one after another
 };
 
 struct TrackCollision {

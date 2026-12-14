@@ -100,8 +100,11 @@ int main() {
         q.index.nodes[0].children = {1, 2, 3, 4};
         const std::vector<std::vector<uint32_t>> leaves = {{1, 0}, {3, 2}, {0, 1}, {2, 3}};
         for (size_t i = 0; i < 4; ++i) {
-            q.index.nodes[i + 1].leaf = true;
-            q.index.nodes[i + 1].triangles = leaves[i];
+            assets::CollisionQuadNode& leaf = q.index.nodes[i + 1];
+            leaf.leaf = true;
+            leaf.firstTriangle = uint32_t(q.index.triangles.size());
+            leaf.triangleCount = uint32_t(leaves[i].size());
+            q.index.triangles.insert(q.index.triangles.end(), leaves[i].begin(), leaves[i].end());
         }
         const physics::CollisionMesh indexed(q, 500.0f);
         physics::CollisionMesh::GatherStart start;

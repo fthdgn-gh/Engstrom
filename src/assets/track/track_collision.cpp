@@ -32,15 +32,19 @@ uint32_t readQuadNode(core::ByteReader& r, CollisionIndex& index, const TrackCol
         if ((uint64_t(triangles) + edges) * 4 > r.remaining()) r.fail("implausible quadtree leaf");
         CollisionQuadNode& node = index.nodes[at];
         node.leaf = true;
-        node.triangles.resize(triangles);
-        for (uint32_t& t : node.triangles) {
-            t = r.u32();
+        node.firstTriangle = uint32_t(index.triangles.size());
+        node.triangleCount = triangles;
+        for (uint32_t i = 0; i < triangles; ++i) {
+            const uint32_t t = r.u32();
             if (t >= c.triangles.size()) r.fail("quadtree triangle out of range");
+            index.triangles.push_back(t);
         }
-        node.edges.resize(edges);
-        for (uint32_t& e : node.edges) {
-            e = r.u32();
+        node.firstEdge = uint32_t(index.edges.size());
+        node.edgeCount = edges;
+        for (uint32_t i = 0; i < edges; ++i) {
+            const uint32_t e = r.u32();
             if (e >= c.edges.size()) r.fail("quadtree edge out of range");
+            index.edges.push_back(e);
         }
         return at;
     }
