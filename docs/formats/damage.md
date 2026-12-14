@@ -9,13 +9,18 @@ How knocks dent a car and what fails (Patch #1). The port: `game::CarDamage`
 The game works out each knock per car per frame, from the
 same impulse as the crash sounds (audio-banks.md, "Effect sounds"):
 
-- `I` = 2 × the change of velocity (cm/s), at most 100 000; ×4 against
-  another car; ×3 upside down.
+- Only the car's rigid body contacts take part (the hull above the
+  clipping plane, [car-dynamics.md](car-dynamics.md) "Contacts from hits"):
+  bottoming out on spring contacts knocks nothing. A step without a pressed
+  rigid contact is no knock.
+- `I` = 2 × the change of velocity (cm/s), at most 100 000; ×4 when the
+  step's last rigid contact is against another body (a car), whatever the
+  others touch; ×3 upside down.
 - Above 400, after 0.25 s of racing and before the car finishes, the amount
   is `(I − 400) × 0.003 + 1 + max(n.z, 0)` (n: the other surface's normal in
   the body frame, z forward), ×1.5 for an AI car.
 - It is dealt as hits of at most 50, the remainder first, each at a random
-  contact's point (from the centre of gravity) scattered ±25 cm. The car hit
+  rigid contact's point (from the centre of gravity) scattered ±25 cm. The car hit
   takes the same hits, mirrored (−q, −n).
 - A crash in a PerfectLap race ends it (`game::RaceSession`).
 

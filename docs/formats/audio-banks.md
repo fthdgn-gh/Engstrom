@@ -302,9 +302,10 @@ and when a wheel leaves the ground; Dmin 10 m, rolloff 1 × 5. In the dry the
 wheels' own skid effects are smoke only; in the wet each wheel's
 `wet_Tarmac` plays `wetroad` by speed (`game::RaceAudio`).
 
-**Knocks** (from the car's body contacts): the impulse I
-is twice the car's change of velocity in a frame, cm/s (four times against
-another car); below 50 nothing happens.
+**Knocks** (from the car's rigid body contacts; bottoming out does not
+count): the impulse I is twice the car's change of velocity in a frame,
+cm/s (four times when the frame's last rigid contact is against another
+car); below 50 nothing happens ([damage.md](damage.md), "Knocks").
 
 - Crash: `chassis_flakes`, amount 0.0004·I: `colsmall` below I 1250,
   `colmedium` below 2500, `colbig` above, each at random of its two; full

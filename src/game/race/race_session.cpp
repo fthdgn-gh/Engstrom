@@ -713,11 +713,12 @@ void RaceSession::knock(Car& car, bool human) {
     const float impulse = car.effects.knockImpulse();
     // The crash the force feedback reads: gone with a step of no contact or
     // only a light knock (below 50).
-    car.bodyContact = v.contactCount() > 0 && impulse >= kLightKnock;
+    const size_t rigid = v.rigidContactCount();  // the game's knocks read the rigid contacts only
+    car.bodyContact = rigid > 0 && impulse >= kLightKnock;
     if (!car.bodyContact) car.crash = 0.0f;
     if (impulse <= 0.0f || phase_ == Phase::Countdown || clock_ <= 0.25f || car.finished) return;
-    if (v.contactCount() == 0) return;
-    const physics::Vehicle::BodyContactDetail contact = v.contactDetail(car.damage.pickContact(v.contactCount()));
+    if (rigid == 0) return;
+    const physics::Vehicle::BodyContactDetail contact = v.rigidContactDetail(car.damage.pickContact(rigid));
     CarDamage::Knock k;
     k.impulse = impulse;
     k.point = contact.point;

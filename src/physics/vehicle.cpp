@@ -366,12 +366,34 @@ Vehicle::BodyContactCounts Vehicle::bodyContacts() const {
             ++n.withCars;
             n.otherVelocity = c.other->velocity();
         }
-        if (rigid) forward += c.arm.z;
+        if (rigid) {
+            forward += c.arm.z;
+            n.rigidPoint = n.rigidPoint + c.point;
+            n.lastRigidOnCar = c.other != nullptr;
+            n.lastRigidOtherVelocity = c.other ? c.other->velocity() : Vec3{0, 0, 0};
+        }
         n.point = n.point + c.point;
     }
-    if (n.rigid > 0) n.end = forward > 0.0f ? 1 : 2;
+    if (n.rigid > 0) {
+        n.end = forward > 0.0f ? 1 : 2;
+        n.rigidPoint = n.rigidPoint * (1.0f / float(n.rigid));
+    }
     if (!contacts_.empty()) n.point = n.point * (1.0f / float(contacts_.size()));
     return n;
+}
+
+size_t Vehicle::rigidContactCount() const {
+    size_t n = 0;
+    for (const BodyContact& c : contacts_) n += c.params->kind == assets::DynamicsContact::Kind::Rigid;
+    return n;
+}
+
+Vehicle::BodyContactDetail Vehicle::rigidContactDetail(size_t index) const {
+    for (size_t i = 0; i < contacts_.size(); ++i) {
+        if (contacts_[i].params->kind != assets::DynamicsContact::Kind::Rigid) continue;
+        if (index-- == 0) return contactDetail(i);
+    }
+    return {};
 }
 
 Vehicle::BodyContactDetail Vehicle::contactDetail(size_t index) const {

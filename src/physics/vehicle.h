@@ -228,6 +228,13 @@ public:
         int end = 0;
         core::Vec3 point;          // the contacts' mean point, world (m)
         core::Vec3 otherVelocity;  // the last car touched: its velocity (m/s)
+        // What the game's knocks read: the rigid contacts only (the hull
+        // above the clipping plane; bottoming out makes spring contacts),
+        // their mean point (world, m), and whether the last of them in the
+        // step's order is against another car, with that car's velocity.
+        core::Vec3 rigidPoint;
+        bool lastRigidOnCar = false;
+        core::Vec3 lastRigidOtherVelocity;
     };
     BodyContactCounts bodyContacts() const;
     // One of them (index < contactCount()) as the damage takes it: its
@@ -239,6 +246,9 @@ public:
     };
     size_t contactCount() const { return contacts_.size(); }
     BodyContactDetail contactDetail(size_t index) const;
+    // The rigid ones alone, in the step's order (what a knock dents from).
+    size_t rigidContactCount() const;
+    BodyContactDetail rigidContactDetail(size_t index) const;
     // A blown turbo (the damage): `turbo` 1, no boost.
     void setTurbo(float turbo) { upgrades_.turbo = turbo; }
 

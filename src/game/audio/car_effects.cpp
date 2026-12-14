@@ -93,8 +93,10 @@ void CarEffects::update(const physics::Vehicle& car, float seconds, bool player)
     skidPitch_ = int(kPitchPerSpeed * speed + pitchOffset_ + kPitchBase);
 
     // Knocks: the impulse is twice the change of velocity in a
-    // step, in cm/s, four times that against another car; the scrape follows
-    // the speed (against the other car's).
+    // step, in cm/s, four times that when the step's last rigid contact is
+    // against another car; the scrape follows the speed (against that car's).
+    // Only rigid contacts count: bottoming out (spring contacts) knocks
+    // nothing (docs/formats/damage.md, "Knocks").
     const physics::Vehicle::BodyContactCounts hits = car.bodyContacts();
     if (!started_) {
         lastVelocity_ = velocity;
@@ -103,18 +105,18 @@ void CarEffects::update(const physics::Vehicle& car, float seconds, bool player)
     float impulse =
         std::min(2.0f * 100.0f * std::sqrt(core::dot(velocity - lastVelocity_, velocity - lastVelocity_)), kImpulseMax);
     core::Vec3 relative = lastVelocity_;
-    if (hits.withCars > 0) {
-        relative = relative - hits.otherVelocity;
+    if (hits.lastRigidOnCar) {
+        relative = relative - hits.lastRigidOtherVelocity;
         impulse *= 4.0f;
     }
     lastVelocity_ = velocity;
-    const bool touching = hits.rigid + hits.spring > 0 && impulse >= kImpulseMin;
+    const bool touching = hits.rigid > 0 && impulse >= kImpulseMin;
     knockImpulse_ = touching ? impulse : 0.0f;
     if (touching) {
         // A crash, sized by the impulse: colsmall, colmedium or colbig.
         crashAmount_ = clamp01(kCrashScale * impulse);
         crashSize_ = std::min(2, int(2.0f * crashAmount_));
-        crashPoint_ = hits.point;
+        crashPoint_ = hits.rigidPoint;
         ++crashes_;
         const float s = std::sqrt(core::dot(relative, relative));
         scrapePitch_ = int(kPitchPerSpeed * s + kPitchBase);
