@@ -75,6 +75,8 @@ public:
         bool slider = false;  // ... a slider's -/+ (it moves while held)
         std::string button;   // a Button element touched (or the arrow's at its height); "" none
         bool valueRow = false;  // ... one whose value arrows or a slider step (a tap takes it, no SELECT)
+        std::string bar;        // a bar (a meter, a slider) touched; "" none
+        float barFrom = 0, barTo = 0;  // ... its value's track (pixels: 0 at barFrom, 1 at barTo)
     };
     // `promptAction`: the UI action of a prompt texture ("" none);
     // `reach`: how tall a prompt is to a finger at least (pixels).
@@ -101,6 +103,17 @@ public:
     // Whether the row or button a later SELECT was for is still the one taken.
     bool stillTaken(const PointerOutcome& o) const;
 
+    // A finger (or the mouse's button) down on a bar: its row or button
+    // taken and the bar held, its value where the finger is; while held,
+    // the finger moves it. False: no bar there (the press is a tap's or a
+    // swipe's). The page's code takes the value (takeBarValue).
+    bool pressBar(const Touched& t, float x);
+    void dragBar(float x);
+    void releaseBar() { grabbed_.clear(); }
+    bool barHeld() const { return !grabbed_.empty(); }
+    // The value a finger gave bar `id` since asked last: into `value`.
+    bool takeBarValue(const std::string& id, float& value);
+
     // The textures drawn within `reach` of height y, as "element/texture@x,y,wxh"
     // (for the log, when a touch finds nothing).
     std::string texturesNear(float y, float reach) const;
@@ -112,6 +125,9 @@ private:
     std::unique_ptr<frontend::WindowTransitions> transitions_;
     std::map<std::string, std::string> movies_;  // by lower-case element id
     std::map<std::string, bool> looped_;         // set by the code, by element
+    std::string grabbed_;                        // the bar a finger holds; "" none
+    float grabFrom_ = 0, grabTo_ = 0;            // ... its track
+    std::map<std::string, float> barValues_;     // values given by fingers, not taken yet
 };
 
 } // namespace play

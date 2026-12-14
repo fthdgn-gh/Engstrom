@@ -9,9 +9,13 @@ std::vector<Gesture> Gestures::update(const std::vector<platform::PointerEvent>&
     std::vector<Gesture> out;
     for (const platform::PointerEvent& e : events) {
         if (e.kind == Kind::Down) {
-            tracks_[e.at.id] = {e.at.x, e.at.y, now, false};
+            tracks_[e.at.id] = {e.at.x, e.at.y, now, captured_.count(e.at.id) > 0};
             continue;
         }
+        if (captured_.count(e.at.id)) {
+            if (const auto it = tracks_.find(e.at.id); it != tracks_.end()) it->second.swiped = true;
+        }
+        if (e.kind == Kind::Up) captured_.erase(e.at.id);
         const auto it = tracks_.find(e.at.id);
         if (it == tracks_.end()) continue;
         Track& t = it->second;

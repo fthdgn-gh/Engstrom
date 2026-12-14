@@ -28,6 +28,8 @@
 //   tap:<x>:<y>[:<seconds>]                     a finger's tap there (fractions
 //                                               of the window: tap:0.5:0.25),
 //                                               held that long (0.08 s)
+//   drag:<x>:<y>:<x2>:<y2>[:<seconds>]          a finger down at x, y moved to x2, y2
+//                                               over that long (0.3 s), then lifted
 //   hover:<x>:<y>                               the mouse moved there, no button held
 //   wheel:<notches>                             the mouse wheel turned (positive: away)
 //   <key or pad word>:<seconds>                 hold it that long (up:20 drives)
@@ -77,6 +79,8 @@ private:
         int padButton = -1, padAxis = -1;  // Pad: a button, or an axis (a trigger) pulled
         double seconds = 0;                // Wait: the wait; Key, Pad: the hold
         float x = 0, y = 0;                // Tap, Hover: where; Wheel: x the notches
+        float x2 = 0, y2 = 0;              // Tap: where the finger is moved to (a drag)
+        bool drag = false;
     };
     std::vector<Step> steps_;
     size_t next_ = 0;
@@ -85,6 +89,9 @@ private:
     int heldButton_ = -1, heldAxis_ = -1;  // the virtual pad's, held by a Pad step
     bool fingerDown_ = false;              // a Tap step's finger, lifted at releaseAt_
     float fingerX_ = 0, fingerY_ = 0;
+    float dragX0_ = 0, dragY0_ = 0, dragX1_ = 0, dragY1_ = 0;  // a drag's way (fingerDrag_)
+    double dragFrom_ = 0;
+    bool fingerDrag_ = false;
     double releaseAt_ = 0;
     double untilSince_ = -1;  // when the Until step began
 };

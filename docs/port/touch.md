@@ -43,6 +43,12 @@ No overlay: the player touches the game's own screens.
   value line: the left half steps the value back, the right half on (its row
   or button taken first, in the same tap). A slider's − + (`ui_opts_minus`,
   `ui_opts_plus`) move it for a moment (10 %), a finger's size at least.
+- **Bars**: a finger (or the left button) down on a slider's bar (a
+  `Meter` or `Slider` element; a finger high at least, not over a row's or
+  button's own box) sets it there and holds it: the value follows the
+  finger until it lifts, and that finger makes no tap or swipe. Its row or
+  button is taken. The page takes the value as it takes a held key's
+  (`FrontEndWindow::takeBarValue`); the pause's pages the same.
 - **Prompts**: a key prompt's texture (`config/prompts.toml`: `ui_selecta`
   SELECT, `ui_back` BACK...) is that key, touched anywhere on its picture or
   the caption to its right (four of its heights), at least 0.09 screen
@@ -149,7 +155,7 @@ player 1's, in a race on one screen:
 - The Vita: the front screen's keys work (tried on a Vita with CI's build,
   2026-12-09). To check: the rear touchpad stays out (SDL's "Back" panel),
   and the keys at 16:9 (above).
-- Sliders: a tap or a drag on the bar to set it; swiping on an option's row.
+- Swiping on an option's row to step it.
 - The colour chart, the controls page's cells, the cheats' letters, the
   pink slip's stake and the showroom cars (turned by a drag): no pointer
   way yet. SELECT4..SELECT7 have no prompt to tap.

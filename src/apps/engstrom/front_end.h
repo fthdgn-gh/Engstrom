@@ -96,6 +96,12 @@ public:
     // The mouse moved to x, y (no button held): the row or button under it
     // taken, as a move would (docs/port/touch.md, "Mouse").
     void hover(float x, float y, float reach);
+    // A finger (or the left button) down at x, y: on a bar (a meter, a
+    // slider), the bar is held and set there, and true (that finger then
+    // gives no tap or swipe); its moves drag it until it is let go.
+    bool pressBar(float x, float y, float reach);
+    void dragBar(float x);
+    void releaseBar();
 
     // A race to run: its loading screen is up (the app loads and runs it,
     // then calls raceEnded).
@@ -474,6 +480,7 @@ private:
     // A tap's row or button taken now and chosen once drawn (its window's).
     play::FrontEndWindow::PointerOutcome later_;
     std::string laterWindow_;  // "" none; kLaterMessage: the message box's YES / NO
+    std::string barWindow_;  // the window whose bar a finger holds
     static constexpr const char* kLaterMessage = "\x01message";
     bool laterStepped_ = false, laterDrawn_ = false;
     std::function<void()> saveOptions_;

@@ -4,6 +4,7 @@
 #include "core/text.h"
 #include "input/controls.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <map>
 #include <sstream>
@@ -88,6 +89,25 @@ KeyScript::KeyScript(const std::string& script) {
             steps_.push_back(s);
             continue;
         }
+        // "drag:<x>:<y>:<x2>:<y2>[:<seconds>]": a finger moved from one to the other.
+        if (word.rfind("drag:", 0) == 0) {
+            const std::string bad = "--keys: bad drag '" + word + "'";
+            char* end = nullptr;
+            s.kind = Step::Kind::Tap;
+            s.drag = true;
+            float* at[4] = {&s.x, &s.y, &s.x2, &s.y2};
+            const char* from = word.c_str() + 5;
+            for (int i = 0; i < 4; ++i) {
+                *at[i] = std::strtof(from, &end);
+                if (!end || end == from || (i < 3 && *end != ':')) throw std::invalid_argument(bad);
+                from = end + 1;
+            }
+            s.seconds = 0.3;
+            if (*end == ':') s.seconds = std::strtod(end + 1, &end);
+            if (!end || *end != '\0' || s.seconds <= 0) throw std::invalid_argument(bad);
+            steps_.push_back(s);
+            continue;
+        }
         // "hover:<x>:<y>": the mouse moved there; "wheel:<notches>": its wheel turned.
         if (word.rfind("hover:", 0) == 0) {
             char* end = nullptr;
@@ -154,9 +174,15 @@ KeyScript::Due KeyScript::update(double now, platform::Window& window, const std
         if (heldAxis_ >= 0) window.scriptPadAxis(platform::GamepadAxis(heldAxis_), 0.0f);
         heldButton_ = heldAxis_ = -1;
     }
+    if (fingerDown_ && fingerDrag_) {
+        const double span = releaseAt_ - dragFrom_;
+        const float k = span > 0 ? float(std::min(1.0, (now - dragFrom_) / span)) : 1.0f;
+        fingerX_ = dragX0_ + (dragX1_ - dragX0_) * k, fingerY_ = dragY0_ + (dragY1_ - dragY0_) * k;
+        window.scriptPointer(platform::PointerEvent::Kind::Move, fingerX_, fingerY_);
+    }
     if (fingerDown_ && now >= releaseAt_) {
         window.scriptPointer(platform::PointerEvent::Kind::Up, fingerX_, fingerY_);
-        fingerDown_ = false;
+        fingerDown_ = fingerDrag_ = false;
     }
     while (next_ < steps_.size() && held_ == platform::Key::Count && heldButton_ < 0 && heldAxis_ < 0 && !fingerDown_ &&
            now >= readyAt_) {
@@ -205,6 +231,7 @@ KeyScript::Due KeyScript::update(double now, platform::Window& window, const std
             case Step::Kind::Tap:
                 window.scriptPointer(platform::PointerEvent::Kind::Down, s.x, s.y);
                 fingerDown_ = true, fingerX_ = s.x, fingerY_ = s.y;
+                fingerDrag_ = s.drag, dragX0_ = s.x, dragY0_ = s.y, dragX1_ = s.x2, dragY1_ = s.y2, dragFrom_ = now;
                 releaseAt_ = now + s.seconds;
                 readyAt_ = releaseAt_ + kGap;
                 break;

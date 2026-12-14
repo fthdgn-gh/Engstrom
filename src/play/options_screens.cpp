@@ -195,6 +195,9 @@ OptionsScreens::Result OptionsScreens::stepAudio(FrontEndWindow& w, frontend::Ui
     if (focus_->focused("MUSIC_BUT")) slide(options_.music, held, seconds);
     if (focus_->focused("SFX_BUT")) slide(options_.sfx, held, seconds);
     if (focus_->focused("SPEECH_BUT")) slide(options_.speech, held, seconds);
+    w.takeBarValue("MUSIC", options_.music);
+    w.takeBarValue("SFX", options_.sfx);
+    w.takeBarValue("SPEECH", options_.speech);
     w.screen().setValue("MUSIC", options_.music);
     w.screen().setValue("SFX", options_.sfx);
     w.screen().setValue("SPEECH", options_.speech);
@@ -245,6 +248,7 @@ size_t OptionsScreens::languageIndex() const {
 OptionsScreens::Result OptionsScreens::stepGame(FrontEndWindow& w, frontend::UiCode code, const frontend::UiKeys& held,
                                                 float seconds, frontend::UiSounds& sounds) {
     if (focus_->focused("SENSITIVITY_BUT")) slide(steering_, held, seconds);
+    w.takeBarValue("STEERING", steering_);
     // LEFT or RIGHT flips the focused row's setting at once.
     if (code == frontend::UiCode::Left || code == frontend::UiCode::Right) {
         bool flipped = true;
@@ -522,6 +526,8 @@ OptionsScreens::Result OptionsScreens::stepGraphics(FrontEndWindow& w, frontend:
     // BRIGHTNESS is live; TRACK DETAIL waits for DONE.
     if (focus_->focused("BRIGHT_BUT")) slide(options_.brightness, held, seconds);
     if (focus_->focused("DETAIL_BUT")) slide(detail_, held, seconds);
+    w.takeBarValue("BRIGHT", options_.brightness);
+    w.takeBarValue("DETAIL", detail_);
     if (code == frontend::UiCode::Left || code == frontend::UiCode::Right) {
         bool changed = true;
         if (focus_->focused("SHADOWS_BUT")) {
@@ -592,6 +598,8 @@ OptionsScreens::Result OptionsScreens::stepWheel(FrontEndWindow& w, frontend::Ui
     // Everything here is a working copy until DONE; BACK leaves it.
     if (focus_->focused("STRENGTH_BUT")) slide(working_.forceFeedbackStrength, held, seconds);
     if (focus_->focused("SENSITIVITY_BUT")) slide(working_.steeringSensitivity, held, seconds);
+    w.takeBarValue("STRENGTH", working_.forceFeedbackStrength);
+    w.takeBarValue("SENSITIVITY", working_.steeringSensitivity);
     if (code == frontend::UiCode::Select) {
         if (focus_->focused("STEERINGWHEEL_BUT")) working_.useWheel = !working_.useWheel;
         if (focus_->focused("SPEEDSENSITIVE_BUT")) working_.speedDependentSteering = !working_.speedDependentSteering;

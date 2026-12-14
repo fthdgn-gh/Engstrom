@@ -145,7 +145,8 @@ The game's testing options (developer builds only):
   `pad_start`, `pad_back`, `pad_lb`, `pad_rb`, `pad_lt`, `pad_rt`, and
   `pad_unplug` / `pad_plug` disconnect and connect it. `word:seconds`
   holds a key or pad button that long (`up:20` drives a race).
-  `tap:<x>:<y>` taps there, `hover:<x>:<y>` moves the mouse there (no
+  `tap:<x>:<y>` taps there, `drag:<x>:<y>:<x2>:<y2>` moves a finger from
+  one to the other, `hover:<x>:<y>` moves the mouse there (no
   button held) and `wheel:<notches>` turns its wheel (window fractions;
   docs/port/touch.md). On the
   arcade race list, `arcade:<n>` runs arcade race n (any series; the

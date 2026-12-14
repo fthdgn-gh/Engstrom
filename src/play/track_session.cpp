@@ -1735,14 +1735,33 @@ void TrackSession::takeGestures() {
     // took the finger (Android's back gesture).
     const platform::Devices& devices = window_.devices();
     const float sw = float(config_.screen.windowWidth), sh = float(config_.screen.windowHeight);
+    const float left = (sw - config_.screen.layoutWidth()) * 0.5f;
+    // A finger down on an options page's bar holds it (no tap or swipe).
+    if (touchKeys_ && !touchKeys_->shown() && pause_ && pause_->frozen()) {
+        for (const platform::PointerEvent& e : devices.pointerEvents) {
+            using Kind = platform::PointerEvent::Kind;
+            if (e.kind == Kind::Down && !barFinger_ && pause_->pressBar(e.at.x * sw - left, e.at.y * sh, 0.09f * sh)) {
+                barFinger_ = e.at.id;
+                gestures_.capture(e.at.id);
+            } else if (barFinger_ && *barFinger_ == e.at.id && e.kind != Kind::Down) {
+                if (!e.canceled) pause_->dragBar(e.at.x * sw - left);
+                if (e.kind == Kind::Up) {
+                    pause_->releaseBar();
+                    barFinger_.reset();
+                }
+            }
+        }
+    } else if (barFinger_) {
+        if (pause_) pause_->releaseBar();
+        barFinger_.reset();
+    }
     const auto gestures = gestures_.update(devices.pointerEvents, window_.timeSeconds(), sw / std::max(sh, 1.0f));
     if (!touchKeys_ || touchKeys_->shown()) return;
-    const float left = (sw - config_.screen.layoutWidth()) * 0.5f;
     for (const input::Gesture& g : gestures) {
         if (pause_ && pause_->frozen()) {
             if (g.kind == input::Gesture::Kind::Swipe) {
                 pause_->swipe(g.dx, g.dy);
-            } else {
+            } else if (g.kind == input::Gesture::Kind::Tap) {
                 const auto none = [](const std::string&) { return std::string(); };
                 pause_->tap(
                     g.x * sw - left, g.y * sh,

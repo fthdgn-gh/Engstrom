@@ -506,6 +506,23 @@ void PauseMenu::hover(float x, float y, float reach) {
     if (w->hover(w->touched(x, y, none, reach))) sounds_.play("SELECT");
 }
 
+bool PauseMenu::pressBar(float x, float y, float reach) {
+    releaseBar();
+    if (state_ != State::OptionsPage) return false;
+    FrontEndWindow* w = pointerWindow();
+    if (!w || w->transitions().running()) return false;
+    const auto none = [](const std::string&) { return std::string(); };
+    return w->pressBar(w->touched(x, y, none, reach), x);
+}
+
+void PauseMenu::dragBar(float x) {
+    if (FrontEndWindow* w = pointerWindow()) w->dragBar(x);
+}
+
+void PauseMenu::releaseBar() {
+    if (FrontEndWindow* w = pointerWindow()) w->releaseBar();
+}
+
 void PauseMenu::swipe(int dx, int dy) {
     touched_.left = touched_.left || dx < 0, touched_.right = touched_.right || dx > 0;
     touched_.up = touched_.up || dy < 0, touched_.down = touched_.down || dy > 0;

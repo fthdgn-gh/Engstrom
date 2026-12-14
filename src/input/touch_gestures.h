@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <map>
+#include <set>
 #include <vector>
 
 namespace input {
@@ -29,6 +30,9 @@ public:
     // over height) wide: the gestures they end or make. A swipe is given
     // once, as soon as it is long enough; that finger then taps no more.
     std::vector<Gesture> update(const std::vector<platform::PointerEvent>& events, double now, float aspect);
+    // A finger something else holds (a bar it drags): no tap or swipe from
+    // it until it is let go. May come before the update that sees it down.
+    void capture(uint64_t id) { captured_.insert(id); }
 
 private:
     struct Track {
@@ -37,6 +41,7 @@ private:
         bool swiped = false;
     };
     std::map<uint64_t, Track> tracks_;
+    std::set<uint64_t> captured_;
 };
 
 } // namespace input

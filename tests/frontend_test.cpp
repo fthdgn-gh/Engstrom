@@ -626,6 +626,20 @@ void testPointerTarget() {
     check(t.row < 0 && t.button.empty(), "pointer: beyond the widest row, nothing");
     t = pointerTarget(items, 640, 310, 30, prompt);
     check(t.action == "BACK", "pointer: a prompt's caption beside it");
+    PointerItem bar;  // VOL_BUT's bar, between its minus and plus
+    bar.bar = "meter", bar.element = "VOL", bar.x = 120, bar.y = 248, bar.w = 150, bar.h = 8;
+    items.push_back(bar);
+    t = pointerTarget(items, 195, 250, 30, none);
+    check(t.bar == "VOL" && t.button == "VOL_BUT" && std::fabs(barValue(t, 195) - 0.5f) < 1e-4f,
+          "pointer: a bar's middle: half, its button taken");
+    check(barValue(t, 100) == 0.0f && barValue(t, 400) == 1.0f, "pointer: a bar's value stops at its ends");
+    t = pointerTarget(items, 195, 240, 30, none);
+    check(t.bar == "VOL", "pointer: a thin bar answers a finger high");
+    t = pointerTarget(items, 150, 264, 30, none);
+    check(t.bar.empty() && t.button == "DONE_BUT", "pointer: ... not over a button's own box");
+    t = pointerTarget(items, 105, 252, 30, none);
+    check(t.bar.empty() && t.arrow == -1, "pointer: the minus beside it still steps");
+    items.pop_back();
     items[3].visible = false;
     t = pointerTarget(items, 160, 132, 30, none);
     check(t.arrow == 0, "pointer: a hidden arrow makes no pair (the value line no longer answers)");

@@ -55,6 +55,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -642,6 +643,7 @@ SessionEnd runSession(Session& session) {
     [[maybe_unused]] int probe = 0;                              // (testing) the device's render probe
     platform::InputState input;
     float wheelNotches = 0.0f;  // the mouse wheel's turns not yet given as moves
+    std::optional<uint64_t> barFinger;  // the finger (or mouse) holding a menu's bar
     if (reloaded) {
         // The press that left the MODS screen counts no more: keys and
         // buttons still down are taken as held since before.
@@ -922,6 +924,22 @@ SessionEnd runSession(Session& session) {
             const float sw = float(settings.windowWidth), sh = float(settings.windowHeight);
             const float left = (sw - settings.layoutWidth()) * 0.5f;
             const auto action = [&](const std::string& texture) { return promptPictures->action(texture); };
+            // A finger down on a bar (a slider) holds it: set where it is,
+            // dragged while it moves, no tap or swipe from it.
+            for (const platform::PointerEvent& e : window->devices().pointerEvents) {
+                using Kind = platform::PointerEvent::Kind;
+                if (e.kind == Kind::Down && !barFinger &&
+                    frontEnd.pressBar(e.at.x * sw - left, e.at.y * sh, 0.09f * sh)) {
+                    barFinger = e.at.id;
+                    gestures.capture(e.at.id);
+                } else if (barFinger && *barFinger == e.at.id && e.kind == Kind::Move) {
+                    frontEnd.dragBar(e.at.x * sw - left);
+                } else if (barFinger && *barFinger == e.at.id && e.kind == Kind::Up) {
+                    if (!e.canceled) frontEnd.dragBar(e.at.x * sw - left);
+                    frontEnd.releaseBar();
+                    barFinger.reset();
+                }
+            }
             for (const input::Gesture& g :
                  gestures.update(window->devices().pointerEvents, window->timeSeconds(), sw / std::max(sh, 1.0f))) {
                 if (g.kind == input::Gesture::Kind::Tap) {
@@ -935,7 +953,7 @@ SessionEnd runSession(Session& session) {
                     latched.back = latched.back || t.back;
                     for (size_t i = 0; i < t.extra.size(); ++i) latched.extra[i] = latched.extra[i] || t.extra[i];
                     latchedPress = true;
-                } else {
+                } else if (g.kind == input::Gesture::Kind::Swipe) {
                     latched.left = latched.left || g.dx < 0;
                     latched.right = latched.right || g.dx > 0;
                     latched.up = latched.up || g.dy < 0;

@@ -248,6 +248,9 @@ public:
         bool across = false;  // a horizontal menu's row (LEFT / RIGHT between them)
         std::string texture;  // lower case; "" none
         bool button = false;  // a Button element (focus among them: frontend::ButtonFocus)
+        // "meter" or "slider": a horizontal bar whose value (setValue) a
+        // finger can set; "" anything else.
+        std::string bar;
     };
     const std::vector<Drawn>& drawn() const { return drawn_; }
     // A menu whose rows the code fits to its box (the high scores' names):

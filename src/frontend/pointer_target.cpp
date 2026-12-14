@@ -103,16 +103,31 @@ PointerTarget pointerTarget(const std::vector<PointerItem>& items, float x, floa
         if (x < z.x0 || x >= z.x1 || y < z.y0 || y >= z.y1) continue;
         if (!best || std::fabs(y - z.cy) < std::fabs(y - best->cy)) best = &z;
     }
-    // Only its padding: a row or button touched on its own box wins (DONE
-    // just under a slider's minus).
-    if (best && !(x >= best->tx0 && x < best->tx1 && std::fabs(y - best->cy) < best->h * 0.5f)) {
+    // A row or button touched on its own box (no padding).
+    const auto onOwnBox = [&] {
         for (const PointerItem& d : items) {
             if (!d.visible || isArrow(d) || !(d.button || (d.row >= 0 && !d.menu.empty()))) continue;
-            if (x >= d.x && x < d.x + d.w && y >= d.y && y < d.y + d.h) {
-                best = nullptr;
-                break;
-            }
+            if (x >= d.x && x < d.x + d.w && y >= d.y && y < d.y + d.h) return true;
         }
+        return false;
+    };
+    // A bar, on its box a finger high: where along it (a meter's value runs
+    // across its whole box, a slider's knob stops 8 % short of each end).
+    for (const PointerItem& d : items) {
+        if (d.bar.empty() || !d.visible || d.w <= 0.0f) continue;
+        const float cy = d.y + d.h * 0.5f, half = std::max(d.h, reach) * 0.5f;
+        if (x < d.x || x >= d.x + d.w || std::fabs(y - cy) >= half) continue;
+        if ((y < d.y || y >= d.y + d.h) && onOwnBox()) continue;  // (only its padding)
+        const float end = d.bar == "slider" ? 0.08f * d.w : 0.0f;
+        out.bar = d.element, out.barFrom = d.x + end, out.barTo = d.x + d.w - end;
+        owner(items, Zone{d.x, d.x + d.w, d.y, d.y + d.h, d.x, d.x + d.w, cy, d.h, 0.0f, 0, false}, out);
+        if (!out.button.empty()) out.valueRow = true;
+        return out;
+    }
+    // Only its padding: a row or button touched on its own box wins (DONE
+    // just under a slider's minus).
+    if (best && !(x >= best->tx0 && x < best->tx1 && std::fabs(y - best->cy) < best->h * 0.5f) && onOwnBox()) {
+        best = nullptr;
     }
     if (best) {
         out.arrow = best->arrow != 0 ? best->arrow : (x < best->mid ? -1 : 1);

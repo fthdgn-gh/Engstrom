@@ -1967,6 +1967,28 @@ void FrontEnd::hover(float x, float y, float reach) {
     if (w.hover(w.touched(x, y, none, reach))) touchMoved_ = true;
 }
 
+bool FrontEnd::pressBar(float x, float y, float reach) {
+    releaseBar();
+    if (navigator_.frozen() || navigator_.message() || navigator_.pending()) return false;
+    const std::string name = navigator_.top();
+    if (name.empty()) return false;
+    play::FrontEndWindow& w = window(name);
+    if (w.transitions().running()) return false;
+    const auto none = [](const std::string&) { return std::string(); };
+    if (!w.pressBar(w.touched(x, y, none, reach), x)) return false;
+    barWindow_ = name;
+    return true;
+}
+
+void FrontEnd::dragBar(float x) {
+    if (!barWindow_.empty() && barWindow_ == navigator_.top()) window(barWindow_).dragBar(x);
+}
+
+void FrontEnd::releaseBar() {
+    if (const auto it = windows_.find(core::toLower(barWindow_)); it != windows_.end() && it->second) it->second->releaseBar();
+    barWindow_.clear();
+}
+
 void FrontEnd::stepInfo(const std::string& name, const std::string& kind, frontend::UiCode code, float seconds) {
     play::FrontEndWindow& w = window(name);
     const auto go = [&](const char* action) {

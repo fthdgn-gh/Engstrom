@@ -117,6 +117,11 @@ public:
     // The mouse moved to x, y with no button held: the row or button under
     // it taken (as the front end's hover).
     void hover(float x, float y, float reach);
+    // A finger down on an options page's bar: held, set there and dragged
+    // (as the front end's); true when it was a bar.
+    bool pressBar(float x, float y, float reach);
+    void dragBar(float x);
+    void releaseBar();
 
     // Over the race's frame (after its HUD).
     void draw(gfx::Device& device, float width, float height, float elapsed, float frameSeconds);

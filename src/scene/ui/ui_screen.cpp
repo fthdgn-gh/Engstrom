@@ -1034,7 +1034,7 @@ void UiScreen::drawMenu(gfx::Device& device, const assets::UiElement& e, State& 
         // box) and slid in.
         if (v.revealed - float(i) >= 1.0f) {
             const bool textured = !it.unselected.empty() || !it.selected.empty();
-            Drawn row{bx, 0, bw, 0, e.id, i, !vertical, {}};
+            Drawn row{bx, 0, bw, 0, e.id, i, !vertical, {}, false, {}};
             if (vertical) {
                 const float tall = centred ? ih * H + 2.0f : pitch;
                 row.y = y - tall * 0.5f, row.h = tall;
@@ -1258,7 +1258,7 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
             sp.width = w;
         }
         const bool additive = e.find("Additive") != nullptr;
-        if (type == "button") drawn_.push_back({x, y, w, h, e.id, -1, false, "", true});
+        if (type == "button") drawn_.push_back({x, y, w, h, e.id, -1, false, "", true, ""});
 
         if (type == "movie") {
             // The movie's picture across the element (its Colour is not used).
@@ -1296,7 +1296,12 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
         colour[3] *= alpha;
         const assets::UiProperty* tp = e.find("Texture");
         const std::string texName = !s.texture.empty() ? s.texture : tp && !tp->values.empty() ? tp->values[0] : "";
-        if (!texName.empty() && type != "menu") drawn_.push_back({x, y, w, h, e.id, -1, false, core::toLower(texName)});
+        if (!texName.empty() && type != "menu") drawn_.push_back({x, y, w, h, e.id, -1, false, core::toLower(texName), false, ""});
+        if (type == "meter" || type == "slider") {
+            const assets::UiProperty* k = e.find(type == "meter" ? "MeterType" : "SliderType");
+            const bool vertical = k && !k->values.empty() && core::toLower(k->values[0]) == "vertical";
+            if (!vertical) drawn_.push_back({x, y, w, h, e.id, -1, false, "", false, type});
+        }
         const assets::UiProperty* uvs = e.find("UVs");
         float uv[4] = {number(uvs, 0, 0.0f), number(uvs, 2, 0.0f), number(uvs, 1, 1.0f), number(uvs, 3, 1.0f)};
         if (s.hasUVs) {  // (u0, v0, u1, v1) from u0 u1 v0 v1

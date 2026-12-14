@@ -19,6 +19,7 @@ struct PointerItem {
     std::string menu;                  // a row's menu (the list it counts as), "" none
     std::string texture;               // lower case; "" none
     bool button = false;               // a Button element
+    std::string bar;                   // "meter" or "slider": a horizontal bar with a value; "" none
     bool visible = true;
 };
 
@@ -31,13 +32,23 @@ struct PointerTarget {
     std::string action;   // a key prompt's UI action (SELECT, BACK...); "" none
     int arrow = 0;        // a value stepped: -1 back, 1 on (its row or button above)
     bool slider = false;  // ... a slider's - or + (it moves while held)
+    std::string bar;      // a bar touched (its element; its row or button above as for arrows)
+    float barFrom = 0, barTo = 0;  // ... its value's track: 0 at barFrom, 1 at barTo (pixels)
 };
+
+// A bar's value at x: where along its track (0..1).
+inline float barValue(const PointerTarget& t, float x) {
+    const float v = t.barTo > t.barFrom ? (x - t.barFrom) / (t.barTo - t.barFrom) : 0.0f;
+    return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v;
+}
 
 // The target at x, y. `reach`: how big a finger is (pixels): arrows,
 // buttons and prompts smaller than that answer within it. An option's
 // value line (‹ value ›) answers anywhere between its arrows: the left half
 // steps back, the right half on. A menu's rows answer across the width of
-// its widest row. `promptAction`: a picture's UI action, "" none.
+// its widest row. A bar (a meter, a slider) answers on its box, a finger
+// high at least, and gives where along it. `promptAction`: a picture's UI
+// action, "" none.
 PointerTarget pointerTarget(const std::vector<PointerItem>& items, float x, float y, float reach,
                             const std::function<std::string(const std::string&)>& promptAction);
 

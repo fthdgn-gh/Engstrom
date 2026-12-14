@@ -160,7 +160,7 @@ FrontEndWindow::Touched FrontEndWindow::touched(float x, float y,
         frontend::PointerItem i;
         i.x = d.x, i.y = d.y, i.w = d.w, i.h = d.h;
         i.element = d.element, i.row = d.row, i.across = d.across;
-        i.texture = d.texture, i.button = d.button;
+        i.texture = d.texture, i.button = d.button, i.bar = d.bar;
         i.visible = screen_->visible(d.element);
         if (d.row >= 0) {
             const std::string leader = menus_->leaderOf(d.element);
@@ -174,7 +174,36 @@ FrontEndWindow::Touched FrontEndWindow::touched(float x, float y,
     if (const frontend::Menu* menu = t.menu.empty() ? nullptr : menus_->find(t.menu)) out.selected = menu->selected();
     out.action = t.action, out.arrow = t.arrow, out.slider = t.slider;
     out.button = t.button, out.valueRow = t.valueRow;
+    out.bar = t.bar, out.barFrom = t.barFrom, out.barTo = t.barTo;
     return out;
+}
+
+bool FrontEndWindow::pressBar(const Touched& t, float x) {
+    if (t.bar.empty()) return false;
+    if (frontend::Menu* menu = t.menu.empty() ? nullptr : menus_->find(t.menu)) {
+        if (t.row >= 0 && t.row != t.selected) menu->moveTo(t.row);
+    }
+    if (frontend::ButtonFocus* focus = frontend::ButtonFocus::of(screen_->window())) {
+        if (!t.button.empty() && focus->shown(t.button) && !focus->focused(t.button)) focus->request(t.button);
+    }
+    grabbed_ = t.bar, grabFrom_ = t.barFrom, grabTo_ = t.barTo;
+    dragBar(x);
+    return true;
+}
+
+void FrontEndWindow::dragBar(float x) {
+    if (grabbed_.empty()) return;
+    frontend::PointerTarget t;
+    t.barFrom = grabFrom_, t.barTo = grabTo_;
+    barValues_[grabbed_] = frontend::barValue(t, x);
+}
+
+bool FrontEndWindow::takeBarValue(const std::string& id, float& value) {
+    const auto it = barValues_.find(id);
+    if (it == barValues_.end()) return false;
+    value = it->second;
+    barValues_.erase(it);
+    return true;
 }
 
 FrontEndWindow::PointerOutcome FrontEndWindow::tap(const Touched& t) {
