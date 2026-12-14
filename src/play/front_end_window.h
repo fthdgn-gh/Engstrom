@@ -110,7 +110,9 @@ public:
     // finger is. False: no bar there (the press is a tap's or a swipe's).
     // The page's code takes the value (takeBarValue, takeChartPoint).
     bool pressBar(const Touched& t, float x, float y);
-    void dragBar(float x, float y);
+    // True when a bar's value moved to another of its tenths (a tick to
+    // hear).
+    bool dragBar(float x, float y);
     void releaseBar() { grabbed_.clear(); }
     bool barHeld() const { return !grabbed_.empty(); }
     // The value a finger gave bar `id` since asked last: into `value`.
@@ -134,6 +136,7 @@ private:
     float grabFrom_ = 0, grabTo_ = 0;            // ... its track
     float grabTop_ = 0, grabBottom_ = 0;         // ... a chart's rows (0: a bar)
     std::map<std::string, float> barValues_;     // values given by fingers, not taken yet
+    float lastBar_ = -1.0f;                      // the held bar's value given last
     std::map<std::string, std::pair<float, float>> chartPoints_;  // the same, charts'
 };
 

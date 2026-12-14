@@ -189,22 +189,27 @@ bool FrontEndWindow::pressBar(const Touched& t, float x, float y) {
     }
     grabbed_ = t.bar, grabFrom_ = t.barFrom, grabTo_ = t.barTo;
     grabTop_ = t.barTop, grabBottom_ = t.barBottom;
+    lastBar_ = -1.0f;
     dragBar(x, y);
     return true;
 }
 
-void FrontEndWindow::dragBar(float x, float y) {
-    if (grabbed_.empty()) return;
+bool FrontEndWindow::dragBar(float x, float y) {
+    if (grabbed_.empty()) return false;
     frontend::PointerTarget t;
     t.barFrom = grabFrom_, t.barTo = grabTo_;
     if (grabBottom_ > grabTop_) {
         frontend::PointerTarget down;
         down.barFrom = grabTop_, down.barTo = grabBottom_;
         chartPoints_[grabbed_] = {frontend::barValue(t, x), frontend::barValue(down, y)};
-        return;
+        return false;
     }
     // (To the bars' tenths: the pages show ten blocks.)
-    barValues_[grabbed_] = std::round(frontend::barValue(t, x) * 10.0f) / 10.0f;
+    const float v = std::round(frontend::barValue(t, x) * 10.0f) / 10.0f;
+    barValues_[grabbed_] = v;
+    const bool moved = lastBar_ >= 0.0f && v != lastBar_;
+    lastBar_ = v;
+    return moved;
 }
 
 bool FrontEndWindow::takeChartPoint(const std::string& id, float& across, float& down) {

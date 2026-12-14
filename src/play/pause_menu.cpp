@@ -547,7 +547,7 @@ void PauseMenu::releaseHold() {
 }
 
 void PauseMenu::dragBar(float x, float y) {
-    if (FrontEndWindow* w = pointerWindow()) w->dragBar(x, y);
+    if (FrontEndWindow* w = pointerWindow(); w && w->dragBar(x, y)) sounds_.play("SELECT");  // (a tick a block)
 }
 
 void PauseMenu::releaseBar() {

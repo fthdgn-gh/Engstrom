@@ -71,7 +71,7 @@ No overlay: the player touches the game's own screens.
 - **Bars**: a finger (or the left button) down on a slider's bar (a
   `Meter` or `Slider` element; a finger high at least, not over a row's or
   button's own box) sets it there, to its tenths (the pages show ten
-  blocks), and holds it: the value follows the
+  blocks; the move sound once for each block it crosses), and holds it: the value follows the
   finger until it lifts, and that finger makes no tap or swipe. Its row or
   button is taken. The page takes the value as it takes a held key's
   (`FrontEndWindow::takeBarValue`); the pause's pages the same.

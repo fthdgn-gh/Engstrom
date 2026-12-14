@@ -2041,7 +2041,7 @@ void FrontEnd::dragBar(float x, float y) {
         turnX_ = x, turnY_ = y;
         return;
     }
-    window(barWindow_).dragBar(x, y);
+    if (window(barWindow_).dragBar(x, y)) sounds_.play("SELECT");  // (a tick a block)
 }
 
 void FrontEnd::releaseBar() {
