@@ -73,6 +73,7 @@ bool allowedPath(const std::string& p, const CarPackage& pkg) {
     return false;
 }
 
+#if !defined(__vita__) && !defined(__psp__)  // unpacking is off there
 // A program, an archive or a script under a car file's name.
 bool looksForeign(const uint8_t* b, size_t n) {
     const auto starts = [&](const char* sig, size_t len) { return n >= len && std::memcmp(b, sig, len) == 0; };
@@ -84,6 +85,7 @@ bool looksForeign(const uint8_t* b, size_t n) {
            starts("PK\x03\x04", 4) || starts("#!", 2) || starts("Rar!", 4) || starts("7z\xbc\xaf", 4) ||
            starts("\xca\xfe\xba\xbe", 4) || starts("\xcf\xfa\xed\xfe", 4);
 }
+#endif
 
 // A name in the game's text files: quotes have no escapes there, so a
 // name's own quotes are dropped.

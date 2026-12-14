@@ -53,6 +53,9 @@ esac
 TARGET=$platform-$arch
 [ "$platform" = ps5 ] && TARGET=ps5 # one CPU: the target is the console
 [ "$platform" = vita ] && TARGET=vita
+# macOS: built for the port's oldest macOS (CMakePresets.json), not the
+# runner's, or every FFmpeg object makes the linker warn.
+[ "$platform" = macos ] && export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-11.0}"
 
 PREFIX=${1:-$ROOT/build/deps/ffmpeg-$TARGET}
 WORK=$ROOT/build/deps/ffmpeg-src

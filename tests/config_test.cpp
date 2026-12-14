@@ -158,8 +158,9 @@ int main() {
                 auto [it, added] = used.emplace(std::make_tuple(kind, c.index, sign), action);
                 clash = clash || (!added && it->second != action);
                 // A whole axis clashes with either of its halves and they with it.
-                for (int other : sign == 0 ? std::initializer_list<int>{-1, 1} : std::initializer_list<int>{0}) {
-                    const auto o = used.find(std::make_tuple(kind, c.index, other));
+                const int others[2] = {sign == 0 ? -1 : 0, 1};
+                for (int i = 0; i < (sign == 0 ? 2 : 1); ++i) {
+                    const auto o = used.find(std::make_tuple(kind, c.index, others[i]));
                     clash = clash || (o != used.end() && o->second != action);
                 }
             };

@@ -1367,7 +1367,7 @@ private:
     void ensureTargets(Uint32 width, Uint32 height) {
         // The sample count wanted, as many as the GPU has for both formats.
         SDL_GPUSampleCount count = SDL_GPU_SAMPLECOUNT_1;
-        for (const auto [n, c] : {std::pair{8, SDL_GPU_SAMPLECOUNT_8}, std::pair{4, SDL_GPU_SAMPLECOUNT_4},
+        for (const auto& [n, c] : {std::pair{8, SDL_GPU_SAMPLECOUNT_8}, std::pair{4, SDL_GPU_SAMPLECOUNT_4},
                                   std::pair{2, SDL_GPU_SAMPLECOUNT_2}}) {
             if (msaaWanted_ >= n && SDL_GPUTextureSupportsSampleCount(device_, colourFormat_, c) &&
                 SDL_GPUTextureSupportsSampleCount(device_, depthFormat_, c)) {

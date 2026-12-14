@@ -10,7 +10,6 @@ namespace game {
 
 namespace {
 
-constexpr size_t kHeaderSize = 100;
 constexpr size_t kBlockSize = 0x1efc;
 constexpr size_t kBlockHeader = 12;
 constexpr int kEntriesPerBlock = 240;

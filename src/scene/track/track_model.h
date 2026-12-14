@@ -300,12 +300,12 @@ private:
         int flags = 0;                      // 1 x, 2 y, 4 z, 8 nod
         float rate[3] = {}, phase[3] = {};  // rad/s, rad
         float nod = 0;                      // 200 x NOD_ANG: a swing of sin(phase) x nod x 0.02 rad
-        core::Mat4 pivot, fromPivot;        // the node's world placement at load, and its inverse
+        core::Mat4 pivot{}, fromPivot{};    // the node's world placement at load, and its inverse
         int parent = -1;                    // a spinning node above it
-        core::Mat4 frame;                   // this frame: load world -> turned world (with its parents')
+        core::Mat4 frame{};                 // this frame: load world -> turned world (with its parents')
         // On a moving object's rider: the rider's frame at load, and the
         // turn in it (placeRiders applies it).
-        core::Mat4 toRider, fromRider, inRider;
+        core::Mat4 toRider{}, fromRider{}, inRider{};
         bool onRider = false;
         std::vector<SpinDraw> draws, flares;  // its own, when not on a rider
     };

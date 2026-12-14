@@ -47,7 +47,7 @@ public:
     private:
         FrameStats* stats_;  // none: diagnostics off
         Part part_;
-        std::chrono::steady_clock::time_point start_;
+        std::chrono::steady_clock::time_point start_{};
         uint32_t draws_ = 0;
     };
 
