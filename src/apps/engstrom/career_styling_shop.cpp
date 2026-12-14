@@ -513,6 +513,8 @@ CareerStylingShop::Choice CareerStylingShop::stepDecals(play::FrontEndWindow& w,
     if (decalChart_) {
         // The colour under the chart's cursor, on the vinyl.
         chart_.step(held_, seconds_);
+        if (float across = 0, down = 0; w.takeChartPoint("DECAL_COLOUR_CHART", across, down))
+            chart_.pointAt(across, down);
         w.screen().setChartCursor("DECAL_COLOUR_CHART", chart_.column(), chart_.row(), frontend::ColourChart::kColumns,
                                   chart_.pulse());
         w.screen().setText("DECAL_COLOUR_GRIDX", "X" + std::to_string(chart_.column()));

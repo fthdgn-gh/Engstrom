@@ -249,7 +249,7 @@ public:
         std::string texture;  // lower case; "" none
         bool button = false;  // a Button element (focus among them: frontend::ButtonFocus)
         // "meter" or "slider": a horizontal bar whose value (setValue) a
-        // finger can set; "" anything else.
+        // finger can set; "colourchart": a chart whose cell it can; "" else.
         std::string bar;
     };
     const std::vector<Drawn>& drawn() const { return drawn_; }

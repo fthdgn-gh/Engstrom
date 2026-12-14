@@ -1989,13 +1989,13 @@ bool FrontEnd::pressBar(float x, float y, float reach) {
     play::FrontEndWindow& w = window(name);
     if (w.transitions().running()) return false;
     const auto none = [](const std::string&) { return std::string(); };
-    if (!w.pressBar(w.touched(x, y, none, reach), x)) return false;
+    if (!w.pressBar(w.touched(x, y, none, reach), x, y)) return false;
     barWindow_ = name;
     return true;
 }
 
-void FrontEnd::dragBar(float x) {
-    if (!barWindow_.empty() && barWindow_ == navigator_.top()) window(barWindow_).dragBar(x);
+void FrontEnd::dragBar(float x, float y) {
+    if (!barWindow_.empty() && barWindow_ == navigator_.top()) window(barWindow_).dragBar(x, y);
 }
 
 void FrontEnd::releaseBar() {

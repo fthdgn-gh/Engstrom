@@ -98,4 +98,9 @@ uint32_t ColourChart::colour() const {
     return pack(c[0], c[1], c[2]);
 }
 
+void ColourChart::pointAt(float across, float down) {
+    column_ = std::clamp(int(across * float(kColumns)), 0, kColumns - 1);
+    row_ = std::clamp(int(down * float(kRows)), 0, kRows - 1);
+}
+
 } // namespace frontend

@@ -652,6 +652,15 @@ void testPointerTarget() {
     t = pointerTarget(items, 720, 140, 30, none);
     check(t.button == "CELL_B", "pointer: ... below the last, its padding");
     items.pop_back(), items.pop_back();
+    PointerItem chart;
+    chart.bar = "colourchart", chart.element = "CHART", chart.x = 800, chart.y = 300, chart.w = 98, chart.h = 46;
+    items.push_back(chart);
+    t = pointerTarget(items, 849, 323, 30, none);
+    check(t.bar == "CHART" && t.barTop == 300 && t.barBottom == 346 && std::fabs(barValue(t, 849) - 0.5f) < 1e-4f,
+          "pointer: a colour chart: its box, across and down");
+    t = pointerTarget(items, 849, 350, 30, none);
+    check(t.bar.empty(), "pointer: ... its own box only (no finger's padding)");
+    items.pop_back();
     items[3].visible = false;
     t = pointerTarget(items, 160, 132, 30, none);
     check(t.arrow == 0, "pointer: a hidden arrow makes no pair (the value line no longer answers)");
@@ -667,6 +676,13 @@ void testColourChart() {
     check(ColourChart::cell(3, 11) == 0xffff6d00u, "colour chart: red to yellow, k = 3 gives 109 green");
     check(ColourChart::cell(45, 11) == 0xff808080u && ColourChart::cell(45, 0) == 0xffffffffu,
           "colour chart: the grey block");
+    ColourChart p;
+    p.pointAt(0.0f, 0.0f);
+    check(p.column() == 0 && p.row() == 0, "colour chart: a finger at its corner: the first cell");
+    p.pointAt(0.5f, 0.999f);
+    check(p.column() == 24 && p.row() == 22, "colour chart: a finger's place: its cell (49 across, 23 down)");
+    p.pointAt(1.0f, 1.0f);
+    check(p.column() == 48 && p.row() == 22, "colour chart: the far edge: the last cell");
     ColourChart c;
     c.find(0xffbf0000u);  // the chart's own red (255 x 0.75)
     // Row 10's (255, 2, 2) is within 7 of red and comes first, row by row.

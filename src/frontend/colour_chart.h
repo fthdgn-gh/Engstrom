@@ -26,6 +26,9 @@ public:
     // Time passes: a held direction moves the cursor a cell, then waits
     // 0.03 s; the pulse runs (0 to 1 in 0.5 s, again).
     void step(const UiKeys& held, float seconds);
+    // The cursor to the cell at `across`, `down` (0..1 over the chart: a
+    // finger's place on it).
+    void pointAt(float across, float down);
     // The colour chosen: the cell's x 0.75 per channel.
     uint32_t colour() const;
 

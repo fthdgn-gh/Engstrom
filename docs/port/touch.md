@@ -39,6 +39,9 @@ No overlay: the player touches the game's own screens.
   it moved, so the window shows it and plays its sound as for a key. A
   button whose value arrows or slider step (an option) is only taken; any
   other is then chosen, as a row is.
+- **Colour charts** (the paint shop's, the vinyls'): a finger down on the
+  chart puts the cursor on the cell under it and drags it (as a bar); the
+  colour shows at once, as with the keys, and OK keeps it.
 - **Close buttons**: buttons padded to a finger's height overlap where
   they sit close; the one touched on its own box answers, else the nearest.
 - **The controls page** keeps its own focus (`ControlsScreen::point`): a
@@ -164,7 +167,7 @@ player 1's, in a race on one screen:
   2026-12-09). To check: the rear touchpad stays out (SDL's "Back" panel),
   and the keys at 16:9 (above).
 - Swiping on an option's row to step it.
-- The colour chart, the cheats' letters, the
+- The cheats' letters, the
   pink slip's stake and the showroom cars (turned by a drag): no pointer
   way yet. SELECT4..SELECT7 have no prompt to tap.
 - Long lists: a drag to scroll (a swipe moves one row).

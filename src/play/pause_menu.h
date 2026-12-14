@@ -120,7 +120,7 @@ public:
     // A finger down on an options page's bar: held, set there and dragged
     // (as the front end's); true when it was a bar.
     bool pressBar(float x, float y, float reach);
-    void dragBar(float x);
+    void dragBar(float x, float y);
     void releaseBar();
 
     // Over the race's frame (after its HUD).

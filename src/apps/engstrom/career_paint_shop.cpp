@@ -204,6 +204,7 @@ CareerPaintShop::Choice CareerPaintShop::stepChart(play::FrontEndWindow& w, fron
     using C = frontend::UiCode;
     game::career::CarRecord& r = car();
     chart_.step(held_, seconds_);
+    if (float across = 0, down = 0; w.takeChartPoint("SELCOLOUR", across, down)) chart_.pointAt(across, down);
     w.screen().setChartCursor("SELCOLOUR", chart_.column(), chart_.row(), frontend::ColourChart::kColumns,
                               chart_.pulse());
     w.screen().setText("GRIDX", "X" + std::to_string(chart_.column()));

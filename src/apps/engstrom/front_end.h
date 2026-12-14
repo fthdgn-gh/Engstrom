@@ -100,7 +100,7 @@ public:
     // slider), the bar is held and set there, and true (that finger then
     // gives no tap or swipe); its moves drag it until it is let go.
     bool pressBar(float x, float y, float reach);
-    void dragBar(float x);
+    void dragBar(float x, float y);
     void releaseBar();
 
     // A race to run: its loading screen is up (the app loads and runs it,

@@ -512,11 +512,11 @@ bool PauseMenu::pressBar(float x, float y, float reach) {
     FrontEndWindow* w = pointerWindow();
     if (!w || w->transitions().running()) return false;
     const auto none = [](const std::string&) { return std::string(); };
-    return w->pressBar(w->touched(x, y, none, reach), x);
+    return w->pressBar(w->touched(x, y, none, reach), x, y);
 }
 
-void PauseMenu::dragBar(float x) {
-    if (FrontEndWindow* w = pointerWindow()) w->dragBar(x);
+void PauseMenu::dragBar(float x, float y) {
+    if (FrontEndWindow* w = pointerWindow()) w->dragBar(x, y);
 }
 
 void PauseMenu::releaseBar() {

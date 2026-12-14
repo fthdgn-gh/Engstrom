@@ -118,8 +118,14 @@ PointerTarget pointerTarget(const std::vector<PointerItem>& items, float x, floa
         const float cy = d.y + d.h * 0.5f, half = std::max(d.h, reach) * 0.5f;
         if (x < d.x || x >= d.x + d.w || std::fabs(y - cy) >= half) continue;
         if ((y < d.y || y >= d.y + d.h) && onOwnBox()) continue;  // (only its padding)
+        const bool chart = d.bar == "colourchart";
+        if (chart && (y < d.y || y >= d.y + d.h)) continue;  // (a grid: its own box only)
         const float end = d.bar == "slider" ? 0.08f * d.w : 0.0f;
         out.bar = d.element, out.barFrom = d.x + end, out.barTo = d.x + d.w - end;
+        if (chart) {
+            out.barTop = d.y, out.barBottom = d.y + d.h;
+            return out;
+        }
         owner(items, Zone{d.x, d.x + d.w, d.y, d.y + d.h, d.x, d.x + d.w, cy, d.h, 0.0f, 0, false}, out);
         if (!out.button.empty()) out.valueRow = true;
         return out;

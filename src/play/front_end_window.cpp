@@ -175,10 +175,11 @@ FrontEndWindow::Touched FrontEndWindow::touched(float x, float y,
     out.action = t.action, out.arrow = t.arrow, out.slider = t.slider;
     out.button = t.button, out.valueRow = t.valueRow;
     out.bar = t.bar, out.barFrom = t.barFrom, out.barTo = t.barTo;
+    out.barTop = t.barTop, out.barBottom = t.barBottom;
     return out;
 }
 
-bool FrontEndWindow::pressBar(const Touched& t, float x) {
+bool FrontEndWindow::pressBar(const Touched& t, float x, float y) {
     if (t.bar.empty()) return false;
     if (frontend::Menu* menu = t.menu.empty() ? nullptr : menus_->find(t.menu)) {
         if (t.row >= 0 && t.row != t.selected) menu->moveTo(t.row);
@@ -187,16 +188,31 @@ bool FrontEndWindow::pressBar(const Touched& t, float x) {
         if (!t.button.empty() && focus->shown(t.button) && !focus->focused(t.button)) focus->request(t.button);
     }
     grabbed_ = t.bar, grabFrom_ = t.barFrom, grabTo_ = t.barTo;
-    dragBar(x);
+    grabTop_ = t.barTop, grabBottom_ = t.barBottom;
+    dragBar(x, y);
     return true;
 }
 
-void FrontEndWindow::dragBar(float x) {
+void FrontEndWindow::dragBar(float x, float y) {
     if (grabbed_.empty()) return;
     frontend::PointerTarget t;
     t.barFrom = grabFrom_, t.barTo = grabTo_;
+    if (grabBottom_ > grabTop_) {
+        frontend::PointerTarget down;
+        down.barFrom = grabTop_, down.barTo = grabBottom_;
+        chartPoints_[grabbed_] = {frontend::barValue(t, x), frontend::barValue(down, y)};
+        return;
+    }
     // (To the bars' tenths: the pages show ten blocks.)
     barValues_[grabbed_] = std::round(frontend::barValue(t, x) * 10.0f) / 10.0f;
+}
+
+bool FrontEndWindow::takeChartPoint(const std::string& id, float& across, float& down) {
+    const auto it = chartPoints_.find(id);
+    if (it == chartPoints_.end()) return false;
+    across = it->second.first, down = it->second.second;
+    chartPoints_.erase(it);
+    return true;
 }
 
 bool FrontEndWindow::takeBarValue(const std::string& id, float& value) {

@@ -933,9 +933,9 @@ SessionEnd runSession(Session& session) {
                     barFinger = e.at.id;
                     gestures.capture(e.at.id);
                 } else if (barFinger && *barFinger == e.at.id && e.kind == Kind::Move) {
-                    frontEnd.dragBar(e.at.x * sw - left);
+                    frontEnd.dragBar(e.at.x * sw - left, e.at.y * sh);
                 } else if (barFinger && *barFinger == e.at.id && e.kind == Kind::Up) {
-                    if (!e.canceled) frontEnd.dragBar(e.at.x * sw - left);
+                    if (!e.canceled) frontEnd.dragBar(e.at.x * sw - left, e.at.y * sh);
                     frontEnd.releaseBar();
                     barFinger.reset();
                 }

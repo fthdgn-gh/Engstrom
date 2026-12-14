@@ -1297,6 +1297,7 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
         const assets::UiProperty* tp = e.find("Texture");
         const std::string texName = !s.texture.empty() ? s.texture : tp && !tp->values.empty() ? tp->values[0] : "";
         if (!texName.empty() && type != "menu") drawn_.push_back({x, y, w, h, e.id, -1, false, core::toLower(texName), false, ""});
+        if (type == "colourchart") drawn_.push_back({x, y, w, h, e.id, -1, false, "", false, type});
         if (type == "meter" || type == "slider") {
             const assets::UiProperty* k = e.find(type == "meter" ? "MeterType" : "SliderType");
             const bool vertical = k && !k->values.empty() && core::toLower(k->values[0]) == "vertical";

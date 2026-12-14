@@ -19,7 +19,7 @@ struct PointerItem {
     std::string menu;                  // a row's menu (the list it counts as), "" none
     std::string texture;               // lower case; "" none
     bool button = false;               // a Button element
-    std::string bar;                   // "meter" or "slider": a horizontal bar with a value; "" none
+    std::string bar;                   // "meter", "slider": a horizontal bar; "colourchart": a grid; "" none
     bool visible = true;
 };
 
@@ -34,6 +34,7 @@ struct PointerTarget {
     bool slider = false;  // ... a slider's - or + (it moves while held)
     std::string bar;      // a bar touched (its element; its row or button above as for arrows)
     float barFrom = 0, barTo = 0;  // ... its value's track: 0 at barFrom, 1 at barTo (pixels)
+    float barTop = 0, barBottom = 0;  // ... a chart's: its rows from barTop to barBottom (0 for a bar)
 };
 
 // A bar's value at x: where along its track (0..1).

@@ -1744,7 +1744,7 @@ void TrackSession::takeGestures() {
                 barFinger_ = e.at.id;
                 gestures_.capture(e.at.id);
             } else if (barFinger_ && *barFinger_ == e.at.id && e.kind != Kind::Down) {
-                if (!e.canceled) pause_->dragBar(e.at.x * sw - left);
+                if (!e.canceled) pause_->dragBar(e.at.x * sw - left, e.at.y * sh);
                 if (e.kind == Kind::Up) {
                     pause_->releaseBar();
                     barFinger_.reset();
