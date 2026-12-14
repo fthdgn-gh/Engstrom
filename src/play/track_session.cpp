@@ -1586,9 +1586,12 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
         // (Its small image made from the previous frame before this one begins.)
         if (focusing) focused = depthOfField_->prepare(motionBlur_->previous());
     }
-    std::optional<FrameStats::Timer> frames(std::in_place, frameStats_, FrameStats::Part::Frames);
-    if (!device_.beginFrame(frame)) return;
-    frames.reset();
+    bool begun = false;
+    {
+        const FrameStats::Timer t(frameStats_, FrameStats::Part::Frames);
+        begun = device_.beginFrame(frame);
+    }
+    if (!begun) return;
     {
         const FrameStats::Timer t(frameStats_, FrameStats::Part::Track);
         track_->draw(device_);
@@ -1631,7 +1634,7 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
             dv.focus = followedPoint_ + core::Vec3{0.0f, 100.0f, 0.0f};  // the car's point 1 m up
             depthOfField_->blend(dv);
         }
-        frames.emplace(frameStats_, FrameStats::Part::Frames);
+        const FrameStats::Timer t(frameStats_, FrameStats::Part::Frames);
         device_.endFrame();
         // The exposure measures the image before it is shown (the game's
         // shows the gain of the measurement before).
@@ -1641,7 +1644,6 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
         toWindow.target = {};
         drawing = device_.beginFrame(toWindow);
         if (drawing) motionBlur_->present(gain, cut);
-        frames.reset();
     }
     // The road shot with a car right over the camera: black (cameras.md, "TV shots").
     if (drawing && tvShot && tv_.black()) drawBlack();
