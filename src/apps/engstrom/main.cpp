@@ -47,6 +47,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
@@ -946,10 +947,6 @@ SessionEnd runSession(Session& session) {
             // back) button is BACK.
             if (input.hovered) frontEnd.hover(input.hoverX * sw - left, input.hoverY * sh, 0.04f * sh);
             wheelNotches = std::clamp(wheelNotches + input.wheel, -3.0f, 3.0f);
-            if ((wheelNotches >= 1.0f || wheelNotches <= -1.0f) && !latched.up && !latched.down) {  // (one a step)
-                (wheelNotches > 0.0f ? latched.up : latched.down) = true;
-                wheelNotches -= wheelNotches > 0.0f ? 1.0f : -1.0f;
-            }
             if (input.mouseBack) {
                 latched.back = true;
                 latchedPress = true;
@@ -973,7 +970,14 @@ SessionEnd runSession(Session& session) {
         while (pending >= kStep) {
             ++steps;
             const frontend::UiKeys stepKeys = latched;
-            frontEnd.step(uiInput.step(stepKeys, kStep), keys, latchedPress, held, kStep);
+            frontend::UiCode code = uiInput.step(stepKeys, kStep);
+            // The wheel's notches: a move each, one a step (not a held key's
+            // repeat wait), when nothing else is given.
+            if (code == frontend::UiCode::None && std::fabs(wheelNotches) >= 1.0f) {
+                code = wheelNotches > 0.0f ? frontend::UiCode::Up : frontend::UiCode::Down;
+                wheelNotches -= wheelNotches > 0.0f ? 1.0f : -1.0f;
+            }
+            frontEnd.step(code, keys, latchedPress, held, kStep);
             // Taps are used up; held directions carry on into the next step.
             latched = {};
             latched.left = keys.left, latched.right = keys.right, latched.up = keys.up, latched.down = keys.down;

@@ -595,6 +595,8 @@ void testPointerTarget() {
     PointerItem p;
     p.texture = "ui_back", p.element = "BACKP", p.x = 600, p.y = 300, p.w = 20, p.h = 20;
     add(p);
+    b.element = "DONE_BUT", b.y = 262, b.w = 60;  // (just under the slider's minus)
+    add(b);
 
     PointerTarget t = pointerTarget(items, 285, 132, 30, none);
     check(t.arrow == 1 && t.button == "GEARS_BUT" && t.valueRow, "pointer: a right arrow steps its button's value on");
@@ -604,6 +606,10 @@ void testPointerTarget() {
     check(t.arrow == 1 && t.button == "MAP_BUT", "pointer: the right half on (a pair found either way round)");
     t = pointerTarget(items, 105, 252, 30, none);
     check(t.arrow == -1 && t.slider && t.button == "VOL_BUT", "pointer: a slider's minus");
+    t = pointerTarget(items, 105, 264, 30, none);
+    check(t.arrow == 0 && t.button == "DONE_BUT" && !t.valueRow, "pointer: a button's own box beats a minus's padding");
+    t = pointerTarget(items, 105, 248, 30, none);
+    check(t.arrow == -1 && t.slider, "pointer: ... the minus itself still answers");
     t = pointerTarget(items, 150, 105, 30, none);
     check(t.arrow == 0 && t.button == "GEARS_BUT" && t.valueRow, "pointer: a button's name: the button (a value row)");
     t = pointerTarget(items, 540, 405, 30, none);

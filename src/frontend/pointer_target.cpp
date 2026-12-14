@@ -13,6 +13,7 @@ namespace {
 // minus or plus.
 struct Zone {
     float x0, x1, y0, y1;  // where it answers
+    float tx0, tx1;        // its pictures' own span (y: cy +- h/2), not padded
     float cy, h;           // its line's middle and its pictures' height
     float mid;             // a pair's middle (left of it steps back); unused otherwise
     int arrow;             // a lone control's direction; 0: a pair
@@ -43,8 +44,8 @@ std::vector<Zone> zones(const std::vector<PointerItem>& items, float reach) {
             if (partner < items.size()) {
                 const PointerItem& o = items[partner];
                 paired[partner] = true;
-                out.push_back({d.x - pad(d.w), o.x + o.w + pad(o.w), cy - halfTall, cy + halfTall, cy, d.h,
-                               (d.x + o.x + o.w) * 0.5f, 0, false});
+                out.push_back({d.x - pad(d.w), o.x + o.w + pad(o.w), cy - halfTall, cy + halfTall, d.x, o.x + o.w, cy,
+                               d.h, (d.x + o.x + o.w) * 0.5f, 0, false});
                 continue;
             }
         }
@@ -57,8 +58,8 @@ std::vector<Zone> zones(const std::vector<PointerItem>& items, float reach) {
                 isPartner = true;
         }
         if (isPartner) continue;
-        out.push_back({d.x - pad(d.w), d.x + d.w + pad(d.w), cy - halfTall, cy + halfTall, cy, d.h, 0.0f,
-                       d.texture == "ui_opts_minus" ? -1 : 1, d.texture != "ui_arrows"});
+        out.push_back({d.x - pad(d.w), d.x + d.w + pad(d.w), cy - halfTall, cy + halfTall, d.x, d.x + d.w, cy, d.h,
+                       0.0f, d.texture == "ui_opts_minus" ? -1 : 1, d.texture != "ui_arrows"});
     }
     return out;
 }
@@ -101,6 +102,17 @@ PointerTarget pointerTarget(const std::vector<PointerItem>& items, float x, floa
     for (const Zone& z : all) {
         if (x < z.x0 || x >= z.x1 || y < z.y0 || y >= z.y1) continue;
         if (!best || std::fabs(y - z.cy) < std::fabs(y - best->cy)) best = &z;
+    }
+    // Only its padding: a row or button touched on its own box wins (DONE
+    // just under a slider's minus).
+    if (best && !(x >= best->tx0 && x < best->tx1 && std::fabs(y - best->cy) < best->h * 0.5f)) {
+        for (const PointerItem& d : items) {
+            if (!d.visible || isArrow(d) || !(d.button || (d.row >= 0 && !d.menu.empty()))) continue;
+            if (x >= d.x && x < d.x + d.w && y >= d.y && y < d.y + d.h) {
+                best = nullptr;
+                break;
+            }
+        }
     }
     if (best) {
         out.arrow = best->arrow != 0 ? best->arrow : (x < best->mid ? -1 : 1);

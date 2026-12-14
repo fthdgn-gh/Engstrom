@@ -196,9 +196,7 @@ FrontEndWindow::PointerOutcome FrontEndWindow::tap(const Touched& t) {
     if (!t.button.empty()) {
         if (!focus || !focus->shown(t.button)) return out;
         if (focus->focused(t.button) && !focus->requested()) {
-            // (An option's name: its value is the arrows'; SELECT there may
-            // mean NEXT, as on the host's setup.)
-            out.keys.select = !t.valueRow;
+            out.keys.select = true;  // (as ENTER on it)
         } else {
             focus->request(t.button);
             out.button = t.button;
