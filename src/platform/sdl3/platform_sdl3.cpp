@@ -26,6 +26,9 @@
 #ifdef SDL_PLATFORM_IOS
 #include "ios_picked_folder.h"
 #endif
+#ifdef SDL_PLATFORM_MACOS
+#include "macos_picked_folder.h"
+#endif
 
 #ifdef __SWITCH__
 #include "switch_controllers.h"
@@ -858,7 +861,7 @@ std::vector<std::string> preferredLanguages() {
 }
 
 bool canPickGameFolder() {
-#if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS)
+#if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS) || defined(SDL_PLATFORM_MACOS)
     return true;
 #else
     return false;
@@ -871,6 +874,8 @@ std::string pickedGameFolder(bool& readable) {
     return android_picked::folder(readable);
 #elif defined(SDL_PLATFORM_IOS)
     return ios_picked::folder(readable);
+#elif defined(SDL_PLATFORM_MACOS)
+    return macos_picked::folder(readable);
 #else
     return {};
 #endif
@@ -881,15 +886,25 @@ void pickGameFolder() {
     android_picked::pick();
 #elif defined(SDL_PLATFORM_IOS)
     ios_picked::pick();
+#elif defined(SDL_PLATFORM_MACOS)
+    macos_picked::pick();
+#endif
+}
+
+void forgetPickedGameFolder() {
+#ifdef SDL_PLATFORM_MACOS
+    macos_picked::forget();
 #endif
 }
 
 FolderPick folderPickState() {
-#if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS)
-#ifdef SDL_PLATFORM_ANDROID
+#if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS) || defined(SDL_PLATFORM_MACOS)
+#if defined(SDL_PLATFORM_ANDROID)
     const int state = android_picked::pickState();
-#else
+#elif defined(SDL_PLATFORM_IOS)
     const int state = ios_picked::pickState();
+#else
+    const int state = macos_picked::pickState();
 #endif
     switch (state) {
         case 1:

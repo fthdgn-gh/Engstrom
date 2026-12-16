@@ -48,6 +48,8 @@ place_picked = "the folder you chose"
 verdict_no_access = "can no longer be read (choose it again)"
 todo_pick = "Or choose the folder your Juiced files are in, wherever it is on the device: the Juiced folder itself (the one with scripts.dat in it)."
 footer_choose = "Tap the screen or press a button to choose the folder. Back quits."
+todo_desktop_pick = "Or choose your Juiced folder (the one with scripts.dat in it) wherever it is: Engstrom remembers it."
+footer_choose_desktop = "Click or press a key to choose the folder. Esc quits."
 
 [[language]]
 id = "french"
@@ -92,6 +94,8 @@ place_picked = "le dossier que vous avez choisi"
 verdict_no_access = "n'est plus lisible (choisissez-le à nouveau)"
 todo_pick = "Ou choisissez le dossier où se trouvent vos fichiers de Juiced, où qu'il soit sur l'appareil : le dossier de Juiced lui-même (celui qui contient scripts.dat)."
 footer_choose = "Touchez l'écran ou appuyez sur un bouton pour choisir le dossier. Retour pour quitter."
+todo_desktop_pick = "Ou choisissez votre dossier Juiced (celui qui contient scripts.dat), où qu'il soit : Engstrom le mémorise."
+footer_choose_desktop = "Cliquez ou appuyez sur une touche pour choisir le dossier. Échap pour quitter."
 
 [[language]]
 id = "german"
@@ -136,6 +140,8 @@ place_picked = "der von Ihnen gewählte Ordner"
 verdict_no_access = "nicht mehr lesbar (wählen Sie ihn erneut)"
 todo_pick = "Oder wählen Sie den Ordner mit Ihren Juiced-Dateien, wo auch immer er auf dem Gerät liegt: den Juiced-Ordner selbst (den mit scripts.dat darin)."
 footer_choose = "Tippen Sie auf den Bildschirm oder drücken Sie einen Knopf, um den Ordner zu wählen. Zurück beendet."
+todo_desktop_pick = "Oder wählen Sie Ihren Juiced-Ordner (den mit scripts.dat darin), wo auch immer er liegt: Engstrom merkt ihn sich."
+footer_choose_desktop = "Klicken oder eine Taste drücken, um den Ordner zu wählen. Esc beendet."
 
 [[language]]
 id = "italian"
@@ -180,6 +186,8 @@ place_picked = "la cartella che hai scelto"
 verdict_no_access = "non è più leggibile (sceglila di nuovo)"
 todo_pick = "Oppure scegli la cartella in cui si trovano i file di Juiced, ovunque sia sul dispositivo: proprio la cartella di Juiced (quella che contiene scripts.dat)."
 footer_choose = "Tocca lo schermo o premi un pulsante per scegliere la cartella. Indietro per uscire."
+todo_desktop_pick = "Oppure scegli la tua cartella di Juiced (quella che contiene scripts.dat), ovunque sia: Engstrom la ricorda."
+footer_choose_desktop = "Fai clic o premi un tasto per scegliere la cartella. Esc per uscire."
 
 [[language]]
 id = "spanish"
@@ -224,6 +232,8 @@ place_picked = "la carpeta que elegiste"
 verdict_no_access = "ya no se puede leer (elígela de nuevo)"
 todo_pick = "O elige la carpeta donde están tus archivos de Juiced, esté donde esté en el dispositivo: la propia carpeta de Juiced (la que contiene scripts.dat)."
 footer_choose = "Toca la pantalla o pulsa un botón para elegir la carpeta. Atrás para salir."
+todo_desktop_pick = "O elige tu carpeta de Juiced (la que contiene scripts.dat), esté donde esté: Engstrom la recuerda."
+footer_choose_desktop = "Haz clic o pulsa una tecla para elegir la carpeta. Esc para salir."
 
 [[language]]
 id = "czech"
@@ -268,6 +278,8 @@ place_picked = "složka, kterou jste vybrali"
 verdict_no_access = "už ji nelze číst (vyberte ji znovu)"
 todo_pick = "Nebo vyberte složku se soubory hry Juiced, ať je v zařízení kdekoli: přímo složku Juiced (tu, ve které je scripts.dat)."
 footer_choose = "Klepněte na obrazovku nebo stiskněte tlačítko a vyberte složku. Zpět ukončí."
+todo_desktop_pick = "Nebo vyberte svou složku Juiced (tu, ve které je scripts.dat), ať je kdekoli: Engstrom si ji zapamatuje."
+footer_choose_desktop = "Kliknutím nebo stisknutím klávesy vyberete složku. Esc ukončí."
 
 [[language]]
 id = "polish"
@@ -312,6 +324,8 @@ place_picked = "wybrany przez ciebie folder"
 verdict_no_access = "nie można go już odczytać (wybierz go ponownie)"
 todo_pick = "Albo wybierz folder z plikami gry Juiced, gdziekolwiek jest na urządzeniu: sam folder Juiced (ten, w którym jest scripts.dat)."
 footer_choose = "Dotknij ekranu lub naciśnij przycisk, aby wybrać folder. Wstecz kończy."
+todo_desktop_pick = "Albo wybierz swój folder Juiced (ten, w którym jest scripts.dat), gdziekolwiek jest: Engstrom go zapamięta."
+footer_choose_desktop = "Kliknij lub naciśnij klawisz, aby wybrać folder. Esc kończy."
 
 [[language]]
 id = "russian"
@@ -356,3 +370,5 @@ place_picked = "выбранная вами папка"
 verdict_no_access = "больше не читается (выберите её снова)"
 todo_pick = "Или выберите папку с файлами Juiced, где бы она ни была на устройстве: саму папку Juiced (ту, в которой есть scripts.dat)."
 footer_choose = "Коснитесь экрана или нажмите кнопку, чтобы выбрать папку. «Назад» — выход."
+todo_desktop_pick = "Или выберите свою папку Juiced (ту, в которой есть scripts.dat), где бы она ни была: Engstrom её запомнит."
+footer_choose_desktop = "Щёлкните или нажмите клавишу, чтобы выбрать папку. Esc — выход."

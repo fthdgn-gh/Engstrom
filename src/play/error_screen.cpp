@@ -178,7 +178,12 @@ std::vector<Line> layout(const Problem& p, const ErrorLanguage& language, const 
     const std::string settings = platform::settingsFolder();
     if (!settings.empty()) add(text(Message::text("footer_log", {Message::plain(settings + "engstrom.log")})), kDim);
     gap();
-    add(text(Message::text(chooseFolder ? "footer_choose" : "footer_quit")), kHeading);
+    // Choosing: by a tap and Back on a phone, by a click and Esc on a
+    // desktop (one with no system place for the game's files).
+    const char* footer = !chooseFolder                               ? "footer_quit"
+                         : platform::gameFolderHints().empty()       ? "footer_choose_desktop"
+                                                                     : "footer_choose";
+    add(text(Message::text(footer)), kHeading);
     return lines;
 }
 
@@ -197,6 +202,12 @@ bool anyHeld(const platform::Devices& d) {
         if (std::any_of(stick.buttons.begin(), stick.buttons.end(), [](bool b) { return b; })) return true;
     }
     return false;
+}
+
+// A pointer went down this frame: a click (macOS) or a tap.
+bool clicked(const platform::Devices& d) {
+    return std::any_of(d.pointerEvents.begin(), d.pointerEvents.end(),
+                       [](const platform::PointerEvent& e) { return e.kind == platform::PointerEvent::Kind::Down; });
 }
 
 // The languages in the order shown: the wanted ones first.
@@ -275,7 +286,7 @@ ProblemEnd run(const Problem& problem, const ErrorScreenOptions& options) {
                 if (pick == platform::FolderPick::Cancelled) picking = false, released = false;
             } else if (input.keyEscape) {
                 break;
-            } else if (input.touched || (released && held)) {
+            } else if (input.touched || clicked(window->devices()) || (released && held)) {
                 platform::pickGameFolder();
                 picking = true;
             }

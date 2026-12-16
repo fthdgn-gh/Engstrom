@@ -121,6 +121,16 @@
       "displayName": "iOS / iPadOS release (unsigned: signed when installed)",
       "inherits": "ios",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "ios-simulator-arm64",
+      "displayName": "iOS / iPadOS simulator on Apple silicon (to try it on a Mac; no movies)",
+      "inherits": "ios",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_OSX_SYSROOT": "iphonesimulator",
+        "ENGSTROM_FFMPEG_DIR": ""
+      }
     }
   ],
   "buildPresets": [
@@ -136,7 +146,8 @@
     { "name": "macos-arm64-release", "configurePreset": "macos-arm64-release" },
     { "name": "macos-x64", "configurePreset": "macos-x64" },
     { "name": "macos-x64-release", "configurePreset": "macos-x64-release" },
-    { "name": "ios-arm64-release", "configurePreset": "ios-arm64-release", "targets": ["engstrom", "engstrom_port_files"] }
+    { "name": "ios-arm64-release", "configurePreset": "ios-arm64-release", "targets": ["engstrom", "engstrom_port_files"] },
+    { "name": "ios-simulator-arm64", "configurePreset": "ios-simulator-arm64", "targets": ["engstrom", "engstrom_port_files"] }
   ],
   "testPresets": [
     { "name": "windows-x64", "configurePreset": "windows-x64", "output": { "outputOnFailure": true } },

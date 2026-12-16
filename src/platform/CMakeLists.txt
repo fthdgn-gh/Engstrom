@@ -12,6 +12,9 @@ if(ENGSTROM_PLATFORM STREQUAL "sdl3")
         set_source_files_properties(sdl3/ios_picked_folder.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
         target_link_libraries(engstrom_platform PRIVATE "-framework Foundation" "-framework UIKit"
                                                         "-framework UniformTypeIdentifiers")
+    elseif(APPLE)
+        # macOS: the folder dialog (SDL's).
+        target_sources(engstrom_platform PRIVATE sdl3/macos_picked_folder.cpp)
     endif()
 else()
     message(FATAL_ERROR "Unknown ENGSTROM_PLATFORM '${ENGSTROM_PLATFORM}'")

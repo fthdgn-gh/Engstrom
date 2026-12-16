@@ -63,9 +63,13 @@ std::vector<Message> whatToDo() {
         return {Message::text("todo_console_copy", {Message::plain(platform::gameFolderShown())}),
                 Message::text("todo_console_own")};
     }
-    return {Message::text("todo_desktop_put"),
-            Message::text("todo_desktop_game", {Message::text("example_command", {Message::text("example_folder")})}),
-            Message::text("todo_desktop_own")};
+    std::vector<Message> todo = {
+        Message::text("todo_desktop_put"),
+        Message::text("todo_desktop_game", {Message::text("example_command", {Message::text("example_folder")})})};
+    // A desktop with the system's folder dialog (macOS).
+    if (platform::canPickGameFolder()) todo.push_back(Message::text("todo_desktop_pick"));
+    todo.push_back(Message::text("todo_desktop_own"));
+    return todo;
 }
 
 // The install found lacks files Engstrom reads (a copy cut short).
@@ -115,6 +119,7 @@ std::string resolveGameFolder(const std::string& given, const std::string& execu
             throw ProblemError(std::move(p));
         }
         checkComplete(folder, "place_given");
+        platform::forgetPickedGameFolder();  // (tried first, it would hide this one from now on)
         if (!remembered.empty()) {
             std::ofstream out(remembered);
             out << folder << "\n";
@@ -132,7 +137,7 @@ std::string resolveGameFolder(const std::string& given, const std::string& execu
     }
     const GameRegistry registry = readGameRegistry();
     std::vector<std::pair<std::string, const char*>> candidates;
-    // The folder chosen with the system's picker (Android) first.
+    // The folder chosen with the system's picker (Android, iOS, macOS) first.
     bool pickedReadable = true;
     if (platform::canPickGameFolder()) {
         candidates.push_back({platform::pickedGameFolder(pickedReadable), "place_picked"});

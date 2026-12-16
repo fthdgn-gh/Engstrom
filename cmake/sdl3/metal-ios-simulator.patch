@@ -1,0 +1,16 @@
+diff --git a/src/gpu/metal/SDL_gpu_metal.m b/src/gpu/metal/SDL_gpu_metal.m
+index c3871964..88fdfc2c 100644
+--- a/src/gpu/metal/SDL_gpu_metal.m
++++ b/src/gpu/metal/SDL_gpu_metal.m
+@@ -4579,6 +4579,11 @@ static SDL_GPUDevice *METAL_CreateDevice(bool debugMode, bool preferLowPower, SD
+         if (@available(iOS 13.0, tvOS 13.0, *)) {
+             hasHardwareSupport = [device supportsFamily:MTLGPUFamilyApple3];
+         }
++#if TARGET_OS_SIMULATOR
++        // The simulator's device runs on the Mac's GPU but does not report
++        // the Apple GPU families: let it through to try things on a Mac.
++        hasHardwareSupport = true;
++#endif
+ #endif
+ 
+         if (!hasHardwareSupport) {

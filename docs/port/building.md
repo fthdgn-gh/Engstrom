@@ -254,7 +254,7 @@ first argument.
 ### Where Engstrom keeps its files
 
 The user's folder holds `settings.toml`, `controls.toml`,
-`game-folder.txt` and Engstrom's copies of the game's profiles
+`game-folder.txt` (`picked-folder.txt` on macOS: below) and Engstrom's copies of the game's profiles
 (`profiles\`; the game's own SAVE folder is only read). It is the first of:
 
 1. the folder given with `--settings DIR` (made if missing);
@@ -271,6 +271,20 @@ The game logs which one it uses ("user folder: ..."). Other platforms'
 backends give their own system folder (`platform::defaultSettingsFolder`):
 the console ports' save data areas, the phone apps' private storage
 (architecture.md).
+
+**Choosing the game's folder on macOS**: when Engstrom cannot find
+Juiced, its error screen offers macOS's folder dialog (a click or a key;
+Esc quits). The folder chosen is kept as its path in `picked-folder.txt`
+in the user's folder and tried first from then on (before
+`game-folder.txt`); a folder chosen that does not hold Juiced, or holds
+it incompletely, is named on the error screen as "the folder you chose",
+and it can be chosen again. Engstrom is not sandboxed, so the path alone
+is enough; macOS may ask once whether Engstrom may read a folder in
+Documents, Desktop, Downloads or on another drive
+(`src/platform/sdl3/macos_picked_folder.cpp`, SDL's dialog). Checked
+2026-12-16: the dialog opens as a sheet over the error screen, and a
+folder kept is found at the next start; choosing in the dialog by hand is
+still to be tried.
 
 The original game's saves (to bring its profiles over) are read, never
 written: on Windows from its own folder (`%APPDATA%\THQ\Juiced\SAVE`),
@@ -420,6 +434,11 @@ The desktops' SDL is 3.4 (`cmake/Dependencies.cmake`), with our fixes in
   wrote past the heap's end and crashed. The patch makes room for the
   whole draw first, moving to new heaps and binding every table again
   when it lacks it. Not in SDL's main branch (2026-12-04).
+- `metal-ios-simulator.patch`: SDL_gpu's Metal backend wants a device of
+  GPU family Apple3, which the iOS simulator's (the Mac's GPU) does not
+  report, so not even the error screen got a window. The
+  patch lets the simulator through (`TARGET_OS_SIMULATOR` only: a device
+  is checked as before), to try the iOS port on a Mac (ios.md).
 
 On Windows Engstrom asks SDL for Vulkan, the backend the renderer is
 checked on most (SDL 3.4 would take Direct3D 12 first). Direct3D 12, with

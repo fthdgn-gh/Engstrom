@@ -6,10 +6,10 @@ and SDL_gpu draws with Metal. The touch controls are Android's
 (docs/port/touch.md): menus by tapping, the race keys, tilt steering by the
 accelerometer; pads through Apple's Game Controller framework.
 
-Status: started 2026-12-14, written on Windows and not yet built: CI's
-`ios` job is its first build (allowed to fail until it passes). It has
-not run on a device or the simulator, so it is not in releases
-(`.github/workflows/release.yml`).
+Status: started 2026-12-14, written on Windows; CI's `ios` job builds it
+(allowed to fail). It runs in the simulator (2026-12-16: the error screen,
+and the folder picker opens over it, drawn; below, "Trying it on a Mac"), not yet on a device, so it is not in
+releases (`.github/workflows/release.yml`).
 
 ## What it needs
 
@@ -48,6 +48,32 @@ its top (SDL's base path is the bundle).
 CI (`.github/workflows/build.yml`, the `ios` job, macOS runner) builds the
 same, packs the bundle as an IPA (`Payload/Engstrom.app`, zipped), signs
 it ad hoc and uploads it as `engstrom-<version>-ios`.
+
+### Trying it on a Mac: the simulator
+
+The `ios-simulator-arm64` preset builds the same app for the iOS
+simulator on Apple silicon, without movies (no FFmpeg). SDL_gpu runs there
+only with `cmake/sdl3/metal-ios-simulator.patch` (building.md), and the
+simulator's GPU is the Mac's, so what it draws says little of a device's.
+
+```sh
+cmake --preset ios-simulator-arm64
+cmake --build --preset ios-simulator-arm64
+xcrun simctl boot "iPad Air 11-inch (M3)"          # any iPhone or iPad
+# the device's window: Xcode > Open Developer Tool > Simulator (with no
+# Simulator app installed, the device runs headless: screenshots only)
+xcrun simctl install booted build/ios-simulator-arm64/src/apps/engstrom/Engstrom.app
+xcrun simctl launch --console-pty booted com.fthdgn.engstrom
+```
+
+Folders for the picker go in the Files app's On My iPad (iPhone): the
+`File Provider Storage` folder of the `group.com.apple.FileProvider.LocalStorage`
+container (`xcrun simctl get_app_container booted com.apple.DocumentsApp
+groups`); a copy of the game there (`cp -cR`, an APFS clone) is chosen as
+on a device. The simulator does not hold an app to its sandbox as a
+device does, so a folder read there proves the picker's flow, not the
+security-scoped access (a device's to show). The log is `engstrom.log` in the app's Documents
+(`xcrun simctl get_app_container booted com.fthdgn.engstrom data`).
 
 ## Installing
 
@@ -96,11 +122,12 @@ game, from the error screen (a tap or a button, as on Android).
 
 ## Open
 
-- The folder picker on a device (written, not run).
+- The folder picker: choosing a folder in it (seen opening in the
+  simulator, not yet used), and on a device.
 - `platform::gameFolderShown` is English: into `data/error-screen.toml`
   with the other texts.
-- The first run: on the simulator (needs a simulator build of FFmpeg and a
-  simulator preset) or a device.
+- The first run on a device; in the simulator, the game past the error
+  screen (with a copy of the game picked).
 - The race's touch keys and the safe area (the notch, the home bar).
 - Releases: the IPA in the release once it has run on a device.
 - Pausing when the app goes to the background (SDL's events), and Back
