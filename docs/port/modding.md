@@ -228,14 +228,18 @@ replacement is decoded whole when its bank loads, so it is cut at 20 s
 (`play::kMaxReplacementSeconds`); one that cannot be decoded leaves the
 game's. The cars' sounds stay the game's: the engines, the `3d` and `wet`
 banks (crashes, skids, gears, nitro, the road), and the workshop's horns
-(`carhorn1`-`6` in the UI bank), as do speech and the movies.
+(`carhorn1`-`6` in the UI bank), as do the spoken lines (the streamed
+`speech/*` banks: a later step) and the movies. (`speech` in the tables is
+a sample of the sound banks, not a spoken line.)
 
 A track's title is "artist - title" from its tags, else its title, else
 its file name. Tags are read once and kept in `music-tags.txt` in the
 player's folder (by path, size and time; one no longer found is dropped),
 so a large folder costs one read of each new file. Letters a title has
 that the game's fonts lack are added to them (accents made, other
-alphabets from Engstrom's Noto Sans: `scene::UiScreen::setTextLetters`).
+alphabets from Engstrom's Noto Sans: `scene::UiScreen::setTextLetters`);
+a title in a script Noto Sans lacks too (CJK, emoji) shows the file name
+instead, when that can be drawn.
 Tracks are streamed as they play; a menu track that cannot be decoded is
 dropped from the turn, and with none left the game's loop plays.
 

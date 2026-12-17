@@ -196,7 +196,8 @@ void FrontEndAudio::stepMusic(float seconds) {
 void FrontEndAudio::applyMusicVolume() {
     if (!music_) return;
     audio::VoiceParams params;
-    params.loop = true;  // (the settings are set whole: it keeps looping)
+    params.loop =
+        menuTracks_.empty();  // the game's loop keeps looping (the settings are set whole); a track plays once
     params.volume = musicVolume_ * musicShare_;
     mixer_.set(music_, params);
 }

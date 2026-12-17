@@ -8,6 +8,7 @@
 #include "core/text.h"
 #include "play/music_tags.h"
 #include "play/streamed_sound.h"
+#include "play/text_font.h"
 
 #include <algorithm>
 #include <exception>
@@ -47,6 +48,19 @@ MusicPlayer::MusicPlayer(const std::string& installDir) {
     setPlaylist({});
 }
 
+namespace {
+
+// Every letter of `text` is ASCII or one Engstrom's own font has (the
+// letters the game's fonts lack come from it: scene::UiScreen::setTextLetters).
+bool drawable(const std::string& text) {
+    for (const char32_t c : TextFont::codepoints(text)) {
+        if (c >= 0x80 && !TextFont::covers(c)) return false;
+    }
+    return true;
+}
+
+} // namespace
+
 void MusicPlayer::addFiles() {
     const std::string& user = core::layers().userDir;
     MusicTags tags(user.empty() ? std::string() : user + "music-tags.txt");
@@ -55,12 +69,16 @@ void MusicPlayer::addFiles() {
         Track track;
         track.name = f.id;
         track.path = f.path;
+        const std::string file = f.name.substr(0, f.name.rfind('.'));
         if (!t.artist.empty() && !t.title.empty())
             track.title = t.artist + " - " + t.title;
         else if (!t.title.empty())
             track.title = t.title;
         else
-            track.title = f.name.substr(0, f.name.rfind('.'));
+            track.title = file;
+        // Tags in a script no font here has (CJK, emoji) would be a row of
+        // boxes: the file's name, when it can be drawn.
+        if (!drawable(track.title) && drawable(file)) track.title = file;
         tracks_.push_back(track);
     }
 }
@@ -127,11 +145,28 @@ void MusicPlayer::stop() {
 bool MusicPlayer::update() {
     if (!voice_ || mixer_.playing(voice_)) return false;
     // Ended: played through, or there was nothing to play (no next then:
-    // a soundtrack that cannot be read would run through every track).
+    // a soundtrack that cannot be read would run through every track). An
+    // added file that cannot be is left out of the playlist and the next
+    // plays: once each, not every step.
     const bool failed = stream_ && stream_->failed();
-    if (failed) core::logWarning("music: cannot decode " + tracks_[size_t(current_)].name);
+    bool next = !failed;
+    if (failed) {
+        const Track& t = tracks_[size_t(current_)];
+        core::logWarning("music: cannot decode " + t.name);
+        if (!t.path.empty()) {
+            const auto it = std::find(playlist_.begin(), playlist_.end(), current_);
+            if (it != playlist_.end()) {
+                const size_t at = size_t(it - playlist_.begin());
+                playlist_.erase(it);
+                // next() steps on from position_: to the one that followed it.
+                if (!playlist_.empty() && at <= position_)
+                    position_ = (position_ + playlist_.size() - 1) % playlist_.size();
+                next = true;
+            }
+        }
+    }
     stop();
-    return !failed;
+    return next;
 }
 
 void MusicPlayer::setVolume(float volume) {

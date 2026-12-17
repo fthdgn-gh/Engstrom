@@ -58,6 +58,7 @@
 #include <fstream>
 #include <functional>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -588,14 +589,18 @@ SessionEnd runSession(Session& session) {
     {
         // The players' music titles' letters that the game's fonts lack
         // (an accent, Cyrillic): made, or borrowed from Engstrom's own font.
+        std::set<std::string> seen;
         std::string letters;
         for (const play::MusicPlayer::Track& t : music.tracks()) {
             if (t.path.empty()) continue;
-            for (const unsigned char c : t.title) {
-                if (c >= 0x80) {
-                    letters = letters + t.title;
-                    break;
-                }
+            // Each letter past ASCII once (a UTF-8 sequence: a lead byte and
+            // its continuation bytes).
+            for (size_t i = 0; i < t.title.size();) {
+                size_t n = 1;
+                while (i + n < t.title.size() && (static_cast<unsigned char>(t.title[i + n]) & 0xC0) == 0x80) ++n;
+                const std::string letter = t.title.substr(i, n);
+                if (static_cast<unsigned char>(letter[0]) >= 0x80 && seen.insert(letter).second) letters += letter;
+                i += n;
             }
         }
         scene::UiScreen::setTextLetters(letters,
