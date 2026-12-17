@@ -8,6 +8,11 @@
 // (default 3) at --pitch (playback rate, default 1); a streamed bank's
 // entries (the music, the speech) play their first --seconds once. --wav
 // saves what would play instead (the last one named), 16-bit.
+//
+//   soundcheck --file <sound file> ...
+//
+// decodes each file as a sound pack's is (FFmpeg: docs/port/modding.md,
+// "Sound packs") and prints its rate, channels, length and tags.
 
 #include "assets/audio/audio_bank.h"
 #include "audio/mixer.h"
@@ -29,10 +34,30 @@
 #include <thread>
 #include <vector>
 
+// --file: each file decoded whole and its tags read; 1 if any cannot be.
+int checkFiles(int count, char** paths) {
+    int failed = 0;
+    for (int i = 0; i < count; ++i) {
+        const video::Audio a = video::decodeAudio(paths[i], 0.0, 1e12);
+        if (a.empty() || a.channels < 1 || a.rate == 0) {
+            std::fprintf(stderr, "%s: cannot decode\n", paths[i]);
+            ++failed;
+            continue;
+        }
+        const video::Tags t = video::readTags(paths[i]);
+        std::printf("%s: %u Hz, %d channel(s), %.2f s; artist \"%s\", title \"%s\"\n", paths[i], a.rate, a.channels,
+                    double(a.samples.size() / size_t(a.channels)) / a.rate, t.artist.c_str(), t.title.c_str());
+    }
+    return failed ? 1 : 0;
+}
+
 int main(int argc, char** argv) {
     core::setDiagnostics(true);  // a developer tool: the log's diagnostics too
+    if (argc >= 3 && std::string(argv[1]) == "--file") return checkFiles(argc - 2, argv + 2);
     if (argc < 3) {
-        std::fprintf(stderr, "usage: soundcheck <juiced-folder> <bank> [sample ...] [--pitch p] [--seconds s]\n");
+        std::fprintf(stderr,
+                     "usage: soundcheck <juiced-folder> <bank> [sample ...] [--pitch p] [--seconds s]\n       "
+                     "soundcheck --file <sound file> ...\n");
         return 2;
     }
     const std::filesystem::path folder = std::filesystem::path(argv[1]) / "audio" / argv[2];

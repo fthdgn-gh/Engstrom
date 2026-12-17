@@ -64,6 +64,14 @@ Audio decodeAudio(const std::string& path, double start, double seconds, int tra
 // file's header and seeks: on a slow target, open where it may take a moment.
 std::unique_ptr<AudioReader> openAudio(const std::string& path, double start, double seconds, int track = -1);
 
+// A sound file's tags, as its container or its sound keeps them (ID3 in an
+// MP3, Vorbis comments in Ogg and FLAC, an M4A's): empty where it has none,
+// or the build has no FFmpeg. Reads the file's header only.
+struct Tags {
+    std::string title, artist;
+};
+Tags readTags(const std::string& path);
+
 // Opens a movie file; null when it cannot be read, is of a kind the build
 // does not decode, or the build has no movie support.
 std::unique_ptr<Decoder> open(const std::string& path);

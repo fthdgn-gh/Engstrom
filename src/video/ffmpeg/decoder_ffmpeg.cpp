@@ -430,6 +430,32 @@ std::unique_ptr<AudioReader> openAudio(const std::string& path, double start, do
     return reader;
 }
 
+Tags readTags(const std::string& path) {
+    Tags out;
+    const std::lock_guard<std::mutex> lock(ffmpegLock());
+    av_log_set_level(AV_LOG_ERROR);
+    Input input;
+    AVFormatContext* format = nullptr;
+    if (input.open(format, path) < 0) return out;
+    // The first of each found: an MP3's ID3, a FLAC's and an M4A's tags are
+    // the file's; Ogg keeps its Vorbis comments on the stream.
+    const auto take = [&](const AVDictionary* tags) {
+        const auto get = [&](const char* key) {
+            const AVDictionaryEntry* e = av_dict_get(tags, key, nullptr, 0);
+            return e && e->value ? std::string(e->value) : std::string();
+        };
+        if (out.title.empty()) out.title = get("title");
+        if (out.artist.empty()) out.artist = get("artist");
+        if (out.artist.empty()) out.artist = get("album_artist");
+    };
+    take(format->metadata);
+    for (unsigned i = 0; i < format->nb_streams; ++i) {
+        if (format->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO) take(format->streams[i]->metadata);
+    }
+    avformat_close_input(&format);  // before `input` goes: it may be reading through it
+    return out;
+}
+
 Audio decodeAudio(const std::string& path, double start, double seconds, int track) {
     Audio out;
     const std::unique_ptr<AudioReader> reader = openAudio(path, start, seconds, track);

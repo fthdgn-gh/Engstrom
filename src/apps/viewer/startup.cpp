@@ -35,6 +35,8 @@ void setupLayers(const Options& o, const char* argv0) {
         for (const core::Mod& m : layers.mods) {
             core::logInfo("mod: " + m.name + (m.version.empty() ? "" : " " + m.version) + " (" + m.id + ")");
         }
+        // The player's music/ and sounds/ beside mods/, as the game's.
+        layers.userDir = (fs::absolute(fs::path(dir)).parent_path() / "").u8string();
     }
     core::setLayers(std::move(layers));
 }

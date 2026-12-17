@@ -39,6 +39,7 @@
 #include "play/game_folder.h"
 #include "play/mods_screen.h"
 #include "play/race_setup.h"
+#include "play/text_font.h"
 #include "play/track_session.h"
 #include "play/ui_keys.h"
 #include "profile_store.h"
@@ -50,8 +51,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include <deque>
 #include <ctime>
+#include <deque>
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -263,6 +264,7 @@ void useMods(const std::string& programFolder, const std::string& settingsDir) {
         layers.mods = core::findMods(settingsDir + "mods", &warnings);
         for (const std::string& w : warnings) core::logWarning("mods: " + w);
         for (const core::Mod& m : layers.mods) core::logInfo("mod: " + m.path + " (" + m.name + ")");
+        layers.userDir = settingsDir;  // the player's own music/ and sounds/
     }
     core::setLayers(std::move(layers));
 }
@@ -583,6 +585,22 @@ SessionEnd runSession(Session& session) {
     play::MusicPlayer music(settings.gameDir);
     music.setPlaylist(options.soundtracksOff);
     frontEnd.setMusicPlayer(&music);
+    {
+        // The players' music titles' letters that the game's fonts lack
+        // (an accent, Cyrillic): made, or borrowed from Engstrom's own font.
+        std::string letters;
+        for (const play::MusicPlayer::Track& t : music.tracks()) {
+            if (t.path.empty()) continue;
+            for (const unsigned char c : t.title) {
+                if (c >= 0x80) {
+                    letters = letters + t.title;
+                    break;
+                }
+            }
+        }
+        scene::UiScreen::setTextLetters(letters,
+                                        letters.empty() ? std::vector<uint8_t>() : play::TextFont::fileBytes());
+    }
 
     // The front end steps at 1/60 s, as the game's frame; drawing follows the screen.
     constexpr float kStep = 1.0f / 60.0f;
@@ -643,9 +661,9 @@ SessionEnd runSession(Session& session) {
     [[maybe_unused]] bool probeKeysDown = false;                 // (testing) F9 / SELECT + L last frame
     [[maybe_unused]] int probe = 0;                              // (testing) the device's render probe
     platform::InputState input;
-    float wheelNotches = 0.0f;  // the mouse wheel's turns not yet given as moves
-    std::optional<uint64_t> barFinger;  // the finger (or mouse) holding a menu's bar
-    std::optional<uint64_t> holdFinger;  // ... or holding a slider's - or +
+    float wheelNotches = 0.0f;                // the mouse wheel's turns not yet given as moves
+    std::optional<uint64_t> barFinger;        // the finger (or mouse) holding a menu's bar
+    std::optional<uint64_t> holdFinger;       // ... or holding a slider's - or +
     std::deque<frontend::UiCode> swipeSteps;  // a drag's steps not yet given (one a step, as the wheel's)
     if (reloaded) {
         // The press that left the MODS screen counts no more: keys and

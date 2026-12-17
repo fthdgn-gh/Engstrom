@@ -24,6 +24,8 @@ add_library(engstrom_play STATIC
     movie_player.cpp
     msg_box.cpp
     music_player.cpp
+    music_tags.cpp
+    sound_replacements.cpp
     options_screens.cpp
     panic_marks.cpp
     pause_menu.cpp

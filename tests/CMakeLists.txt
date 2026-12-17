@@ -62,6 +62,11 @@ target_link_libraries(layers_test PRIVATE engstrom_game)
 target_compile_options(layers_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME layers COMMAND layers_test)
 
+add_executable(sound_files_test sound_files_test.cpp)
+target_link_libraries(sound_files_test PRIVATE engstrom_core)
+target_compile_options(sound_files_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME sound_files COMMAND sound_files_test)
+
 add_executable(mod_list_test mod_list_test.cpp)
 target_link_libraries(mod_list_test PRIVATE engstrom_frontend)
 target_compile_options(mod_list_test PRIVATE ${ENGSTROM_WARNINGS})

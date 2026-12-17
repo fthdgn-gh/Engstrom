@@ -5,6 +5,7 @@
 // camera, with the game's distance model (docs/formats/audio-banks.md,
 // "Playing it").
 
+#include "assets/audio/audio_bank.h"
 #include "assets/track/byte_map.h"
 #include "audio/mixer.h"
 #include "core/math.h"
@@ -15,8 +16,10 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <random>
 #include <string>
 #include <vector>
@@ -25,11 +28,19 @@ namespace game {
 
 class RaceAudio {
 public:
+    // A sound put in place of a race bank's (sound packs: play's
+    // raceSoundReplacer, which decides which banks may be replaced): for
+    // the bank (under audio/, "ui/race/race") and the sound's name, its
+    // samples; nothing keeps the bank's own.
+    using ReplaceSound =
+        std::function<std::optional<assets::AudioSample>(const std::string& bank, const std::string& name)>;
+
     // Loads the engine bank of every car in `session` (cardefs.txt's
     // ENGINE_SOUND, audio/cars/<name>/) and the race banks (audio/3d, and
     // audio/wet in a `wet` race). A car whose bank is missing has no
     // engine sound (logged).
-    RaceAudio(audio::Mixer& mixer, const std::string& installDir, const RaceSession& session, bool wet = false);
+    RaceAudio(audio::Mixer& mixer, const std::string& installDir, const RaceSession& session, bool wet = false,
+              ReplaceSound replace = {});
     ~RaceAudio();
     RaceAudio(const RaceAudio&) = delete;
     RaceAudio& operator=(const RaceAudio&) = delete;
@@ -151,6 +162,7 @@ private:
 
     audio::Mixer& mixer_;
     std::string installDir_;
+    ReplaceSound replace_;                                      // sound packs' sounds for the race banks
     std::map<std::string, std::unique_ptr<EngineBank>> banks_;  // engine banks by lower-case name
     std::map<std::string, Named> named_;                        // race banks' sounds by name
     std::vector<audio::SoundId> raceSounds_;
@@ -164,14 +176,14 @@ private:
     Listener listener_;                  // the one a sound is placed for (place)
     std::array<Listener, 2> listeners_;  // the views' (split screen: two)
     int listenerCount_ = 1;
-    int placedListener_ = 0;  // the view place() chose
-    float distance_ = 0, pan_ = 0;  // of the emitter last placed
-    float closing_ = 0;             // its speed away from the listener over 3430 (cm a 1/60 s frame), for Doppler
-    float priority_ = 1;            // of the car last placed
-    bool wet_ = false;              // a wet race: the wet skid, the wet road, the rain
-    float rain_ = 0, wetness_ = 0;  // the weather (setWeather)
-    bool sheltered_ = false;        // setSheltered
-    float cameraHeight_ = 0;        // setCameraHeight
+    int placedListener_ = 0;         // the view place() chose
+    float distance_ = 0, pan_ = 0;   // of the emitter last placed
+    float closing_ = 0;              // its speed away from the listener over 3430 (cm a 1/60 s frame), for Doppler
+    float priority_ = 1;             // of the car last placed
+    bool wet_ = false;               // a wet race: the wet skid, the wet road, the rain
+    float rain_ = 0, wetness_ = 0;   // the weather (setWeather)
+    bool sheltered_ = false;         // setSheltered
+    float cameraHeight_ = 0;         // setCameraHeight
     std::vector<bool> crashBursts_;  // setCrashBursts
     const assets::ByteMap* puddles_ = nullptr;
     float rainLevel_ = 0;  // the rain loop's eased volume

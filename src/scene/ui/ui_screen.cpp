@@ -364,10 +364,23 @@ std::function<std::string(const std::string&)>& promptPictures() {
     return resolve;
 }
 
+struct TextLetters {
+    std::string letters;
+    std::vector<uint8_t> font;
+};
+TextLetters& textLetters() {
+    static TextLetters t;
+    return t;
+}
+
 } // namespace
 
 void UiScreen::setPromptPictures(std::function<std::string(const std::string&)> resolve) {
     promptPictures() = std::move(resolve);
+}
+
+void UiScreen::setTextLetters(std::string letters, std::vector<uint8_t> font) {
+    textLetters() = {std::move(letters), std::move(font)};
 }
 
 gfx::TextureId UiScreen::texture(const std::string& name) {
@@ -558,12 +571,16 @@ std::optional<std::vector<uint8_t>> UiScreen::readLanguageFile(const assets::Lan
 void UiScreen::addLanguageLetters(assets::D8fFont& font) {
     // A mod's language's letters that the font lacks.
     const assets::Language& l = assets::language();
-    if (l.letters.empty()) return;
-    if (!l.font.empty() && lettersFont_.empty()) {
-        if (auto data = readLanguageFile(l, "fonts\\" + core::toLower(l.font) + ".ttf"))
-            lettersFont_ = std::move(*data);
+    if (!l.letters.empty()) {
+        if (!l.font.empty() && lettersFont_.empty()) {
+            if (auto data = readLanguageFile(l, "fonts\\" + core::toLower(l.font) + ".ttf"))
+                lettersFont_ = std::move(*data);
+        }
+        assets::addLetters(font, l.letters, lettersFont_);
     }
-    assets::addLetters(font, l.letters, lettersFont_);
+    // Then those of texts from no game file (players' music titles).
+    const TextLetters& t = textLetters();
+    if (!t.letters.empty()) assets::addLetters(font, t.letters, t.font);
 }
 
 const UiScreen::Font* UiScreen::trueTypeFont(const std::string& name, float scaleWidth) {

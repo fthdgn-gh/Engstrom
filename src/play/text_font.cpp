@@ -196,4 +196,8 @@ void TextFont::draw(gfx::Device& device, const std::string& utf8, float x, float
     }
 }
 
+std::vector<uint8_t> TextFont::fileBytes() {
+    return std::vector<uint8_t>(embedded::notoSans, embedded::notoSans + embedded::notoSansSize);
+}
+
 } // namespace play

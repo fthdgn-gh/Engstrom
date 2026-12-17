@@ -31,7 +31,7 @@ milestone 11.
 base     the user's Juiced install: the .dat archives and loose folders
 port     the port's own data: config/, fixes, defaults
 mods     each enabled mod, in load order; a later one wins
-user     the player's own: a music folder, settings
+user     the player's own: music/ and sounds/ beside settings.toml
 ```
 
 A file in a higher layer replaces the same path below it; a new path adds.
@@ -197,15 +197,47 @@ Each kind of asset has importers that build the same structures in memory:
 | Models | `.d8m`, `.boh` | glTF |
 | Textures | `.ddt` | PNG, DDS |
 | Physics, definitions | the game's text files | (as they are: readable and documented) |
-| Sound | the game's banks and streams (WMA) | WAV, OGG, FLAC, MP3 |
+| Sound | the game's banks and streams (WMA) | OGG, Opus, MP3, FLAC, WAV, M4A (AAC, ALAC) |
 
-**Audio** goes through an `audio::Decoder` interface. Small portable
-decoders cover WAV, FLAC, MP3 and OGG on every target. WMA, the format of the
-game's music, needs its own: the WMA decoder from FFmpeg, or FFmpeg as an
-optional backend on desktops. A tag reader (ID3, Vorbis comments,
-WMA/ASF) gives each track its title and artist, for the music menu and the
-in-race "now playing". The playlist is a registry like the others: the
-game's music, mods' and the player's music folder.
+**Audio** is decoded by FFmpeg, which every target builds already for the
+movies and the game's WMA music (`tools/build_ffmpeg.sh`): its Vorbis,
+Opus, MP3, FLAC, AAC, ALAC and PCM decoders cover the formats players have,
+with no second decoder library. FFmpeg reads the tags too (ID3, Vorbis
+comments, MP4 and ASF; `video::readTags`). See "Sound packs" below.
+
+## Sound packs
+
+Players' music and sounds in place of the game's, from two places: each
+enabled mod's folders and the player's own beside `settings.toml` (the
+user layer, kept out of `mods/` so a GET MODS update, which replaces a
+mod's whole folder, never touches them). `core/sound_files.h` lists them:
+the mods in load order, then the player's; the files of a folder by name.
+A file is a sound by its extension (`.ogg .opus .mp3 .flac .wav .m4a`).
+
+| Folder | What it does |
+|---|---|
+| `music/` | tracks added to the soundtrack after the game's: ticked on the SOUNDTRACKS page like them (by `<mod id>/<file>` or `user/<file>`), played whole in races |
+| `music/menu/` | the menu music in place of the 9.7 s `music1` loop: the files of the last source that has the folder (the player's over the mods', a later mod's over an earlier's), each played whole, in turn |
+| `sounds/ui/` | the menus' sounds (the `ui/ui/ui` bank) by name: `select`, `click`, `warning`, `speech`, `RingOut`, `RingIn`, `Dial`, `No`, `Swoosh` |
+| `sounds/race/` | the race's sounds that no car makes (`ui/race/race`): `select`, `click`, `warning`, `speech`, `Swoosh`, `Wipeout`, `Count` |
+| `sounds/cruise/` | Show Off's crowd calls (`cruise/cruise`): `hk_highspeed`, `hk_doughnut`, `hk_uturn`, `hk_360`, `hk_180`, `hk_boomerang`, `hk_jturn`, `hk_drift` |
+
+A sound replaces the one whose name is its file name without the extension,
+case ignored (`sounds/ui/Select.ogg` is `select`); the last source wins. A
+replacement is decoded whole when its bank loads, so it is cut at 20 s
+(`play::kMaxReplacementSeconds`); one that cannot be decoded leaves the
+game's. The cars' sounds stay the game's: the engines, the `3d` and `wet`
+banks (crashes, skids, gears, nitro, the road), and the workshop's horns
+(`carhorn1`-`6` in the UI bank), as do speech and the movies.
+
+A track's title is "artist - title" from its tags, else its title, else
+its file name. Tags are read once and kept in `music-tags.txt` in the
+player's folder (by path, size and time; one no longer found is dropped),
+so a large folder costs one read of each new file. Letters a title has
+that the game's fonts lack are added to them (accents made, other
+alphabets from Engstrom's Noto Sans: `scene::UiScreen::setTextLetters`).
+Tracks are streamed as they play; a menu track that cannot be decoded is
+dropped from the turn, and with none left the game's loop plays.
 
 ## Game modes
 
@@ -646,7 +678,7 @@ modding reference.
    on it.
 2. Registries with ids, each as its system is worked on: parts first, then
    cars, routes, races and music.
-3. The audio decoder interface and the music playlist with tags.
+3. The music playlist with tags and sound packs (built: "Sound packs").
 4. Mode definitions and Lua, with Time Trial as the first mode.
 5. glTF and PNG importers.
 6. Named strings and run-time fonts; HUD values and menu flow as data; the

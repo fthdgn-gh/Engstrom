@@ -36,6 +36,9 @@ public:
     static bool covers(char32_t codepoint);
     // The codepoints of a UTF-8 string (a bad byte reads as U+FFFD).
     static std::vector<char32_t> codepoints(const std::string& utf8);
+    // The font file's bytes (for the game's fonts to borrow letters from:
+    // scene::UiScreen::setTextLetters).
+    static std::vector<uint8_t> fileBytes();
 
 private:
     // A glyph in the atlas: its box there (pixels), where it sits from the

@@ -1,6 +1,7 @@
 #include "play/race_sound.h"
 
 #include "core/log.h"
+#include "play/sound_replacements.h"
 
 #include <algorithm>
 #include <cmath>
@@ -46,7 +47,7 @@ RaceSound::RaceSound(const std::string& installDir, RaceDriver& driver, const ga
         });
     }
     if (output_->active()) {
-        raceAudio_ = std::make_unique<game::RaceAudio>(mixer_, installDir, driver.session(), wet);
+        raceAudio_ = std::make_unique<game::RaceAudio>(mixer_, installDir, driver.session(), wet, raceSoundReplacer());
         raceAudio_->setAmbient(weather.ambient);
     }
 }

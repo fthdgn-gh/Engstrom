@@ -2,8 +2,11 @@
 
 #include "assets/audio/audio_bank.h"
 #include "core/game_files.h"
+#include "core/layers.h"
 #include "core/log.h"
+#include "core/sound_files.h"
 #include "core/text.h"
+#include "play/music_tags.h"
 #include "play/streamed_sound.h"
 
 #include <algorithm>
@@ -35,10 +38,30 @@ MusicPlayer::MusicPlayer(const std::string& installDir) {
             t.duration = e.duration;
             tracks_.push_back(t);
         }
-        core::logInfo("music: " + std::to_string(tracks_.size()) + " tracks");
-        setPlaylist({});
     } catch (const std::exception& e) {
         core::logWarning(std::string("music: ") + e.what());
+    }
+    const size_t bank = tracks_.size();
+    addFiles();
+    core::logInfo("music: " + std::to_string(bank) + " tracks, " + std::to_string(tracks_.size() - bank) + " added");
+    setPlaylist({});
+}
+
+void MusicPlayer::addFiles() {
+    const std::string& user = core::layers().userDir;
+    MusicTags tags(user.empty() ? std::string() : user + "music-tags.txt");
+    for (const core::SoundFile& f : core::soundFiles("music")) {
+        const video::Tags t = tags.get(f.path);
+        Track track;
+        track.name = f.id;
+        track.path = f.path;
+        if (!t.artist.empty() && !t.title.empty())
+            track.title = t.artist + " - " + t.title;
+        else if (!t.title.empty())
+            track.title = t.title;
+        else
+            track.title = f.name.substr(0, f.name.rfind('.'));
+        tracks_.push_back(track);
     }
 }
 
@@ -78,10 +101,12 @@ void MusicPlayer::setPaused(bool paused) {
 
 void MusicPlayer::play(int index) {
     stop();
-    if (index < 0 || index >= int(tracks_.size()) || dsb_.empty()) return;
-    current_ = index;
+    if (index < 0 || index >= int(tracks_.size())) return;
     const Track& t = tracks_[size_t(index)];
-    stream_ = streamFile(dsb_, t.start, t.duration);
+    if (t.path.empty() && dsb_.empty()) return;
+    current_ = index;
+    // An added file plays whole (to its end: an MP3's length is a guess).
+    stream_ = t.path.empty() ? streamFile(dsb_, t.start, t.duration) : streamFile(t.path, 0.0, 1e12);
     sound_ = mixer_.createStream(stream_, false);
     audio::VoiceParams p;
     p.volume = volume_;

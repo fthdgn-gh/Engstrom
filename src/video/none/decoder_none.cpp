@@ -16,6 +16,10 @@ std::unique_ptr<AudioReader> openAudio(const std::string&, double, double, int) 
     return nullptr;
 }
 
+Tags readTags(const std::string&) {
+    return {};
+}
+
 bool available() {
     return false;
 }

@@ -2,13 +2,14 @@
 
 // The game's soundtrack: the tracks of the music bank (audio/music: its
 // .cfg names and titles them, its .dsb holds them as one WMA stream,
-// docs/formats/audio-banks.md), played one at a time on a mixer and sound
+// docs/formats/audio-banks.md), then the music files the enabled mods and
+// the player add (their music/ folders, core/sound_files.h), titled by
+// their tags (play::MusicTags); played one at a time on a mixer and sound
 // output of their own, so the AUDIO page's MUSIC sets its volume apart from
 // the effects. A track is streamed (play::streamFile: decoded on the
-// feeder's thread as it plays), heard a moment after it is asked for. The soundtrack's order (docs/formats/audio-banks.md,
-// "The soundtrack"): the ticked tracks shuffled into a playlist, each start
-// taking the next and wrapping round; when they play is the caller's (a
-// race starts one as it loads and the next as one ends).
+// feeder's thread as it plays), heard a moment after it is asked for. The soundtrack's order
+// (docs/formats/audio-banks.md, "The soundtrack"): the ticked tracks shuffled into a playlist, each start taking the
+// next and wrapping round; when they play is the caller's (a race starts one as it loads and the next as one ends).
 
 #include "audio/mixer.h"
 #include "audio/output.h"
@@ -22,9 +23,11 @@ namespace play {
 class MusicPlayer {
 public:
     struct Track {
-        std::string name;               // track01 ...
-        std::string title;              // "Beans - Down By Law" (music.cfg's displayname)
+        std::string name;               // track01 ...; an added file's id ("<mod id>/<file>", "user/<file>")
+        std::string title;              // "Beans - Down By Law" (music.cfg's displayname; an added file's
+                                        // "artist - title", else its title, else its name)
         float start = 0, duration = 0;  // seconds into the .dsb
+        std::string path;               // an added file (UTF-8); empty: the bank's
     };
 
     explicit MusicPlayer(const std::string& installDir);
@@ -57,6 +60,8 @@ public:
     void setVolume(float volume);
 
 private:
+    void addFiles();  // the mods' and the player's music/
+
     audio::Mixer mixer_;
     std::unique_ptr<audio::Output> output_;
     std::string dsb_;

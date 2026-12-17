@@ -253,6 +253,12 @@ public:
     // (ui_selecta, ui_back...), a picture file of the port's to show instead
     // (a PNG); empty: the game's own. For every screen.
     static void setPromptPictures(std::function<std::string(const std::string&)> resolve);
+    // Letters (UTF-8) of texts that come from no file of the game's, such as
+    // the titles of players' music (play::MusicPlayer), that the game's fonts
+    // may lack: every font baked after this gets them (assets::addLetters),
+    // those of another alphabet from `font` (a TrueType file's bytes). For
+    // every screen.
+    static void setTextLetters(std::string letters, std::vector<uint8_t> font);
     // What the last draw put where, in the pixels it was drawn at: each
     // menu row in view, and each element showing a texture (a key prompt
     // among them), front to back as drawn. For a touch to find what it is

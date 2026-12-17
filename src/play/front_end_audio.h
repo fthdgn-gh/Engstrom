@@ -3,7 +3,10 @@
 // The front end's sound: the UI bank's named sounds (select, click, Swoosh,
 // No, warning...) and the menu music, the 9.7 s `music1` loop
 // (docs/formats/front-end.md, "The boot" and "Menus"). Its own mixer and
-// sound output; a race opens its own.
+// sound output; a race opens its own. Sound packs (core/sound_files.h) may
+// replace the UI sounds (sounds/ui/, play/sound_replacements.h) and the
+// menu music: the files of the last source with a music/menu/ play in turn
+// in place of the loop.
 
 #include "audio/mixer.h"
 #include "audio/output.h"
@@ -60,12 +63,18 @@ public:
     void setSpeechVolume(float volume) { speechVolume_ = volume; }
 
 private:
-    void loadBank(const std::string& installDir, const std::string& bank);
+    void loadBank(const std::string& installDir, const std::string& bank, const std::string& replacements = {});
+    void startMenuTrack();  // the next of menuTracks_, streamed
 
     audio::Mixer mixer_;
     std::unique_ptr<audio::Output> output_;
     std::map<std::string, audio::SoundId> named_;  // by lower-case name
     audio::VoiceId music_ = 0;
+    std::vector<std::string> menuTracks_;        // a sound pack's menu music (paths); none: the loop
+    size_t menuTrack_ = 0;                       // the next to play
+    audio::SoundId menuSound_ = 0;               // the playing one's sound
+    std::shared_ptr<audio::Stream> menuStream_;  // and its stream (failed: dropped from the list)
+    bool musicOn_ = false;                       // started and not stopped (a track's end starts the next)
     audio::SoundId movieSound_ = 0;
     audio::VoiceId movieVoice_ = 0;
     float movieVolume_ = 1.0f;

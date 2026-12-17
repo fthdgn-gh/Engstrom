@@ -82,8 +82,9 @@ constexpr float kPlayerPriority = 200.0f, kOtherPriority = 1.0f;
 
 } // namespace
 
-RaceAudio::RaceAudio(audio::Mixer& mixer, const std::string& installDir, const RaceSession& session, bool wet)
-    : mixer_(mixer), installDir_(installDir) {
+RaceAudio::RaceAudio(audio::Mixer& mixer, const std::string& installDir, const RaceSession& session, bool wet,
+                     ReplaceSound replace)
+    : mixer_(mixer), installDir_(installDir), replace_(std::move(replace)) {
     loadRaceBank("3d/3d");
     if (wet) loadRaceBank("wet/wet");  // its "tarmac" replaces the dry one
     loadRaceBank("ui/race/race");      // the race's 2D sounds (the damage's `warning`)
@@ -169,6 +170,14 @@ void RaceAudio::loadRaceBank(const std::string& bank) {
         // The game asks for sounds by their .cfg names; each plays a sample.
         std::map<std::string, audio::SoundId> loaded;
         for (const auto& [name, sampleName] : assets::parseBankSounds(std::string(cfg->begin(), cfg->end()))) {
+            if (replace_) {
+                if (const std::optional<assets::AudioSample> r = replace_(bank, name)) {
+                    const audio::SoundId id = mixer_.createSound(r->samples, r->sampleRate, r->channels);
+                    raceSounds_.push_back(id);
+                    named_[name] = Named{id, r->sampleRate};
+                    continue;
+                }
+            }
             const assets::AudioSample* s = samples.find(sampleName);
             if (!s) continue;
             audio::SoundId& id = loaded[core::toLower(sampleName)];

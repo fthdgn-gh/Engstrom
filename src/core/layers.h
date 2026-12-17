@@ -53,6 +53,9 @@ struct Mod {
 struct Layers {
     std::string portDir;    // the folder holding the port's config/
     std::vector<Mod> mods;  // first loaded first; a later one wins
+    // The player's own folder (UTF-8; beside settings.toml), above the mods:
+    // its music/ and sounds/ (core/sound_files.h). Empty: none.
+    std::string userDir;
 };
 
 void setLayers(Layers layers);

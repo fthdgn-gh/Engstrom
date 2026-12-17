@@ -16,6 +16,7 @@ add_library(engstrom_core STATIC
     zip.cpp
     log.cpp
     sections.cpp
+    sound_files.cpp
     png.cpp
     text.cpp
     thread.cpp
