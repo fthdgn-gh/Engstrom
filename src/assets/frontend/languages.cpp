@@ -7,6 +7,7 @@
 #include "core/log.h"
 #include "core/text.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <map>
 
@@ -21,15 +22,25 @@ Language& current() {
 
 } // namespace
 
-std::vector<Language> parseLanguages(const std::string& toml, const std::string& source) {
-    std::vector<Language> out;
+namespace {
+
+// The file's languages over `out`: each by its id, changed or added.
+void addLanguages(std::vector<Language>& out, const std::string& toml, const std::string& source, bool added) {
     const toml::table config = core::parseConfig(toml, source);
     const toml::array* list = config["language"].as_array();
     if (list) {
         for (const toml::node& n : *list) {
             const toml::table* t = n.as_table();
             if (!t) continue;
-            Language l;
+            std::string id = "english";
+            if (const toml::node* v = t->get("id")) id = core::configText(*v);
+            auto known = std::find_if(out.begin(), out.end(), [&](const Language& o) { return o.id == id; });
+            if (known == out.end()) {
+                known = out.insert(out.end(), Language{});
+                known->windows = added ? -1 : known->windows;
+                known->added = added;
+            }
+            Language& l = *known;
             const auto text = [&](const char* key, std::string& value) {
                 if (const toml::node* v = t->get(key)) value = core::configText(*v);
             };
@@ -40,24 +51,42 @@ std::vector<Language> parseLanguages(const std::string& toml, const std::string&
             text("text", l.text);
             text("captions", l.captions);
             text("extension", l.extension);
-            if (const toml::node* v = t->get("windows")) l.windows = int(v->value_or<int64_t>(9));
+            if (t->get("letter")) l.messages = "jettext" + l.letter + ".txt";
+            text("messages", l.messages);
+            text("letters", l.letters);
+            text("font", l.font);
+            text("thousands", l.thousands);
+            if (const toml::node* v = t->get("dollar-last")) l.dollarLast = v->value_or(false);
+            if (const toml::node* v = t->get("plain-dates")) l.plainDates = v->value_or(false);
+            if (const toml::node* v = t->get("windows")) l.windows = int(v->value_or<int64_t>(l.windows));
             if (const toml::node* v = t->get("movie-track")) l.movieTrack = int(v->value_or<int64_t>(0));
-            out.push_back(l);
         }
     }
+}
+
+} // namespace
+
+std::vector<Language> parseLanguages(const std::string& toml, const std::string& source) {
+    std::vector<Language> out;
+    addLanguages(out, toml, source, false);
     if (out.empty()) out.push_back(Language{});
     return out;
 }
 
 std::vector<Language> loadLanguages() {
-    if (auto data = core::GameFiles::readConfig("languages.toml")) {
+    std::vector<Language> out;
+    const auto files = core::GameFiles::readConfigLayers("languages.toml");
+    for (size_t f = 0; f < files.size(); ++f) {
+        std::vector<Language> with = out;
         try {
-            return parseLanguages({data->begin(), data->end()}, "languages.toml");
+            addLanguages(with, files[f].text, files[f].source, f > 0);
+            out = std::move(with);
         } catch (const std::exception& e) {
             core::logWarning(e.what());
         }
     }
-    return {Language{}};
+    if (out.empty()) out.push_back(Language{});
+    return out;
 }
 
 void setLanguage(const Language& language) {
@@ -78,18 +107,22 @@ std::string portText(const std::string& key, const std::string& fallback) {
         auto known = tables.find(id);
         if (known != tables.end()) return known->second;
         std::map<std::string, std::string> texts;
+        bool ours = false;  // one of the port's own languages
         const auto files = core::GameFiles::readConfigLayers("strings.toml");
         for (size_t f = 0; f < files.size(); ++f) {
             const core::GameFiles::ConfigText& file = files[f];
             try {
                 const toml::table t = core::parseConfig(file.text, file.source);
                 if (const toml::table* lang = t[id].as_table()) {
+                    ours = ours || f == 0;
                     for (const auto& [name, value] : *lang) {
-                        // The MODS screen's texts are the port's only (the
-                        // first file): no mod changes the way out of a mod.
+                        // No mod changes the way out of a mod: the MODS
+                        // screen's texts are the port's (the first file) in
+                        // its languages, a mod's only in one a mod adds.
                         const std::string n(name.str());
-                        if (f > 0 && n.compare(0, 5, "mods.") == 0) continue;
-                        texts[n] = core::configText(value);
+                        std::string text = core::configText(value);
+                        if (f > 0 && n.compare(0, 5, "mods.") == 0 && (ours || text.empty())) continue;
+                        texts[n] = std::move(text);
                     }
                 }
             } catch (const std::exception& e) {
@@ -137,6 +170,18 @@ std::vector<Language> installedLanguages(core::GameFiles& files) {
     return out;
 }
 
+int fillText(std::vector<std::string>& lines, const std::vector<std::string>& english) {
+    if (lines.size() < english.size()) lines.resize(english.size());
+    int filled = 0;
+    for (size_t i = 0; i < english.size(); ++i) {
+        if (lines[i].empty() && !english[i].empty()) {
+            lines[i] = english[i];
+            ++filled;
+        }
+    }
+    return filled;
+}
+
 std::vector<std::string> readGameText(core::GameFiles& files) {
     // English's lines where the language has none (a missing file, or a
     // shorter or partly empty table: patch 1.1's Czech lacks some).
@@ -149,14 +194,7 @@ std::vector<std::string> readGameText(core::GameFiles& files) {
         return english;
     }
     std::vector<std::string> lines = parseGameText(*text);
-    if (lines.size() < english.size()) lines.resize(english.size());
-    int filled = 0;
-    for (size_t i = 0; i < english.size(); ++i) {
-        if (lines[i].empty() && !english[i].empty()) {
-            lines[i] = english[i];
-            ++filled;
-        }
-    }
+    const int filled = fillText(lines, english);
     if (filled > 0) core::logInfo(language().text + ": " + std::to_string(filled) + " lines in English");
     return lines;
 }

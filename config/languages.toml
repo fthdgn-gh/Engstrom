@@ -14,6 +14,12 @@
 # game has no language choice in its menus): the GAME page's LANGUAGE row,
 # its caption in the language and the language's name, in the letters the
 # game's fonts draw (Č, Š and Ę show as boxes).
+#
+# A mod's languages.toml adds languages (docs/port/modding.md, "Languages").
+# `thousands` (",") goes between a number's thousands, `dollar-last` puts the
+# dollar after it; for mods also `plain-dates` (no 1st, 2nd), `letters` (those
+# the game's fonts may lack, drawn from the ones they have) and `messages`
+# (the save messages' file, jettext<letter>.txt when not given).
 
 [[language]]
 id = "english"
@@ -35,6 +41,8 @@ letter = "f"
 text = "french.txt"
 captions = "french"
 extension = "fre"
+thousands = "."
+dollar-last = true
 movie-track = 1
 
 [[language]]
@@ -57,6 +65,7 @@ letter = "i"
 text = "italian.txt"
 captions = "italian"
 extension = "ita"
+thousands = "."
 movie-track = 3
 
 [[language]]

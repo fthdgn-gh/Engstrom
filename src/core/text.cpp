@@ -107,4 +107,16 @@ std::vector<std::string> utf16Lines(const std::vector<uint8_t>& data) {
     return lines;
 }
 
+std::vector<uint32_t> utf8ToCodes(const std::string& s) {
+    std::vector<uint32_t> out;
+    for (size_t i = 0; i < s.size();) {
+        const auto c = static_cast<unsigned char>(s[i++]);
+        int extra = c >= 0xf0 ? 3 : c >= 0xe0 ? 2 : c >= 0xc0 ? 1 : 0;
+        uint32_t code = extra == 3 ? c & 0x07u : extra == 2 ? c & 0x0fu : extra == 1 ? c & 0x1fu : c;
+        for (; extra > 0 && i < s.size(); --extra, ++i) code = (code << 6) | (static_cast<unsigned char>(s[i]) & 0x3fu);
+        out.push_back(code);
+    }
+    return out;
+}
+
 } // namespace core

@@ -2,6 +2,7 @@
 
 #include "assets/frontend/languages.h"
 #include "assets/graphics/game_texture.h"
+#include "assets/graphics/letter_marks.h"
 #include "assets/graphics/truetype_font.h"
 
 #include "assets/frontend/ui_patch.h"
@@ -102,7 +103,7 @@ float overGameText(float drawnWidth) {
 
 UiScreen::UiScreen(gfx::Device& device, const std::string& installDir, const std::string& name,
                    const std::string& language, bool mods)
-    : device_(device), files_(installDir) {
+    : device_(device), files_(installDir), installDir_(installDir), mods_(mods) {
     if (!mods) files_.ignoreMods();
     files_.mount("ui.dat");
     const std::string lower = core::toLower(name);
@@ -120,10 +121,15 @@ UiScreen::UiScreen(gfx::Device& device, const std::string& installDir, const std
             if (l.id == core::toLower(language)) chosen = l;
         }
     }
-    auto captions = files_.read("windows\\" + chosen.captions + "\\" + lower + "." + chosen.extension);
+    auto captions = readLanguageFile(chosen, "windows\\" + chosen.captions + "\\" + lower + "." + chosen.extension);
     const assets::Language& english = assets::englishLanguage();
     if (!captions) captions = files_.read("windows\\" + english.captions + "\\" + lower + "." + english.extension);
     if (captions) captions_ = assets::parseUiCaptions(*captions);
+    if (chosen.added) {
+        // A mod's language may have only some of a window's lines.
+        captions = files_.read("windows\\" + english.captions + "\\" + lower + "." + english.extension);
+        if (captions) assets::fillText(captions_, assets::parseUiCaptions(*captions));
+    }
     // A unit quad; each draw places it with its model matrix.
     std::vector<gfx::Vertex> v(4);
     const float corners[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
@@ -230,6 +236,13 @@ void UiScreen::duplicateMenuItem(const std::string& id, size_t index) {
     }
 }
 
+std::string UiScreen::captionOf(const assets::UiProperty* p, size_t at) const {
+    if (!p || at >= p->values.size()) return {};
+    const std::string& word = p->values[at];
+    if (word.size() > 1 && word[0] == '@') return assets::portText(word.substr(1));
+    return caption(std::atoi(word.c_str()));
+}
+
 std::vector<std::string> UiScreen::menuCaptions(const std::string& id) const {
     std::vector<std::string> out;
     const assets::UiElement* e = window_.find(id);
@@ -238,8 +251,7 @@ std::vector<std::string> UiScreen::menuCaptions(const std::string& id) const {
         const std::string key = core::toLower(p.key);
         const size_t at = key == "additem" ? 0 : key == "addtextureditem" ? 2 : std::string::npos;
         if (at == std::string::npos) continue;
-        const int line = at < p.values.size() ? std::atoi(p.values[at].c_str()) : -1;
-        out.push_back(line >= 0 && size_t(line) < captions_.size() ? captions_[size_t(line)] : std::string());
+        out.push_back(captionOf(&p, at));
     }
     return out;
 }
@@ -533,6 +545,27 @@ const UiScreen::Font* UiScreen::textFont(const std::string& name, float scaleWid
     return f;
 }
 
+std::optional<std::vector<uint8_t>> UiScreen::readLanguageFile(const assets::Language& language,
+                                                               const std::string& name) {
+    if (mods_ || !language.added) return files_.read(name);
+    // A window read without the mods (the MODS screen) still reads in a
+    // language a mod added.
+    core::GameFiles all(installDir_);
+    all.mount("ui.dat");
+    return all.read(name);
+}
+
+void UiScreen::addLanguageLetters(assets::D8fFont& font) {
+    // A mod's language's letters that the font lacks.
+    const assets::Language& l = assets::language();
+    if (l.letters.empty()) return;
+    if (!l.font.empty() && lettersFont_.empty()) {
+        if (auto data = readLanguageFile(l, "fonts\\" + core::toLower(l.font) + ".ttf"))
+            lettersFont_ = std::move(*data);
+    }
+    assets::addLetters(font, l.letters, lettersFont_);
+}
+
 const UiScreen::Font* UiScreen::trueTypeFont(const std::string& name, float scaleWidth) {
     // Baked again only as the width moves past 8 pixels (a resized window).
     const int width = std::max(64, int(std::lround(scaleWidth / 8.0f)) * 8);
@@ -555,6 +588,7 @@ const UiScreen::Font* UiScreen::trueTypeFont(const std::string& name, float scal
         try {
             f = std::make_unique<Font>();
             f->data = assets::bakeTrueType(*data, size * float(width) / 640.0f, name);
+            addLanguageLetters(f->data);
             f->screenWidth = width;
             for (const assets::D8fPage& p : f->data.pages) {
                 const std::vector<uint8_t> rgba = f->data.rgba(p);
@@ -579,6 +613,7 @@ const UiScreen::Font* UiScreen::font(const std::string& name, int width) {
         try {
             f = std::make_unique<Font>();
             f->data = assets::parseD8f(*data, key);
+            addLanguageLetters(f->data);
             f->screenWidth = width;
             for (const assets::D8fPage& p : f->data.pages) {
                 // Through the font's palette: outlined fonts keep their
@@ -900,7 +935,9 @@ void UiScreen::text(gfx::Device& device, const assets::UiElement& e, const State
     // same advance (pixels on this screen, in the font's units here).
     const auto fixed = fixedWidths_.find(core::toLower(fp->values[0]));
     const float fixedAdvance =
-        fixed == fixedWidths_.end() ? 0.0f : fixed->second * (textSize_ == TextSize::Native ? areaWidth() : sp.scale) / 640.0f / scale;
+        fixed == fixedWidths_.end()
+            ? 0.0f
+            : fixed->second * (textSize_ == TextSize::Native ? areaWidth() : sp.scale) / 640.0f / scale;
     const auto advanceOf = [&](uint32_t cp) {
         if (fixedAdvance > 0.0f && cp != ' ' && cp != '_') return fixedAdvance;
         return float(f->data.advance(cp));
@@ -1053,10 +1090,7 @@ void UiScreen::drawMenu(gfx::Device& device, const assets::UiElement& e, State& 
     } else {
         for (const assets::UiProperty& p : e.properties) {
             const std::string key = core::toLower(p.key);
-            const auto caption = [&](size_t at) {
-                const int line = at < p.values.size() ? std::atoi(p.values[at].c_str()) : -1;
-                return line >= 0 && size_t(line) < captions_.size() ? captions_[size_t(line)] : std::string();
-            };
+            const auto caption = [&](size_t at) { return captionOf(&p, at); };
             if (key == "additem") items.push_back({caption(0), {}, {}, false});
             if (key == "addtextureditem" && p.values.size() >= 2) {
                 bool additive = false;
@@ -1418,11 +1452,20 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
         // The touch form's place, which side it keeps to its own.
         const std::optional<std::array<float, 4>>* touch =
             touchForm_ && !s.hasRect && index < touchPlaces_.size() && touchPlaces_[index] ? &touchPlaces_[index]
-                                                                                         : nullptr;
+                                                                                           : nullptr;
         const float* home = touch ? (*touch)->data() : nullptr;
-        const float ex = s.hasRect ? s.rect[0] : home ? home[0] : e.x, ey = s.hasRect ? s.rect[1] : home ? home[1] : e.y;
-        const float ew = s.hasRect ? s.rect[2] : home ? home[2] : e.width,
-                    eh = s.hasRect ? s.rect[3] : home ? home[3] : e.height;
+        const float ex = s.hasRect ? s.rect[0]
+                         : home    ? home[0]
+                                   : e.x,
+                    ey = s.hasRect ? s.rect[1]
+                         : home    ? home[1]
+                                   : e.y;
+        const float ew = s.hasRect ? s.rect[2]
+                         : home    ? home[2]
+                                   : e.width,
+                    eh = s.hasRect ? s.rect[3]
+                         : home    ? home[3]
+                                   : e.height;
         // Boxes and movies may reach the screen's sides, a menu only when it
         // spans it (a bar list), text never.
         const int edges = type == "text" || type == "button" ? 0 : type == "menu" ? 2 : 1;
@@ -1484,7 +1527,8 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
         colour[3] *= alpha;
         const assets::UiProperty* tp = e.find("Texture");
         const std::string texName = !s.texture.empty() ? s.texture : tp && !tp->values.empty() ? tp->values[0] : "";
-        if (!texName.empty() && type != "menu") drawn_.push_back({x, y, w, h, e.id, -1, false, core::toLower(texName), false, ""});
+        if (!texName.empty() && type != "menu")
+            drawn_.push_back({x, y, w, h, e.id, -1, false, core::toLower(texName), false, ""});
         if (type == "colourchart") drawn_.push_back({x, y, w, h, e.id, -1, false, "", false, type});
         if (type == "meter" || type == "slider") {
             const assets::UiProperty* k = e.find(type == "meter" ? "MeterType" : "SliderType");
@@ -1622,9 +1666,7 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
         if (type == "text" || type == "button") {
             std::string str = s.text;
             if (!s.hasText || !firstOfId) {
-                const assets::UiProperty* cap = e.find("Caption");
-                const int line = cap && !cap->values.empty() ? std::atoi(cap->values[0].c_str()) : -1;
-                str = line >= 0 && size_t(line) < captions_.size() ? captions_[size_t(line)] : "";
+                str = captionOf(e.find("Caption"), 0);
             }
             text(device, e, s, sp, y, h, str, alpha);
         } else if (type == "ticker") {
@@ -1632,9 +1674,7 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
             // else its Caption) in its Font, at TickerSpeed (0.25).
             std::string str = s.text;
             if (!s.hasText || !firstOfId) {
-                const assets::UiProperty* cap = e.find("Caption");
-                const int line = cap && !cap->values.empty() ? std::atoi(cap->values[0].c_str()) : -1;
-                str = line >= 0 && size_t(line) < captions_.size() ? captions_[size_t(line)] : "";
+                str = captionOf(e.find("Caption"), 0);
             }
             const assets::UiProperty* fp = e.find("Font");
             if (fp && !fp->values.empty()) {
@@ -1651,8 +1691,7 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
             const assets::UiProperty* hp = e.find("HelpText");
             const auto view = menuViews_.find(core::toLower(e.id));
             if (hp && hp->values.size() >= 5 && view != menuViews_.end()) {
-                const int line = view->second.help;
-                const std::string str = line >= 0 && size_t(line) < captions_.size() ? captions_[size_t(line)] : "";
+                const std::string str = caption(view->second.help);
                 float colour[4];
                 colourOf(hp, 5, colour);
                 const float hx = number(hp, 0, 0.0f), hy = number(hp, 1, 0.0f);

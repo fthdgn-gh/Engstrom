@@ -248,6 +248,25 @@ those files, its speech and its subtitles.
   English's; a mod's `strings.toml` adds or replaces texts by name
   (`assets::portText`). The flow file's messages name one with
   `port_line`. Key and button names (SPACE, PAGE UP, L1) stay as they are.
+- **Windows name texts too.** `Caption @name` (and `AddItem`,
+  `AddTexturedItem`) shows `strings.toml`'s text of that name instead of a
+  line of the window's caption file. That is how one mod supports another
+  without needing it: HUDs names its words `ex-huds.*` (a mod's names start
+  with its id), and a language pack adds `[turkish] "ex-huds.lap" = "TUR"`
+  to its own `strings.toml`, which does nothing without HUDs.
+- **A new language** is an entry of a mod's `config/languages.toml`
+  (`[[language]]` with a new `id`): `name` and `label` on the GAME page's
+  LANGUAGE row; `text`, `captions` (the folder), `extension` and `messages`
+  name its files, each line it lacks taken from English; `letter` whose
+  speech, controls and key pictures it uses (English's unless given);
+  `thousands`, `dollar-last` and `plain-dates` (no 1st, 2nd) how numbers
+  and dates read. Its `strings.toml` table has the port's own texts,
+  `control.<ACTION>` (and `.2`, the second direction) for the CONTROLS page,
+  and, only in a language Engstrom does not have, the MODS screen's `mods.*`.
+- **Letters the game's fonts lack** are listed in `letters`: accented ones
+  are drawn from the font's own letters and a mark
+  (`assets/graphics/letter_marks.h`), another alphabet's taken from
+  `font`, a TrueType file in `ui/fonts`, at the font's height and lean.
 - **Fonts beyond the game's.** The `.d8f` fonts are pictures of a fixed set
   of characters (Latin with accents, and what Patch 1.1 added for Czech,
   Polish and Russian). The port also takes TrueType/OpenType fonts,
@@ -547,8 +566,8 @@ says NEW. The folder is read as the screen opens, never while it is up
   `load-order.toml` looks the same. **BACK** drops the changes.
 
 No mod can change the MODS screen, the way out of a mod: its windows
-and their files (the game's as installed), its `mods.*` texts, its
-messages, the main menu's route to it and that menu's `kind` and `menu`
+and their files (the game's as installed), its `mods.*` texts (but in a
+language a mod adds, which brings its own: Languages, above), its messages, the main menu's route to it and that menu's `kind` and `menu`
 are the port's (`frontend::Flow::lock`; a mod's are ignored).
 
 If the game fails to load with the mods (a mod's `frontend.toml` that is

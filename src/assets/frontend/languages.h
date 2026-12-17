@@ -23,9 +23,17 @@ struct Language {
     std::string text = "english.txt";
     std::string captions = "english", extension = "eng";  // windows\<captions>\<window>.<extension>
     int movieTrack = 0;  // the sound track of a movie with one per language (the game's language number)
+    std::string messages = "jettexte.txt";  // the save messages, in scripts.dat (jettext<letter>.txt unless named)
+    std::string letters;                    // letters its texts need that the game's fonts may lack (addLetters)
+    std::string font;                       // ui.dat's fonts\<font>.ttf: where letters of another alphabet come from
+    std::string thousands = ",";            // between a number's thousands
+    bool dollarLast = false;                // "1.000 $", not "$1.000"
+    bool plainDates = false;                // "3 May", no "3rd"
+    bool added = false;                     // a mod's: a text it lacks is English's, line by line
 };
 
-// The languages in config/languages.toml (English alone if it is missing).
+// The languages in config/languages.toml (English alone if it is missing),
+// then those the mods' own languages.toml add (by id: one known is changed).
 std::vector<Language> parseLanguages(const std::string& toml, const std::string& source);
 std::vector<Language> loadLanguages();
 
@@ -44,6 +52,9 @@ std::string portText(const std::string& key, const std::string& fallback = {});
 
 // The languages this install has text for (English always).
 std::vector<Language> installedLanguages(core::GameFiles& files);
+
+// `lines`' empty ones (and those past its end) taken from `english`; how many.
+int fillText(std::vector<std::string>& lines, const std::vector<std::string>& english);
 
 // The game's string table in the current language (scripts.dat mounted on
 // `files`), or English's when the install has none for it.

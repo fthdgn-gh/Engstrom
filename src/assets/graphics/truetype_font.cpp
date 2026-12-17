@@ -15,9 +15,9 @@ namespace {
 struct Range {
     int first, count;
 };
-// ASCII, Latin-1 and Latin Extended-A, Cyrillic (Russian), general
+// ASCII, Latin-1 and Latin Extended-A, Romanian's comma letters, Cyrillic (Russian), general
 // punctuation (dashes, quotes, the ellipsis), the minus sign.
-constexpr Range kRanges[] = {{0x20, 0x5f}, {0xa0, 0xe0}, {0x400, 0x60}, {0x2010, 0x17}, {0x2212, 1}};
+constexpr Range kRanges[] = {{0x20, 0x5f}, {0xa0, 0xe0}, {0x218, 4}, {0x400, 0x60}, {0x2010, 0x17}, {0x2212, 1}};
 constexpr int kRangeCount = int(sizeof kRanges / sizeof kRanges[0]);
 
 } // namespace
@@ -92,6 +92,25 @@ D8fFont bakeTrueType(const std::vector<uint8_t>& file, float pixels, const std::
     }
     font.pages.push_back(std::move(page));
     return font;
+}
+
+LetterImage trueTypeLetter(const std::vector<uint8_t>& file, uint32_t code, float capital) {
+    LetterImage out;
+    stbtt_fontinfo info;
+    if (file.empty() || !stbtt_InitFont(&info, file.data(), stbtt_GetFontOffsetForIndex(file.data(), 0))) return out;
+    const int glyph = stbtt_FindGlyphIndex(&info, int(code));
+    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    if (glyph == 0 || !stbtt_GetCodepointBox(&info, 'H', &x0, &y0, &x1, &y1) || y1 <= 0) return out;
+    const float scale = capital / float(y1);
+    int advance = 0, bearing = 0;
+    stbtt_GetGlyphHMetrics(&info, glyph, &advance, &bearing);
+    out.advance = float(advance) * scale;
+    stbtt_GetGlyphBitmapBox(&info, glyph, scale, scale, &x0, &y0, &x1, &y1);
+    if (x1 <= x0 || y1 <= y0) return out;
+    out.x = x0, out.y = y0, out.width = x1 - x0, out.height = y1 - y0;
+    out.coverage.assign(size_t(out.width) * size_t(out.height), 0);
+    stbtt_MakeGlyphBitmap(&info, out.coverage.data(), out.width, out.height, out.width, scale, scale, glyph);
+    return out;
 }
 
 } // namespace assets

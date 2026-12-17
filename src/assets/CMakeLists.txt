@@ -26,6 +26,7 @@ add_library(engstrom_assets STATIC
     frontend/ui_patch.cpp
     frontend/ui_window.cpp
     graphics/d8f_font.cpp
+    graphics/letter_marks.cpp
     graphics/truetype_font.cpp
     graphics/d8m_mesh.cpp
     graphics/dds_texture.cpp

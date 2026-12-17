@@ -25,8 +25,7 @@ std::string threeDigits(int v) {
 void appendCaption(scene::UiScreen& s, const std::string& id, const std::string& more) {
     const assets::UiElement* e = s.window().find(id);
     const assets::UiProperty* cap = e ? e->find("Caption") : nullptr;
-    const int line = cap && !cap->values.empty() ? std::atoi(cap->values[0].c_str()) : -1;
-    s.setText(id, s.caption(line) + more);
+    s.setText(id, s.captionOf(cap, 0) + more);
 }
 
 void showAll(scene::UiScreen& s, const std::string& part, bool on) {

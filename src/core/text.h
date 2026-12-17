@@ -37,4 +37,7 @@ void forEachKeyValue(const std::string& text,
 // string tables.
 std::vector<std::string> utf16Lines(const std::vector<uint8_t>& data);
 
+// UTF-8 text as its characters' codes (a stray byte as itself).
+std::vector<uint32_t> utf8ToCodes(const std::string& s);
+
 } // namespace core

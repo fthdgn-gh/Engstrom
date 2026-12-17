@@ -20,4 +20,14 @@ namespace assets {
 // '?'. Throws core::ParseError when the file is not a font it can read.
 D8fFont bakeTrueType(const std::vector<uint8_t>& file, float pixels, const std::string& name);
 
+// One letter of such a font, its capitals `capital` pixels tall: its
+// coverage (0-255), placed from the pen. Empty (width 0) when the font
+// lacks it or is none.
+struct LetterImage {
+    int x = 0, y = 0, width = 0, height = 0;
+    float advance = 0;
+    std::vector<uint8_t> coverage;
+};
+LetterImage trueTypeLetter(const std::vector<uint8_t>& file, uint32_t code, float capital);
+
 } // namespace assets

@@ -1119,11 +1119,14 @@ void FrontEnd::readJetText() {
     // one quoted message a line, comments (#) and all, by line number.
     core::GameFiles files(settings_.gameDir);
     files.mount("scripts.dat");
-    auto data = files.read("jettext" + assets::language().letter + ".txt");
-    if (!data) data = files.read("jettexte.txt");
-    jetText_.clear();
-    if (!data) return;
-    for (std::string line : assets::parseGameText(*data)) jetText_.push_back(line);
+    const auto read = [&](const std::string& name) {
+        const auto data = files.read(name);
+        return data ? assets::parseGameText(*data) : std::vector<std::string>{};
+    };
+    const std::string english = assets::englishLanguage().messages;
+    jetText_ = read(assets::language().messages);
+    if (jetText_.empty()) jetText_ = read(english);
+    if (assets::language().added) assets::fillText(jetText_, read(english));
 }
 
 void FrontEnd::openProfiles(play::FrontEndWindow& w) {
@@ -1926,8 +1929,7 @@ frontend::UiKeys FrontEnd::tap(float x, float y, const std::function<std::string
     play::FrontEndWindow::Touched t = w.touched(x, y, promptAction, reach);
     // The cheats' letters: focused, or stepped from their arrows' places
     // (a tap on a letter must not ACCEPT the code).
-    if (kindOf(name) == "cheats" && t.action.empty() && extras_.pointCheats(w, x, y, reach, true, sounds_))
-        return keys;
+    if (kindOf(name) == "cheats" && t.action.empty() && extras_.pointCheats(w, x, y, reach, true, sounds_)) return keys;
     // The controls page keeps its own focus: its cells and rows answer it.
     if (controls_ && t.action.empty() && kindOf(name) == "optionscontrols" &&
         controls_->point(w, t.button, true, sounds_))
@@ -2054,7 +2056,8 @@ void FrontEnd::dragBar(float x, float y) {
 }
 
 void FrontEnd::releaseBar() {
-    if (const auto it = windows_.find(core::toLower(barWindow_)); it != windows_.end() && it->second) it->second->releaseBar();
+    if (const auto it = windows_.find(core::toLower(barWindow_)); it != windows_.end() && it->second)
+        it->second->releaseBar();
     barWindow_.clear();
     turning_ = false;
 }

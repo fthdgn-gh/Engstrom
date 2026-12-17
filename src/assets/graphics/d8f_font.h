@@ -34,6 +34,7 @@ struct D8fFont {
     uint32_t fallbackIndex = 0;  // the glyph drawn for a character the font lacks
     std::vector<D8fGlyph> glyphs;
     std::vector<D8fPage> pages;
+    size_t gameGlyphs = 0;  // how many are the file's own, letters having been added (addLetters); 0: all
 
     const D8fGlyph* find(uint32_t code) const;  // the fallback glyph for an unknown one, or null
     // How far `code` moves the pen as the game measures text:

@@ -10,6 +10,7 @@
 // other than FADEIN (UiScreen::setLooks). Not drawn yet: the vertical part
 // of per-corner vertex colours on boxes (meters blend theirs along the bar).
 
+#include "assets/frontend/languages.h"
 #include "assets/frontend/ui_window.h"
 #include "assets/graphics/d8f_font.h"
 #include "core/game_files.h"
@@ -92,6 +93,9 @@ public:
     std::string caption(int line) const {
         return line >= 0 && size_t(line) < captions_.size() ? captions_[size_t(line)] : std::string();
     }
+    // The caption a property names at `at`: a line's number, or (the port's,
+    // for mods) `@<name>`, a text of strings.toml (assets::portText).
+    std::string captionOf(const assets::UiProperty* p, size_t at) const;
     // Caption line `line` replaced: for each element showing it (two
     // elements may share an id, never a line).
     void setCaption(int line, const std::string& text) {
@@ -373,6 +377,8 @@ private:
     // `size` its height on a 640 x 480 screen), baked for the width and
     // drawn 1:1, so it is sharp on any screen; other names the game's.
     const Font* textFont(const std::string& name, float scaleWidth, float& scale);
+    std::optional<std::vector<uint8_t>> readLanguageFile(const assets::Language& language, const std::string& name);
+    void addLanguageLetters(assets::D8fFont& font);
     const Font* trueTypeFont(const std::string& name, float scaleWidth);
     int fontWidth(float width, float height) const;        // which font files a screen uses
     int nativeFontWidth(float width, float height) const;  // the files native text uses (finer below 720 lines)
@@ -409,8 +415,11 @@ private:
 
     gfx::Device& device_;
     core::GameFiles files_;
+    std::string installDir_;
+    bool mods_ = true;
     assets::UiWindow window_;
     std::vector<std::string> captions_;
+    std::vector<uint8_t> lettersFont_;           // the language's `font`, read once a font needs it
     std::map<std::string, State> states_;        // by lower-case id
     std::vector<ElementLook> looks_;             // by element index; empty: the window's own fade-ins
     std::map<std::string, MenuView> menuViews_;  // by lower-case id

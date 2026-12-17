@@ -16,9 +16,9 @@
 #include <fstream>
 #include <initializer_list>
 #include <map>
-#include <tuple>
 #include <sstream>
 #include <string>
+#include <tuple>
 
 namespace {
 
@@ -108,6 +108,12 @@ int main() {
                   assets::findLanguage(languages, 9).id == "english" &&
                   assets::findLanguage(languages, "German").text == "german.txt",
               "config/languages.toml: the game's eight, by letter");
+        const auto own = assets::parseLanguages(
+            "[[language]]\nid = \"turkish\"\ntext = \"turkish.txt\"\nletters = \"\xc5\x9f\"\nthousands = \".\"\n",
+            "test");
+        check(own.size() == 1 && own[0].letter == "e" && own[0].messages == "jettexte.txt" && own[0].thousands == "." &&
+                  languages[2].messages == "jettextg.txt" && languages[1].dollarLast,
+              "a language's files: English's where it names none");
     }
 
     {
@@ -134,8 +140,8 @@ int main() {
                   controls["rows"].as_array() && controls["rows"].as_array()->size() == 13,
               "config/controls.toml: seven presets (two the Vita's, one the PS5's, one the Switch 2's), thirteen rows");
         // The consoles' presets: pad only, every control known.
-        for (const char* file : {"controls-vita.toml", "controls-vita-face.toml", "controls-playstation.toml",
-                                 "controls-switch.toml"}) {
+        for (const char* file :
+             {"controls-vita.toml", "controls-vita-face.toml", "controls-playstation.toml", "controls-switch.toml"}) {
             std::vector<std::string> vitaUnknown;
             const auto vitaMaps = input::parseControlsToml(readConfig(file), file, &vitaUnknown);
             check(vitaMaps.size() == 1 && vitaMaps[0].name == "DRIVER1" && vitaUnknown.empty() &&
@@ -174,10 +180,10 @@ int main() {
                        std::any_of(m.bindings.begin(), m.bindings.end(),
                                    [&](const input::Binding& b) { return b.action == action; });
             };
-            check(!clash && stated("DRIVER_CAMERA_PAN") && stated("DRIVER_TACTICS3_UP") &&
-                      stated("DRIVER_TACTICS3_DOWN"),
-                  (std::string("config/") + file + ": no control drives two actions; glance and crew row 3 stated")
-                      .c_str());
+            check(
+                !clash && stated("DRIVER_CAMERA_PAN") && stated("DRIVER_TACTICS3_UP") && stated("DRIVER_TACTICS3_DOWN"),
+                (std::string("config/") + file + ": no control drives two actions; glance and crew row 3 stated")
+                    .c_str());
         }
     }
 

@@ -29,12 +29,11 @@ std::string careerMoney(int value) {
     // docs/formats/career.md, "The screens": thousands by ',' ('.' in French
     // and Italian), the dollar first (last in French).
     const std::string out = careerThousands(value);
-    return assets::language().id == "french" ? out + " $" : "$" + out;
+    return assets::language().dollarLast ? out + " $" : "$" + out;
 }
 
 std::string careerThousands(int value) {
-    const std::string& lang = assets::language().id;
-    const char separator = lang == "french" || lang == "italian" ? '.' : ',';
+    const std::string& separator = assets::language().thousands;
     const std::string digits = std::to_string(std::abs(value));
     std::string out;
     for (size_t i = 0; i < digits.size(); ++i) {
@@ -55,6 +54,8 @@ std::string careerDate(const game::career::Date& date, const std::vector<std::st
         if (day == 1) out += "er";
     } else if (lang == "spanish") {
         out += " de ";
+    } else if (assets::language().plainDates) {
+        // (A mod's language without ordinals.)
     } else {
         // Lines 37..40: st, nd, rd, th; 11..14 th.
         const int ones = day % 10;

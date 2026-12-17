@@ -30,6 +30,7 @@ uint32_t baseLetter(uint32_t code) {
     char c = '.';
     if (code >= 0xc0 && code <= 0xff) c = kLatin1[code - 0xc0];
     if (code >= 0x100 && code <= 0x17f) c = kExtendedA[code - 0x100];
+    if (code >= 0x218 && code <= 0x21b) c = "SsTt"[code - 0x218];  // Romanian's
     return c == '.' ? 0 : uint32_t(static_cast<unsigned char>(c));
 }
 
@@ -68,7 +69,9 @@ std::vector<uint8_t> D8fFont::rgba(const D8fPage& page) const {
 
 int D8fFont::lineHeight() const {
     int ascent = 0, descent = 0;
-    for (const D8fGlyph& g : glyphs) {
+    const size_t count = gameGlyphs != 0 ? gameGlyphs : glyphs.size();
+    for (size_t i = 0; i < count; ++i) {
+        const D8fGlyph& g = glyphs[i];
         ascent = std::max(ascent, -g.yOffset);
         descent = std::max(descent, g.yOffset + g.height);
     }

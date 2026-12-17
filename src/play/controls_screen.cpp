@@ -76,6 +76,10 @@ void ControlsScreen::readText(const std::vector<std::string>& strings) {
                         const std::string& own = row.half > 0 ? it->second.control2 : it->second.control;
                         if (!own.empty()) row.label = core::latin1ToUtf8(own, true);
                     }
+                    // A language of a mod's names them in its strings.toml.
+                    if (assets::language().added) {
+                        row.label = assets::portText("control." + row.action + (row.half > 0 ? ".2" : ""), row.label);
+                    }
                     if (!row.action.empty()) rows_.push_back(row);
                 }
             }
