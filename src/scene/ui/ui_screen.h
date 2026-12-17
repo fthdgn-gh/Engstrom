@@ -60,6 +60,10 @@ public:
     // and HUD") are drawn there, which side they keep to taken from that
     // place; a place set by code (setRect) still wins.
     void setTouchForm(bool on) { touchForm_ = on; }
+    // `HudColour panel|text|bright [alpha]` (the port's): an element takes
+    // that one of the car's HUD colours (a text its text colour, the rest
+    // their colour), its alpha times alpha / 255 if given.
+    void setHudColours(const float panel[4], const float text[4], const float bright[4]);
     bool touchForm() const { return touchForm_; }
     // drawText's slant: each glyph leans right this many pixels a pixel up
     // from the baseline (0: upright; the touch keys' labels on slanted
@@ -348,6 +352,10 @@ private:
 
     State& state(const std::string& id);
     void readPlaces();  // the elements' Place and TouchPlace (after the mods' changes)
+    // A Meter with the port's gauge properties (MeterArc, MeterSegments,
+    // MeterBackColour, MeterRedFrom) in its box: whether it had any.
+    bool portMeter(gfx::Device& device, const assets::UiElement& e, const State& s, float x, float y, float w, float h,
+                   float alpha, bool additive) const;
     // From an element's x and width (fractions). Edges: which of its sides
     // may reach the screen's (Stretched on a screen wider than 16:9): 0
     // none, 1 either, 2 only both together. `homeX`, `homeWidth`: the

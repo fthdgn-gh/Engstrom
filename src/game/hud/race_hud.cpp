@@ -245,6 +245,7 @@ void RaceHud::open(const RaceSession& session, int player) {
     window_.setNeedleColour("REVS1", brighter);
     std::copy(brighter, brighter + 4, messageColour_);
     window_.setTextColour("MSG1", brighter);
+    window_.setHudColours(panel, text, brighter);
     // The digital readouts' font advances 12 units (at 640 wide) for every
     // character (read from the running game: 36 px at 1920).
     for (const char* id : {"TIME1", "LR_TIME1", "WR_TIME1", "BEST"}) window_.setFixedWidth(id, 12.0f);

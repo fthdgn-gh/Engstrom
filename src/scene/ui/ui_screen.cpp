@@ -334,7 +334,10 @@ void UiScreen::setFixedWidth(const std::string& id, float units) {
     if (!e) return;
     for (const char* key : {"Font", "HighFont"}) {
         const assets::UiProperty* p = e->find(key);
-        if (p && !p->values.empty()) fixedWidths_[core::toLower(p->values[0])] = units;
+        // (Not a mod's TrueType font: the game's digital one's spacing.)
+        if (p && !p->values.empty() && p->values[0].find('@') == std::string::npos) {
+            fixedWidths_[core::toLower(p->values[0])] = units;
+        }
     }
 }
 
@@ -648,6 +651,25 @@ void UiScreen::quad(gfx::Device& device, const float c[4][2], gfx::TextureId tex
     call.model.m[4] = x[1] - o[1];
     call.model.m[5] = y[1] - o[1];
     call.model.m[7] = o[1];
+    // Corners that are no parallelogram (a ring's slice): the unit quad
+    // mapped onto all four by a projective model (Heckbert's square to
+    // quadrilateral), the divide by w done by the rasteriser.
+    float z[2];
+    clip(c[2], z);
+    const float dx3 = o[0] - x[0] + z[0] - y[0], dy3 = o[1] - x[1] + z[1] - y[1];
+    if (std::fabs(dx3) + std::fabs(dy3) > 1e-5f) {
+        const float dx1 = x[0] - z[0], dx2 = y[0] - z[0], dy1 = x[1] - z[1], dy2 = y[1] - z[1];
+        const float den = dx1 * dy2 - dx2 * dy1;
+        if (std::fabs(den) > 1e-12f) {
+            const float g = (dx3 * dy2 - dx2 * dy3) / den, hh = (dx1 * dy3 - dx3 * dy1) / den;
+            call.model.m[0] = x[0] - o[0] + g * x[0];
+            call.model.m[1] = y[0] - o[0] + hh * y[0];
+            call.model.m[4] = x[1] - o[1] + g * x[1];
+            call.model.m[5] = y[1] - o[1] + hh * y[1];
+            call.model.m[12] = g;
+            call.model.m[13] = hh;
+        }
+    }
     device.draw(call);
 }
 
@@ -655,6 +677,95 @@ void UiScreen::rect(gfx::Device& device, float x, float y, float w, float h, gfx
                     const float colour[4], bool additive, const float (*cornerColours)[4]) const {
     const float c[4][2] = {{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}};
     quad(device, c, tex, uv, colour, additive, cornerColours);
+}
+
+bool UiScreen::portMeter(gfx::Device& device, const assets::UiElement& e, const State& s, float x, float y, float w,
+                         float h, float alpha, bool additive) const {
+    const assets::UiProperty* arc = e.find("MeterArc");
+    const assets::UiProperty* seg = e.find("MeterSegments");
+    const assets::UiProperty* backP = e.find("MeterBackColour");
+    const assets::UiProperty* redP = e.find("MeterRedFrom");
+    if (!arc && !seg && !backP && !redP) return false;
+    // Lit: the element's Colour (or the one code or HudColour gave it);
+    // unlit: MeterBackColour (none: not drawn); past MeterRedFrom's level
+    // its colour instead, a third as strong where unlit.
+    float lit[4] = {1, 1, 1, 1}, back[4] = {0, 0, 0, 0}, red[4] = {0, 0, 0, 0};
+    if (const assets::UiProperty* c = e.find("Colour")) colourOf(c, 0, lit);
+    if (s.hasColour) std::copy(s.colour, s.colour + 4, lit);
+    if (backP) colourOf(backP, 0, back);
+    float redFrom = 2.0f;
+    if (redP) {
+        redFrom = number(redP, 0, 2.0f);
+        colourOf(redP, 1, red);
+    }
+    float dimRed[4] = {red[0], red[1], red[2], red[3] / 3.0f};
+    const assets::UiProperty* kind = e.find("MeterType");
+    const bool vertical = kind && !kind->values.empty() && core::toLower(kind->values[0]) == "vertical";
+    const float full[4] = {0, 0, 1, 1};
+    constexpr float kPi = 3.14159265f;
+    // A stretch of the gauge, from share t0 to t1, in one colour.
+    const auto piece = [&](float t0, float t1, const float colour[4]) {
+        const float c4[4] = {colour[0], colour[1], colour[2], colour[3] * alpha};
+        if (c4[3] <= 0.0f || t1 <= t0) return;
+        if (!arc) {
+            if (vertical) {
+                rect(device, x, y + h * (1.0f - t1), w, h * (t1 - t0), 0, full, c4, additive);
+            } else {
+                rect(device, x + w * t0, y, w * (t1 - t0), h, 0, full, c4, additive);
+            }
+            return;
+        }
+        // MeterArc start sweep thickness: degrees from straight up,
+        // clockwise; the ring's thickness a share of the radius. The ring
+        // fills the box (an ellipse in a box that is not square on screen).
+        const float start = number(arc, 0, -120.0f) * kPi / 180.0f, sweep = number(arc, 1, 240.0f) * kPi / 180.0f;
+        const float inner = 1.0f - std::clamp(number(arc, 2, 0.2f), 0.01f, 1.0f);
+        const float cx = x + w / 2, cy = y + h / 2, rx = w / 2, ry = h / 2;
+        const int steps = std::max(1, int(std::ceil((t1 - t0) * std::fabs(sweep) / (3.0f * kPi / 180.0f))));
+        for (int i = 0; i < steps; ++i) {
+            const float a0 = start + sweep * (t0 + (t1 - t0) * float(i) / float(steps));
+            const float a1 = start + sweep * (t0 + (t1 - t0) * float(i + 1) / float(steps));
+            const float c[4][2] = {{cx + std::sin(a0) * rx, cy - std::cos(a0) * ry},
+                                   {cx + std::sin(a1) * rx, cy - std::cos(a1) * ry},
+                                   {cx + std::sin(a1) * rx * inner, cy - std::cos(a1) * ry * inner},
+                                   {cx + std::sin(a0) * rx * inner, cy - std::cos(a0) * ry * inner}};
+            quad(device, c, 0, full, c4, additive);
+        }
+    };
+    const float level = std::clamp(s.value, 0.0f, 1.0f);
+    const int n = seg ? std::max(1, int(number(seg, 0, 1.0f))) : 0;
+    if (n > 0) {
+        // MeterSegments n gap: n blocks, the gap a share of each; a block is
+        // lit once the level reaches its middle.
+        const float gap = std::clamp(number(seg, 1, 0.2f), 0.0f, 0.9f) / float(n);
+        for (int k = 0; k < n; ++k) {
+            const float t0 = float(k) / float(n), t1 = float(k + 1) / float(n);
+            const bool on = level >= (t0 + t1) / 2, inRed = t0 >= redFrom - 1e-4f;
+            piece(t0 + gap / 2, t1 - gap / 2, on ? (inRed ? red : lit) : (inRed ? dimRed : back));
+        }
+    } else {
+        piece(0.0f, std::min(level, redFrom), lit);
+        if (level > redFrom) piece(redFrom, level, red);
+        piece(level, 1.0f, back);
+        if (redFrom < 1.0f && level < 1.0f) piece(std::max(level, redFrom), 1.0f, dimRed);
+    }
+    return true;
+}
+
+void UiScreen::setHudColours(const float panel[4], const float text[4], const float bright[4]) {
+    for (const assets::UiElement& e : window_.elements) {
+        const assets::UiProperty* p = e.find("HudColour");
+        if (!p || p->values.empty()) continue;
+        const std::string which = core::toLower(p->values[0]);
+        const float* from = which == "text" ? text : which == "bright" ? bright : panel;
+        float rgba[4] = {from[0], from[1], from[2], from[3]};
+        if (p->values.size() > 1) rgba[3] *= std::clamp(number(p, 1, 255.0f) / 255.0f, 0.0f, 1.0f);
+        if (core::toLower(e.type) == "text" || core::toLower(e.type) == "button") {
+            setTextColour(e.id, rgba);
+        } else {
+            setColour(e.id, rgba);
+        }
+    }
 }
 
 void UiScreen::readPlaces() {
@@ -1407,8 +1518,12 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
             uv[2] = float(col + 1) / float(cols);
             uv[3] = float(row + 1) / float(rows);
         }
-        const bool drawsBox = type == "box" || type == "text" || type == "meter" || type == "dial" ||
-                              type == "button" || type == "menu" || type == "slider" || type == "colourchart";
+        // (A gauge, the port's meter, takes its Colour for its lit blocks: no box.)
+        const bool gauge = type == "meter" && (e.find("MeterArc") || e.find("MeterSegments") ||
+                                               e.find("MeterBackColour") || e.find("MeterRedFrom"));
+        const bool drawsBox = (type == "box" || type == "text" || type == "meter" || type == "dial" ||
+                               type == "button" || type == "menu" || type == "slider" || type == "colourchart") &&
+                              !gauge;
         // VertexColour (its corners, A R G B), interpolated across the box,
         // and UVScroll (the texture's drift, its width a second): the
         // scrolled texture drawn in pieces split where it wraps (the footer's
@@ -1543,6 +1658,7 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
                        view->second.selected, 0.25f, alpha);
             }
         } else if (type == "meter") {
+            if (portMeter(device, e, s, x, y, w, h, alpha, additive)) continue;
             // The fill: MeterTexture over the value's share of the width
             // (HORIZONTAL) or height (from the bottom), shaded from the
             // MeterVertexColour of one end to the other's. Drawn in slices

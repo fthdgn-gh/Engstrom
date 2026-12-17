@@ -42,6 +42,12 @@ public:
     // A menu's items as text (Show Off's list of moves) and the highlighted one.
     virtual void setMenuItems(const std::string& id, std::vector<std::string> items) = 0;
     virtual void setSelected(const std::string& id, int item) = 0;
+    // The car's HUD colours (panel, text, the brighter of the two) to every
+    // element that asks for one by its HudColour (a mod's HUD; docs/port/
+    // modding.md, "Menus and HUD"), whatever its name.
+    virtual void setHudColours(const float panel[4], const float text[4], const float bright[4]) {
+        (void)panel, (void)text, (void)bright;
+    }
 };
 
 // Player 2's half of hud_split (docs/formats/split-screen.md): the HUD's

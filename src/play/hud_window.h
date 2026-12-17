@@ -21,6 +21,9 @@ public:
     void setTextColour(const std::string& id, const float rgba[4]) override { screen_.setTextColour(id, rgba); }
     void setNeedleColour(const std::string& id, const float rgba[4]) override { screen_.setNeedleColour(id, rgba); }
     void setAlpha(const std::string& id, float alpha) override { screen_.setAlpha(id, alpha); }
+    void setHudColours(const float panel[4], const float text[4], const float bright[4]) override {
+        screen_.setHudColours(panel, text, bright);
+    }
     void setRect(const std::string& id, float x, float y, float width, float height) override {
         screen_.setRect(id, x, y, width, height);
     }

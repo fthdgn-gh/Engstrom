@@ -316,6 +316,26 @@ passed on (the SIL Open Font License's, with its text beside the font).
 Font = "saira-bold@20 255 255 255 255"
 ```
 
+**Built (0.2.1): the HUD colour, gauges and drawn shapes.** Three more
+properties let a HUD be drawn from plain shapes, sharp at any size:
+
+- `HudColour panel|text|bright [alpha]`: the element takes the car's HUD
+  colour from the garage when the race opens (the same three shades the
+  game gives its own panels, readouts and needle), at `alpha` (0-255, else
+  the element's own). Text takes it as its text colour.
+- A meter becomes a gauge with any of `MeterArc start sweep thickness`
+  (a ring filling the box: degrees, 0 up, clockwise; thickness a share of
+  the radius), `MeterSegments count gap` (lit blocks; gap a share of a
+  block), `MeterBackColour A R G B` (the unlit part) and
+  `MeterRedFrom level A R G B` (blocks past `level` in that colour; unlit
+  ones at a third of its alpha). Its `Colour` is the lit colour; a gauge
+  draws no box behind it.
+- A picture's corners may now make any four-sided shape (drawn in
+  perspective, not as a parallelogram), which the ring segments use.
+
+The Engstrom eXtended `HUDs` mod is built from these: four designs
+(the game's own redrawn, Arc, Minimal, Dash Strip), each with a touch form.
+
 - **HUD values.** The race publishes named values (`speed`, `rpm`,
   `boost`, `lap`, `position`, `split_delta`, `gap_ahead`, ...). A window
   binds an element to a value; a Lua script can work out new ones (g-force,
