@@ -154,11 +154,39 @@ Up to about twice the floor, most in attract2's sideways speed in corners:
 inconclusive, with the AI's pull and the recording's build unknown. Real
 captures are the measurement.
 
+## The first captures (2026-12-17)
+
+Two drives of race 59 (the 350Z, mod level 4, East Angel), each the whole
+race from the grid to its time-out: one driven normally, one with slides
+and the handbrake. The captures themselves stay private; the figures:
+
+| Drive | Windows | Position cm | Heading ° | Yaw °/s |
+|---|---|---|---|---|
+| normal | 257 | 3.1 / 9.0 | 0.27 / 1.52 | 0.92 / 4.68 |
+| slides | 261 | 3.0 / 11.4 | 0.25 / 2.70 | 0.76 / 7.65 |
+
+(Median / 90th percentile, against the check's own floor of 0.01 cm.)
+What they showed:
+- **Nitro past the curve's end** was the largest error (up to 60 cm in a
+  window): nitro moves the torque curve's last point, not only the limit
+  ([car-dynamics.md](../formats/car-dynamics.md)). Fixed; the normal
+  drive's 90th percentile went from 16.2 cm to 9.0.
+- **Traction control and ABS** act on the same frames as the game's
+  (race59-2: ASR 562 steps against 528, ABS 376 against 369), and the
+  recorded throttle is the pedal's (pre-ASR) value. So the windows where
+  they act are not wrong for the aids themselves: they are the windows of
+  high wheel slip.
+- **The tail left** is in slides (heading 2.7-3.2°, yaw 8-11 °/s at the
+  90th percentile) and in windows with a gear change (position about twice
+  the median). Windows with no aid, no gear change, no nitro and no
+  handbrake: 1.7-3.0 cm median, heading 1.1-1.5° at the 90th percentile.
+
 ## Open
 
-- **The first captures.** Race 59 at a steady 60 frames a second:
-  full throttle from a standstill through the gears, braking from speed, a
-  coast down, a steady corner, a slalom, a clean lap.
+- **More captures.** A steady corner and a coast-down held long enough for
+  single figures; another car (front-drive, four-wheel drive).
+- **The slide tail.** The tyres at high slip and the handbrake; the gear
+  change's windows.
 - **Pass and fail.** Thresholds per kind once real captures show what the
   numbers look like; until then the report only describes.
 - **Manoeuvre figures.** 0-100 km/h, each gear's top speed, the braking
