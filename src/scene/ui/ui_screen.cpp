@@ -752,10 +752,12 @@ bool UiScreen::portMeter(gfx::Device& device, const assets::UiElement& e, const 
     return true;
 }
 
-void UiScreen::setHudColours(const float panel[4], const float text[4], const float bright[4]) {
+void UiScreen::setHudColours(const float panel[4], const float text[4], const float bright[4], int seat) {
     for (const assets::UiElement& e : window_.elements) {
         const assets::UiProperty* p = e.find("HudColour");
         if (!p || p->values.empty()) continue;
+        // Split screen: the element's seat (HudSeat, 1 when not given).
+        if (int(number(e.find("HudSeat"), 0, 1.0f)) != seat) continue;
         const std::string which = core::toLower(p->values[0]);
         const float* from = which == "text" ? text : which == "bright" ? bright : panel;
         float rgba[4] = {from[0], from[1], from[2], from[3]};

@@ -44,9 +44,10 @@ public:
     virtual void setSelected(const std::string& id, int item) = 0;
     // The car's HUD colours (panel, text, the brighter of the two) to every
     // element that asks for one by its HudColour (a mod's HUD; docs/port/
-    // modding.md, "Menus and HUD"), whatever its name.
-    virtual void setHudColours(const float panel[4], const float text[4], const float bright[4]) {
-        (void)panel, (void)text, (void)bright;
+    // modding.md, "Menus and HUD"), whatever its name; in split screen to
+    // the seat's own (HudSeat, 1 or 2).
+    virtual void setHudColours(const float panel[4], const float text[4], const float bright[4], int seat = 1) {
+        (void)panel, (void)text, (void)bright, (void)seat;
     }
 };
 
@@ -86,6 +87,9 @@ public:
         window_.setMenuItems(seatId(id), std::move(items));
     }
     void setSelected(const std::string& id, int item) override { window_.setSelected(seatId(id), item); }
+    void setHudColours(const float panel[4], const float text[4], const float bright[4], int) override {
+        window_.setHudColours(panel, text, bright, 2);
+    }
 
 private:
     HudWindow& window_;

@@ -324,6 +324,8 @@ properties let a HUD be drawn from plain shapes, sharp at any size:
   colour from the garage when the race opens (the same three shades the
   game gives its own panels, readouts and needle), at `alpha` (0-255, else
   the element's own). Text takes it as its text colour.
+  In split screen (`hud_split`) each player's car gives its own: an
+  element with `HudSeat 2` takes player 2's, the rest player 1's.
 - A meter becomes a gauge with any of `MeterArc start sweep thickness`
   (a ring filling the box: degrees, 0 up, clockwise; thickness a share of
   the radius), `MeterSegments count gap` (lit blocks; gap a share of a
@@ -335,7 +337,8 @@ properties let a HUD be drawn from plain shapes, sharp at any size:
   perspective, not as a parallelogram), which the ring segments use.
 
 The Engstrom eXtended `HUDs` mod is built from these: four designs
-(the game's own redrawn, Arc, Minimal, Dash Strip), each with a touch form.
+(the game's own redrawn, Arc, Minimal, Dash Strip), each with a touch form,
+for every race type and split screen.
 
 - **HUD values.** The race publishes named values (`speed`, `rpm`,
   `boost`, `lap`, `position`, `split_delta`, `gap_ahead`, ...). A window
