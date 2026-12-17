@@ -16,10 +16,12 @@
 #include "gfx/device.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -53,6 +55,12 @@ public:
     // wholeFrame): drawText's pixels are then the window's (the race's touch
     // keys, in the side strips past 16:9).
     void setWholeFrame(bool on) { wholeFrame_ = on; }
+    // The touch form (a HUD while touch is the device in use): elements
+    // with a `TouchPlace x y w h` (the port's; docs/port/modding.md, "Menus
+    // and HUD") are drawn there, which side they keep to taken from that
+    // place; a place set by code (setRect) still wins.
+    void setTouchForm(bool on) { touchForm_ = on; }
+    bool touchForm() const { return touchForm_; }
     // drawText's slant: each glyph leans right this many pixels a pixel up
     // from the baseline (0: upright; the touch keys' labels on slanted
     // panels).
@@ -339,6 +347,7 @@ private:
     };
 
     State& state(const std::string& id);
+    void readPlaces();  // the elements' Place and TouchPlace (after the mods' changes)
     // From an element's x and width (fractions). Edges: which of its sides
     // may reach the screen's (Stretched on a screen wider than 16:9): 0
     // none, 1 either, 2 only both together. `homeX`, `homeWidth`: the
@@ -403,6 +412,9 @@ private:
     std::map<std::string, std::unique_ptr<Font>> fonts_;
     gfx::MeshId quad_ = 0;
     float width_ = 1280, height_ = 720;  // the screen being drawn, pixels
+    bool touchForm_ = false;
+    // By element index: its TouchPlace (x, y, width, height), if it has one.
+    std::vector<std::optional<std::array<float, 4>>> touchPlaces_;
     Layout layout_ = Layout::Stretched;
     bool wideEdges_ = false;
     bool wholeFrame_ = false;

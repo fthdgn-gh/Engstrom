@@ -113,6 +113,7 @@ TouchKeys::~TouchKeys() {
 }
 
 void TouchKeys::trackDevice(const platform::Devices& d) {
+    const bool was = inUse_;
     // The start: touch when the screen takes fingers and no pad is there.
     if (first_) {
         first_ = false;
@@ -145,6 +146,7 @@ void TouchKeys::trackDevice(const platform::Devices& d) {
         }
     }
     if (other) inUse_ = false;
+    if (inUse_ != was) core::logDiagnostic(inUse_ ? "touch: in use" : "touch: a key or pad in use");
 }
 
 void TouchKeys::update(const platform::Devices& devices, double seconds, bool driving, input::Actions& actions) {

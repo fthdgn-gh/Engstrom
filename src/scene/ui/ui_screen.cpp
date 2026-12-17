@@ -110,6 +110,7 @@ UiScreen::UiScreen(gfx::Device& device, const std::string& installDir, const std
     window_ = assets::parseUiWindow(std::string(text->begin(), text->end()), name);
     // The mods' changes to it (config/ui.toml).
     if (mods) assets::patchUiWindow(window_, lower);
+    readPlaces();
     // The captions in the game's language (assets::language()), or a
     // language named here; English's where the install has none.
     assets::Language chosen = assets::language();
@@ -601,6 +602,30 @@ void UiScreen::rect(gfx::Device& device, float x, float y, float w, float h, gfx
                     const float colour[4], bool additive, const float (*cornerColours)[4]) const {
     const float c[4][2] = {{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}};
     quad(device, c, tex, uv, colour, additive, cornerColours);
+}
+
+void UiScreen::readPlaces() {
+    // Place (the port's, for a mod's ui.toml): the element moved; TouchPlace:
+    // where the touch form draws it. Four numbers, fractions as the
+    // element's own box.
+    const auto four = [](const assets::UiProperty* p) -> std::optional<std::array<float, 4>> {
+        if (!p || p->values.size() < 4) return std::nullopt;
+        std::array<float, 4> r{};
+        try {
+            for (size_t i = 0; i < 4; ++i) r[i] = std::stof(p->values[i]);
+        } catch (const std::exception&) {
+            return std::nullopt;
+        }
+        return r;
+    };
+    touchPlaces_.assign(window_.elements.size(), std::nullopt);
+    for (size_t i = 0; i < window_.elements.size(); ++i) {
+        assets::UiElement& e = window_.elements[i];
+        if (const auto r = four(e.find("Place"))) {
+            e.x = (*r)[0], e.y = (*r)[1], e.width = (*r)[2], e.height = (*r)[3];
+        }
+        touchPlaces_[i] = four(e.find("TouchPlace"));
+    }
 }
 
 UiScreen::Span UiScreen::span(float x, float width, int edges, float homeX, float homeWidth) const {
@@ -1235,12 +1260,18 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
         const float alpha = (look ? look->alpha : fadeIn(e, seconds)) * s.alpha;
         if (alpha <= 0.0f) continue;
         const std::string type = core::toLower(e.type);
-        const float ex = s.hasRect ? s.rect[0] : e.x, ey = s.hasRect ? s.rect[1] : e.y;
-        const float ew = s.hasRect ? s.rect[2] : e.width, eh = s.hasRect ? s.rect[3] : e.height;
+        // The touch form's place, which side it keeps to its own.
+        const std::optional<std::array<float, 4>>* touch =
+            touchForm_ && !s.hasRect && index < touchPlaces_.size() && touchPlaces_[index] ? &touchPlaces_[index]
+                                                                                         : nullptr;
+        const float* home = touch ? (*touch)->data() : nullptr;
+        const float ex = s.hasRect ? s.rect[0] : home ? home[0] : e.x, ey = s.hasRect ? s.rect[1] : home ? home[1] : e.y;
+        const float ew = s.hasRect ? s.rect[2] : home ? home[2] : e.width,
+                    eh = s.hasRect ? s.rect[3] : home ? home[3] : e.height;
         // Boxes and movies may reach the screen's sides, a menu only when it
         // spans it (a bar list), text never.
         const int edges = type == "text" || type == "button" ? 0 : type == "menu" ? 2 : 1;
-        Span sp = span(ex, ew, edges, e.x, e.width);
+        Span sp = span(ex, ew, edges, home ? home[0] : e.x, home ? home[2] : e.width);
         float x = sp.x, y = ey * height_, w = sp.width, h = eh * height_;
         if (look) {
             // Its transition: moved by a share of the screen, and (GROW)

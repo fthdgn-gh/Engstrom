@@ -928,6 +928,7 @@ TrackSession::Event TrackSession::update(float seconds) {
         // The keys have no REVERSE: while they show, the brake held at a
         // standstill reverses, whatever the CONTROLS page says.
         if (touchKeys_->shown() != wasShown) driver_->setBrakeReverses(brakeReverses_ || touchKeys_->shown());
+        if (scene::UiScreen* hud = screen_->window()) hud->setTouchForm(touchKeys_->touchForm());
     }
     takeGestures();
     actions_->update(window_.devices(), seconds);

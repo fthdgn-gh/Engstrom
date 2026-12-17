@@ -189,7 +189,9 @@ player 1's, in a race on one screen:
 - The race keys: the tilt's sign and feel, the keys' sizes, checked on the
   phone; the edge swipes the system takes (Back, the bars) near the keys.
 - 16:9 screens (the Vita, older phones) have no side strips: the steering
-  pad and GAS sit over the HUD's map and dials. They need their own places.
+  pad and GAS sit over the stock HUD's map and dials. A HUD can now give
+  them touch places (docs/port/modding.md, "Menus and HUD"); EX's HUDs are
+  to use them, the stock HUD has none yet.
 - The Vita: the front screen's keys work (tried on a Vita with CI's build,
   2026-12-09). To check: the rear touchpad stays out (SDL's "Back" panel),
   and the keys at 16:9 (above).

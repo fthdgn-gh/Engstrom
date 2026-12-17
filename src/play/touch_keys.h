@@ -43,6 +43,9 @@ public:
     void update(const platform::Devices& devices, double seconds, bool driving, input::Actions& actions);
     // Shown: touch in use while driving.
     bool shown() const { return shown_; }
+    // The HUD's touch form: touch in use with the keys on (in the intro and
+    // the pause too, so the HUD does not jump as the keys hide).
+    bool touchForm() const { return inUse_ && showKeys_ && layout_ != nullptr; }
     // Over the frame (a window `width` x `height` pixels) in the HUD's
     // `colours`; `nitro` the N2O left (0..1; below 0: none fitted); the
     // labels in `text`'s fonts. The first draws the keys' pictures.

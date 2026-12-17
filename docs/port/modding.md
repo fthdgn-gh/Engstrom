@@ -282,6 +282,24 @@ the window's own; later mods win. A mod's PNG replaces a game texture of
 the same name: `ui/textures/<name>.png` for ui.dat's `<name>.ddt`. EX's
 Neon theme (green and magenta menus) is the example.
 
+**Built (0.2.1): places, and the HUD's touch form.** Two properties of the
+port's, in a mod's own window file or set by its `ui.toml`, place an
+element (four numbers, fractions as the element's own box):
+
+```toml
+[hud_race.MAPBG]
+Place      = "0.076 0.600 0.200 0.267"   # moved
+TouchPlace = "0.286 0.658 0.200 0.267"   # where the touch form draws it
+```
+
+The race's HUD is in its touch form while touch is the device in use with
+the touch keys on (docs/port/touch.md, "Races"; in the intro and the pause
+too, so it does not jump as the keys hide): elements with a `TouchPlace`
+move there, clear of the thumbs; the rest stay. Which side an element
+keeps to past 16:9 is taken from the place it is drawn at. A place the
+race's code sets (the countdown, the rival triangles) still wins; the race
+map follows its element.
+
 - **HUD values.** The race publishes named values (`speed`, `rpm`,
   `boost`, `lap`, `position`, `split_delta`, `gap_ahead`, ...). A window
   binds an element to a value; a Lua script can work out new ones (g-force,
