@@ -5,7 +5,10 @@
 # them, then the release build, uploaded as an artifact per target (the
 # game, its config and data, the licence) and attested. A job can build a
 # second target after its first (`also`: macOS on Intel, cross-built on the
-# Apple silicon runner), so it waits for one runner, not two. Kept between runs:
+# Apple silicon runner), so it waits for one runner, not two. The macOS job
+# builds iOS last (`ios`), after its own artifacts are up, and is allowed to
+# fail there: macOS arm64 runners are scarce, an iOS job of its own waited
+# for one in vain. Kept between runs:
 # FFmpeg per target until tools/build_ffmpeg.sh changes, the compiled
 # objects (ccache) per target, the configure's feature check results
 # (tools/ci_configure.sh), llvm-mingw by version, MSYS2's packages.
@@ -18,7 +21,7 @@ on:
   workflow_call:
     inputs:
       targets:
-        description: 'The matrix: a JSON list of { target, os, tests, also? }'
+        description: 'The matrix: a JSON list of { target, os, tests, also?, ios? }'
         required: true
         type: string
 
@@ -54,7 +57,7 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1
         with:
           key: ${{ matrix.target }}
-          max-size: ${{ matrix.also && '2G' || '1G' }}
+          max-size: ${{ matrix.ios && '3G' || matrix.also && '2G' || '1G' }}
 
       - name: Linux packages
         if: runner.os == 'Linux'
@@ -147,7 +150,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: build/cmake-checks-*.cmake
-          key: cmake-checks-${{ matrix.target }}${{ matrix.also && format('-{0}', matrix.also) || '' }}-${{ steps.image.outputs.version }}-${{ env.LLVM_MINGW }}-${{ hashFiles('CMakeLists.txt', 'CMakePresets.json', 'cmake/**') }}
+          key: cmake-checks-${{ matrix.target }}${{ matrix.also && format('-{0}', matrix.also) || '' }}${{ matrix.ios && '-ios-arm64' || '' }}-${{ steps.image.outputs.version }}-${{ env.LLVM_MINGW }}-${{ hashFiles('CMakeLists.txt', 'CMakePresets.json', 'cmake/**') }}
 
       # Only where the tests run: elsewhere it would only prove the developer
       # tools compile, which the same system's tested target already does.
@@ -237,3 +240,48 @@ jobs:
           subject-name: engstrom-${{ steps.version.outputs.name }}-${{ matrix.also }}.zip
           subject-digest: sha256:${{ steps.upload-also.outputs.artifact-digest }}
 
+      # iOS / iPadOS (docs/port/ios.md): the ios-arm64-release preset (the
+      # iOS SDK), FFmpeg built for it and kept until its script changes. The
+      # app bundle as an IPA (Payload/Engstrom.app), signed ad hoc: AltStore,
+      # SideStore or Sideloadly sign it again with the installer's Apple ID.
+      # Allowed to fail: the job's own targets are uploaded above.
+      - name: FFmpeg cache (iOS)
+        if: matrix.ios
+        uses: actions/cache@v6
+        with:
+          path: build/deps/ffmpeg-ios-arm64
+          key: ffmpeg-ios-arm64-${{ hashFiles('tools/build_ffmpeg.sh') }}
+
+      - name: iOS build
+        id: ios
+        if: matrix.ios
+        continue-on-error: true
+        shell: bash
+        run: |
+          if [ ! -d build/deps/ffmpeg-ios-arm64 ]; then
+            CC="xcrun -sdk iphoneos clang -target arm64-apple-ios15.0" \
+              FFMPEG_CONFIGURE_EXTRA="--target-os=darwin --arch=aarch64 --enable-cross-compile" \
+              sh tools/build_ffmpeg.sh
+          fi
+          bash tools/ci_configure.sh ios-arm64-release
+          cmake --build --preset ios-arm64-release
+          mkdir -p dist/ios/engstrom dist/ios/Payload
+          cp -R build/ios-arm64-release/src/apps/engstrom/Engstrom.app dist/ios/Payload/
+          codesign --force --sign - --timestamp=none dist/ios/Payload/Engstrom.app
+          (cd dist/ios && zip -qry engstrom/engstrom-ios.ipa Payload)
+          cp LICENSE README.md dist/ios/engstrom/
+
+      - name: Upload (iOS)
+        id: upload-ios
+        if: steps.ios.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: engstrom-${{ steps.version.outputs.name }}-ios
+          path: dist/ios/engstrom
+
+      - name: Attest (iOS)
+        if: steps.ios.outcome == 'success' && github.event_name != 'pull_request' && !github.event.repository.private
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: engstrom-${{ steps.version.outputs.name }}-ios.zip
+          subject-digest: sha256:${{ steps.upload-ios.outputs.artifact-digest }}

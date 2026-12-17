@@ -10,8 +10,10 @@
 # the repository's secrets (in releases); without them (pull requests) the
 # debug APK, which releases leave out.
 #
-# iOS / iPadOS: the app bundle as an IPA, signed ad hoc (the installer signs
-# it again), not in releases until it has run on a device.
+# iOS / iPadOS: built by the macos job after its own targets (macOS arm64
+# runners are scarce: a job of its own waited for one in vain), the app
+# bundle as an IPA, signed ad hoc (the installer signs it again), not in
+# releases until it has run on a device.
 #
 # Every artifact is named engstrom-<version>-<commit>-<target>
 # (tools/ci_version.sh: the version in CMakeLists.txt and the commit) and
@@ -58,7 +60,7 @@ jobs:
     uses: ./.github/workflows/desktop.yml
     with:
       targets: >-
-        [{"target": "macos-arm64", "os": "macos-15", "tests": true, "also": "macos-x64"}]
+        [{"target": "macos-arm64", "os": "macos-15", "tests": true, "also": "macos-x64", "ios": true}]
 
   ps5:
     name: ps5
@@ -346,80 +348,6 @@ jobs:
         uses: actions/attest-build-provenance@v4
         with:
           subject-name: engstrom-${{ steps.version.outputs.name }}-switch2.zip
-          subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
-
-  # iOS / iPadOS (docs/port/ios.md): the ios-arm64-release preset on the
-  # macOS runner (the iOS SDK), FFmpeg built for it and kept until its script
-  # changes. The app bundle as an IPA (Payload/Engstrom.app), signed ad hoc:
-  # AltStore, SideStore or Sideloadly sign it again with the installer's
-  # Apple ID when installing. Allowed to fail until it has built once (a
-  # failed ios job must not stop the release of the others).
-  ios:
-    name: ios
-    runs-on: macos-15
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Version
-        id: version
-        shell: bash
-        run: bash tools/ci_version.sh
-
-      - name: CMake and Ninja
-        uses: lukka/get-cmake@v4.5.1
-
-      - name: ccache
-        uses: hendrikmuhs/ccache-action@v1
-        with:
-          key: ios-arm64
-          max-size: 1G
-
-      - name: FFmpeg cache
-        id: ffmpeg
-        uses: actions/cache@v6
-        with:
-          path: build/deps/ffmpeg-ios-arm64
-          key: ffmpeg-ios-arm64-${{ hashFiles('tools/build_ffmpeg.sh') }}
-
-      - name: FFmpeg
-        if: steps.ffmpeg.outputs.cache-hit != 'true'
-        run: |
-          CC="xcrun -sdk iphoneos clang -target arm64-apple-ios15.0" \
-            FFMPEG_CONFIGURE_EXTRA="--target-os=darwin --arch=aarch64 --enable-cross-compile" \
-            sh tools/build_ffmpeg.sh
-
-      - name: Build
-        run: |
-          bash tools/ci_configure.sh ios-arm64-release
-          cmake --build --preset ios-arm64-release
-
-      - name: Older ccache copies
-        if: github.ref == 'refs/heads/main'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: bash tools/ci_cache_prune.sh "ccache-ios-arm64-"
-
-      - name: Package
-        run: |
-          mkdir -p dist/engstrom Payload
-          cp -R build/ios-arm64-release/src/apps/engstrom/Engstrom.app Payload/
-          codesign --force --sign - --timestamp=none Payload/Engstrom.app
-          zip -qry dist/engstrom/engstrom-ios.ipa Payload
-          cp LICENSE README.md dist/engstrom/
-
-      - name: Upload
-        id: upload
-        uses: actions/upload-artifact@v7
-        with:
-          name: engstrom-${{ steps.version.outputs.name }}-ios
-          path: dist/engstrom
-
-      - name: Attest
-        if: github.event_name != 'pull_request' && !github.event.repository.private
-        uses: actions/attest-build-provenance@v4
-        with:
-          subject-name: engstrom-${{ steps.version.outputs.name }}-ios.zip
           subject-digest: sha256:${{ steps.upload.outputs.artifact-digest }}
 
   # Android (docs/port/android.md): the Gradle project in android/, its NDK

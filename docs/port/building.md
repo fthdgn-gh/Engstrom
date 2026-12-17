@@ -471,8 +471,9 @@ own, `-ps5`, `-vita` and `-switch2` ([ps5.md](ps5.md), [vita.md](vita.md),
 [switch2.md](switch2.md)). Android's job, `-android`, builds the Gradle
 project's release APK for both ABIs, signed with the release key from the
 repository's secrets (`-android-debug`, the debug APK, without them, out of
-releases; [android.md](android.md), "Signing"). iOS's job, `-ios`, builds
-the app as an IPA signed ad hoc ([ios.md](ios.md)); it stays out of
+releases; [android.md](android.md), "Signing"). The macOS job builds
+`-ios` last, the app as an IPA signed ad hoc ([ios.md](ios.md)), allowed to
+fail without failing macOS; it stays out of
 releases until it has run on a device. `<version>-<commit>` is the project's
 version and the commit (`0.0.2-1a2b3c4`; `tools/ci_version.sh`); a
 release renames them without the commit. A newer push to the same branch

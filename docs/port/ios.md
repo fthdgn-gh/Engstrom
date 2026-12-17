@@ -6,8 +6,8 @@ and SDL_gpu draws with Metal. The touch controls are Android's
 (docs/port/touch.md): menus by tapping, the race keys, tilt steering by the
 accelerometer; pads through Apple's Game Controller framework.
 
-Status: started 2026-12-14, written on Windows; CI's `ios` job builds it
-(allowed to fail). It runs in the simulator (2026-12-16: the error screen,
+Status: started 2026-12-14, written on Windows; CI's macOS job builds it
+after macOS (allowed to fail). It runs in the simulator (2026-12-16: the error screen,
 and the folder picker opens over it, drawn; below, "Trying it on a Mac"), not yet on a device, so it is not in
 releases (`.github/workflows/release.yml`).
 
@@ -45,8 +45,9 @@ its top (SDL's base path is the bundle).
 - `cmake/ios/AppIcon*.png`: the icon at iPhone's and iPad's sizes, square
   and opaque (the system rounds it), made by `tools/make_branding.py`.
 
-CI (`.github/workflows/build.yml`, the `ios` job, macOS runner) builds the
-same, packs the bundle as an IPA (`Payload/Engstrom.app`, zipped), signs
+CI builds the same in the macOS job (`.github/workflows/desktop.yml`, after
+macOS's own targets: macOS arm64 runners are scarce, and a job of its own
+waited for one until GitHub gave up, 2026-12-16), packs the bundle as an IPA (`Payload/Engstrom.app`, zipped), signs
 it ad hoc and uploads it as `engstrom-<version>-ios`.
 
 ### Trying it on a Mac: the simulator
