@@ -7,7 +7,8 @@
 // With no sample names it lists the bank. Each sample loops for --seconds
 // (default 3) at --pitch (playback rate, default 1); a streamed bank's
 // entries (the music, the speech) play their first --seconds once. --wav
-// saves what would play instead (the last one named), 16-bit.
+// saves the last one named instead (a sample whole, a streamed entry's
+// first --seconds), 16-bit.
 //
 //   soundcheck --file <sound file> ...
 //
@@ -110,7 +111,15 @@ int main(int argc, char** argv) {
             return {};
         };
         if (!wav.empty()) {
-            const video::Audio a = stream(names.back());
+            // A sampled bank's sample as it is, else a streamed bank's entry.
+            video::Audio a;
+            if (const assets::AudioSample* s = bank.find(names.back())) {
+                a.samples = s->samples;
+                a.rate = s->sampleRate;
+                a.channels = s->channels;
+            } else {
+                a = stream(names.back());
+            }
             std::ofstream out(wav, std::ios::binary);
             const auto u32 = [&](uint32_t v) { out.write(reinterpret_cast<const char*>(&v), 4); };
             const auto u16 = [&](uint16_t v) { out.write(reinterpret_cast<const char*>(&v), 2); };
