@@ -45,14 +45,17 @@ float Engine::spool(float rpm, float turbo) const {
     return rpm < mid ? full * ramp(lo, rpm, mid) : full;
 }
 
-float Engine::curveFactor(float speed) const {
+float Engine::curveFactor(float speed, bool nitro) const {
     const size_t n = curveSpeed_.size();
     if (n == 0) return 0.0f;
-    speed = std::clamp(speed, curveSpeed_[0], curveSpeed_[n - 1]);
+    // Nitro moves the curve's last point out to the raised limit, so its
+    // last stretch is longer (docs/formats/car-dynamics.md, "Engine").
+    const auto x = [&](size_t i) { return i + 1 == n ? limit(nitro) : curveSpeed_[i]; };
+    speed = std::clamp(speed, x(0), x(n - 1));
     for (size_t i = 0; i + 1 < n; ++i) {
-        if (speed <= curveSpeed_[i + 1]) {
-            const float span = curveSpeed_[i + 1] - curveSpeed_[i];
-            const float t = span != 0 ? (speed - curveSpeed_[i]) / span : 0.0f;
+        if (speed <= x(i + 1)) {
+            const float span = x(i + 1) - x(i);
+            const float t = span != 0 ? (speed - x(i)) / span : 0.0f;
             return curveFactor_[i] + (curveFactor_[i + 1] - curveFactor_[i]) * t;
         }
     }
@@ -62,7 +65,7 @@ float Engine::curveFactor(float speed) const {
 float Engine::torque(float speed, const Demand& d) const {
     float torque = 0.0f;
     if (d.combustion) {
-        float burn = curveFactor(speed) * maxTorque_ * d.throttle * kTorqueScale;
+        float burn = curveFactor(speed, d.nitro) * maxTorque_ * d.throttle * kTorqueScale;
         burn *= (d.turbo - 1.0f) * spool(speed * kRpmPerRadian, d.turbo) + 1.0f;
         if (d.nitro && d.nitroLeft) burn *= d.nitroFactor;
         torque += burn;

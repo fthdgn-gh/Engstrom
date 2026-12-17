@@ -233,8 +233,12 @@ Forces for one evaluation:
   coded).
 - A step may not carry a wheel past zero (brakes dominate) or past free
   rolling (the tyre dominates).
-- The engine speed stays between the first and last curve points (×1.45 for
-  the limit with nitro).
+- The engine speed stays between the first and last curve points. Nitro
+  moves the last point out to ×1.45 its engine speed (the curve's own point,
+  so its last stretch is longer and the torque near the old limit higher),
+  which also raises the limit. Measured against the original (race 59
+  captures, 2026-12-17): with only the limit raised, the car fell up to
+  2.5 m/s behind in half a second on nitro past the old limit.
 
 The port: `physics::Engine`, `physics::Clutch` (open, slipping, locked),
 `physics::Gearbox` and `physics::Coupling` in `src/physics/powertrain.*`;

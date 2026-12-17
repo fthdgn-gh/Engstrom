@@ -47,7 +47,7 @@ public:
     float torque(float speed, const Demand& d) const;
 
 private:
-    float curveFactor(float speed) const;  // the torque curve, interpolated
+    float curveFactor(float speed, bool nitro) const;  // the torque curve, interpolated
 
     std::vector<float> curveSpeed_, curveFactor_;  // rad/s, factor of maxTorque
     float maxTorque_ = 0, inertia_ = 0;
