@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <map>
 #include <stdexcept>
 #include <string_view>
@@ -894,6 +895,15 @@ void pickGameFolder() {
 void forgetPickedGameFolder() {
 #ifdef SDL_PLATFORM_MACOS
     macos_picked::forget();
+#endif
+}
+
+int endProgram(int code) {
+#if defined(SDL_PLATFORM_IOS)
+    SDL_Quit();
+    std::exit(code);
+#else
+    return code;
 #endif
 }
 

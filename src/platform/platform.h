@@ -282,6 +282,11 @@ std::string pickedGameFolder(bool& readable);
 void pickGameFolder();
 // Lets go of the folder chosen (a folder given with --game replaces it).
 void forgetPickedGameFolder();
+// The program's end, from main: returns `code` to be returned, or ends the
+// process itself where returning would not (iOS: SDL keeps the app alive
+// after main returns, on a black screen; the player chose QUIT closing the
+// app there as on the other systems, 2026-12-17).
+int endProgram(int code);
 enum class FolderPick { Open, Chosen, Cancelled };
 FolderPick folderPickState();
 // Waits `seconds` while the picker is up, letting the system run it (iOS's

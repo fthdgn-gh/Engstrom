@@ -99,6 +99,14 @@ iPad) > Engstrom, and a Mac's Finder when the device is connected:
 When the game's files are not found, the error screen names the Files
 app's place (`platform::gameFolderShown`) and offers to choose a folder.
 
+## Quitting
+
+QUIT (and an error screen's quit) closes the app, back to the home screen,
+as on the other systems (the player's choice, 2026-12-17; Apple's own apps
+never quit themselves). SDL3 keeps an iOS app running after `main` returns,
+which left a black screen, so Engstrom ends the process itself there
+(`platform::endProgram`).
+
 ## Choosing a folder
 
 Instead of copying, the player can choose the Juiced folder wherever the

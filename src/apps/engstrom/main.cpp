@@ -1310,7 +1310,7 @@ int main(int argc, char** argv) {
         try {
             const int code = run(argc, argv);
             core::flushLog();
-            return code;
+            return platform::endProgram(code);
         } catch (const play::ProblemError& e) {
             end = showStopped(argc, argv, e.problem());
         } catch (const std::exception& e) {
@@ -1321,7 +1321,8 @@ int main(int argc, char** argv) {
         } else if (end == play::ProblemEnd::Recovered) {
             core::logInfo("starting again: the game files are in place now");
         } else {
-            return 1;
+            core::flushLog();
+            return platform::endProgram(1);
         }
     }
 }
