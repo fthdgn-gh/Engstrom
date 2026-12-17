@@ -249,7 +249,7 @@ bool AiDriver::tick(const physics::Vehicle& car, const Situation& s, float secon
         const float lineHeight = drivenLine(s).points()[size_t(s.progress->next())].position.y;
         belowLine = positionOf(car).y < lineHeight - kBelowLine;
     }
-    return recovery_.update(car, s.progress->raceDistance(), s.done, belowLine, seconds);
+    return recovery_.update(car, s.progress->raceDistance(), s.done, belowLine, s.contactTick, s.knocked, seconds);
 }
 
 float AiDriver::advisorySpeed(const physics::Vehicle& car, const Situation& s) const {

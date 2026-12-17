@@ -290,6 +290,7 @@ void RaceSession::slipstreams() {
 }
 
 void RaceSession::step() {
+    ++ticks_;
     clock_ += kStep;
     if (phase_ == Phase::Countdown && clock_ >= 0.0f) {
         phase_ = Phase::Racing;
@@ -328,6 +329,7 @@ void RaceSession::step() {
         s.progress = &car.race;
         s.neighbours = &around;
         s.racing = phase_ != Phase::Countdown;
+        s.contactTick = contactTick();
         s.sprint = sprint_;
         s.place = car.place;
         s.player = car.player;
@@ -459,8 +461,8 @@ void RaceSession::step() {
             car.vehicle->pullTo(key.position, key.qx, key.qy, key.qz, key.qw, 0.7f);
             car.vehicle->setSpins(key.wheelSpin, key.rpm);
         }
-        car.effects.update(*car.vehicle, kStep, car.player);
-        if (!keys_) knock(car, human);  // (whether a replay's cars take damage is open)
+        car.effects.update(*car.vehicle, kStep, car.player, contactTick());
+        if (!keys_) knock(car, human, contactTick());  // (whether a replay's cars take damage is open)
         // The brakes do not wear on the grid: the port holds every car there
         // on its brake, where the game's AI holds its handbrake.
         car.wear.step(*car.vehicle, car.effects, car.crash, kStep, showOffMinutes_ > 0.0f,
@@ -505,14 +507,18 @@ void RaceSession::step() {
         if (positionOf(*car.vehicle).y < -100000.0f && !keys_ && !car.remote) recover(int(&car - cars_.data()));
         // The game's timers and recovery (docs/formats/opponents.md, "Recovery"): an AI car stuck, or
         // fallen under its line, goes back onto it (the player's on autopilot too).
+        s.knocked = car.effects.knockImpulse() > 0.0f;  // (this tick's, after the physics)
         if (car.ai.tick(*car.vehicle, s, kStep) && (!car.player || autopilot_) && resetCooldown_ <= 0.0f && !keys_ &&
             !car.remote) {
             recover(index);
             resetCooldown_ = kResetCooldown;
         }
     }
-    // The loose parts swing as the car moves (docs/formats/damage.md, "Loose parts").
-    for (Car& car : cars_) car.looseParts.step(car.vehicle->placement(), car.damage, kStep);
+    // The loose parts swing as the car moves (docs/formats/damage.md, "Loose parts"):
+    // the game's track objects, on every other tick by one tick's time.
+    if (contactTick()) {
+        for (Car& car : cars_) car.looseParts.step(car.vehicle->placement(), car.damage, kStep);
+    }
     places();
     if (finishers_ == 0 && phase_ == Phase::Racing) {
         beforeFinish_ = standings();
@@ -684,9 +690,14 @@ void RaceSession::padStep(Car& car, bool human) {
     padRumble_[seat].high = std::max(padRumble_[seat].high, r.high);
 }
 
-void RaceSession::knock(Car& car, bool human) {
+void RaceSession::knock(Car& car, bool human, bool contactTick) {
     // A hard knock dents the car and the one it hit (docs/formats/damage.md, "Knocks"): not before
-    // 0.25 s of racing, not once finished.
+    // 0.25 s of racing, not once finished. On every other tick only (the
+    // game's body contacts); between them the crash's jolt still falls.
+    if (!contactTick) {
+        if (car.crash > 0.0f) car.crash = std::max(0.0f, car.crash - 5.0f * kStep);
+        return;
+    }
     const physics::Vehicle& v = *car.vehicle;
     const float impulse = car.effects.knockImpulse();
     // The crash the force feedback reads: gone with a step of no contact or

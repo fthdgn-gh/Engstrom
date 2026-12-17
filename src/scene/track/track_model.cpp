@@ -1186,7 +1186,9 @@ void TrackModel::placeRiders(Moving& m) {
 }
 
 void TrackModel::animate(float seconds) {
-    spin(seconds);
+    // The game turns them on every other frame by one frame's time: at half
+    // their rates (docs/formats/track.md, "Spinning and nodding nodes").
+    spin(0.5f * seconds);
     for (Moving& m : moving_) {
         m.mover.update(seconds);
         placeRiders(m);

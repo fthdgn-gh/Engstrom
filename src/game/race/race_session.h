@@ -431,7 +431,7 @@ private:
     SplitStamp splitStamps_[RaceProgress::kSplits];
     void stampSplit(int car);
     void padStep(Car& car, bool human);
-    void knock(Car& car, bool human);      // the damage of this step's knock
+    void knock(Car& car, bool human, bool contactTick);      // the damage of this step's knock
     void placeAt(Car& car, size_t point);  // on grid point `point` (or queued behind)
     std::array<CornerWarning, kSeats> cornerWarning_;
     std::array<float, kSeats> advisorySpeed_{500.0f, 500.0f};
@@ -485,6 +485,11 @@ private:
     std::array<bool, kSeats> recoverRequested_{};
     void seatSteps();        // the other players' gearbox and resets for the step
     bool launched_ = false;  // first gear went in at the start
+    // The race's ticks so far. The game runs its body contacts (knocks,
+    // crash and scrape sounds, the AI's head-on count) on every other tick,
+    // the first, third, ... (docs/formats/damage.md, "Knocks").
+    long ticks_ = 0;
+    bool contactTick() const { return ticks_ % 2 == 1; }
     Replay* recording_ = nullptr;
     const ReplayFile* keys_ = nullptr;
     const Replay* playing_ = nullptr;

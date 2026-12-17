@@ -343,9 +343,13 @@ a throttle ramp that is not ported. A replay keeps it per step.
 Part of the race progress's timers, each frame.
 
 - **Reversing**: the game's collision handling averages the car's
-  contact points; in front of the centre is a front hit. 0.3 s of front
-  hits (counted double) start **2.7 s in reverse**: reverse gear, throttle
-  0.75, full opposite lock. A rear hit for 0.3 s while reversing ends it.
+  contact points; in front of the centre is a front hit. The contacts are
+  read on every other frame (the body contacts', [damage.md](damage.md),
+  "Knocks"): each such frame with a front hit adds twice its time, one
+  without starts the count again, and past 0.6 (about 0.6 s against
+  something) the car spends **2.7 s in reverse**: reverse gear, throttle
+  0.75, full opposite lock. A knock from behind (50 cm/s or more), kept
+  until the next contact frame, ends it after 0.3 s, counted every frame.
   Read in the running game: nose into a wall, 3–7 contact points averaging
   1.4–1.5 m forward and 0.2–0.4 m up set the flag and started the timer. The
   port averages its rigid contacts' arms (whether the game's list also holds

@@ -360,14 +360,18 @@ cloud layers.
 
 - **Rates** (rad/s): 10 × MIN; with MAX, MIN + (MAX − MIN) × rand()/32767
   (×10), one rand() per MAX key at load (MAX alone: 0 to it).
-- **Each frame:** per axis X, Y, Z in turn, `phase = wrapPi(phase + dt ×
-  rate)`; the node's placement becomes `base × RotX × RotY × RotZ` (the
+- **Every other frame** (the race's track objects run only then, by one
+  frame's `dt`, so everything turns at half the rates above; seen in the
+  running game's setting, 2026-12-17): per axis X, Y, Z in turn, `phase =
+  wrapPi(phase + dt × rate)`; the node's placement becomes `base × RotX × RotY × RotZ` (the
   standard right-handed rotations, about its own origin), its subtree with
   it. With `NOD_ANG` the angle is `sin(phase) × NOD_ANG × 4` instead: a
   swing (the oil pumps' beams, the cranes, the searchlights).
 - Spinning nodes inside one another compose (the pumps' arms on their
   beams); on a moving object they turn in its frame. The cloud layers turn
-  about the vertical through the track origin, up to 0.02–0.07 rad/s.
+  about the vertical through the track origin, up to 0.02–0.07 rad/s
+  (0.01–0.035 as seen, at half rate). The port turns them every frame at
+  half the rate, smoothly.
 
 The port: `TrackModel::Spinner`.
 

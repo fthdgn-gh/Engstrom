@@ -15,17 +15,29 @@ constexpr float kMinGain = 1000.0f;    // cm it must gain in it
 
 } // namespace
 
-bool Recovery::update(const physics::Vehicle& car, float raceDistance, bool done, bool belowLine, float seconds) {
-    const physics::Vehicle::BodyContactCounts touching = car.bodyContacts();
-    const bool front = touching.end == 1, rear = touching.end == 2;
+bool Recovery::update(const physics::Vehicle& car, float raceDistance, bool done, bool belowLine, bool contactTick,
+                      bool knocked, float seconds) {
+    // The game's body contacts, on every other tick: a head-on contact is
+    // marked whatever its knock and kept until the count reads it; the end
+    // a knock came from is kept until the next contact tick.
+    if (contactTick) {
+        const physics::Vehicle::BodyContactCounts touching = car.bodyContacts();
+        if (touching.end == 1) headOn_ = true;
+        rearKnock_ = touching.end == 2 && knocked;
+    }
     if (!reversing()) {
-        contact_ = front ? contact_ + 2.0f * seconds : 0.0f;
-        if (contact_ > 2.0f * kHitTime) {
-            reverse_ = kReverseTime;
-            contact_ = 0.0f;
+        // Counted on contact ticks alone, twice each tick's time: about
+        // 0.6 s against something before it backs out.
+        if (contactTick) {
+            contact_ = headOn_ ? contact_ + 2.0f * seconds : 0.0f;
+            headOn_ = false;
+            if (contact_ > 2.0f * kHitTime) {
+                reverse_ = kReverseTime;
+                contact_ = 0.0f;
+            }
         }
     } else {
-        contact_ = rear ? contact_ + seconds : 0.0f;
+        contact_ = rearKnock_ ? contact_ + seconds : 0.0f;
         if (contact_ > kHitTime) {
             reverse_ = 0.0f;
             contact_ = 0.0f;

@@ -6,8 +6,14 @@ How knocks dent a car and what fails (Patch #1). The port: `game::CarDamage`
 
 ## Knocks
 
-The game works out each knock per car per frame, from the
-same impulse as the crash sounds (audio-banks.md, "Effect sounds"):
+The game works out each knock per car on every other frame (the race's
+first, third, ...: its body contacts run only then, a setting the game
+never changes; seen in the running game, 2026-12-17), from the same impulse
+as the crash sounds (audio-banks.md, "Effect sounds"). The velocity a knock
+is measured from is kept every frame, so a knock sees its own frame's
+change alone, and the frame between is never looked at. The crash's jolt
+(force feedback) still falls 5 a second on every frame; the scrape's level
+falls only on the contact frames (2.5 a second in all).
 
 - Only the car's rigid body contacts take part (the hull above the
   clipping plane, [car-dynamics.md](car-dynamics.md) "Contacts from hits"):
@@ -137,8 +143,12 @@ as the spinning track nodes), whatever is fitted there: stock or body kit.
 only a jolt kicks it the other way. The spoiler, exhausts, mirrors and
 lights stay put.
 
-In the game the swing is computed per frame with the frame's time; at its
-60 fps cap that is the port's 1/60 s step.
+In the game the swing is one of the race's track objects, computed on
+every other frame with one frame's time (its 60 fps cap: 1/60 s): the
+phase moves at half rate, and the speed and `Δv`, measured from the
+position since the object last ran, span two frames over one frame's time
+(about twice as large: a jolt passes 20 at about half the real one). The
+port steps it so, on the race's contact ticks.
 
 Port: `game::CarDamage::looseness`, `game::PartWobble` (stepped with the
 race), `scene::CarModel::setLoosePart`; tested in `tests/damage_test.cpp`.

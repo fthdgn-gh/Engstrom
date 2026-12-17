@@ -60,6 +60,8 @@ public:
         bool extremeNitro = false;      // an ExtremeNitro race: nitro whenever at full throttle
         bool player = false;            // the player's own car (the autopilot, or after its finish)
         int carCount = 1;               // cars in the race (a finished car's stop)
+        bool contactTick = true;        // the race's every other tick (the game's body contacts)
+        bool knocked = false;           // a knock this tick (50 cm/s or more against something)
     };
 
     // The controls for this step: the previous frame's decision, shaped as

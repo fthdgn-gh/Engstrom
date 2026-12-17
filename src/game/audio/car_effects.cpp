@@ -24,7 +24,7 @@ float clamp01(float v) {
 
 } // namespace
 
-void CarEffects::update(const physics::Vehicle& car, float seconds, bool player) {
+void CarEffects::update(const physics::Vehicle& car, float seconds, bool player, bool contactTick) {
     // Each wheel's slip values: from its contact point's speed
     // V, the tyre's slip velocity S and its load Fz.
     const int count = std::min(car.wheelCount(), 4);
@@ -116,6 +116,13 @@ void CarEffects::update(const physics::Vehicle& car, float seconds, bool player)
         impulse *= 4.0f;
     }
     lastVelocity_ = velocity;
+    // The game runs the rest on every other tick: a knock sees that tick's
+    // change of velocity alone, and the scrape fades only then (2.5 a
+    // second in all).
+    if (!contactTick) {
+        knockImpulse_ = 0.0f;
+        return;
+    }
     const bool touching = hits.rigid > 0 && impulse >= kImpulseMin;
     knockImpulse_ = touching ? impulse : 0.0f;
     if (touching) {

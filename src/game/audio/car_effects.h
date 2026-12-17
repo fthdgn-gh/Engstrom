@@ -37,8 +37,10 @@ public:
     static float wheelFactor(bool showOff) { return showOff ? 1.0f : 0.4f; }
 
     // One step: `seconds` long, `player` the player's car (the crunch is
-    // its alone).
-    void update(const physics::Vehicle& car, float seconds, bool player);
+    // its alone). `contactTick`: the race's every other tick, the only ones
+    // whose body contacts knock, crash and scrape (the velocity a knock is
+    // measured from is kept on every one).
+    void update(const physics::Vehicle& car, float seconds, bool player, bool contactTick = true);
 
     const std::array<Wheel, 4>& wheels() const { return wheels_; }
     // The four wheels' averages.
