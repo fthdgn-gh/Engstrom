@@ -1425,6 +1425,8 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
         // spans it (a bar list), text never.
         const int edges = type == "text" || type == "button" ? 0 : type == "menu" ? 2 : 1;
         Span sp = span(ex, ew, edges, home ? home[0] : e.x, home ? home[2] : e.width);
+        // Text at a touch place of another height: its letters by as much.
+        if (touch && type == "text" && e.height > 0.0f) sp.scale *= home[3] / e.height;
         float x = sp.x, y = ey * height_, w = sp.width, h = eh * height_;
         if (look) {
             // Its transition: moved by a share of the screen, and (GROW)

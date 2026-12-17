@@ -298,7 +298,8 @@ too, so it does not jump as the keys hide): elements with a `TouchPlace`
 move there, clear of the thumbs; the rest stay. Which side an element
 keeps to past 16:9 is taken from the place it is drawn at. A place the
 race's code sets (the countdown, the rival triangles) still wins; the race
-map follows its element.
+map follows its element. A text element whose touch place is taller or shorter than its box
+has its letters scaled by as much, so a group can shrink as a whole.
 
 **Built (0.2.1): sharp fonts.** A window's `Font` (and `HighFont`) may
 name a TrueType or OpenType font a mod ships, `"<file>@<size>"`:
