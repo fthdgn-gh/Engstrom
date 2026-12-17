@@ -16,6 +16,12 @@ target_compile_definitions(touch_icons_test PRIVATE ENGSTROM_CONFIG_DIR="${PROJE
 target_compile_options(touch_icons_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME touch_icons COMMAND touch_icons_test)
 
+add_executable(truetype_font_test truetype_font_test.cpp)
+target_link_libraries(truetype_font_test PRIVATE engstrom_assets)
+target_compile_definitions(truetype_font_test PRIVATE ENGSTROM_FONT_FILE="${PROJECT_SOURCE_DIR}/data/fonts/NotoSans-Regular.ttf")
+target_compile_options(truetype_font_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME truetype_font COMMAND truetype_font_test)
+
 add_executable(tyre_test tyre_test.cpp)
 target_link_libraries(tyre_test PRIVATE engstrom_physics)
 target_compile_options(tyre_test PRIVATE ${ENGSTROM_WARNINGS})

@@ -26,6 +26,7 @@ add_library(engstrom_assets STATIC
     frontend/ui_patch.cpp
     frontend/ui_window.cpp
     graphics/d8f_font.cpp
+    graphics/truetype_font.cpp
     graphics/d8m_mesh.cpp
     graphics/dds_texture.cpp
     graphics/game_texture.cpp
@@ -38,5 +39,5 @@ add_library(engstrom_assets STATIC
     track/track_collision.cpp
     track/track_files.cpp
 )
-target_link_libraries(engstrom_assets PUBLIC engstrom_core PRIVATE zstd_decoder)
+target_link_libraries(engstrom_assets PUBLIC engstrom_core PRIVATE zstd_decoder stb_truetype)
 target_compile_options(engstrom_assets PRIVATE ${ENGSTROM_WARNINGS})

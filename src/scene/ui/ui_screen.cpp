@@ -2,6 +2,7 @@
 
 #include "assets/frontend/languages.h"
 #include "assets/graphics/game_texture.h"
+#include "assets/graphics/truetype_font.h"
 
 #include "assets/frontend/ui_patch.h"
 #include "assets/graphics/ddt_texture.h"
@@ -514,7 +515,59 @@ int UiScreen::fontWidth(float width, float height) const {
     return file;
 }
 
+const UiScreen::Font* UiScreen::textFont(const std::string& name, float scaleWidth, float& scale) {
+    scale = 1.0f;
+    if (name.find('@') != std::string::npos) {
+        const Font* f = trueTypeFont(name, scaleWidth);
+        if (f) scale = scaleWidth / float(f->screenWidth);
+        return f;
+    }
+    // Native: the screen's font files at their size. Scaled: the files for
+    // the layout's width, stretched to it.
+    const bool native = textSize_ == TextSize::Native;
+    const Font* f = font(name, native ? nativeFontWidth(width_, height_) : fontWidth(scaleWidth, scaleWidth * 0.75f));
+    if (f) scale = native ? nativeDrawScale(width_, height_) : scaleWidth / float(f->screenWidth);
+    return f;
+}
+
+const UiScreen::Font* UiScreen::trueTypeFont(const std::string& name, float scaleWidth) {
+    // Baked again only as the width moves past 8 pixels (a resized window).
+    const int width = std::max(64, int(std::lround(scaleWidth / 8.0f)) * 8);
+    const std::string lower = core::toLower(name);
+    const std::string key = lower + "_" + std::to_string(width);
+    if (auto it = fonts_.find(key); it != fonts_.end()) return it->second.get();
+    std::unique_ptr<Font> f;
+    const size_t at = lower.find('@');
+    const std::string file = lower.substr(0, at);
+    float size = 0.0f;
+    try {
+        size = std::stof(lower.substr(at + 1));
+    } catch (const std::exception&) {
+    }
+    auto data = files_.read("fonts\\" + file + ".ttf");
+    if (!data) data = files_.read("fonts\\" + file + ".otf");
+    if (!data || size <= 0.0f) {
+        core::logWarning("ui font not found: " + name);
+    } else {
+        try {
+            f = std::make_unique<Font>();
+            f->data = assets::bakeTrueType(*data, size * float(width) / 640.0f, name);
+            f->screenWidth = width;
+            for (const assets::D8fPage& p : f->data.pages) {
+                const std::vector<uint8_t> rgba = f->data.rgba(p);
+                f->pages.push_back(
+                    device_.createTexture(gfx::TextureFormat::RGBA8, {{p.width, p.height, rgba.data(), rgba.size()}}));
+            }
+        } catch (const std::exception& e) {
+            core::logWarning(e.what());
+            f.reset();
+        }
+    }
+    return (fonts_[key] = std::move(f)).get();
+}
+
 const UiScreen::Font* UiScreen::font(const std::string& name, int width) {
+    if (name.find('@') != std::string::npos) return trueTypeFont(name, areaWidth());
     const std::string key = core::toLower(name) + "_" + std::to_string(width);
     auto it = fonts_.find(key);
     if (it != fonts_.end()) return it->second.get();
@@ -662,10 +715,9 @@ UiScreen::Span UiScreen::span(float x, float width, int edges, float homeX, floa
 void UiScreen::ticker(gfx::Device& device, State::Ticker& t, const std::string& fontName, const float colour[4],
                       const Span& sp, float top, float height, const std::string& s, int key, float speed,
                       float alpha) {
-    const bool native = textSize_ == TextSize::Native;
-    const Font* f = font(fontName, native ? nativeFontWidth(width_, height_) : fontWidth(sp.scale, sp.scale * 0.75f));
+    float scale = 1.0f;
+    const Font* f = textFont(fontName, sp.scale, scale);
     if (!f) return;
-    const float scale = native ? nativeDrawScale(width_, height_) : sp.scale / float(f->screenWidth);
     const std::vector<uint32_t> cps = codePoints(s);
     const float textWidth = measure(*f, scale, cps);
     const float k = overGameText(float(f->screenWidth) * scale);  // the game's pixels at this text's size
@@ -714,11 +766,8 @@ void UiScreen::text(gfx::Device& device, const assets::UiElement& e, const State
     const assets::UiProperty* high = e.find("HighFont");
     if (highlighted && high && !high->values.empty()) fp = high;
     if (!fp || fp->values.empty() || s.empty()) return;
-    // Native: the screen's font files at their size. Scaled: the files for
-    // the layout's width, stretched to it.
-    const bool native = textSize_ == TextSize::Native;
-    const Font* f =
-        font(fp->values[0], native ? nativeFontWidth(width_, height_) : fontWidth(sp.scale, sp.scale * 0.75f));
+    float scale = 1.0f;
+    const Font* f = textFont(fp->values[0], sp.scale, scale);
     if (!f) return;
     float colour[4];
     colourOf(fp, 1, colour);
@@ -733,13 +782,12 @@ void UiScreen::text(gfx::Device& device, const assets::UiElement& e, const State
         if (state.pulse < -1.0f) state.pulse = 1.0f;
         colour[3] = std::min(colour[3], std::clamp(std::fabs(state.pulse) + 0.25f, 0.25f, 1.0f));
     }
-    const float scale = native ? nativeDrawScale(width_, height_) : sp.scale / float(f->screenWidth);
     const std::vector<uint32_t> cps = codePoints(s);
     // A fixed-width font: every character but a space and '_' takes the
     // same advance (pixels on this screen, in the font's units here).
     const auto fixed = fixedWidths_.find(core::toLower(fp->values[0]));
     const float fixedAdvance =
-        fixed == fixedWidths_.end() ? 0.0f : fixed->second * (native ? areaWidth() : sp.scale) / 640.0f / scale;
+        fixed == fixedWidths_.end() ? 0.0f : fixed->second * (textSize_ == TextSize::Native ? areaWidth() : sp.scale) / 640.0f / scale;
     const auto advanceOf = [&](uint32_t cp) {
         if (fixedAdvance > 0.0f && cp != ' ' && cp != '_') return fixedAdvance;
         return float(f->data.advance(cp));
@@ -856,13 +904,7 @@ void UiScreen::text(gfx::Device& device, const assets::UiElement& e, const State
 const UiScreen::Font* UiScreen::fontFor(const assets::UiProperty* fp, float scaleWidth, float& scale) {
     scale = 1.0f;
     if (!fp || fp->values.empty()) return nullptr;
-    // Native: the screen's font files at their size. Scaled: the files for
-    // the layout's width, stretched to it.
-    const bool native = textSize_ == TextSize::Native;
-    const Font* f =
-        font(fp->values[0], native ? nativeFontWidth(width_, height_) : fontWidth(scaleWidth, scaleWidth * 0.75f));
-    if (f) scale = native ? nativeDrawScale(width_, height_) : scaleWidth / float(f->screenWidth);
-    return f;
+    return textFont(fp->values[0], scaleWidth, scale);
 }
 
 float UiScreen::measure(const Font& f, float scale, const std::vector<uint32_t>& cps) const {

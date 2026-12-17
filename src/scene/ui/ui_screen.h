@@ -342,7 +342,7 @@ private:
     };
     struct Font {
         assets::D8fFont data;
-        int screenWidth = 640;  // the width the file is drawn for
+        int screenWidth = 640;  // the width the file is drawn for (a TrueType font's: baked for)
         std::vector<gfx::TextureId> pages;
     };
 
@@ -359,6 +359,13 @@ private:
     float areaWidth() const { return layout_ == Layout::Stretched ? std::min(width_, height_ * 16.0f / 9.0f) : width_; }
     gfx::TextureId texture(const std::string& name);
     const Font* font(const std::string& name, int fileWidth);
+    // A window's font for text laid across `scaleWidth` pixels, and the
+    // scale its glyphs are drawn at. "<file>@<size>" names a TrueType or
+    // OpenType font (fonts/<file>.ttf or .otf in ui.dat's folder, a mod's;
+    // `size` its height on a 640 x 480 screen), baked for the width and
+    // drawn 1:1, so it is sharp on any screen; other names the game's.
+    const Font* textFont(const std::string& name, float scaleWidth, float& scale);
+    const Font* trueTypeFont(const std::string& name, float scaleWidth);
     int fontWidth(float width, float height) const;        // which font files a screen uses
     int nativeFontWidth(float width, float height) const;  // the files native text uses (finer below 720 lines)
     // cornerColours (optional): top left, top right, bottom left, bottom

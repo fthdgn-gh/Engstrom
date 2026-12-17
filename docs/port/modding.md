@@ -300,6 +300,22 @@ keeps to past 16:9 is taken from the place it is drawn at. A place the
 race's code sets (the countdown, the rival triangles) still wins; the race
 map follows its element.
 
+**Built (0.2.1): sharp fonts.** A window's `Font` (and `HighFont`) may
+name a TrueType or OpenType font a mod ships, `"<file>@<size>"`:
+`fonts/<file>.ttf` (or `.otf`) in ui.dat's folder (`ui/fonts/` in the mod),
+`size` its height (ascent to descent) on a 640 x 480 screen. It is baked
+at the screen's own size when the window is first drawn (again only when
+the window's width changes), so it stays sharp at 4K, where the game's
+font files (made for screens up to 1600 wide) are stretched. Its glyphs:
+the game's languages' letters (Latin, Cyrillic) and punctuation
+(`assets::bakeTrueType`). Ship only fonts whose licence lets them be
+passed on (the SIL Open Font License's, with its text beside the font).
+
+```toml
+[hud_race.SPEED1]
+Font = "saira-bold@20 255 255 255 255"
+```
+
 - **HUD values.** The race publishes named values (`speed`, `rpm`,
   `boost`, `lap`, `position`, `split_delta`, `gap_ahead`, ...). A window
   binds an element to a value; a Lua script can work out new ones (g-force,
