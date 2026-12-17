@@ -228,8 +228,10 @@ The HUD takes the player car's dial colour (panels and text; the garage's "hudco
 [car-defs.md](car-defs.md#hud-colours)). When the window opens, the HUD gives the panel colour to
 REVSBG, MAPGLOW and the DIGITAL_BG_* panels, the text colour to SPEED, GEAR,
 TIME, BEST, LR_TIME and WR_TIME, and the larger of the two (as 0xAARRGGBB
-numbers) to the rev needle and MSG1. The random customise on the car select
-screen does not change it; what a car never styled starts with is open.
+numbers) to the rev needle and MSG1. A custom race's car select changes it:
+each colour change (UP / DOWN) draws the car's HUD colours, and the race
+shows them (seen in the game, 2026-12-17; [game-modes.md](game-modes.md),
+custom race). What a car never styled starts with is open.
 The viewer takes `--hud-colour n` (default 2, the files' own orange). In
 a career race the player's car brings its record's dial colours (the
 styling shop's DIALS), as the game's HUD reads them from the car.
@@ -394,9 +396,9 @@ streams and sound manager get pause calls (what is heard: open).
   The PLAYER line (the pausing player's number) is hidden with one player;
   COUNTDOWN is empty offline.
 - **CONTINUE or BACK (Escape)**: the race goes on, the driving HUD back.
-  The HUD chooser skips its intro branch on a resume, so a resume during
-  the track intro shows the driving HUD over the rest of the flyby (code;
-  to check in the game).
+  A resume during the track intro leaves the rest of the flyby clean, no
+  driving HUD (seen in the game, 2026-12-17; the HUD chooser's skipped
+  intro branch read as the opposite in the code).
 - **RESTART**: a yes/no box, english.txt 85 / 1823 / 86 on three lines,
   "RESTART RACE?" / "ALL GAME PROGRESS WILL BE LOST." / "ARE YOU SURE?".
   YES: `restart_race`, a black screen with LOADING, for four updates;
@@ -451,7 +453,7 @@ out of a race comes back through the loading screen with its own art
 
 Open (checks in the game): the rows and texts as above; the music and the
 engines while paused, and whether the music resumes where it stopped; a
-resume during the intro (the HUD over the flyby?); RESTART's LOADING and
+RESTART's LOADING and
 fade; the loading art after ABANDON; a Show Off race passed and then
 abandoned before its end (ticked?).
 

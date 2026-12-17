@@ -429,7 +429,8 @@ race the game comes back to the car groups.
   chosen until the game is closed; **Open:** whether a race changes it; each
   change also draws the car's HUD colours at random from the
   `[DialColour]` list, [car-defs.md](car-defs.md#hud-colours), kept with the
-  colour; **Open:** that the race's HUD shows them, as the code reads), SELECT2
+  colour; the race's HUD shows them, as the code reads and the game shows,
+  2026-12-17), SELECT2
   (Page Down) AUTO-MOD: every category a part of level 2 (Competition),
   SELECT3 (Tab) CLEAR MODS, SELECT4 (F2) PROTOTYPE-MOD: the best parts,
   offered (the `PROT_` elements) only once every normal arcade race is

@@ -611,7 +611,6 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
                                                      *driver_, recording_);
         }
     }
-    hudInIntro_ = false;
     if (exposure_) exposure_->reset();
     screen_ = std::make_unique<RaceScreen>(device_, config_.screen, track_.get(), driver_.get(), config_.race,
                                            sprint ? &sprintSeries_ : nullptr, config_.respect.get());
@@ -877,7 +876,6 @@ bool TrackSession::paused(float seconds, Event& event) {
             if (speech_) speech_->setMuted(false);
             if (config_.music) config_.music->setPaused(false);
             if (replayScreen_) replayScreen_->holdKeys(*uiActions_);  // the NO's SELECT is not an icon's
-            if (opening_ && opening_->inIntro()) hudInIntro_ = true;
             selectWaits_ = true;
             pauseWaits_ = true;
             // A lone Joy-Con's + / - closed it: let go, it is no new PAUSE.
@@ -1488,7 +1486,7 @@ void TrackSession::drawSplit(float seconds, float elapsed, bool showHud) {
             const float total = std::max(lastRace_.seconds(), game::RaceSession::kStep);
             replayScreen_->draw(device_, uiWidth, height, elapsed, seconds, driver_->time() / total);
         } else {
-            screen_->draw(device_, showHud, opening && !hudInIntro_, elapsed);
+            screen_->draw(device_, showHud, opening, elapsed);
         }
     }
     if (pause_) pause_->draw(device_, uiWidth, height, elapsed, seconds);
@@ -1699,7 +1697,7 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
                     drawPanicMarks(device_, *screen_->window(), session, pv);
                 }
             }
-            screen_->draw(device_, showHud, inIntro && !hudInIntro_, elapsed);
+            screen_->draw(device_, showHud, inIntro, elapsed);
         }
         if (inIntro && screen_->window()) opening_->drawCaption(device_, *screen_->window(), uiWidth, height);
     }

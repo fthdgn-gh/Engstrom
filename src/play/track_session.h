@@ -393,7 +393,6 @@ private:
     bool pauseWaits_ = false;     // after a resume: PAUSE let go before it pauses again
     bool brakeReverses_ = false;  // player 1's HOLD BRAKE TO REVERSE (the touch keys' aside)
     bool pauseRequested_ = false;
-    bool hudInIntro_ = false;   // resumed during the intro: the driving HUD shows over the rest of it
     bool selectWaits_ = false;  // resumed with SELECT: the opening does not take it as a skip until let go
     std::function<void(gfx::Device&)> drawCollision_;  // the viewer's collision overlay, if any
     // A view's cameras (split screen: one per player): its chase camera,
