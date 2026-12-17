@@ -245,7 +245,10 @@ void RaceHud::open(const RaceSession& session, int player) {
     window_.setNeedleColour("REVS1", brighter);
     std::copy(brighter, brighter + 4, messageColour_);
     window_.setTextColour("MSG1", brighter);
-    window_.setHudColours(panel, text, brighter);
+    // A mod's "bright" is the one that looks lighter: the game compares the
+    // packed colours, red first (a grey-green panel over a vivid green text).
+    const auto luminance = [](const float c[4]) { return 0.2126f * c[0] + 0.7152f * c[1] + 0.0722f * c[2]; };
+    window_.setHudColours(panel, text, luminance(panel) > luminance(text) ? panel : text);
     // The digital readouts' font advances 12 units (at 640 wide) for every
     // character (read from the running game: 36 px at 1920).
     for (const char* id : {"TIME1", "LR_TIME1", "WR_TIME1", "BEST"}) window_.setFixedWidth(id, 12.0f);

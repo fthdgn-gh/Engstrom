@@ -324,6 +324,8 @@ properties let a HUD be drawn from plain shapes, sharp at any size:
   colour from the garage when the race opens (the same three shades the
   game gives its own panels, readouts and needle), at `alpha` (0-255, else
   the element's own). Text takes it as its text colour.
+  `text` is black for seven of the garage's eleven colours (made for the
+  game's light panels): on a dark panel use `bright`, the lighter of the two.
   In split screen (`hud_split`) each player's car gives its own: an
   element with `HudSeat 2` takes player 2's, the rest player 1's.
 - A meter becomes a gauge with any of `MeterArc start sweep thickness`

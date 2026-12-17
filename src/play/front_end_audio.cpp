@@ -177,6 +177,7 @@ void FrontEndAudio::startMusic() {
     p.loop = true;
     p.volume = musicVolume_ * musicShare_;
     music_ = mixer_.play(it->second, p);
+    if (music_) core::logDiagnostic("front end: the menu music starts");
 }
 
 void FrontEndAudio::stopMusic() {

@@ -655,6 +655,8 @@ SessionEnd runSession(Session& session) {
         wasDown = anyDown(window->devices());
         for (size_t i = 0; i < typedDown.size() && i < window->devices().keys.size(); ++i)
             typedDown[i] = window->devices().keys[i];
+        // The menu music starts as the intro closes: this run had none.
+        frontEnd.startMusic();
     }
     // (Testing) the scripted keys, fed in before each frame's events.
     bool scriptShot = false, scriptQuit = false;

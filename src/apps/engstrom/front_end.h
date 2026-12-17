@@ -213,6 +213,7 @@ public:
         const frontend::Flow::Entry* m = flow_.message(name);
         return m ? text(*m) : std::string();
     }
+    void startMusic() { audio_.startMusic(); }
     void stopMusic() { audio_.stopMusic(); }
     // A race is loading: the screens' car models and the closed windows
     // (their textures, built again as they next open) go, so the race has
