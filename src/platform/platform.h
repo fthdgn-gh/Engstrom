@@ -284,6 +284,10 @@ void pickGameFolder();
 void forgetPickedGameFolder();
 enum class FolderPick { Open, Chosen, Cancelled };
 FolderPick folderPickState();
+// Waits `seconds` while the picker is up, letting the system run it (iOS's
+// picker is drawn by another process through the app's main run loop,
+// which a plain sleep starves: a black screen). Elsewhere a sleep.
+void waitForFolderPick(float seconds);
 // The system's languages, most preferred first, as ISO 639 codes ("en",
 // "fr", ...); empty when it does not say.
 std::vector<std::string> preferredLanguages();

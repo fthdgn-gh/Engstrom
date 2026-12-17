@@ -7,9 +7,10 @@ and SDL_gpu draws with Metal. The touch controls are Android's
 accelerometer; pads through Apple's Game Controller framework.
 
 Status: started 2026-12-14, written on Windows; CI's macOS job builds it
-after macOS (allowed to fail). It runs in the simulator (2026-12-16: the error screen,
-and the folder picker opens over it, drawn; below, "Trying it on a Mac"), not yet on a device, so it is not in
-releases (`.github/workflows/release.yml`).
+after macOS (allowed to fail). It runs in the simulator (2026-12-16; below,
+"Trying it on a Mac") and on an iPhone (2026-12-17, CI's IPA sideloaded):
+the game's files copied into On My iPhone > Engstrom with the Files app is
+all it takes. Not in releases yet (`.github/workflows/release.yml`).
 
 ## What it needs
 
@@ -123,8 +124,10 @@ game, from the error screen (a tap or a button, as on Android).
 
 ## Open
 
-- The folder picker: choosing a folder in it (seen opening in the
-  simulator, not yet used), and on a device.
+- The folder picker on a device: on the iPhone (2026-12-17) it came up
+  black, at most its Recent sidebar drawn and nothing answering, while the
+  error screen slept between its polls; it now runs the app's run loop
+  instead (`platform::waitForFolderPick`). To try on the device again.
 - `platform::gameFolderShown` is English: into `data/error-screen.toml`
   with the other texts.
 - The first run on a device; in the simulator, the game past the error

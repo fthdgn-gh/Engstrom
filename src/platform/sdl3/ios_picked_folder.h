@@ -19,5 +19,9 @@ void pick();
 // How it went: 0 still open (or not opened), 1 a folder chosen (kept),
 // 2 closed without one.
 int pickState();
+// Runs the app's main run loop for `seconds`: the picker's view is served
+// from another process through it, and SDL's event pump gives it only a
+// moment per call.
+void runFor(float seconds);
 
 } // namespace platform::ios_picked

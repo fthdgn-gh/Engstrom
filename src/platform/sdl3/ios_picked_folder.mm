@@ -167,4 +167,20 @@ int pickState() {
     return state;
 }
 
+void runFor(float seconds) {
+    // The run loop may return early (a source stopped it, or it had none):
+    // the rest of the time is waited out so the caller keeps its pace.
+    const CFAbsoluteTime until = CFAbsoluteTimeGetCurrent() + seconds;
+    for (CFTimeInterval left = seconds; left > 0; left = until - CFAbsoluteTimeGetCurrent()) {
+        CFRunLoopRunResult result;
+        @autoreleasepool {
+            result = CFRunLoopRunInMode(kCFRunLoopDefaultMode, left, false);
+        }
+        if (result == kCFRunLoopRunFinished) {
+            SDL_DelayNS(Uint64(left * 1e9));
+            break;
+        }
+    }
+}
+
 } // namespace platform::ios_picked

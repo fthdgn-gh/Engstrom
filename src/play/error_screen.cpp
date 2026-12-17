@@ -13,7 +13,6 @@
 #include <cmath>
 #include <memory>
 #include <string>
-#include <thread>
 #include <vector>
 
 namespace play {
@@ -296,9 +295,10 @@ ProblemEnd run(const Problem& problem, const ErrorScreenOptions& options) {
         // The picker over the screen: nothing drawn, only its events taken.
         // (iOS takes the game's view away under it, and asking for a frame
         // then waits up to a second each time, which kept the picker from
-        // drawing at all: a black screen.)
+        // drawing at all: a black screen. The wait lets the system run the
+        // picker: on iOS a sleep starved it, black again on a device.)
         if (picking) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(16));
+            platform::waitForFolderPick(0.016f);
             continue;
         }
 

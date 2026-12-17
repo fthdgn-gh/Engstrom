@@ -897,6 +897,14 @@ void forgetPickedGameFolder() {
 #endif
 }
 
+void waitForFolderPick(float seconds) {
+#if defined(SDL_PLATFORM_IOS)
+    ios_picked::runFor(seconds);
+#else
+    SDL_DelayNS(Uint64(double(seconds) * 1e9));
+#endif
+}
+
 FolderPick folderPickState() {
 #if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS) || defined(SDL_PLATFORM_MACOS)
 #if defined(SDL_PLATFORM_ANDROID)
