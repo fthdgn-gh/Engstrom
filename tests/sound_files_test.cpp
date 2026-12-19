@@ -39,10 +39,12 @@ int main() {
     const fs::path root = fs::temp_directory_path() / "engstrom_sound_files_test";
     fs::remove_all(root);
     const fs::path alpha = root / "mods" / "alpha", beta = root / "mods" / "beta", user = root / "user";
+    // One folder per name: "Music" and "music" side by side are two folders
+    // on a case-sensitive file system (Linux), one on Windows.
     touch(alpha / "Music" / "b.mp3");
-    touch(alpha / "music" / "a.OGG");
-    touch(alpha / "music" / "notes.txt");
-    touch(alpha / "music" / "menu" / "theme.flac");
+    touch(alpha / "Music" / "a.OGG");
+    touch(alpha / "Music" / "notes.txt");
+    touch(alpha / "Music" / "menu" / "theme.flac");
     touch(alpha / "sounds" / "ui" / "select.wav");
     touch(alpha / "sounds" / "ui" / "click.wav");
     touch(beta / "sounds" / "UI" / "Select.opus");
