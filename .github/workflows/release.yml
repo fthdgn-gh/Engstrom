@@ -77,8 +77,9 @@ jobs:
             # signed one is `android`), nor the PS5's package (installed, its
             # sandbox hides /data: docs/port/ps5.md, "The package").
             [ "$target" = android-debug ] && continue
-            # Not iOS's yet: in releases once it has run on a device
-            # (docs/port/ios.md).
+            # Not Android's nor iOS's yet: in releases once their folder
+            # pickers have run on a device (docs/port/android.md, ios.md).
+            [ "$target" = android ] && continue
             [ "$target" = ios ] && continue
             [ "$target" = ps5-pkg ] && continue
             file=engstrom-$VERSION-$target.zip
@@ -86,15 +87,11 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "release/$file"
           done
           cd release
-          # The Android APK, signed with the release key, must be there.
-          [ -f "engstrom-$VERSION-android.zip" ] || { ls >&2; echo "no signed Android APK (the release key in the secrets?)" >&2; exit 1; }
-          [ "$(ls *.zip | wc -l)" -eq 10 ] || { ls >&2; echo "expected 10 files" >&2; exit 1; }
+          [ "$(ls *.zip | wc -l)" -eq 9 ] || { ls >&2; echo "expected 9 files" >&2; exit 1; }
           # The Vita's VPK on its own too, from its zip (attested by the vita
           # job as well): the stores' downloaders (VitaDB) install a VPK.
           unzip -p "engstrom-$VERSION-vita.zip" engstrom-vita.vpk > "engstrom-$VERSION-vita.vpk"
-          # Android's APK the same: a phone installs the APK itself.
-          unzip -p "engstrom-$VERSION-android.zip" engstrom-android.apk > "engstrom-$VERSION-android.apk"
-          sha256sum *.zip *.vpk *.apk > SHA256SUMS
+          sha256sum *.zip *.vpk > SHA256SUMS
           cat SHA256SUMS
 
       - name: Draft release
@@ -113,4 +110,4 @@ jobs:
           Every file is an artifact of [the tagged commit's Build run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN), byte for byte, each with a build attestation: \`gh attestation verify <file> -R $GITHUB_REPOSITORY\`. Checksums in \`SHA256SUMS\`.
           EOF
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Engstrom $VERSION" \
-            --notes-file notes.md release/*.zip release/*.vpk release/*.apk release/SHA256SUMS
+            --notes-file notes.md release/*.zip release/*.vpk release/SHA256SUMS

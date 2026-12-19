@@ -530,8 +530,8 @@ To release:
    version is compiled in): each byte for byte as uploaded and attested,
    the PS5's named after its title ID (`PPSA98371.zip`, as the catalog takes it; not its debug
    package yet: [ps5.md](ps5.md), "The package"), the Vita's VPK on its own as well (`engstrom-<version>-vita.vpk`, for
-   VitaDB), Android's signed APK too (`engstrom-<version>-android.apk`: a
-   release with no signed APK fails), and `SHA256SUMS`.
+   VitaDB), and `SHA256SUMS`. Not Android's APK nor iOS's IPA yet: they
+   join once their folder pickers have run on a device.
 3. Write the notes on the draft (they are the store's release notes too) and
    publish it.
 4. The stores ([stores.md](stores.md)): ProsperoStore's daily job proposes

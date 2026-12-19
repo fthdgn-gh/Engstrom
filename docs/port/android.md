@@ -34,8 +34,9 @@ the emulator attached.
 CI (`.github/workflows/build.yml`, the `android` job) does the same on
 Ubuntu with JDK 21. With the release key in the repository's secrets it
 builds the release APK signed with it (`gradlew assembleRelease`) and
-uploads it as `engstrom-<version>-android`, which releases carry (the APK
-on its own too); without them (pull requests, forks) the debug APK as
+uploads it as `engstrom-<version>-android`, which releases will carry
+once the folder picker has run on a device (left out until then);
+without them (pull requests, forks) the debug APK as
 `engstrom-<version>-android-debug`, which releases leave out.
 
 ### Signing
