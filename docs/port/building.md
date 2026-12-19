@@ -528,8 +528,8 @@ To release:
    still going, and makes a draft release of that run's artifacts, renamed
    from `engstrom-<version>-<commit>-<target>` (the same files: only the
    version is compiled in): each byte for byte as uploaded and attested,
-   the PS5's named after its title ID (`PPSA98371.zip`, as the catalog takes it; not its debug
-   package yet: [ps5.md](ps5.md), "The package"), the Vita's VPK on its own as well (`engstrom-<version>-vita.vpk`, for
+   the PS5's named after its title ID (`PPSA98371.zip`, as the catalog takes it), its
+   package on its own (`engstrom-<version>-ps5.pkg`: [ps5.md](ps5.md), "The package"), the Vita's VPK on its own as well (`engstrom-<version>-vita.vpk`, for
    VitaDB), and `SHA256SUMS`. Not Android's APK nor iOS's IPA yet: they
    join once their folder pickers have run on a device.
 3. Write the notes on the draft (they are the store's release notes too) and
