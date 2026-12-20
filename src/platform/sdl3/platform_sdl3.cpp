@@ -613,7 +613,18 @@ public:
     void scriptWheel(float notches) override { scriptedWheel_ += notches; }
     void setCursorInRace(bool inRace) override { cursorInRace_ = inRace; }
 
-    bool hasScreenKeyboard() const override { return SDL_HasScreenKeyboardSupport(); }
+    // Phones only. The consoles keep the game's own grid: the Vita's (SDL's
+    // ImeDialog) never showed, as vitaGL draws a system dialog only when
+    // the frame is presented for one (vglSwapBuffers(GL_TRUE)), and the
+    // field waited for it, the grid dead (2026-12-20); the Switch 2's is
+    // untried.
+    bool hasScreenKeyboard() const override {
+#if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS)
+        return SDL_HasScreenKeyboardSupport();
+#else
+        return false;
+#endif
+    }
     void setTextInput(bool wanted, bool password, const std::array<float, 4>& area) override {
         // Shown once the text's place is known (the screen has drawn), so the
         // system keeps it in view from the start. (Hidden and shown again in

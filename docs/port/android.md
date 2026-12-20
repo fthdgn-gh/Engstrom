@@ -125,7 +125,11 @@ one. The field's place is given to Android (`SDL_SetTextInputArea`), which
 pans the screen up to keep it above the keyboard; the keyboard opens once
 the screen has drawn (its place known) and a tap brings it back once the
 player has put it away. Checked on the emulator (Gboard, 2026-12-20).
-iOS uses the same code (SDL's UIKit keyboard), not tried yet.
+iOS uses the same code (SDL's UIKit keyboard). Only the phones: the
+consoles keep the game's grid (`Sdl3Window::hasScreenKeyboard`). On the
+Vita (0.2.3) SDL's keyboard dialog opened but never showed, as vitaGL
+draws a system dialog only when a frame is presented for it
+(`vglSwapBuffers(GL_TRUE)`), and the grid waited on it.
 
 ## Staying alive
 
