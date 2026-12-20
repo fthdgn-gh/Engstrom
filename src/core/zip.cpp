@@ -1,5 +1,6 @@
 #include "core/zip.h"
 
+#include "core/folders.h"
 #include "core/text.h"
 
 #include <zlib.h>
@@ -248,19 +249,21 @@ bool unpackZip(const std::string& zipPath, const std::string& dest, const ZipLim
 
     std::error_code ec;
     const fs::path root = fs::path(dest);
-    if (fs::exists(root, ec)) return fail(error, "the folder to unpack into is there already");
-    fs::create_directories(root, ec);
-    if (ec) return fail(error, "cannot make " + dest);
+    if (isFolder(root) || fs::exists(root, ec)) return fail(error, "the folder to unpack into is there already");
+    std::string why;
+    if (!makeFolders(root, &why)) return fail(error, "cannot make " + why);
     uint64_t written = 0;
     for (const Entry& en : entries) {
         const fs::path path = root / fs::path(en.folder() ? en.name.substr(0, en.name.size() - 1) : en.name);
-        if (en.folder()) {
-            fs::create_directories(path, ec);
-            continue;
+        // Its folders (core/folders.h: the Vita's own calls there); a failure
+        // names the folder and the system's reason.
+        if (!makeFolders(en.folder() ? path : path.parent_path(), &why)) {
+            removeFolder(root);
+            return fail(error, "cannot make the folder " + why);
         }
-        fs::create_directories(path.parent_path(), ec);
+        if (en.folder()) continue;
         if (!unpackEntry(in, en, path, limits, written, total, progress, error)) {
-            fs::remove_all(root, ec);
+            removeFolder(root);
             return false;
         }
     }

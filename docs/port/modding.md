@@ -671,6 +671,16 @@ sockets, verified against `data/certs/cacert.pem` (Mozilla's roots, from
 curl; `tools/update_ca_bundle.py`); the only thing sent is the request,
 with the User-Agent `Engstrom`.
 
+**The PS Vita** allows 10 folder levels below the device (`sceIoMkdir`
+refuses the 11th: `0x80010016`, found 2026-12-20), and `ux0:data/Engstrom/mods/`
+takes 3 of them: EX's HUD designs (`ex/mods/HUDs/options/design/<name>/ui/windows/`)
+would be the 11th, so GET MODS cannot install EX there and says so. The
+plan (the user's choice): on the Vita, keep a mod as its zip and read it
+from the zip as a tree (as `core::storage` serves Android's chosen
+folder), so no depth limit and no unpacking. Folders there are made,
+checked and removed with the system's own calls (`core/folders.h`):
+std::filesystem's `remove_all` fails on the Vita.
+
 A `modcheck` tool, like `assetcheck`, reads a mod the way the port will and
 reports what it cannot use. The format pages in `docs/formats/` are the
 modding reference.

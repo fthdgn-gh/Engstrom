@@ -4,6 +4,7 @@
 
 #include "core/byte_reader.h"
 #include "core/config_file.h"
+#include "core/folders.h"
 #include "core/layers.h"
 #include "core/text.h"
 #include "core/zip.h"
@@ -61,11 +62,12 @@ std::string quoted(const std::string& s) {
 }
 
 // Removes a folder of ours; false when anything is left.
+// (core::removeFolder: std::filesystem's remove_all fails on the Vita.)
 bool clear(const fs::path& p) {
+    if (core::isFolder(p)) return core::removeFolder(p);
     std::error_code ec;
     if (!fs::exists(fs::symlink_status(p, ec))) return true;
-    fs::remove_all(p, ec);
-    return !ec;
+    return fs::remove(p, ec);
 }
 
 } // namespace
@@ -116,12 +118,13 @@ bool ModInstaller::install(const CatalogMod& mod, const std::function<bool(uint6
 
     std::error_code ec;
     const fs::path work = fs::path(workDir_), mods = fs::path(modsDir_);
-    fs::create_directories(work, ec);
-    fs::create_directories(mods, ec);
+    core::makeFolders(work);
+    core::makeFolders(mods);
     const fs::path zip = work / (mod.folder + ".zip.part");
     const fs::path fresh = work / (mod.folder + ".new");
     const fs::path old = work / (mod.folder + ".old");
     if (!clear(fresh) || !clear(old)) return fail(error, "the work folder cannot be emptied");
+    std::string why;
     fs::remove(zip, ec);
 
     // The download, summed as it comes; half the bar.
@@ -153,7 +156,6 @@ bool ModInstaller::install(const CatalogMod& mod, const std::function<bool(uint6
     }
 
     // Unpacked; the other half of the bar.
-    std::string why;
     const bool unpacked =
         core::unpackZip(zip.string(), fresh.string(), core::ZipLimits{}, &why, [&](uint64_t done, uint64_t total) {
             return !progress || progress(mod.size / 2 + (total ? done * (mod.size / 2) / total : 0), mod.size);
