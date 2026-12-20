@@ -62,8 +62,8 @@ simulator's GPU is the Mac's, so what it draws says little of a device's.
 cmake --preset ios-simulator-arm64
 cmake --build --preset ios-simulator-arm64
 xcrun simctl boot "iPad Air 11-inch (M3)"          # any iPhone or iPad
-# the device's window: Xcode > Open Developer Tool > Simulator (with no
-# Simulator app installed, the device runs headless: screenshots only)
+# the device's window: Xcode 27's DeviceHub.app (in Xcode.app/Contents/
+# Applications; the Simulator app before it), else headless: screenshots only
 xcrun simctl install booted build/ios-simulator-arm64/src/apps/engstrom/Engstrom.app
 xcrun simctl launch --console-pty booted com.fthdgn.engstrom
 ```
@@ -72,8 +72,11 @@ Folders for the picker go in the Files app's On My iPad (iPhone): the
 `File Provider Storage` folder of the `group.com.apple.FileProvider.LocalStorage`
 container (`xcrun simctl get_app_container booted com.apple.DocumentsApp
 groups`); a copy of the game there (`cp -cR`, an APFS clone) is chosen as
-on a device. The simulator does not hold an app to its sandbox as a
-device does, so a folder read there proves the picker's flow, not the
+on a device. `simctl` cannot tap: to drive a device from a script, a
+small XCUITest runner aimed at `com.fthdgn.engstrom` by bundle ID can tap
+the game, the folder picker and the system keyboard's keys (by their
+labels). The simulator does not hold an app to its sandbox as a device
+does, so a folder read there proves the picker's flow, not the
 security-scoped access (a device's to show). The log is `engstrom.log` in the app's Documents
 (`xcrun simctl get_app_container booted com.fthdgn.engstrom data`).
 
@@ -138,8 +141,18 @@ game, from the error screen (a tap or a button, as on Android).
   instead (`platform::waitForFolderPick`). To try on the device again.
 - `platform::gameFolderShown` is English: into `data/error-screen.toml`
   with the other texts.
-- The first run on a device; in the simulator, the game past the error
-  screen (with a copy of the game picked).
+- The first run on a device. In the simulator (2026-12-20, iPhone 17,
+  iOS 27.2) the whole first run works: the picker (Browse > On My iPhone >
+  Juiced > Open, or Cancel and a tap opens it again), the game straight
+  after, the folder remembered at the next start, and a driver's name
+  typed with the system keyboard (letters, backspace, its Return as DONE).
+- DXT (BC) textures: Metal samples them only where the GPU has
+  `supportsBCTextureCompression`, which the simulator's lacks (it aborted
+  at the name screen, the first DXT texture) and iPhones may too; the
+  SDL_gpu device asks and decodes them to RGBA8 as they load there
+  (`gfx/block_decode.h`): 8 times a DXT1 texture's memory, 4 times a
+  DXT3/5's. Seen to work in the simulator through the menus and the
+  attract demo's race (its environment maps too).
 - The race's touch keys and the safe area (the notch, the home bar).
 - Releases: the IPA in the release once it has run on a device.
 - Pausing when the app goes to the background (SDL's events), and Back

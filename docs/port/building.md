@@ -439,6 +439,12 @@ The desktops' SDL is 3.4 (`cmake/Dependencies.cmake`), with our fixes in
   report, so not even the error screen got a window. The
   patch lets the simulator through (`TARGET_OS_SIMULATOR` only: a device
   is checked as before), to try the iOS port on a Mac (ios.md).
+- `uikit-screen-keyboard-backspace.patch`: SDL's iOS text input sent the
+  screen keyboard's backspace only while no hardware keyboard was
+  connected (`SDL_HasKeyboard`), so with one connected (an iPad's, and the
+  simulator always has the Mac's) a name could not be erased. The patch
+  sends it unless a hardware key was just pressed (that key's own event
+  is the backspace), as SDL already does for typed letters (2026-12-20).
 
 On Windows Engstrom asks SDL for Vulkan, the backend the renderer is
 checked on most (SDL 3.4 would take Direct3D 12 first). Direct3D 12, with

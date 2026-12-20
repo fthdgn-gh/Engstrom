@@ -178,6 +178,18 @@ public:
         device_ = createDevice(depthClamp_);
         if (!device_) fail("SDL_CreateGPUDevice");
         if (!depthClamp_) core::logInfo("gfx: the GPU has no depth clamping; the pipelines clip depth instead");
+        // Block-compressed (DXT) textures sampled as they are, where the GPU
+        // can: not every iPhone's (Metal's supportsBCTextureCompression), nor
+        // the iOS simulator's. Elsewhere they are decoded to RGBA8 as they load.
+        for (const SDL_GPUTextureFormat bc : {SDL_GPU_TEXTUREFORMAT_BC1_RGBA_UNORM, SDL_GPU_TEXTUREFORMAT_BC2_RGBA_UNORM,
+                                              SDL_GPU_TEXTUREFORMAT_BC3_RGBA_UNORM}) {
+            for (const SDL_GPUTextureType type : {SDL_GPU_TEXTURETYPE_2D, SDL_GPU_TEXTURETYPE_CUBE}) {
+                if (!SDL_GPUTextureSupportsFormat(device_, bc, type, SDL_GPU_TEXTUREUSAGE_SAMPLER))
+                    blockTextures_ = false;
+            }
+        }
+        if (!blockTextures_)
+            core::logInfo("gfx: the GPU samples no DXT (BC) textures; they are decoded to RGBA8 as they load");
         if (!SDL_ClaimWindowForGPUDevice(device_, window_)) fail("SDL_ClaimWindowForGPUDevice");
 #ifdef __vita__
         // vkvita: compiled shaders kept on the memory card, and no wait for
@@ -239,6 +251,7 @@ public:
     }
 
     TextureId createTexture(TextureFormat format, const std::vector<TextureLevel>& levels) override {
+        if (!blockTextures_ && format != TextureFormat::RGBA8) return upload(TextureFormat::RGBA8, {decoded(format, levels)});
         if (!kCompressedAnySize && format != TextureFormat::RGBA8 && !levels.empty() &&
             !(powerOfTwo(levels[0].width) && powerOfTwo(levels[0].height))) {
             // Decoded here (its first level only: the GPU keeps no more of a
@@ -256,13 +269,36 @@ public:
 
     TextureId createCubeTexture(TextureFormat format, const std::vector<std::vector<TextureLevel>>& faces) override {
         if (faces.size() != 6) return 0;
+        if (!blockTextures_ && format != TextureFormat::RGBA8) {
+            std::vector<std::vector<TextureLevel>> rgba;
+            for (const std::vector<TextureLevel>& face : faces) rgba.push_back(decoded(format, face));
+            return upload(TextureFormat::RGBA8, rgba);
+        }
         return upload(format, faces);
+    }
+
+    // `levels` of a block-compressed `format` as RGBA8 (blockTextures_
+    // false): the pixels kept in decodedPixels_ until the upload has copied
+    // them. A level too short for its size ends the levels there.
+    std::vector<TextureLevel> decoded(TextureFormat format, const std::vector<TextureLevel>& levels) {
+        std::vector<TextureLevel> out;
+        for (const TextureLevel& level : levels) {
+            std::vector<uint8_t> rgba =
+                decodeBlocks(format, level.width, level.height, static_cast<const uint8_t*>(level.data), level.size);
+            if (rgba.empty()) break;
+            decodedPixels_.push_back(std::move(rgba));
+            out.push_back({level.width, level.height, decodedPixels_.back().data(), decodedPixels_.back().size()});
+        }
+        return out;
     }
 
     // One layer: a 2D texture; six: a cube map.
     TextureId upload(TextureFormat format, const std::vector<std::vector<TextureLevel>>& layers) {
         const std::vector<TextureLevel>& levels = layers[0];
-        if (levels.empty()) return 0;
+        if (levels.empty()) {
+            decodedPixels_.clear();
+            return 0;
+        }
         SDL_GPUTextureCreateInfo info{};
         info.type = layers.size() == 6 ? SDL_GPU_TEXTURETYPE_CUBE : SDL_GPU_TEXTURETYPE_2D;
         info.format = format == TextureFormat::BC1   ? SDL_GPU_TEXTUREFORMAT_BC1_RGBA_UNORM
@@ -314,6 +350,7 @@ public:
         SDL_EndGPUCopyPass(copy);
         SDL_SubmitGPUCommandBuffer(cmd);
         SDL_ReleaseGPUTransferBuffer(device_, staging);
+        decodedPixels_.clear();     // (copied into the staging buffer)
         buffers_->inFlight(total);  // a load's textures: a bounded amount in flight
 
         const TextureId id = nextId_++;
@@ -1430,6 +1467,8 @@ private:
     SDL_Window* window_ = nullptr;
     SDL_GPUDevice* device_ = nullptr;
     bool depthClamp_ = true;  // the device clamps depth (createDevice)
+    bool blockTextures_ = true;                       // the GPU samples BC1/2/3 textures (else decoded)
+    std::vector<std::vector<uint8_t>> decodedPixels_;  // decoded()'s, until upload copies them
     std::unique_ptr<GpuBuffers> buffers_;  // the meshes' buffers and their uploads
     SDL_GPUTextureFormat colourFormat_ = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
     SDL_GPUTextureFormat depthFormat_ = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
