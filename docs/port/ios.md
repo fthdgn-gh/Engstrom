@@ -10,7 +10,8 @@ Status: started 2026-12-14, written on Windows; CI's macOS job builds it
 after macOS (allowed to fail). It runs in the simulator (2026-12-16; below,
 "Trying it on a Mac") and on an iPhone (2026-12-17, CI's IPA sideloaded):
 the game's files copied into On My iPhone > Engstrom with the Files app is
-all it takes. Not in releases yet (`.github/workflows/release.yml`).
+all it takes. In releases since 0.2.3 (the IPA on its own,
+`engstrom-<version>-ios.ipa`).
 
 ## What it needs
 

@@ -479,8 +479,7 @@ project's release APK for both ABIs, signed with the release key from the
 repository's secrets (`-android-debug`, the debug APK, without them, out of
 releases; [android.md](android.md), "Signing"). The macOS job builds
 `-ios` last, the app as an IPA signed ad hoc ([ios.md](ios.md)), allowed to
-fail without failing macOS; it stays out of
-releases until it has run on a device. `<version>-<commit>` is the project's
+fail without failing macOS (a release waits for it: re-run that job). `<version>-<commit>` is the project's
 version and the commit (`0.0.2-1a2b3c4`; `tools/ci_version.sh`); a
 release renames them without the commit. A newer push to the same branch
 cancels the run before it.
@@ -536,8 +535,10 @@ To release:
    version is compiled in): each byte for byte as uploaded and attested,
    the PS5's named after its title ID (`PPSA98371.zip`, as the catalog takes it), its
    package on its own (`engstrom-<version>-ps5.pkg`: [ps5.md](ps5.md), "The package"), the Vita's VPK on its own as well (`engstrom-<version>-vita.vpk`, for
-   VitaDB), and `SHA256SUMS`. Not Android's APK nor iOS's IPA yet: they
-   join once their folder pickers have run on a device.
+   VitaDB), Android's APK and iOS's IPA on their own too
+   (`engstrom-<version>-android.apk`, `-ios.ipa`; since 0.2.3), and
+   `SHA256SUMS`. With no signed APK or no IPA (the iOS step may fail
+   without failing the run) no draft is made.
 3. Write the notes on the draft (they are the store's release notes too) and
    publish it.
 4. The stores ([stores.md](stores.md)): ProsperoStore's daily job proposes

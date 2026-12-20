@@ -76,10 +76,6 @@ jobs:
             # Not Android's debug APK (a build without the release key: the
             # signed one is `android`).
             [ "$target" = android-debug ] && continue
-            # Not Android's nor iOS's yet: in releases once their folder
-            # pickers have run on a device (docs/port/android.md, ios.md).
-            [ "$target" = android ] && continue
-            [ "$target" = ios ] && continue
             file=engstrom-$VERSION-$target.zip
             # The PS5's package goes in on its own, unzipped below.
             [ "$target" = ps5-pkg ] && file=ps5-pkg.zip
@@ -93,11 +89,20 @@ jobs:
           unzip -p ps5-pkg.zip engstrom-ps5.pkg > "engstrom-$VERSION-ps5.pkg"
           [ -s "engstrom-$VERSION-ps5.pkg" ] || { echo "no PS5 package" >&2; exit 1; }
           rm ps5-pkg.zip
-          [ "$(ls *.zip | wc -l)" -eq 9 ] || { ls >&2; echo "expected 9 files" >&2; exit 1; }
+          # Android's APK, signed with the release key, and iOS's IPA (its
+          # job may fail without failing the run): both must be there.
+          [ -f "engstrom-$VERSION-android.zip" ] || { ls >&2; echo "no signed Android APK (the release key in the secrets?)" >&2; exit 1; }
+          [ -f "engstrom-$VERSION-ios.zip" ] || { ls >&2; echo "no iOS IPA (re-run the macOS job)" >&2; exit 1; }
+          [ "$(ls *.zip | wc -l)" -eq 11 ] || { ls >&2; echo "expected 11 files" >&2; exit 1; }
           # The Vita's VPK on its own too, from its zip (attested by the vita
           # job as well): the stores' downloaders (VitaDB) install a VPK.
           unzip -p "engstrom-$VERSION-vita.zip" engstrom-vita.vpk > "engstrom-$VERSION-vita.vpk"
-          sha256sum *.zip *.vpk *.pkg > SHA256SUMS
+          # Android's APK and iOS's IPA the same: a phone (or a sideloading
+          # installer) takes the file itself.
+          unzip -p "engstrom-$VERSION-android.zip" engstrom-android.apk > "engstrom-$VERSION-android.apk"
+          unzip -p "engstrom-$VERSION-ios.zip" engstrom-ios.ipa > "engstrom-$VERSION-ios.ipa"
+          [ -s "engstrom-$VERSION-android.apk" ] && [ -s "engstrom-$VERSION-ios.ipa" ] || { echo "no APK or IPA" >&2; exit 1; }
+          sha256sum *.zip *.vpk *.pkg *.apk *.ipa > SHA256SUMS
           cat SHA256SUMS
 
       - name: Draft release
@@ -116,4 +121,4 @@ jobs:
           Every file is an artifact of [the tagged commit's Build run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN), byte for byte, each with a build attestation: \`gh attestation verify <file> -R $GITHUB_REPOSITORY\`. Checksums in \`SHA256SUMS\`.
           EOF
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Engstrom $VERSION" \
-            --notes-file notes.md release/*.zip release/*.vpk release/*.pkg release/SHA256SUMS
+            --notes-file notes.md release/*.zip release/*.vpk release/*.pkg release/*.apk release/*.ipa release/SHA256SUMS

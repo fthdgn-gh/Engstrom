@@ -46,7 +46,8 @@ understood and ported, is in [docs/ROADMAP.md](docs/ROADMAP.md).
 Download the game for your platform from the
 [latest release](https://github.com/fthdgn-gh/Engstrom/releases/latest):
 `engstrom-<version>-<target>`, for example `engstrom-0.0.1-macos-arm64`,
-or `PPSA98371.zip` for the PS5. For the newest build, each CI run (the repository's Actions
+`PPSA98371.zip` for the PS5, the `.apk` for Android and the `.ipa` for
+iPhone and iPad. For the newest build, each CI run (the repository's Actions
 tab, workflow "Build") uploads the same packages. You also need your own
 Juiced folder: the one with `Juiced.exe` and `scripts.dat`, copied from a
 Windows install if need be.
@@ -130,6 +131,30 @@ hbmenu; [docs/port/switch2.md](docs/port/switch2.md))
 
 Settings, saves and the log: `sdmc:/switch/engstrom/` too. To bring your
 PC profiles over, copy the PC game's `SAVE` folder there as `game-saves/`.
+
+**Android** (Android 8 or later, an ARM64 phone or tablet;
+[docs/port/android.md](docs/port/android.md))
+
+1. Install `engstrom-<version>-android.apk` (allow your browser or file
+   manager to install apps when Android asks). An update installs over it.
+2. Start Engstrom. When it cannot find the game, tap the screen and choose
+   your Juiced folder (copied anywhere on the device, Download say, or a
+   memory card). Engstrom remembers it.
+3. Or copy the contents of your Juiced folder into
+   `Android/data/com.fthdgn.engstrom/files/` (over USB from a PC).
+
+Settings, saves and the log: `Android/data/com.fthdgn.engstrom/files/`.
+
+**iPhone and iPad** (iOS / iPadOS 15 or later; [docs/port/ios.md](docs/port/ios.md))
+
+1. Install `engstrom-<version>-ios.ipa` with a sideloading installer
+   (AltStore, SideStore, Sideloadly), which signs it with your Apple ID.
+   With a free Apple ID it has to be signed again every 7 days.
+2. Copy your Juiced folder to the device (the Files app: On My iPhone,
+   iCloud Drive, a USB drive), start Engstrom, tap the screen and choose
+   it. Or copy its contents into On My iPhone (iPad) > Engstrom.
+
+Settings, saves and the log: On My iPhone (iPad) > Engstrom.
 
 To keep everything in one place (a USB stick, say), make a folder named
 `user` next to the program (on macOS in `Engstrom.app/Contents/Resources`),
