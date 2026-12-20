@@ -170,17 +170,14 @@ on.back    = "message lose_progress"
 # QUIT on every target: on the consoles it is a steadier way out than their
 # own buttons (the Switch 2's HOME through hbmenu).
 
-# "Quit to Windows" (english.txt 1608) and "ARE YOU SURE?" (86); elsewhere
-# than Windows only the question (the game has no other quit line).
+# "ARE YOU SURE?" (english.txt 86); on Windows "Quit to Windows" (1608) over
+# it, as the game asks. Elsewhere only the question (the game has no other
+# quit line).
 [message.quit_to_windows]
-choices            = "yesno"
-lines              = [1608, 86]
-target.linux.lines = [86]
-target.macos.lines = [86]
-target.switch2.lines = [86]
-target.vita.lines    = [86]
-target.ps5.lines     = [86]
-on.yes             = "quit"
+choices              = "yesno"
+lines                = [86]
+target.windows.lines = [1608, 86]
+on.yes               = "quit"
 
 # Back on the main menu: a warning about losing unsaved progress; YES returns
 # to the title screen. The line is chosen by its wording (which line the game
