@@ -133,12 +133,28 @@ game, from the error screen (a tap or a button, as on Android).
   until they are down the game's check lists what is missing (start again
   once they are). Copying to the device stays the surest way.
 
+## Windows
+
+The error screen's window is destroyed and the game's made when the
+folder has been chosen, SDL kept up between them. UIKit may keep the first
+window's view controller alive after SDL lets it go, and SDL's controller
+observes the keyboard's notifications till it is freed, reading its SDL
+window in them: the game's window taking the keyboard focus then crashed
+the app on the iPhone (an `uiwindow` sent to freed memory, 2026-12-20).
+Before a window is destroyed, `platform::ios_window::beforeDestroy`
+(`src/platform/sdl3/ios_window.mm`) ends any typing in it and removes its
+controller's observers, as the controller's own dealloc would.
+
 ## Open
 
 - The folder picker on a device: on the iPhone (2026-12-17) it came up
   black, at most its Recent sidebar drawn and nothing answering, while the
   error screen slept between its polls; it now runs the app's run loop
-  instead (`platform::waitForFolderPick`). To try on the device again.
+  instead (`platform::waitForFolderPick`). On an iPhone 17 Pro
+  (2026-12-20, a development build signed with a Personal Team) it
+  answered and chose the folder, and the game started from it (below,
+  "Windows"); a picker still black now and then in that session's first
+  tries was not seen again.
 - `platform::gameFolderShown` is English: into `data/error-screen.toml`
   with the other texts.
 - The first run on a device. In the simulator (2026-12-20, iPhone 17,

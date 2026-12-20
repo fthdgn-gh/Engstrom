@@ -26,6 +26,7 @@
 #endif
 #ifdef SDL_PLATFORM_IOS
 #include "ios_picked_folder.h"
+#include "ios_window.h"
 #endif
 #ifdef SDL_PLATFORM_MACOS
 #include "macos_picked_folder.h"
@@ -363,6 +364,10 @@ public:
         if (accelerometer_) SDL_CloseSensor(accelerometer_);
         for (auto& [id, pad] : gamepads_) SDL_CloseGamepad(pad);
         for (auto& [id, stick] : joysticks_) SDL_CloseJoystick(stick);
+#ifdef SDL_PLATFORM_IOS
+        if (SDL_TextInputActive(window_)) SDL_StopTextInput(window_);
+        ios_window::beforeDestroy(window_);
+#endif
         SDL_DestroyWindow(window_);
 #if !defined(SDL_PLATFORM_ANDROID) && !defined(SDL_PLATFORM_IOS)
         SDL_Quit();
