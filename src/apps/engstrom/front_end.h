@@ -282,6 +282,10 @@ public:
     // The prompts' device (docs/port/frontend.md, "Prompts"): with a pad,
     // the windows' captions that have a pad line take it (PRESS START).
     void setPromptPad(bool pad);
+    // The screen is what the player uses (a phone's, till a key or a pad's
+    // button is pressed): the captions that have a touch text take it
+    // (TAP THE SCREEN), before a pad's.
+    void setPromptTouch(bool touch);
     // The PC's Shift held, each frame (the name keyboard's case).
     void setShiftHeld(bool held);
     // The pad in use was disconnected (in the menus): "Please reconnect the
@@ -471,6 +475,7 @@ private:
     std::string deleteName_;  // the profile DELETE asks about
     std::function<bool(const assets::ArcadeSave&)> saveProgress_;
     bool promptPad_ = false;    // the prompts show a pad's buttons
+    bool promptTouch_ = false;  // ... or the screen's (setPromptTouch)
     bool savePending_ = false;  // EXTRAS' SAVE: the write the SAVING... window does
     // An arcade win since the lists were last open: AUTOSAVING... over the
     // next one to open (the save itself was written as the race ended).

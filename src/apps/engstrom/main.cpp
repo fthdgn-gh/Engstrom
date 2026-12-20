@@ -958,6 +958,8 @@ SessionEnd runSession(Session& session) {
             touchTyping = true;
         else if (pressed)
             touchTyping = false;
+        // The prompts too: TAP THE SCREEN while the screen is in use.
+        frontEnd.setPromptTouch(touchTyping && window->devices().touchscreen);
         const engstrom::FrontEnd::TextEntry entry = frontEnd.textEntry();
         const bool systemKeyboard = entry.open && touchTyping && window->hasScreenKeyboard();
         {

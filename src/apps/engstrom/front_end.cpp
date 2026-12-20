@@ -504,14 +504,20 @@ void FrontEnd::opened(const std::string& name) {
 
 void FrontEnd::applyCaptions(const std::string& name) {
     // `captions`: texts the window's code fills from the game's text,
-    // "<element>:<english.txt line>[|<the line with a pad in use>]" (in the
-    // language in use): PRESS ENTER, or PRESS START with a pad.
+    // "<element>:<english.txt line>[|<the line with a pad in use>[|<Engstrom's
+    // text with the screen in use>]]" (in the language in use): PRESS ENTER,
+    // PRESS START with a pad, TAP THE SCREEN on a phone (config/strings.toml).
     const frontend::Flow::Entry* e = flow_.window(name);
     if (!e) return;
     for (const std::string& c : e->list("captions")) {
         const size_t colon = c.find(':');
         if (colon == std::string::npos) continue;
         const size_t bar = c.find('|', colon);
+        const size_t touchBar = bar == std::string::npos ? bar : c.find('|', bar + 1);
+        if (promptTouch_ && touchBar != std::string::npos) {
+            window(name).screen().setText(c.substr(0, colon), assets::portText(c.substr(touchBar + 1)));
+            continue;
+        }
         int line = std::atoi(c.c_str() + colon + 1);
         if (promptPad_ && bar != std::string::npos) line = std::atoi(c.c_str() + bar + 1);
         if (line >= 0 && size_t(line) < strings_.size()) {
@@ -523,6 +529,12 @@ void FrontEnd::applyCaptions(const std::string& name) {
 void FrontEnd::setPromptPad(bool pad) {
     if (pad == promptPad_) return;
     promptPad_ = pad;
+    for (const auto& [name, screen] : screens_) applyCaptions(name);
+}
+
+void FrontEnd::setPromptTouch(bool touch) {
+    if (touch == promptTouch_) return;
+    promptTouch_ = touch;
     for (const auto& [name, screen] : screens_) applyCaptions(name);
 }
 

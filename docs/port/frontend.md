@@ -363,7 +363,11 @@ used last:
   arrow), a button drawn as its outline and its marking, the bar showing
   through.
 - **Texts**: a window's `captions` in the flow file can give a pad line,
-  `"PRESS:24|22"`: PRESS ENTER, or PRESS START with a pad.
+  `"PRESS:24|22"`: PRESS ENTER, or PRESS START with a pad; and after it
+  one of Engstrom's texts for the screen (`config/strings.toml`),
+  `"PRESS:24|22|touch.tap"`: TAP THE SCREEN while the screen is what the
+  player uses (a touchscreen, from the start and after each tap, till a
+  key or a pad's button is pressed).
 
 - **A pad disconnected** (the port's; the PC game has no such case): while
   the prompts show a pad, a pad gone pauses a race (its pause menu, as

@@ -64,12 +64,12 @@ skip  = "fresh"
 music = "after"
 movie = "SPLASH:JuicedCGI_PC"
 
-# PRESS ENTER: any key; CLICK.
+# PRESS ENTER: any key; CLICK; a tap (TAP THE SCREEN while the screen is in use).
 [window.start]
 kind     = "PressStart"
 next     = "driver"
 idle     = 100
-captions = ["PRESS:24|22"]  # PRESS ENTER (24), with a pad PRESS START (22): the element's own caption is empty
+captions = ["PRESS:24|22|touch.tap"]  # PRESS ENTER (24), with a pad PRESS START (22), on a phone strings.toml's touch.tap: the element's own caption is empty
 
 # PROFILE MANAGER: CREATE NEW DRIVER and the profiles (the game's and
 # Engstrom's); one chosen is read (Load Successful), then the main menu.
