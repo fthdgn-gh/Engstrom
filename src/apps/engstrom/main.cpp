@@ -783,6 +783,7 @@ SessionEnd runSession(Session& session) {
                     c.looks = &attract->looks;
                     c.spectated = 0;
                     c.attract = &attract->file;
+                    c.attractTouch = touchTyping && window->devices().touchscreen;
                     c.screen = settings;
                     c.widescreen = settings.widescreen;
                     c.options = &options;

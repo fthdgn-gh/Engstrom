@@ -85,6 +85,7 @@ public:
         // entries, made from its records) put where its keys say, the demo
         // HUD; any button, or 80 % of the recording, leaves.
         const game::ReplayFile* attract = nullptr;
+        bool attractTouch = false;  // ... the screen in use: TAP THE SCREEN TO EXIT
         float from = 0;  // a replay simulated up to here first
         bool autopilot = false, intro = true, motionBlur = true, widescreen = false, sound = true;
         bool depthOfField = true;  // the DOF option (the TV shots' trackside view)

@@ -1,5 +1,7 @@
 #include "play/replay_screen.h"
 
+#include "assets/frontend/languages.h"
+
 #include <algorithm>
 
 namespace play {
@@ -33,10 +35,14 @@ ReplayScreen::ReplayScreen(gfx::Device& device, const ScreenSettings& o, std::ve
     transitions_ = std::make_unique<frontend::WindowTransitions>(window_->window());
 }
 
-void ReplayScreen::setDemo() {
+void ReplayScreen::setDemo(bool touch) {
     demo_ = true;
     showPanel(false);
     for (const char* id : {"ATTRACT", "ATTRACT_LOGO"}) window_->setVisible(id, true);
+    if (touch) {
+        const std::string text = assets::portText("touch.demo");
+        if (!text.empty()) window_->setText("ATTRACT", text);
+    }
 }
 
 void ReplayScreen::opened() {

@@ -303,7 +303,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         tv_.restart();
         replayScreen_ =
             std::make_unique<ReplayScreen>(device_, config_.screen, screen_->strings(), driver_->session().carCount());
-        replayScreen_->setDemo();
+        replayScreen_->setDemo(c.attractTouch);
         replayScreen_->opened();
     }
     if (driver_ && c.pauseMenu) {

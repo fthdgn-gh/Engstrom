@@ -37,8 +37,8 @@ public:
     void play();
     // The attract demo's (docs/formats/replays.md, "The attract demo"): no
     // panel, "DEMO MODE - PRESS ANY BUTTON TO EXIT" and the logo; any press
-    // exits.
-    void setDemo();
+    // exits; `touch`: "TAP THE SCREEN" instead (strings.toml's touch.demo).
+    void setDemo(bool touch);
     // The window (re)opened, after the PLEASE WAIT: its elements' transitions
     // play again.
     void opened();
