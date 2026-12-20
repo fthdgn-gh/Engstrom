@@ -104,6 +104,28 @@ What the build does:
   kept for the next read, read with `pread`). The folder's address is kept
   in `picked-folder.txt` in Engstrom's own folder; it is tried first at
   every start, and the error screen says so when it can no longer be read.
+  The error screen lists only the places that fit a phone (the folder
+  chosen, the app's folder) and leads with choosing.
+- **SDL stays up from the error screen to the game.** The error screen's
+  window used to quit SDL when it closed, and the game set it up again;
+  on the emulator (2026-12-20) that hung after a folder was chosen, in
+  `SDL_Quit` waiting for Android's sensor thread (`SDL_QuitSensors`), a
+  black screen. On Android and iOS a window no longer quits SDL
+  (`Sdl3Window`'s destructor); the program's end does.
+
+## Typing
+
+The name and text screens (a new driver, the crew, the online account)
+open Android's own keyboard while the player is using touch (the last
+input a tap, and the screen has a keyboard: `SDL_HasScreenKeyboardSupport`);
+with a pad or keys used last, the game's own grid as on every target.
+SDL's text events go to the field (ASCII only, as the game's font);
+backspace deletes, Enter is DONE; a password field asks for a hidden
+one. The field's place is given to Android (`SDL_SetTextInputArea`), which
+pans the screen up to keep it above the keyboard; the keyboard opens once
+the screen has drawn (its place known) and a tap brings it back once the
+player has put it away. Checked on the emulator (Gboard, 2026-12-20).
+iOS uses the same code (SDL's UIKit keyboard), not tried yet.
 
 ## Staying alive
 
@@ -149,7 +171,13 @@ instead (`device_sdl_gpu.cpp`, `createDevice`; the log says so).
   Galaxy S25 Ultra (Adreno 830).
 - The first start on the emulator once logged "Failed to bind memory for
   buffer" for every upload (the error screen fell back to its pixel
-  font); the later starts did not. Cause unknown.
+  font); the later starts did not. Cause unknown. Seen again 2026-12-20:
+  the attract demo's race stopped with `SDL_CreateGPUTransferBuffer:
+  Failed to bind memory for buffer!` (the emulator only so far).
+- Menu music and sounds were silent on a phone after choosing the folder
+  (2026-12-20, a release build); the emulator played them. Most likely
+  SDL quit and set up again (above, fixed since); to be checked on the
+  phone.
 - The error screen's other problems say "Press any key or button": a
   phone should say tap.
 - Touch controls in races: a layout per race type (docs/port/touch.md,

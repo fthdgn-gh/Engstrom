@@ -364,7 +364,13 @@ public:
         for (auto& [id, pad] : gamepads_) SDL_CloseGamepad(pad);
         for (auto& [id, stick] : joysticks_) SDL_CloseJoystick(stick);
         SDL_DestroyWindow(window_);
+#if !defined(SDL_PLATFORM_ANDROID) && !defined(SDL_PLATFORM_IOS)
         SDL_Quit();
+#endif
+        // A phone keeps SDL to the end (iOS: endProgram quits it). The error
+        // screen's window goes before the game's comes (the folder chosen),
+        // and SDL quit and set up again within the run hung there: Android's
+        // sensor thread never joined (SDL_QuitSensors, seen on the emulator).
     }
 
     void pollEvents(InputState& input) override {
@@ -428,7 +434,11 @@ public:
                     if (const char* panel = SDL_GetTouchDeviceName(e.tfinger.touchID);
                         panel && std::string_view(panel) == "Back")
                         break;
-                    if (e.type == SDL_EVENT_FINGER_DOWN) input.touched = true, otherUsed = true;
+                    if (e.type == SDL_EVENT_FINGER_DOWN) {
+                        input.touched = true, otherUsed = true;
+                        // The keyboard closed by the player: a tap brings it back.
+                        if (textWanted_ && !SDL_ScreenKeyboardShown(window_)) startTextInput();
+                    }
                     const PointerEvent::Kind kind = e.type == SDL_EVENT_FINGER_DOWN     ? PointerEvent::Kind::Down
                                                     : e.type == SDL_EVENT_FINGER_MOTION ? PointerEvent::Kind::Move
                                                                                         : PointerEvent::Kind::Up;
@@ -441,7 +451,18 @@ public:
                 case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
                     otherUsed = true;
                     break;
+                case SDL_EVENT_TEXT_INPUT:
+                    if (textWanted_ && e.text.text) input.typed += e.text.text;
+                    break;
                 case SDL_EVENT_KEY_DOWN:
+                    // The system's keyboard: its backspace and Enter typed;
+                    // its keys (letters come as keys too) not the game's.
+                    if (textWanted_ && e.key.scancode != SDL_SCANCODE_AC_BACK && e.key.key != SDLK_ESCAPE) {
+                        if (e.key.key == SDLK_BACKSPACE) input.typed += '\b';
+                        if ((e.key.key == SDLK_RETURN || e.key.key == SDLK_KP_ENTER) && !e.key.repeat)
+                            input.typed += '\n';
+                        break;
+                    }
                     otherUsed = true;
                     // A key pressed this frame counts as down for it, even if
                     // it was let go again before the state is read (a quick
@@ -587,7 +608,49 @@ public:
     void scriptWheel(float notches) override { scriptedWheel_ += notches; }
     void setCursorInRace(bool inRace) override { cursorInRace_ = inRace; }
 
+    bool hasScreenKeyboard() const override { return SDL_HasScreenKeyboardSupport(); }
+    void setTextInput(bool wanted, bool password, const std::array<float, 4>& area) override {
+        // Shown once the text's place is known (the screen has drawn), so the
+        // system keeps it in view from the start. (Hidden and shown again in
+        // one frame, Android's own thread may hide it last.)
+        if (wanted && area[2] <= 0.0f) wanted = textWanted_;
+        if (wanted && area[2] > 0.0f && area != textArea_) {
+            textArea_ = area;
+            placeTextArea();
+        }
+        if (wanted == textWanted_ && password == textPassword_) return;
+        textWanted_ = wanted, textPassword_ = password;
+        if (wanted) {
+            startTextInput();
+        } else {
+            SDL_StopTextInput(window_);
+        }
+    }
+
 private:
+    // Where the text shows, for the system to keep it in view (Android pans
+    // the screen up over its keyboard to it).
+    void placeTextArea() {
+        int w = 0, h = 0;
+        if (textArea_[2] <= 0.0f || !SDL_GetWindowSize(window_, &w, &h)) return;
+        const SDL_Rect rect{int(textArea_[0] * float(w)), int(textArea_[1] * float(h)), int(textArea_[2] * float(w)),
+                            int(textArea_[3] * float(h))};
+        SDL_SetTextInputArea(window_, &rect, 0);
+    }
+
+    // The system's keyboard up: a name or a password, no corrections (the
+    // game takes letters and digits as typed).
+    void startTextInput() {
+        const SDL_PropertiesID props = SDL_CreateProperties();
+        SDL_SetNumberProperty(props, SDL_PROP_TEXTINPUT_TYPE_NUMBER,
+                              textPassword_ ? SDL_TEXTINPUT_TYPE_TEXT_PASSWORD_HIDDEN : SDL_TEXTINPUT_TYPE_TEXT_NAME);
+        SDL_SetNumberProperty(props, SDL_PROP_TEXTINPUT_CAPITALIZATION_NUMBER, SDL_CAPITALIZE_NONE);
+        SDL_SetBooleanProperty(props, SDL_PROP_TEXTINPUT_AUTOCORRECT_BOOLEAN, false);
+        if (SDL_TextInputActive(window_)) SDL_StopTextInput(window_);  // (shown again with these)
+        SDL_StartTextInputWithProperties(window_, props);
+        SDL_DestroyProperties(props);
+    }
+
     static constexpr uint64_t kScriptedPointer = Pointer::kMouse - 1;
 
     // The mouse's left button as a finger: at x, y (pixels of the window).
@@ -603,6 +666,8 @@ private:
     bool scriptedHover_ = false;
     float scriptedHoverX_ = 0, scriptedHoverY_ = 0, scriptedWheel_ = 0;
     bool cursorWanted_ = true, cursorShown_ = true, cursorInRace_ = false;
+    bool textWanted_ = false, textPassword_ = false;                       // setTextInput's
+    std::array<float, 4> textArea_{};                                      // ... its area (fractions of the window)
     std::array<bool, size_t(Key::Count)> tapped_{};                        // keys pressed since the state was last read
     std::array<bool, size_t(Key::Count)> scripted_{};                      // held by scriptKey
     Gamepad scriptedPad_{"scripted pad", GamepadFamily::Letters, {}, {}};  // scriptPadButton / scriptPadAxis
@@ -859,6 +924,15 @@ std::vector<std::string> preferredLanguages() {
         SDL_free(locales);
     }
     return out;
+}
+
+bool hasCommandLine() {
+    // (SDL counts Android as Linux too.)
+#if (defined(_WIN32) || defined(SDL_PLATFORM_LINUX) || defined(SDL_PLATFORM_MACOS)) && !defined(SDL_PLATFORM_ANDROID)
+    return true;
+#else
+    return false;
+#endif
 }
 
 bool canPickGameFolder() {

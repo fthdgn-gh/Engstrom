@@ -107,8 +107,8 @@ void ProfileScreens::openKeyboard(play::FrontEndWindow& w) {
 
 void ProfileScreens::show(play::FrontEndWindow& w) const {
     if (entry_ == Entry::Text) {
-        // Longer than 26: the small text.
-        const bool small = textEntry_.most > 26;
+        // Longer than 26: the small text (textElement).
+        const bool small = textElement() == "STRING_SMALL";
         w.screen().setText("INSTRUCTION", textEntry_.title);
         w.screen().setVisible("STRING", !small);
         w.screen().setVisible("STRING_SMALL", small);

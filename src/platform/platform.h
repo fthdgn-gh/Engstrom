@@ -36,6 +36,9 @@ struct InputState {
     bool keyScreenshot = false;  // F12 (not bound by the game's racing controls)
     bool keyHud = false;         // H: show or hide the race HUD
     bool keyCamera = false;      // C: the game's chase camera or the viewer's orbiting one
+    // Typed on the system's keyboard while Window::setTextInput has it up:
+    // UTF-8, '\b' a backspace, '\n' its Enter. (Its keys are no keys then.)
+    std::string typed;
 };
 
 // Keys the game's controls files can name (the action layer maps their
@@ -195,6 +198,18 @@ public:
     // The races keep the mouse's cursor hidden; the menus show it while the
     // mouse is used and hide it when a key, a pad or a finger is.
     virtual void setCursorInRace(bool inRace) { (void)inRace; }
+    // The system's own keyboard on the screen (a phone's), for a text being
+    // entered, or put away; what it types comes in InputState::typed.
+    // `password`: one shown as stars. `area`: where the text shows (x, y,
+    // width, height as fractions of the window; width 0: unknown), which
+    // the system keeps in view above its keyboard. Where the system has
+    // none, nothing. A tap while it is wanted brings it back (the player
+    // closed it).
+    virtual void setTextInput(bool wanted, bool password, const std::array<float, 4>& area) {
+        (void)wanted, (void)password, (void)area;
+    }
+    // Whether the system has such a keyboard to show.
+    virtual bool hasScreenKeyboard() const { return false; }
 
     // Rumbles gamepad `index` (as in devices().gamepads): low- and
     // high-frequency motors 0..1, for `milliseconds`. Ignored when the pad
@@ -271,6 +286,9 @@ std::vector<std::string> gameFolderHints();
 // Backend: the first of them as the player finds it (iOS: the Files app's
 // name for the app's folder); its path elsewhere.
 std::string gameFolderShown();
+// Backend: whether the player can start Engstrom with arguments (--game):
+// a desktop's; not a phone's or a console's.
+bool hasCommandLine();
 // Backend: choosing the game's folder with the system's own picker (Android,
 // whose apps cannot read other folders by path; iOS; macOS's folder
 // dialog): whether there is one.

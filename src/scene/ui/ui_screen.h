@@ -275,6 +275,10 @@ public:
         std::string bar;
     };
     const std::vector<Drawn>& drawn() const { return drawn_; }
+    // Where the last draw put text element `id` (any case; its box, in the
+    // same pixels), none if it was not drawn. (The name keyboard's text: the
+    // system's keyboard keeps it in view, docs/port/touch.md.)
+    std::optional<Drawn> textPlace(const std::string& id) const;
     // A menu whose rows the code fits to its box (the high scores' names):
     // a row too wide loses its last character and gains "..." until it fits.
     void setMenuFit(const std::string& id, bool on) { state(id).fitRows = on; }
@@ -430,6 +434,7 @@ private:
     std::vector<ElementLook> looks_;             // by element index; empty: the window's own fade-ins
     std::map<std::string, MenuView> menuViews_;  // by lower-case id
     std::vector<Drawn> drawn_;                   // by the last draw
+    std::vector<Drawn> texts_;                   // its text elements' boxes (textPlace)
     bool framesOnly_ = false;
     std::vector<Line> lines_;
     float clip_[4] = {0, 0, 0, 0};              // the scissor of the menu being drawn (fractions; width 0: none)

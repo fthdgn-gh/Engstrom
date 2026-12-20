@@ -34,7 +34,8 @@ No overlay: the player touches the game's own screens.
   halfway to the rows next to them (half a finger at most), so a short
   caption is as easy to hit as a long one.
 - **Buttons** (`frontend::ButtonFocus`: the options pages, the calendar,
-  the keyboard, the grid walk...): a tap asks for the focus
+  the keyboard (on a phone, the system's own keyboard instead while touch
+  is used: android.md, "Typing"), the grid walk...): a tap asks for the focus
   (`ButtonFocus::request`); the window's next step moves it there and says
   it moved, so the window shows it and plays its sound as for a key. A
   button whose value arrows or slider step (an option) is only taken; any

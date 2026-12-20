@@ -51,12 +51,20 @@ std::string verdict(const std::string& folder) {
     return {};
 }
 
-// What to do, by platform: a phone's (copy, or choose the folder), the
+// A phone: the system's picker and a place of the system's for the files
+// (Android, iOS). No command line there, and Engstrom's own folder is
+// inside the app, out of the player's reach.
+bool isPhone() {
+    return platform::canPickGameFolder() && !platform::gameFolderHints().empty();
+}
+
+// What to do, by platform: a phone's (choose the folder, or copy), the
 // consoles' own places, else the desktop's.
 std::vector<Message> whatToDo() {
     const std::vector<std::string> hints = platform::gameFolderHints();
-    if (platform::canPickGameFolder() && !hints.empty()) {
-        return {Message::text("todo_console_copy", {Message::plain(platform::gameFolderShown())}), Message::text("todo_pick"),
+    if (isPhone()) {
+        return {Message::text("todo_pick"),
+                Message::text("todo_phone_copy", {Message::plain(platform::gameFolderShown())}),
                 Message::text("todo_console_own")};
     }
     if (!hints.empty()) {
@@ -142,8 +150,10 @@ std::string resolveGameFolder(const std::string& given, const std::string& execu
     if (platform::canPickGameFolder()) {
         candidates.push_back({platform::pickedGameFolder(pickedReadable), "place_picked"});
     }
-    candidates.push_back({rememberedFolder, "place_remembered"});
-    candidates.push_back({executableFolder, "place_own"});
+    // The folder of an earlier --game (only a command line gives one), and
+    // Engstrom's own (not a phone's: inside the app).
+    if (platform::hasCommandLine()) candidates.push_back({rememberedFolder, "place_remembered"});
+    if (!isPhone()) candidates.push_back({executableFolder, "place_own"});
     for (const std::string& hint : platform::gameFolderHints()) candidates.push_back({hint, "place_system"});
 #ifdef _WIN32
     candidates.push_back({registry.appPath, "place_registry"});

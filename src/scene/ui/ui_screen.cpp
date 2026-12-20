@@ -281,6 +281,14 @@ bool UiScreen::visible(const std::string& id) const {
     return it == states_.end() || it->second.visible;
 }
 
+std::optional<UiScreen::Drawn> UiScreen::textPlace(const std::string& id) const {
+    const std::string wanted = core::toLower(id);
+    for (const Drawn& d : texts_) {
+        if (core::toLower(d.element) == wanted) return d;
+    }
+    return std::nullopt;
+}
+
 void UiScreen::setValue(const std::string& id, float value) {
     state(id).value = value;
 }
@@ -1450,6 +1458,7 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
     width_ = std::max(width, 1.0f);
     height_ = std::max(height, 1.0f);
     drawn_.clear();
+    texts_.clear();
     const float full[4] = {0, 0, 1, 1};
     // Text set by code goes to the first element of an id only, as the
     // game's lookup by name finds (hud_cruise has two SCORE elements: the
@@ -1507,6 +1516,7 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
         }
         const bool additive = e.find("Additive") != nullptr;
         if (type == "button") drawn_.push_back({x, y, w, h, e.id, -1, false, "", true, ""});
+        if (type == "text") texts_.push_back({x, y, w, h, e.id});
 
         if (type == "movie") {
             // The movie's picture across the element (its Colour is not used).

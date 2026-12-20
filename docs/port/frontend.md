@@ -416,8 +416,13 @@ the font cannot be set up, the pixel font shows it in English. It shows:
   `cartextures.dat`, `cars/`, `tracks/`; a missing `audio/` or `movies/`
   is only logged, and Engstrom goes on without sound or movies);
 - what to do, by platform: on the desktop, put Engstrom in the Juiced
-  folder or start it once with `--game DIR`; on a console, copy the
-  install into its folder (`platform::gameFolderHints`);
+  folder or start it once with `--game DIR`; on a phone, choose the Juiced
+  folder (the system's picker) or copy the install into the app's folder;
+  on a console, copy the install into its folder
+  (`platform::gameFolderHints`). Only the places that fit the platform are
+  listed: the folder remembered from `--game` only where there is a
+  command line (`platform::hasCommandLine`), Engstrom's own folder not on
+  a phone (it is inside the app);
 - where the log is (the same text is written there first).
 
 Any key or button quits (keys held as it opens count once let go). The

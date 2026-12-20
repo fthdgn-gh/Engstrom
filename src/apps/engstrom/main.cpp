@@ -208,6 +208,15 @@ void typeKeys(const platform::Devices& d, std::array<bool, size_t(platform::Key:
     if (pressed(Key::Backspace)) frontEnd.type('\b');
 }
 
+// What the system's keyboard typed (a phone's): its letters, digits and
+// symbols as typed ('\b' backspace, '\n' its Enter: DONE). The names take
+// ASCII only: another letter is left out.
+void typeText(const std::string& typed, engstrom::FrontEnd& frontEnd) {
+    for (const char c : typed) {
+        if (static_cast<unsigned char>(c) < 0x80) frontEnd.type(c);
+    }
+}
+
 // `folder`'s dev.toml (a console has no command line): [log] diagnostics =
 // true, and in a build with the developer tools [race] exposure = false
 // (as --no-exposure) and show-mirror = true (as --show-mirror).
@@ -662,6 +671,7 @@ SessionEnd runSession(Session& session) {
             core::logDiagnostic(std::string("gfx: holding ") + when + ": " + gfx::describe(device->holding()));
     };
     std::array<bool, size_t(platform::Key::Count)> typedDown{};  // the keys down last frame (typing)
+    bool touchTyping = window->devices().touchscreen;            // the screen in use: the system's keyboard
     [[maybe_unused]] bool finishKeyDown = false;                 // (testing) F8 last frame
     [[maybe_unused]] bool probeKeysDown = false;                 // (testing) F9 / SELECT + L last frame
     [[maybe_unused]] int probe = 0;                              // (testing) the device's render probe
@@ -937,10 +947,32 @@ SessionEnd runSession(Session& session) {
         }
 
         ui.update(window->devices(), seconds);
-        typeKeys(window->devices(), typedDown, frontEnd);
         const bool down = anyDown(window->devices());
         const bool pressed = down && !wasDown;
         wasDown = down;
+        // Typing: on a phone the system's own keyboard, while the screen is
+        // what the player uses (a tap shows it, a pad's button or a key puts
+        // it away: the game's keyboard then, as on a PC).
+        if (input.touched)
+            touchTyping = true;
+        else if (pressed)
+            touchTyping = false;
+        const engstrom::FrontEnd::TextEntry entry = frontEnd.textEntry();
+        const bool systemKeyboard = entry.open && touchTyping && window->hasScreenKeyboard();
+        {
+            // The text's place, from the menus' centred area to the window's fractions.
+            const float sw = std::max(float(settings.windowWidth), 1.0f),
+                        sh = std::max(float(settings.windowHeight), 1.0f);
+            const float left = (sw - settings.layoutWidth()) * 0.5f;
+            const std::array<float, 4> area = {(entry.place[0] + left) / sw, entry.place[1] / sh, entry.place[2] / sw,
+                                               entry.place[3] / sh};
+            window->setTextInput(systemKeyboard, entry.password, area);
+        }
+        if (systemKeyboard) {
+            typeText(input.typed, frontEnd);
+        } else {
+            typeKeys(window->devices(), typedDown, frontEnd);
+        }
         // A finger on the screen holds as a key does (the Juice Games logo
         // skips while one is held); its press is its tap, below.
         const bool held = down || !window->devices().pointers.empty();

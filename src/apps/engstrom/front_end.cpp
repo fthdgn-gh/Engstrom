@@ -1284,11 +1284,28 @@ void FrontEnd::setShiftHeld(bool held) {
     profileScreens_.setShiftHeld(window(navigator_.top()), held, sounds_);
 }
 
+FrontEnd::TextEntry FrontEnd::textEntry() const {
+    if (messageBox_ || navigator_.top().empty()) return {};
+    const frontend::Flow::Entry* e = flow_.window(navigator_.top());
+    if (!e || core::toLower(e->get("kind")) != "keyboard") return {};
+    TextEntry entry{true, profileScreens_.masked()};
+    const auto it = windows_.find(core::toLower(navigator_.top()));
+    if (it != windows_.end() && it->second) {
+        if (const auto d = it->second->screen().textPlace(profileScreens_.textElement()))
+            entry.place = {d->x, d->y, d->w, d->h};
+    }
+    return entry;
+}
+
 void FrontEnd::type(char c) {
     // Only the name keyboard takes typed keys, and not under a message.
-    if (messageBox_ || navigator_.top().empty()) return;
-    const frontend::Flow::Entry* e = flow_.window(navigator_.top());
-    if (!e || core::toLower(e->get("kind")) != "keyboard") return;
+    if (!textEntry().open) return;
+    if (c == '\n') {
+        // The system keyboard's Enter: DONE, as chosen on the screen.
+        profileScreens_.focusDone();
+        stepCreate(navigator_.top(), "keyboard", frontend::UiCode::Select);
+        return;
+    }
     profileScreens_.type(window(navigator_.top()), c, sounds_);
 }
 

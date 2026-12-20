@@ -245,8 +245,17 @@ public:
         chosenProfile_ = std::move(chosen);
         profiles_ = profileActions_.names ? profileActions_.names() : std::vector<std::string>{};
     }
-    // A key typed (the name keyboard): a character, or '\b' backspace.
+    // A key typed (the name keyboard): a character, '\b' backspace, or '\n'
+    // (the system keyboard's Enter: DONE).
     void type(char c);
+    // Whether a text is being entered (the name keyboard on top, no message
+    // over it), whether it shows as stars, and where its text was last drawn
+    // (x, y, width, height in the menus' pixels; width 0: not yet).
+    struct TextEntry {
+        bool open = false, password = false;
+        std::array<float, 4> place{};
+    };
+    TextEntry textEntry() const;
     // Where the lap records are read from now (the HI-SCORES viewer).
     void setRecordsPath(std::function<std::string()> path) { recordsPath_ = std::move(path); }
     // Where the arcade progress goes after an arcade race (the chosen

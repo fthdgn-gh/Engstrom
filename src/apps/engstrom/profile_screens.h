@@ -57,6 +57,16 @@ public:
     Choice stepKeyboard(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
     // A key typed on the keyboard: a character, or '\b' (backspace).
     void type(play::FrontEndWindow& w, char c, frontend::UiSounds& sounds);
+    // DONE focused (the system keyboard's Enter: then SELECT presses it).
+    void focusDone() {
+        if (focus_) focus_->focus("DONE");
+    }
+    // The text shows as stars (a password).
+    bool masked() const { return entry_ == Entry::Text && textEntry_.masked; }
+    // The element the text shows in (a long entry's is the small one).
+    std::string textElement() const {
+        return entry_ == Entry::Text && textEntry_.most > 26 ? "STRING_SMALL" : "STRING";
+    }
     // The PC's Shift held or not, each frame: it flips the keys' case while
     // held, and pressing it cancels the on-screen SHIFT.
     void setShiftHeld(play::FrontEndWindow& w, bool held, frontend::UiSounds& sounds);
