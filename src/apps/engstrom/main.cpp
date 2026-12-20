@@ -714,6 +714,7 @@ SessionEnd runSession(Session& session) {
     std::unique_ptr<play::AttractRace> attract;
     const auto anyInput = [](const platform::Devices& d) {
         if (std::any_of(d.keys.begin(), d.keys.end(), [](bool k) { return k; })) return true;
+        if (!d.pointers.empty()) return true;  // a finger on the screen (a phone has no keys)
         for (const platform::Gamepad& g : d.gamepads) {
             if (std::any_of(g.buttons.begin(), g.buttons.end(), [](bool b) { return b; })) return true;
             if (std::any_of(g.axes.begin(), g.axes.end(), [](float a) { return std::fabs(a) > 0.5f; })) return true;

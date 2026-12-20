@@ -1044,6 +1044,17 @@ TrackSession::Event TrackSession::update(float seconds) {
         chase_.snap();
     }
     if (replayScreen_) {
+        // The attract demo: a tap or a click ends it too ("PRESS ANY BUTTON",
+        // and a phone has only its screen).
+        if (config_.attract) {
+            const std::vector<platform::PointerEvent>& events = window_.devices().pointerEvents;
+            if (std::any_of(events.begin(), events.end(), [](const platform::PointerEvent& e) {
+                    return e.kind == platform::PointerEvent::Kind::Down;
+                })) {
+                replayScreen_.reset();
+                return Event::Leave;
+            }
+        }
         // The replay screen's controls (docs/formats/race-hud.md,
         // "The replay"), then the race at its speed.
         switch (replayScreen_->update(*uiActions_)) {

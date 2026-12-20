@@ -118,7 +118,9 @@ without the loading tips: the route, race type, laps, time of day and
 weather from the header, the cars from its records. The replay HUD shows
 only "DEMO MODE - PRESS ANY BUTTON TO EXIT" and the logo; the cars' horns
 stay silent. Any button, or 80 % of the recording, ends it and goes back
-to the title screen, whose idle time starts again.
+to the title screen, whose idle time starts again. (Engstrom: a tap or a
+click ends it too, as a phone has no button; a finger on the title
+screen counts as input for its idle time.)
 
 | File | Route | Race | Cars | Length |
 |---|---|---|---|---|
