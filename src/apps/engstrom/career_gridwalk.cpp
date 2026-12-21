@@ -342,7 +342,6 @@ CareerGridWalk::SlipChoice CareerGridWalk::stepSlip(play::FrontEndWindow& w, fro
         sounds.play("CLICK");
         return SlipChoice::Back;
     }
-    if (!meeting_ || !career_) return SlipChoice::None;
     if (code == C::Select) {
         sounds.play("CLICK");
         return SlipChoice::Ask;

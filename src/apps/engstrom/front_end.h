@@ -361,6 +361,7 @@ private:
     play::ScreenSettings settings_;
     frontend::Flow flow_;
     std::vector<std::string> strings_;  // english.txt
+    std::string first_;                 // the window it began at
     frontend::Navigator navigator_;
     std::map<std::string, std::unique_ptr<play::FrontEndWindow>> windows_;  // built once, by lower-case name
     std::map<std::string, Screen> screens_;                                 // the open ones

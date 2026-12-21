@@ -111,6 +111,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
     readJetText();
     navigator_.onOpen = [this](const std::string& name) { opened(name); };
     navigator_.onClose = [this](const std::string& name) { closed(name); };
+    first_ = first;
     navigator_.request(frontend::Navigator::Move::SwitchTo, first);
 }
 
@@ -2230,6 +2231,9 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
     Screen& s = screens_[core::toLower(name)];
     s.time += seconds;
     const std::string kind = core::toLower(e->get("kind"));
+    // (testing) A career window opened by itself (--first) with no career:
+    // shown, but it takes no input.
+    if (name == first_ && !career_.career() && kind.rfind("career", 0) == 0) return;
     const std::string next = e->get("next");
     const auto go = [&](const std::string& to) {
         if (!to.empty()) navigator_.request(frontend::Navigator::Move::SwitchTo, to);
