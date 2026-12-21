@@ -18,6 +18,7 @@ add_library(engstrom_assets STATIC
     frontend/arcade_races.cpp
     frontend/crews.cpp
     frontend/car_groups.cpp
+    frontend/challenge_series.cpp
     frontend/game_text.cpp
     frontend/profile_save.cpp
     frontend/languages.cpp

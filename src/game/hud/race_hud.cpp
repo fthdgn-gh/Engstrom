@@ -204,7 +204,7 @@ void RaceHud::showUnits(const RaceSession& session) {
     if (challenge_ == RaceSession::Challenge::None) return;
     window_.setText("LR_LAPTIME1", this->text(kTextTarget));
     const float target = session.challengeTarget();
-    if (challenge_ == RaceSession::Challenge::Speed) {
+    if (speedChallenge()) {
         const int shown = int(std::lround(options_.mph ? target : target * 1.609f));
         window_.setText("LR_TIME1", std::to_string(shown) + " " + this->text(options_.mph ? kTextMph : kTextKph));
     } else {
@@ -269,14 +269,14 @@ void RaceHud::open(const RaceSession& session, int player) {
     showUnits(session);
     // hud_solo's speed box is the Speed challenge's (filled for type 2 only,
     //): hidden in the others (GUESS: how the game hides it).
-    if (challenge_ != RaceSession::Challenge::Speed) {
+    if (!speedChallenge()) {
         for (const char* id : {"SPEEDCHALLENGEBG", "SPEEDCHALLENGE", "SPEEDCHALLENGE_TITLE"})
             window_.setVisible(id, false);
     }
     speedReachedSeen_ = false;
     lastGear_ = -1;
     // A sprint heat's start: "HEAT n / N" for 4 s.
-    if (options_.sprint) {
+    if (options_.sprint && options_.heats > 0) {
         message(
             this->text(kTextHeat) + " " + std::to_string(options_.heat + 1) + " / " + std::to_string(options_.heats),
             4.0f);
@@ -420,8 +420,8 @@ void RaceHud::update(const RaceSession& session, int player, float seconds) {
     // Speed, three digits, in the chosen units.
     const float speed = std::fabs(car.forwardSpeed()) * (options_.mph ? kMphPerMs : kKphPerMs);
     window_.setText("SPEED1", number("%03d", int(speed)));
+    if (speedChallenge()) window_.setText("SPEEDCHALLENGE", number("%03d", int(speed)));
     if (challenge_ == RaceSession::Challenge::Speed) {
-        window_.setText("SPEEDCHALLENGE", number("%03d", int(speed)));
         // : SPEED ACHIEVED as the target is reached; before it,
         // ACHIEVE TARGET SPEED in the race's 6th, 8th and 10th second; after
         // it, DRIVE FASTER within 15 mph of the target when no other message shows.

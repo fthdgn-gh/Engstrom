@@ -246,8 +246,8 @@ void RaceSession::playerStep() {
         // AUTO-GEARS says, but a sprint is manual gears only (english 73
         // "Manual gears only in sprint mode"). Past the finish the AI drives
         // it with the automatic its own cars have (a choice: whether the
-        // game's option still holds then is not decoded).
-        car.automatic = (autoGears_ && !sprint_) || cars_[size_t(player)].finished;
+        // game's option still holds then is not decoded), as on autopilot.
+        car.automatic = (autoGears_ && !sprint_) || cars_[size_t(player)].finished || autopilot_;
         s = ReplayStep::from(playerControls_);
         if (recoverRequested_[0]) {
             s.flags |= ReplayStep::kRecover;
@@ -477,7 +477,9 @@ void RaceSession::step() {
         if (car.race.update(progressLines_[0], driven.empty() ? progressLines_[0] : driven, positionOf(*car.vehicle),
                             laps_, clock) &&
             !car.finished && !car.remote && showOffMinutes_ <= 0.0f) {
-            finishCar(car, Completed);
+            const bool slow = car.player && challenge_ == Challenge::FinishSpeed &&
+                              car.vehicle->forwardSpeed() * kSpeedToMph < challengeTarget_;
+            finishCar(car, slow ? SpeedNotReached : Completed);
         }
         // Facing away from the line ahead (the AI's look: docs/formats/game-modes.md,
         // "Race progress"): the HUD's WRONG WAY, only once the race is on.
@@ -639,7 +641,7 @@ void RaceSession::challengeStep(Car& car) {
             if (car.race.lapTime() > challengeTarget_) finishCar(car, OutOfTime);
             break;
         case Challenge::Speed: {
-            const float mph = car.vehicle->forwardSpeed() * 2.235f;
+            const float mph = car.vehicle->forwardSpeed() * kSpeedToMph;
             if (!speedReached_) {
                 if (mph > challengeTarget_) {
                     speedReached_ = true;
@@ -651,6 +653,7 @@ void RaceSession::challengeStep(Car& car) {
             }
             break;
         }
+        case Challenge::FinishSpeed:  // judged on the line (step())
         case Challenge::None:
             break;
     }

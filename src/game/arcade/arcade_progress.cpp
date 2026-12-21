@@ -13,20 +13,31 @@ constexpr int kToOpenNext = 3;  // races of a series won to open the next
 
 } // namespace
 
-ArcadeProgress::ArcadeProgress(const assets::ArcadeRaces& races) {
+ArcadeProgress::ArcadeProgress(const assets::ArcadeRaces& races, const std::vector<int>& chains) {
     // The races fill series of five in file order (the number after [Race]
     // is not used).
     for (const assets::ArcadeRace& r : races.races) {
         if (series_.empty() || int(series_.back().races.size()) == kRacesPerSeries) {
             Series s;
             s.kind = r.extremeNitro ? Kind::ExtremeNitro : r.developer ? Kind::Developer : Kind::Normal;
+            if (series_.size() < chains.size()) s.chain = chains[series_.size()];
             series_.push_back(s);
         }
         series_.back().races.push_back({&r, true, false});
     }
-    if (!series_.empty()) {
-        for (int i = 0; i < 4 && i < int(series_[0].races.size()); ++i) series_[0].races[size_t(i)].locked = false;
+    for (size_t s = 0; s < series_.size(); ++s) {
+        bool first = true;
+        for (size_t before = 0; before < s; ++before) first = first && series_[before].chain != series_[s].chain;
+        if (!first) continue;
+        for (size_t i = 0; i < 4 && i < series_[s].races.size(); ++i) series_[s].races[i].locked = false;
     }
+}
+
+int ArcadeProgress::nextInChain(int series) const {
+    for (int s = series + 1; s < seriesCount(); ++s) {
+        if (series_[size_t(s)].chain == series_[size_t(series)].chain) return s;
+    }
+    return -1;
 }
 
 bool ArcadeProgress::load(const assets::ArcadeSave& save) {
@@ -142,8 +153,8 @@ ArcadeProgress::News ArcadeProgress::won(int series, int race) {
         }
     }
     // Three of five: the next normal series opens (its races 1-4).
-    const int next = series + 1;
-    if (next < seriesCount() && series_[size_t(next)].kind == Kind::Normal && s.kind == Kind::Normal &&
+    const int next = nextInChain(series);
+    if (next >= 0 && series_[size_t(next)].kind == Kind::Normal && s.kind == Kind::Normal &&
         series_[size_t(next)].races[0].locked && completedCount(series) >= kToOpenNext) {
         for (int i = 0; i < last && i < int(series_[size_t(next)].races.size()); ++i) {
             series_[size_t(next)].races[size_t(i)].locked = false;
@@ -165,6 +176,7 @@ ArcadeProgress::News ArcadeProgress::won(int series, int race) {
 bool ArcadeProgress::passed(const assets::ArcadeRace& race, const Result& result) {
     const std::string type = core::toLower(race.type);
     if (type == "circuit" || type == "p2p") return result.finished && result.place == 1;
+    if (race.finishSpeed > 0.0f) return result.finished && !result.challengeFailed;  // a speed sprint
     if (type == "sprint") return result.sprintStanding == 1;
     // Show Off: the score above the target, both as whole numbers (strictly).
     if (type == "showoff") return std::trunc(result.showOffScore) > std::trunc(race.challenge);

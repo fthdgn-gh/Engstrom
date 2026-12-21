@@ -1,0 +1,688 @@
+# The Challenge Series: Engstrom's own challenges, in series of five
+# (docs/port/challenge-series.md). A mod's file of this name adds series, or
+# replaces one by its id. The series of one type open one after another, in
+# this order.
+#
+#   type    TimedLap, PerfectLap (a target in seconds), Speed (mph to reach
+#           within 10 s and hold) or SpeedSprint (mph over the finish line)
+#   name    a series', a challenge's: a text of strings.toml, or the name itself
+#   art     the series' picture: data/ui/<art>.png (tools/make_challenge_art.py;
+#           a mod's in ui/textures/)
+#   route   a route's world (config/record-routes.toml)
+#   mods    0 stock .. 3, 4 prototype
+#   colour  the car's, 0-255 each
+#
+# The targets come from the AI's own runs in the same car: after changing a
+# challenge run tools/challenge_targets.py, which writes them.
+
+[[series]]
+id    = "time-trial-1"
+name  = "FIRST TICK"
+type  = "TimedLap"
+art   = "engstrom_challenge_time_trial_1"
+
+[[series.challenge]]
+name    = "OPENING LAP"
+route   = "Speedway_R1"
+car     = "celica"
+mods    = 1
+time    = "Afternoon"
+weather = "Dry"
+colour  = [196, 24, 24]
+target  = 39
+
+[[series.challenge]]
+name    = "BUG IN THE CITY"
+route   = "Downtown_R4"
+car     = "beetle"
+mods    = 1
+time    = "Evening"
+weather = "Dry"
+colour  = [20, 70, 190]
+target  = 50
+
+[[series.challenge]]
+name    = "HILL START"
+route   = "Campbell_R2"
+car     = "crx"
+mods    = 1
+time    = "Morning"
+weather = "Dry"
+colour  = [240, 180, 20]
+target  = 52
+
+[[series.challenge]]
+name    = "BEACH AFTER DARK"
+route   = "SouthSide_R3"
+car     = "mrs"
+mods    = 1
+time    = "Night"
+weather = "Dry"
+colour  = [30, 140, 70]
+target  = 82
+
+[[series.challenge]]
+name    = "WESTSIDE STORY"
+route   = "AngelWest_R3_rev"
+car     = "civic_97"
+mods    = 1
+time    = "Afternoon"
+weather = "Dry"
+colour  = [235, 235, 235]
+target  = 83
+
+[[series]]
+id    = "time-trial-2"
+name  = "AGAINST THE CLOCK"
+type  = "TimedLap"
+art   = "engstrom_challenge_time_trial_2"
+
+[[series.challenge]]
+name    = "OVERTURE"
+route   = "Speedway_R2_rev"
+car     = "prelude"
+mods    = 2
+time    = "Afternoon"
+weather = "Dry"
+colour  = [20, 160, 180]
+target  = 39
+
+[[series.challenge]]
+name    = "OUTBACK EXPRESS"
+route   = "Downtown_R2"
+car     = "monaro"
+mods    = 2
+time    = "Afternoon"
+weather = "Dry"
+colour  = [200, 30, 110]
+target  = 47
+
+[[series.challenge]]
+name    = "MIDSHIP MILE"
+route   = "Engstrom_R1"
+car     = "mr2"
+mods    = 2
+time    = "Evening"
+weather = "Dry"
+colour  = [196, 24, 24]
+target  = 49
+
+[[series.challenge]]
+name    = "HIGH WATER"
+route   = "SouthSide_R3"
+car     = "celica_2"
+mods    = 2
+time    = "Morning"
+weather = "Wet"
+colour  = [20, 70, 190]
+target  = 74
+
+[[series.challenge]]
+name    = "MIDNIGHT GALLOP"
+route   = "Angel_North_p2p01"
+car     = "mustang68"
+mods    = 2
+time    = "Night"
+weather = "Dry"
+colour  = [240, 180, 20]
+target  = 99
+
+[[series]]
+id    = "time-trial-3"
+name  = "LAST SECOND"
+type  = "TimedLap"
+art   = "engstrom_challenge_time_trial_3"
+
+[[series.challenge]]
+name    = "SNAKE BITE"
+route   = "Engstrom_R1"
+car     = "viper"
+mods    = 3
+time    = "Night"
+weather = "Dry"
+colour  = [30, 30, 34]
+target  = 40
+
+[[series.challenge]]
+name    = "WILD HORSES"
+route   = "Speedway_R4"
+car     = "mustang2"
+mods    = 3
+time    = "Afternoon"
+weather = "Dry"
+colour  = [150, 160, 170]
+target  = 40
+
+[[series.challenge]]
+name    = "STORM CHASER"
+route   = "Downtown_R2_REV"
+car     = "vette_zo6"
+mods    = 3
+time    = "Afternoon"
+weather = "Wet"
+colour  = [20, 160, 180]
+target  = 41
+
+[[series.challenge]]
+name    = "RALLY POINT"
+route   = "Angel_North_R2"
+car     = "evo8"
+mods    = 3
+time    = "Evening"
+weather = "Dry"
+colour  = [200, 30, 110]
+target  = 60
+
+[[series.challenge]]
+name    = "LAST CALL"
+route   = "SouthSide_R3"
+car     = "350z"
+mods    = 3
+time    = "Morning"
+weather = "Dry"
+colour  = [196, 24, 24]
+target  = 71
+
+[[series]]
+id    = "perfect-lap-1"
+name  = "CLEAN SHEET"
+type  = "PerfectLap"
+art   = "engstrom_challenge_perfect_lap_1"
+
+[[series.challenge]]
+name    = "WHITE GLOVES"
+route   = "AngelWest_R1"
+car     = "civicR"
+mods    = 1
+time    = "Evening"
+weather = "Dry"
+colour  = [245, 110, 20]
+target  = 48
+
+[[series.challenge]]
+name    = "SUNDAY BEST"
+route   = "Anderson_R3"
+car     = "corsa"
+mods    = 1
+time    = "Morning"
+weather = "Dry"
+colour  = [110, 40, 160]
+target  = 54
+
+[[series.challenge]]
+name    = "NEON NIGHTS"
+route   = "Engstrom_P2P01_rev"
+car     = "neon"
+mods    = 1
+time    = "Night"
+weather = "Dry"
+colour  = [30, 30, 34]
+target  = 55
+
+[[series.challenge]]
+name    = "HOLE IN ONE"
+route   = "Angel_North_R2"
+car     = "golf"
+mods    = 1
+time    = "Afternoon"
+weather = "Dry"
+colour  = [150, 160, 170]
+target  = 80
+
+[[series.challenge]]
+name    = "STAY FOCUSED"
+route   = "Speedway_P2P"
+car     = "focus_2"
+mods    = 1
+time    = "Afternoon"
+weather = "Dry"
+colour  = [20, 160, 180]
+target  = 84
+
+[[series]]
+id    = "perfect-lap-2"
+name  = "NOT A SCRATCH"
+type  = "PerfectLap"
+art   = "engstrom_challenge_perfect_lap_2"
+
+[[series.challenge]]
+name    = "HAND POLISHED"
+route   = "Speedway_R1"
+car     = "dodge_srt"
+mods    = 2
+time    = "Afternoon"
+weather = "Dry"
+colour  = [30, 140, 70]
+target  = 37
+
+[[series.challenge]]
+name    = "SURGEON"
+route   = "AngelWest_R1_rev"
+car     = "integra2"
+mods    = 2
+time    = "Evening"
+weather = "Dry"
+colour  = [235, 235, 235]
+target  = 46
+
+[[series.challenge]]
+name    = "BIRD OF PREY"
+route   = "Engstrom_P2P01_rev"
+car     = "falcon"
+mods    = 2
+time    = "Morning"
+weather = "Dry"
+colour  = [245, 110, 20]
+target  = 52
+
+[[series.challenge]]
+name    = "THREAD THE NEEDLE"
+route   = "Angel_North_R2"
+car     = "300zx"
+mods    = 2
+time    = "Night"
+weather = "Dry"
+colour  = [110, 40, 160]
+target  = 70
+
+[[series.challenge]]
+name    = "GLASS HOUSE"
+route   = "Downtown_P2P"
+car     = "rx8"
+mods    = 2
+time    = "Afternoon"
+weather = "Dry"
+colour  = [30, 30, 34]
+target  = 98
+
+[[series]]
+id    = "perfect-lap-3"
+name  = "FLAWLESS"
+type  = "PerfectLap"
+art   = "engstrom_challenge_perfect_lap_3"
+
+[[series.challenge]]
+name    = "SILK ROAD"
+route   = "Speedway_R3_rev"
+car     = "wrx2"
+mods    = 3
+time    = "Afternoon"
+weather = "Dry"
+colour  = [20, 70, 190]
+target  = 36
+
+[[series.challenge]]
+name    = "CHINA SHOP"
+route   = "Campbell_R2_rev"
+car     = "charger"
+mods    = 3
+time    = "Afternoon"
+weather = "Dry"
+colour  = [240, 180, 20]
+target  = 44
+
+[[series.challenge]]
+name    = "COLD BLOOD"
+route   = "Downtown_R2"
+car     = "supra"
+mods    = 3
+time    = "Evening"
+weather = "Dry"
+colour  = [30, 140, 70]
+target  = 48
+
+[[series.challenge]]
+name    = "MUSEUM PIECE"
+route   = "Engstrom_R3"
+car     = "camaro70"
+mods    = 3
+time    = "Morning"
+weather = "Dry"
+colour  = [235, 235, 235]
+target  = 51
+
+[[series.challenge]]
+name    = "MASTERPIECE"
+route   = "Angel_North_R4"
+car     = "nsx"
+mods    = 3
+time    = "Night"
+weather = "Dry"
+colour  = [245, 110, 20]
+target  = 111
+
+[[series]]
+id    = "speed-1"
+name  = "FOOT DOWN"
+type  = "Speed"
+art   = "engstrom_challenge_speed_1"
+
+[[series.challenge]]
+name    = "RUSH HOUR"
+route   = "Downtown_R1"
+car     = "mx5"
+mods    = 1
+time    = "Morning"
+weather = "Dry"
+colour  = [200, 30, 110]
+target  = 40
+
+[[series.challenge]]
+name    = "NIGHT TIDE"
+route   = "SouthSide_R3_rev"
+car     = "civicR"
+mods    = 1
+time    = "Night"
+weather = "Dry"
+colour  = [196, 24, 24]
+target  = 49
+
+[[series.challenge]]
+name    = "ROLLING START"
+route   = "Engstrom_R1"
+car     = "corolla"
+mods    = 1
+time    = "Afternoon"
+weather = "Dry"
+colour  = [20, 70, 190]
+target  = 57
+
+[[series.challenge]]
+name    = "FULL SEND"
+route   = "Speedway_R3"
+car     = "focus"
+mods    = 1
+time    = "Afternoon"
+weather = "Dry"
+colour  = [240, 180, 20]
+target  = 99
+
+[[series.challenge]]
+name    = "HOT HATCH"
+route   = "Angel_North_R1_rev"
+car     = "clio"
+mods    = 1
+time    = "Evening"
+weather = "Dry"
+colour  = [30, 140, 70]
+target  = 110
+
+[[series]]
+id    = "speed-2"
+name  = "NO BRAKES"
+type  = "Speed"
+art   = "engstrom_challenge_speed_2"
+
+[[series.challenge]]
+name    = "GREEN LIGHTS ONLY"
+route   = "Downtown_R4"
+car     = "integra"
+mods    = 2
+time    = "Evening"
+weather = "Dry"
+colour  = [150, 160, 170]
+target  = 46
+
+[[series.challenge]]
+name    = "SEA BREEZE"
+route   = "SouthSide_R3_rev"
+car     = "mr2"
+mods    = 2
+time    = "Morning"
+weather = "Dry"
+colour  = [20, 160, 180]
+target  = 46
+
+[[series.challenge]]
+name    = "DON'T LOOK DOWN"
+route   = "AngelWest_R2"
+car     = "celica_2"
+mods    = 2
+time    = "Night"
+weather = "Dry"
+colour  = [200, 30, 110]
+target  = 49
+
+[[series.challenge]]
+name    = "BANK JOB"
+route   = "Speedway_R3"
+car     = "3000gt"
+mods    = 2
+time    = "Afternoon"
+weather = "Dry"
+colour  = [196, 24, 24]
+target  = 109
+
+[[series.challenge]]
+name    = "HOLD THE LINE"
+route   = "Angel_North_R1"
+car     = "evo6"
+mods    = 2
+time    = "Afternoon"
+weather = "Dry"
+colour  = [20, 70, 190]
+target  = 129
+
+[[series]]
+id    = "speed-3"
+name  = "TERMINAL VELOCITY"
+type  = "Speed"
+art   = "engstrom_challenge_speed_3"
+
+[[series.challenge]]
+name    = "ROTARY CLUB"
+route   = "East_Angel_R3_REV"
+car     = "rx7"
+mods    = 3
+time    = "Afternoon"
+weather = "Dry"
+colour  = [110, 40, 160]
+target  = 43
+
+[[series.challenge]]
+name    = "FIREBIRD SUITE"
+route   = "Engstrom_P2P01_rev"
+car     = "trans"
+mods    = 3
+time    = "Evening"
+weather = "Dry"
+colour  = [30, 30, 34]
+target  = 43
+
+[[series.challenge]]
+name    = "WAKE-UP CALL"
+route   = "Downtown_R4_REV"
+car     = "ac_integra"
+mods    = 3
+time    = "Morning"
+weather = "Dry"
+colour  = [150, 160, 170]
+target  = 48
+
+[[series.challenge]]
+name    = "BLACKTOP FEVER"
+route   = "Speedway_R3"
+car     = "camaro70"
+mods    = 3
+time    = "Night"
+weather = "Dry"
+colour  = [20, 160, 180]
+target  = 113
+
+[[series.challenge]]
+name    = "APEX PREDATOR"
+route   = "Angel_North_R1"
+car     = "gtr"
+mods    = 3
+time    = "Afternoon"
+weather = "Dry"
+colour  = [200, 30, 110]
+target  = 155
+
+[[series]]
+id    = "speed-sprint-1"
+name  = "SPEED TRAP"
+type  = "SpeedSprint"
+art   = "engstrom_challenge_speed_sprint_1"
+
+[[series.challenge]]
+name    = "ISLAND HOPPER"
+route   = "East_Angel_SPRINT"
+car     = "peugeot_206"
+mods    = 1
+time    = "Night"
+weather = "Dry"
+colour  = [235, 235, 235]
+target  = 122
+
+[[series.challenge]]
+name    = "CROSSTOWN"
+route   = "Downtown_Sprint"
+car     = "punto"
+mods    = 1
+time    = "Afternoon"
+weather = "Dry"
+colour  = [245, 110, 20]
+target  = 124
+
+[[series.challenge]]
+name    = "QUICK DRAW"
+route   = "AngelWest_SPRINT01"
+car     = "focus"
+mods    = 1
+time    = "Afternoon"
+weather = "Dry"
+colour  = [110, 40, 160]
+target  = 127
+
+[[series.challenge]]
+name    = "LONG SHOT"
+route   = "Angel_North_sprint01"
+car     = "vw_corrado"
+mods    = 1
+time    = "Evening"
+weather = "Dry"
+colour  = [30, 30, 34]
+target  = 134
+
+[[series.challenge]]
+name    = "MORNING RUN"
+route   = "Speedway_SPRINT01"
+car     = "fto"
+mods    = 1
+time    = "Morning"
+weather = "Dry"
+colour  = [150, 160, 170]
+target  = 139
+
+[[series]]
+id    = "speed-sprint-2"
+name  = "SHORT FUSE"
+type  = "SpeedSprint"
+art   = "engstrom_challenge_speed_sprint_2"
+
+[[series.challenge]]
+name    = "TOTAL ECLIPSE"
+route   = "AngelWest_SPRINT01"
+car     = "eclipse"
+mods    = 2
+time    = "Morning"
+weather = "Dry"
+colour  = [240, 180, 20]
+target  = 140
+
+[[series.challenge]]
+name    = "LIGHTS OUT"
+route   = "Engstrom_Sprint01"
+car     = "integra2"
+mods    = 2
+time    = "Night"
+weather = "Dry"
+colour  = [30, 140, 70]
+target  = 142
+
+[[series.challenge]]
+name    = "DOWNTOWN DASH"
+route   = "Downtown_Sprint"
+car     = "rx8"
+mods    = 2
+time    = "Afternoon"
+weather = "Dry"
+colour  = [235, 235, 235]
+target  = 163
+
+[[series.challenge]]
+name    = "MUSCLE BEACH"
+route   = "East_Angel_SPRINT"
+car     = "camaro"
+mods    = 2
+time    = "Afternoon"
+weather = "Dry"
+colour  = [245, 110, 20]
+target  = 164
+
+[[series.challenge]]
+name    = "NINE THOUSAND"
+route   = "SouthSide_sprint01"
+car     = "s2000"
+mods    = 2
+time    = "Evening"
+weather = "Dry"
+colour  = [110, 40, 160]
+target  = 172
+
+[[series]]
+id    = "speed-sprint-3"
+name  = "REDLINE"
+type  = "SpeedSprint"
+art   = "engstrom_challenge_speed_sprint_3"
+
+[[series.challenge]]
+name    = "CITY SLICKER"
+route   = "Downtown_Sprint"
+car     = "350z"
+mods    = 3
+time    = "Evening"
+weather = "Dry"
+colour  = [196, 24, 24]
+target  = 165
+
+[[series.challenge]]
+name    = "STAMPEDE"
+route   = "Speedway_SPRINT01"
+car     = "mustang2"
+mods    = 3
+time    = "Morning"
+weather = "Dry"
+colour  = [20, 70, 190]
+target  = 174
+
+[[series.challenge]]
+name    = "VENOM"
+route   = "AngelWest_SPRINT01"
+car     = "viper"
+mods    = 3
+time    = "Night"
+weather = "Dry"
+colour  = [240, 180, 20]
+target  = 174
+
+[[series.challenge]]
+name    = "OUT OF THE BLUE"
+route   = "SouthSide_sprint01"
+car     = "ac_nsx"
+mods    = 3
+time    = "Afternoon"
+weather = "Dry"
+colour  = [30, 140, 70]
+target  = 184
+
+[[series.challenge]]
+name    = "THE LAST WORD"
+route   = "Anderson_SPRINT"
+car     = "gtr"
+mods    = 3
+time    = "Afternoon"
+weather = "Dry"
+colour  = [235, 235, 235]
+target  = 187

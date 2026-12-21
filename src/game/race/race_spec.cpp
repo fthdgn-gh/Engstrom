@@ -27,6 +27,7 @@ RaceSpec raceSpec(const assets::ArcadeRace& race) {
     s.time = race.time;
     s.weather = race.weather;
     s.challenge = race.challenge;
+    s.finishSpeed = race.finishSpeed;
     s.aiLevel = race.aiLevel;
     s.extremeNitro = race.extremeNitro;
     s.hasPaint = race.hasPaint;

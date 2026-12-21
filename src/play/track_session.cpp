@@ -185,7 +185,11 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
             driver_->setWet(c.wet);
             driver_->setExtremeNitro(c.race->extremeNitro);
             driver_->setTestDrive(c.race->type == "TestDrive");
-            driver_->setChallenge(game::RaceSession::challengeOf(c.race->type), c.race->challenge);
+            if (c.race->finishSpeed > 0.0f) {
+                driver_->setChallenge(game::RaceSession::Challenge::FinishSpeed, c.race->finishSpeed);
+            } else {
+                driver_->setChallenge(game::RaceSession::challengeOf(c.race->type), c.race->challenge);
+            }
             if (c.race->type == "ShowOff") {
                 const int value = game::arcadePlayerValue(*c.race, entries, game::loadPartsData(c.gameDir), c.gameDir);
                 core::logDiagnostic("show off: car value " + std::to_string(value));
@@ -233,7 +237,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
     // alone (docs/formats/front-end.md, "LAN").
     if (c.lan && driver_ && driver_->session().playerIndex() < 0) config_.screen.uiWindow = "hud_spectator";
     // A sprint's heats are kept from heat to heat (RaceScreen's results).
-    const bool sprint = c.race && c.race->type == "Sprint";
+    const bool sprint = c.race && c.race->heats();
     screen_ = std::make_unique<RaceScreen>(device_, config_.screen, track_.get(), driver_.get(), c.race,
                                            sprint ? &sprintSeries_ : nullptr, config_.respect.get());
     screen_->setSound(config_.uiSound);
@@ -602,7 +606,7 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
         driver_->record(&recording_);
     }
     opening_.reset();
-    const bool sprint = config_.race && config_.race->type == "Sprint";
+    const bool sprint = config_.race && config_.race->heats();
     if (intro) {
         sprintSeries_ = {};
         if (config_.lan) sprintSeries_.heats = 1;  // a session's sprint: one heat
@@ -1137,7 +1141,7 @@ TrackSession::Event TrackSession::update(float seconds) {
     }
     // The live run's finish (a circuit's, a point-to-point's, Show Off's time
     // up, a challenge's end): kept as it happens.
-    const bool sprint = config_.race && config_.race->type == "Sprint";
+    const bool sprint = config_.race && config_.race->heats();
     const bool nowFinished = driver_->session().over();
     if (live && nowFinished && !playerFinished_ && !sprint) finishes_.push_back(outcome());
     playerFinished_ = nowFinished;
@@ -1336,7 +1340,7 @@ TrackSession::Outcome TrackSession::outcome() const {
     o.place = session.car(me).place;
     if (const game::ShowOff* so = session.showOff()) o.showOffScore = so->score();
     o.challengeFailed = session.challengeFailed();
-    if (config_.race && config_.race->type == "Sprint") {
+    if (config_.race && config_.race->heats()) {
         // The heats so far and this one (docs/formats/game-modes.md, "Sprint").
         const std::vector<int> heat = screen_->heatPoints();
         const std::vector<float> times = screen_->heatTimes();

@@ -185,6 +185,10 @@ private:
     float limiterClock_ = 0;    // s into the limiter needle's current position
     bool nitroLow_ = false, nitroEmpty_ = false;
     RaceSession::Challenge challenge_ = RaceSession::Challenge::None;
+    // Its target is a speed (Speed, or a speed sprint's at the line).
+    bool speedChallenge() const {
+        return challenge_ == RaceSession::Challenge::Speed || challenge_ == RaceSession::Challenge::FinishSpeed;
+    }
     bool speedReachedSeen_ = false;  // the Speed challenge's target reached, as last seen
     bool steeringSeen_ = false, turboSeen_ = false, leakSeen_ = false;  // the damage messages shown
     int lastGear_ = -1;

@@ -42,6 +42,7 @@ struct RaceSpec {
     std::string time;               // Morning, Afternoon, Evening, Night (any case)
     std::string weather;            // Dry, Wet
     float challenge = 0;            // the target: mph, seconds or a show-off score by type
+    float finishSpeed = 0;          // a speed sprint's: mph to cross the line at (0: none)
     float aiLevel = 0;              // hundredths of skill
     float aiLevelThrottle = 0.25f;  // a negative AILevel's share on the throttle (a career race's intro: 0.1)
     bool extremeNitro = false;      // the Extreme Nitrous series' cars
@@ -54,6 +55,9 @@ struct RaceSpec {
     uint32_t seed = 0;    // a custom race's: its draws (parts, dress) vary by it; arcade races 0
     bool custom = false;  // a custom race's (game::buildCustomRace): no arcade livery or bonnet
     bool career = false;  // a career race's: its cars come with it (play::TrackSession::Config::entries)
+
+    // A Sprint run in heats for points (a speed sprint is one run alone).
+    bool heats() const { return type == "Sprint" && finishSpeed <= 0.0f; }
 
     const RaceSpecCar* player() const;
 };

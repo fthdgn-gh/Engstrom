@@ -17,7 +17,10 @@ public:
     enum class Kind { Normal, Developer, ExtremeNitro };
 
     // Fresh: every race locked but the first series' races 1 to 4.
-    explicit ArcadeProgress(const assets::ArcadeRaces& races);
+    // `chains`: a number for each series; those of one number open one after
+    // another, the first of each from the start (empty: all in one chain, as
+    // the arcade's).
+    explicit ArcadeProgress(const assets::ArcadeRaces& races, const std::vector<int>& chains = {});
     // The player's own progress (their profile's ArcadeUnlock.sav): each
     // race locked or not and completed or not, the special series open.
     // False (and nothing changed) when its series count is not the races'.
@@ -79,12 +82,14 @@ public:
     void setLastSeries(int series) { lastSeries_ = series; }
 
 private:
+    int nextInChain(int series) const;  // -1: the last
     struct Race {
         const assets::ArcadeRace* data = nullptr;
         bool locked = true, completed = false;
     };
     struct Series {
         Kind kind = Kind::Normal;
+        int chain = 0;
         std::vector<Race> races;
     };
     std::vector<Series> series_;

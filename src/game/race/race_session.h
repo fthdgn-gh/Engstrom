@@ -305,7 +305,10 @@ public:
     // lap time passes `target` seconds, PerfectLap also on a crash; Speed
     // fails unless the car passes `target` mph within 10 s and then stays
     // above it to the end of the lap.
-    enum class Challenge { None, TimedLap, PerfectLap, Speed };
+    // FinishSpeed (Engstrom's own, a speed sprint): the car crosses the
+    // finish line at `target` mph or more.
+    enum class Challenge { None, TimedLap, PerfectLap, Speed, FinishSpeed };
+    static constexpr float kSpeedToMph = 2.235f;  // m/s to mph, as the game has it
     void setChallenge(Challenge type, float target) {
         challenge_ = type;
         challengeTarget_ = target;
@@ -431,8 +434,8 @@ private:
     SplitStamp splitStamps_[RaceProgress::kSplits];
     void stampSplit(int car);
     void padStep(Car& car, bool human);
-    void knock(Car& car, bool human, bool contactTick);      // the damage of this step's knock
-    void placeAt(Car& car, size_t point);  // on grid point `point` (or queued behind)
+    void knock(Car& car, bool human, bool contactTick);  // the damage of this step's knock
+    void placeAt(Car& car, size_t point);                // on grid point `point` (or queued behind)
     std::array<CornerWarning, kSeats> cornerWarning_;
     std::array<float, kSeats> advisorySpeed_{500.0f, 500.0f};
     bool sprint_ = false;

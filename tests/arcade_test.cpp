@@ -3,10 +3,13 @@
 // lists made here (no game files).
 
 #include "assets/frontend/car_groups.h"
+#include "assets/frontend/challenge_series.h"
 #include "assets/frontend/profile_save.h"
 #include "game/arcade/arcade_progress.h"
 #include "game/arcade/arcade_unlocks.h"
+#include "game/arcade/challenge_progress.h"
 #include "game/custom/custom_race.h"
+#include "game/race/race_spec.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -117,6 +120,85 @@ void testPassed() {
 }
 
 } // namespace
+
+// A series of the Challenge Series, as its file has it.
+std::string challengeSeries(const std::string& id, const std::string& type, const std::string& target) {
+    std::string text = "[[series]]\nid = \"" + id + "\"\nname = \"N\"\ntype = \"" + type + "\"\n";
+    for (int i = 0; i < 5; ++i)
+        text += "[[series.challenge]]\nroute = \"R" + std::to_string(i) +
+                "\"\ncar = \"c\"\nmods = 1\ntarget = " + target + "\n";
+    return text;
+}
+
+bool refused(const std::string& text) {
+    assets::ChallengeList list;
+    try {
+        assets::addChallenges(list, text, "test");
+    } catch (const std::exception&) {
+        return true;
+    }
+    return false;
+}
+
+void testChallenges() {
+    assets::ChallengeList list;
+    assets::addChallenges(list, challengeSeries("a", "TimedLap", "50") + challengeSeries("b", "SpeedSprint", "120"),
+                          "test");
+    const std::vector<assets::ArcadeRace>& r = list.races.races;
+    check(list.series.size() == 2 && r.size() == 10 && list.id(7) == "b/3", "two series of five, ids by place");
+    check(r[0].type == "TimedLap" && r[0].challenge == 50 && r[0].finishSpeed == 0, "a timed lap's target in seconds");
+    check(r[5].type == "Sprint" && r[5].finishSpeed == 120 && r[5].challenge == 0 && !game::raceSpec(r[5]).heats(),
+          "a speed sprint: a Sprint with a finish speed, in no heats");
+    check(r[0].number > 75 && r[0].number != r[1].number && r[0].number == assets::challengeNumber("a/1"),
+          "race numbers of their own, from the ids");
+    assets::addChallenges(list, challengeSeries("a", "Speed", "60"), "mod");
+    check(list.series.size() == 2 && list.races.races[0].type == "Speed" && list.races.races[5].type == "Sprint",
+          "a mod's series of the same id takes its place");
+    check(refused(challengeSeries("c", "Drift", "50")) && refused(challengeSeries("c", "Speed", "0")) &&
+              refused(challengeSeries("c", "Speed", "50") +
+                      "[[series.challenge]]\nroute = \"R\"\ncar = \"c\"\ntarget = 1\n"),
+          "an unknown type, no target, six challenges: refused");
+
+    assets::ArcadeRace sprint = list.races.races[5];
+    ArcadeProgress::Result run;
+    run.finished = true;
+    run.sprintStanding = 1;
+    check(ArcadeProgress::passed(sprint, run), "a speed sprint passed over the line fast enough");
+    run.challengeFailed = true;
+    check(!ArcadeProgress::passed(sprint, run), "too slow over the line does not");
+
+    // The profile's section: the ids won bring the locks back, in any order;
+    // a switched-off mod's are kept.
+    const std::vector<std::string> won = {"a/5", "gone/2", "a/3", "a/1", "a/2", "a/4"};
+    const std::vector<std::string> back = game::readChallengeSection(game::writeChallengeSection(won));
+    check(back == won, "the section reads back");
+    const ArcadeProgress p = game::challengeProgress(list, back);
+    check(p.completedCount(0) == 5 && p.completedCount(1) == 0, "the ones won are won again");
+
+    // A kind's series open one after another, whatever the others do.
+    assets::ChallengeList kinds;
+    assets::addChallenges(kinds,
+                          challengeSeries("t1", "TimedLap", "50") + challengeSeries("s1", "Speed", "50") +
+                              challengeSeries("t2", "TimedLap", "50") + challengeSeries("s2", "Speed", "50"),
+                          "test");
+    ArcadeProgress k = game::challengeProgress(kinds, {});
+    check(kinds.types().size() == 2 && k.open(0) && k.open(1) && !k.open(2) && !k.open(3),
+          "each kind's first series is open from the start");
+    k = game::challengeProgress(kinds, {"t1/4", "t1/2", "t1/1"});
+    check(k.open(2) && !k.locked(2, 3) && k.locked(2, 4) && !k.open(3) && k.locked(0, 4),
+          "three won open the kind's next series, not the other kind's");
+    const std::vector<std::string> again = game::challengesWon(list, p, back);
+    check(again.size() == 6 && again.back() == "gone/2", "saved again with the missing mod's");
+    bool cut = false;
+    try {
+        std::vector<uint8_t> section = game::writeChallengeSection(won);
+        section.resize(section.size() - 3);
+        game::readChallengeSection(section);
+    } catch (const std::exception&) {
+        cut = true;
+    }
+    check(cut, "a section cut short is refused");
+}
 
 void testUnlocks() {
     const assets::ArcadeRaces list = races();
@@ -331,6 +413,7 @@ int main() {
     testSave();
     testWins();
     testPassed();
+    testChallenges();
     testUnlocks();
     testCustomRace();
     std::printf("%d failure(s)\n", failures);

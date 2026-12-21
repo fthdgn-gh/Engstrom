@@ -40,8 +40,8 @@ RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene
     // Split screen: hud_split, a half for each player (docs/formats/split-screen.md).
     if (window.empty() && driver && !o.debugHud && driver->session().seats() > 1) window = "hud_split";
     if (window.empty() && driver && !o.debugHud) {
-        const bool challenge = race && game::RaceSession::challengeOf(race->type) != game::RaceSession::Challenge::None;
-        window = race && race->type == "Sprint"    ? "hud_sprint"
+        const bool challenge = driver->session().challenge() != game::RaceSession::Challenge::None;
+        window = race && race->heats()             ? "hud_sprint"
                  : race && race->type == "ShowOff" ? "hud_cruise"
                  : challenge                       ? "hud_solo"
                  : race && (race->type == "Solo" || race->type == "TestDrive")
@@ -136,8 +136,9 @@ void RaceScreen::openRaceHud(const ScreenSettings& o, const scene::TrackModel& t
     hud.splits = !race || race->type != "Sprint";
     hud.feed = !race || race->type == "Circuit" || race->type == "P2P";
     hud.aidText = aidText(o.driverAids);
+    hud.sprint = race && race->type == "Sprint";
+    hud.heats = 0;  // (a speed sprint has none)
     if (series_) {
-        hud.sprint = true;
         hud.heat = series_->heat;
         hud.heats = series_->heats;
     }
@@ -355,7 +356,8 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
                 why = line(strings_, 380);
                 break;  // TARGET SPEED NOT REACHED
             default:
-                why = session.challenge() == game::RaceSession::Challenge::Speed
+                why = session.challenge() == game::RaceSession::Challenge::Speed ||
+                              session.challenge() == game::RaceSession::Challenge::FinishSpeed
                           ? line(strings_, 376)  // WELL DONE
                           : game::formatRaceTime(session.car(player).race.bestLap());
         }
