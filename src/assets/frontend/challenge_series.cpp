@@ -15,6 +15,8 @@ namespace assets {
 
 namespace {
 
+constexpr std::initializer_list<const char*> kTypes = {"TimedLap", "PerfectLap", "Speed", "SpeedSprint", "ShowOff"};
+
 std::string oneOf(const toml::node& node, const std::string& source, const std::string& key,
                   std::initializer_list<const char*> values) {
     const std::string value = core::configText(node);
@@ -73,6 +75,10 @@ ArcadeRace parseChallenge(const toml::table& table, const std::string& source, c
     ArcadeRace race;
     race.time = "Afternoon";
     race.weather = "Dry";
+    // No livery of its own but the colour: the vinyl and rims its mods draw
+    // (vinyl 0 is the prototypes' PROTO), no neon (a colour of 1 1 x: none).
+    race.decal = race.wheel = -1;
+    for (float* none : {race.wheelColour, race.neonColour}) std::fill(none, none + 3, 1.0f / 255.0f);
     ArcadeRaceCar player;
     float target = 0;
     for (const auto& [key, value] : table) {
@@ -155,7 +161,7 @@ void addChallenges(ChallengeList& list, const std::string& text, const std::stri
             for (const auto& [key, value] : *table) {
                 const std::string k(key.str());
                 if (k == "type") {
-                    kind.type = oneOf(value, source, k, {"TimedLap", "PerfectLap", "Speed", "SpeedSprint"});
+                    kind.type = oneOf(value, source, k, kTypes);
                 } else if (k == "series") {
                     kind.series = core::configText(value);
                 } else if (!parsePicture(kind.picture, k, value, source)) {
@@ -187,7 +193,7 @@ void addChallenges(ChallengeList& list, const std::string& text, const std::stri
                 series.name = core::configText(value);
             } else if (parsePicture(series.picture, k, value, source)) {
             } else if (k == "type") {
-                series.type = oneOf(value, source, k, {"TimedLap", "PerfectLap", "Speed", "SpeedSprint"});
+                series.type = oneOf(value, source, k, kTypes);
             } else if (k == "challenge") {
                 challenges = value.as_array();
             } else {

@@ -125,6 +125,7 @@ std::string ArcadeScreens::seriesName(int series) const {
 // --- The Challenge Series' kinds ---------------------------------------------------
 
 std::string ArcadeScreens::kindName(const std::string& type) const {
+    if (type == "ShowOff") return line(kChallengeNames + 3);  // the game's own word, in every language
     return assets::portText(type == "TimedLap"     ? "challenges.time_trial"
                             : type == "PerfectLap" ? "challenges.perfect_lap"
                             : type == "Speed"      ? "challenges.speed"

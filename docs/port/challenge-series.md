@@ -14,8 +14,9 @@ parsed by `assets::loadChallenges` (`src/assets/frontend/challenge_series.h`).
 | Perfect Lap | `PerfectLap` | the same, touching nothing | arcade, career |
 | Speed Challenge | `Speed` | the target speed is reached within 10 s and held for the lap | arcade, career |
 | Speed Sprint | `SpeedSprint` | the car crosses a sprint's finish line at the target speed or faster | no: new |
+| Showoff | `ShowOff` | three minutes of stunts score more than the target | arcade, career |
 
-The first three run under the original's rules
+All but the Speed Sprint run under the original's rules
 ([game-modes.md](../formats/game-modes.md)). A speed sprint is a sprint
 driven alone, in one run, without heats and with the sprint's manual gears;
 only the speed over the line counts, not the time
@@ -23,7 +24,8 @@ only the speed over the line counts, not the time
 
 ## Unlocking
 
-Three series a kind: easy, normal and hard (car mods 1, 2 and 3). Each kind is
+Three series a kind: easy, normal and hard (car mods 1, 2 and 3: Sports,
+Competition and Prototype parts, as in the arcade; nothing unlocked changes them). Each kind is
 a chain of its own, and its first series is open from the start. Inside a
 chain the arcade's rule holds: three of a series' five open the next series,
 its first four open its fifth (`game::ArcadeProgress` with `chains`).
@@ -57,6 +59,20 @@ The other hard targets are not: they are set by the original's own, measured
 the same way. Most of its time trials ask 0.92 to 1.01 of the AI's time (the
 hardest 0.77), its perfect laps 1.02 to 1.13, its speed challenges 0.77 to
 1.20 of what the AI holds. OPEN until played.
+
+A **Speed Sprint** counts only the speed over the finish line. The HUD says so
+in the countdown and when the target is reached before it, and the results show the
+speed over the line beside the target (`RaceSession::lineSpeed`).
+
+A **Showoff** is a score to beat in three minutes
+([game-modes.md](../formats/game-modes.md#show-off)). The AI does no stunts,
+so its targets are set by hand, by what they ask of the driver: the target
+over the car's multiplier (1 to 3). The original's three ask 8,300, 26,700 and
+87,500; ours rise from about 8,700 to 29,400 (easy), 35,000 to 66,700 (normal)
+and 83,300 to 116,700 (hard). OPEN until played. High speed alone scores (the
+AI makes up to 200,000 in a fast car), so a target is also at least 1.25 x the
+AI's score. The targets tool checks both and never rewrites these. As in the
+arcade, a score past the route's record becomes it.
 
 The committed targets are the Windows build's. Another compiler's rounding
 sends the AI down a slightly different lap, so `--check` differs elsewhere:

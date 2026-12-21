@@ -190,6 +190,7 @@ private:
         return challenge_ == RaceSession::Challenge::Speed || challenge_ == RaceSession::Challenge::FinishSpeed;
     }
     bool speedReachedSeen_ = false;  // the Speed challenge's target reached, as last seen
+    bool lineSpeedTold_ = false;     // a speed sprint: that the speed counts at the line
     bool steeringSeen_ = false, turboSeen_ = false, leakSeen_ = false;  // the damage messages shown
     int lastGear_ = -1;
     bool winnerShown_ = false;  // split screen: WINNER over this player's half  // the player's gear last frame (a

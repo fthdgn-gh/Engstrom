@@ -361,6 +361,15 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
                           ? line(strings_, 376)  // WELL DONE
                           : game::formatRaceTime(session.car(player).race.bestLap());
         }
+        if (session.challenge() == game::RaceSession::Challenge::FinishSpeed) {
+            // The speed over the line beside the one it asks, in the player's units.
+            const float unit = options_.kph ? 1.609f : 1.0f;
+            const int asked = int(std::lround(session.challengeTarget() * unit));
+            int drove = int(session.lineSpeed() * unit);
+            if (failed) drove = std::min(drove, asked - 1);
+            why = assets::portText("challenges.line_speed") + ": " + std::to_string(drove) + " / " +
+                  std::to_string(asked) + " " + line(strings_, options_.kph ? 1495 : 1494);
+        }
         results_->setText("msg2", why);
         results_->setSelected("MENU", 2);  // CONTINUE, as the race results (not decoded)
         return;

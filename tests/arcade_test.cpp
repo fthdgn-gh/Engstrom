@@ -175,6 +175,15 @@ void testChallenges() {
     const ArcadeProgress p = game::challengeProgress(list, back);
     check(p.completedCount(0) == 5 && p.completedCount(1) == 0, "the ones won are won again");
 
+    // A Show Off's target is a score.
+    assets::ChallengeList stunts;
+    assets::addChallenges(stunts, challengeSeries("so", "ShowOff", "25000"), "test");
+    check(stunts.races.races.size() == 5 && stunts.races.races[0].type == "ShowOff" &&
+              stunts.races.races[0].challenge == 25000.0f && stunts.races.races[0].finishSpeed == 0.0f,
+          "a show off asks a score");
+    check(stunts.races.races[0].decal < 0 && stunts.races.races[0].wheel < 0,
+          "a challenge's car has no set vinyl (0 is PROTO) or rims");
+
     // The pictures: a kind's own table, a car's pose, a mistake named.
     assets::ChallengeList pictured;
     assets::addChallenges(pictured,

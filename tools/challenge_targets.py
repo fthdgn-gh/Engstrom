@@ -8,7 +8,8 @@ shares below: how the original game's own challenges stand to the same AI
   python tools/challenge_targets.py <challengecheck> <game folder> [--check]
 
 --check writes nothing: it lists the targets that differ and the runs that
-are no fair measure (not finished; a knock in a Perfect Lap).
+are no fair measure (not finished; a knock in a Perfect Lap; a Show Off that
+asks no more than the one before).
 """
 
 import math
@@ -32,6 +33,11 @@ LINE = re.compile(
     r"^(\S+?)-(\d)/(\d)\s+(\S+) .*?target\s+([\d.]+): (done|DNF)\s+([\d.]+) s,\s+(\d+) m, "
     r"hold\s+([\d.]+), finish\s+([\d.]+), .*best\s+([\d.]+) mph, (\w+)"
 )
+# Show Off: the AI does no stunts. Its targets are set by hand; what they ask
+# (over the car's multiplier) must rise from each to the next.
+SHOW_OFF = re.compile(r"^(\S+)/(\d)\s+ShowOff .*?target\s+(\d+): (done|DNF)\s+multiplier [\d.]+, asks\s+(\d+), "
+                      r"(\d+) zones, AI (\d+)")
+SHOW_OFF_OVER_AI = 1.25  # speed alone scores: a target is at least this much over the AI's
 
 
 def target(kind, level, time, length, hold, finish, best):
@@ -61,9 +67,19 @@ def main():
         )
         for i in range(JOBS)
     ]
-    targets, unfair, changed = {}, 0, 0
+    targets, asks, unfair, changed = {}, {}, 0, 0
     for run in runs:
         for line in run.communicate()[0].splitlines():
+            if m := SHOW_OFF.match(line):
+                targets[m[1], int(m[2])] = float(m[3])
+                asks[m[1], int(m[2])] = int(m[5])
+                if m[4] != "done" or m[6] == "0":
+                    print("unfair:", line)
+                    unfair += 1
+                if float(m[3]) < SHOW_OFF_OVER_AI * float(m[7]):
+                    print("won by driving alone:", line)
+                    unfair += 1
+                continue
             m = LINE.match(line)
             if not m:
                 sys.exit("not understood: " + line)
@@ -76,6 +92,11 @@ def main():
             if new != float(old):
                 changed += 1
                 print(f"{name}-{level}/{n}: {old} -> {new:g}")
+    order = sorted(asks)
+    for before, after in zip(order, order[1:]):
+        if asks[after] <= asks[before]:
+            print(f"no harder than the one before: {after[0]}/{after[1]}, {asks[before]} -> {asks[after]}")
+            unfair += 1
     text = open(CONFIG, encoding="utf-8", newline="").read()
     series, n, out = None, 0, []
     for line in text.split("\n"):

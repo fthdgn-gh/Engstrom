@@ -65,9 +65,17 @@ LOOKS = {
                        "ofl/changaone/ChangaOne-Italic", "split", (64, 112)),
     "speed_sprint_3": (NIGHT, (255, 40, 40), (90, 10, 16), "stands", "zoom", "flag",
                        "ofl/goldman/Goldman-Bold", "bar", (60, 122)),
+    "show_off": (DUSK, (255, 90, 30), (110, 30, 70), "stands", "zoom", "slabs",
+                 "ofl/bungee/Bungee-Regular", "slab", (60, 122)),
+    "show_off_1": (DAY, (255, 120, 60), (60, 110, 120), "trees", "pan", "ring",
+                   "ofl/bangers/Bangers-Regular", "plain", (70, 112)),
+    "show_off_2": (DUSK, (90, 230, 120), (50, 60, 110), "stands", "pan", "slabs",
+                   "ofl/righteous/Righteous-Regular", "split", (60, 122)),
+    "show_off_3": (NIGHT, (60, 220, 255), (60, 20, 110), "city", "zoom", "ring",
+                   "ofl/bungeeinline/BungeeInline-Regular", "tab", (60, 118)),
 }
 KIND = {"time_trial": "TIME TRIAL", "perfect_lap": "PERFECT LAP", "speed": "SPEED CHALLENGE",
-        "speed_sprint": "SPEED SPRINT"}
+        "speed_sprint": "SPEED SPRINT", "show_off": "SHOWOFF"}
 # A light's sky (top, horizon), walls, ground, share of windows lit.
 LIGHT = {
     DAY: (((112, 150, 196), (206, 218, 226)), (150, 134, 116), (112, 108, 104), 0.10),

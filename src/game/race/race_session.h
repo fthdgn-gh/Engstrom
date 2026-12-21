@@ -330,6 +330,8 @@ public:
     // time its pace so far would take it over the line, in that order. Not a
     // game rule; the developer tools' quick finish.
     void finishNow();
+    // The player's speed over the finish line, mph (0 before it).
+    float lineSpeed() const { return lineSpeed_; }
     bool challengeFailed() const { return finishReason_ >= OutOfTime && finishReason_ <= SpeedNotReached; }
     // Speed: whether the car has reached the target speed, and a
     // count that goes up when it does (the HUD's "SPEED ACHIEVED").
@@ -453,6 +455,7 @@ private:
     void showOffStep(Car& car, const physics::VehicleControls& c);
     float challengeTarget_ = 0;
     int finishReason_ = Completed;
+    float lineSpeed_ = 0;
     bool speedReached_ = false;
     void challengeStep(Car& car);          // a challenge's end rules, the player's car
     void finishCar(Car& car, int reason);  // ends the car's race

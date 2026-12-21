@@ -1,5 +1,6 @@
 #include "game/hud/race_hud.h"
 
+#include "assets/frontend/languages.h"
 #include "core/text.h"
 
 #include <algorithm>
@@ -273,7 +274,7 @@ void RaceHud::open(const RaceSession& session, int player) {
         for (const char* id : {"SPEEDCHALLENGEBG", "SPEEDCHALLENGE", "SPEEDCHALLENGE_TITLE"})
             window_.setVisible(id, false);
     }
-    speedReachedSeen_ = false;
+    speedReachedSeen_ = lineSpeedTold_ = false;
     lastGear_ = -1;
     // A sprint heat's start: "HEAT n / N" for 4 s.
     if (options_.sprint && options_.heats > 0) {
@@ -437,6 +438,19 @@ void RaceHud::update(const RaceSession& session, int player, float seconds) {
             if (mph < session.challengeTarget() + kDriveFasterMargin) message(text(kTextDriveFaster), kDriveFasterTime);
         }
         speedReachedSeen_ = session.speedReached();
+    }
+    if (challenge_ == RaceSession::Challenge::FinishSpeed && !me.finished) {
+        // Engstrom's speed sprint: only the speed over the line counts, so it
+        // says so in the countdown (the gear changes' messages follow the go),
+        // and again when the target is reached before it.
+        const bool reached = car.forwardSpeed() * kMphPerMs >= session.challengeTarget();
+        if (!lineSpeedTold_) {
+            message(assets::portText("challenges.at_the_line"), 4.0f);
+            lineSpeedTold_ = true;
+        } else if (reached && !speedReachedSeen_) {
+            message(assets::portText("challenges.hold_it"));
+            speedReachedSeen_ = true;
+        }
     }
 
     // Gear: R, N, 1..6 (7, 8 with J1CustomCars).

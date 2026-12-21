@@ -11,10 +11,12 @@
 #include "assets/frontend/challenge_series.h"
 #include "core/text.h"
 #include "game/race/car_looks.h"
+#include "game/race/car_value.h"
 #include "game/race/race_car.h"
 #include "game/race/race_session.h"
 #include "game/race/race_spec.h"
 #include "game/race/race_track.h"
+#include "game/race/show_off_zones.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -84,6 +86,34 @@ Run drive(const std::string& installDir, const game::RaceSpec& spec, const game:
     return run;
 }
 
+// Show Off: the AI drives, it does no stunts, so its score measures nothing.
+// What makes a target hard is the points it asks of the driver: the target
+// over the car's multiplier.
+bool showOff(const std::string& id, const std::string& installDir, const game::RaceSpec& spec,
+             const game::PartsData& parts, const std::vector<assets::Crew>& crews, const game::LookTables& looks) {
+    const game::RaceTrack track = game::loadRaceTrack(installDir, spec.location);
+    const physics::CollisionMesh ground(track.collision);
+    game::RaceSession session(track.route, &ground, 9999);
+    const bool wet = core::toLower(spec.weather) == "wet";
+    session.setWet(wet);
+    std::vector<game::RaceEntry> entries = game::arcadeEntries(spec, crews, &parts.catalogue);
+    const float multiplier = game::ShowOff::carMultiplier(game::arcadePlayerValue(spec, entries, parts, installDir));
+    session.setShowOff(3.0f, multiplier);
+    session.setShowOffZones(
+        game::loadShowOffAreas(installDir, track.location, wet, core::toLower(spec.time) == "night"));
+    game::markBodyKit(entries, game::arcadeLooks(spec, entries, parts.carDefs, parts.catalogue, looks));
+    const game::RaceEntry& e = entries.at(0);
+    game::addRaceEntry(session, e, game::loadRaceCar(installDir, e.car, e.parts, &parts), true, e.car);
+    session.placeOnGrid();
+    session.setAutopilot(true);
+    while (!session.car(0).finished && session.raceTime() < 200.0f) session.update(0.25f, {});
+    const bool done = session.car(0).finished;
+    std::printf("%-18s ShowOff     %-20s %-11s target %6.0f: %s multiplier %.3f, asks %6.0f, %d zones, AI %.0f\n",
+                id.c_str(), spec.location.c_str(), e.car.c_str(), spec.challenge, done ? "done" : "DNF ", multiplier,
+                spec.challenge / multiplier, int(session.showOff()->zones().size()), session.showOff()->score());
+    return done;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -122,6 +152,11 @@ int main(int argc, char** argv) {
             const std::string id = list.id(i);
             try {
                 const game::RaceSpec spec = game::raceSpec(race);
+                if (spec.type == "ShowOff") {
+                    failed += !showOff(id, installDir, spec, data, crews, looks);
+                    std::fflush(stdout);
+                    continue;
+                }
                 const Run run = drive(installDir, spec, data, crews, looks, Challenge::None, 0);
                 // Driven again to the first knock that dents the car.
                 const Run clean = drive(installDir, spec, data, crews, looks, Challenge::PerfectLap, 1e6f);

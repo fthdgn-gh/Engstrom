@@ -482,8 +482,9 @@ void RaceSession::step() {
         if (car.race.update(progressLines_[0], driven.empty() ? progressLines_[0] : driven, positionOf(*car.vehicle),
                             laps_, clock) &&
             !car.finished && !car.remote && showOffMinutes_ <= 0.0f) {
-            const bool slow = car.player && challenge_ == Challenge::FinishSpeed &&
-                              car.vehicle->forwardSpeed() * kSpeedToMph < challengeTarget_;
+            const float mph = car.vehicle->forwardSpeed() * kSpeedToMph;
+            if (car.player && car.seat == 0) lineSpeed_ = mph;
+            const bool slow = car.player && challenge_ == Challenge::FinishSpeed && mph < challengeTarget_;
             finishCar(car, slow ? SpeedNotReached : Completed);
         }
         // Facing away from the line ahead (the AI's look: docs/formats/game-modes.md,
