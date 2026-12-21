@@ -223,17 +223,7 @@ HostLookup::HostLookup(const std::string& host) : state_(std::make_shared<State>
     // The thread keeps the state alive: a lookup let go unfinished runs out
     // on its own, the frame never waits for it.
     std::thread([s = state_, host] {
-        if (startNetwork(nullptr)) {
-            addrinfo hints{};
-            hints.ai_family = AF_INET;
-            hints.ai_socktype = SOCK_STREAM;
-            addrinfo* found = nullptr;
-            if (getaddrinfo(host.c_str(), nullptr, &hints, &found) == 0 && found) {
-                const auto* a = reinterpret_cast<const sockaddr_in*>(found->ai_addr);
-                s->ip = ntohl(a->sin_addr.s_addr);
-                freeaddrinfo(found);
-            }
-        }
+        s->ip = lookUpIpv4(host);
         s->done = true;
     }).detach();
 }

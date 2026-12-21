@@ -55,6 +55,20 @@ std::string tlsError(int code) {
 }
 
 Socket connectTo(const std::string& host, int port, std::string* error) {
+#if defined(__PROSPERO__)
+    // (Not getaddrinfo there: net/network.h.)
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_port = htons(uint16_t(port));
+    address.sin_addr.s_addr = htonl(lookUpIpv4(host, error));
+    if (address.sin_addr.s_addr == 0) return kNoSocket;
+    addrinfo one{};
+    one.ai_family = AF_INET;
+    one.ai_socktype = SOCK_STREAM;
+    one.ai_addr = reinterpret_cast<sockaddr*>(&address);
+    one.ai_addrlen = sizeof address;
+    addrinfo* const found = &one;
+#else
     addrinfo hints{};
     hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_STREAM;
@@ -63,6 +77,7 @@ Socket connectTo(const std::string& host, int port, std::string* error) {
         if (error) *error = "cannot find " + host;
         return kNoSocket;
     }
+#endif
     Socket s = kNoSocket;
     for (addrinfo* a = found; a && s == kNoSocket; a = a->ai_next) {
         s = socket(a->ai_family, a->ai_socktype, a->ai_protocol);
@@ -86,7 +101,9 @@ Socket connectTo(const std::string& host, int port, std::string* error) {
             s = kNoSocket;
         }
     }
+#if !defined(__PROSPERO__)
     freeaddrinfo(found);
+#endif
     if (s == kNoSocket && error) *error = "cannot connect to " + host;
     return s;
 }
