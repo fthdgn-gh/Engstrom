@@ -316,6 +316,7 @@ void CareerGridWalk::animate(play::FrontEndWindow& w, float seconds) {
 
 void CareerGridWalk::openSlip(play::FrontEndWindow& w) {
     // docs/formats/career.md, "Watching".
+    if (!meeting_ || !career_) return;  // (the window opened by itself: --first)
     slipStake_ = meeting_->stakes()[size_t(chosenCrew_)];
     slipMoney_ = career_->state().player.money;
     repeatTimer_ = 0;
@@ -341,6 +342,7 @@ CareerGridWalk::SlipChoice CareerGridWalk::stepSlip(play::FrontEndWindow& w, fro
         sounds.play("CLICK");
         return SlipChoice::Back;
     }
+    if (!meeting_ || !career_) return SlipChoice::None;
     if (code == C::Select) {
         sounds.play("CLICK");
         return SlipChoice::Ask;

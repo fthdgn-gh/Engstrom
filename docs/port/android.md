@@ -182,8 +182,6 @@ instead (`device_sdl_gpu.cpp`, `createDevice`; the log says so).
   (2026-12-20, a release build); the emulator played them. Most likely
   SDL quit and set up again (above, fixed since); to be checked on the
   phone.
-- The error screen's other problems say "Press any key or button": a
-  phone should say tap.
 - Touch controls in races: a layout per race type (docs/port/touch.md,
   "Open").
 - The store (Google Play: an app bundle, Play App Signing).

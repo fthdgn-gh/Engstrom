@@ -178,10 +178,12 @@ std::vector<Line> layout(const Problem& p, const ErrorLanguage& language, const 
     if (!settings.empty()) add(text(Message::text("footer_log", {Message::plain(settings + "engstrom.log")})), kDim);
     gap();
     // Choosing: by a tap and Back on a phone, by a click and Esc on a
-    // desktop (one with no system place for the game's files).
-    const char* footer = !chooseFolder                               ? "footer_quit"
-                         : platform::gameFolderHints().empty()       ? "footer_choose_desktop"
-                                                                     : "footer_choose";
+    // desktop (one with no system place for the game's files). Quitting: a
+    // phone (the system's picker and a place for the files) has no keys.
+    const bool ownPlace = !platform::gameFolderHints().empty();
+    const char* footer = chooseFolder ? (ownPlace ? "footer_choose" : "footer_choose_desktop")
+                         : ownPlace && platform::canPickGameFolder() ? "footer_quit_phone"
+                                                                     : "footer_quit";
     add(text(Message::text(footer)), kHeading);
     return lines;
 }

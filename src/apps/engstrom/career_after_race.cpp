@@ -320,6 +320,7 @@ void CareerAfterRace::stepNote(play::FrontEndWindow& w) {
 }
 
 bool CareerAfterRace::stepRespect(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds) {
+    if (!career_) return code == frontend::UiCode::Select;  // (the window opened by itself: --first)
     using C = frontend::UiCode;
     scene::UiScreen& s = w.screen();
     blink_ += kStep;
