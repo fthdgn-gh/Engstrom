@@ -1,12 +1,12 @@
-// challengecheck: drives the Challenge Series (config/challenge-series.toml)
-// without graphics, the player's car on autopilot (game::AiDriver), and
-// prints what the AI manages beside each target: what the targets are set
-// from (docs/port/challenge-series.md).
+// challengecheck: drives a mod's Challenge Series (its
+// config/challenge-series.toml) without graphics, the player's car on
+// autopilot (game::AiDriver), and prints what the AI manages beside each
+// target: what the targets can be set from (docs/port/challenge-series.md).
 //
-//   challengecheck <juiced-folder> [--file <challenges.toml>] [--part <i>/<n>]
+//   challengecheck <juiced-folder> --file <challenge-series.toml> [--part <i>/<n>]
 //
-// --file reads another file in the same format; --part drives every n-th
-// challenge from the i-th (from 1), to run several side by side.
+// --part drives every n-th challenge from the i-th (from 1), to run several
+// side by side.
 
 #include "assets/frontend/challenge_series.h"
 #include "core/text.h"
@@ -118,7 +118,7 @@ bool showOff(const std::string& id, const std::string& installDir, const game::R
 
 int main(int argc, char** argv) {
     if (argc < 2) {
-        std::fprintf(stderr, "usage: challengecheck <juiced-folder> [--file <challenges.toml>] [--part <i>/<n>]\n");
+        std::fprintf(stderr, "usage: challengecheck <juiced-folder> --file <challenge-series.toml> [--part <i>/<n>]\n");
         return 2;
     }
     const std::string installDir = argv[1];
@@ -132,15 +132,12 @@ int main(int argc, char** argv) {
             if (option == "--part" && std::sscanf(value.c_str(), "%zu/%zu", &part, &parts) != 2) parts = 0;
         }
         if (part < 1 || parts < part) throw std::runtime_error("--part: expected <i>/<n>");
-        if (file.empty()) {
-            list = assets::loadChallenges();
-        } else {
-            std::ifstream in(file, std::ios::binary);
-            if (!in) throw std::runtime_error("cannot read " + file);
-            std::stringstream text;
-            text << in.rdbuf();
-            assets::addChallenges(list, text.str(), file);
-        }
+        if (file.empty()) throw std::runtime_error("--file: which challenges?");
+        std::ifstream in(file, std::ios::binary);
+        if (!in) throw std::runtime_error("cannot read " + file);
+        std::stringstream text;
+        text << in.rdbuf();
+        assets::addChallenges(list, text.str(), file);
         if (list.series.empty()) throw std::runtime_error("no challenges");
 
         const game::PartsData data = game::loadPartsData(installDir);

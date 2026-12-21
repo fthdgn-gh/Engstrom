@@ -246,8 +246,9 @@ dropped from the turn, and with none left the game's loop plays.
 ## Challenges
 
 A mod adds series of five challenges (time trial, perfect lap, speed, speed
-sprint) to the main menu's CHALLENGE SERIES with a
+sprint, showoff) to the main menu's CHALLENGE SERIES with a
 `config/challenge-series.toml`: [challenge-series.md](challenge-series.md).
+The row is there only when a mod brings some; EX's Challenge Series does.
 
 ## Game modes
 

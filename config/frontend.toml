@@ -612,7 +612,7 @@ on.ok       = "goto arcade_race"
 on.complete = "goto arcade_championship"
 
 # --- The Challenge Series -----------------------------------------------------------
-# Engstrom's own challenges (config/challenge-series.toml) in the arcade's
+# The challenges mods bring (config/challenge-series.toml) in the arcade's
 # windows: `set` picks whose series they show (docs/port/challenge-series.md).
 [window.challenge_kinds]
 kind      = "ArcadeKinds"

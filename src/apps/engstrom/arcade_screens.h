@@ -40,7 +40,7 @@ public:
     // `widescreen`: the game's option (the 3D views' lens).
     ArcadeScreens(gfx::Device& device, const std::string& installDir, const std::vector<std::string>& strings,
                   bool widescreen);
-    // The same lists over Engstrom's Challenge Series
+    // The same lists over the mods' Challenge Series
     // (docs/port/challenge-series.md) instead of the arcade's races.
     ArcadeScreens(gfx::Device& device, const std::string& installDir, const std::vector<std::string>& strings,
                   bool widescreen, assets::ChallengeList challenges);

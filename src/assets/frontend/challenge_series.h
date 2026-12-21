@@ -1,6 +1,6 @@
 #pragma once
 
-// The Challenge Series: Engstrom's own challenges in series of five
+// The Challenge Series: the challenges mods bring, in series of five
 // (config/challenge-series.toml; docs/port/challenge-series.md). Each is a
 // race of the arcade's kind, so what lists and runs those takes them too.
 
