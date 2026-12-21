@@ -123,3 +123,7 @@ about their own X axis when loaded, which tilts the beam
 
 Port: `scene::CarModel::setLights` and `flareNodes()`; the viewer applies
 the rule and draws the flares with the track's (`scene::LightFlares`).
+The lamp meshes lie 0.25 to 0.5 cm off the panel under them, with no
+`Z-Bias`, while the panel's material may have one (`GOLF_MISC` 0.4,
+`350Z_MISC` 0.9). The port applies `Z-Bias`, so from about 5 m those panels
+covered their lamps; it now gives the lamps the car's largest.

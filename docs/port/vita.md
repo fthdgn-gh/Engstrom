@@ -353,8 +353,9 @@ Seen on the console only (2026-12-04, open):
   (straight-edged gaps showing the sky). Windows draws them whole at the same
   spots, also with depth clipping on and with only the smallest mip levels;
   the Vita without its mip chains still shows it.
-- The cars' lit lamp meshes (`<car>_BRKLIGHT` etc., Unlit ABlend) do not show:
-  the flares light, the lamps stay dark. Windows shows them.
+- The cars' lit lamp meshes did not show (the PS5 too). The same was found on
+  Windows for many cars and fixed (2026-12-21,
+  [boh-model.md](../formats/boh-model.md#lights)); to be seen on the consoles.
 
 The crash after the first career race (2026-11-30) is gone: career races
 play on the console (checked 2026-12-04). Which change fixed it is not

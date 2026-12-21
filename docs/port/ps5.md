@@ -177,8 +177,6 @@ its files first and never pushes.
 - **A crash** (2026-11-28, reported at the end of the session; not looked
   into yet). The first CI run of the `ps5` job also failed in its build
   step.
-- The cars' lit lamp meshes (brake, reverse, headlight glass) stay dark,
-  their flares lit, as on the Vita (vita.md; seen 2026-12-04).
 - In EXTRAS on the console, the selection bar jumps back to the first row
   at the fifth item (not seen on a desktop at any size, keyboard or pad).
 - Shader compiles on the console at first use may stutter.

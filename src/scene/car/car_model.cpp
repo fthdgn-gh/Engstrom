@@ -180,6 +180,14 @@ CarModel::CarModel(gfx::Device& device, const std::string& installDir, const std
                 lightCalls_[light].push_back(i);
         }
     }
+    // The lamps lie 0.25 to 0.5 cm off the panel under them and have no
+    // Z-Bias; the panel may have one (0.4, 0.9), which covered them from a
+    // few metres away. They get the car's largest.
+    float largestBias = 0.0f;
+    for (const gfx::DrawCall& call : drawCalls_) largestBias = std::max(largestBias, call.depthBias);
+    for (const auto& calls : lightCalls_) {
+        for (size_t i : calls) drawCalls_[i].depthBias = largestBias;
+    }
     lamp_.assign(drawCalls_.size(), false);
     for (size_t i = 0; i < drawCalls_.size(); ++i) {
         const auto& full = fullLightMeshes_;
