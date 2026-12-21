@@ -2,9 +2,11 @@
 
 #include "assets/car/car_tool_settings.h"
 #include "assets/frontend/high_scores.h"
+#include "assets/frontend/languages.h"
 #include "core/game_files.h"
 #include "core/log.h"
 #include "core/text.h"
+#include "game/arcade/challenge_progress.h"
 #include "game/hud/race_hud.h"
 #include "game/race/car_looks.h"
 #include "game/race/car_value.h"
@@ -30,6 +32,43 @@ const float kGreen[4] = {0x32 / 255.0f, 1, 0x32 / 255.0f, 1};
 } // namespace
 
 ArcadeScreens::ArcadeScreens(gfx::Device& device, const std::string& installDir,
+                             const std::vector<std::string>& strings, bool widescreen, assets::ChallengeList challenges)
+    : ArcadeScreens(device, installDir, strings, widescreen) {
+    races_ = challenges.races;
+    challenges_ = std::move(challenges);
+    setChallengesWon({});
+}
+
+void ArcadeScreens::setChallengesWon(const std::vector<std::string>& won) {
+    if (!challenges_) return;
+    wonBefore_ = won;
+    progress_ = std::make_unique<game::ArcadeProgress>(game::challengeProgress(*challenges_, won));
+}
+
+std::vector<std::string> ArcadeScreens::challengesWon() const {
+    return challenges_ ? game::challengesWon(*challenges_, *progress_, wonBefore_) : std::vector<std::string>();
+}
+
+bool ArcadeScreens::choose(const std::string& challenge) {
+    constexpr size_t kPer = assets::ChallengeList::kPerSeries;
+    for (size_t i = 0; challenges_ && i < races_.races.size(); ++i) {
+        if (challenges_->id(i) != challenge) continue;
+        series_ = int(i / kPer);
+        race_ = int(i % kPer);
+        progress_->setLastSeries(series_);
+        kind_ = challenges_->series[size_t(series_)].type;
+        return true;
+    }
+    return false;
+}
+
+std::string ArcadeScreens::seriesArt(int series) const {
+    if (!challenges_) return "UI_ARCADE_IMAGE" + std::to_string(series + 1);
+    const std::string& art = challenges_->series[size_t(series)].art;
+    return art.empty() ? "UI_ARCADE_LOADING" : art;
+}
+
+ArcadeScreens::ArcadeScreens(gfx::Device& device, const std::string& installDir,
                              const std::vector<std::string>& strings, bool widescreen)
     : strings_(strings), installDir_(installDir), device_(device), widescreen_(widescreen) {
     core::GameFiles files(installDir);
@@ -51,6 +90,11 @@ std::string ArcadeScreens::line(size_t n) const {
 }
 
 std::string ArcadeScreens::seriesName(int series) const {
+    if (challenges_) {
+        const assets::ChallengeSeries& c = challenges_->series[size_t(series)];
+        const std::string text = assets::portText(c.name);
+        return text.empty() ? c.name : text;
+    }
     // Named by its kind, numbered among its kind.
     int k = 0;
     for (int s = 0; s < series; ++s) k += progress_->kind(s) == progress_->kind(series);
@@ -65,17 +109,82 @@ std::string ArcadeScreens::seriesName(int series) const {
     return line(kSeriesNames + size_t(k));
 }
 
+// --- The Challenge Series' kinds ---------------------------------------------------
+
+std::string ArcadeScreens::kindName(const std::string& type) const {
+    return assets::portText(type == "TimedLap"     ? "challenges.time_trial"
+                            : type == "PerfectLap" ? "challenges.perfect_lap"
+                            : type == "Speed"      ? "challenges.speed"
+                                                   : "challenges.speed_sprint");
+}
+
+void ArcadeScreens::openKinds(play::FrontEndWindow& w) {
+    std::vector<std::string> captions;
+    std::vector<frontend::MenuItem> items;
+    int select = 0;
+    for (const std::string& type : challenges_->types()) {
+        if (type == kind_) select = int(items.size());
+        captions.push_back(kindName(type));
+        frontend::MenuItem item;
+        item.caption = captions.back();
+        item.value = float(items.size());
+        item.action = "kind";
+        items.push_back(item);
+    }
+    w.screen().setText("TITLE", assets::portText("challenges.menu"));
+    w.screen().setText("CHOOSE_CHAMPIONSHIP", assets::portText("challenges.choose"));
+    w.screen().setMenuItems("CHAMPIONSHIP_MENU", captions);
+    if (frontend::Menu* menu = w.menus().find("CHAMPIONSHIP_MENU")) {
+        menu->setItems(items);
+        menu->select(select);
+    }
+    for (const char* id : {"LOCKED", "LOCKEDBOX"}) w.screen().setVisible(id, false);
+    showKind(w);
+}
+
+void ArcadeScreens::showKind(play::FrontEndWindow& w) {
+    const frontend::Menu* menu = w.menus().find("CHAMPIONSHIP_MENU");
+    const std::vector<std::string> types = challenges_->types();
+    if (!menu || types.empty()) return;
+    kind_ = types[size_t(std::clamp(menu->selected(), 0, int(types.size()) - 1))];
+    // Its picture, and how many of its challenges are won.
+    std::string art = "engstrom_challenge_";
+    art += kind_ == "TimedLap"     ? "time_trial"
+           : kind_ == "PerfectLap" ? "perfect_lap"
+           : kind_ == "Speed"      ? "speed"
+                                   : "speed_sprint";
+    w.screen().setTexture("IMAGEBOX1", art);
+    int won = 0, all = 0;
+    for (int s = 0; s < progress_->seriesCount(); ++s) {
+        if (challenges_->series[size_t(s)].type != kind_) continue;
+        won += progress_->completedCount(s);
+        all += int(assets::ChallengeList::kPerSeries);
+    }
+    w.screen().setText("COMPLETED", won == all
+                                        ? line(kCompleted)
+                                        : std::to_string(won) + " / " + std::to_string(all) + " " + line(kCompleted));
+    w.screen().setTextColour("COMPLETED", won == all ? kGreen : kWhite);
+}
+
+ArcadeScreens::Choice ArcadeScreens::stepKinds(play::FrontEndWindow& w, frontend::UiCode code) {
+    showKind(w);
+    if (code == frontend::UiCode::Back) return Choice::Back;
+    return code == frontend::UiCode::Select ? Choice::Enter : Choice::None;
+}
+
 // --- The series list -------------------------------------------------------------
 
 void ArcadeScreens::openSeries(play::FrontEndWindow& w) {
     // One entry per series shown, disabled when it cannot be entered; it
     // reopens on the series last chosen.
+    if (challenges_ && kind_.empty() && !challenges_->series.empty()) kind_ = challenges_->series.front().type;
     listed_.clear();
     std::vector<std::string> captions;
     std::vector<frontend::MenuItem> items;
     int select = 0;
     for (int s = 0; s < progress_->seriesCount(); ++s) {
         if (!progress_->shown(s)) continue;
+        if (challenges_ && challenges_->series[size_t(s)].type != kind_) continue;
         if (s == progress_->lastSeries()) select = int(listed_.size());
         listed_.push_back(s);
         captions.push_back(seriesName(s));
@@ -86,6 +195,7 @@ void ArcadeScreens::openSeries(play::FrontEndWindow& w) {
         item.enabled = progress_->open(s);
         items.push_back(item);
     }
+    if (challenges_) w.screen().setText("TITLE", kindName(kind_));
     w.screen().setMenuItems("CHAMPIONSHIP_MENU", captions);
     if (frontend::Menu* menu = w.menus().find("CHAMPIONSHIP_MENU")) {
         menu->setItems(items);
@@ -100,9 +210,7 @@ void ArcadeScreens::showSeries(play::FrontEndWindow& w) {
     const int s = listed_[size_t(std::clamp(menu->selected(), 0, int(listed_.size()) - 1))];
     series_ = s;
     progress_->setLastSeries(s);
-    char art[32];
-    std::snprintf(art, sizeof art, "UI_ARCADE_IMAGE%d", s + 1);
-    w.screen().setTexture("IMAGEBOX1", art);
+    w.screen().setTexture("IMAGEBOX1", seriesArt(s));
     const bool locked = !progress_->open(s);
     w.screen().setVisible("LOCKED", locked);
     w.screen().setVisible("LOCKEDBOX", locked);
@@ -159,6 +267,10 @@ void ArcadeScreens::openRaces(play::FrontEndWindow& w) {
                    : t == "p2p" || p2pRoute ? line(kPointToPoint)
                    : t == "sprint"          ? line(kSprint)
                                             : line(kCircuit);
+        }
+        if (r && !r->name.empty()) {
+            const std::string own = assets::portText(r->name);
+            type = own.empty() ? r->name : own;
         }
         captions.push_back(std::to_string(i + 1) + " " + type);
         frontend::MenuItem item;
@@ -232,12 +344,15 @@ void ArcadeScreens::showRace(play::FrontEndWindow& w) {
         if (map_) map_->select(r->location);
     }
     // The challenges show their target instead of the opponents.
-    const bool challenge = type == "timedlap" || type == "perfectlap" || type == "speed" || type == "showoff";
+    const bool challenge =
+        type == "timedlap" || type == "perfectlap" || type == "speed" || type == "showoff" || r->finishSpeed > 0.0f;
     for (const char* id : {"OPPONENTS", "OPPONENTSTEXT"}) w.screen().setVisible(id, !challenge);
     for (const char* id : {"TARGET", "TARGETVAL"}) w.screen().setVisible(id, challenge);
     if (challenge) {
         std::string target;
-        if (type == "speed") {
+        if (r->finishSpeed > 0.0f) {
+            target = std::to_string(int(r->finishSpeed)) + " " + line(kMph);
+        } else if (type == "speed") {
             target = std::to_string(int(r->challenge)) + " " + line(kMph);
         } else if (type == "showoff") {
             target = core::withThousands(int(r->challenge));
@@ -284,9 +399,7 @@ int ArcadeScreens::previewBhp(const assets::ArcadeRace& race) {
 
 void ArcadeScreens::openLoading(play::FrontEndWindow& w, bool afterRace, game::LoadingTips& tips) {
     // The tip by type (game::LoadingTips); the series' art.
-    char art[32];
-    std::snprintf(art, sizeof art, "UI_ARCADE_IMAGE%d", series_ + 1);
-    w.screen().setTexture("IMAGEBOX1", afterRace ? "" : art);
+    w.screen().setTexture("IMAGEBOX1", afterRace ? "" : seriesArt(series_));
     const assets::ArcadeRace* r = chosenRace();
     const size_t tip = tips.pick({r ? game::raceSpec(*r).type : std::string(), false, false});
     w.screen().setText("TIP_MSG", line(tip));
@@ -325,14 +438,13 @@ void ArcadeScreens::openResults(play::FrontEndWindow& w) {
     if (news_.newSeries) title = kNewSeries;
     if (news_.finalRaceUnlocked) title = kFinal;
     if (news_.arcadeComplete) title = kArcade;
-    w.screen().setText("TITLE2", title ? line(title) : "");
+    const bool allChallenges = challenges_ && news_.arcadeComplete;
+    w.screen().setText("TITLE2", allChallenges ? assets::portText("challenges.complete") : title ? line(title) : "");
     const bool special = progress_->kind(series_) != game::ArcadeProgress::Kind::Normal;
-    w.screen().setText("COMMENT", title && !special ? line(title + 1) : "");
+    w.screen().setText("COMMENT", title && !special && !allChallenges ? line(title + 1) : "");
     w.screen().setMultiline("COMMENT", true);
-    char art[32];
-    std::snprintf(art, sizeof art, "UI_ARCADE_IMAGE%d", series_ + 1);
-    w.screen().setTexture("IMAGEBOX1", art);
-    w.screen().setTexture("IMAGEBOX2", art);
+    w.screen().setTexture("IMAGEBOX1", seriesArt(series_));
+    w.screen().setTexture("IMAGEBOX2", seriesArt(series_));
 }
 
 ArcadeScreens::Choice ArcadeScreens::stepRaces(play::FrontEndWindow& w, frontend::UiCode code) {

@@ -129,7 +129,8 @@ KeyScript::KeyScript(const std::string& script) {
         }
         // "word:seconds": a key or pad button held that long ("arcade:<n>"
         // is a command).
-        if (const size_t colon = word.find(':'); colon != std::string::npos && word.rfind("arcade:", 0) != 0) {
+        if (const size_t colon = word.find(':');
+            colon != std::string::npos && word.rfind("arcade:", 0) != 0 && word.rfind("challenge:", 0) != 0) {
             char* held = nullptr;
             const double hold = std::strtod(word.c_str() + colon + 1, &held);
             if (!held || *held != '\0' || hold <= 0) throw std::invalid_argument("--keys: bad hold '" + word + "'");
@@ -146,7 +147,7 @@ KeyScript::KeyScript(const std::string& script) {
         } else if (word == "quit") {
             s.kind = Step::Kind::Quit;
         } else if (word == "event" || word == "pinkslip" || word == "teamrace" || word == "start" ||
-                   word.rfind("arcade:", 0) == 0) {
+                   word.rfind("arcade:", 0) == 0 || word.rfind("challenge:", 0) == 0) {
             s.kind = Step::Kind::Command;
             s.screen = word;
         } else if (word == "pad_unplug" || word == "pad_plug") {

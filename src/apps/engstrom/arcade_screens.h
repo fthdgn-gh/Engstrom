@@ -7,6 +7,7 @@
 
 #include "assets/car/car_defs.h"
 #include "assets/frontend/arcade_races.h"
+#include "assets/frontend/challenge_series.h"
 #include "frontend/ui_input.h"
 #include "game/arcade/arcade_progress.h"
 #include "game/race/loading_tips.h"
@@ -17,6 +18,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -36,6 +38,10 @@ public:
     // `widescreen`: the game's option (the 3D views' lens).
     ArcadeScreens(gfx::Device& device, const std::string& installDir, const std::vector<std::string>& strings,
                   bool widescreen);
+    // The same lists over Engstrom's Challenge Series
+    // (docs/port/challenge-series.md) instead of the arcade's races.
+    ArcadeScreens(gfx::Device& device, const std::string& installDir, const std::vector<std::string>& strings,
+                  bool widescreen, assets::ChallengeList challenges);
     ~ArcadeScreens();
 
     // What a list's step asks of the front end.
@@ -46,6 +52,10 @@ public:
         Locked,  // a locked one: the NO sound
     };
 
+    // The Challenge Series' kinds, before the series: the series list's
+    // window, an entry for each kind; the series list then shows its own.
+    void openKinds(play::FrontEndWindow& w);
+    Choice stepKinds(play::FrontEndWindow& w, frontend::UiCode code);
     void openSeries(play::FrontEndWindow& w);
     Choice stepSeries(play::FrontEndWindow& w, frontend::UiCode code);
     void openRaces(play::FrontEndWindow& w);
@@ -75,16 +85,26 @@ public:
     const assets::ArcadeRace* chosenRace() const { return progress_ ? progress_->race(series_, race_) : nullptr; }
     game::ArcadeProgress* progress() { return progress_.get(); }
     const assets::ArcadeRaces& races() const { return races_; }
+    // The Challenge Series' progress: the ids won, as the profile keeps them.
+    void setChallengesWon(const std::vector<std::string>& won);
+    std::vector<std::string> challengesWon() const;
+    bool choose(const std::string& challenge);  // (testing) by its id, locked or not
 
 private:
+    std::string seriesArt(int series) const;  // UI_ARCADE_IMAGE<n>, a challenge series' own
     std::string line(size_t n) const;
     std::string seriesName(int series) const;
     void showSeries(play::FrontEndWindow& w);
+    void showKind(play::FrontEndWindow& w);
+    std::string kindName(const std::string& type) const;
     void showRace(play::FrontEndWindow& w);
     int previewBhp(const assets::ArcadeRace& race);                     // game::arcadePreviewBhp, kept per race
     const assets::CarLook& playerLook(const assets::ArcadeRace& race);  // the race's dress for it, kept per race
 
     const std::vector<std::string>& strings_;
+    std::optional<assets::ChallengeList> challenges_;  // the Challenge Series' lists
+    std::vector<std::string> wonBefore_;               // as last read
+    std::string kind_;                                 // the kind chosen: a ChallengeSeries::type
     assets::ArcadeRaces races_;
     std::unique_ptr<game::ArcadeProgress> progress_;
     assets::CarDefs cars_;

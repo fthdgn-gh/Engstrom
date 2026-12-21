@@ -6,6 +6,7 @@
 // docs/formats/front-end.md.
 
 #include "arcade_screens.h"
+#include "assets/frontend/challenge_series.h"
 #include "assets/frontend/languages.h"
 #include "career_advice_screen.h"
 #include "career_after_race.h"
@@ -267,6 +268,12 @@ public:
     void setCareerProfile(CareerScreens::Profile profile) { career_.setProfile(std::move(profile)); }
     // The player's arcade progress from the original game's profile.
     void loadArcadeSave(const assets::ArcadeSave& save);
+    // The Challenge Series' progress: the ids won, the driver's; `save`
+    // keeps them after each challenge.
+    void setChallengeProgress(const std::vector<std::string>& won) { challenges_.setChallengesWon(won); }
+    void setSaveChallenges(std::function<bool(const std::vector<std::string>&)> save) {
+        saveChallenges_ = std::move(save);
+    }
     // OPTIONS' DISPLAY: how the app changes the window (size, full screen,
     // the widescreen lenses), and the desktop's size the page offers.
     // `changeable`: false on a device that always draws its whole screen (no
@@ -326,6 +333,10 @@ private:
     void closeMessage();  // the box up, gone without an answer (JOINING GAME... once the host answered)
     // The main menu's MODS row (Engstrom's), before QUIT; once.
     void addModsRow(play::FrontEndWindow& w);
+    // A row of the port's own in the main menu, before row `at`.
+    void addMenuRow(play::FrontEndWindow& w, size_t at, const std::string& action, const std::string& caption);
+    // The arcade's lists or the Challenge Series': a flow window's `set`.
+    void useSeriesOf(const frontend::Flow::Entry& e);
     void stepMessage(frontend::UiCode code, float seconds);
     std::string text(const frontend::Flow::Entry& message) const;
     // The options' language taken up: the text read again, the windows built
@@ -371,6 +382,8 @@ private:
     play::FrontEndAudio audio_;
     play::MoviePlayer movies_;
     ArcadeScreens arcade_;
+    ArcadeScreens challenges_;          // the Challenge Series (docs/port/challenge-series.md)
+    ArcadeScreens* series_ = &arcade_;  // the one its windows show
     CustomScreens custom_;
     LanScreens lan_;
     OnlineScreens online_;
@@ -475,6 +488,7 @@ private:
     ProfileActions profileActions_;
     std::string deleteName_;  // the profile DELETE asks about
     std::function<bool(const assets::ArcadeSave&)> saveProgress_;
+    std::function<bool(const std::vector<std::string>&)> saveChallenges_;
     bool promptPad_ = false;    // the prompts show a pad's buttons
     bool promptTouch_ = false;  // ... or the screen's (setPromptTouch)
     bool savePending_ = false;  // EXTRAS' SAVE: the write the SAVING... window does
@@ -500,16 +514,16 @@ private:
     // A tap on a slider's - or +: the direction held this long (s).
     frontend::UiKeys touchHold_;
     float touchHoldSeconds_ = 0.0f;
-    bool touchHeld_ = false;      // ... a finger still on it (pressHold)
-    float touchHeldFor_ = 0.0f;   // ... how long so far
+    bool touchHeld_ = false;       // ... a finger still on it (pressHold)
+    float touchHeldFor_ = 0.0f;    // ... how long so far
     std::string touchHeldWindow_;  // ... on which window (another up: let go)
     // A tap's row or button taken now and chosen once drawn (its window's).
     play::FrontEndWindow::PointerOutcome later_;
-    std::string laterWindow_;  // "" none; kLaterMessage: the message box's YES / NO
+    std::string laterWindow_;                           // "" none; kLaterMessage: the message box's YES / NO
     std::string kindOf(const std::string& name) const;  // a window's kind in the flow file (lower case)
-    std::string barWindow_;  // the window whose bar a finger holds
-    bool turning_ = false;   // ... no bar: a car's view it turns
-    float turnX_ = 0, turnY_ = 0, turnHeight_ = 1;  // ... where it was last, the screen's height
+    std::string barWindow_;                             // the window whose bar a finger holds
+    bool turning_ = false;                              // ... no bar: a car's view it turns
+    float turnX_ = 0, turnY_ = 0, turnHeight_ = 1;      // ... where it was last, the screen's height
     static constexpr const char* kLaterMessage = "\x01message";
     bool laterStepped_ = false, laterDrawn_ = false;
     std::function<void()> saveOptions_;

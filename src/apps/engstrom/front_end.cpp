@@ -73,6 +73,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       audio_(settings.gameDir),
       movies_(device, settings.gameDir),
       arcade_(device, settings.gameDir, strings_, settings.widescreen),
+      challenges_(device, settings.gameDir, strings_, settings.widescreen, assets::loadChallenges()),
       custom_(device, settings.gameDir, strings_, settings.widescreen, *arcade_.progress(), arcade_.races()),
       lan_(device, strings_, settings.gameDir, settings.widescreen, custom_),
       online_(strings_, jetText_, lan_),
@@ -162,11 +163,13 @@ void FrontEnd::opened(const std::string& name) {
         if (!e->get("overlay").empty()) navigator_.request(frontend::Navigator::Move::Overlay, e->get("overlay"));
         // The arcade lists fill themselves from the races and the progress.
         const std::string kind = core::toLower(e->get("kind"));
+        useSeriesOf(*e);
         if (kind == "arcadeseries") {
-            arcade_.openSeries(w);
+            series_->openSeries(w);
             arcadeTutorialAsked_ = false;  // the question comes again on this visit
         }
-        if (kind == "arcaderaces") arcade_.openRaces(w);
+        if (kind == "arcadekinds") series_->openKinds(w);
+        if (kind == "arcaderaces") series_->openRaces(w);
         // A win since: the game's autosave, AUTOSAVING... on top of the list
         // (docs/formats/saves.md, "The port").
         if ((kind == "arcadeseries" || kind == "arcaderaces") && arcadeAutosave_) {
@@ -174,7 +177,7 @@ void FrontEnd::opened(const std::string& name) {
             autosaveNotice_ = true;
             navigator_.request(frontend::Navigator::Move::Open, "autosave");
         }
-        if (kind == "arcadeloading") arcade_.openLoading(w, afterRace_, loadingTips_);
+        if (kind == "arcadeloading") series_->openLoading(w, afterRace_, loadingTips_);
         // Custom race's screens (shared in the LAN game: its screens after them).
         if (kind == "customgroups") {
             custom_.openGroups(w);
@@ -473,12 +476,17 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "cheats") extras_.openCheats(w);
         if (kind == "customloading") custom_.openLoading(w, loadingTips_);
         if (kind == "careerloading") openCareerLoading(w);
-        if (kind == "arcaderesults") arcade_.openResults(w);
+        if (kind == "arcaderesults") series_->openResults(w);
         // OPTIONS: its menu, and each page. The backdrop opens its window on
         // top (`open`).
         if (kind == "optionsmenu") optionsScreens_.openMenu(w);
         if (kind == "menu" && core::toLower(name) == "menu") {
             addModsRow(w);
+            // CHALLENGE SERIES under the arcade's row (made once too).
+            const frontend::Menu* menu = w.menus().find("MENU");
+            const int arcade = menu ? menu->find("instant") : -1;
+            if (arcade >= 0 && menu->find("challenges") < 0 && challenges_.progress()->seriesCount() > 0)
+                addMenuRow(w, size_t(arcade) + 1, "challenges", assets::portText("challenges.menu"));
         }
         if (kind == "mods" && mods_) mods_->open(w);
         if (kind == "optionssongs") {
@@ -703,18 +711,28 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
     return out;
 }
 
+void FrontEnd::useSeriesOf(const frontend::Flow::Entry& e) {
+    if (core::toLower(e.get("kind")).rfind("arcade", 0) != 0) return;
+    series_ = e.get("set") == "challenges" ? &challenges_ : &arcade_;
+}
+
 void FrontEnd::addModsRow(play::FrontEndWindow& w) {
-    frontend::Menu* menu = w.menus().find("MENU");
+    const frontend::Menu* menu = w.menus().find("MENU");
     if (!mods_ || !menu || menu->find("mods") >= 0) return;  // made once; the window is kept
+    const int quit = menu->find("quit");
+    addMenuRow(w, quit >= 0 ? size_t(quit) : menu->items().size(), "mods", assets::portText("mods.menu"));
+}
+
+void FrontEnd::addMenuRow(play::FrontEndWindow& w, size_t at, const std::string& action, const std::string& caption) {
+    frontend::Menu* menu = w.menus().find("MENU");
+    if (!menu) return;
     std::vector<frontend::MenuItem> items = menu->items();
     std::vector<std::string> captions = w.screen().menuCaptions("MENU");
-    const int quit = menu->find("quit");
-    const size_t at = quit >= 0 ? size_t(quit) : items.size();
     frontend::MenuItem row;
-    row.action = "mods";
+    row.action = action;
     items.insert(items.begin() + std::ptrdiff_t(at), row);
     captions.resize(std::max(captions.size(), at));
-    captions.insert(captions.begin() + std::ptrdiff_t(at), assets::portText("mods.menu"));
+    captions.insert(captions.begin() + std::ptrdiff_t(at), caption);
     w.screen().setMenuItems("MENU", captions);
     menu->setItems(items);
     // A bar behind it, as the rows' (BACKMENU follows MENU).
@@ -759,6 +777,7 @@ void FrontEnd::closeMessage() {
 void FrontEnd::applyDisplay(const game::Options& o) {
     settings_.widescreen = o.widescreen;
     arcade_.setWidescreen(o.widescreen);
+    challenges_.setWidescreen(o.widescreen);
     custom_.setWidescreen(o.widescreen);
     lan_.setWidescreen(o.widescreen);
     careerSetUp_.setWidescreen(o.widescreen);
@@ -1109,6 +1128,7 @@ void FrontEnd::releaseForRace() {
     gridWalk_.releaseViews();
     betScene_.releaseViews();
     arcade_.releaseViews();
+    challenges_.releaseViews();
     custom_.releaseViews();
     events_.releaseViews();
     careerSetUp_.releaseViews();
@@ -1767,6 +1787,7 @@ void FrontEnd::applyCheat(const std::string& effect) {
     if (effect == "full-crew") career_.cheat([](gc::Career& c, const std::string& n) { gc::cheatFullCrew(c, n); });
     if (effect == "win-all") {
         arcade_.setWinAll();
+        challenges_.setWinAll();
         events_.setWinAll();
     }
     if (effect == "all") career_.cheat([](gc::Career& c, const std::string& n) { gc::cheatAll(c, n); });
@@ -2290,16 +2311,17 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             sounds_.play("CLICK");
             go(next);
         }
-    } else if (kind == "arcadeseries" || kind == "arcaderaces") {
+    } else if (kind == "arcadekinds" || kind == "arcadeseries" || kind == "arcaderaces") {
         play::FrontEndWindow& w = window(name);
-        const ArcadeScreens::Choice c =
-            kind == "arcadeseries" ? arcade_.stepSeries(w, code) : arcade_.stepRaces(w, code);
+        const ArcadeScreens::Choice c = kind == "arcadekinds"    ? series_->stepKinds(w, code)
+                                        : kind == "arcadeseries" ? series_->stepSeries(w, code)
+                                                                 : series_->stepRaces(w, code);
         if (c == ArcadeScreens::Choice::Locked) sounds_.play("NO");
         if (c != ArcadeScreens::Choice::Back && c != ArcadeScreens::Choice::Enter) return;
         sounds_.play("CLICK");
         // A Show Off race: VIEW SHOWOFF TUTORIAL? once per visit of the
         // series list; either way the race then loads.
-        const assets::ArcadeRace* race = arcade_.chosenRace();
+        const assets::ArcadeRace* race = series_->chosenRace();
         if (kind == "arcaderaces" && c == ArcadeScreens::Choice::Enter && race &&
             core::toLower(race->type) == "showoff" && !arcadeTutorialAsked_) {
             arcadeTutorialAsked_ = true;
@@ -2500,15 +2522,15 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
             const assets::ArcadeRace* scripted = scriptedRace_ ? arcade_.races().find(scriptedRace_) : nullptr;
             if (!customRace_ && scripted) {
                 wantedSpec_ = game::raceSpec(*scripted);
-            } else if (!customRace_ && arcade_.chosenRace()) {
-                wantedSpec_ = game::raceSpec(*arcade_.chosenRace());
+            } else if (!customRace_ && series_->chosenRace()) {
+                wantedSpec_ = game::raceSpec(*series_->chosenRace());
             }
         }
     } else if (kind == "arcaderesults") {
         if (code != frontend::UiCode::Select && code != frontend::UiCode::Back) return;
         sounds_.play("CLICK");
         // A series just completed goes back to the series list.
-        if (auto route = flow_.route(name, arcade_.news().seriesComplete ? "complete" : "ok")) follow(*route);
+        if (auto route = flow_.route(name, series_->news().seriesComplete ? "complete" : "ok")) follow(*route);
     } else if (kind == "optionssongs") {
         // SOUNDTRACKS: ticks kept as they change; DONE or BACK back to AUDIO.
         if (!songs_) return;
@@ -3253,6 +3275,10 @@ void FrontEnd::scriptCommand(const std::string& command) {
         scriptedRace_ = number;
         if (auto route = flow_.route(top, "select")) follow(*route);
     }
+    if (command.rfind("challenge:", 0) == 0 && e && series_ == &challenges_ &&
+        core::toLower(e->get("kind")) == "arcaderaces" && challenges_.choose(command.substr(10))) {
+        if (auto route = flow_.route(top, "select")) follow(*route);
+    }
 }
 
 void FrontEnd::careerNext(const std::string& from) {
@@ -3343,10 +3369,14 @@ void FrontEnd::raceEnded(const std::vector<game::ArcadeProgress::Result>& result
     // nor does a race a test script picked.
     const bool judged = !customRace_ && !scriptedRace_;
     scriptedRace_ = 0;
-    afterRaceNews_ = judged && arcade_.finishRace(results).any();
-    if (judged) saveArcadeProgress();
+    afterRaceNews_ = judged && series_->finishRace(results).any();
+    if (judged && series_ == &challenges_) {
+        if (saveChallenges_ && challenges_.won()) saveChallenges_(challenges_.challengesWon());
+    } else if (judged) {
+        saveArcadeProgress();
+    }
     // (The game autosaves a win's progress as the lists come back.)
-    if (judged && arcade_.won() && saveProgress_) arcadeAutosave_ = true;
+    if (judged && series_->won() && saveProgress_) arcadeAutosave_ = true;
     afterRace_ = true;
     opened(navigator_.top());
 }
@@ -3359,7 +3389,7 @@ void FrontEnd::draw(gfx::Device& device, float width, float height, float second
     const std::string top = navigator_.top();
     const frontend::Flow::Entry* e = top.empty() ? nullptr : flow_.window(top);
     const std::string topKind = e ? core::toLower(e->get("kind")) : std::string();
-    if (topKind == "arcaderaces") arcade_.stepRaceViews(window(top), frameSeconds);
+    if (topKind == "arcaderaces") series_->stepRaceViews(window(top), frameSeconds);
     if (topKind == "careercalendar" && career_.calendar()) career_.calendar()->animate(window(top), frameSeconds);
     if (topKind == "careercars") events_.stepViews(window(top), frameSeconds);
     if (topKind == "onlinecareercars" || topKind == "onlinecareergrid")

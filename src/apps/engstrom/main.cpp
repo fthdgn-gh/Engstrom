@@ -20,6 +20,7 @@
 #include "core/text.h"
 #include "front_end.h"
 #include "frontend/flow.h"
+#include "game/arcade/challenge_progress.h"
 #include "gfx/device.h"
 #include "input/actions.h"
 #include "input/prompt_device.h"
@@ -428,11 +429,27 @@ SessionEnd runSession(Session& session) {
     std::string current = options.profile;
     if (current.empty() && profiles.names().size() == 1) current = profiles.names()[0];
     if (const auto save = profiles.readArcade(current)) frontEnd.loadArcadeSave(*save);
+    // The driver's Challenge Series: their profile's engstrom.dat.
+    const auto takeChallenges = [&] {
+        std::vector<std::string> won;
+        const auto own = current.empty() ? std::nullopt : profiles.readOwn(current);
+        try {
+            if (own && own->count("ChallengeSeries")) won = game::readChallengeSection(own->at("ChallengeSeries"));
+        } catch (const std::exception& e) {
+            core::logWarning("profile " + current + ": " + e.what());
+        }
+        frontEnd.setChallengeProgress(won);
+    };
+    takeChallenges();
+    frontEnd.setSaveChallenges([&](const std::vector<std::string>& won) {
+        return !current.empty() && profiles.writeOwn(current, "ChallengeSeries", game::writeChallengeSection(won));
+    });
     // A driver taken up: their options, as the game's profile load reads
     // them (docs/formats/saves.md, "settings.dat").
     const auto takeUp = [&](const std::string& name) {
         current = name;
         options.profile = name;
+        takeChallenges();
         if (const auto own = profiles.settings(name); own && game::applyGameSettings(*own, options)) {
             frontEnd.optionsChanged();
         }
@@ -476,6 +493,7 @@ SessionEnd runSession(Session& session) {
         if (!profiles.remove(name)) return false;
         if (core::toLower(name) == core::toLower(current)) {
             current.clear();
+            takeChallenges();
             options.profile.clear();
             saveOptions();
         }

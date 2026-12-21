@@ -157,6 +157,7 @@ on.career_continue = "goto cmsnewcont"
 on.career_new      = "goto demoflyby"
 on.career_failed   = "message career_failed"
 on.instant = "goto arcade_championship"
+on.challenges = "goto challenge_kinds"  # Engstrom's own row
 on.custom  = "goto instant_manu"
 on.multi   = "goto multi"
 on.online = "goto online_logon_gs"  # the code reads the login first: one of the two below
@@ -609,6 +610,45 @@ on.news = "goto arcade_results"
 kind        = "ArcadeResults"
 on.ok       = "goto arcade_race"
 on.complete = "goto arcade_championship"
+
+# --- The Challenge Series -----------------------------------------------------------
+# Engstrom's own challenges (config/challenge-series.toml) in the arcade's
+# windows: `set` picks whose series they show (docs/port/challenge-series.md).
+[window.challenge_kinds]
+kind      = "ArcadeKinds"
+set       = "challenges"
+ui        = "arcade_championship"
+on.select = "goto challenge_series"
+on.back   = "goto menu"
+
+[window.challenge_series]
+kind      = "ArcadeSeries"
+set       = "challenges"
+ui        = "arcade_championship"
+on.select = "goto challenge_race"
+on.back   = "goto challenge_kinds"
+
+[window.challenge_race]
+kind      = "ArcadeRaces"
+set       = "challenges"
+ui        = "arcade_race"
+on.select = "goto challenge_loading"
+on.back   = "goto challenge_series"
+
+[window.challenge_loading]
+kind    = "ArcadeLoading"
+set     = "challenges"
+ui      = "arcade_loading"
+overlay = "arcade_loader_anim"
+on.done = "goto challenge_race"
+on.news = "goto challenge_results"
+
+[window.challenge_results]
+kind        = "ArcadeResults"
+set         = "challenges"
+ui          = "arcade_results"
+on.ok       = "goto challenge_race"
+on.complete = "goto challenge_series"
 
 # --- Multiplayer ------------------------------------------------------------------
 # The console versions' menu (docs/formats/split-screen.md; the PC game's

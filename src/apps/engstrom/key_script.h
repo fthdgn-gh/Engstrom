@@ -18,6 +18,8 @@
 //   teamrace                                    the same, the next team race
 //   start                                       on the grid walk: the focus on
 //                                               START RACE
+//   challenge:<id>                              on the Challenge Series' race list:
+//                                               run it, locked or not (speed-1/3)
 //   pad_a, pad_b, pad_x, pad_y, pad_up, pad_down, pad_left, pad_right,
 //   pad_start, pad_back, pad_lb, pad_rb, pad_lt, pad_rt
 //                                               tap a virtual pad's button
@@ -71,7 +73,20 @@ public:
 
 private:
     struct Step {
-        enum class Kind { Key, Pad, PadConnected, Tap, Hover, Wheel, Wait, Until, Shot, Quit, Command, Text } kind = Kind::Wait;
+        enum class Kind {
+            Key,
+            Pad,
+            PadConnected,
+            Tap,
+            Hover,
+            Wheel,
+            Wait,
+            Until,
+            Shot,
+            Quit,
+            Command,
+            Text
+        } kind = Kind::Wait;
         std::string screen;      // Until
         std::string onlyOn;      // if:<screen>: the step only on that screen
         bool connected = false;  // PadConnected
