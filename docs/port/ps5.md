@@ -170,8 +170,8 @@ its files first and never pushes.
 
 - Names on the internet (GET MODS, online play): the SDK's `getaddrinfo`
   found none (2026-12-20). It asks the console's resolver without starting
-  the network, with no time limit given, and drops the resolver's error, so
-  Engstrom now asks `sceNetResolver*` itself (`net::lookUpIpv4`). Not tried
+  the network and drops the resolver's error, so Engstrom now starts the
+  network and asks `sceNetResolver*` itself (`net::lookUpIpv4`). Not tried
   on a console yet; if it still fails, the message under GET MODS names the
   call and its code.
 - **A crash** (2026-11-28, reported at the end of the session; not looked

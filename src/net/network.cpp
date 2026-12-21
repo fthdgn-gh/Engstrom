@@ -20,8 +20,8 @@
 #endif
 #if defined(__PROSPERO__)
 #include <cstdio>
-// libSceNet's name lookup, which the SDK exports without a header. Sizes in
-// bytes, the time to wait in microseconds, the address in network order.
+// libSceNet's name lookup, which the SDK exports without a header; declared,
+// and called with the resolver's own limits (0), as in the SDK's netdb.c.
 extern "C" {
 int sceNetInit(void);
 int sceNetPoolCreate(const char* name, int size, int flags);
@@ -84,7 +84,7 @@ uint32_t lookUpIpv4(const std::string& host, std::string* error) {
         const int resolver = result = sceNetResolverCreate("engstrom_lookup", pool, 0);
         if (resolver >= 0) {
             step = "sceNetResolverStartNtoa";
-            result = sceNetResolverStartNtoa(resolver, host.c_str(), &address, 5 * 1000 * 1000, 2, 0);
+            result = sceNetResolverStartNtoa(resolver, host.c_str(), &address, 0, 0, 0);
             sceNetResolverDestroy(resolver);
         }
         sceNetPoolDestroy(pool);
