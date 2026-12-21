@@ -243,6 +243,12 @@ instead, when that can be drawn.
 Tracks are streamed as they play; a menu track that cannot be decoded is
 dropped from the turn, and with none left the game's loop plays.
 
+## Challenges
+
+A mod adds series of five challenges (time trial, perfect lap, speed, speed
+sprint) to the main menu's CHALLENGE SERIES with a
+`config/challenge-series.toml`: [challenge-series.md](challenge-series.md).
+
 ## Game modes
 
 A mode mod appears where the game offers its own: Time Trial, for one,

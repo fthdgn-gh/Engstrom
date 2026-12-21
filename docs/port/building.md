@@ -150,7 +150,9 @@ The game's testing options (developer builds only):
   button held) and `wheel:<notches>` turns its wheel (window fractions;
   docs/port/touch.md). On the
   arcade race list, `arcade:<n>` runs arcade race n (any series; the
-  result is not judged, so the profile's progress stays). For example, untick
+  result is not judged, so the profile's progress stays); on a Challenge
+  Series list, `challenge:<id>` runs that challenge (judged and saved:
+  challenge-series.md). For example, untick
   the first soundtrack and audition the second:
 
   ```sh
@@ -374,6 +376,8 @@ build/linux-x64/src/apps/replaycheck/replaycheck <game-folder> tests/replays [--
 # Run every arcade race without graphics, all cars on the stand-in AI (a check that races finish).
 # --trace <car> prints one car's state every half second.
 build/linux-x64/src/apps/racecheck/racecheck <game-folder> [--trace <car>] [race numbers...]
+# Compare the Challenge Series' targets with the AI's runs (without --check: write them).
+python tools/challenge_targets.py build/linux-x64/src/apps/challengecheck/challengecheck <game-folder> --check
 
 # See what the action layer reads from your keyboard, gamepads and wheels
 # (--player 2: the second gamepad; --controls: your bindings; --rumble: test motors;

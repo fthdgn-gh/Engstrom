@@ -321,6 +321,11 @@ the same layout as `Controls`, written by player 2's CONTROLS page (their
 pause menu's OPTIONS). Without it, or with no driver in use, player 2
 drives with `settings.toml`'s `[player-2]` preset and `controls-2.toml`.
 
+**`ChallengeSeries`** (`game::writeChallengeSection` / `readChallengeSection`): the Challenge Series' wins
+([../port/challenge-series.md](../port/challenge-series.md)). Little-endian:
+the version (1), the number of wins, then each one's id (length, 32 bits, and
+its bytes), such as `time-trial-1/3`.
+
 ## Added cars
 
 `CMSGlobal.sav` keeps four tables per car of the game's car table (the
