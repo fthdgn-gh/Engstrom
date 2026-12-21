@@ -688,7 +688,10 @@ a tree (`core/zip_tree.h`) that `core::scanMods` serves through
 file is unpacked as it is read (music and movies a piece at a time), and
 names match in any case. Anything reading a mod's files must therefore go
 through `core::storage` (`core::GameFiles` and `core::soundFiles` do), never
-`std::filesystem`. A zip that cannot be read is listed on the MODS screen
+`std::filesystem`. Music and movies are best stored in the zip, not
+deflated (they hardly get smaller): going back in a deflated file unpacks it
+from its start again, as opening an Ogg does once (its length is read at its
+end). A zip that cannot be read is listed on the MODS screen
 with the reason.
 
 Folders on the Vita are made, checked and removed with the system's own
