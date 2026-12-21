@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <set>
 #include <stdexcept>
 
@@ -514,6 +515,20 @@ gfx::TextureId UiScreen::texture(const std::string& name) {
             return textures_[lower] = id;
         }
         core::logWarning("ui texture " + name + ".png: not a PNG this reads");
+    }
+    // Engstrom's own: data/ui/<name>.png beside config/.
+    if (lower.rfind("engstrom_", 0) == 0) {
+        uint32_t w = 0, h = 0;
+        std::vector<uint8_t> rgba;
+        const auto png = core::GameFiles::readFile(
+            (std::filesystem::path(core::layers().portDir) / "data" / "ui" / (lower + ".png")).string());
+        if (png && core::readPng(*png, w, h, rgba) && w > 0 && h > 0) {
+            id = device_.createTexture(gfx::TextureFormat::RGBA8, {{w, h, rgba.data(), rgba.size()}});
+            gfx::Sampler sampler;
+            sampler.addressU = sampler.addressV = gfx::AddressMode::Clamp;
+            samplers_[id] = sampler;
+            return textures_[lower] = id;
+        }
     }
     auto data = files_.read("textures\\" + lower + ".ddt");
     if (!data) data = files_.read("textures\\" + lower + "_" + assets::language().letter + ".ddt");
