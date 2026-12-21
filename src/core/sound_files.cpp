@@ -1,6 +1,7 @@
 #include "core/sound_files.h"
 
 #include "core/layers.h"
+#include "core/storage.h"
 #include "core/text.h"
 
 #include <algorithm>
@@ -11,6 +12,22 @@ namespace core {
 namespace fs = std::filesystem;
 
 namespace {
+
+void sortByName(std::vector<SoundFile>& files) {
+    std::sort(files.begin(), files.end(),
+              [](const SoundFile& a, const SoundFile& b) { return toLower(a.name) < toLower(b.name); });
+}
+
+// The sound files of a folder in a mod's zip, sorted.
+std::vector<SoundFile> listTree(const std::string& folder, const std::string& idPrefix) {
+    std::vector<SoundFile> out;
+    for (const std::string& name : storage::list(folder)) {
+        const std::string path = folder + "/" + name;
+        if (isSoundFile(name) && storage::isFile(path)) out.push_back({idPrefix + "/" + name, path, name});
+    }
+    sortByName(out);
+    return out;
+}
 
 // One source's folder (a mod's, the player's): its sound files, sorted.
 std::vector<SoundFile> listFolder(const fs::path& folder, const std::string& idPrefix) {
@@ -25,15 +42,8 @@ std::vector<SoundFile> listFolder(const fs::path& folder, const std::string& idP
         if (!isSoundFile(name)) continue;
         out.push_back({idPrefix + "/" + name, it->path().u8string(), name});
     }
-    std::sort(out.begin(), out.end(),
-              [](const SoundFile& a, const SoundFile& b) { return toLower(a.name) < toLower(b.name); });
+    sortByName(out);
     return out;
-}
-
-// `folder` under `base` matched ignoring case, as a path (none: empty).
-fs::path findFolder(const std::string& base, const std::string& folder) {
-    const std::string found = findIgnoringCase(base, folder);
-    return found.empty() ? fs::path() : fs::path(found);
 }
 
 std::string stem(const std::string& name) {
@@ -59,9 +69,9 @@ std::vector<SoundFile> soundFiles(const std::string& folder) {
         // A chosen option's file replaces the mod's own of the same name.
         std::vector<SoundFile> files;
         for (const std::string& f : mod.folders()) {
-            const fs::path dir = findFolder(f, folder);
+            const std::string dir = findIgnoringCase(f, folder);
             if (dir.empty()) continue;
-            for (SoundFile& s : listFolder(dir, mod.id)) {
+            for (SoundFile& s : storage::inTree(dir) ? listTree(dir, mod.id) : listFolder(dir, mod.id)) {
                 auto same = std::find_if(files.begin(), files.end(),
                                          [&](const SoundFile& x) { return toLower(x.name) == toLower(s.name); });
                 if (same != files.end())

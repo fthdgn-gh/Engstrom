@@ -77,6 +77,11 @@ target_link_libraries(zip_test PRIVATE engstrom_core)
 target_compile_options(zip_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME zip COMMAND zip_test)
 
+add_executable(zip_mod_test zip_mod_test.cpp)
+target_link_libraries(zip_mod_test PRIVATE engstrom_core)
+target_compile_options(zip_mod_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME zip_mod COMMAND zip_mod_test)
+
 add_executable(net_test net_test.cpp)
 target_link_libraries(net_test PRIVATE engstrom_net)
 target_compile_options(net_test PRIVATE ${ENGSTROM_WARNINGS})

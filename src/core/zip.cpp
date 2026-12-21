@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <set>
+#include <utility>
 
 namespace fs = std::filesystem;
 
@@ -35,13 +36,6 @@ void put32(std::vector<uint8_t>& out, uint32_t v) {
     put16(out, v & 0xffff);
     put16(out, v >> 16);
 }
-
-struct Entry {
-    std::string name;
-    uint16_t method = 0, flags = 0, madeBy = 0;
-    uint32_t crc = 0, packed = 0, size = 0, external = 0, offset = 0;
-    bool folder() const { return !name.empty() && name.back() == '/'; }
-};
 
 // A file read in pieces at given places.
 class Input {
@@ -72,7 +66,7 @@ bool fail(std::string* error, const std::string& why) {
     return false;
 }
 
-bool readDirectory(Input& in, std::vector<Entry>& out, uint32_t maxEntries, std::string* error) {
+bool readDirectory(Input& in, std::vector<ZipEntry>& out, uint32_t maxEntries, std::string* error) {
     // The end record: the last 22 bytes, or further back past a comment.
     const uint64_t back = std::min<uint64_t>(in.size(), 22 + 65535);
     std::vector<uint8_t> tail(size_t(back), 0);
@@ -97,7 +91,7 @@ bool readDirectory(Input& in, std::vector<Entry>& out, uint32_t maxEntries, std:
     for (uint16_t i = 0; i < count; ++i) {
         if (p + 46 > dir.size() || get32(&dir[p]) != kCentralHeader) return fail(error, "the zip's list is broken");
         const uint8_t* h = &dir[p];
-        Entry en;
+        ZipEntry en;
         en.madeBy = get16(h + 4);
         en.flags = get16(h + 8);
         en.method = get16(h + 10);
@@ -127,67 +121,21 @@ bool reservedName(const std::string& part) {
 }
 
 // Unpacks one entry's data into `path`, checking its size and CRC.
-bool unpackEntry(Input& in, const Entry& en, const fs::path& path, const ZipLimits& limits, uint64_t& written,
+bool unpackEntry(const std::string& zipPath, const ZipEntry& en, const fs::path& path, uint64_t& written,
                  uint64_t total, const std::function<bool(uint64_t, uint64_t)>& progress, std::string* error) {
-    uint8_t local[30];
-    if (!in.read(en.offset, local, sizeof local) || get32(local) != kLocalHeader)
-        return fail(error, en.name + ": its entry is broken");
-    uint64_t at = uint64_t(en.offset) + 30 + get16(local + 26) + get16(local + 28);
-    if (at + en.packed > in.size()) return fail(error, en.name + ": cut short");
+    ZipEntryReader reader(zipPath, en);
+    if (!reader.start(error)) return false;
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
     if (!out) return fail(error, en.name + ": cannot be written");
-
-    std::vector<uint8_t> source(kChunk), sink(kChunk);
-    uint32_t crc = uint32_t(crc32(0, nullptr, 0));
-    uint64_t done = 0, left = en.packed;
-    const auto emit = [&](const uint8_t* data, size_t n) {
-        done += n;
-        written += n;
-        if (done > en.size) return fail(error, en.name + ": larger than it says");
-        crc = uint32_t(crc32(crc, data, uInt(n)));
-        out.write(reinterpret_cast<const char*>(data), std::streamsize(n));
+    std::vector<uint8_t> chunk(size_t(std::min<uint64_t>(en.size, kChunk)));
+    do {
+        const size_t n = size_t(std::min<uint64_t>(en.size - reader.position(), kChunk));
+        if (!reader.read(chunk.data(), n, error)) return false;
+        out.write(reinterpret_cast<const char*>(chunk.data()), std::streamsize(n));
         if (!out) return fail(error, en.name + ": cannot be written");
+        written += n;
         if (progress && !progress(written, total)) return fail(error, "stopped");
-        return true;
-    };
-    if (en.method == 0) {
-        while (left > 0) {
-            const size_t n = size_t(std::min<uint64_t>(left, kChunk));
-            if (!in.read(at, source.data(), n)) return fail(error, en.name + ": cut short");
-            at += n, left -= n;
-            if (!emit(source.data(), n)) return false;
-        }
-    } else {
-        z_stream z{};
-        if (inflateInit2(&z, -MAX_WBITS) != Z_OK) return fail(error, "zlib");
-        int status = Z_OK;
-        while (status != Z_STREAM_END) {
-            if (z.avail_in == 0) {
-                const size_t n = size_t(std::min<uint64_t>(left, kChunk));
-                if (n == 0 || !in.read(at, source.data(), n)) {
-                    inflateEnd(&z);
-                    return fail(error, en.name + ": cut short");
-                }
-                at += n, left -= n;
-                z.next_in = source.data();
-                z.avail_in = uInt(n);
-            }
-            z.next_out = sink.data();
-            z.avail_out = uInt(sink.size());
-            status = ::inflate(&z, Z_NO_FLUSH);
-            if (status != Z_OK && status != Z_STREAM_END) {
-                inflateEnd(&z);
-                return fail(error, en.name + ": not a deflate stream");
-            }
-            if (!emit(sink.data(), sink.size() - z.avail_out)) {
-                inflateEnd(&z);
-                return false;
-            }
-        }
-        inflateEnd(&z);
-    }
-    if (done != en.size || crc != en.crc) return fail(error, en.name + ": damaged (size or CRC)");
-    (void)limits;
+    } while (reader.position() < en.size);
     return true;
 }
 
@@ -213,17 +161,18 @@ bool safeZipName(const std::string& name) {
     return true;
 }
 
-bool unpackZip(const std::string& zipPath, const std::string& dest, const ZipLimits& limits, std::string* error,
-               const std::function<bool(uint64_t, uint64_t)>& progress) {
+bool readZipList(const std::string& zipPath, const ZipLimits& limits, std::vector<ZipEntry>& out, std::string* error,
+                 uint64_t* zipSize) {
+    out.clear();
     Input in(zipPath);
     if (!in.ok()) return fail(error, "cannot open the zip");
-    std::vector<Entry> entries;
-    if (!readDirectory(in, entries, limits.maxEntries, error)) return false;
+    if (zipSize) *zipSize = in.size();
+    if (!readDirectory(in, out, limits.maxEntries, error)) return false;
 
-    // Every name and size checked before anything is written.
+    // Every name and size checked before anything is used.
     std::set<std::string> files, folders;  // lower case, without a trailing '/'
     uint64_t total = 0;
-    for (const Entry& en : entries) {
+    for (const ZipEntry& en : out) {
         if (!safeZipName(en.name)) return fail(error, "an unsafe name in the zip: " + en.name);
         if (en.flags & 1) return fail(error, en.name + ": encrypted");
         if (en.method != 0 && en.method != 8) return fail(error, en.name + ": packed in an unknown way");
@@ -246,6 +195,133 @@ bool unpackZip(const std::string& zipPath, const std::string& dest, const ZipLim
     for (const std::string& f : files) {
         if (folders.count(f)) return fail(error, "a file and a folder of the same name: " + f);
     }
+    return true;
+}
+
+// zlib's state, with the packed bytes read but not used yet.
+struct ZipEntryReader::Inflater {
+    z_stream z{};
+    std::vector<uint8_t> source;
+    bool ok = false, ended = false;
+    ~Inflater() {
+        if (ok) inflateEnd(&z);
+    }
+};
+
+ZipEntryReader::ZipEntryReader(const std::string& zipPath, ZipEntry entry)
+    : in_(fs::path(zipPath), std::ios::binary), entry_(std::move(entry)) {
+    if (!in_) return;
+    in_.seekg(0, std::ios::end);
+    zipSize_ = uint64_t(in_.tellg());
+}
+
+ZipEntryReader::~ZipEntryReader() = default;
+
+bool ZipEntryReader::readZip(uint64_t at, void* out, size_t n) {
+    if (at + n > zipSize_) return false;
+    in_.clear();
+    in_.seekg(std::streamoff(at));
+    in_.read(static_cast<char*>(out), std::streamsize(n));
+    return size_t(in_.gcount()) == n;
+}
+
+bool ZipEntryReader::start(std::string* error) {
+    if (data_ == 0) {
+        uint8_t local[30];
+        if (!readZip(entry_.offset, local, sizeof local) || get32(local) != kLocalHeader)
+            return fail(error, entry_.name + ": its entry is broken");
+        data_ = uint64_t(entry_.offset) + 30 + get16(local + 26) + get16(local + 28);
+        if (data_ + entry_.packed > zipSize_) return fail(error, entry_.name + ": cut short");
+    }
+    taken_ = position_ = 0;
+    crc_ = uint32_t(crc32(0, nullptr, 0));
+    whole_ = true;
+    finished_ = false;
+    if (entry_.method == 0) return true;
+    inflater_ = std::make_unique<Inflater>();
+    inflater_->source.resize(size_t(std::min<uint64_t>(std::max<uint32_t>(entry_.packed, 1), kChunk)));
+    inflater_->ok = inflateInit2(&inflater_->z, -MAX_WBITS) == Z_OK;
+    return inflater_->ok || fail(error, "zlib");
+}
+
+// Up to `n` bytes more; fewer only at the deflate stream's end.
+bool ZipEntryReader::unpack(uint8_t* out, size_t n, size_t& got, std::string* error) {
+    got = 0;
+    if (entry_.method == 0) {
+        got = size_t(std::min<uint64_t>(n, entry_.packed - taken_));
+        if (got > 0 && !readZip(data_ + taken_, out, got)) return fail(error, entry_.name + ": cut short");
+        taken_ += got;
+        return true;
+    }
+    Inflater& f = *inflater_;
+    while (got < n && !f.ended) {
+        if (f.z.avail_in == 0) {
+            const size_t more = size_t(std::min<uint64_t>(entry_.packed - taken_, f.source.size()));
+            // (With none left the stream may still end: zlib holds the last bits.)
+            if (more > 0 && !readZip(data_ + taken_, f.source.data(), more))
+                return fail(error, entry_.name + ": cut short");
+            taken_ += more;
+            f.z.next_in = f.source.data();
+            f.z.avail_in = uInt(more);
+        }
+        const size_t room = std::min<size_t>(n - got, 1u << 30);
+        f.z.next_out = out + got;
+        f.z.avail_out = uInt(room);
+        const int status = ::inflate(&f.z, Z_NO_FLUSH);
+        if (status == Z_BUF_ERROR) return fail(error, entry_.name + ": cut short");
+        if (status != Z_OK && status != Z_STREAM_END) return fail(error, entry_.name + ": not a deflate stream");
+        got += room - f.z.avail_out;
+        f.ended = status == Z_STREAM_END;
+    }
+    return true;
+}
+
+// At the entry's last byte: nothing after it, and the CRC the zip gives.
+bool ZipEntryReader::finish(std::string* error) {
+    uint8_t extra;
+    size_t got = 0;
+    if (!unpack(&extra, 1, got, error)) return false;
+    if (got != 0) return fail(error, entry_.name + ": larger than it says");
+    if (whole_ && crc_ != entry_.crc) return fail(error, entry_.name + ": damaged (size or CRC)");
+    finished_ = true;
+    return true;
+}
+
+bool ZipEntryReader::read(void* out, size_t n, std::string* error) {
+    if (n > entry_.size - position_) return fail(error, entry_.name + ": read past its end");
+    size_t got = 0;
+    if (n > 0) {
+        if (!unpack(static_cast<uint8_t*>(out), n, got, error)) return false;
+        if (got != n) return fail(error, entry_.name + ": damaged (size or CRC)");
+        if (whole_) crc_ = uint32_t(crc32_z(crc_, static_cast<const uint8_t*>(out), n));
+        position_ += n;
+    }
+    return position_ < entry_.size || finished_ || finish(error);
+}
+
+bool ZipEntryReader::seek(uint64_t position, std::string* error) {
+    if (position > entry_.size) return fail(error, entry_.name + ": read past its end");
+    if (position == position_) return true;
+    if (entry_.method == 0) {
+        taken_ = position_ = position;
+        whole_ = false;
+        return true;
+    }
+    if (position < position_ && !start(error)) return false;
+    std::vector<uint8_t> skipped(size_t(std::min<uint64_t>(position - position_, kChunk)));
+    while (position_ < position) {
+        const size_t n = size_t(std::min<uint64_t>(position - position_, skipped.size()));
+        if (!read(skipped.data(), n, error)) return false;
+    }
+    return true;
+}
+
+bool unpackZip(const std::string& zipPath, const std::string& dest, const ZipLimits& limits, std::string* error,
+               const std::function<bool(uint64_t, uint64_t)>& progress) {
+    std::vector<ZipEntry> entries;
+    if (!readZipList(zipPath, limits, entries, error)) return false;
+    uint64_t total = 0;
+    for (const ZipEntry& en : entries) total += en.size;
 
     std::error_code ec;
     const fs::path root = fs::path(dest);
@@ -253,7 +329,7 @@ bool unpackZip(const std::string& zipPath, const std::string& dest, const ZipLim
     std::string why;
     if (!makeFolders(root, &why)) return fail(error, "cannot make " + why);
     uint64_t written = 0;
-    for (const Entry& en : entries) {
+    for (const ZipEntry& en : entries) {
         const fs::path path = root / fs::path(en.folder() ? en.name.substr(0, en.name.size() - 1) : en.name);
         // Its folders (core/folders.h: the Vita's own calls there); a failure
         // names the folder and the system's reason.
@@ -262,7 +338,7 @@ bool unpackZip(const std::string& zipPath, const std::string& dest, const ZipLim
             return fail(error, "cannot make the folder " + why);
         }
         if (en.folder()) continue;
-        if (!unpackEntry(in, en, path, limits, written, total, progress, error)) {
+        if (!unpackEntry(zipPath, en, path, written, total, progress, error)) {
             removeFolder(root);
             return false;
         }

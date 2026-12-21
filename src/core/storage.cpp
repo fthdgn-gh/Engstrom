@@ -93,6 +93,16 @@ bool inTree(const std::string& path) {
     return treeOf(path, relative) != nullptr;
 }
 
+bool ignoresCase(const std::string& path) {
+    std::string relative;
+    if (const auto tree = treeOf(path, relative)) return tree->ignoresCase();
+#if defined(_WIN32) || defined(__vita__)
+    return true;
+#else
+    return false;
+#endif
+}
+
 std::unique_ptr<File> open(const std::string& path) {
     std::string relative;
     if (const auto tree = treeOf(path, relative)) return tree->open(relative);

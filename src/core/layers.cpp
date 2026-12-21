@@ -44,17 +44,7 @@ namespace {
 // The path's parts from `index` on, under `path`: the exact name first, then
 // every other entry of the same name in another case (on a case-sensitive
 // system "Audio" and "audio" can both be there; the file may be in either).
-// Whether the target's file system ignores case itself (Windows', the
-// Vita's memory card; a Mac's volume may not): a name not found as it is
-// asked for is then not there, and its folder need not be listed (slow on a
-// console's card, and a movie is looked for under seven extensions).
-#if defined(_WIN32) || defined(__vita__)
-constexpr bool kFilesIgnoreCase = true;
-#else
-constexpr bool kFilesIgnoreCase = false;
-#endif
-
-// (Through core::storage: the game's folder may be a tree a platform serves.)
+// (Through core::storage: the game's folder, or a mod, may be a tree.)
 bool findParts(const std::string& path, const std::vector<std::string>& parts, size_t index, std::string& out) {
     if (index == parts.size()) {
         out = path;
@@ -65,7 +55,7 @@ bool findParts(const std::string& path, const std::vector<std::string>& parts, s
         return path.empty() || path.back() == '/' || path.back() == '\\' ? path + name : path + "/" + name;
     };
     if (storage::kind(below(part)) != storage::Kind::None && findParts(below(part), parts, index + 1, out)) return true;
-    if (kFilesIgnoreCase && !storage::inTree(path)) return false;
+    if (storage::ignoresCase(path)) return false;
     const std::string wanted = toLower(part);
     for (const std::string& name : storage::list(path)) {
         if (name != part && toLower(name) == wanted && findParts(below(name), parts, index + 1, out)) return true;

@@ -5,7 +5,10 @@
 #include "net/catalog.h"
 #include "net/sha256.h"
 
+#include "core/mod_tree.h"
+#include "core/storage.h"
 #include "core/zip.h"
+#include "core/zip_tree.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -179,6 +182,40 @@ int main() {
               v2, [](uint64_t done, uint64_t) { return done < 50; }, &error) &&
               error == "stopped" && text(mods / "ex" / "config" / "ui.toml") == "# 2.0\n",
           "stopped: the mod as it was");
+
+    // Kept in its zip (as on the Vita): put in place, read, updated while an
+    // older one is served, removed.
+    {
+        const fs::path zmods = dir / "zipped" / "mods";
+        net::ModInstaller zipped(fetcher, zmods.string(), (dir / "zipped" / "work").string(), net::Keep::Zip);
+        const auto uiToml = [&] {
+            const auto tree = core::scanMods(zmods.string());
+            const auto data =
+                tree.size() == 1 ? core::storage::readAll(tree[0].mod.folder + "/config/ui.toml") : std::nullopt;
+            return data ? std::string(data->begin(), data->end()) : std::string("none");
+        };
+        uint64_t top = 0;
+        check(zipped.install(
+                  v1, [&](uint64_t done, uint64_t) { return (top = done), true; }, &error) &&
+                  fs::exists(zmods / "ex" / core::kZippedMod) && !fs::exists(zmods / "ex" / "mod.toml") &&
+                  top == v1.size,
+              "zipped: installed as its zip");
+        check(uiToml() == "# 1.0\n", "zipped: read from it, the mod in the zip's one folder");
+        const net::Installed z = net::installedAt(zmods.string(), "ex");
+        check(z.ours && z.version == "1.0", "zipped: known as ours, its version");
+        const std::string served = core::scanMods(zmods.string())[0].mod.folder;
+        const auto before = makeMod(server, "ex-3.zip", "ex", "3.0-longer", false);
+        check(zipped.install(before, {}, &error), "zipped: updated while served");
+        check(!core::storage::readAll(served + "/config/ui.toml"), "zipped: the old list reads nothing of the new zip");
+        check(uiToml() == "# 3.0-longer\n", "zipped: the new one after a scan");
+        net::CatalogMod other = makeMod(server, "other-z.zip", "other", "1", true);
+        other.id = "ex";
+        check(!zipped.install(other, {}, &error) && uiToml() == "# 3.0-longer\n" &&
+                  !fs::exists(dir / "zipped" / "work" / "ex.zip.part"),
+              "zipped: a zip of another mod refused, the mod as it was");
+        check(installer.install(v2, {}, &error) && zipped.remove("ex", &error) && !fs::exists(zmods / "ex"),
+              "zipped: removed");
+    }
 
     // A folder installed by hand: never touched.
     write(mods / "mine" / "mod.toml", "id = \"mine\"\n");

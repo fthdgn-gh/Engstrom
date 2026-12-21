@@ -674,12 +674,25 @@ with the User-Agent `Engstrom`.
 **The PS Vita** allows 10 folder levels below the device (`sceIoMkdir`
 refuses the 11th: `0x80010016`, found 2026-12-20), and `ux0:data/Engstrom/mods/`
 takes 3 of them: EX's HUD designs (`ex/mods/HUDs/options/design/<name>/ui/windows/`)
-would be the 11th, so GET MODS cannot install EX there and says so. The
-plan (the user's choice): on the Vita, keep a mod as its zip and read it
-from the zip as a tree (as `core::storage` serves Android's chosen
-folder), so no depth limit and no unpacking. Folders there are made,
-checked and removed with the system's own calls (`core/folders.h`):
-std::filesystem's `remove_all` fails on the Vita.
+would be the 11th. So there GET MODS keeps a mod as its zip
+(`net::Keep::Zip`): `mods/<folder>/mod.zip`, the marker beside it, updated
+and removed as an unpacked one is. Its names and `mod.toml` are checked
+before it is put in place.
+
+**A mod in its zip** is read where it is, on every target: a folder with no
+`mod.toml` that holds a `mod.zip` is the mod in it (the zip's top, or its
+one folder), with its own mods and options. So a mod copied to the Vita by
+hand goes in as `ux0:data/Engstrom/mods/<name>/mod.zip`. The zip's files are
+a tree (`core/zip_tree.h`) that `core::scanMods` serves through
+`core::storage`, as Android's chosen folder is: its list is read once, a
+file is unpacked as it is read (music and movies a piece at a time), and
+names match in any case. Anything reading a mod's files must therefore go
+through `core::storage` (`core::GameFiles` and `core::soundFiles` do), never
+`std::filesystem`. A zip that cannot be read is listed on the MODS screen
+with the reason.
+
+Folders on the Vita are made, checked and removed with the system's own
+calls (`core/folders.h`): std::filesystem's `remove_all` fails there.
 
 A `modcheck` tool, like `assetcheck`, reads a mod the way the port will and
 reports what it cannot use. The format pages in `docs/formats/` are the

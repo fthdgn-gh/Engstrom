@@ -3,7 +3,9 @@
 #include "core/byte_reader.h"
 #include "core/config_file.h"
 #include "core/folders.h"
+#include "core/storage.h"
 #include "core/text.h"
+#include "core/zip_tree.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -46,19 +48,53 @@ std::string quoted(const std::string& text) {
     return out + "\"";
 }
 
-ModNode scanFolder(const fs::path& folder, const std::string& path, int depth) {
+// The folders in `folder`, by name (case ignored).
+std::vector<std::string> foldersIn(const std::string& folder) {
+    std::vector<std::string> names;
+    if (storage::inTree(folder)) {
+        for (std::string& name : storage::list(folder)) {
+            if (storage::isFolder(folder + "/" + name)) names.push_back(std::move(name));
+        }
+    } else {
+        std::error_code ec;
+        for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+            if (it->is_directory(ec)) names.push_back(it->path().filename().string());
+        }
+    }
+    std::sort(names.begin(), names.end(),
+              [](const std::string& a, const std::string& b) { return toLower(a) < toLower(b); });
+    return names;
+}
+
+// `folder`: absolute, or in a mod's zip being served; `name`: its own.
+ModNode scanFolder(std::string folder, const std::string& name, const std::string& path, int depth) {
     ModNode node;
     node.path = path;
-    node.name = folder.filename().string();
-    std::error_code ec;
-    const fs::path manifest = folder / "mod.toml";
-    if (fs::is_regular_file(manifest, ec)) {
+    node.name = name;
+    if (!storage::isFile(folder + "/mod.toml") && storage::isFile(folder + "/" + kZippedMod)) {
+        // The mod in its zip, served beside it from now on (not at the zip's
+        // own path: the next scan must still find the zip there).
+        const std::string zip = folder + "/" + kZippedMod;
+        std::string error;
+        if (std::shared_ptr<storage::Tree> tree = openZippedMod(zip, &error)) {
+            folder += std::string("/@") + kZippedMod;
+            storage::mount(folder, std::move(tree));
+        } else {
+            node.isMod = true;
+            node.mod.folder = folder;
+            node.mod.path = path;
+            node.mod.id = node.mod.name = name;
+            node.manifest = {ModProblem::Kind::Manifest, std::string(kZippedMod) + ": " + error};
+            return node;
+        }
+    }
+    if (const auto manifest = storage::readAll(folder + "/mod.toml")) {
         node.isMod = true;
-        node.mod.folder = absolutePath(folder).string();
+        node.mod.folder = folder;
         node.mod.path = path;
         node.mod.id = node.name;
         std::string error;
-        if (!parseModManifest(readText(manifest), node.mod, &error)) {
+        if (!parseModManifest({manifest->begin(), manifest->end()}, node.mod, &error)) {
             node.manifest = {ModProblem::Kind::Manifest, error};
         }
         if (node.mod.name.empty()) node.mod.name = node.mod.id;
@@ -68,27 +104,19 @@ ModNode scanFolder(const fs::path& folder, const std::string& path, int depth) {
     // A mod's own mods are in its mods/ folder, as the user folder's are;
     // its other folders are its files. A folder with no mod.toml is a pack:
     // its subfolders are looked through.
-    fs::path inside = folder;
+    std::string inside = folder;
     std::string insidePath = path;
     if (node.isMod) {
         inside.clear();
-        for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
-            if (it->is_directory(ec) && toLower(it->path().filename().string()) == "mods") {
-                inside = it->path();
-                insidePath = path + "/" + inside.filename().string();
-            }
+        for (const std::string& sub : foldersIn(folder)) {
+            if (toLower(sub) != "mods") continue;
+            inside = folder + "/" + sub;
+            insidePath = path + "/" + sub;
         }
         if (inside.empty()) return node;
     }
-    std::vector<fs::path> subfolders;
-    for (fs::directory_iterator it(inside, ec), end; !ec && it != end; it.increment(ec)) {
-        if (it->is_directory(ec)) subfolders.push_back(it->path());
-    }
-    std::sort(subfolders.begin(), subfolders.end(), [](const fs::path& a, const fs::path& b) {
-        return toLower(a.filename().string()) < toLower(b.filename().string());
-    });
-    for (const fs::path& sub : subfolders) {
-        ModNode child = scanFolder(sub, insidePath + "/" + sub.filename().string(), depth + 1);
+    for (const std::string& sub : foldersIn(inside)) {
+        ModNode child = scanFolder(inside + "/" + sub, sub, insidePath + "/" + sub, depth + 1);
         if (child.isMod || !child.children.empty()) node.children.push_back(std::move(child));
     }
     return node;
@@ -122,15 +150,10 @@ std::vector<ModNode> scanMods(const std::string& modsDir) {
     std::vector<ModNode> out;
     std::error_code ec;
     if (!fs::is_directory(modsDir, ec)) return out;
-    std::vector<fs::path> folders;
-    for (fs::directory_iterator it(modsDir, ec), end; !ec && it != end; it.increment(ec)) {
-        if (it->is_directory(ec)) folders.push_back(it->path());
-    }
-    std::sort(folders.begin(), folders.end(), [](const fs::path& a, const fs::path& b) {
-        return toLower(a.filename().string()) < toLower(b.filename().string());
-    });
-    for (const fs::path& f : folders) {
-        ModNode node = scanFolder(f, f.filename().string(), 1);
+    std::string top = absolutePath(modsDir).generic_string();
+    while (top.size() > 1 && top.back() == '/') top.pop_back();
+    for (const std::string& name : foldersIn(top)) {
+        ModNode node = scanFolder(top + "/" + name, name, name, 1);
         if (node.isMod || !node.children.empty()) out.push_back(std::move(node));
     }
     return out;
@@ -365,8 +388,7 @@ void chooseOptions(Mod& mod, const std::map<std::string, std::string>& choices) 
     for (const ModOption& o : mod.options) {
         const ModOption::Choice& c = o.choices[size_t(chosen(mod, choices, o.id))];
         const std::string dir = findIgnoringCase(mod.folder, "options/" + o.id + "/" + c.id);
-        std::error_code ec;
-        if (!dir.empty() && fs::is_directory(dir, ec)) mod.overlays.push_back(dir);
+        if (!dir.empty() && storage::isFolder(dir)) mod.overlays.push_back(dir);
     }
 }
 

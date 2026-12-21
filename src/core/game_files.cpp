@@ -6,9 +6,6 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <map>
 #include <mutex>
 
@@ -25,18 +22,17 @@ std::optional<std::vector<uint8_t>> GameFiles::readFile(const std::string& path)
 }
 
 std::vector<GameFiles::ModFile> GameFiles::modFiles(const std::string& folder) {
-    namespace fs = std::filesystem;
     std::vector<ModFile> out;
     for (const Mod& mod : layers().mods) {
         std::string dir;
         for (const std::string& f : mod.folders()) {
             if (const std::string d = findIgnoringCase(f, folder); !d.empty()) dir = d;  // a choice's wins
         }
-        std::error_code ec;
-        if (dir.empty() || !fs::is_directory(dir, ec)) continue;
+        if (dir.empty()) continue;
         std::vector<ModFile> files;
-        for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
-            if (it->is_regular_file(ec)) files.push_back({mod.id, it->path().filename().string(), it->path().string()});
+        for (const std::string& name : storage::list(dir)) {
+            const std::string path = dir + "/" + name;
+            if (storage::isFile(path)) files.push_back({mod.id, name, path});
         }
         std::sort(files.begin(), files.end(),
                   [](const ModFile& a, const ModFile& b) { return toLower(a.name) < toLower(b.name); });

@@ -14,6 +14,7 @@ add_library(engstrom_core STATIC
     mod_tree.cpp
     version.cpp
     zip.cpp
+    zip_tree.cpp
     log.cpp
     sections.cpp
     sound_files.cpp

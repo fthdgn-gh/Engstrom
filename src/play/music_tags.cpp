@@ -1,6 +1,7 @@
 #include "play/music_tags.h"
 
 #include "core/log.h"
+#include "core/storage.h"
 
 #include <filesystem>
 #include <fstream>
@@ -59,13 +60,19 @@ MusicTags::~MusicTags() {
 }
 
 video::Tags MusicTags::get(const std::string& path) {
-    std::error_code ec;
-    const fs::path p = fs::u8path(path);
-    const uint64_t size = fs::file_size(p, ec);
-    const int64_t time = ec ? 0 : int64_t(fs::last_write_time(p, ec).time_since_epoch().count());
     const bool known = entries_.count(path) != 0;
     Entry& e = entries_[path];
     if (e.used) return e.tags;  // asked for already this run
+    uint64_t size = 0;
+    int64_t time = 0;
+    if (core::storage::inTree(path)) {  // in a mod's zip: its size alone tells
+        if (const auto file = core::storage::open(path)) size = file->size();
+    } else {
+        std::error_code ec;
+        const fs::path p = fs::u8path(path);
+        size = fs::file_size(p, ec);
+        time = ec ? 0 : int64_t(fs::last_write_time(p, ec).time_since_epoch().count());
+    }
     if (!known || e.size != size || e.time != time) {
         e.size = size;
         e.time = time;

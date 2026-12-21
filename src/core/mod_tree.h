@@ -6,6 +6,9 @@
 // depth. A mod may be a pack too: its own files, and mods in its own mods/
 // folder (laid out as the user folder's mods/ is).
 //
+// A folder with no mod.toml may hold a mod.zip instead: the mod, its own
+// mods too, read from the zip where it is (core/zip_tree.h).
+//
 // load-order.toml keeps every mod it knows, in load order, by its path in
 // the tree, each switched on or off (one off keeps its place). A mod it
 // does not name is new: on, loaded after the others. The MODS screen reads
@@ -25,7 +28,7 @@ namespace core {
 struct ModProblem {
     enum class Kind {
         None,
-        Manifest,   // its mod.toml is not TOML: `detail` the line and reason
+        Manifest,   // its mod.toml is not TOML, or its zip unreadable: `detail` the line and reason
         Needs,      // a mod it needs (`detail`, its id) is not loaded
         Conflicts,  // it conflicts with `detail` (an id), loaded before it
         Version,    // it needs Engstrom `detail` or later (its `engstrom`)

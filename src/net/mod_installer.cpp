@@ -8,6 +8,7 @@
 #include "core/layers.h"
 #include "core/text.h"
 #include "core/zip.h"
+#include "core/zip_tree.h"
 
 #include <filesystem>
 #include <fstream>
@@ -104,8 +105,8 @@ Offer offerFor(const CatalogMod& mod, const Installed& installed, const std::str
     return core::compareVersions(installed.version, mod.version) < 0 ? Offer::Update : Offer::UpToDate;
 }
 
-ModInstaller::ModInstaller(Fetcher& fetcher, std::string modsDir, std::string workDir)
-    : fetcher_(fetcher), modsDir_(std::move(modsDir)), workDir_(std::move(workDir)) {}
+ModInstaller::ModInstaller(Fetcher& fetcher, std::string modsDir, std::string workDir, Keep keep)
+    : fetcher_(fetcher), modsDir_(std::move(modsDir)), workDir_(std::move(workDir)), keep_(keep) {}
 
 bool ModInstaller::install(const CatalogMod& mod, const std::function<bool(uint64_t, uint64_t)>& progress,
                            std::string* error) {
@@ -127,7 +128,8 @@ bool ModInstaller::install(const CatalogMod& mod, const std::function<bool(uint6
     std::string why;
     fs::remove(zip, ec);
 
-    // The download, summed as it comes; half the bar.
+    // The download, summed as it comes; half the bar when it is unpacked after.
+    const uint64_t part = keep_ == Keep::Files ? 2 : 1;
     {
         std::ofstream out(zip, std::ios::binary | std::ios::trunc);
         if (!out) return fail(error, "cannot write " + zip.generic_string());
@@ -141,7 +143,7 @@ bool ModInstaller::install(const CatalogMod& mod, const std::function<bool(uint6
                 return bool(out) && !stopped;
             },
             [&](uint64_t done, uint64_t) {
-                if (progress && !progress(done / 2, mod.size)) stopped = true;
+                if (progress && !progress(done / part, mod.size)) stopped = true;
             },
             mod.size, error);
         out.close();
@@ -155,28 +157,50 @@ bool ModInstaller::install(const CatalogMod& mod, const std::function<bool(uint6
         }
     }
 
-    // Unpacked; the other half of the bar.
-    const bool unpacked =
-        core::unpackZip(zip.string(), fresh.string(), core::ZipLimits{}, &why, [&](uint64_t done, uint64_t total) {
-            return !progress || progress(mod.size / 2 + (total ? done * (mod.size / 2) / total : 0), mod.size);
-        });
-    fs::remove(zip, ec);
-    if (!unpacked) return fail(error, why);
-
-    // The mod: the zip's top, or its one folder.
+    // The mod to put in place: a folder holding the zip, or its files (the
+    // other half of the bar).
     fs::path root = fresh;
-    if (!fs::is_regular_file(root / "mod.toml", ec)) {
-        std::vector<fs::path> inside;
-        for (fs::directory_iterator it(fresh, ec), end; !ec && it != end; it.increment(ec))
-            inside.push_back(it->path());
-        if (inside.size() == 1 && fs::is_regular_file(inside[0] / "mod.toml", ec)) root = inside[0];
+    std::string manifestText;
+    if (keep_ == Keep::Zip) {
+        const std::shared_ptr<core::storage::Tree> tree = core::openZippedMod(zip.string(), &why);
+        const auto file = tree ? tree->open("mod.toml") : nullptr;
+        if (file) manifestText.resize(size_t(file->size()));
+        if (!file || (!manifestText.empty() && !file->readAt(0, manifestText.data(), manifestText.size()))) {
+            fs::remove(zip, ec);
+            return fail(error, why.empty() ? "the zip's mod.toml cannot be read" : why);
+        }
+    } else {
+        const bool unpacked =
+            core::unpackZip(zip.string(), fresh.string(), core::ZipLimits{}, &why, [&](uint64_t done, uint64_t total) {
+                return !progress || progress(mod.size / 2 + (total ? done * (mod.size / 2) / total : 0), mod.size);
+            });
+        fs::remove(zip, ec);
+        if (!unpacked) return fail(error, why);
+        // The mod: the zip's top, or its one folder.
+        if (!fs::is_regular_file(root / "mod.toml", ec)) {
+            std::vector<fs::path> inside;
+            for (fs::directory_iterator it(fresh, ec), end; !ec && it != end; it.increment(ec))
+                inside.push_back(it->path());
+            if (inside.size() == 1 && fs::is_regular_file(inside[0] / "mod.toml", ec)) root = inside[0];
+        }
+        manifestText = readFile(root / "mod.toml");
     }
     core::Mod manifest;
     std::string manifestError;
-    if (!fs::is_regular_file(root / "mod.toml", ec) ||
-        !core::parseModManifest(readFile(root / "mod.toml"), manifest, &manifestError) || manifest.id != mod.id) {
+    if (!core::parseModManifest(manifestText, manifest, &manifestError) || manifest.id != mod.id) {
+        fs::remove(zip, ec);
         clear(fresh);
         return fail(error, manifestError.empty() ? "the zip holds no mod " + mod.id : manifestError);
+    }
+    if (keep_ == Keep::Zip) {
+        const bool made = core::makeFolders(fresh, &why);
+        if (made) fs::rename(zip, fresh / core::kZippedMod, ec);
+        if (!made || ec) {
+            std::error_code gone;
+            fs::remove(zip, gone);
+            clear(fresh);
+            return fail(error, made ? "cannot put the zip in " + fresh.generic_string() : "cannot make " + why);
+        }
     }
     {
         std::ofstream marker(root / kInstallMarker, std::ios::binary | std::ios::trunc);

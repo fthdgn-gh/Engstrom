@@ -8,6 +8,10 @@
 // unpacked, its mod.toml's id after; all of it is built in a work folder
 // beside mods/ and swapped in at the end, so a failure leaves the mods as
 // they were.
+//
+// On the PS Vita the mod stays in its zip, mods/<folder>/mod.zip with the
+// marker beside it, and is read from there (core/zip_tree.h): its folders
+// may go deeper than the Vita's file system does.
 
 #include "net/catalog.h"
 #include "net/fetch.h"
@@ -40,11 +44,19 @@ enum class Offer {
 };
 Offer offerFor(const CatalogMod& mod, const Installed& installed, const std::string& running = core::engstromVersion());
 
+// How a mod is kept in mods/: its files, or its zip.
+enum class Keep { Files, Zip };
+#if defined(__vita__)
+constexpr Keep kKeep = Keep::Zip;
+#else
+constexpr Keep kKeep = Keep::Files;
+#endif
+
 class ModInstaller {
 public:
     // `workDir`: a folder beside `modsDir` (the user folder's
     // mod-downloads), on the same drive, emptied as it is used.
-    ModInstaller(Fetcher& fetcher, std::string modsDir, std::string workDir);
+    ModInstaller(Fetcher& fetcher, std::string modsDir, std::string workDir, Keep keep = kKeep);
 
     // Downloads, checks and puts `mod` in place (replacing our own older
     // copy). `progress` (bytes, of all) may stop it by returning false.
@@ -55,6 +67,7 @@ public:
 private:
     Fetcher& fetcher_;
     std::string modsDir_, workDir_;
+    Keep keep_;
 };
 
 } // namespace net
