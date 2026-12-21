@@ -53,6 +53,12 @@ original's own targets, measured the same way: its time trials ask 0.91 to
 spread from 0.8 to 1.5 of the AI's, and speed sprints have nothing to compare
 with, so those two kinds' shares are the least certain: OPEN until played.
 
+The committed targets are the Windows build's. Another compiler's rounding
+sends the AI down a slightly different lap, so `--check` differs elsewhere:
+on Linux 7 of the 60 (time trials, perfect laps and sprints by 1; three speed
+challenges by 5 to 8 mph, all of them higher there, as one slow corner
+decides the speed held), and four perfect laps where it touches something.
+
 ## Pictures
 
 `tools/make_challenge_art.py` draws one a series and one a kind into
