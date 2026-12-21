@@ -727,7 +727,7 @@ void FrontEnd::addMenuRow(play::FrontEndWindow& w, size_t at, const std::string&
     frontend::Menu* menu = w.menus().find("MENU");
     if (!menu) return;
     std::vector<frontend::MenuItem> items = menu->items();
-    std::vector<std::string> captions = w.screen().menuCaptions("MENU");
+    std::vector<std::string> captions = w.screen().shownCaptions("MENU");  // with the rows added before
     frontend::MenuItem row;
     row.action = action;
     items.insert(items.begin() + std::ptrdiff_t(at), row);

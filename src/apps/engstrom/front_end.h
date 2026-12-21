@@ -188,7 +188,8 @@ public:
     // (Testing: --keys) a script's command: `event`, the calendar's
     // highlight on the next event to race; `start`, the grid walk's focus
     // on START RACE; `arcade:<n>`, on the race list, arcade race n run (not
-    // judged: the profile's progress stays as it was).
+    // judged: the profile's progress stays as it was); `challenge:<id>`, on
+    // a Challenge Series list, that challenge (judged and saved).
     void scriptCommand(const std::string& command);
     // A career race left: every car's finish and the knocks against each
     // crew (before raceEnded).

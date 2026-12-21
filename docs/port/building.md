@@ -376,7 +376,8 @@ build/linux-x64/src/apps/replaycheck/replaycheck <game-folder> tests/replays [--
 # Run every arcade race without graphics, all cars on the stand-in AI (a check that races finish).
 # --trace <car> prints one car's state every half second.
 build/linux-x64/src/apps/racecheck/racecheck <game-folder> [--trace <car>] [race numbers...]
-# Compare the Challenge Series' targets with the AI's runs (without --check: write them).
+# Compare the Challenge Series' targets with the AI's runs (without --check: write them;
+# the committed ones are the Windows build's, a few differ here: docs/port/challenge-series.md).
 python tools/challenge_targets.py build/linux-x64/src/apps/challengecheck/challengecheck <game-folder> --check
 
 # See what the action layer reads from your keyboard, gamepads and wheels

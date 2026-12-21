@@ -257,6 +257,11 @@ std::vector<std::string> UiScreen::menuCaptions(const std::string& id) const {
     return out;
 }
 
+std::vector<std::string> UiScreen::shownCaptions(const std::string& id) const {
+    const auto set = states_.find(core::toLower(id));
+    return set != states_.end() && set->second.hasItems ? set->second.items : menuCaptions(id);
+}
+
 std::vector<std::string> UiScreen::menuActions(const std::string& id) const {
     std::vector<std::string> out;
     const assets::UiElement* e = window_.find(id);

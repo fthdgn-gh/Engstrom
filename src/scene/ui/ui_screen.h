@@ -153,6 +153,8 @@ public:
     void restartScroll(const std::string& id) { state(id).textScroll = 0.0f; }
     // A menu's items' captions as the window's language file gives them.
     std::vector<std::string> menuCaptions(const std::string& id) const;
+    // The captions it shows now: those set by code, or else its own.
+    std::vector<std::string> shownCaptions(const std::string& id) const;
     // A menu's items' actions (each AddItem's third word, lower case, e.g.
     // "restart"; "" where it has none), in order.
     std::vector<std::string> menuActions(const std::string& id) const;

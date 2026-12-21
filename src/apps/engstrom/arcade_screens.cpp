@@ -438,6 +438,7 @@ void ArcadeScreens::openResults(play::FrontEndWindow& w) {
     if (news_.newSeries) title = kNewSeries;
     if (news_.finalRaceUnlocked) title = kFinal;
     if (news_.arcadeComplete) title = kArcade;
+    if (challenges_) w.screen().setText("TITLE", assets::portText("challenges.menu"));  // the game's: ARCADE RESULTS
     const bool allChallenges = challenges_ && news_.arcadeComplete;
     w.screen().setText("TITLE2", allChallenges ? assets::portText("challenges.complete") : title ? line(title) : "");
     const bool special = progress_->kind(series_) != game::ArcadeProgress::Kind::Normal;

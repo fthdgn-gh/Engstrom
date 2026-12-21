@@ -64,7 +64,7 @@ decides the speed held), and four perfect laps where it touches something.
 `tools/make_challenge_art.py` draws one a series and one a kind into
 `data/ui/`, with the series' name from the TOML on it: an original design,
 nothing of it from the game or a real car. Run it after renaming a series. The
-names on the pictures are English in every language; the kinds' names in the
+names on the pictures, and the challenges' own, are English in every language; the kinds' names in the
 menus are translated (`config/strings.toml`, `challenges.*`).
 
 ## In a mod
