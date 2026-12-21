@@ -222,6 +222,13 @@ void UiScreen::eraseMenuItemAt(const std::string& id, size_t index) {
     }
 }
 
+void UiScreen::insertElement(const std::string& after, const assets::UiElement& element) {
+    auto& all = window_.elements;
+    auto at = std::find_if(all.begin(), all.end(),
+                           [&](const assets::UiElement& e) { return core::toLower(e.id) == core::toLower(after); });
+    all.insert(at == all.end() ? at : at + 1, element);
+}
+
 void UiScreen::duplicateMenuItem(const std::string& id, size_t index) {
     for (assets::UiElement& e : window_.elements) {
         if (core::toLower(e.id) != core::toLower(id)) continue;

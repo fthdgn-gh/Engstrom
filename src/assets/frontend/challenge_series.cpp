@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cstdint>
 #include <initializer_list>
+#include <iterator>
+#include <utility>
 
 namespace assets {
 
@@ -28,6 +30,43 @@ float positive(const toml::node& node, const std::string& source, const std::str
     const float value = node.value_or(0.0f);
     if (!(value > 0.0f)) core::configError(node, source, key + ": expected a number above 0");
     return value;
+}
+
+ChallengePicture::Pose parsePose(const toml::node& node, const std::string& source) {
+    const toml::table* table = node.as_table();
+    if (!table) core::configError(node, source, "pose: expected { yaw = ..., height = ..., ... }");
+    ChallengePicture::Pose pose;
+    const std::pair<const char*, float*> numbers[] = {
+        {"yaw", &pose.yaw},   {"height", &pose.height}, {"distance", &pose.distance}, {"up", &pose.up},
+        {"side", &pose.side}, {"tilt", &pose.tilt},     {"steer", &pose.steer},       {"zoom", &pose.zoom}};
+    for (const auto& [key, value] : *table) {
+        const std::string k(key.str());
+        if (k == "lights") {
+            pose.lights = value.value_or(false);
+            continue;
+        }
+        const auto* known = std::find_if(std::begin(numbers), std::end(numbers), [&](auto& n) { return k == n.first; });
+        if (known == std::end(numbers) || !value.is_number()) core::configError(value, source, "pose: not known: " + k);
+        *known->second = value.value_or(0.0f);
+    }
+    if (pose.distance <= 0.0f || pose.zoom <= 0.0f) core::configError(node, source, "pose: distance and zoom above 0");
+    return pose;
+}
+
+// One of a picture's keys, read into `picture`; false: not one.
+bool parsePicture(ChallengePicture& picture, const std::string& key, const toml::node& value,
+                  const std::string& source) {
+    if (key == "art") {
+        picture.art = core::configText(value);
+    } else if (key == "title") {
+        picture.title = core::configText(value);
+    } else if (key == "pose") {
+        picture.pose = parsePose(value, source);
+        picture.hasPose = true;
+    } else {
+        return false;
+    }
+    return true;
 }
 
 ArcadeRace parseChallenge(const toml::table& table, const std::string& source, const std::string& type) {
@@ -108,6 +147,31 @@ int challengeNumber(const std::string& id) {
 
 void addChallenges(ChallengeList& list, const std::string& text, const std::string& source) {
     const toml::table config = core::parseConfig(text, source);
+    if (const toml::array* kinds = config["kind"].as_array()) {
+        for (const toml::node& node : *kinds) {
+            const toml::table* table = node.as_table();
+            if (!table) core::configError(node, source, "kind: expected [[kind]] tables");
+            ChallengeKind kind;
+            for (const auto& [key, value] : *table) {
+                const std::string k(key.str());
+                if (k == "type") {
+                    kind.type = oneOf(value, source, k, {"TimedLap", "PerfectLap", "Speed", "SpeedSprint"});
+                } else if (k == "series") {
+                    kind.series = core::configText(value);
+                } else if (!parsePicture(kind.picture, k, value, source)) {
+                    core::configError(value, source, "unknown key " + k);
+                }
+            }
+            if (kind.type.empty()) core::configError(*table, source, "a kind needs a type");
+            const auto known = std::find_if(list.kinds.begin(), list.kinds.end(),
+                                            [&](const ChallengeKind& other) { return other.type == kind.type; });
+            if (known == list.kinds.end()) {
+                list.kinds.push_back(kind);
+            } else {
+                *known = kind;
+            }
+        }
+    }
     const toml::array* all = config["series"].as_array();
     if (!all) return;
     for (const toml::node& node : *all) {
@@ -121,8 +185,7 @@ void addChallenges(ChallengeList& list, const std::string& text, const std::stri
                 series.id = core::configText(value);
             } else if (k == "name") {
                 series.name = core::configText(value);
-            } else if (k == "art") {
-                series.art = core::configText(value);
+            } else if (parsePicture(series.picture, k, value, source)) {
             } else if (k == "type") {
                 series.type = oneOf(value, source, k, {"TimedLap", "PerfectLap", "Speed", "SpeedSprint"});
             } else if (k == "challenge") {

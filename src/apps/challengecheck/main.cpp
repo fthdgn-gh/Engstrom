@@ -39,7 +39,8 @@ struct Run {
 };
 
 Run drive(const std::string& installDir, const game::RaceSpec& spec, const game::PartsData& parts,
-          const std::vector<assets::Crew>& crews, const game::LookTables& looks, Challenge challenge, float target) {
+          const std::vector<assets::Crew>& crews, const game::LookTables& looks, Challenge challenge, float target,
+          float nitroFrom = -1.0f) {
     const game::RaceTrack track = game::loadRaceTrack(installDir, spec.location);
     const physics::CollisionMesh ground(track.collision);
     game::RaceSession session(track.route, &ground, 1);
@@ -52,6 +53,7 @@ Run drive(const std::string& installDir, const game::RaceSpec& spec, const game:
     game::addRaceEntry(session, e, game::loadRaceCar(installDir, e.car, e.parts, &parts), true, e.car);
     session.placeOnGrid();
     session.setAutopilot(true);
+    session.setAutopilotNitroFrom(nitroFrom);
 
     Run run;
     run.length = session.raceDistance() / 100.0f;
@@ -124,14 +126,21 @@ int main(int argc, char** argv) {
                 // Driven again to the first knock that dents the car.
                 const Run clean = drive(installDir, spec, data, crews, looks, Challenge::PerfectLap, 1e6f);
                 const bool sprint = spec.finishSpeed > 0.0f;
+                // The most a driver can make of a sprint: the nitrous kept for
+                // the end, from wherever it pays most.
+                float best = run.finishSpeed;
+                for (float from = 50.0f; sprint && from < run.length; from += 25.0f) {
+                    const Run late = drive(installDir, spec, data, crews, looks, Challenge::None, 0, from);
+                    if (late.finished) best = std::max(best, late.finishSpeed);
+                }
                 const std::string type = sprint ? "SpeedSprint" : spec.type;
                 std::printf(
                     "%-18s %-11s %-20s %-11s mods %d %-9s %s target %6.1f: %s %6.2f s, %5.0f m, hold %5.1f, finish "
-                    "%5.1f, top %5.1f mph, %s\n",
+                    "%5.1f, top %5.1f, best %5.1f mph, %s\n",
                     id.c_str(), type.c_str(), race.location.c_str(), race.player()->car.c_str(),
                     race.player()->modLevel, race.time.c_str(), race.weather.c_str(),
                     sprint ? spec.finishSpeed : spec.challenge, run.finished ? "done" : "DNF ", run.time, run.length,
-                    run.holdSpeed, run.finishSpeed, run.topSpeed, clean.finished ? "clean" : "knocked");
+                    run.holdSpeed, run.finishSpeed, run.topSpeed, best, clean.finished ? "clean" : "knocked");
                 failed += !run.finished;
             } catch (const std::exception& e) {
                 std::printf("%-18s error: %s\n", id.c_str(), e.what());

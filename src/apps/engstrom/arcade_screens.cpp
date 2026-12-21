@@ -62,10 +62,23 @@ bool ArcadeScreens::choose(const std::string& challenge) {
     return false;
 }
 
-std::string ArcadeScreens::seriesArt(int series) const {
-    if (!challenges_) return "UI_ARCADE_IMAGE" + std::to_string(series + 1);
-    const std::string& art = challenges_->series[size_t(series)].art;
-    return art.empty() ? "UI_ARCADE_LOADING" : art;
+void ArcadeScreens::showPicture(play::FrontEndWindow& w, int series) {
+    if (challenges_) {
+        showPicture(w, challenges_->series[size_t(series)].picture, series);
+    } else {
+        w.screen().setTexture("IMAGEBOX1", "UI_ARCADE_IMAGE" + std::to_string(series + 1));
+    }
+}
+
+void ArcadeScreens::showPicture(play::FrontEndWindow& w, const assets::ChallengePicture& picture, int series) {
+    if (!picture_) picture_ = std::make_unique<SeriesPicture>(device_, installDir_, widescreen_);
+    assets::ChallengePicture shown = picture;
+    if (shown.art.empty()) shown.art = "UI_ARCADE_LOADING";
+    // The car of the series' last challenge.
+    const assets::ArcadeRace* last = progress_->race(series, int(assets::ChallengeList::kPerSeries) - 1);
+    const assets::ArcadeRaceCar* player = last && shown.hasPose ? last->player() : nullptr;
+    picture_->show(w, shown, player ? last->number : 0, player ? player->car : std::string(),
+                   player ? playerLook(*last) : assets::CarLook{});
 }
 
 ArcadeScreens::ArcadeScreens(gfx::Device& device, const std::string& installDir,
@@ -147,23 +160,20 @@ void ArcadeScreens::showKind(play::FrontEndWindow& w) {
     const std::vector<std::string> types = challenges_->types();
     if (!menu || types.empty()) return;
     kind_ = types[size_t(std::clamp(menu->selected(), 0, int(types.size()) - 1))];
-    // Its picture, and how many of its challenges are won.
-    std::string art = "engstrom_challenge_";
-    art += kind_ == "TimedLap"     ? "time_trial"
-           : kind_ == "PerfectLap" ? "perfect_lap"
-           : kind_ == "Speed"      ? "speed"
-                                   : "speed_sprint";
-    w.screen().setTexture("IMAGEBOX1", art);
-    int won = 0, all = 0;
+    // Its picture, and how many of its series are won.
+    int done = 0, all = 0, of = -1;
+    const auto kind = std::find_if(challenges_->kinds.begin(), challenges_->kinds.end(),
+                                   [&](const assets::ChallengeKind& k) { return k.type == kind_; });
     for (int s = 0; s < progress_->seriesCount(); ++s) {
         if (challenges_->series[size_t(s)].type != kind_) continue;
-        won += progress_->completedCount(s);
-        all += int(assets::ChallengeList::kPerSeries);
+        done += progress_->completedCount(s) == int(assets::ChallengeList::kPerSeries);
+        ++all;
+        if (of < 0 || (kind != challenges_->kinds.end() && challenges_->series[size_t(s)].id == kind->series)) of = s;
     }
-    w.screen().setText("COMPLETED", won == all
-                                        ? line(kCompleted)
-                                        : std::to_string(won) + " / " + std::to_string(all) + " " + line(kCompleted));
-    w.screen().setTextColour("COMPLETED", won == all ? kGreen : kWhite);
+    showPicture(w, kind != challenges_->kinds.end() ? kind->picture : assets::ChallengePicture{}, of);
+    w.screen().setText("COMPLETED", std::to_string(done) + " / " + std::to_string(all) + " " +
+                                        assets::portText("challenges.series_done"));
+    w.screen().setTextColour("COMPLETED", done == all ? kGreen : kWhite);
 }
 
 ArcadeScreens::Choice ArcadeScreens::stepKinds(play::FrontEndWindow& w, frontend::UiCode code) {
@@ -210,7 +220,7 @@ void ArcadeScreens::showSeries(play::FrontEndWindow& w) {
     const int s = listed_[size_t(std::clamp(menu->selected(), 0, int(listed_.size()) - 1))];
     series_ = s;
     progress_->setLastSeries(s);
-    w.screen().setTexture("IMAGEBOX1", seriesArt(s));
+    showPicture(w, s);
     const bool locked = !progress_->open(s);
     w.screen().setVisible("LOCKED", locked);
     w.screen().setVisible("LOCKEDBOX", locked);
@@ -384,8 +394,9 @@ const assets::CarLook& ArcadeScreens::playerLook(const assets::ArcadeRace& race)
 }
 
 void ArcadeScreens::stepRaceViews(play::FrontEndWindow& w, float seconds) {
+    if (picture_) picture_->step(seconds);
     if (map_) map_->step(seconds);
-    if (!turntable_) return;
+    if (!turntable_ || !w.screen().has("CAR3D")) return;
     turntable_->step(seconds);
     w.screen().setAlpha("FADEBOX", 1.0f - turntable_->visibility());
 }
@@ -399,7 +410,12 @@ int ArcadeScreens::previewBhp(const assets::ArcadeRace& race) {
 
 void ArcadeScreens::openLoading(play::FrontEndWindow& w, bool afterRace, game::LoadingTips& tips) {
     // The tip by type (game::LoadingTips); the series' art.
-    w.screen().setTexture("IMAGEBOX1", afterRace ? "" : seriesArt(series_));
+    if (!afterRace) {
+        showPicture(w, series_);
+    } else {
+        w.screen().setTexture("IMAGEBOX1", "");
+        for (const char* id : {"SERIES_CAR", "SERIES_NAME"}) w.screen().setVisible(id, false);
+    }
     const assets::ArcadeRace* r = chosenRace();
     const size_t tip = tips.pick({r ? game::raceSpec(*r).type : std::string(), false, false});
     w.screen().setText("TIP_MSG", line(tip));
@@ -444,8 +460,9 @@ void ArcadeScreens::openResults(play::FrontEndWindow& w) {
     const bool special = progress_->kind(series_) != game::ArcadeProgress::Kind::Normal;
     w.screen().setText("COMMENT", title && !special && !allChallenges ? line(title + 1) : "");
     w.screen().setMultiline("COMMENT", true);
-    w.screen().setTexture("IMAGEBOX1", seriesArt(series_));
-    w.screen().setTexture("IMAGEBOX2", seriesArt(series_));
+    showPicture(w, series_);
+    w.screen().setTexture("IMAGEBOX2", challenges_ ? challenges_->series[size_t(series_)].picture.art
+                                                   : "UI_ARCADE_IMAGE" + std::to_string(series_ + 1));
 }
 
 ArcadeScreens::Choice ArcadeScreens::stepRaces(play::FrontEndWindow& w, frontend::UiCode code) {
@@ -458,6 +475,7 @@ ArcadeScreens::Choice ArcadeScreens::stepRaces(play::FrontEndWindow& w, frontend
 void ArcadeScreens::releaseViews() {
     turntable_.reset();
     map_.reset();
+    if (picture_) picture_->release();
 }
 
 } // namespace engstrom

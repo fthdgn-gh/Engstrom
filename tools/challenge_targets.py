@@ -19,24 +19,32 @@ import sys
 
 CONFIG = "config/challenge-series.toml"
 JOBS = 8
-# By level 1, 2, 3: the target as a share of the AI's time or speed.
-SHARES = {
-    "TimedLap": (1.06, 1.00, 0.96),
-    "PerfectLap": (1.08, 1.04, 1.00),
-    "Speed": (0.85, 0.92, 1.00),
-    "SpeedSprint": (0.95, 0.98, 1.00),
-}
+# Easy, normal, hard (a kind's series 1, 2, 3).
+# A time trial's and a perfect lap's target as a share of the AI's time.
+SHARES = {"TimedLap": (1.06, 0.98, 0.92), "PerfectLap": (1.08, 1.02, 0.96)}
+# A sprint's, from the AI's finish speed (0) to the best found with the
+# nitrous kept for the end (1); the easy one a share of the AI's.
+SPRINT_EASY, SPRINT = 0.93, (None, 0.5, 0.8)
+# A speed challenge's: a share of what the AI holds; the hard one part of the
+# way from there to its average speed, and never less than a little more.
+HOLD_EASY, HOLD_HARD, HOLD_HARD_LEAST = 0.85, 0.2, 1.04
 LINE = re.compile(
-    r"^(\S+?)-(\d)/(\d)\s+(\S+) .*?target\s+([\d.]+): (done|DNF)\s+([\d.]+) s,.*hold\s+([\d.]+), "
-    r"finish\s+([\d.]+), .*, (\w+)"
+    r"^(\S+?)-(\d)/(\d)\s+(\S+) .*?target\s+([\d.]+): (done|DNF)\s+([\d.]+) s,\s+(\d+) m, "
+    r"hold\s+([\d.]+), finish\s+([\d.]+), .*best\s+([\d.]+) mph, (\w+)"
 )
 
 
-def target(kind, level, time, hold, finish):
-    share = SHARES[kind][level - 1]
-    if kind in ("TimedLap", "PerfectLap"):
-        return float(round(time * share))  # whole seconds: the HUD shows them best
-    return float(math.floor((hold if kind == "Speed" else finish) * share))  # whole mph
+def target(kind, level, time, length, hold, finish, best):
+    if kind in SHARES:
+        return float(round(time * SHARES[kind][level - 1]))  # whole seconds: the HUD shows them best
+    if kind == "SpeedSprint":
+        mph = finish * SPRINT_EASY if level == 1 else finish + (best - finish) * SPRINT[level - 1]
+    elif level < 3:
+        mph = hold * (HOLD_EASY if level == 1 else 1.0)
+    else:
+        average = length / time * 2.237
+        mph = max(hold * HOLD_HARD_LEAST, hold + (average - hold) * HOLD_HARD)
+    return float(math.floor(mph))
 
 
 def main():
@@ -59,8 +67,8 @@ def main():
             m = LINE.match(line)
             if not m:
                 sys.exit("not understood: " + line)
-            name, level, n, kind, old, done, time, hold, finish, clean = m.groups()
-            new = target(kind, int(level), float(time), float(hold), float(finish))
+            name, level, n, kind, old, done, time, length, hold, finish, best, clean = m.groups()
+            new = target(kind, int(level), *map(float, (time, length, hold, finish, best)))
             targets[f"{name}-{level}", int(n)] = new
             if done != "done" or (kind == "PerfectLap" and clean != "clean"):
                 print("unfair:", line)

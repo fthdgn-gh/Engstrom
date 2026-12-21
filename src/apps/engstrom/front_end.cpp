@@ -3389,7 +3389,9 @@ void FrontEnd::draw(gfx::Device& device, float width, float height, float second
     const std::string top = navigator_.top();
     const frontend::Flow::Entry* e = top.empty() ? nullptr : flow_.window(top);
     const std::string topKind = e ? core::toLower(e->get("kind")) : std::string();
-    if (topKind == "arcaderaces") series_->stepRaceViews(window(top), frameSeconds);
+    if (topKind == "arcaderaces" || topKind == "arcadekinds" || topKind == "arcadeseries" ||
+        topKind == "arcadeloading" || topKind == "arcaderesults")
+        series_->stepRaceViews(window(top), frameSeconds);
     if (topKind == "careercalendar" && career_.calendar()) career_.calendar()->animate(window(top), frameSeconds);
     if (topKind == "careercars") events_.stepViews(window(top), frameSeconds);
     if (topKind == "onlinecareercars" || topKind == "onlinecareergrid")

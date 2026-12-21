@@ -38,6 +38,13 @@ public:
         bool mirror = true;            // the car's reflection in the floor (the game's own switch)
         bool disc = true;              // the white disc under the car
         bool neon = true;              // a fitted neon's glow under it (the game's flag of its own)
+        // Not the game's: a still picture's (the Challenge Series').
+        core::Vec3 lookAt{0, 20, 0};
+        float tilt = 0;              // rad, the camera rolled
+        bool shadow = false;         // a soft dark patch under the car
+        bool lights = false;         // its headlights and tail lamps on
+        bool driveIn = false;        // it drives into its place as it comes in, not fading from black
+        std::optional<float> steer;  // rad, the front wheels; none: drawn at random
     };
     // `widescreen`: the game's option (the view's lens, scene::viewLens).
     TurntableView(gfx::Device& device, const std::string& installDir, bool widescreen);
@@ -49,6 +56,9 @@ public:
     // The car to show (a car id and how it is dressed): the view fades out,
     // the car is swapped in, the view fades in again.
     void show(const std::string& car, const assets::CarLook& look);
+    // ...shown another way from when it comes in. (What the view is made
+    // with, its mirror, disc and neon, stays.)
+    void show(const std::string& car, const assets::CarLook& look, const Style& style);
     // The window opened again: the view starts from its first fade and the
     // car comes in again.
     void restart();
@@ -67,15 +77,19 @@ public:
 private:
     void read();
     void install();
+    void place();
+    void makeShadow();
 
     gfx::Device& device_;
     bool widescreen_ = true;
     Style style_;
     std::string installDir_;
-    core::GameFiles files_;  // models.dat, mesh.dat, the textures
+    core::GameFiles files_;           // models.dat, mesh.dat, the textures
     gfx::TextureId environment_ = 0;  // the atmosphere's Envmap cube
     std::unique_ptr<scene::CarModel> car_;
     std::unique_ptr<scene::PropModel> disc_, neon_;
+    gfx::MeshId shadowMesh_ = 0;  // Style::shadow: a unit quad on the ground
+    gfx::TextureId shadowTexture_ = 0;
     bool hasNeon_ = false;
     float neonColour_[4] = {1, 1, 1, 1};
     core::Mat4 neonFit_ = core::Mat4::identity();  // the neon's quad over the car's footprint
@@ -83,6 +97,7 @@ private:
     struct Wanted {
         std::string car;
         assets::CarLook look;
+        std::optional<Style> style;
     };
     std::optional<Wanted> wanted_;  // a car waiting to come in
     // A car's own archive read on a job (scene::CarModel::readAhead) while
@@ -94,7 +109,7 @@ private:
         core::Jobs::Ticket ticket;                              // (destroyed first: waits for the job)
     };
     std::unique_ptr<Reading> reading_;
-    float visibility_ = 0.6f;       // as the window opens
+    float visibility_ = 0.6f;  // as the window opens
     float yaw_ = 0;
     std::minstd_rand random_;
 };

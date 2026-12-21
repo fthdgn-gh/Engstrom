@@ -4,6 +4,7 @@ set(engstrom_sources
     front_end.cpp
     menu_stats.cpp
     arcade_screens.cpp
+    series_picture.cpp
     career_after_race.cpp
     career_bet_scene.cpp
     career_calendar.cpp

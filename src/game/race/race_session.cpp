@@ -396,6 +396,11 @@ void RaceSession::step() {
             // finished (the game then ignores its input; at most 50 m/s, no
             // nitro).
             c = car.ai.drive(*car.vehicle, s, kStep);
+            if (car.player && autopilot_ && !car.finished && autopilotNitroFrom_ >= 0.0f) {
+                const float left = (raceDistance() - car.race.distanceFromStart()) / 100.0f;
+                c.nitro = left <= autopilotNitroFrom_ && car.vehicle->upgrades().nitroAmount > 0.0f &&
+                          c.throttle > 0.9f && c.brake == 0.0f && car.vehicle->gear() >= 2;
+            }
             car.horn = car.ai.horn(kStep);
             // Reverse while backing out, else first gear from reverse or
             // neutral, as the game shifts for the AI.

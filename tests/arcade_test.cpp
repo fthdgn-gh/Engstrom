@@ -175,6 +175,24 @@ void testChallenges() {
     const ArcadeProgress p = game::challengeProgress(list, back);
     check(p.completedCount(0) == 5 && p.completedCount(1) == 0, "the ones won are won again");
 
+    // The pictures: a kind's own table, a car's pose, a mistake named.
+    assets::ChallengeList pictured;
+    assets::addChallenges(pictured,
+                          "[[kind]]\ntype = \"Speed\"\nseries = \"s\"\nart = \"a\"\ntitle = \"b\"\n"
+                          "pose = { yaw = 150, distance = 500, lights = true }\n",
+                          "test");
+    check(pictured.kinds.size() == 1 && pictured.kinds[0].type == "Speed" && pictured.kinds[0].series == "s" &&
+              pictured.kinds[0].picture.hasPose && pictured.kinds[0].picture.pose.yaw == 150.0f &&
+              pictured.kinds[0].picture.pose.lights && pictured.kinds[0].picture.title == "b",
+          "a kind's picture is read");
+    bool refused = false;
+    try {
+        assets::addChallenges(pictured, "[[kind]]\ntype = \"Speed\"\npose = { yaww = 1 }\n", "test");
+    } catch (const std::exception&) {
+        refused = true;
+    }
+    check(refused, "a pose's unknown key is refused");
+
     // A kind's series open one after another, whatever the others do.
     assets::ChallengeList kinds;
     assets::addChallenges(kinds,

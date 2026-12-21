@@ -88,6 +88,8 @@ public:
     // An element the window's file lacks, made by code (the game's HUD makes
     // some when it opens); drawn after the file's.
     void addElement(const assets::UiElement& element) { window_.elements.push_back(element); }
+    // ...drawn right after the element `after` (at the end if there is none).
+    void insertElement(const std::string& after, const assets::UiElement& element);
     void setText(const std::string& id, const std::string& text);  // instead of its caption
     // The window's caption line `line` (its language file), empty when none.
     std::string caption(int line) const {

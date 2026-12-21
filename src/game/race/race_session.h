@@ -207,6 +207,10 @@ public:
     // the game hands it over only at the finish).
     // A replay recorded on autopilot keeps it on.
     void setAutopilot(bool on) { autopilot_ = on || (playing_ && playing_->autopilot); }
+    // The player's car on autopilot keeps its nitrous for the last `metres`
+    // of the race, then fires it all (below 0, the default: as the AI does).
+    // What a driver can do that the AI does not (apps/challengecheck).
+    void setAutopilotNitroFrom(float metres) { autopilotNitroFrom_ = metres; }
     // How many cars have finished; the one that finished last, -1 if none.
     int finishers() const { return finishers_; }
     // The race is over for whoever watches it: the player's car in (split
@@ -467,7 +471,8 @@ private:
     float finish_ = 0;  // race distance along the line, cm
     int finishers_ = 0;
     bool autopilot_ = false;
-    float fastestLap_ = 0;  // the race's fastest lap by any car, 0 if none
+    float autopilotNitroFrom_ = -1.0f;  // m
+    float fastestLap_ = 0;              // the race's fastest lap by any car, 0 if none
     // The lead tracker: the car in first place being timed, how long it has
     // still to hold it, whether it is being timed, the pause between
     // announcements.

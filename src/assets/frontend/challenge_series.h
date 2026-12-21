@@ -11,15 +11,40 @@
 
 namespace assets {
 
+// A series' or a kind's picture: a background, a car over it in `pose`,
+// lettering over both (UI textures: data/ui/, or a mod's ui/textures/).
+struct ChallengePicture {
+    std::string art;       // the background (empty: the arcade's loading picture)
+    std::string title;     // the lettering, transparent around it (empty: none)
+    bool hasPose = false;  // false: no car
+    // The camera looks along z at the car, which stands at the origin.
+    struct Pose {
+        float yaw = 0;                       // the car's, degrees: 0 its tail, 180 its nose to the camera
+        float height = 100, distance = 600;  // the camera's, cm
+        float up = 60, side = 0;             // where it looks, cm above and beside the car
+        float tilt = 0;                      // the camera's roll, degrees
+        float steer = 0;                     // the front wheels', degrees
+        float zoom = 0.6f;                   // the lens: smaller is nearer
+        bool lights = false;                 // the car's lamps on
+    } pose;
+};
+
+struct ChallengeKind {
+    std::string type;
+    std::string series;  // whose last challenge's car its picture shows
+    ChallengePicture picture;
+};
+
 struct ChallengeSeries {
-    std::string id;    // kept with the progress: never changed once out
-    std::string name;  // a strings.toml text's name, else the name itself
-    std::string type;  // TimedLap, PerfectLap, Speed or SpeedSprint: its five are all of it
-    std::string art;   // its picture, a UI texture (empty: the arcade's loading picture)
+    std::string id;            // kept with the progress: never changed once out
+    std::string name;          // a strings.toml text's name, else the name itself
+    std::string type;          // TimedLap, PerfectLap, Speed or SpeedSprint: its five are all of it
+    ChallengePicture picture;  // with its last challenge's car
 };
 
 struct ChallengeList {
     static constexpr size_t kPerSeries = 5;
+    std::vector<ChallengeKind> kinds;  // their pictures, by type
     std::vector<ChallengeSeries> series;
     ArcadeRaces races;  // five for each series, in its order
 

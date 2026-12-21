@@ -6,8 +6,14 @@
 #   type    TimedLap, PerfectLap (a target in seconds), Speed (mph to reach
 #           within 10 s and hold) or SpeedSprint (mph over the finish line)
 #   name    a series', a challenge's: a text of strings.toml, or the name itself
-#   art     the series' picture: data/ui/<art>.png (tools/make_challenge_art.py;
-#           a mod's in ui/textures/)
+#   art     the series' picture, its background: data/ui/<art>.png
+#           (tools/make_challenge_art.py; a mod's in ui/textures/)
+#   title   the name's lettering over it, a picture too
+#   pose    the car of the series' last challenge, drawn live between the two
+#           (without: none): yaw (degrees, 0 its tail and 180 its nose to the
+#           camera), the camera's height and distance (cm), where it looks
+#           (up, side), its tilt, the front wheels' steer, zoom (the lens,
+#           smaller is nearer), lights
 #   route   a route's world (config/record-routes.toml)
 #   mods    0 stock .. 3, 4 prototype
 #   colour  the car's, 0-255 each
@@ -15,11 +21,42 @@
 # The targets come from the AI's own runs in the same car: after changing a
 # challenge run tools/challenge_targets.py, which writes them.
 
+# The menu of kinds: each one's picture, with the car of `series`' last challenge.
+[[kind]]
+type   = "TimedLap"
+series = "time-trial-3"
+art    = "engstrom_challenge_time_trial"
+title  = "engstrom_challenge_time_trial_name"
+pose   = { yaw = 128, height = 80, distance = 640, up = 48, tilt = 4, steer = 15, zoom = 0.60 }
+
+[[kind]]
+type   = "PerfectLap"
+series = "perfect-lap-3"
+art    = "engstrom_challenge_perfect_lap"
+title  = "engstrom_challenge_perfect_lap_name"
+pose   = { yaw = 232, height = 100, distance = 640, up = 44, tilt = -4, steer = 10, zoom = 0.60 }
+
+[[kind]]
+type   = "Speed"
+series = "speed-3"
+art    = "engstrom_challenge_speed"
+title  = "engstrom_challenge_speed_name"
+pose   = { yaw = 146, height = 60, distance = 620, up = 50, tilt = -6, zoom = 0.60, lights = true }
+
+[[kind]]
+type   = "SpeedSprint"
+series = "speed-sprint-2"
+art    = "engstrom_challenge_speed_sprint"
+title  = "engstrom_challenge_speed_sprint_name"
+pose   = { yaw = 32, height = 70, distance = 610, up = 48, tilt = -5, zoom = 0.60, lights = true }
+
 [[series]]
 id    = "time-trial-1"
 name  = "FIRST TICK"
 type  = "TimedLap"
 art   = "engstrom_challenge_time_trial_1"
+title = "engstrom_challenge_time_trial_1_name"
+pose  = { yaw = 142, height = 95, distance = 640, up = 48, tilt = -4, steer = -22, zoom = 0.60 }
 
 [[series.challenge]]
 name    = "OPENING LAP"
@@ -76,6 +113,8 @@ id    = "time-trial-2"
 name  = "AGAINST THE CLOCK"
 type  = "TimedLap"
 art   = "engstrom_challenge_time_trial_2"
+title = "engstrom_challenge_time_trial_2_name"
+pose  = { yaw = -52, height = 60, distance = 660, up = 52, tilt = 5, zoom = 0.62, lights = true }
 
 [[series.challenge]]
 name    = "OVERTURE"
@@ -95,7 +134,7 @@ mods    = 2
 time    = "Afternoon"
 weather = "Dry"
 colour  = [200, 30, 110]
-target  = 47
+target  = 46
 
 [[series.challenge]]
 name    = "MIDSHIP MILE"
@@ -105,7 +144,7 @@ mods    = 2
 time    = "Evening"
 weather = "Dry"
 colour  = [196, 24, 24]
-target  = 49
+target  = 48
 
 [[series.challenge]]
 name    = "HIGH WATER"
@@ -115,7 +154,7 @@ mods    = 2
 time    = "Morning"
 weather = "Wet"
 colour  = [20, 70, 190]
-target  = 74
+target  = 73
 
 [[series.challenge]]
 name    = "MIDNIGHT GALLOP"
@@ -125,13 +164,15 @@ mods    = 2
 time    = "Night"
 weather = "Dry"
 colour  = [240, 180, 20]
-target  = 99
+target  = 97
 
 [[series]]
 id    = "time-trial-3"
 name  = "LAST SECOND"
 type  = "TimedLap"
 art   = "engstrom_challenge_time_trial_3"
+title = "engstrom_challenge_time_trial_3_name"
+pose  = { yaw = 205, height = 150, distance = 600, up = 44, tilt = 7, steer = 24, zoom = 0.58 }
 
 [[series.challenge]]
 name    = "SNAKE BITE"
@@ -141,7 +182,7 @@ mods    = 3
 time    = "Night"
 weather = "Dry"
 colour  = [30, 30, 34]
-target  = 40
+target  = 39
 
 [[series.challenge]]
 name    = "WILD HORSES"
@@ -151,7 +192,7 @@ mods    = 3
 time    = "Afternoon"
 weather = "Dry"
 colour  = [150, 160, 170]
-target  = 40
+target  = 39
 
 [[series.challenge]]
 name    = "STORM CHASER"
@@ -161,7 +202,7 @@ mods    = 3
 time    = "Afternoon"
 weather = "Wet"
 colour  = [20, 160, 180]
-target  = 41
+target  = 40
 
 [[series.challenge]]
 name    = "RALLY POINT"
@@ -171,7 +212,7 @@ mods    = 3
 time    = "Evening"
 weather = "Dry"
 colour  = [200, 30, 110]
-target  = 60
+target  = 58
 
 [[series.challenge]]
 name    = "LAST CALL"
@@ -181,13 +222,15 @@ mods    = 3
 time    = "Morning"
 weather = "Dry"
 colour  = [196, 24, 24]
-target  = 71
+target  = 68
 
 [[series]]
 id    = "perfect-lap-1"
 name  = "CLEAN SHEET"
 type  = "PerfectLap"
 art   = "engstrom_challenge_perfect_lap_1"
+title = "engstrom_challenge_perfect_lap_1_name"
+pose  = { yaw = 100, height = 70, distance = 640, up = 46, tilt = -2, zoom = 0.60 }
 
 [[series.challenge]]
 name    = "WHITE GLOVES"
@@ -244,6 +287,8 @@ id    = "perfect-lap-2"
 name  = "NOT A SCRATCH"
 type  = "PerfectLap"
 art   = "engstrom_challenge_perfect_lap_2"
+title = "engstrom_challenge_perfect_lap_2_name"
+pose  = { yaw = 218, height = 55, distance = 620, up = 48, tilt = -6, steer = -20, zoom = 0.60 }
 
 [[series.challenge]]
 name    = "HAND POLISHED"
@@ -253,7 +298,7 @@ mods    = 2
 time    = "Afternoon"
 weather = "Dry"
 colour  = [30, 140, 70]
-target  = 37
+target  = 36
 
 [[series.challenge]]
 name    = "SURGEON"
@@ -263,7 +308,7 @@ mods    = 2
 time    = "Evening"
 weather = "Dry"
 colour  = [235, 235, 235]
-target  = 46
+target  = 45
 
 [[series.challenge]]
 name    = "BIRD OF PREY"
@@ -273,7 +318,7 @@ mods    = 2
 time    = "Morning"
 weather = "Dry"
 colour  = [245, 110, 20]
-target  = 52
+target  = 51
 
 [[series.challenge]]
 name    = "THREAD THE NEEDLE"
@@ -283,7 +328,7 @@ mods    = 2
 time    = "Night"
 weather = "Dry"
 colour  = [110, 40, 160]
-target  = 70
+target  = 69
 
 [[series.challenge]]
 name    = "GLASS HOUSE"
@@ -293,13 +338,15 @@ mods    = 2
 time    = "Afternoon"
 weather = "Dry"
 colour  = [30, 30, 34]
-target  = 98
+target  = 96
 
 [[series]]
 id    = "perfect-lap-3"
 name  = "FLAWLESS"
 type  = "PerfectLap"
 art   = "engstrom_challenge_perfect_lap_3"
+title = "engstrom_challenge_perfect_lap_3_name"
+pose  = { yaw = 150, height = 210, distance = 620, up = 34, tilt = 3, steer = 18, zoom = 0.58, lights = true }
 
 [[series.challenge]]
 name    = "SILK ROAD"
@@ -309,7 +356,7 @@ mods    = 3
 time    = "Afternoon"
 weather = "Dry"
 colour  = [20, 70, 190]
-target  = 36
+target  = 34
 
 [[series.challenge]]
 name    = "CHINA SHOP"
@@ -319,7 +366,7 @@ mods    = 3
 time    = "Afternoon"
 weather = "Dry"
 colour  = [240, 180, 20]
-target  = 44
+target  = 42
 
 [[series.challenge]]
 name    = "COLD BLOOD"
@@ -329,7 +376,7 @@ mods    = 3
 time    = "Evening"
 weather = "Dry"
 colour  = [30, 140, 70]
-target  = 48
+target  = 46
 
 [[series.challenge]]
 name    = "MUSEUM PIECE"
@@ -339,7 +386,7 @@ mods    = 3
 time    = "Morning"
 weather = "Dry"
 colour  = [235, 235, 235]
-target  = 51
+target  = 49
 
 [[series.challenge]]
 name    = "MASTERPIECE"
@@ -349,13 +396,15 @@ mods    = 3
 time    = "Night"
 weather = "Dry"
 colour  = [245, 110, 20]
-target  = 111
+target  = 107
 
 [[series]]
 id    = "speed-1"
 name  = "FOOT DOWN"
 type  = "Speed"
 art   = "engstrom_challenge_speed_1"
+title = "engstrom_challenge_speed_1_name"
+pose  = { yaw = 38, height = 75, distance = 610, up = 48, tilt = 5, zoom = 0.58 }
 
 [[series.challenge]]
 name    = "RUSH HOUR"
@@ -412,6 +461,8 @@ id    = "speed-2"
 name  = "NO BRAKES"
 type  = "Speed"
 art   = "engstrom_challenge_speed_2"
+title = "engstrom_challenge_speed_2_name"
+pose  = { yaw = 158, height = 45, distance = 600, up = 52, tilt = -7, steer = 14, zoom = 0.60, lights = true }
 
 [[series.challenge]]
 name    = "GREEN LIGHTS ONLY"
@@ -421,7 +472,7 @@ mods    = 2
 time    = "Evening"
 weather = "Dry"
 colour  = [150, 160, 170]
-target  = 46
+target  = 50
 
 [[series.challenge]]
 name    = "SEA BREEZE"
@@ -431,7 +482,7 @@ mods    = 2
 time    = "Morning"
 weather = "Dry"
 colour  = [20, 160, 180]
-target  = 46
+target  = 51
 
 [[series.challenge]]
 name    = "DON'T LOOK DOWN"
@@ -441,7 +492,7 @@ mods    = 2
 time    = "Night"
 weather = "Dry"
 colour  = [200, 30, 110]
-target  = 49
+target  = 54
 
 [[series.challenge]]
 name    = "BANK JOB"
@@ -451,7 +502,7 @@ mods    = 2
 time    = "Afternoon"
 weather = "Dry"
 colour  = [196, 24, 24]
-target  = 109
+target  = 118
 
 [[series.challenge]]
 name    = "HOLD THE LINE"
@@ -461,13 +512,15 @@ mods    = 2
 time    = "Afternoon"
 weather = "Dry"
 colour  = [20, 70, 190]
-target  = 129
+target  = 141
 
 [[series]]
 id    = "speed-3"
 name  = "TERMINAL VELOCITY"
 type  = "Speed"
 art   = "engstrom_challenge_speed_3"
+title = "engstrom_challenge_speed_3_name"
+pose  = { yaw = -28, height = 105, distance = 600, up = 48, tilt = -5, zoom = 0.60, lights = true }
 
 [[series.challenge]]
 name    = "ROTARY CLUB"
@@ -477,7 +530,7 @@ mods    = 3
 time    = "Afternoon"
 weather = "Dry"
 colour  = [110, 40, 160]
-target  = 43
+target  = 55
 
 [[series.challenge]]
 name    = "FIREBIRD SUITE"
@@ -487,7 +540,7 @@ mods    = 3
 time    = "Evening"
 weather = "Dry"
 colour  = [30, 30, 34]
-target  = 43
+target  = 55
 
 [[series.challenge]]
 name    = "WAKE-UP CALL"
@@ -497,7 +550,7 @@ mods    = 3
 time    = "Morning"
 weather = "Dry"
 colour  = [150, 160, 170]
-target  = 48
+target  = 56
 
 [[series.challenge]]
 name    = "BLACKTOP FEVER"
@@ -507,7 +560,7 @@ mods    = 3
 time    = "Night"
 weather = "Dry"
 colour  = [20, 160, 180]
-target  = 113
+target  = 117
 
 [[series.challenge]]
 name    = "APEX PREDATOR"
@@ -517,13 +570,15 @@ mods    = 3
 time    = "Afternoon"
 weather = "Dry"
 colour  = [200, 30, 110]
-target  = 155
+target  = 161
 
 [[series]]
 id    = "speed-sprint-1"
 name  = "SPEED TRAP"
 type  = "SpeedSprint"
 art   = "engstrom_challenge_speed_sprint_1"
+title = "engstrom_challenge_speed_sprint_1_name"
+pose  = { yaw = 228, height = 90, distance = 640, up = 46, tilt = 4, steer = 20, zoom = 0.60 }
 
 [[series.challenge]]
 name    = "ISLAND HOPPER"
@@ -533,7 +588,7 @@ mods    = 1
 time    = "Night"
 weather = "Dry"
 colour  = [235, 235, 235]
-target  = 122
+target  = 120
 
 [[series.challenge]]
 name    = "CROSSTOWN"
@@ -543,7 +598,7 @@ mods    = 1
 time    = "Afternoon"
 weather = "Dry"
 colour  = [245, 110, 20]
-target  = 124
+target  = 121
 
 [[series.challenge]]
 name    = "QUICK DRAW"
@@ -553,7 +608,7 @@ mods    = 1
 time    = "Afternoon"
 weather = "Dry"
 colour  = [110, 40, 160]
-target  = 127
+target  = 124
 
 [[series.challenge]]
 name    = "LONG SHOT"
@@ -563,7 +618,7 @@ mods    = 1
 time    = "Evening"
 weather = "Dry"
 colour  = [30, 30, 34]
-target  = 134
+target  = 132
 
 [[series.challenge]]
 name    = "MORNING RUN"
@@ -573,13 +628,15 @@ mods    = 1
 time    = "Morning"
 weather = "Dry"
 colour  = [150, 160, 170]
-target  = 139
+target  = 136
 
 [[series]]
 id    = "speed-sprint-2"
 name  = "SHORT FUSE"
 type  = "SpeedSprint"
 art   = "engstrom_challenge_speed_sprint_2"
+title = "engstrom_challenge_speed_sprint_2_name"
+pose  = { yaw = 82, height = 50, distance = 620, up = 48, tilt = 6, zoom = 0.60 }
 
 [[series.challenge]]
 name    = "TOTAL ECLIPSE"
@@ -589,7 +646,7 @@ mods    = 2
 time    = "Morning"
 weather = "Dry"
 colour  = [240, 180, 20]
-target  = 140
+target  = 151
 
 [[series.challenge]]
 name    = "LIGHTS OUT"
@@ -599,7 +656,7 @@ mods    = 2
 time    = "Night"
 weather = "Dry"
 colour  = [30, 140, 70]
-target  = 142
+target  = 154
 
 [[series.challenge]]
 name    = "DOWNTOWN DASH"
@@ -609,7 +666,7 @@ mods    = 2
 time    = "Afternoon"
 weather = "Dry"
 colour  = [235, 235, 235]
-target  = 163
+target  = 176
 
 [[series.challenge]]
 name    = "MUSCLE BEACH"
@@ -619,7 +676,7 @@ mods    = 2
 time    = "Afternoon"
 weather = "Dry"
 colour  = [245, 110, 20]
-target  = 164
+target  = 179
 
 [[series.challenge]]
 name    = "NINE THOUSAND"
@@ -629,13 +686,15 @@ mods    = 2
 time    = "Evening"
 weather = "Dry"
 colour  = [110, 40, 160]
-target  = 172
+target  = 181
 
 [[series]]
 id    = "speed-sprint-3"
 name  = "REDLINE"
 type  = "SpeedSprint"
 art   = "engstrom_challenge_speed_sprint_3"
+title = "engstrom_challenge_speed_sprint_3_name"
+pose  = { yaw = 172, height = 65, distance = 580, up = 46, tilt = 5, steer = -16, zoom = 0.58, lights = true }
 
 [[series.challenge]]
 name    = "CITY SLICKER"
@@ -645,7 +704,7 @@ mods    = 3
 time    = "Evening"
 weather = "Dry"
 colour  = [196, 24, 24]
-target  = 165
+target  = 188
 
 [[series.challenge]]
 name    = "STAMPEDE"
@@ -655,7 +714,7 @@ mods    = 3
 time    = "Morning"
 weather = "Dry"
 colour  = [20, 70, 190]
-target  = 174
+target  = 203
 
 [[series.challenge]]
 name    = "VENOM"
@@ -665,7 +724,7 @@ mods    = 3
 time    = "Night"
 weather = "Dry"
 colour  = [240, 180, 20]
-target  = 174
+target  = 183
 
 [[series.challenge]]
 name    = "OUT OF THE BLUE"
@@ -675,7 +734,7 @@ mods    = 3
 time    = "Afternoon"
 weather = "Dry"
 colour  = [30, 140, 70]
-target  = 184
+target  = 217
 
 [[series.challenge]]
 name    = "THE LAST WORD"
@@ -685,4 +744,4 @@ mods    = 3
 time    = "Afternoon"
 weather = "Dry"
 colour  = [235, 235, 235]
-target  = 187
+target  = 206

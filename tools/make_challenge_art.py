@@ -1,363 +1,480 @@
-"""Draws the Challenge Series' pictures (data/ui/engstrom_challenge_*.png): an
-original design, no part of it taken from the game or a real car. One picture
-a series (config/challenge-series.toml) and one a kind.
+"""Draws the Challenge Series' pictures (data/ui/engstrom_challenge_*.png) in
+the manner of the game's own arcade series': a street gone by in a blur, bars
+and rings of light, a different lettering for every series. An original
+design: nothing in it is taken from the game. The car is not in them: the
+game draws it live between the background and the lettering, in the pose
+config/challenge-series.toml gives (which sets the horizon and tilt here).
 
-    python tools/make_challenge_art.py [--sheet FILE]    # needs Pillow
+    python tools/make_challenge_art.py [--only TEXT]    # needs Pillow
 
---sheet also writes them all on one picture, to look at.
+The lettering's fonts (OFL and Apache licences) are fetched once from Google
+Fonts into build/deps/art-fonts.
 """
 
 import math
 import os
 import random
-import re
 import sys
+import tomllib
+import urllib.request
+from concurrent.futures import ProcessPoolExecutor
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 OUT = os.path.join(ROOT, "data", "ui")
-FONT = os.path.join(ROOT, "data", "fonts", "NotoSans-Regular.ttf")
-W, H = 768, 384
-S = 2  # drawn at twice the size
+FONTS = os.path.join(ROOT, "build", "deps", "art-fonts")
+FONTS_URL = "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/"
+W, H = 960, 540
+PAD = 200  # drawn past the edges: the blur and the tilt take from there
 
-# Kind: what is under the name, its colours (light, deep) and the car's body.
-KINDS = {
-    "time_trial": ("TIME TRIAL", (255, 176, 40), (120, 34, 8), (214, 84, 20)),
-    "perfect_lap": ("PERFECT LAP", (70, 235, 190), (4, 58, 70), (16, 140, 130)),
-    "speed": ("SPEED CHALLENGE", (90, 170, 255), (20, 22, 110), (36, 76, 210)),
-    "speed_sprint": ("SPEED SPRINT", (255, 84, 120), (96, 6, 52), (190, 20, 60)),
+DAY, DUSK, NIGHT, GREY = "day", "dusk", "night", "grey"
+KANIT = "ofl/kanit/Kanit-BlackItalic"
+# Each picture: the light it is in, its accent and deep colours, the street's
+# side, the blur ("pan" along the road, "zoom" into it), the graphics over it,
+# the name's font, its layout and place.
+LOOKS = {
+    "time_trial": (DUSK, (255, 168, 40), (120, 40, 20), "city", "pan", "dial", KANIT, "slab", (60, 128)),
+    "time_trial_1": (DAY, (255, 206, 60), (60, 96, 150), "trees", "pan", "ring",
+                     "ofl/chakrapetch/ChakraPetch-BoldItalic", "bar", (66, 122)),
+    "time_trial_2": (NIGHT, (96, 150, 255), (40, 30, 110), "city", "zoom", "dial",
+                     "apache/syncopate/Syncopate-Bold", "split", (54, 132)),
+    "time_trial_3": (DUSK, (255, 72, 40), (90, 20, 30), "docks", "pan", "dial",
+                     "ofl/wallpoet/Wallpoet-Regular", "tab", (70, 128)),
+    "perfect_lap": (DAY, (60, 220, 190), (20, 90, 110), "stands", "pan", "ring",
+                    "ofl/kronaone/KronaOne-Regular", "bar", (56, 128)),
+    "perfect_lap_1": (GREY, (70, 200, 230), (40, 70, 90), "stands", "pan", "ring",
+                      "ofl/quantico/Quantico-BoldItalic", "split", (64, 124)),
+    "perfect_lap_2": (DAY, (240, 60, 70), (110, 60, 40), "city", "zoom", "slabs",
+                      "apache/permanentmarker/PermanentMarker-Regular", "plain", (70, 118)),
+    "perfect_lap_3": (NIGHT, (255, 214, 120), (80, 50, 20), "city", "pan", "ring",
+                      "ofl/michroma/Michroma-Regular", "lines", (60, 132)),
+    "speed": (NIGHT, (70, 160, 255), (20, 40, 130), "city", "zoom", "dial",
+              "ofl/racingsansone/RacingSansOne-Regular", "slab", (60, 122)),
+    "speed_1": (DAY, (130, 220, 60), (50, 90, 60), "trees", "pan", "slabs",
+                "ofl/russoone/RussoOne-Regular", "bar", (62, 124)),
+    "speed_2": (GREY, (255, 190, 30), (90, 80, 60), "docks", "zoom", "slabs",
+                "ofl/blackopsone/BlackOpsOne-Regular", "tab", (60, 122)),
+    "speed_3": (DUSK, (255, 90, 190), (90, 30, 110), "city", "pan", "dial",
+                "ofl/fasterone/FasterOne-Regular", "lines", (52, 124)),
+    "speed_sprint": (DUSK, (255, 70, 90), (120, 20, 50), "stands", "pan", "flag",
+                     "ofl/audiowide/Audiowide-Regular", "slab", (58, 126)),
+    "speed_sprint_1": (DAY, (255, 140, 30), (120, 80, 50), "docks", "pan", "flag",
+                       "ofl/squadaone/SquadaOne-Regular", "tab", (70, 112)),
+    "speed_sprint_2": (GREY, (170, 90, 255), (70, 50, 100), "city", "pan", "slabs",
+                       "ofl/changaone/ChangaOne-Italic", "split", (64, 112)),
+    "speed_sprint_3": (NIGHT, (255, 40, 40), (90, 10, 16), "stands", "zoom", "flag",
+                       "ofl/goldman/Goldman-Bold", "bar", (60, 122)),
 }
-
-
-def px(*v):
-    return [x * S for x in v]
-
-
-def layer():
-    return Image.new("RGB", (W * S, H * S))
-
-
-def add(base, light, blur=0):
-    if blur:
-        light = light.filter(ImageFilter.GaussianBlur(blur * S))
-    return ImageChops.add(base, light)
-
-
-def scale(c, k):
-    return tuple(max(0, min(255, int(x * k))) for x in c)
+KIND = {"time_trial": "TIME TRIAL", "perfect_lap": "PERFECT LAP", "speed": "SPEED CHALLENGE",
+        "speed_sprint": "SPEED SPRINT"}
+# A light's sky (top, horizon), walls, ground, share of windows lit.
+LIGHT = {
+    DAY: (((112, 150, 196), (206, 218, 226)), (150, 134, 116), (112, 108, 104), 0.10),
+    DUSK: (((70, 52, 84), (238, 158, 96)), (92, 70, 66), (74, 62, 62), 0.35),
+    NIGHT: (((8, 10, 24), (38, 40, 74)), (34, 36, 54), (40, 42, 52), 0.55),
+    GREY: (((140, 144, 150), (208, 210, 212)), (124, 124, 126), (104, 104, 106), 0.10),
+}
 
 
 def mix(a, b, t):
     return tuple(int(x + (y - x) * t) for x, y in zip(a, b))
 
 
-def backdrop(light, deep, rng, level):
-    """A night street: sky glow, blocks of lit windows, a wet road."""
-    im = layer()
-    d = ImageDraw.Draw(im)
-    horizon = 0.50 * H
-    for y in range(H * S):
-        t = y / (H * S)
-        c = mix(scale(deep, 0.35), deep, min(t / 0.5, 1)) if t < 0.5 else mix(scale(deep, 0.7), (6, 6, 10), (t - 0.5) * 2)
-        d.line([(0, y), (W * S, y)], fill=c)
-    glow = layer()
-    ImageDraw.Draw(glow).ellipse(px(W * 0.30, horizon - 90, W * 1.05, horizon + 70), fill=scale(light, 0.55))
-    im = add(im, glow, 46)
-    # The skyline, two rows of it, softly out of focus.
-    for row, shade in ((0, 0.30), (1, 0.16)):
-        city = Image.new("L", im.size)
-        c = ImageDraw.Draw(city)
-        lights = layer()
-        wd = ImageDraw.Draw(lights)
-        x = -20
-        while x < W:
-            w, h = rng.randint(34, 78), rng.randint(40, 150 - 50 * row)
-            c.rectangle(px(x, horizon - h, x + w, horizon + 2), fill=255)
-            for wy in range(int(horizon - h) + 6, int(horizon) - 6, 9):
-                for wx in range(int(x) + 5, int(x + w) - 6, 8):
-                    if rng.random() < 0.34:
-                        wd.rectangle(px(wx, wy, wx + 3.5, wy + 4.5), fill=mix(light, (255, 240, 210), rng.random()))
-            x += w + rng.randint(-4, 16)
-        body = Image.new("RGB", im.size, scale(deep, shade * 1.6))
-        im.paste(body, (0, 0), city.filter(ImageFilter.GaussianBlur(1.2 * S)))
-        im = add(im, lights, 1.5 - row * 0.4)
-    # Bokeh.
-    bokeh = layer()
-    b = ImageDraw.Draw(bokeh)
-    for _ in range(12 + 5 * level):
-        r, x, y = rng.uniform(5, 19), rng.uniform(0, W), rng.uniform(horizon - 110, horizon + 8)
-        b.ellipse(px(x - r, y - r, x + r, y + r), fill=scale(mix(light, (255, 255, 255), rng.random() * 0.5), 0.22))
-    im = add(im, bokeh, 1.2)
-    # The road's streaks run out from the vanishing point; more a level up.
-    road = layer()
-    r = ImageDraw.Draw(road)
-    vx, vy = W * 0.20, horizon
-    for _ in range(46 + 26 * level):
-        a = rng.uniform(0.02, 0.62)
-        n, f = rng.uniform(90, 380), 0
-        f = n + rng.uniform(60, 420)
-        t = rng.uniform(0.5, 2.0)
-        c = scale(mix(light, (255, 255, 255), rng.random() * 0.6), rng.uniform(0.12, 0.6))
-        x0, y0 = vx + n * math.cos(a), vy + n * math.sin(a)
-        x1, y1 = vx + f * math.cos(a), vy + f * math.sin(a)
-        r.polygon([p * S for p in (x0, y0, x1, y1 - t, x1, y1 + t)], fill=c)
-    im = add(add(im, road, 5), road, 0.7)
+def scale(c, k):
+    return tuple(max(0, min(255, int(x * k))) for x in c)
+
+
+def smear(im, angle, length):
+    """Blurred `length` px along `angle` (degrees): averaged with itself moved, doubling."""
+    dx, dy, step = math.cos(math.radians(angle)), math.sin(math.radians(angle)), 1.0
+    while step < length:
+        im = Image.blend(im, ImageChops.offset(im, round(dx * step), round(dy * step)), 0.5)
+        step *= 2
     return im
 
 
-def curve(points, steps=14):
-    """A smooth line through the points (Catmull-Rom)."""
-    p = [points[0]] + points + [points[-1]]
-    out = []
-    for i in range(1, len(p) - 2):
-        for k in range(steps):
-            t = k / steps
-            out.append(tuple(0.5 * (2 * p[i][a] + (p[i + 1][a] - p[i - 1][a]) * t
-                                    + (2 * p[i - 1][a] - 5 * p[i][a] + 4 * p[i + 1][a] - p[i + 2][a]) * t * t
-                                    + (3 * p[i][a] - p[i - 1][a] - 3 * p[i + 1][a] + p[i + 2][a]) * t ** 3)
-                             for a in (0, 1)))
-    return out + [points[-1]]
-
-
-# A coupe of no make, nose to the right, on a 1000 x 300 grid; ground at 290.
-ROOF = [(12, 150), (30, 122), (120, 108), (215, 98), (330, 44), (440, 22), (540, 28), (640, 66), (720, 108), (840, 124),
-        (940, 146), (984, 178), (990, 214)]
-GLASS = [(268, 98), (350, 52), (440, 36), (532, 41), (612, 70), (668, 104), (470, 108)]
-WHEELS = ((205, 232), (790, 232))
-
-
-def car(im, light, body, level, x, y, k, rng):
-    """The car at x, y (its rear wheel's side, the ground), k wide a unit."""
-    at = lambda q: (x * S + q[0] * k * S, y * S + (q[1] - 290) * k * S)
-    # Its shadow, and its light on the road under it.
-    under = Image.new("L", im.size)
-    ImageDraw.Draw(under).ellipse([*at((-30, 262)), *at((1030, 322))], fill=235)
-    im.paste((2, 2, 5), (0, 0), under.filter(ImageFilter.GaussianBlur(7 * S)))
-    neon = layer()
-    ImageDraw.Draw(neon).ellipse([*at((120, 276)), *at((900, 306))], fill=scale(light, 0.75))
-    im = add(im, neon, 8)
-
-    shape = Image.new("L", im.size)
-    sd = ImageDraw.Draw(shape)
-    sill = [(986, 250), (890, 262), (690, 266), (300, 266), (100, 258), (22, 236), (12, 190)]
-    sd.polygon([at(q) for q in curve(ROOF) + sill], fill=255)
-    if level >= 2:  # a wing, taller on the third
-        h = 40 if level == 2 else 66
-        sd.polygon([at(q) for q in ((60, 120), (52, 112 - h), (72, 112 - h), (92, 116))], fill=255)
-        sd.polygon([at(q) for q in ((-8, 104 - h), (124, 92 - h), (130, 102 - h), (-6, 118 - h))], fill=255)
-    paint = layer()
-    pd = ImageDraw.Draw(paint)
-    top, bottom = at((0, 20))[1], at((0, 270))[1]
-    for yy in range(int(top) - 60 * S, int(bottom) + 4):
-        t = (yy - top) / (bottom - top)
-        c = mix(mix(body, (255, 255, 255), 0.42), body, min(max(t, 0) / 0.42, 1)) if t < 0.42 else mix(
-            body, scale(body, 0.12), (t - 0.42) / 0.58)
-        pd.line([(0, yy), (W * S, yy)], fill=c)
-    im.paste(paint, (0, 0), shape)
-
-    # The shoulder's highlight, the sill's shade, the door.
-    shine = layer()
-    s = ImageDraw.Draw(shine)
-    s.line([at(q) for q in curve([(30, 142), (220, 128), (480, 134), (740, 138), (950, 166)])],
-           fill=mix(light, (255, 255, 255), 0.7), width=int(5 * k * S) + 1)
-    s.line([at(q) for q in curve(ROOF[1:-2])], fill=mix(light, (255, 255, 255), 0.5), width=int(4 * k * S) + 1)
-    im = add(add(im, shine, 3), shine, 0.5)
-    d = ImageDraw.Draw(im)
-    dark = scale(body, 0.16)
-    d.line([at(q) for q in ((448, 112), (440, 150), (446, 246), (640, 250), (676, 200), (672, 112))], fill=dark,
-           width=max(int(3 * k * S), 1))
-    d.polygon([at(q) for q in ((300, 252), (690, 252), (700, 266), (296, 266))], fill=(8, 8, 12))
-    d.polygon([at(q) for q in curve(GLASS[:6], 10) + [GLASS[6]]], fill=(10, 14, 24))
-    d.line([at(q) for q in ((456, 36), (462, 107))], fill=dark, width=int(9 * k * S))
-    gl = Image.new("L", im.size)
-    ImageDraw.Draw(gl).polygon([at(q) for q in ((520, 40), (560, 48), (500, 106), (478, 107))], fill=80)
-    im.paste((210, 230, 255), (0, 0), gl)
-    # A stripe, two on the third level.
-    for n in range(level - 1):
-        d.polygon([at(q) for q in ((250 + n * 56, 262), (276 + n * 56, 262), (366 + n * 56, 116), (340 + n * 56, 116))],
-                  fill=mix(light, (255, 255, 255), 0.35))
-
-    for wx, wy in WHEELS:
-        d.ellipse([*at((wx - 68, wy - 68)), *at((wx + 68, wy + 64))], fill=(4, 4, 7))
-        d.ellipse([*at((wx - 57, wy - 57)), *at((wx + 57, wy + 58))], fill=(17, 17, 21))
-        rim = Image.new("L", im.size)
-        rd = ImageDraw.Draw(rim)
-        rd.ellipse([*at((wx - 42, wy - 42)), *at((wx + 42, wy + 42))], fill=95)
-        rd.ellipse([*at((wx - 36, wy - 36)), *at((wx + 36, wy + 36))], fill=38)
-        for spoke in range(5):  # turning: each spoke a fan of itself
-            for blur in range(9):
-                a = spoke * math.tau / 5 + blur * 0.045 + 0.3
-                rd.line([at((wx, wy)), at((wx + 39 * math.cos(a), wy + 39 * math.sin(a)))], fill=70 + blur * 19,
-                        width=max(int(6 * k * S), 1))
-        rd.ellipse([*at((wx - 8, wy - 8)), *at((wx + 8, wy + 8))], fill=235)
-        im.paste((226, 230, 240), (0, 0), rim)
-        d = ImageDraw.Draw(im)
-
-    # The lamps: the beam ahead, the tail's red drawn out behind.
-    lamps = layer()
-    l = ImageDraw.Draw(lamps)
-    l.polygon([at(q) for q in ((905, 150), (968, 172), (962, 186), (900, 166))], fill=(255, 250, 235))
-    l.polygon([at(q) for q in ((14, 150), (62, 142), (62, 158), (12, 170))], fill=(255, 40, 24))
-    beam = layer()
-    bd = ImageDraw.Draw(beam)
-    bd.polygon([at(q) for q in ((960, 172), (1700, 130), (1700, 330), (960, 190))], fill=(74, 72, 64))
-    for n in range(14 + 6 * level):
-        yy = 144 + rng.uniform(0, 26)
-        bd.line([at((40, yy)), at((-rng.uniform(200, 900), yy + rng.uniform(-6, 8)))],
-                fill=scale((255, 44, 26), rng.uniform(0.2, 0.7)), width=max(int(3 * k * S), 1))
-    im = add(im, beam, 5)
-    im = add(add(im, lamps, 9), lamps, 0.6)
+def zoomed(im, at, amount):
+    """Blurred outwards from `at`."""
+    for _ in range(6):
+        s = 1 / (1 + amount)
+        grown = im.transform(im.size, Image.Transform.AFFINE, (s, 0, at[0] * (1 - s), 0, s, at[1] * (1 - s)),
+                             Image.Resampling.BILINEAR)
+        im = Image.blend(im, grown, 0.5)
+        amount *= 0.5
     return im
 
 
-def emblem(im, kind, light, level, cx, cy, r):
-    """The kind's sign, a large thin drawing of light behind the car."""
-    e = layer()
-    d = ImageDraw.Draw(e)
-    pale = mix(light, (255, 255, 255), 0.55)
-    ring = lambda q, w, c: d.ellipse(px(cx - q, cy - q, cx + q, cy + q), outline=c, width=int(w * S))
-    ray = lambda a, q0, q1, w, c: d.line(px(cx + q0 * math.cos(a), cy + q0 * math.sin(a), cx + q1 * math.cos(a),
-                                            cy + q1 * math.sin(a)), fill=c, width=max(int(w * S), 1))
-    if kind == "time_trial":  # a stopwatch
-        ring(r, 5, pale)
-        ring(r * 0.90, 1, light)
-        d.rectangle(px(cx - 9, cy - r - 20, cx + 9, cy - r - 4), fill=pale)
-        d.rounded_rectangle(px(cx - 20, cy - r - 32, cx + 20, cy - r - 19), 4 * S, fill=pale)
-        for n in range(60):
-            ray(n * math.tau / 60, r * (0.74 if n % 5 == 0 else 0.81), r * 0.87, 3 if n % 5 == 0 else 1, light)
-        left = (0.75, 0.5, 0.10)[level - 1]  # the time left, less a level
-        d.pieslice(px(cx - r * 0.68, cy - r * 0.68, cx + r * 0.68, cy + r * 0.68), -90 - 360 * left, -90,
-                   fill=scale(light, 0.34))
-        ray(-math.pi / 2 - math.tau * left, -r * 0.16, r * 0.72, 4, pale)
-        d.ellipse(px(cx - 7, cy - 7, cx + 7, cy + 7), fill=pale)
-    elif kind == "perfect_lap":  # a lap closed on itself, ticked
-        track = [(cx + r * 1.25 * math.cos(a) * (1 + 0.16 * math.sin(2 * a + 0.6)),
-                  cy + r * 0.92 * math.sin(a) * (1 - 0.22 * math.cos(3 * a))) for a in
-                 (n * math.tau / 120 for n in range(121))]
-        flat = [[p * S for p in q] for q in track]
-        d.line([tuple(q) for q in flat], fill=pale, width=13 * S, joint="curve")
-        d.line([tuple(q) for q in flat], fill=scale(light, 0.22), width=8 * S, joint="curve")
-        for n in range(0, 120, 6):
-            d.line([tuple(flat[n]), tuple(flat[n + 3])], fill=light, width=S)
-        d.line(px(cx - r * 0.42, cy + r * 0.0, cx - r * 0.08, cy + r * 0.34, cx + r * 0.56, cy - r * 0.42), fill=pale,
-               width=12 * S, joint="curve")
-        for n in range(level):
-            star(d, cx + (n - (level - 1) / 2) * 30, cy - r * 0.55, 11, pale)
-    elif kind == "speed":  # a speedometer, further round a level
-        d.arc(px(cx - r, cy - r, cx + r, cy + r), 150, 390, fill=pale, width=5 * S)
-        reach = (0.55, 0.76, 0.98)[level - 1]
-        d.arc(px(cx - r * 0.9, cy - r * 0.9, cx + r * 0.9, cy + r * 0.9), 150, 150 + 240 * reach,
-              fill=scale(light, 0.75), width=int(r * 0.16 * S))
-        for n in range(41):
-            a = math.radians(150 + 6 * n)
-            ray(a, r * (0.70 if n % 5 == 0 else 0.77), r * 0.84, 4 if n % 5 == 0 else 1.4, pale if n % 5 == 0 else light)
-        a = math.radians(150 + 240 * reach)
-        for back in range(12):  # the needle, swept
-            ray(a - back * 0.028, r * 0.08, r * 0.86, 3, scale(pale, 0.6 - back * 0.045))
-        ray(a, -r * 0.12, r * 0.92, 5, (255, 255, 255))
-        ring(r * 0.09, 5, pale)
-    else:  # the finish line's chequers, run through, and gear-change chevrons
-        cell = r * 0.21
-        for row in range(3):
-            for col in range(12):
-                if (row + col) % 2:
-                    continue
-                lean, x0, y0 = 0.45, cx - 6 * cell + col * cell, cy - r * 0.92 + row * cell
-                quad = [(x0, y0), (x0 + cell, y0), (x0 + cell, y0 + cell), (x0, y0 + cell)]
-                d.polygon([v * S for a, b in quad for v in (a - (b - cy) * lean, b)], fill=scale(pale, 0.82))
-        for n in range(level + 1):
-            x0, y0, w, h = cx - r * 0.95 + n * r * 0.52, cy - r * 0.16, r * 0.34, r * 0.40
-            d.polygon(px(x0, y0, x0 + w * 0.5, y0, x0 + w * 1.4, y0 + h, x0 + w * 0.5, y0 + 2 * h, x0, y0 + 2 * h,
-                         x0 + w * 0.9, y0 + h), fill=scale(light, 0.45 + 0.55 * (n + 1) / (level + 1)))
-    return add(add(im, ImageChops.multiply(e, Image.new("RGB", e.size, (150, 150, 150))), 9),
-               ImageChops.multiply(e, Image.new("RGB", e.size, (165, 165, 165))), 0.4)
+def noise(size, spread, blur=0):
+    n = Image.effect_noise(size, spread)
+    return n.filter(ImageFilter.GaussianBlur(blur)) if blur else n
 
 
-def star(d, x, y, r, c):
-    p = []
-    for n in range(10):
-        a, q = -math.pi / 2 + n * math.pi / 5, r if n % 2 == 0 else r * 0.42
-        p += [(x + q * math.cos(a)) * S, (y + q * math.sin(a)) * S]
-    d.polygon(p, fill=c)
+# --- what stands along the street, each drawn from x and returning the next x ---
 
 
-def lettering(text, size, weight, lean=0.24):
-    """`text` as a mask, slanted; `weight` px added all round."""
-    font = ImageFont.truetype(FONT, size * S)
-    box = font.getbbox(text, stroke_width=int(weight * S))
-    w, h = box[2] - box[0], box[3] - box[1]
-    m = Image.new("L", (int(w + h * lean) + 4, h + 4))
-    ImageDraw.Draw(m).text((int(h * lean) + 2 - box[0], 2 - box[1]), text, 255, font, stroke_width=int(weight * S))
+def tree(d, x, hz, look, rng):
+    light = look[0]
+    r = rng.randint(46, 92)
+    green = (92, 98, 92) if light == GREY else mix((60, 96, 44), (120, 140, 70), rng.random())
+    d.rectangle((x + r - 6, hz - r, x + r + 6, hz), fill=(74, 58, 44))
+    for _ in range(26):
+        a, q = rng.uniform(0, math.tau), rng.uniform(0, r * 0.75)
+        cx, cy, b = x + r + q * math.cos(a), hz - r * 1.5 + q * math.sin(a), rng.randint(12, 26)
+        d.ellipse((cx - b, cy - b, cx + b, cy + b), fill=scale(green, rng.uniform(0.6, 1.35)))
+    return x + rng.randint(70, 190)
+
+
+def stand(d, x, hz, look, rng):
+    light, accent, deep = look[:3]
+    wall = LIGHT[light][1]
+    bw, top = rng.randint(260, 420), hz - rng.randint(150, 230)
+    crowd = [accent, (220, 220, 220), (60, 60, 70), (196, 150, 120), deep, (150, 40, 40), (50, 80, 150)]
+    dim = 0.55 if light == NIGHT else 1.0
+    d.rectangle((x, top, x + bw, hz), fill=scale(wall, 0.75))
+    for row in range(int(top) + 34, int(hz) - 40, 9):
+        for cx in range(x + 4, x + bw - 4, 7):
+            d.rectangle((cx, row, cx + 4, row + 5), fill=scale(rng.choice(crowd), dim))
+    d.polygon([(x - 14, top), (x + bw + 14, top - 30), (x + bw + 14, top - 12), (x - 14, top + 18)],
+              fill=scale(wall, 1.35))
+    return x + bw + rng.randint(10, 60)
+
+
+def dock(d, x, hz, look, rng):
+    light, accent, deep = look[:3]
+    wall = LIGHT[light][1]
+    if rng.random() < 0.35:  # a girder tower
+        tw, top = rng.randint(80, 130), hz - rng.randint(220, 330)
+        steel = scale(mix(wall, accent, 0.18), 0.9)
+        for post in (x, x + tw):
+            d.line((post, top, post, hz), fill=steel, width=11)
+        for y in range(int(top), int(hz), 46):
+            d.line((x, y, x + tw, y + 46), fill=steel, width=7)
+            d.line((x + tw, y, x, y + 46), fill=steel, width=7)
+        return x + tw + rng.randint(20, 80)
+    bw = rng.randint(120, 200)  # stacked containers
+    for level in range(rng.randint(1, 4)):
+        c = scale(rng.choice([accent, deep, (150, 60, 40), (60, 90, 120), (150, 150, 146)]), 0.8)
+        y1 = hz - level * 52
+        d.rectangle((x, y1 - 50, x + bw, y1), fill=c)
+        for rib in range(x + 6, x + bw, 9):
+            d.line((rib, y1 - 48, rib, y1 - 3), fill=scale(c, 0.8), width=2)
+    return x + bw + rng.randint(4, 40)
+
+
+def building(d, x, hz, look, rng):
+    light, accent, deep = look[:3]
+    _, wall, _, lit = LIGHT[light]
+    bw, bh = rng.randint(110, 230), rng.randint(140, 330)
+    c = mix(wall, rng.choice([accent, deep, (170, 90, 70), (200, 190, 170)]), 0.22)
+    c = scale(c, rng.uniform(0.75, 1.2))
+    d.rectangle((x, hz - bh, x + bw, hz), fill=c)
+    for wy in range(int(hz - bh) + 10, int(hz) - 64, 25):
+        for wx in range(x + 9, x + bw - 12, 21):
+            on = rng.random() < lit
+            glass = mix((255, 206, 130), (210, 226, 255), rng.random()) if on else scale(c, 0.6)
+            d.rectangle((wx, wy, wx + 11, wy + 15), fill=glass)
+    shop = rng.choice([accent, (255, 236, 200), deep, (200, 50, 40)])
+    d.rectangle((x + 8, hz - 44, x + bw - 8, hz - 30), fill=shop)
+    d.rectangle((x + 8, hz - 28, x + bw - 8, hz - 2), fill=scale(mix(shop, (255, 240, 210), 0.5), 0.55 + lit))
+    return x + bw + rng.choice([0, 0, 0, 26, 60])
+
+
+SIDES = {"trees": tree, "stands": stand, "docks": dock, "city": building}
+
+
+def kerbside(d, w, hz, look, rng):
+    """A barrier with chevron boards, and lamp posts."""
+    light, accent = look[:2]
+    _, wall, ground, _ = LIGHT[light]
+    for x in range(-10, w, 74):
+        if rng.random() < 0.55:
+            board = rng.choice([(236, 160, 30), (236, 236, 236), accent])
+            d.rectangle((x, hz - 24, x + 70, hz + 4), fill=(24, 24, 28))
+            for k in range(3):
+                q = x + 6 + k * 22
+                d.polygon([(q, hz - 22), (q + 10, hz - 22), (q + 20, hz - 10), (q + 10, hz + 2), (q, hz + 2),
+                           (q + 10, hz - 10)], fill=board)
+        else:
+            d.rectangle((x, hz - 16, x + 74, hz + 4), fill=mix(ground, (225, 225, 225), 0.45))
+    for x in range(rng.randint(0, 150), w, 260):
+        d.line((x, hz - 230, x, hz), fill=scale(wall, 0.45), width=7)
+        d.ellipse((x - 13, hz - 244, x + 13, hz - 218), fill=(190, 190, 190) if light == DAY else (255, 244, 214))
+
+
+def road(im, hz, look):
+    """Worn asphalt running away, a kerb and a painted line."""
+    light = look[0]
+    ground = LIGHT[light][2]
+    w, h = im.size
+    depth = h - hz
+    tile = noise((512, 512), 70, 0.7)
+    tile = Image.blend(tile, noise((64, 64), 90, 1).resize((512, 512), Image.Resampling.BICUBIC), 0.45)
+    flat = Image.new("L", (w, h))
+    for ty in range(0, h, 512):
+        for tx in range(0, w, 512):
+            flat.paste(tile, (tx, ty))
+    away = flat.transform((w, int(depth) + 1), Image.Transform.QUAD, (0, 0, w * 0.32, h, w * 0.68, h, w, 0),
+                          Image.Resampling.BICUBIC)
+    shades = [away.point([max(0, min(255, int(k * (0.62 + v / 335)))) for v in range(256)]) for k in ground]
+    im.paste(Image.merge("RGB", shades), (0, int(hz)))
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, hz + 2, w, hz + 11), fill=mix(ground, (230, 230, 226), 0.55))
+    y = hz + depth * 0.60
+    d.polygon([(0, y), (w, y - 26), (w, y - 10), (0, y + 22)], fill=mix(ground, (240, 236, 214), 0.62))
+    if light in (NIGHT, DUSK):  # the street's lights again in it
+        glow = im.crop((0, int(hz - depth * 0.9), w, int(hz))).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        glow = smear(glow.resize((w, int(depth) + 1)).filter(ImageFilter.GaussianBlur(9)), 90, 90)
+        base = im.crop((0, int(hz), w, int(hz) + int(depth) + 1))
+        im.paste(ImageChops.add(base, ImageEnhance.Brightness(glow).enhance(0.75)), (0, int(hz)))
+
+
+def street(look, horizon, rng):
+    """The street behind: drawn plainly, then blurred as a camera going with the car sees it."""
+    light, _, _, side, blur = look[:5]
+    sky = LIGHT[light][0]
+    w, h = W + 2 * PAD, H + 2 * PAD
+    hz = PAD + horizon
+    im = Image.new("RGB", (w, h))
+    d = ImageDraw.Draw(im)
+    for y in range(int(hz) + 1):
+        d.line([(0, y), (w, y)], fill=mix(sky[0], sky[1], (y / hz) ** 1.6))
+    if light in (DAY, GREY):  # clouds
+        c = noise((w // 8, h // 8), 130, 5).resize((w, h), Image.Resampling.BICUBIC)
+        im.paste((236, 238, 240), (0, 0), c.point(lambda v: max(0, min(170, (v - 128) * 14))))
+    x = -30
+    while x < w:
+        x = SIDES[side](d, x, hz, look, rng)
+    kerbside(d, w, hz, look, rng)
+    road(im, hz, look)
+
+    # Blurred: the road most, the way the car goes.
+    lamps = im.point(lambda v: max(0, v - 190) * 3) if light in (NIGHT, DUSK) else None
+    if blur == "pan":
+        behind = smear(im.filter(ImageFilter.GaussianBlur(3.2)), 0, 34)
+        below = smear(im.filter(ImageFilter.GaussianBlur(1.2)), -2, 90)
+    else:
+        at = (w * 0.5, hz - 6)
+        behind = zoomed(im.filter(ImageFilter.GaussianBlur(3.6)), at, 0.10)
+        below = zoomed(im.filter(ImageFilter.GaussianBlur(1.2)), at, 0.34)
+    ground = Image.new("L", (w, h))
+    ramp = Image.linear_gradient("L").resize((w, h - int(hz))).point(lambda v: min(255, v * 5))
+    ground.paste(ramp, (0, int(hz)))
+    im = Image.composite(below, behind, ground)
+    if lamps:  # out of focus
+        im = ImageChops.add(im, lamps.filter(ImageFilter.GaussianBlur(14)))
+        im = ImageChops.add(im, smear(lamps, 0, 60).filter(ImageFilter.GaussianBlur(2)).point(lambda v: v // 2))
+    return im
+
+
+def grade(im, light, deep):
+    """Colours brought together as a printed picture's: less of them, the shadows tinted."""
+    im = ImageEnhance.Color(im).enhance({DAY: 0.95, DUSK: 1.0, NIGHT: 1.05, GREY: 0.16}[light])
+    tint = Image.new("RGB", im.size, mix(deep, (128, 128, 128), 0.6))
+    im = Image.blend(im, ImageChops.overlay(im, tint), 0.25)
+    return ImageEnhance.Contrast(im).enhance(1.16)
+
+
+def graphics(im, kind, accent, deep, rng):
+    """Rings, slabs and streaks of light over the street (behind the car)."""
+
+    def wash(shape, colour, strength):
+        m = Image.new("L", (W * 2, H * 2))
+        shape(ImageDraw.Draw(m))
+        m = m.resize((W, H), Image.Resampling.LANCZOS).point(lambda v: int(v * strength))
+        im.paste(colour, (0, 0), m)
+
+    def light(shape, colour, blur=0.0):
+        g = Image.new("RGB", (W * 2, H * 2))
+        shape(ImageDraw.Draw(g), colour)
+        g = g.resize((W, H), Image.Resampling.LANCZOS)
+        if blur:
+            im.paste(ImageChops.add(im, g.filter(ImageFilter.GaussianBlur(blur))))
+        im.paste(ImageChops.add(im, g))
+
+    def twice(*v):
+        return [2 * x for x in v]
+
+    cx, cy = rng.choice([(300, 262), (610, 268), (430, 250)])
+    r = rng.randint(168, 214)
+    pale = mix(accent, (255, 255, 255), 0.6)
+
+    def ring(q, width, a0=0, a1=360):
+        return lambda d, c: d.arc(twice(cx - q, cy - q, cx + q, cy + q), a0, a1, fill=c, width=int(width * 2))
+
+    if kind != "slabs":
+        wash(lambda d: d.ellipse(twice(cx - r, cy - r, cx + r, cy + r), fill=255), scale(accent, 0.75), 0.20)
+        light(ring(r, 2.2), scale(pale, 0.55), 3)
+        light(ring(r + 16, 1), scale(pale, 0.35))
+        light(ring(r + 9, 5, 200, 292), scale(pale, 0.5), 2)
+    if kind == "dial":
+        def ticks(d, c):
+            for n in range(61):
+                a, long = math.radians(140 + n * 260 / 60), n % 5 == 0
+                q0, q1 = r * (0.80 if long else 0.88), r * 0.95
+                d.line(twice(cx + q0 * math.cos(a), cy + q0 * math.sin(a), cx + q1 * math.cos(a),
+                             cy + q1 * math.sin(a)), fill=c, width=7 if long else 3)
+        light(ticks, scale(pale, 0.62))
+        to, q = rng.uniform(300, 380), r * 0.78
+        wash(lambda d: d.pieslice(twice(cx - q, cy - q, cx + q, cy + q), 140, to, fill=255), accent, 0.30)
+    if kind == "flag":  # chequers, sheared, fading out
+        cell = 34
+        for col in range(9):
+            def squares(d, col=col):
+                for row in range(col % 2, 5, 2):
+                    x0, y0 = cx - 150 + col * cell - row * 12, cy - 95 + row * cell
+                    d.polygon(twice(x0, y0, x0 + cell, y0, x0 + cell - 12, y0 + cell, x0 - 12, y0 + cell), fill=255)
+            wash(squares, (240, 240, 240), 0.52 - col * 0.055)
+    if kind == "slabs":
+        for _ in range(4):
+            x0, wide, lean = rng.randint(120, 820), rng.randint(26, 88), 120
+            wash(lambda d: d.polygon(twice(x0 + lean, 60, x0 + wide + lean, 60, x0 + wide - lean, 480, x0 - lean, 480),
+                                     fill=255), rng.choice([accent, (245, 245, 245), deep]), rng.uniform(0.22, 0.42))
+    for _ in range(rng.randint(9, 14)):  # streaks across, thin to thick
+        y, x0, length = rng.randint(100, 430), rng.randint(-80, 560), rng.randint(160, 620)
+        t, c = rng.choice([1, 1, 2, 3, 7]), scale(rng.choice([pale, (255, 255, 255), accent]), rng.uniform(0.18, 0.55))
+
+        def streak(d, colour):
+            for k in range(24):
+                fade = math.sin(math.pi * (k + 0.5) / 24) ** 1.5
+                d.rectangle(twice(x0 + length * k / 24, y, x0 + length * (k + 1) / 24, y + t), fill=scale(colour, fade))
+        light(streak, c)
+    return im
+
+
+# --- the lettering --------------------------------------------------------------
+
+
+def font(path, size):
+    file = os.path.join(FONTS, os.path.basename(path) + ".ttf")
+    if not os.path.exists(file):
+        os.makedirs(FONTS, exist_ok=True)
+        urllib.request.urlretrieve(FONTS_URL + path + ".ttf", file)
+    return ImageFont.truetype(file, size)
+
+
+def text_mask(text, path, size, lean=0.0, spacing=0):
+    f = font(path, size)
+    x, glyphs = 0, []
+    for c in text:
+        glyphs.append((c, x))
+        x += f.getlength(c) + spacing
+    top, bottom = f.getbbox(text)[1], f.getbbox(text)[3]
+    h = bottom - top
+    m = Image.new("L", (int(x + h * lean) + 24, h + 8))
+    d = ImageDraw.Draw(m)
+    for c, gx in glyphs:
+        d.text((gx + h * lean + 8, 4 - top), c, 255, f)
+    if not lean:
+        return m
     return m.transform(m.size, Image.Transform.AFFINE, (1, lean, -h * lean, 0, 1, 0), Image.Resampling.BICUBIC)
 
 
-def title(im, name, under, light, deep, x, y):
-    size = 40
-    while (m := lettering(name, size, 1.7)).width > W * 0.56 * S:
-        size -= 1
-    bar = Image.new("L", im.size)
-    b = ImageDraw.Draw(bar)
-    h = m.height / S
-    for n in range(int(W * 0.66)):  # a dark band behind, gone to the right
-        b.line(px(n, y - 9, n, y + h + 31), fill=int(178 * min(1, (W * 0.66 - n) / (W * 0.30))), width=S)
-    im.paste(scale(deep, 0.14), (0, 0), bar)
-    im = add(im, Image.new("RGB", im.size), 0)
-    d = ImageDraw.Draw(im)
-    d.rectangle(px(0, y - 11, W * 0.44, y - 9), fill=light)
-    at = (int(x * S), int(y * S))
-    shade = Image.new("L", im.size)
-    shade.paste(m, (at[0] + 3 * S, at[1] + 3 * S))
-    im.paste((0, 0, 0), (0, 0), shade.filter(ImageFilter.GaussianBlur(S)))
-    face = Image.new("RGB", m.size)
-    f = ImageDraw.Draw(face)
-    for yy in range(m.height):  # chrome: white, a dark line, the kind's colour
-        t = yy / m.height
-        f.line([(0, yy), (m.width, yy)], fill=mix((255, 255, 255), mix(light, (255, 255, 255), 0.55), t / 0.55) if t < 0.55
-               else mix(light, mix(light, (255, 255, 255), 0.5), (t - 0.55) / 0.45))
-    im.paste(face, at, m)
-    if under:
-        u = lettering(under, 15, 0.5)
-        im.paste((255, 255, 255), (int((x + 4) * S), int((y + h + 8) * S)), u)
-    return im
+def lettering(name, under, path, layout, at, accent):
+    """The name over everything, transparent around it, drawn at twice the size."""
+    im = Image.new("RGBA", (W * 2, H * 2))
+    x, y = at[0] * 2, at[1] * 2
+    size = 96
+    while (m := text_mask(name, path, size, 0.0 if layout == "plain" else 0.12)).width > W * 2 * 0.60:
+        size -= 2
+    sub = text_mask(under, KANIT, 34, 0, 9)
+    w, h = m.size
+
+    def lay(colour, alpha):
+        layer = Image.new("RGBA", im.size, colour + (0,))
+        layer.putalpha(alpha)
+        im.alpha_composite(layer)
+
+    def put(mask, px, py, colour, shadow=True):
+        a = Image.new("L", im.size)
+        a.paste(mask, (int(px), int(py)))
+        if shadow:
+            dark = ImageChops.offset(a, 5, 6).filter(ImageFilter.GaussianBlur(5))
+            lay((0, 0, 0), dark.point(lambda v: int(v * 0.8)))
+        lay(colour, a)
+
+    def bar(x0, y0, x1, y1, colour, alpha=255, fade=0.0, lean=0):
+        """A bar; its last `fade` share fades out."""
+        a = Image.new("L", im.size)
+        ImageDraw.Draw(a).polygon([(x0 + lean, y0), (x1 + lean, y0), (x1, y1), (x0, y1)], fill=alpha)
+        if fade:
+            ramp = Image.new("L", (im.width, 1))
+            ramp.putdata([int(255 * max(0.0, min(1.0, (x1 - q) / ((x1 - x0) * fade)))) for q in range(im.width)])
+            a = ImageChops.multiply(a, ramp.resize(im.size))
+        lay(colour, a)
+
+    white, black = (255, 255, 255), (10, 10, 12)
+    end = x + w
+    if layout == "bar":  # dark letters on a white bar run in from the left
+        bar(0, y - 14, end + 260, y + h + 12, white, 238, 0.35)
+        bar(0, y + h + 12, end + 90, y + h + 18, accent)
+        for k in range(3):
+            bar(end + 34 + k * 34, y - 14, end + 50 + k * 34, y + h + 12, accent, 255, 0, 16)
+        put(m, x, y, black, False)
+        put(sub, end - sub.width, y + h + 30, white)
+    elif layout == "slab":  # white on a leaning slab of the colour
+        bar(x - 34, y - 20, end + 30, y + h + 18, scale(accent, 0.86), 246, 0, 30)
+        bar(0, y + h + 26, end + 260, y + h + 32, white, 230, 0.5)
+        put(m, x, y, white)
+        put(sub, end - sub.width - 14, y + h + 42, white)
+    elif layout == "split":  # the name in white, the kind on a white tab below
+        y0, y1, tab = y + h + 14, y + h + 26 + sub.height, end - sub.width
+        bar(0, y - 26, end + 320, y - 20, white, 210, 0.6)
+        put(m, x, y, white)
+        bar(tab - 44, y0, end + 24, y1, white, 245, 0, 14)
+        for k in range(3):
+            bar(tab - 134 + k * 28, y0, tab - 120 + k * 28, y1, accent, 255, 0, 14)
+        put(sub, tab - 14, y0 + 6, black, False)
+    elif layout == "tab":  # the colour's letters on a black band
+        bar(0, y - 16, end + 360, y + h + 14, black, 225, 0.45)
+        bar(0, y - 24, end + 180, y - 18, accent, 255, 0.4)
+        bar(0, y + h + 16, end + 180, y + h + 22, accent, 255, 0.4)
+        put(m, x, y, mix(accent, white, 0.18))
+        put(sub, x + 6, y + h + 34, white)
+    elif layout == "lines":  # between hairlines
+        for dy, past, t in ((-30, 160, 2), (-22, 300, 4), (h + 14, 300, 4), (h + 22, 160, 2)):
+            bar(0, y + dy, end + past, y + dy + t, mix(accent, white, 0.4), 235, 0.5)
+        put(m, x, y, mix(white, accent, 0.12))
+        put(sub, end - sub.width, y + h + 38, accent)
+    else:  # plain: scrawled, underlined
+        put(m, x, y, white)
+        d = ImageDraw.Draw(im)
+        for k in range(3):
+            d.line((x + 10, y + h + 12 + k * 5, x + w * (0.96 - k * 0.13), y + h + 2 + k * 9), fill=accent + (255,),
+                   width=8 - 2 * k)
+        put(sub, end - sub.width - 30, y + h + 40, white)
+    return im.resize((W, H), Image.Resampling.LANCZOS)
 
 
-def picture(kind, name, level, seed):
-    under, light, deep, body = KINDS[kind]
-    rng = random.Random(seed)
-    heat = (0.80, 1.0, 1.0)[level - 1]
-    im = backdrop(scale(light, heat), scale(deep, (1.0, 0.85, 0.6)[level - 1]), rng, level)
-    im = emblem(im, kind, light, level, W * 0.735, H * 0.41, 112)
-    bodies = (mix(body, (225, 228, 235), 0.75), body, (30, 30, 38))  # silver, the kind's, black
-    im = car(im, light, bodies[level - 1], level, W * 0.33, H * 0.845, 0.44, rng)
-    im = title(im, name or under, under if name else "", light, deep, W * 0.085, H * 0.20)
-    # Darker to the edges.
-    edge = Image.new("L", (W, H), 255)
-    ImageDraw.Draw(edge).ellipse((-W * 0.12, -H * 0.22, W * 1.12, H * 1.22), fill=0)
-    im = im.resize((W, H), Image.Resampling.LANCZOS)
-    im.paste((0, 0, 0), (0, 0), edge.filter(ImageFilter.GaussianBlur(60)).point(lambda v: int(v * 0.75)))
-    return im
+def horizon_of(pose):
+    """Where the pose's camera sees the horizon, px from the top (scene::viewLens, wide)."""
+    across = 0.35 * pose.get("zoom", 0.6) * math.pi * 4 / 3
+    down = 2 * math.atan(math.tan(across / 2) * 0.5625) * 1.15
+    pitch = math.atan2(pose.get("height", 100) - pose.get("up", 60), pose.get("distance", 600))
+    return H * (0.5 - math.tan(pitch) / (2 * math.tan(down / 2)))
+
+
+def draw(entry):
+    key = entry["art"].removeprefix("engstrom_challenge_")
+    look = LOOKS[key]
+    light, accent, deep, _, _, over, path, layout, at = look
+    rng = random.Random(key)
+    im = street(look, horizon_of(entry["pose"]), rng)
+    im = im.rotate(entry["pose"].get("tilt", 0), Image.Resampling.BICUBIC).crop((PAD, PAD, PAD + W, PAD + H))
+    im = graphics(grade(im, light, deep), over, accent, deep, rng)
+    im.save(os.path.join(OUT, entry["art"] + ".png"), optimize=True)
+    kind = KIND[key.rstrip("_123")]
+    name = lettering(entry.get("name", kind), kind if "id" in entry else "SERIES", path, layout, at, accent)
+    name.save(os.path.join(OUT, entry["title"] + ".png"), optimize=True)
 
 
 def main():
-    jobs = [(k, "", 2) for k in KINDS]
-    text = open(os.path.join(ROOT, "config", "challenge-series.toml"), encoding="utf-8").read()
-    for block in re.split(r"^\[\[series\]\]$", text, flags=re.M)[1:]:
-        art = re.search(r'^art\s*= "engstrom_challenge_(\w+)_(\d)"', block, re.M)
-        jobs.append((art[1], re.search(r'^name\s*= "([^"]+)"', block, re.M)[1], int(art[2])))
-    pictures = []
-    for kind, name, level in jobs:
-        im = picture(kind, name, level, f"{kind}{level}{name}")
-        pictures.append(im)
-        file = "engstrom_challenge_" + kind + (f"_{level}" if name else "") + ".png"
-        im.quantize(256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG).convert("RGB").save(
-            os.path.join(OUT, file), optimize=True)
-    if "--sheet" in sys.argv:
-        sheet = Image.new("RGB", (4 * 480, 4 * 240))
-        for i, im in enumerate(pictures):
-            at = i if i < 4 else 4 + (i - 4) % 3 * 4 + (i - 4) // 3  # a column a kind
-            sheet.paste(im.resize((480, 240)), (at % 4 * 480, at // 4 * 240))
-        sheet.save(sys.argv[sys.argv.index("--sheet") + 1])
+    only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else ""
+    with open(os.path.join(ROOT, "config", "challenge-series.toml"), "rb") as f:
+        config = tomllib.load(f)
+    entries = [e for e in config["kind"] + config["series"] if only in e["art"]]
+    with ProcessPoolExecutor(8) as pool:
+        list(pool.map(draw, entries))
 
 
 if __name__ == "__main__":

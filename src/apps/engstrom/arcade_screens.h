@@ -5,6 +5,7 @@
 // the chosen series (`arcade_race`), filled from arcaderaces.txt and the
 // session's progress.
 
+#include "apps/engstrom/series_picture.h"
 #include "assets/car/car_defs.h"
 #include "assets/frontend/arcade_races.h"
 #include "assets/frontend/challenge_series.h"
@@ -34,6 +35,7 @@ public:
         widescreen_ = on;
         if (turntable_) turntable_->setWidescreen(on);
         if (map_) map_->setWidescreen(on);
+        if (picture_) picture_->setWidescreen(on);
     }
     // `widescreen`: the game's option (the 3D views' lens).
     ArcadeScreens(gfx::Device& device, const std::string& installDir, const std::vector<std::string>& strings,
@@ -91,11 +93,13 @@ public:
     bool choose(const std::string& challenge);  // (testing) by its id, locked or not
 
 private:
-    std::string seriesArt(int series) const;  // UI_ARCADE_IMAGE<n>, a challenge series' own
     std::string line(size_t n) const;
     std::string seriesName(int series) const;
     void showSeries(play::FrontEndWindow& w);
     void showKind(play::FrontEndWindow& w);
+    // The series' picture: the arcade's own art, a challenge series' with its car.
+    void showPicture(play::FrontEndWindow& w, int series);
+    void showPicture(play::FrontEndWindow& w, const assets::ChallengePicture& picture, int series);
     std::string kindName(const std::string& type) const;
     void showRace(play::FrontEndWindow& w);
     int previewBhp(const assets::ArcadeRace& race);                     // game::arcadePreviewBhp, kept per race
@@ -104,6 +108,7 @@ private:
     const std::vector<std::string>& strings_;
     std::optional<assets::ChallengeList> challenges_;  // the Challenge Series' lists
     std::vector<std::string> wonBefore_;               // as last read
+    std::unique_ptr<SeriesPicture> picture_;           // the challenges'
     std::string kind_;                                 // the kind chosen: a ChallengeSeries::type
     assets::ArcadeRaces races_;
     std::unique_ptr<game::ArcadeProgress> progress_;
