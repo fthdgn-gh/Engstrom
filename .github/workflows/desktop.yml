@@ -51,7 +51,7 @@ jobs:
         run: bash tools/ci_version.sh
 
       - name: CMake and Ninja
-        uses: lukka/get-cmake@v4.5.1
+        uses: lukka/get-cmake@v4.5.2
 
       - name: ccache
         uses: hendrikmuhs/ccache-action@v1
