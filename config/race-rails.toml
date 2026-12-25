@@ -1,0 +1,14 @@
+# The low rails with red lamps that close the roads a race does not use, by
+# track: the numbers of their materials (the rail, the lamp, its glow, the
+# block and the bar), the same in all the track's routes. Free roam leaves
+# them out (docs/port/free-roam.md).
+
+"Angel North Central" = "9 10 11 12 13 14 15 16"
+"Campbell Hills"      = "305 306 307 308 309 310 311 312"
+"Downtown Angel City" = "28 29 30 31 32 33 34 35"
+"East Angel Island"   = "9 10 11 12 13 14 15 16"
+"Engstrom District"   = "22 23 24 25 26 27 28 29"
+"Southside beach"     = "111 112 163 164 165 166 167 168"
+"West Anderson"       = "0 9 10 11 12 13 14 15"
+"Angel Westside"      = "6 7 8 9 10 11 12 13"
+"Angel SuperSpeedway" = "11 12 13 14 15 16"

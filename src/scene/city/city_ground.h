@@ -128,11 +128,14 @@ private:
     std::vector<float> lift_;
     // The kAdded streets' cells: how high they are to run, and the land there.
     std::unordered_map<uint32_t, std::pair<float, float>> added_;
-    std::vector<float> ground_;                        // what can be driven on; kNone
-    std::vector<float> model_;                         // the model's height, land or street; kNone
-    std::vector<float> low_;                           // the lowest ground of the districts' scenery; kNone
-    std::vector<std::pair<uint32_t, float>> scenery_;  // cells in streets: heights a district has there
-    std::vector<Triangle> laid_;                       // streets and land as drawn and driven on
+    std::vector<float> ground_;  // what can be driven on; kNone
+    std::vector<float> model_;   // the model's height, land or street; kNone
+    std::vector<float> low_;     // the lowest ground of the districts' scenery; kNone
+    std::vector<std::pair<uint32_t, float>>
+        scenery_;                 // cells in streets, and in the districts' own: heights a district has there
+    std::vector<Triangle> laid_;  // streets and land as drawn and driven on
+    std::vector<std::array<core::Vec3, 3>> paving_;  // the districts' own roads, open or not
+    void layPaving();
     std::vector<uint8_t> laidStreet_;  // 0 land, 1 a street, 2 one not drawn: a district's road is there
 
     assets::TrackCollision collision_;

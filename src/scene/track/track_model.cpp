@@ -342,6 +342,7 @@ TrackModel::TrackModel(gfx::Device& device, const std::string& installDir, const
         home.track = track_;
         home.definition = definition_;
         addArrowMaterials(home);
+        addRailMaterials(home);
     }
     for (const Layer& layer : layers) {
         if (layer.drawn && !leaveOut(layer.name)) addLayer(layer, shadows);
@@ -651,9 +652,32 @@ void TrackModel::renderStaticEnvironment(const std::function<void(gfx::Device&, 
                              });
 }
 
+namespace {
+
+// Whether what is drawn is mostly ground: flat, and seen from far off.
+bool isGround(const std::vector<gfx::Vertex>& vertices, const std::vector<uint16_t>& indices) {
+    float flat = 0, all = 0;
+    for (size_t i = 0; i + 2 < indices.size(); i += 3) {
+        const auto at = [&](size_t k) {
+            const float* p = vertices[indices[i + k]].position;
+            return core::Vec3{p[0], p[1], p[2]};
+        };
+        const core::Vec3 n = core::cross(at(1) - at(0), at(2) - at(0));
+        const float area = std::sqrt(core::dot(n, n));
+        all += area;
+        if (std::fabs(n.y) > 0.7f * area) flat += area;
+    }
+    return all > 0 && flat > 0.6f * all;
+}
+
+} // namespace
+
 void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadowMaps) {
     size_t skipped = 0;
     size_t instance = layer.firstInstance;
+    // Free roam: a race's spectators and their rails stand across the roads
+    // it closes. (Those in the Speedway's stands are in all its routes.)
+    if (district_ && layer.routesOwn && core::toLower(layer.name).find("crowd") != std::string::npos) return;
     std::optional<LeftOut> without;
     if (district_ && layer.routesOwn) without = leftOut(layer);
     // The puddles' far plane (squared until the route is loaded): the
@@ -671,6 +695,7 @@ void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadow
         const size_t firstInstance = instance;
         instance += o.instances.size();
         if (o.instances.empty()) continue;
+        if (district_ && layer.routesOwn && railMaterials_.count(o.material)) continue;
         const Material& m = material(o.material);
         if (m.hidden) {
             ++skipped;
@@ -687,6 +712,10 @@ void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadow
         }
         if (indices.empty()) continue;
         std::vector<gfx::Vertex> vertices = convertVertices(o.elements, o.stride, o.vertexCount, o.vertices.data());
+        // Seen from the city, a district's ground does not end with the view a
+        // race has of it.
+        const bool ground = district_ && o.indexed && isGround(vertices, indices);
+        const bool endless = city_ && ground && o.ranges[0] <= 0.0f;
         const auto makeMesh = [&](std::vector<gfx::Vertex> v, std::vector<uint16_t> i) {
             const gfx::MeshId id = device_.createMesh(v, i);
             meshes_.push_back(id);
@@ -707,7 +736,7 @@ void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadow
             if (district_) {  // a mesh for each instance: each loses other parts
                 std::vector<uint16_t> kept =
                     clearOfTheRoad(vertices, indices, !o.indexed, core::Mat4::fromArray(placement.data()), o.material,
-                                   without ? &*without : nullptr);
+                                   without ? &*without : nullptr, ground);
                 if (kept.empty()) continue;
                 indexCount = uint32_t(kept.size());
                 mesh = makeMesh(vertices, std::move(kept));
@@ -766,7 +795,7 @@ void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadow
             // z-fought with them).
             const bool mainView = o.ranges[1] > 0.0f;
             drawCalls_.push_back({call, c, radius, o.ranges[3], animates(m) ? &m : nullptr, mainView, o.ranges[0],
-                                  o.ranges[1], m.wind && m.wind->moves() ? &m : nullptr,
+                                  endless ? -1.0f : o.ranges[1], m.wind && m.wind->moves() ? &m : nullptr,
                                   layer.reflected ? o.ranges[4] : 0.0f, layer.reflected ? o.ranges[5] : 0.0f,
                                   radius * largestScale(call.model) + kCullMargin, &m, shadow});
 
@@ -845,15 +874,32 @@ void TrackModel::addJoinedTrack(const std::string& track, uint32_t state, const 
         shadowPool_.insert(shadowPool_.end(), shadowPool->begin(), shadowPool->end());
     }
     addArrowMaterials(from);
+    addRailMaterials(from);
     addOtherRoutes(from, state, shadowSet, have);
 }
 
+namespace {
+
+// The material numbers a config file has for a track.
+std::vector<uint32_t> materialNumbers(const std::string& file, const std::string& track) {
+    const auto all = assets::readByTrack(file);
+    const auto it = all.find(core::toLower(track));
+    std::vector<uint32_t> numbers;
+    if (it == all.end()) return numbers;
+    std::istringstream in(it->second);
+    for (uint32_t n; in >> n;) numbers.push_back(n);
+    return numbers;
+}
+
+} // namespace
+
 void TrackModel::addArrowMaterials(const RouteSource& from) {
-    const auto arrows = assets::readByTrack("arrow-boards.toml");
-    const auto it = arrows.find(core::toLower(from.track));
-    if (it == arrows.end()) return;
-    std::istringstream numbers(it->second);
-    for (uint32_t n; numbers >> n;) arrowMaterials_.insert(from.materials + n);
+    for (const uint32_t n : materialNumbers("arrow-boards.toml", from.track))
+        arrowMaterials_.insert(from.materials + n);
+}
+
+void TrackModel::addRailMaterials(const RouteSource& from) {
+    for (const uint32_t n : materialNumbers("race-rails.toml", from.track)) railMaterials_.insert(from.materials + n);
 }
 
 void TrackModel::addMaterials(const RouteSource& from, const assets::TrackMaterials& materials,
@@ -891,6 +937,7 @@ TrackModel::LeftOut TrackModel::leftOut(const Layer& layer) const {
             assets::triangleList(o.indices.data(), uint32_t(o.indices.size()), o.primitive);
         const std::vector<gfx::Vertex> vertices =
             convertVertices(o.elements, o.stride, o.vertexCount, o.vertices.data());
+        if (isGround(vertices, indices)) continue;  // the road itself
         for (const auto& placement : o.instances) {
             for (RoadsidePiece& piece :
                  roadsidePieces(vertices, indices, 3, core::Mat4::fromArray(placement.data()), *district_)) {
@@ -908,11 +955,13 @@ TrackModel::LeftOut TrackModel::leftOut(const Layer& layer) const {
 
 std::vector<uint16_t> TrackModel::clearOfTheRoad(const std::vector<gfx::Vertex>& vertices,
                                                  const std::vector<uint16_t>& indices, bool lines,
-                                                 const core::Mat4& model, uint32_t material, const LeftOut* leftOut) {
+                                                 const core::Mat4& model, uint32_t material, const LeftOut* leftOut,
+                                                 bool ground) {
     std::vector<uint16_t> kept;
     const size_t corners = lines ? 2 : 3;
     for (const RoadsidePiece& piece : roadsidePieces(vertices, indices, corners, model, *district_)) {
-        if (leftOut && !piece.isLong() &&
+        // (Some roads are in some routes' layers only: Downtown's in the park.)
+        if (leftOut && !ground && !piece.isLong() &&
             (piece.inTheWay || leftOut->arrows.holds(material, piece.min, piece.max) ||
              std::any_of(leftOut->inTheWay.begin(), leftOut->inTheWay.end(),
                          [&](const RoadsidePiece& other) { return other.holds(piece); })))
@@ -922,7 +971,7 @@ std::vector<uint16_t> TrackModel::clearOfTheRoad(const std::vector<gfx::Vertex>&
         for (const RoadsidePiece::Face& face : piece.faces) {
             if (face.inTheStreet) continue;
             // A long one (a guard rail) loses only the part in the way.
-            if (leftOut && face.inTheWay) continue;
+            if (leftOut && !ground && face.inTheWay) continue;
             const bool isNew = placed_.insert(face.corners).second;
             if (leftOut && !isNew) continue;
             const auto first = indices.begin() + std::ptrdiff_t(face.first);

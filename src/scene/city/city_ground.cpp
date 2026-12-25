@@ -391,8 +391,9 @@ void CityGround::markDistricts(core::GameFiles& files, const assets::CityLayout&
                             marks_[cell] |= kCovered;
                             if (road) paved_[cell] = 1;
                             low_[cell] = low_[cell] == kNone ? y : std::min(low_[cell], y);
-                            if (street_[cell] != kNone) scenery_.push_back({uint32_t(cell), y});
+                            if (road || street_[cell] != kNone) scenery_.push_back({uint32_t(cell), y});
                         });
+                        if (road) paving_.push_back({p[0], p[1], p[2]});
                     }
                 }
             }
@@ -422,8 +423,9 @@ void CityGround::markDistricts(core::GameFiles& files, const assets::CityLayout&
 }
 
 void CityGround::followScenery() {
-    // From the districts' roads out along the streets, over the scenery's
-    // own ground: never up a wall, on to a roof or down to the river.
+    // From the districts' roads out along the streets, theirs that a race
+    // closes and the city's, over the scenery's own ground: never up a wall,
+    // on to a roof or down to the river. And in along the city's from outside.
     std::vector<uint32_t> next;
     for (size_t i = 0; i < marks_.size(); ++i) {
         if ((marks_[i] & (kAdded | kOpen)) == kAdded) {
@@ -433,21 +435,41 @@ void CityGround::followScenery() {
         if (marks_[i] & kOpen) next.push_back(uint32_t(i));
     }
     const int sides[4] = {-1, 1, -grid_.columns, grid_.columns};
+    const auto nearest = [&](uint32_t cell, float to) {
+        float best = kNone;
+        for (auto it = std::lower_bound(scenery_.begin(), scenery_.end(), std::pair<uint32_t, float>{cell, kNone});
+             it != scenery_.end() && it->first == cell; ++it) {
+            if (std::fabs(it->second - to) < std::fabs(best - to)) best = it->second;
+        }
+        return best;
+    };
+    for (int r = 1; r + 1 < grid_.rows; ++r) {
+        for (int c = 1; c + 1 < grid_.columns; ++c) {
+            const size_t cell = grid_.at(c, r);
+            if (street_[cell] == kNone || (marks_[cell] & (kOpen | kFollowed)) || !(marks_[cell] & kCovered)) continue;
+            const bool edge = std::any_of(sides, sides + 4, [&](int side) {
+                const size_t beside = size_t(int64_t(cell) + side);
+                return street_[beside] != kNone && !(marks_[beside] & kCovered);
+            });
+            // (As high as the city's street there is raised to: spreadHeights.)
+            const float y = edge ? nearest(uint32_t(cell), street_[cell]) : kNone;
+            if (y == kNone || std::fabs(y - street_[cell]) > kEdge) continue;
+            marks_[cell] |= kFollowed;
+            ground_[cell] = y;
+            next.push_back(uint32_t(cell));
+        }
+    }
     for (size_t n = 0; n < next.size(); ++n) {
         const float from = ground_[next[n]];
         for (const int side : sides) {
             const int64_t cell = int64_t(next[n]) + side;
             if (cell < 0 || cell >= int64_t(marks_.size())) continue;
             const uint32_t c = uint32_t(cell);
-            if (street_[c] == kNone || (marks_[c] & (kOpen | kFollowed))) continue;
+            if ((street_[c] == kNone && !paved_[c]) || (marks_[c] & (kOpen | kFollowed))) continue;
             if (!(marks_[c] & kCovered)) {  // past the scenery: the model takes over
                 continue;
             }
-            float best = kNone;
-            for (auto it = std::lower_bound(scenery_.begin(), scenery_.end(), std::pair<uint32_t, float>{c, kNone});
-                 it != scenery_.end() && it->first == c; ++it) {
-                if (std::fabs(it->second - from) < std::fabs(best - from)) best = it->second;
-            }
+            const float best = nearest(c, from);
             if (best == kNone || std::fabs(best - from) > kStep) continue;
             marks_[c] |= kFollowed;
             ground_[c] = best;
@@ -552,6 +574,40 @@ float CityGround::lift(float x, float z) const {
            (lift_[grid_.at(c, r + 1)] * (1 - s) + lift_[grid_.at(c + 1, r + 1)] * s) * t;
 }
 
+void CityGround::layPaving() {
+    // The districts' own roads the streets lead along: only to drive on, the
+    // districts draw them.
+    const auto followed = [&](const core::Vec3& p) {
+        const auto cell = grid_.cell(p.x, p.z);
+        return cell && (marks_[*cell] & kFollowed) && paved_[*cell] && std::fabs(ground_[*cell] - p.y) < kStep;
+    };
+    const std::function<void(const std::array<core::Vec3, 3>&, int)> lay = [&](const std::array<core::Vec3, 3>& t,
+                                                                               int depth) {
+        const core::Vec3 middle = (t[0] + t[1] + t[2]) * (1.0f / 3.0f);
+        const int in = int(followed(middle)) + int(std::count_if(t.begin(), t.end(), followed));
+        size_t longest = 0;
+        float length = 0;
+        for (size_t k = 0; k < 3; ++k) {
+            const core::Vec3 d = t[(k + 1) % 3] - t[k];
+            if (std::hypot(d.x, d.z) > length) length = std::hypot(d.x, d.z), longest = k;
+        }
+        if (in < 4 && length > kFine && depth < 16) {
+            const core::Vec3 &a = t[longest], &b = t[(longest + 1) % 3], &c = t[(longest + 2) % 3], m = (a + b) * 0.5f;
+            lay({a, m, c}, depth + 1);
+            lay({m, b, c}, depth + 1);
+            return;
+        }
+        if (!followed(middle)) return;
+        Triangle laid{};
+        for (size_t k = 0; k < 3; ++k) laid.corners[k].at = t[k];
+        laid_.push_back(laid);
+        laidStreet_.push_back(2);
+    };
+    for (const auto& t : paving_) lay(t, 0);
+    paving_.clear();
+    paving_.shrink_to_fit();
+}
+
 void CityGround::layGround() {
     const auto marks = [&](const core::Vec3& p) {
         const auto cell = grid_.cell(p.x, p.z);
@@ -654,6 +710,7 @@ void CityGround::layGround() {
     };
     for (size_t i = 0; i < streets_.size(); ++i) lay(streets_[i], true, i >= cityStreets_, 0);
     for (const Triangle& t : land_) lay(t, false, false, 0);
+    layPaving();
     for (size_t i = 0; i < laid_.size(); ++i) {
         const Triangle& t = laid_[i];
         if (underScenery(t, laidStreet_[i] != 0)) continue;

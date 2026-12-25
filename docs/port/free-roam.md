@@ -60,6 +60,12 @@ ones, are left out too (`scene::ArrowBoards`). `config/arrow-boards.toml` has
 the arrows' material in each track; the rest of a board (frame, trailer,
 speakers, sponsors) is found by standing with them in the same layer.
 
+So are the rails with red lamps across the roads a race closes
+(`config/race-rails.toml`: their materials) and the races' spectators, with
+the rails they stand behind (the routes' own `crowd` layers; the crowds in
+the Speedway's stands stay). What is mostly flat is never taken for an
+obstacle: some roads are in some routes' layers only (Downtown's in the park).
+
 MAP (M, the D-pad's up, the touch screen's MAP key) opens the whole map over
 the drive, and closes it: `scene::DistrictMap`, all the roads, still, the car
 an arrow on them. It takes the HUD's place, and the drive goes on under it.
@@ -92,6 +98,11 @@ time of day. Small targets have the district alone
 - **The ways in** follow the model's streets over a district's scenery to its
   roads. What stands in such a street (fences, buildings) goes, and so do the
   walls with ground to drive on behind them.
+- **The roads a race closes**, which the districts draw but no route drives,
+  are open too, as far as their tarmac goes (`followScenery`, `layPaving`).
+  The model's streets run on over a district's ground to meet them.
+- **How far one sees:** a district's ground has no far limit here (a race
+  hides its end behind buildings), and what is a few pixels is left out.
 - **The outside** has walls; the sea and rivers are not driven on. A car over
   no ground at all for a second is put back on the nearest road.
 - **What each district shows far away** (its hills, its copies of the

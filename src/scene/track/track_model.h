@@ -334,6 +334,8 @@ private:
     void addMaterials(const RouteSource& from, const assets::TrackMaterials& materials,
                       std::vector<assets::TrackTexture> textures);
     void addArrowMaterials(const RouteSource& from);
+    // config/race-rails.toml's.
+    void addRailMaterials(const RouteSource& from);
     // What a layer of some routes' own is drawn without: the boxes of what
     // stands in the way (a billboard, a truck: all of a thing goes, whatever
     // objects draw it), and the boards of arrows.
@@ -342,11 +344,12 @@ private:
         ArrowBoards arrows;
     };
     LeftOut leftOut(const Layer& layer) const;
+    std::set<uint32_t> railMaterials_;   // config/race-rails.toml's, of this track
     std::set<uint32_t> arrowMaterials_;  // config/arrow-boards.toml's, of this track
     // An instance's indices without what stands in the way or is drawn already.
     std::vector<uint16_t> clearOfTheRoad(const std::vector<gfx::Vertex>& vertices, const std::vector<uint16_t>& indices,
-                                         bool lines, const core::Mat4& model, uint32_t material,
-                                         const LeftOut* leftOut);
+                                         bool lines, const core::Mat4& model, uint32_t material, const LeftOut* leftOut,
+                                         bool ground);
     // Draws the mesh nodes of a .dlh file (the sky) for the time of day.
     void addNodes(const std::string& fileName, const std::string& timeOfDay);
     // `spinner`: the innermost spinning node above it (spinners_), or -1.
