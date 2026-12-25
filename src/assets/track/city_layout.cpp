@@ -60,6 +60,12 @@ CityLayout parse(const toml::table& config) {
             city.streets.push_back(std::move(street));
         }
     }
+    if (const toml::array* list = config["way"].as_array()) {
+        for (const toml::node& n : *list) {
+            const toml::node_view<const toml::node> w(n);
+            city.ways.push_back({point<2>(w["from"]), point<2>(w["to"])});
+        }
+    }
     city.backdrops = lowerList(config["backdrops"]["layers"].node());
     city.ground = lowerList(config["ground"]["layers"].node());
     city.beyond = config["backdrops"]["beyond"].value_or(city.beyond);

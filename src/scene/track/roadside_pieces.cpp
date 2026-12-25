@@ -76,7 +76,10 @@ std::vector<RoadsidePiece> roadsidePieces(const std::vector<gfx::Vertex>& vertic
             face.inTheStreet = blocks(middle);
             for (size_t k = 0; k < corners; ++k) {
                 const core::Vec3 &a = places[indices[i + k]], &b = places[indices[i + (k + 1) % corners]];
-                face.inTheStreet = face.inTheStreet || blocks((a + b) * 0.5f);
+                // A wall may be longer than a street is wide.
+                const int parts = flat ? 2 : 2 + int(std::hypot(b.x - a.x, b.z - a.z) / 400.0f);
+                for (int part = 1; part < parts && !face.inTheStreet; ++part)
+                    face.inTheStreet = blocks(a + (b - a) * (float(part) / float(parts)));
             }
         }
         piece.inTheStreet = piece.inTheStreet || face.inTheStreet;

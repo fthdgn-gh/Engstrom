@@ -32,6 +32,12 @@ constexpr uint32_t kTarmac = 0x0b;  // the tracks' road material (docs/formats/m
 constexpr float kFine = 700.0f;     // the longest side of a triangle there
 constexpr float kCoarse = 5000.0f;  // ... and at the edge of what can be driven on
 constexpr float kChunk = 40000.0f;  // a mesh's extent
+constexpr float kBarrierMin = 1000.0f, kBarrierMax = 6000.0f;  // how wide a closed road may be
+constexpr float kBarrierBack = 150.0f;                         // from the last cell a car reaches
+constexpr float kBlock = 300.0f;                               // of a barrier
+constexpr float kBumpSlope = 25.0f;                            // up to there, a cell
+constexpr float kBump = 300.0f;                                // a district's ground may stick out of an added street
+constexpr float kWayWidth = 5000.0f;                           // of an intersection, the street and its corners
 constexpr float kStreetWidth = 3000.0f;
 constexpr float kScenery = 100000.0f;  // an object of a larger radius than this is no ground to go by
 
@@ -114,7 +120,8 @@ CityGround::CityGround(const std::string& installDir, const assets::CityLayout& 
     readModel(files);
     markDistricts(files, layout);
     addStreets(layout);
-    followScenery();
+    raiseOverBumps();
+    followScenery(layout.ways);
     spreadHeights();
     layGround();
     addDistrictCollision();
@@ -122,6 +129,7 @@ CityGround::CityGround(const std::string& installDir, const assets::CityLayout& 
     placeBuildings();
     addRoads();
     makeMeshes();
+    closeRoads();
     size_t cells = 0;
     for (const float y : ground_) cells += y != kNone;
     core::logDiagnostic("city: " + std::to_string(int(float(cells) * 6.25f)) + " m2 to drive on, " +
@@ -195,6 +203,34 @@ void CityGround::readModel(core::GameFiles& files) {
         for (const assets::BohNode& child : node.children) add(child, place);
     };
     add(assets::parseBoh(*boh, "angel_city.boh"), core::Mat4::identity());
+}
+
+void CityGround::raiseOverBumps() {
+    // Where a district's ground would stick out of an added street, the
+    // street goes over it, and slopes up to there.
+    std::vector<uint32_t> next;
+    for (const auto& [cell, heights] : added_) {
+        const float raise = low_[cell] == kNone ? 0.0f : low_[cell] + 15.0f - heights.first;
+        if (!(marks_[cell] & kCovered) || raise <= 0.0f || raise > kBump) continue;
+        raised_[cell] = raise;
+        next.push_back(cell);
+    }
+    for (size_t n = 0; n < next.size(); ++n) {
+        const float raise = raised_[next[n]] - kBumpSlope;
+        if (raise <= 0.0f) continue;
+        for (const int side : {-1, 1, -grid_.columns, grid_.columns}) {
+            const uint32_t beside = uint32_t(int64_t(next[n]) + side);
+            if (!added_.count(beside)) continue;
+            float& there = raised_[beside];
+            if (there >= raise) continue;
+            there = raise;
+            next.push_back(beside);
+        }
+    }
+    for (const auto& [cell, raise] : raised_) {
+        added_[cell].first += raise;
+        street_[cell] += raise;
+    }
 }
 
 void CityGround::addStreets(const assets::CityLayout& layout) {
@@ -391,9 +427,8 @@ void CityGround::markDistricts(core::GameFiles& files, const assets::CityLayout&
                             marks_[cell] |= kCovered;
                             if (road) paved_[cell] = 1;
                             low_[cell] = low_[cell] == kNone ? y : std::min(low_[cell], y);
-                            if (road || street_[cell] != kNone) scenery_.push_back({uint32_t(cell), y});
+                            if (street_[cell] != kNone) scenery_.push_back({uint32_t(cell), y});
                         });
-                        if (road) paving_.push_back({p[0], p[1], p[2]});
                     }
                 }
             }
@@ -422,10 +457,19 @@ void CityGround::markDistricts(core::GameFiles& files, const assets::CityLayout&
     }
 }
 
-void CityGround::followScenery() {
-    // From the districts' roads out along the streets, theirs that a race
-    // closes and the city's, over the scenery's own ground: never up a wall,
-    // on to a roof or down to the river. And in along the city's from outside.
+void CityGround::followScenery(const std::vector<assets::CityLayout::Way>& ways) {
+    // At the intersections, from the districts' roads out along the streets,
+    // over the scenery's own ground: never up a wall, on to a roof or down to
+    // the river.
+    const auto inWay = [&](uint32_t cell) {
+        const float x = grid_.minX + (float(int(cell) % grid_.columns) + 0.5f) * CityGrid::kCell,
+                    z = grid_.minZ + (float(int(cell) / grid_.columns) + 0.5f) * CityGrid::kCell;
+        return std::any_of(ways.begin(), ways.end(), [&](const assets::CityLayout::Way& way) {
+            const float dx = way[1][0] - way[0][0], dz = way[1][1] - way[0][1];
+            const float t = std::clamp(((x - way[0][0]) * dx + (z - way[0][1]) * dz) / (dx * dx + dz * dz), 0.0f, 1.0f);
+            return std::hypot(x - way[0][0] - dx * t, z - way[0][1] - dz * t) < kWayWidth * 0.5f;
+        });
+    };
     std::vector<uint32_t> next;
     for (size_t i = 0; i < marks_.size(); ++i) {
         if ((marks_[i] & (kAdded | kOpen)) == kAdded) {
@@ -435,6 +479,7 @@ void CityGround::followScenery() {
         if (marks_[i] & kOpen) next.push_back(uint32_t(i));
     }
     const int sides[4] = {-1, 1, -grid_.columns, grid_.columns};
+    // The scenery's height there nearest to one.
     const auto nearest = [&](uint32_t cell, float to) {
         float best = kNone;
         for (auto it = std::lower_bound(scenery_.begin(), scenery_.end(), std::pair<uint32_t, float>{cell, kNone});
@@ -443,6 +488,8 @@ void CityGround::followScenery() {
         }
         return best;
     };
+    // And from the city's end: the street outside is raised to the scenery's
+    // edge (spreadHeights).
     for (int r = 1; r + 1 < grid_.rows; ++r) {
         for (int c = 1; c + 1 < grid_.columns; ++c) {
             const size_t cell = grid_.at(c, r);
@@ -451,8 +498,8 @@ void CityGround::followScenery() {
                 const size_t beside = size_t(int64_t(cell) + side);
                 return street_[beside] != kNone && !(marks_[beside] & kCovered);
             });
-            // (As high as the city's street there is raised to: spreadHeights.)
-            const float y = edge ? nearest(uint32_t(cell), street_[cell]) : kNone;
+            if (!edge || !inWay(uint32_t(cell))) continue;
+            const float y = nearest(uint32_t(cell), street_[cell]);
             if (y == kNone || std::fabs(y - street_[cell]) > kEdge) continue;
             marks_[cell] |= kFollowed;
             ground_[cell] = y;
@@ -465,7 +512,7 @@ void CityGround::followScenery() {
             const int64_t cell = int64_t(next[n]) + side;
             if (cell < 0 || cell >= int64_t(marks_.size())) continue;
             const uint32_t c = uint32_t(cell);
-            if ((street_[c] == kNone && !paved_[c]) || (marks_[c] & (kOpen | kFollowed))) continue;
+            if (street_[c] == kNone || (marks_[c] & (kOpen | kFollowed)) || !inWay(c)) continue;
             if (!(marks_[c] & kCovered)) {  // past the scenery: the model takes over
                 continue;
             }
@@ -574,38 +621,50 @@ float CityGround::lift(float x, float z) const {
            (lift_[grid_.at(c, r + 1)] * (1 - s) + lift_[grid_.at(c + 1, r + 1)] * s) * t;
 }
 
-void CityGround::layPaving() {
-    // The districts' own roads the streets lead along: only to drive on, the
-    // districts draw them.
-    const auto followed = [&](const core::Vec3& p) {
-        const auto cell = grid_.cell(p.x, p.z);
-        return cell && (marks_[*cell] & kFollowed) && paved_[*cell] && std::fabs(ground_[*cell] - p.y) < kStep;
-    };
-    const std::function<void(const std::array<core::Vec3, 3>&, int)> lay = [&](const std::array<core::Vec3, 3>& t,
-                                                                               int depth) {
-        const core::Vec3 middle = (t[0] + t[1] + t[2]) * (1.0f / 3.0f);
-        const int in = int(followed(middle)) + int(std::count_if(t.begin(), t.end(), followed));
-        size_t longest = 0;
-        float length = 0;
-        for (size_t k = 0; k < 3; ++k) {
-            const core::Vec3 d = t[(k + 1) % 3] - t[k];
-            if (std::hypot(d.x, d.z) > length) length = std::hypot(d.x, d.z), longest = k;
+std::vector<uint8_t> CityGround::shownStreets() const {
+    // Not beside a district's own road, where only strips of it would stick
+    // out: what is left of the street after shrinking and growing it again.
+    constexpr int kSeam = 2;
+    constexpr int kStrip = 3;  // cells: narrower than twice this and one is a strip
+    std::vector<uint8_t> shown(marks_.size());
+    for (size_t i = 0; i < shown.size(); ++i) shown[i] = street_[i] != kNone && !paved_[i] && !(marks_[i] & kOpen);
+    const std::vector<uint8_t> all = shown;
+    // A box of cells, along the rows and then the columns.
+    const auto pass = [&](bool grow) {
+        for (const int step : {1, grid_.columns}) {
+            const std::vector<uint8_t> from = shown;
+            for (int r = kStrip; r + kStrip < grid_.rows; ++r) {
+                for (int c = kStrip; c + kStrip < grid_.columns; ++c) {
+                    const size_t i = grid_.at(c, r);
+                    uint8_t value = from[i];
+                    for (int k = -kStrip; k <= kStrip && value != uint8_t(grow); ++k)
+                        value = from[size_t(int64_t(i) + int64_t(k) * step)];
+                    shown[i] = value;
+                }
+            }
         }
-        if (in < 4 && length > kFine && depth < 16) {
-            const core::Vec3 &a = t[longest], &b = t[(longest + 1) % 3], &c = t[(longest + 2) % 3], m = (a + b) * 0.5f;
-            lay({a, m, c}, depth + 1);
-            lay({m, b, c}, depth + 1);
-            return;
-        }
-        if (!followed(middle)) return;
-        Triangle laid{};
-        for (size_t k = 0; k < 3; ++k) laid.corners[k].at = t[k];
-        laid_.push_back(laid);
-        laidStreet_.push_back(2);
     };
-    for (const auto& t : paving_) lay(t, 0);
-    paving_.clear();
-    paving_.shrink_to_fit();
+    pass(false);
+    pass(true);
+    for (size_t i = 0; i < shown.size(); ++i) {
+        shown[i] = shown[i] && all[i];
+        // (Away from the districts all of it is.)
+        if (all[i] && !(marks_[i] & kCovered)) shown[i] = 1;
+    }
+    // A little way in under the district's road, which ends between cells.
+    for (int r = kSeam; r + kSeam < grid_.rows; ++r) {
+        for (int c = kSeam; c + kSeam < grid_.columns; ++c) {
+            const size_t i = grid_.at(c, r);
+            if (street_[i] == kNone || (marks_[i] & kCovered)) continue;
+            for (int dr = -kSeam; dr <= kSeam; ++dr) {
+                for (int dc = -kSeam; dc <= kSeam; ++dc) {
+                    const size_t beside = grid_.at(c + dc, r + dr);
+                    if (street_[beside] != kNone) shown[beside] = 1;
+                }
+            }
+        }
+    }
+    return shown;
 }
 
 void CityGround::layGround() {
@@ -641,6 +700,7 @@ void CityGround::layGround() {
         return !(grid_.holds(c0, r0) && grid_.holds(c1, r1)) && c1 >= 0 && r1 >= 0 && c0 < grid_.columns &&
                r0 < grid_.rows;
     };
+    const std::vector<uint8_t> shown = shownStreets();
     const std::function<void(const Triangle&, bool, bool, int)> lay = [&](const Triangle& t, bool street, bool added,
                                                                           int depth) {
         const bool fine = touches(t);
@@ -652,7 +712,10 @@ void CityGround::layGround() {
                 const float l = std::hypot(d.x, d.z);
                 if (l > length) length = l, longest = k;
             }
-            if (length > (fine ? kFine : kCoarse)) {
+            // (Over a district's hills it follows their every bump.)
+            const bool over = street && std::any_of(t.corners, t.corners + 3,
+                                                    [&](const Corner& c) { return (marks(c.at) & kFollowed) != 0; });
+            if (length > (over ? 0.5f * kFine : fine ? kFine : kCoarse)) {
                 const Corner &a = t.corners[longest], &b = t.corners[(longest + 1) % 3],
                              &c = t.corners[(longest + 2) % 3];
                 Corner m = a;
@@ -680,7 +743,13 @@ void CityGround::layGround() {
         Triangle laid = t;
         for (Corner& c : laid.corners) {
             const uint8_t m = marks(c.at);
-            if (added) continue;  // as high as it is to be, already
+            if (added) {
+                // As high as it is to be, already, but for the bumps of the district's ground.
+                const auto cell = grid_.cell(c.at.x, c.at.z);
+                const auto raise = cell ? raised_.find(uint32_t(*cell)) : raised_.end();
+                if (raise != raised_.end()) c.at.y += raise->second;
+                continue;
+            }
             c.at.y += lift(c.at.x, c.at.z);
             // The land under an added street, clear of it.
             for (const float dx : {0.0f, -kFine, kFine}) {
@@ -697,20 +766,17 @@ void CityGround::layGround() {
             const auto cell = grid_.cell(c.at.x, c.at.z);
             const bool followed = street && (m & (kFollowed | kOpen));
             if (!followed && low_[*cell] != kNone) c.at.y = low_[*cell];
-            c.at.y += followed ? 8.0f : -30.0f;
+            // (Just under it where the district's own road begins, too: no gap between the two.)
+            c.at.y += !followed ? -30.0f : paved_[*cell] ? -5.0f : 15.0f;
         }
         // Where the district has a road of its own, its road is the one seen.
-        const auto paved = [&](const core::Vec3& p) {
-            const auto cell = grid_.cell(p.x, p.z);
-            return cell && (paved_[*cell] || (marks_[*cell] & kOpen));
-        };
-        const bool hidden = street && !added && paved(middle);
+        const auto at = grid_.cell(middle.x, middle.z);
+        const bool hidden = street && !added && at && !shown[*at];
         laid_.push_back(laid);
         laidStreet_.push_back(street ? hidden ? 2 : 1 : 0);
     };
     for (size_t i = 0; i < streets_.size(); ++i) lay(streets_[i], true, i >= cityStreets_, 0);
     for (const Triangle& t : land_) lay(t, false, false, 0);
-    layPaving();
     for (size_t i = 0; i < laid_.size(); ++i) {
         const Triangle& t = laid_[i];
         if (underScenery(t, laidStreet_[i] != 0)) continue;
@@ -1033,6 +1099,157 @@ void CityGround::makeMeshes() {
             meshes_.push_back(std::move(mesh));
         }
     }
+}
+
+void CityGround::closeRoads() {
+    const int columns = grid_.columns;
+    const auto open = [&](size_t cell) { return ground_[cell] != kNone; };
+    // The districts' roads no race drives, but for strips beside open ones.
+    std::vector<uint8_t> closed(marks_.size(), 0);
+    for (size_t i = 0; i < closed.size(); ++i) closed[i] = paved_[i] && !(marks_[i] & (kOpen | kFollowed));
+    for (int pass = 0; pass < 6; ++pass) {
+        const bool shrink = pass < 3;
+        std::vector<uint8_t> next = closed;
+        for (int r = 1; r + 1 < grid_.rows; ++r) {
+            for (int c = 1; c + 1 < columns; ++c) {
+                const size_t i = grid_.at(c, r);
+                const auto w = size_t(columns);
+                if (shrink)
+                    next[i] = closed[i] && closed[i - 1] && closed[i + 1] && closed[i - w] && closed[i + w];
+                else if (!closed[i] && paved_[i] && !(marks_[i] & (kOpen | kFollowed)))
+                    next[i] = closed[i - 1] || closed[i + 1] || closed[i - w] || closed[i + w];
+            }
+        }
+        closed.swap(next);
+    }
+    const auto ends = [&](size_t cell) {  // the city's street, under a district's scenery
+        return street_[cell] != kNone && (marks_[cell] & kCovered) && !(marks_[cell] & (kOpen | kFollowed)) &&
+               !(marks_[cell] & kAdded);
+    };
+    // The cells on the near side of an end, in groups.
+    enum : uint8_t { kDistricts = 1, kCitys = 2 };
+    std::vector<uint8_t> edge(marks_.size(), 0);
+    for (int r = 1; r + 1 < grid_.rows; ++r) {
+        for (int c = 1; c + 1 < columns; ++c) {
+            const size_t i = grid_.at(c, r);
+            if (!open(i)) continue;
+            for (const size_t beside : {i - 1, i + 1, i - size_t(columns), i + size_t(columns)}) {
+                if ((marks_[i] & kOpen) && closed[beside]) edge[i] = kDistricts;
+                // (Not under a quay or a bridge.)
+                if (!(marks_[i] & kCovered) && street_[i] != kNone && ends(beside) && low_[beside] != kNone &&
+                    std::fabs(low_[beside] - ground_[i]) < kEdge)
+                    edge[i] = kCitys;
+            }
+        }
+    }
+    for (size_t first = 0; first < edge.size(); ++first) {
+        const uint8_t kind = edge[first];
+        if (!kind) continue;
+        std::vector<size_t> group = {first};
+        edge[first] = 0;
+        for (size_t n = 0; n < group.size(); ++n) {
+            const int c = int(group[n] % size_t(columns)), r = int(group[n] / size_t(columns));
+            for (int dr = -2; dr <= 2; ++dr) {
+                for (int dc = -2; dc <= 2; ++dc) {
+                    if (!grid_.holds(c + dc, r + dr) || edge[grid_.at(c + dc, r + dr)] != kind) continue;
+                    edge[grid_.at(c + dc, r + dr)] = 0;
+                    group.push_back(grid_.at(c + dc, r + dr));
+                }
+            }
+        }
+        // The line through them.
+        const auto place = [&](size_t cell) {
+            return core::Vec3{grid_.minX + (float(cell % size_t(columns)) + 0.5f) * CityGrid::kCell, ground_[cell],
+                              grid_.minZ + (float(cell / size_t(columns)) + 0.5f) * CityGrid::kCell};
+        };
+        core::Vec3 middle{0, 0, 0};
+        for (const size_t cell : group) middle = middle + place(cell) * (1.0f / float(group.size()));
+        float xx = 0, zz = 0, xz = 0;
+        for (const size_t cell : group) {
+            const core::Vec3 d = place(cell) - middle;
+            xx += d.x * d.x, zz += d.z * d.z, xz += d.x * d.z;
+        }
+        const float angle = 0.5f * std::atan2(2.0f * xz, xx - zz);
+        const core::Vec3 along{std::cos(angle), 0, std::sin(angle)}, across{-along.z, 0, along.x};
+        float low = 0, high = 0;
+        for (const size_t cell : group) {
+            const float t = core::dot(place(cell) - middle, along);
+            low = std::min(low, t), high = std::max(high, t);
+        }
+        if (high - low < kBarrierMin || high - low > kBarrierMax) continue;
+        // A road goes on behind it; a verge does not.
+        const auto goesOn = [&](float side) {
+            for (const float far : {1000.0f, 1750.0f, 2500.0f}) {
+                const core::Vec3 p = middle + across * (side * far);
+                const auto cell = grid_.cell(p.x, p.z);
+                if (!cell || !(kind == kDistricts ? closed[*cell] != 0 : ends(*cell))) return false;
+            }
+            return true;
+        };
+        const float side = goesOn(1.0f) ? 1.0f : goesOn(-1.0f) ? -1.0f : 0.0f;
+        if (side == 0.0f) continue;
+        const core::Vec3 at = middle + across * (side * kBarrierBack);
+        addBarrier(at + along * low, at + along * high);
+    }
+}
+
+void CityGround::addBarrier(const core::Vec3& a, const core::Vec3& b) {
+    // Concrete blocks, red and white boards on them.
+    const float length = std::hypot(b.x - a.x, b.z - a.z);
+    const core::Vec3 along = core::Vec3{b.x - a.x, 0, b.z - a.z} * (1.0f / length), across{-along.z, 0, along.x};
+    Mesh mesh;
+    const auto quad = [&](const std::array<core::Vec3, 4>& p, const core::Vec3& normal, BarrierColour colour) {
+        const uint16_t first = uint16_t(mesh.vertices.size());
+        const core::Vec3 n = turned(toWorld_, normal);
+        for (const core::Vec3& at : p) {
+            const core::Vec3 w = toWorld_.transformPoint(at);
+            gfx::Vertex v{};
+            v.position[0] = w.x, v.position[1] = w.y, v.position[2] = w.z;
+            v.normal[0] = n.x, v.normal[1] = n.y, v.normal[2] = n.z;
+            std::fill(v.colour, v.colour + 4, uint8_t(255));
+            v.uv[0] = (float(colour) + 0.5f) / float(kBarrierColours.size());
+            v.uv[1] = 0.5f;
+            mesh.vertices.push_back(v);
+        }
+        for (const int k : {0, 1, 2, 0, 2, 3}) mesh.indices.push_back(uint16_t(first + k));
+    };
+    const auto box = [&](const core::Vec3& from, float size, float bottom, float top, float half,
+                         BarrierColour colour) {
+        const core::Vec3 up{0, 1, 0}, s = across * half, e = from + along * size;
+        const auto at = [&](const core::Vec3& p, const core::Vec3& side, float y) { return p + side + up * y; };
+        const core::Vec3 none{0, 0, 0}, back = none - s;
+        for (const auto& [side, normal] : {std::pair{s, across}, std::pair{back, none - across}})
+            quad({at(from, side, bottom), at(e, side, bottom), at(e, side, top), at(from, side, top)}, normal, colour);
+        quad({at(from, back, top), at(from, s, top), at(e, s, top), at(e, back, top)}, up, colour);
+        quad({at(from, back, bottom), at(from, s, bottom), at(from, s, top), at(from, back, top)}, none - along,
+             colour);
+        quad({at(e, back, bottom), at(e, s, bottom), at(e, s, top), at(e, back, top)}, along, colour);
+    };
+    const int blocks = std::max(1, int(std::ceil(length / kBlock)));
+    float y = a.y;
+    for (int i = 0; i < blocks; ++i) {
+        core::Vec3 from = a + along * (kBlock * float(i));
+        const core::Vec3 middle = from + along * (0.5f * kBlock);
+        const auto cell = grid_.cell(middle.x, middle.z);
+        if (cell && ground_[*cell] != kNone) y = ground_[*cell];
+        from.y = y;
+        box(from, kBlock - 20.0f, -40.0f, 75.0f, 28.0f, BarrierColour::Concrete);
+        for (int k = 0; k < 4; ++k) {
+            const bool red = (k & 1) != 0;
+            box(from + along * (float(k) * (kBlock - 20.0f) * 0.25f), (kBlock - 20.0f) * 0.25f, 85.0f, 110.0f, 5.0f,
+                red ? BarrierColour::Red : BarrierColour::White);
+        }
+        for (const float post : {0.15f, 0.85f})
+            box(from + along * (post * (kBlock - 20.0f)), 8.0f, 75.0f, 85.0f, 4.0f, BarrierColour::Post);
+    }
+    core::Vec3 low{1e30f, 1e30f, 1e30f}, high{-1e30f, -1e30f, -1e30f};
+    for (const gfx::Vertex& v : mesh.vertices) {
+        low = {std::min(low.x, v.position[0]), std::min(low.y, v.position[1]), std::min(low.z, v.position[2])};
+        high = {std::max(high.x, v.position[0]), std::max(high.y, v.position[1]), std::max(high.z, v.position[2])};
+    }
+    mesh.centre = (low + high) * 0.5f;
+    mesh.radius = 0.5f * std::sqrt(core::dot(high - low, high - low));
+    meshes_.push_back(std::move(mesh));
 }
 
 std::optional<float> CityGround::street(size_t part, float x, float z) const {

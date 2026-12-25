@@ -21,7 +21,11 @@ struct CityLayout {
         std::string to;
         std::vector<std::array<float, 2>> points;  // x, z of the city's, cm
     };
+    // An intersection: along here, x and z from the city's street to the
+    // district's road, the one leads into the other. Nowhere else.
+    using Way = std::array<std::array<float, 2>, 2>;
     std::vector<Place> districts;
+    std::vector<Way> ways;
     std::vector<Street> streets;
     std::vector<std::string> backdrops;  // parts of layer names, lower case
     std::vector<std::string> ground;     // and of the layers that are the districts' ground

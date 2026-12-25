@@ -1,7 +1,7 @@
 # The low rails with red lamps that close the roads a race does not use, by
 # track: the numbers of their materials (the rail, the lamp, its glow, the
-# block and the bar), the same in all the track's routes. Free roam leaves
-# them out (docs/port/free-roam.md).
+# block and the bar), the same in all the track's routes. Free roam in the
+# whole city has barriers of its own instead (docs/port/free-roam.md).
 
 "Angel North Central" = "9 10 11 12 13 14 15 16"
 "Campbell Hills"      = "305 306 307 308 309 310 311 312"

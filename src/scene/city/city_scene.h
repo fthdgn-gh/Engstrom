@@ -70,6 +70,7 @@ private:
         std::unique_ptr<TrackModel> track;
         core::Vec3 centre;
     };
+    gfx::TextureId barrierTexture_ = 0;
     void makeMeshes();
     void drawMeshes(gfx::Device& device, bool blended) const;
 

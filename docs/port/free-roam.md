@@ -60,8 +60,7 @@ ones, are left out too (`scene::ArrowBoards`). `config/arrow-boards.toml` has
 the arrows' material in each track; the rest of a board (frame, trailer,
 speakers, sponsors) is found by standing with them in the same layer.
 
-So are the rails with red lamps across the roads a race closes
-(`config/race-rails.toml`: their materials) and the races' spectators, with
+So are the races' spectators, with
 the rails they stand behind (the routes' own `crowd` layers; the crowds in
 the Speedway's stands stay). What is mostly flat is never taken for an
 obstacle: some roads are in some routes' layers only (Downtown's in the park).
@@ -94,13 +93,17 @@ time of day. Small targets have the district alone
   starting track's own coordinates.
 - **The ground** is the model's streets and land, cut away where a district
   has its own, and raised or lowered to meet its edges, less and less away
-  from them (`lift`). Two streets the model lacks are in `city.toml`.
-- **The ways in** follow the model's streets over a district's scenery to its
-  roads. What stands in such a street (fences, buildings) goes, and so do the
-  walls with ground to drive on behind them.
-- **The roads a race closes**, which the districts draw but no route drives,
-  are open too, as far as their tarmac goes (`followScenery`, `layPaving`).
-  The model's streets run on over a district's ground to meet them.
+  from them (`lift`). The streets the model lacks are in `city.toml`; they
+  go over the bumps of a district's ground (`raiseOverBumps`).
+- **The ways in** are the intersections `city.toml` lists (`[[way]]`), and the
+  ends of its added streets. There the model's street leads over a district's
+  scenery to its roads (`followScenery`): what stands in it (fences,
+  buildings) goes, and so do the walls with ground to drive on behind them.
+- **Every other road stays closed**, the model's at a district's edge and the
+  ones a district draws but no route drives, with a barrier across it
+  (`closeRoads`). They replace the races' rails with red lamps
+  (`config/race-rails.toml`: their materials), which a district on its own
+  keeps.
 - **How far one sees:** a district's ground has no far limit here (a race
   hides its end behind buildings), and what is a few pixels is left out.
 - **The outside** has walls; the sea and rivers are not driven on. A car over

@@ -12,6 +12,7 @@
 #include "core/math.h"
 #include "gfx/device.h"
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -37,6 +38,12 @@ struct CityGrid {
     std::optional<size_t> cell(float x, float z) const;
 };
 
+// The barriers across closed roads: what their vertices' uv.x picks, in a
+// texture this many texels wide.
+enum class BarrierColour { Concrete, White, Red, Post };
+constexpr std::array<std::array<uint8_t, 3>, 4> kBarrierColours = {
+    {{112, 110, 105}, {170, 170, 165}, {150, 22, 18}, {45, 45, 45}}};
+
 class CityGround {
 public:
     struct Part {
@@ -47,7 +54,7 @@ public:
     // A piece of the model: one material's triangles in one place, small
     // enough to cull; its vertices in the start track's world.
     struct Mesh {
-        std::string material;
+        std::string material;  // none: a barrier's, kBarrierColours
         std::vector<gfx::Vertex> vertices;
         std::vector<uint16_t> indices;
         core::Vec3 centre;
@@ -85,6 +92,7 @@ private:
 
     void readModel(core::GameFiles& files);
     void addStreets(const assets::CityLayout& layout);
+    void raiseOverBumps();
     // How high an added street runs, by its points' places and how far along
     // it they are: from the ground at its start to the district's road at its
     // end, no steeper than it need be.
@@ -92,8 +100,14 @@ private:
                                      const std::function<float(size_t)>& along) const;
     void size(const std::vector<Part>& parts);
     void markDistricts(core::GameFiles& files, const assets::CityLayout& layout);
-    void followScenery();
+    void followScenery(const std::vector<assets::CityLayout::Way>& ways);
+    // A barrier across every road that ends: a street of the city's at a
+    // district it does not lead into, a district's own that no race drives.
+    void closeRoads();
+    void addBarrier(const core::Vec3& a, const core::Vec3& b);
     void spreadHeights();
+    // Where the city's streets are drawn, by cell.
+    std::vector<uint8_t> shownStreets() const;
     void layGround();
     void placeBuildings();
     void addDistrictCollision();
@@ -128,14 +142,12 @@ private:
     std::vector<float> lift_;
     // The kAdded streets' cells: how high they are to run, and the land there.
     std::unordered_map<uint32_t, std::pair<float, float>> added_;
-    std::vector<float> ground_;  // what can be driven on; kNone
-    std::vector<float> model_;   // the model's height, land or street; kNone
-    std::vector<float> low_;     // the lowest ground of the districts' scenery; kNone
-    std::vector<std::pair<uint32_t, float>>
-        scenery_;                 // cells in streets, and in the districts' own: heights a district has there
-    std::vector<Triangle> laid_;  // streets and land as drawn and driven on
-    std::vector<std::array<core::Vec3, 3>> paving_;  // the districts' own roads, open or not
-    void layPaving();
+    std::unordered_map<uint32_t, float> raised_;       // so much over what they were first given
+    std::vector<float> ground_;                        // what can be driven on; kNone
+    std::vector<float> model_;                         // the model's height, land or street; kNone
+    std::vector<float> low_;                           // the lowest ground of the districts' scenery; kNone
+    std::vector<std::pair<uint32_t, float>> scenery_;  // cells in streets: heights a district has there
+    std::vector<Triangle> laid_;                       // streets and land as drawn and driven on
     std::vector<uint8_t> laidStreet_;  // 0 land, 1 a street, 2 one not drawn: a district's road is there
 
     assets::TrackCollision collision_;

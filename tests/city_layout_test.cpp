@@ -26,7 +26,8 @@ int main() {
 
     const assets::CityLayout layout = assets::readCityLayout();
     check(layout.districts.size() == 8, "eight districts");
-    check(layout.streets.size() == 2, "two streets the model has not");
+    check(layout.streets.size() == 3, "three streets the model has not");
+    check(layout.ways.size() >= 15, "the intersections");
 
     const auto* westside = layout.find("Angel Westside");
     check(westside && westside == layout.find("West Anderson"), "West Anderson is Angel Westside's place");

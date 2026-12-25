@@ -46,6 +46,7 @@ CityScene::CityScene(gfx::Device& device, const std::string& installDir, assets:
 
 CityScene::~CityScene() {
     for (const Mesh& m : meshes_) device_.destroyMesh(m.call.mesh);
+    if (barrierTexture_) device_.destroyTexture(barrierTexture_);
 }
 
 void CityScene::load(TrackModel& start, const std::string& timeOfDay, bool wet, const std::string& atmosphere) {
@@ -64,6 +65,10 @@ void CityScene::load(TrackModel& start, const std::string& timeOfDay, bool wet, 
 }
 
 void CityScene::makeMeshes() {
+    std::vector<uint8_t> texels;
+    for (const auto& c : kBarrierColours) texels.insert(texels.end(), {c[0], c[1], c[2], 255});
+    barrierTexture_ = device_.createTexture(gfx::TextureFormat::RGBA8,
+                                            {{int(kBarrierColours.size()), 1, texels.data(), texels.size()}});
     for (const CityGround::Mesh& m : ground_->takeMeshes()) {
         Mesh mesh;
         mesh.centre = m.centre;
@@ -72,7 +77,12 @@ void CityScene::makeMeshes() {
         mesh.call.indexCount = uint32_t(m.indices.size());
         mesh.call.shading = gfx::Shading::Textured;
         mesh.call.blend = gfx::BlendMode::Opaque;
-        materials_.apply(m.material, mesh.call, mesh.wind, uint32_t(meshes_.size()) + 1u);
+        if (m.material.empty()) {
+            mesh.call.texture = barrierTexture_;
+            mesh.call.doubleSided = true;
+        } else {
+            materials_.apply(m.material, mesh.call, mesh.wind, uint32_t(meshes_.size()) + 1u);
+        }
         if (mesh.wind) {
             const std::array<float, 4> w = treeWeights(m.centre);
             std::copy(w.begin(), w.end(), mesh.call.tree.weights);

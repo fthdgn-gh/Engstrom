@@ -695,7 +695,7 @@ void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadow
         const size_t firstInstance = instance;
         instance += o.instances.size();
         if (o.instances.empty()) continue;
-        if (district_ && layer.routesOwn && railMaterials_.count(o.material)) continue;
+        if (city_ && layer.routesOwn && railMaterials_.count(o.material)) continue;  // it has barriers of its own
         const Material& m = material(o.material);
         if (m.hidden) {
             ++skipped;

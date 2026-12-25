@@ -49,11 +49,87 @@ at = [327727.0, 15.0, -166462.0]
 # the last one is on the district's road, which it rises to.
 [[street]]
 to = "Campbell Hills"
-points = [[300800.0, -335300.0], [299500.0, -348000.0], [298500.0, -369500.0]]
+points = [[313000.0, -335300.0], [319000.0, -338500.0], [334000.0, -339500.0], [337500.0, -345500.0], [333500.0, -354000.0], [306000.0, -358000.0], [298500.0, -363000.0], [298500.0, -369500.0]]
 
 [[street]]
 to = "Angel SuperSpeedway"
 points = [[297000.0, -238000.0], [308000.0, -175500.0]]
+
+[[street]]
+to = "Angel Westside"
+points = [[-170399.0, -186326.0], [-162899.0, -197326.0], [-162899.0, -218826.0]]
+
+# The intersections: where the city's streets lead into a district's roads,
+# from a place on the street to one on the road (x, z). Every other road that
+# would meet one is closed.
+
+[[way]]  # Southside Beach, north
+from = [-128399.0, -273826.0]
+to = [-128399.0, -291826.0]
+
+[[way]]  # Southside Beach, east
+from = [-59899.0, -290326.0]
+to = [-59899.0, -308826.0]
+
+[[way]]  # Southside Beach, the shore road
+from = [-20899.0, -325326.0]
+to = [-41899.0, -325326.0]
+
+[[way]]  # Angel Westside, east
+from = [-58399.0, -207326.0]
+to = [-91899.0, -207326.0]
+
+[[way]]  # Angel North Central, east
+from = [-10899.0, 109674.0]
+to = [-30899.0, 112174.0]
+
+[[way]]  # Downtown, west
+from = [28101.0, -212826.0]
+to = [42101.0, -209326.0]
+
+[[way]]  # Downtown, north
+from = [93101.0, -82826.0]
+to = [93101.0, -120826.0]
+
+[[way]]  # Downtown, north
+from = [56101.0, -82826.0]
+to = [56101.0, -120826.0]
+
+[[way]]  # San Ricardo, north
+from = [167601.0, -247826.0]
+to = [167601.0, -262826.0]
+
+[[way]]  # San Ricardo, north
+from = [193101.0, -247826.0]
+to = [193101.0, -262826.0]
+
+[[way]]  # San Ricardo, north
+from = [228601.0, -250826.0]
+to = [228601.0, -266826.0]
+
+[[way]]  # San Ricardo, east
+from = [253101.0, -293826.0]
+to = [227101.0, -288826.0]
+
+[[way]]  # San Ricardo, south
+from = [206101.0, -343826.0]
+to = [206101.0, -328826.0]
+
+[[way]]  # San Ricardo, west
+from = [141601.0, -258826.0]
+to = [152101.0, -261826.0]
+
+[[way]]  # East Angel Island
+from = [144101.0, -405826.0]
+to = [137101.0, -416826.0]
+
+[[way]]  # East Angel Island, east
+from = [169601.0, -428826.0]
+to = [160101.0, -441826.0]
+
+[[way]]  # Angel SuperSpeedway, west
+from = [289101.0, -171826.0]
+to = [341601.0, -183826.0]
 
 # What each district shows far away, as if it stood alone, is left out: the
 # layers whose names contain one of these (its hills), and any object whose
