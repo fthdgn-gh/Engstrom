@@ -15,6 +15,7 @@
 #include "play/race_driver.h"
 #include "play/screen_settings.h"
 #include "scene/track/track_model.h"
+#include "scene/ui/district_map.h"
 #include "scene/ui/race_map.h"
 #include "scene/ui/ui_screen.h"
 
@@ -82,6 +83,9 @@ public:
     // (the window's animations).
     void draw(gfx::Device& device, bool showHud, bool hideWindow, float opened);
 
+    // Free roam's whole map over the drive, in the HUD's place, opened or closed (none in a race).
+    void toggleDistrictMap() { mapOpen_ = !mapOpen_ && districtMap_; }
+
     // The results window's menu (hud_race_results' MENU): the UI map's
     // LEFT / RIGHT move along it, SELECT picks an item, by its action
     // (docs/formats/race-hud.md, "The finish"): RETRY restarts the race, REPLAY plays
@@ -139,6 +143,10 @@ private:
     // (the intro and the pre-start; docs/formats/split-screen.md, "HUD").
     std::unique_ptr<scene::UiScreen> blank_;
     std::unique_ptr<scene::RaceMap> raceMap_;
+    std::unique_ptr<scene::DistrictMap> districtMap_;  // free roam's
+    std::string districtName_;                         // its title
+    bool mapOpen_ = false;
+    void drawDistrictMap(gfx::Device& device);
     std::unique_ptr<HudWindow> hudWindow_;
     std::unique_ptr<game::RaceHud> raceHud_;
     float hudPanel_[3] = {38 / 255.0f, 39 / 255.0f, 194 / 255.0f},

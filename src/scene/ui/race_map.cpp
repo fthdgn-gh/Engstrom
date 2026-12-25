@@ -6,6 +6,7 @@
 #include "core/log.h"
 #include "core/text.h"
 #include "scene/gpu_upload.h"
+#include "scene/ui/district_map.h"
 
 #include <algorithm>
 #include <cmath>
@@ -61,26 +62,7 @@ void RaceMap::openFiles() {
 RaceMap::Part RaceMap::ribbons(const std::vector<std::vector<std::array<float, 3>>>& roads) {
     std::vector<gfx::Vertex> vertices;
     std::vector<uint16_t> indices;
-    for (const auto& line : roads) {
-        if (line.size() < 2) continue;
-        if (vertices.size() + 2 * line.size() > 65535) break;
-        for (size_t i = 0; i < line.size(); ++i) {
-            // Across the way from the point before to the one after.
-            const auto &a = line[i ? i - 1 : 0], &b = line[std::min(i + 1, line.size() - 1)];
-            const float x = b[0] - a[0], z = b[2] - a[2], length = std::max(std::sqrt(x * x + z * z), 1.0f);
-            for (const float side : {-kRibbonHalf, kRibbonHalf}) {
-                gfx::Vertex v{};
-                v.position[0] = line[i][0] - z / length * side;
-                v.position[2] = line[i][2] + x / length * side;
-                v.normal[1] = 1;
-                for (uint8_t& c : v.colour) c = 255;
-                vertices.push_back(v);
-            }
-            if (i == 0) continue;
-            const size_t n = vertices.size() - 4;
-            for (const size_t k : {0, 1, 2, 2, 1, 3}) indices.push_back(uint16_t(n + k));
-        }
-    }
+    roadRibbons(roads, kRibbonHalf, vertices, indices);
     if (indices.empty()) throw std::runtime_error("no roads to map");
     Part part;
     part.mesh = device_.createMesh(vertices, indices);

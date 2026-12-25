@@ -60,6 +60,13 @@ ones, are left out too (`scene::ArrowBoards`). `config/arrow-boards.toml` has
 the arrows' material in each track; the rest of a board (frame, trailer,
 speakers, sponsors) is found by standing with them in the same layer.
 
+MAP (M, the D-pad's up, the touch screen's MAP key) opens the whole map over
+the drive, and closes it: `scene::DistrictMap`, all the roads, still, the car
+an arrow on them. It takes the HUD's place, and the drive goes on under it.
+The binding is Engstrom's own
+(`config/controls-engstrom.toml`), under every preset; a `controls.toml` with
+a `MAP` of its own replaces it.
+
 The race map is drawn from the routes' centre lines (`District::roadLines`),
 ribbons like the map models', seen from higher up than a race's.
 

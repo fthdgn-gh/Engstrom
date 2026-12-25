@@ -65,6 +65,10 @@ int main() {
     size_t runs = 0;
     for (const auto& line : d.roadLines()) runs += line.size() == 3;
     check(runs == 2, "a line to map for each road, unbroken");
+    assets::DistrictRoute loop = east;
+    loop.spline.splines["CENTRE"] = {at(500, 5000), at(3000, 5000), at(3000, 5500), at(500, 5500)};
+    const auto closed = assets::District({loop}).roadLines();
+    check(closed.size() == 1 && closed[0].size() == 5 && closed[0].front() == closed[0].back(), "a loop's line closes");
 
     // No wall crosses either road; the blocks keep theirs.
     bool across = false;

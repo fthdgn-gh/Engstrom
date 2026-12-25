@@ -89,6 +89,7 @@ TouchKeys::TouchKeys(gfx::Device& device, const std::string& raceType, const Opt
     layout_ = settings_.layoutFor(raceType);
     options_.steering = options.steering;
     options_.manualGears = options.manualGears;
+    options_.freeRoam = options.freeRoam;
     style_ = options.style;
     showKeys_ = options.keys;
     if (layout_) core::logInfo("touch: the " + layout_->name + " keys (" + raceType + ")");

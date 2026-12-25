@@ -1,0 +1,12 @@
+# The bindings of Engstrom's own driving actions, which the game's controls
+# files have none of. They hold under every preset; a controls file that
+# binds the same action replaces them.
+#
+# MAP: free roam's whole map (docs/port/free-roam.md). The D-pad's crew
+# orders have no crew there.
+
+[DRIVER1]
+MAP = [
+    { control = "KEY_M", one_shot = true },
+    { control = "GAMEPAD_DPAD_UP", one_shot = true },
+]

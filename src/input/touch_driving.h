@@ -40,6 +40,7 @@ struct TouchKey {
     // Shown only with this steering ("pad", "buttons"; empty: any).
     std::string steering;
     bool manualGears = false;  // shown only with manual gears
+    bool freeRoam = false;     // shown only in free roam (its map)
     bool accent = false;       // drawn in the accent colour (GAS)
 };
 
@@ -77,6 +78,7 @@ public:
     struct Options {
         TouchSteering steering = TouchSteering::Tilt;
         bool manualGears = false;
+        bool freeRoam = false;
         float aspect = 16.0f / 9.0f;  // the window's width over height
     };
 

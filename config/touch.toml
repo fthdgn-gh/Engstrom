@@ -15,10 +15,10 @@
 # pad (the finger's landing point is the centre, `pad-range` pixels of
 # sliding a full lock); `steering`: shown only with that steering ("pad",
 # "buttons"; settings.toml's [touch] steering); `manual-gears`: shown only
-# with AUTO-GEARS off; `round` (a disc); `accent` (the key that stands out:
+# with AUTO-GEARS off; `free-roam`: only in free roam; `round` (a disc); `accent` (the key that stands out:
 # the JUICED look's flame); `icon`: its picture (play::touchIcon: gas,
 # brake, handbrake, nitro, gear-up, gear-down, left, right, wheel, pause,
-# reset, view, rear, burnout), on a plate in the look settings.toml's
+# reset, view, rear, map, burnout), on a plate in the look settings.toml's
 # [touch] style picks (play::touchLook); the box is where a finger presses
 # it. A key 100 or taller shows its `label` too if it has letters ("|" a
 # space; the JUICED look's); a key with
@@ -38,6 +38,7 @@ pad-range = 110
 keys = [
     { name = "pause", label = "II", icon = "pause", anchor = "centre", x = 0, y = 10, w = 60, h = 44, once = true, actions = { PAUSE = 1 } },
     { name = "reset", label = "RESET", icon = "reset", anchor = "left", x = 18, y = 14, w = 92, h = 48, once = true, actions = { RESET = 1 } },
+    { name = "map", label = "MAP", icon = "map", anchor = "left", x = 120, y = 14, w = 92, h = 48, once = true, free-roam = true, actions = { MAP = 1 } },
     { name = "gear-up", label = "GEAR|+", icon = "gear-up", anchor = "left", x = 18, y = 120, w = 100, h = 84, once = true, manual-gears = true, actions = { GEAR_UP = 1 } },
     { name = "gear-down", label = "GEAR|-", icon = "gear-down", anchor = "left", x = 18, y = 214, w = 100, h = 72, once = true, manual-gears = true, actions = { GEAR_DOWN = 1 } },
     { name = "steer", label = "STEER", icon = "wheel", kind = "pad", steering = "pad", anchor = "left", x = 0, y = 300, w = 215, h = 240 },

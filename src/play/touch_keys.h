@@ -27,6 +27,7 @@ public:
     struct Options {
         input::TouchSteering steering = input::TouchSteering::Tilt;
         bool manualGears = false;
+        bool freeRoam = false;
         TouchStyle style = TouchStyle::Juiced;
         bool keys = true;  // false: never shown (touch still followed, for the taps)
     };

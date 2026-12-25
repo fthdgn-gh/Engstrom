@@ -928,6 +928,7 @@ void TrackSession::makeTouchKeys() {
     keys.steering = input::touchSteeringNamed(o.touchSteering).value_or(input::TouchSteering::Tilt);
     keys.style = touchStyleNamed(o.touchStyle).value_or(TouchStyle::Juiced);
     keys.manualGears = !config_.autoGears;
+    keys.freeRoam = config_.freeRoam;
     touchKeys_ = std::make_unique<TouchKeys>(device_, config_.race->type, keys);
 }
 
@@ -1022,6 +1023,7 @@ TrackSession::Event TrackSession::update(float seconds) {
         if (config_.music) config_.music->setPaused(true);
         return Event::None;
     }
+    if (live && actions_->active("MAP")) screen_->toggleDistrictMap();
     // After a resume by SELECT the opening waits for it to be let go (it
     // would skip the intro).
     if (selectWaits_ && uiActions_->value("SELECT") < 0.5f) selectWaits_ = false;

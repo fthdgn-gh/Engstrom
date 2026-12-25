@@ -80,6 +80,10 @@ const std::map<std::string, Shape>& shapes() {
         // A rear-view mirror on its stem.
         m["rear"] = join({cut(box({0.5f, 0.45f}, {0.44f, 0.18f}, 0.15f), box({0.5f, 0.45f}, {0.35f, 0.1f}, 0.09f)),
                           capsule({0.5f, 0.62f}, {0.5f, 0.86f}, 0.045f)});
+        // A map's pin: a round head with a hole, its point below.
+        m["map"] =
+            cut(join({circle({0.5f, 0.37f}, 0.27f), polygon({{0.27f, 0.5f}, {0.73f, 0.5f}, {0.5f, 0.92f}}, 0.02f)}),
+                circle({0.5f, 0.37f}, 0.11f));
         // The steering wheel: its rim, hub and three spokes.
         {
             const P c{0.5f, 0.5f};

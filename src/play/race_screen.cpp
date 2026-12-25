@@ -5,6 +5,8 @@
 #include "assets/frontend/game_text.h"
 #include "assets/frontend/high_scores.h"
 #include "assets/frontend/languages.h"
+#include "assets/track/district.h"
+#include "assets/track/intro_camera.h"
 #include "core/game_files.h"
 #include "core/log.h"
 #include "core/text.h"
@@ -18,6 +20,23 @@
 #include <utility>
 
 namespace play {
+
+namespace {
+
+constexpr const char* kMapTitleFont = "concielian12";
+
+// The district's name, and that of the one joined to it.
+std::string districtTitle(const std::string& track) {
+    const auto names = assets::readByTrack("districts.toml");
+    const auto name = [&](const std::string& t) {
+        const auto it = names.find(core::toLower(t));
+        return core::toUpper(it == names.end() ? t : it->second);
+    };
+    const std::string joined = assets::joinedTrack(track);
+    return joined.empty() ? name(track) : name(track) + " / " + name(joined);
+}
+
+} // namespace
 
 RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene::TrackModel* track, RaceDriver* driver,
                        const game::RaceSpec* race, const SprintSeries* series, game::RespectFeed* respect)
@@ -82,6 +101,10 @@ RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene
     // TRACK MAP off: the game hides every element whose name has "MAP".
     if (!o.trackMap) hideMap();
     if (screen_ && race && race->freeRoam) {
+        if (driver && track && !driver->roadLines().empty()) {
+            districtMap_ = std::make_unique<scene::DistrictMap>(device, driver->roadLines());
+            districtName_ = districtTitle(track->track());
+        }
         // No laps, no records (a mod's HUD may add its own panels to them).
         for (const assets::UiElement& e : screen_->window().elements) {
             const std::string id = core::toUpper(e.id);
@@ -606,8 +629,27 @@ void RaceScreen::draw(gfx::Device& device, bool showHud, bool hideWindow, float 
         if (showHud) complete_->draw(device, width_, height_, opened - completeOpened_);
         return;
     }
+    if (mapOpen_) {  // in the HUD's place, whose gauges it would cross
+        drawDistrictMap(device);
+        return;
+    }
     if (screen_ && (showHud || !raceHud_) && !hideWindow) screen_->draw(device, width_, height_, opened);
     if (blank_ && hideWindow) blank_->draw(device, width_, height_, opened);
+}
+
+void RaceScreen::drawDistrictMap(gfx::Device& device) {
+    const std::vector<scene::RaceMap::Marker> cars = driver_->mapMarkers();  // the player's last
+    if (cars.empty()) return;
+    // (Between the touch keys while they are there.)
+    const bool touch = screen_ && screen_->touchForm();
+    const float room[4] = {0.1f, 0.1f, 0.9f, 0.92f}, between[4] = {0.21f, 0.18f, 0.73f, 0.94f};
+    districtMap_->draw(device, width_, height_, touch ? between : room, driver_->position(), driver_->forward(),
+                       cars.back().colour);
+    if (!screen_) return;
+    const float white[4] = {1, 1, 1, 1};
+    const float w = screen_->textWidth(width_, height_, kMapTitleFont, districtName_);
+    screen_->drawText(device, width_, height_, kMapTitleFont, std::trunc((width_ - w) * 0.5f),
+                      std::trunc(height_ * (touch ? 0.155f : 0.075f)), districtName_, white);
 }
 
 void RaceScreen::tap(float x, float y) {

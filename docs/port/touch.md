@@ -136,7 +136,7 @@ player 1's, in a race on one screen:
 - **Layouts**: config/touch.toml, one per race type: Circuit, point to point
   and the challenges; Sprint (GEAR UP the biggest key under the left thumb);
   Show Off (the handbrake as big as the gas, BURNOUT the gas and the brake
-  together). Places are in pixels of a screen 540 tall, anchored to the left
+  together). Free roam adds a MAP key (`free-roam = true`). Places are in pixels of a screen 540 tall, anchored to the left
   or right edge (or the middle), moved in by the safe area (a camera
   cutout), clear of the HUD's map and dials.
 - **Steering** (settings.toml `[touch] steering`): `tilt` (the default: the

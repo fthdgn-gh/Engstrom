@@ -46,6 +46,7 @@ TouchKey readKey(const toml::table& t, const std::string& source) {
     k.round = t["round"].value_or(false);
     k.once = t["once"].value_or(false);
     k.manualGears = t["manual-gears"].value_or(false);
+    k.freeRoam = t["free-roam"].value_or(false);
     k.accent = t["accent"].value_or(false);
     if (const toml::node* n = t.get("steering")) k.steering = core::configText(*n);
     if (const toml::table* actions = t["actions"].as_table()) {
@@ -137,6 +138,7 @@ const char* touchSteeringName(TouchSteering steering) {
 
 bool TouchDriving::visible(const TouchKey& key, const Options& options) {
     if (key.manualGears && !options.manualGears) return false;
+    if (key.freeRoam && !options.freeRoam) return false;
     if (!key.steering.empty() && key.steering != touchSteeringName(options.steering)) return false;
     return true;
 }

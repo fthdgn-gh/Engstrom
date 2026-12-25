@@ -116,6 +116,15 @@ int main() {
         t.update(d, layout, settings, pad, 1.0 / 60);
         check(get(t, "GEAR_UP") == 0.0f, "with auto gears: no gear key");
     }
+    // Free roam's map key: there only.
+    {
+        input::TouchKey map;
+        map.freeRoam = true;
+        input::TouchDriving::Options roam = pad;
+        roam.freeRoam = true;
+        check(input::TouchDriving::visible(map, roam) && !input::TouchDriving::visible(map, pad),
+              "the map key shows in free roam only");
+    }
 
     // Tilt: the phone's right side down steers right, 15 of 30 degrees half
     // lock; no accelerometer: the pad instead.

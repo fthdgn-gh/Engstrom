@@ -27,6 +27,7 @@ add_library(engstrom_scene STATIC
     track/tree_wind.cpp
     prop_model.cpp
     view_atmosphere.cpp
+    ui/district_map.cpp
     ui/race_map.cpp
     ui/ui_screen.cpp
 )

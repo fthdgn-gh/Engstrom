@@ -27,6 +27,9 @@ Point between(const Point& a, const Point& b, float t) {
     return {a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t};
 }
 
+// A loop's last point is nearer than this to its first, cm.
+constexpr float kLoopGap = 5000.0f;
+
 // How many of a line's points are raced: a point-to-point's run on past its finish.
 size_t pointsRaced(const RouteSpline& spline, const std::vector<SplinePoint>& line) {
     return spline.pointToPointFinish >= 0 ? std::min(line.size(), size_t(spline.pointToPointFinish) + 1) : line.size();
@@ -68,14 +71,15 @@ void District::addRoads(const RouteSpline& spline) {
     if (line == spline.splines.end()) return;
     const std::vector<SplinePoint>& points = line->second;
     const size_t count = pointsRaced(spline, points);
-    roadLines_.emplace_back();
+    RoadLine& drawn = roadLines_.emplace_back();
     for (size_t i = 0; i < count; ++i) {
         const float* p = points[i].position;
-        if (open(p[0], p[2])) {
-            roadLines_.back().push_back({p[0], p[1], p[2]});
-        } else if (!roadLines_.back().empty()) {
-            roadLines_.emplace_back();
-        }
+        drawn.push_back({p[0], p[1], p[2]});
+    }
+    // A loop's end meets its start (a drag strip's or a point-to-point's does not).
+    if (count > 2 && spline.pointToPointFinish < 0) {
+        const auto &first = drawn.front(), &last = drawn.back();
+        if (std::hypot(first[0] - last[0], first[2] - last[2]) < kLoopGap) drawn.push_back(RoadLine::value_type(first));
     }
     for (size_t i = 0; i + 1 < count; ++i) {
         const float *a = points[i].position, *b = points[i + 1].position;

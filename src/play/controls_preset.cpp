@@ -7,6 +7,7 @@
 #include "input/actions.h"
 #include "platform/platform.h"
 
+#include <algorithm>
 #include <fstream>
 #include <sstream>
 
@@ -67,7 +68,30 @@ std::string userControlsPath(const std::string& settingsFolder) {
     return settingsFolder + "controls.toml";
 }
 
-std::vector<input::ActionMap> loadPlayerControls(core::GameFiles& files, const std::string& name,
+namespace {
+
+// The bindings of Engstrom's own actions (config/controls-engstrom.toml),
+// those `maps` has none for.
+void addOwnActions(std::vector<input::ActionMap>& maps) {
+    static const char* const kFile = "controls-engstrom.toml";
+    const auto data = core::GameFiles::readConfig(kFile);
+    if (!data) return;
+    try {
+        for (input::ActionMap& own : input::parseControlsToml({data->begin(), data->end()}, kFile, nullptr)) {
+            const auto map = std::find_if(maps.begin(), maps.end(), [&](const auto& m) { return m.name == own.name; });
+            if (map == maps.end()) continue;
+            const std::vector<input::Binding> had = map->bindings;
+            for (const input::Binding& b : own.bindings) {
+                if (std::none_of(had.begin(), had.end(), [&](const auto& x) { return x.action == b.action; }))
+                    map->bindings.push_back(b);
+            }
+        }
+    } catch (const core::ParseError& e) {
+        core::logWarning(e.what());
+    }
+}
+
+std::vector<input::ActionMap> loadPresetControls(core::GameFiles& files, const std::string& name,
                                                  const std::string& settingsFolder, const std::string& explicitFile) {
     const std::string letter = assets::language().letter;
     if (!explicitFile.empty()) return input::loadControls(files, explicitFile, letter);
@@ -82,6 +106,15 @@ std::vector<input::ActionMap> loadPlayerControls(core::GameFiles& files, const s
         core::logWarning("controls preset " + name + ": no " + p.file);
     }
     return input::loadControls(files, {}, letter);
+}
+
+} // namespace
+
+std::vector<input::ActionMap> loadPlayerControls(core::GameFiles& files, const std::string& name,
+                                                 const std::string& settingsFolder, const std::string& explicitFile) {
+    std::vector<input::ActionMap> maps = loadPresetControls(files, name, settingsFolder, explicitFile);
+    addOwnActions(maps);
+    return maps;
 }
 
 bool applySidewaysLayout(std::vector<input::ActionMap>& maps, const platform::Devices& devices,

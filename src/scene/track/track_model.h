@@ -104,6 +104,7 @@ public:
     // The route's world, as the .tdf spells it without ".wld" (e.g.
     // "campbell_R1"): names the route's files and its map model.
     const std::string& world() const { return world_; }
+    const std::string& track() const { return track_; }
 
     // Reads one of the route's files from the track archive by extension
     // (".cld" collision, ...); nullopt if missing.

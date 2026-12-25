@@ -45,7 +45,7 @@ public:
         std::array<float, 3> position{}, along{};  // cm; unit
     };
     const std::vector<RoadPoint>& roads() const { return roads_; }
-    // The same as lines to draw (the map's): unbroken runs of places.
+    // The centre lines to draw (the maps'), one a route.
     using RoadLine = std::vector<std::array<float, 3>>;
     const std::vector<RoadLine>& roadLines() const { return roadLines_; }
     // How much is open, square metres; of the first route alone.
