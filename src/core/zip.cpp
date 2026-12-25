@@ -293,7 +293,12 @@ bool ZipEntryReader::read(void* out, size_t n, std::string* error) {
     if (n > 0) {
         if (!unpack(static_cast<uint8_t*>(out), n, got, error)) return false;
         if (got != n) return fail(error, entry_.name + ": damaged (size or CRC)");
-        if (whole_) crc_ = uint32_t(crc32_z(crc_, static_cast<const uint8_t*>(out), n));
+        // In parts crc32 can count (crc32_z is not in every target's zlib).
+        for (size_t done = 0; whole_ && done < n;) {
+            const size_t part = std::min<size_t>(n - done, size_t(1) << 30);
+            crc_ = uint32_t(crc32(crc_, static_cast<const uint8_t*>(out) + done, uInt(part)));
+            done += part;
+        }
         position_ += n;
     }
     return position_ < entry_.size || finished_ || finish(error);

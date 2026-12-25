@@ -14,6 +14,7 @@
 #include <switch.h>
 #endif
 #if !defined(_WIN32)
+#include <arpa/inet.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
