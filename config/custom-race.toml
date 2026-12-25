@@ -15,3 +15,7 @@ districts = [
     "West Anderson",
     "Angel Westside",
 ]
+
+# After them in the texts (584, "Super Speedway"): offered by Engstrom's free
+# roam only (docs/port/free-roam.md).
+free_roam_districts = ["Angel SuperSpeedway"]

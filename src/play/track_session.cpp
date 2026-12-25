@@ -56,8 +56,15 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
     takeOptions();
     const Config& c = config_;
     logMemory("start");
+    std::optional<assets::District> district;
+    if (c.freeRoam) {
+        district = game::loadDistrict(c.gameDir, c.track, c.route);
+        core::logDiagnostic("free roam: " + std::to_string(int(district->openArea())) + " m2 open, the route alone " +
+                            std::to_string(int(district->firstRouteArea())) + ", " +
+                            std::to_string(district->collision().edges.size() / 2) + " walls");
+    }
     track_ = std::make_unique<scene::TrackModel>(device_, c.gameDir, c.track, c.route, c.timeOfDay, c.wet,
-                                                 c.weather.atmosphere);
+                                                 c.weather.atmosphere, district ? &*district : nullptr);
     logMemory("track");
     // On a track the car reflects a cube rendered around it (the game
     // re-renders it as the car moves); the puddles' mirror in wet weather.
@@ -129,7 +136,8 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         makeTouchKeys();
         auto cld = track_->readRouteFile(".cld");
         if (!cld) throw std::runtime_error("the route has no collision (.cld)");
-        collision_ = std::make_unique<physics::CollisionMesh>(assets::parseTrackCollision(*cld, "cld"));
+        collision_ = std::make_unique<physics::CollisionMesh>(district ? district->collision()
+                                                                       : assets::parseTrackCollision(*cld, "cld"));
         core::logDiagnostic("collision: " + std::to_string(collision_->data().triangles.size()) + " triangles");
         game::RaceEntry alone;  // free driving: one car
         alone.car = c.car;
@@ -176,6 +184,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
             }
         }
         for (const game::RaceEntry& e : entries) tagStakes_.emplace_back(e.betStake, e.sideBetStake);
+        if (district) driver_->setRoads(district->roads());
         driver_->setAutopilot(c.autopilot);
         driver_->setViewed(c.spectated);
         driver_->setAutoGears(c.autoGears);

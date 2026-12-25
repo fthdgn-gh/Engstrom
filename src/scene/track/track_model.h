@@ -9,6 +9,7 @@
 #include "assets/effects/light_flare.h"
 #include "assets/track/atmosphere.h"
 #include "assets/track/byte_map.h"
+#include "assets/track/district.h"
 #include "assets/track/route_spline.h"
 #include "assets/track/track_files.h"
 #include "core/game_files.h"
@@ -17,17 +18,20 @@
 #include "scene/environment.h"
 #include "scene/frustum.h"
 #include "scene/model.h"
+#include "scene/track/roadside_pieces.h"
 #include "scene/track/shadow_atlas.h"
 #include "scene/track/spline_movers.h"
 #include "scene/track/sun.h"
 #include "scene/track/track_batches.h"
 #include "scene/track/tree_wind.h"
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -40,9 +44,13 @@ public:
     // `timeOfDay` picks the shadow maps ("morn", "noon", "eve" or "night";
     // "night" is also the night state), `wet` the rain state; together they
     // select the route's files (docs/formats/track.md, "Weather and time").
+    // With a `district` (of this track, from this route: free roam), the
+    // other routes' barriers and roadside stand too, all but what would
+    // stand in the way (docs/port/free-roam.md); it is read while loading only.
     // Throws on a missing track or route.
     TrackModel(gfx::Device& device, const std::string& installDir, const std::string& track, size_t route,
-               const std::string& timeOfDay = "noon", bool wet = false, const std::string& atmosphere = {});
+               const std::string& timeOfDay = "noon", bool wet = false, const std::string& atmosphere = {},
+               const assets::District* district = nullptr);
     ~TrackModel() override;
 
     TrackModel(const TrackModel&) = delete;
@@ -160,6 +168,7 @@ private:
         bool reflected = false;    // in the puddles' mirror in this state (`mask2`: the wet ones)
         size_t firstInstance = 0;  // index of its first instance in the route's shadow tables
         std::vector<assets::LayerObject> objects;
+        bool routesOwn = false;  // free roam: some routes' only, so without what stands in the way
     };
 
     void loadAtmosphere(const assets::AtmosphereFile& atm);
@@ -281,6 +290,23 @@ private:
     uint8_t rainColour_[3] = {128, 128, 128};
     float effectLit_[3] = {128, 128, 128}, effectShade_[3] = {77, 77, 77};
     void addLayer(const Layer& layer, const std::vector<int32_t>& shadowMaps);
+    // A route's layers: its .tdf's, read (`cache`: those read before, by file name).
+    using LayerFiles = std::map<std::string, std::vector<assets::LayerObject>>;
+    std::vector<Layer> readLayers(const assets::TrackRoute& route, uint32_t state, size_t& instanceCount,
+                                  LayerFiles* cache = nullptr);
+    // Free roam (while loading): the district, and the triangles drawn so
+    // far, as the routes repeat each other's barriers.
+    const assets::District* district_ = nullptr;
+    std::set<std::array<int, 9>> placed_;
+    void addOtherRoutes(size_t first, uint32_t state, const std::string& shadowSet);
+    void addMaterials(const assets::TrackMaterials& materials, const std::vector<assets::TrackTexture>& textures);
+    // The boxes of what stands in the way in a layer of some routes' own (a
+    // billboard, a truck): all of a thing goes, whatever objects draw it.
+    std::vector<RoadsidePiece> piecesInTheWay(const Layer& layer) const;
+    // An instance's indices without what stands in the way or is drawn already.
+    std::vector<uint16_t> clearOfTheRoad(const std::vector<gfx::Vertex>& vertices, const std::vector<uint16_t>& indices,
+                                         bool lines, const core::Mat4& model, bool routesOwn,
+                                         const std::vector<RoadsidePiece>& inTheWay);
     // Draws the mesh nodes of a .dlh file (the sky) for the time of day.
     void addNodes(const std::string& fileName, const std::string& timeOfDay);
     // `spinner`: the innermost spinning node above it (spinners_), or -1.

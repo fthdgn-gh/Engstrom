@@ -119,7 +119,7 @@ private:
     // hold, the delay before the first, the blink clock, the final total.
     game::RespectFeed* respect_ = nullptr;
     bool career_ = false;
-    int lan_ = 0;          // 1 host, 2 client
+    int lan_ = 0;           // 1 host, 2 client
     bool watcher_ = false;  // a LAN watcher's hud_spectator
     std::function<void(const std::string&)> sound_;
     bool respectAtFinish_ = false;
@@ -155,15 +155,16 @@ private:
     std::string gameDir_;
     ScreenSettings options_;
     std::string raceType_;                // the race's type ("Sprint", ...); empty: none
+    bool freeRoam_ = false;               // a whole district, no race
     std::vector<std::string> mapHidden_;  // the MAP elements TRACK MAP off hid
     std::vector<std::string> strings_;
     std::unique_ptr<assets::CarDefs> carDefs_;
     std::unique_ptr<scene::UiScreen> complete_, results_;
     float finishedAt_ = -1.0f, completeOpened_ = 0.0f, resultsOpened_ = 0.0f;
     bool leftHeld_ = true, rightHeld_ = true, upHeld_ = true, downHeld_ = true,
-         selectHeld_ = true;  // a press, not a hold
-    bool tapSelect_ = false;  // tap()'s SELECT
-    int tapRow_ = -1;         // a row a tap took, chosen once drawn
+         selectHeld_ = true;         // a press, not a hold
+    bool tapSelect_ = false;         // tap()'s SELECT
+    int tapRow_ = -1;                // a row a tap took, chosen once drawn
     mutable bool tapDrawn_ = false;  // ... it has been
     Results resultsJustOpened_ = Results::None;
 };

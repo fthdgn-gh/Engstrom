@@ -62,6 +62,10 @@ CustomScreens::CustomScreens(gfx::Device& device, const std::string& installDir,
         if (auto data = core::GameFiles::readConfig("custom-race.toml")) {
             const toml::table config = core::parseConfig({data->begin(), data->end()}, "custom-race.toml");
             if (const toml::node* list = config.get("districts")) districts_ = core::configList(*list);
+            racedDistricts_ = districts_.size();
+            if (const toml::node* list = config.get("free_roam_districts")) {
+                for (const std::string& d : core::configList(*list)) districts_.push_back(d);
+            }
         }
     } catch (const std::exception& e) {
         core::logWarning(std::string("custom race: ") + e.what());
@@ -408,10 +412,11 @@ void CustomScreens::openType(play::FrontEndWindow& w) {
     // It opens on the type of the last race.
     frontend::Menu* menu = w.menus().find("MENU");
     if (!menu) return;
-    const char* action = choices_.type == CustomType::Sprint    ? "sprint"
-                         : choices_.type == CustomType::ShowOff ? "cruise"
-                         : choices_.type == CustomType::Solo    ? "solo"
-                                                                : "race";
+    const char* action = choices_.type == CustomType::Sprint     ? "sprint"
+                         : choices_.type == CustomType::ShowOff  ? "cruise"
+                         : choices_.type == CustomType::Solo     ? "solo"
+                         : choices_.type == CustomType::FreeRoam ? "freeroam"
+                                                                 : "race";
     if (const int i = menu->find(action); i >= 0) menu->select(i);
 }
 
@@ -422,10 +427,11 @@ CustomScreens::Choice CustomScreens::stepType(play::FrontEndWindow& w, frontend:
     const frontend::MenuItem* item = menu ? menu->selectedItem() : nullptr;
     if (!item) return Choice::None;
     const std::string a = core::toLower(item->action);
-    choices_.type = a == "sprint"   ? CustomType::Sprint
-                    : a == "cruise" ? CustomType::ShowOff
-                    : a == "solo"   ? CustomType::Solo
-                                    : CustomType::Race;
+    choices_.type = a == "sprint"     ? CustomType::Sprint
+                    : a == "cruise"   ? CustomType::ShowOff
+                    : a == "solo"     ? CustomType::Solo
+                    : a == "freeroam" ? CustomType::FreeRoam
+                                      : CustomType::Race;
     if (choices_.type == CustomType::ShowOff) tutorialAsked_ = false;  // asked again for each pick
     return Choice::Enter;
 }
@@ -454,7 +460,9 @@ void CustomScreens::openSetup(play::FrontEndWindow& w) {
     // The districts with a route of the type; the map shows the route
     // selected (its model read then).
     listedDistricts_.clear();
-    for (int d = 0; d < int(districts_.size()); ++d) {
+    const size_t offered = choices_.type == CustomType::FreeRoam ? districts_.size() : racedDistricts_;
+    if (size_t(lastDistrict_) >= offered) lastDistrict_ = 0;
+    for (int d = 0; d < int(offered); ++d) {
         if (game::districtOffers(districtRoutes(d), choices_.type, *unlocks_)) listedDistricts_.push_back(d);
     }
     if (!map_) map_ = std::make_unique<play::RoutePreview>(device_, installDir_, widescreen_);
@@ -557,6 +565,8 @@ void CustomScreens::pageChanged(play::FrontEndWindow& w) {
             if (choices_.type == CustomType::Sprint || choices_.type == CustomType::ShowOff) {
                 shown = game::firstRouteOf(
                     worlds, choices_.type == CustomType::Sprint ? game::RouteKind::Sprint : game::RouteKind::Cruise);
+            } else if (choices_.type == CustomType::FreeRoam) {
+                shown = game::firstRouteOf(worlds, game::RouteKind::Circuit);  // (the cruise route has no map)
             } else if (const auto listed = game::customRoutes(worlds, choices_.type, *unlocks_); !listed.empty()) {
                 shown = listed.front();
             }
@@ -617,6 +627,11 @@ CustomScreens::Choice CustomScreens::stepSetup(play::FrontEndWindow& w, frontend
                                choices_.type == CustomType::Sprint ? game::RouteKind::Sprint : game::RouteKind::Cruise);
         if (!route) return Choice::Locked;
         choices_.route = *route;
+    }
+    if (choices_.type == CustomType::FreeRoam) {
+        const auto start = game::firstRouteOf(districtRoutes(lastDistrict_), game::RouteKind::Cruise);
+        if (!start) return Choice::Locked;
+        choices_.route = *start;
     }
     if (shared_) return Choice::Go;  // (the LAN game builds its race from the session)
     build();

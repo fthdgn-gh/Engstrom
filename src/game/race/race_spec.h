@@ -52,9 +52,10 @@ struct RaceSpec {
     assets::Paint paint;
     int decal = 0, wheel = 0;
     float decalColour[3] = {}, wheelColour[3] = {}, neonColour[3] = {};  // 0-1
-    uint32_t seed = 0;    // a custom race's: its draws (parts, dress) vary by it; arcade races 0
-    bool custom = false;  // a custom race's (game::buildCustomRace): no arcade livery or bonnet
-    bool career = false;  // a career race's: its cars come with it (play::TrackSession::Config::entries)
+    uint32_t seed = 0;      // a custom race's: its draws (parts, dress) vary by it; arcade races 0
+    bool custom = false;    // a custom race's (game::buildCustomRace): no arcade livery or bonnet
+    bool freeRoam = false;  // a SOLO run over the whole district (docs/port/free-roam.md)
+    bool career = false;    // a career race's: its cars come with it (play::TrackSession::Config::entries)
 
     // A Sprint run in heats for points (a speed sprint is one run alone).
     bool heats() const { return type == "Sprint" && finishSpeed <= 0.0f; }

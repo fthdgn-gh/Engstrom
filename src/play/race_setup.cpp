@@ -56,6 +56,7 @@ bool arcadeRaceConfig(const std::string& installDir, const game::RaceSpec& race,
     out.wet = out.weather.wet;
     out.car = player->car;
     out.paint = race.hasPaint ? &race.paint : nullptr;
+    out.freeRoam = race.freeRoam;
     out.driving = true;
     out.race = &race;
     out.raceNumber = number;

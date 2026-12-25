@@ -69,6 +69,7 @@ public:
         size_t route = 0;   // in its .tdf
         std::string timeOfDay = "noon";
         bool wet = false;
+        bool freeRoam = false;  // all the track's routes at once (docs/port/free-roam.md)
         game::WeatherPreset weather;
         std::string car;                       // a car on the pole (or driven); empty: none
         const assets::Paint* paint = nullptr;  // its paint; null: its own
@@ -87,7 +88,7 @@ public:
         // HUD; any button, or 80 % of the recording, leaves.
         const game::ReplayFile* attract = nullptr;
         bool attractTouch = false;  // ... the screen in use: TAP THE SCREEN TO EXIT
-        float from = 0;  // a replay simulated up to here first
+        float from = 0;             // a replay simulated up to here first
         bool autopilot = false, intro = true, motionBlur = true, widescreen = false, sound = true;
         bool depthOfField = true;  // the DOF option (the TV shots' trackside view)
         // The game's -rf switch: the depth of field on every camera, the
@@ -391,13 +392,13 @@ private:
         }
     };
     TouchMade touchMade_;
-    bool touchAllowed_ = false;   // a race on one screen, its options given
-    bool pointerMenus_ = false;   // the pause and the results by pointer (not attract)
-    input::Gestures gestures_;    // taps and swipes on the pause and the results
+    bool touchAllowed_ = false;           // a race on one screen, its options given
+    bool pointerMenus_ = false;           // the pause and the results by pointer (not attract)
+    input::Gestures gestures_;            // taps and swipes on the pause and the results
     std::optional<uint64_t> barFinger_;   // the finger holding a pause page's bar
     std::optional<uint64_t> holdFinger_;  // ... or a slider's - or +
-    bool pauseWaits_ = false;     // after a resume: PAUSE let go before it pauses again
-    bool brakeReverses_ = false;  // player 1's HOLD BRAKE TO REVERSE (the touch keys' aside)
+    bool pauseWaits_ = false;             // after a resume: PAUSE let go before it pauses again
+    bool brakeReverses_ = false;          // player 1's HOLD BRAKE TO REVERSE (the touch keys' aside)
     bool pauseRequested_ = false;
     bool selectWaits_ = false;  // resumed with SELECT: the opening does not take it as a skip until let go
     std::function<void(gfx::Device&)> drawCollision_;  // the viewer's collision overlay, if any

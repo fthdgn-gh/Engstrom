@@ -32,6 +32,7 @@ RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene
     // (A replay keeps the live race's respect for its results.)
     if (respect_ && !(driver && driver->replaying())) respect_->start();
     if (race) raceType_ = race->type;
+    freeRoam_ = race && race->freeRoam;
     std::string window = o.uiWindow;
     watcher_ = window == "hud_spectator";
     // The HUD window by race type (race-hud.md, "Who fills it"): sprints
@@ -78,6 +79,14 @@ RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene
     if (screen_ && split()) blank_ = std::make_unique<scene::UiScreen>(device, o.gameDir, "blank_split");
     // TRACK MAP off: the game hides every element whose name has "MAP".
     if (!o.trackMap) hideMap();
+    if (screen_ && race && race->freeRoam) {
+        // No laps, no records, and no one route to map.
+        hideMap();
+        mapHidden_.clear();  // (TRACK MAP does not bring it back)
+        for (const char* id : {"DIGITAL_BG_TIME1", "DIGITAL_BG_RECORD1", "DIGITAL_BG_WORLD1", "TIME1", "LR_TIME1",
+                               "WR_TIME1", "CURRENT", "LR_LAPTIME1", "WR_LAPTIME1", "SPLIT1", "WRONGWAY1"})
+            screen_->setVisible(id, false);
+    }
     if (driver && (o.debugHud || (!raceHud_ && !watcher_))) debugHud_ = std::make_unique<Hud>(device);
     hudTime_ = driver ? driver->time() : 0.0f;
 }
@@ -94,11 +103,11 @@ void RaceScreen::hideMap() {
 // Sprints have no arrow, the speed challenge no text; a LAN watcher
 // (hud_spectator) neither: it drives nothing.
 bool RaceScreen::aidArrow(bool driverAids) const {
-    return raceType_ != "Sprint" && driverAids && !watcher_;
+    return raceType_ != "Sprint" && !freeRoam_ && driverAids && !watcher_;
 }
 
 bool RaceScreen::aidText(bool driverAids) const {
-    return raceType_ != "Speed" && driverAids && !watcher_;
+    return raceType_ != "Speed" && !freeRoam_ && driverAids && !watcher_;
 }
 
 void RaceScreen::setOptions(bool kph, bool trackMap, bool driverAids) {

@@ -27,8 +27,10 @@
 #include "core/game_files.h"
 #include "core/log.h"
 #include "core/text.h"
+#include "game/race/race_track.h"
 #include "physics/vehicle.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -251,6 +253,29 @@ int main(int argc, char** argv) {
             tallies["  samples"].ok += int(bank.samples.size());
             tallies["  stream entries"].ok += int(bank.streams.size());
         } catch (const std::exception& e) {
+            if (t.failed++ == 0) t.firstError = e.what();
+        }
+    }
+
+    // Free roam (docs/port/free-roam.md): each track's routes joined from its
+    // cruise route, and no way out through the walls.
+    for (const std::string& track : core::GameFiles(root.string()).listArchives("tracks", ".tdf")) {
+        Tally& t = tallies["joined districts"];
+        try {
+            const std::vector<std::string> worlds = game::trackRoutes(root.string(), track);
+            size_t cruise = 0;
+            while (cruise < worlds.size() && core::toLower(worlds[cruise]).find("cruise") == std::string::npos)
+                ++cruise;
+            assets::District::Reach reach;
+            const assets::District d = game::loadDistrict(root.string(), track, cruise, &reach);
+            std::printf("%-22s %7.0f m2 open, %7.0f reached, %5.0f outside\n", track.c_str(), d.openArea(), reach.area,
+                        reach.outside);
+            if (reach.outside > 0)
+                throw std::runtime_error(track + " has a gap in its walls at " + std::to_string(int(reach.gapX)) +
+                                         ", " + std::to_string(int(reach.gapZ)));
+            ++t.ok;
+        } catch (const std::exception& e) {
+            std::printf("  %s\n", e.what());
             if (t.failed++ == 0) t.firstError = e.what();
         }
     }

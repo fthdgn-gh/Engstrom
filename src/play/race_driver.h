@@ -122,6 +122,7 @@ public:
         session_.setWet(wet_);
         session_.setExtremeNitro(extremeNitro_);
         session_.setTestDrive(testDrive_);
+        session_.setRoads(roads_);
         session_.setChallenge(challenge_, challengeTarget_);
         if (showOffMinutes_ > 0.0f) {
             session_.setShowOff(showOffMinutes_, showOffMultiplier_);
@@ -283,6 +284,10 @@ public:
     void setExtremeNitro(bool on) {
         extremeNitro_ = on;
         session_.setExtremeNitro(on);
+    }
+    void setRoads(const std::vector<assets::District::RoadPoint>& roads) {  // free roam's
+        roads_ = roads;
+        session_.setRoads(roads);
     }
     void setTestDrive(bool on) {
         testDrive_ = on;
@@ -579,6 +584,7 @@ private:
     bool brakeReverses_ = false;                                 // HOLD BRAKE TO REVERSE
     bool secondAutoGears_ = true, secondBrakeReverses_ = false;  // player 2's (split screen)
     bool autopilot_ = false, sprint_ = false, wet_ = false, extremeNitro_ = false, testDrive_ = false;
+    std::vector<assets::District::RoadPoint> roads_;  // free roam's (setRoads)
     float aiLevel_ = 0.0f;
     float aiLevelThrottle_ = 0.25f;
     bool careerGrid_ = false;
@@ -604,4 +610,4 @@ private:
     float reportTimer_ = 0.0f;
 };
 
-}  // namespace play
+} // namespace play

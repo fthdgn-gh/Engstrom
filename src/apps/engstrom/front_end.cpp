@@ -245,7 +245,14 @@ void FrontEnd::opened(const std::string& name) {
             splitPlayersInput();
         }
         if (kind == "customcar") custom_.openCar(w);
-        if (kind == "customtype") custom_.openType(w);
+        if (kind == "customtype") {
+            // FREE ROAM under SOLO, where a mod offers it (made once).
+            const frontend::Menu* menu = w.menus().find("MENU");
+            const int solo = menu ? menu->find("solo") : -1;
+            if (solo >= 0 && menu->find("freeroam") < 0 && !careerSession() && game::freeRoamOffered())
+                addMenuRow(w, size_t(solo) + 1, "freeroam", assets::portText("freeroam.menu"));
+            custom_.openType(w);
+        }
         if (kind == "customtype" && careerSession()) {
             openCareerType(w);
             stale_.insert(core::toLower(name));  // (its rows erased: made again for the next opening)
@@ -1504,7 +1511,8 @@ void FrontEnd::openCareerType(play::FrontEndWindow& w) {
     const net::lan::LanSession* session = lan_.session();
     if (!session) return;
     const int team = online_.careerSettings().team;
-    if (w.eraseMenuItem("MENU", "solo")) w.eraseLastMenuItem("BACKMENU");
+    for (const char* alone : {"solo", "freeroam"})
+        if (w.eraseMenuItem("MENU", alone)) w.eraseLastMenuItem("BACKMENU");
     if (team > 1 && w.eraseMenuItem("MENU", "cruise")) w.eraseMenuItemAt("BACKMENU", 0);
     if ((team > 1 || session->players().size() > size_t(net::lan::LanSession::kSprintRacers)) &&
         w.eraseMenuItem("MENU", "sprint"))

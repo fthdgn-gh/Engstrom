@@ -122,6 +122,7 @@ int run(Options& opt, const char* argv0) {
         c.gameDir = opt.gameDir;
         c.track = opt.track;
         c.route = index;
+        c.freeRoam = opt.freeRoam;
         c.timeOfDay = opt.timeOfDay;
         c.wet = opt.wet;
         c.weather = weatherPreset;

@@ -7,6 +7,7 @@
 // others from the game's opponent driver (game::AiDriver).
 
 #include "assets/car/car_dynamics.h"
+#include "assets/track/district.h"
 #include "assets/track/route_spline.h"
 #include "game/ai/ai_driver.h"
 #include "game/audio/car_effects.h"
@@ -392,6 +393,9 @@ public:
     void recover(int car);
     // The player's reset: done at the start of the next step, where a
     // recording notes it and a replay repeats it.
+    // Free roam (docs/port/free-roam.md): no laps and no wrong way; a car is
+    // put back on the nearest of these roads, facing the way it was.
+    void setRoads(const std::vector<assets::District::RoadPoint>& roads) { roads_ = roads; }
     void requestRecover(int seat = 0) { recoverRequested_[size_t(seat)] = true; }
 
     // Records the player's input of every step into `replay` (kept by the
@@ -448,6 +452,8 @@ private:
     bool wet_ = false;
     bool extremeNitro_ = false;
     bool testDrive_ = false;
+    std::vector<assets::District::RoadPoint> roads_;  // free roam's; none: a race
+    bool recoverOnRoad(Car& car);
     Challenge challenge_ = Challenge::None;
     float showOffMinutes_ = 0, showOffMultiplier_ = 1;
     ShowOff showOff_;

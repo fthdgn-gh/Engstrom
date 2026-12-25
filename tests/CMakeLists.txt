@@ -238,3 +238,8 @@ set(ENGSTROM_GAME_DIR "" CACHE PATH "A Juiced install, for the tests that need t
 if(ENGSTROM_GAME_DIR AND TARGET replaycheck)
     add_test(NAME replays COMMAND replaycheck "${ENGSTROM_GAME_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/replays")
 endif()
+
+add_executable(district_test district_test.cpp)
+target_link_libraries(district_test PRIVATE engstrom_assets)
+target_compile_options(district_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME district COMMAND district_test)

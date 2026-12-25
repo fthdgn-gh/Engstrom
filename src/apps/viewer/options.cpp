@@ -86,6 +86,11 @@ const std::vector<OptionSpec>& specs() {
          [](Options& o, const std::string& v) { return text(o.track, v); }},
         {"--route", "N", 1, kTrack | kDrive | kUi, "the track's route (default 0)",
          [](Options& o, const std::string& v) { return toInt(v, o.route); }},
+        {"--free-roam", nullptr, 1, kTrack | kDrive, "the whole district: all the track's routes at once",
+         [](Options& o, const std::string&) {
+             o.freeRoam = true;
+             return std::string();
+         }},
         {"--time", "T", 1, kTrack | kDrive | kUi, "morn, noon (default), eve or night",
          [](Options& o, const std::string& v) {
              o.timeOfDay = core::toLower(v);

@@ -176,6 +176,7 @@ private:
     std::set<std::string> unsaved_;  // mods' cars past the save's places (never locked), lower case
     assets::CarDefs cars_;
     std::vector<std::string> districts_;                       // track archives (config/custom-race.toml)
+    size_t racedDistricts_ = 0;                                // the first of them; the rest free roam's only
     std::map<int, std::vector<std::string>> routes_;           // by district: its .tdf's worlds
     std::unique_ptr<game::ArcadeUnlocks> unlocks_;             // as the group screen opens
     std::unique_ptr<game::PartsData> parts_;                   // read when first needed

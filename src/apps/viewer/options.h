@@ -34,6 +34,7 @@ struct Options {
     std::string car;                 // car: its name; track, ui: --car (on the track's pole); drive: the first argument
     std::string track;               // track: its name; drive: the second argument; ui: --track
     int route = 0;                   // --route n
+    bool freeRoam = false;           // --free-roam: the whole district, all its routes at once
     std::string timeOfDay = "noon";  // --time morn|noon|eve|night
     std::string weather;             // --weather: a preset of config/weather.toml (default: the race's, else Clear)
     int paint = -1;                  // --paint n: a palette entry of cardefs.txt (-1: the car's own colour)

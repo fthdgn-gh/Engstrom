@@ -198,6 +198,15 @@ float largestScale(const core::Mat4& m) {
     return largest;
 }
 
+// How many of the track's routes have the layer.
+size_t routesWith(const assets::TrackDefinition& track, const std::string& layer) {
+    const std::string file = core::toLower(layer) + ".lyr";
+    return size_t(std::count_if(track.routes.begin(), track.routes.end(), [&](const assets::TrackRoute& r) {
+        return std::any_of(r.files.begin(), r.files.end(),
+                           [&](const assets::TrackFileEntry& e) { return core::toLower(e.name) == file; });
+    }));
+}
+
 bool isLate(gfx::BlendMode m) {
     return m == gfx::BlendMode::AlphaBlend || m == gfx::BlendMode::Additive || m == gfx::BlendMode::AddOne;
 }
@@ -209,8 +218,9 @@ std::vector<std::string> listTracks(const std::string& installDir) {
 }
 
 TrackModel::TrackModel(gfx::Device& device, const std::string& installDir, const std::string& track, size_t route,
-                       const std::string& timeOfDay, bool wet, const std::string& atmosphere)
-    : device_(device), files_(installDir), track_(track), folder_("tracks/" + track + "/") {
+                       const std::string& timeOfDay, bool wet, const std::string& atmosphere,
+                       const assets::District* district)
+    : district_(district), device_(device), files_(installDir), track_(track), folder_("tracks/" + track + "/") {
     files_.mount("tracks/" + track + ".dat");
     const std::string lower = core::toLower(track);
     auto tdf = files_.read(lower + ".tdf");
@@ -293,34 +303,8 @@ TrackModel::TrackModel(gfx::Device& device, const std::string& installDir, const
 
     // Read every layer the route lists, also those this state skips: the
     // shadow tables count instances through all of them.
-    std::vector<Layer> layers;
     size_t instanceCount = 0;
-    for (const assets::TrackFileEntry& e : r.files) {
-        const std::string name = core::toLower(e.name);
-        if (name.size() < 4 || name.substr(name.size() - 4) != ".lyr") continue;  // .dlh: lights, not yet
-        Layer layer;
-        layer.name = e.name.substr(0, e.name.size() - 4);
-        // The game loads every layer but keeps an object's main-view
-        // distance range only when the state is not in `conditions`
-        // (docs/formats/track.md, "`.d8g`: geometry layers").
-        layer.drawn = (e.conditions & state) == 0;
-        // The third pair stays only when the state is in `mask2`: the wet
-        // states, for the puddles.
-        layer.reflected = (e.mask2 & state) != 0;
-        layer.firstInstance = instanceCount;
-        const std::string fileName = track_ + "_" + layer.name + ".d8g";
-        if (auto data = files_.readLoose(folder_ + fileName)) {
-            try {
-                layer.objects = assets::parseD8g(*data, fileName);
-            } catch (const std::exception& ex) {
-                core::logWarning(ex.what());
-            }
-        } else {
-            core::logWarning("layer not found: " + fileName);
-        }
-        for (const assets::LayerObject& o : layer.objects) instanceCount += o.instances.size();
-        layers.push_back(std::move(layer));
-    }
+    std::vector<Layer> layers = readLayers(r, state, instanceCount);
 
     // Shadow maps for the time of day: the route's table, the track's .shd
     // directory and the _shadowMaps.txb pool. Without them, nothing is shadowed.
@@ -340,9 +324,14 @@ TrackModel::TrackModel(gfx::Device& device, const std::string& installDir, const
     }
     if (shadows.empty() || shadowDirectory_.empty()) core::logWarning(track + ": no shadow maps " + shadowSet);
 
+    if (district_) {
+        const size_t routes = definition_.routes.size();
+        for (Layer& layer : layers) layer.routesOwn = routesWith(definition_, layer.name) < routes;
+    }
     for (const Layer& layer : layers) {
         if (layer.drawn) addLayer(layer, shadows);
     }
+    if (district_) addOtherRoutes(route, state, shadowSet);
     reflectionDistance_ = std::sqrt(reflectionDistance_);  // added up squared
 
     // Node hierarchies (.dlh) load under the same test.
@@ -388,6 +377,43 @@ TrackModel::TrackModel(gfx::Device& device, const std::string& installDir, const
                         " placed effects, " + std::to_string(lightFlares_.size()) + " light flares, " +
                         std::to_string(moving_.size()) + " moving paths, " + std::to_string(spinners_.size()) +
                         " spinning nodes");
+}
+
+std::vector<TrackModel::Layer> TrackModel::readLayers(const assets::TrackRoute& route, uint32_t state,
+                                                      size_t& instanceCount, LayerFiles* cache) {
+    std::vector<Layer> layers;
+    instanceCount = 0;
+    for (const assets::TrackFileEntry& e : route.files) {
+        const std::string name = core::toLower(e.name);
+        if (name.size() < 4 || name.substr(name.size() - 4) != ".lyr") continue;  // .dlh: lights, not yet
+        Layer layer;
+        layer.name = e.name.substr(0, e.name.size() - 4);
+        // The game loads every layer but keeps an object's main-view
+        // distance range only when the state is not in `conditions`
+        // (docs/formats/track.md, "`.d8g`: geometry layers").
+        layer.drawn = (e.conditions & state) == 0;
+        // The third pair stays only when the state is in `mask2`: the wet
+        // states, for the puddles.
+        layer.reflected = (e.mask2 & state) != 0;
+        layer.firstInstance = instanceCount;
+        const std::string fileName = track_ + "_" + layer.name + ".d8g";
+        const std::string key = core::toLower(fileName);
+        if (cache && cache->count(key)) {
+            layer.objects = (*cache)[key];
+        } else if (auto data = files_.readLoose(folder_ + fileName)) {
+            try {
+                layer.objects = assets::parseD8g(*data, fileName);
+            } catch (const std::exception& ex) {
+                core::logWarning(ex.what());
+            }
+        } else {
+            core::logWarning("layer not found: " + fileName);
+        }
+        if (cache) (*cache)[key] = layer.objects;
+        for (const assets::LayerObject& o : layer.objects) instanceCount += o.instances.size();
+        layers.push_back(std::move(layer));
+    }
+    return layers;
 }
 
 TrackModel::~TrackModel() {
@@ -545,6 +571,8 @@ void TrackModel::renderStaticEnvironment(const std::function<void(gfx::Device&, 
 void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadowMaps) {
     size_t skipped = 0;
     size_t instance = layer.firstInstance;
+    std::vector<RoadsidePiece> inTheWay;
+    if (district_ && layer.routesOwn) inTheWay = piecesInTheWay(layer);
     // The puddles' far plane (squared until the route is loaded): the
     // layer's farthest third pair, but no farther than sqrt(5000) x its
     // largest radius.
@@ -576,14 +604,24 @@ void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadow
         }
         if (indices.empty()) continue;
         std::vector<gfx::Vertex> vertices = convertVertices(o.elements, o.stride, o.vertexCount, o.vertices.data());
-        const gfx::MeshId mesh = device_.createMesh(vertices, indices);
-        meshes_.push_back(mesh);
-        const uint32_t indexCount = uint32_t(indices.size());
-        if (g_merging && vertices.size() <= kMergeVertices)
-            mergeSources_[mesh] = {std::move(vertices), std::move(indices)};
+        const auto makeMesh = [&](std::vector<gfx::Vertex> v, std::vector<uint16_t> i) {
+            const gfx::MeshId id = device_.createMesh(v, i);
+            meshes_.push_back(id);
+            if (g_merging && v.size() <= kMergeVertices) mergeSources_[id] = {std::move(v), std::move(i)};
+            return id;
+        };
+        uint32_t indexCount = uint32_t(indices.size());
+        gfx::MeshId mesh = district_ ? 0 : makeMesh(std::move(vertices), std::move(indices));
 
         for (size_t i = 0; i < o.instances.size(); ++i) {
             const auto& placement = o.instances[i];
+            if (district_) {  // a mesh for each instance: each loses other parts
+                std::vector<uint16_t> kept = clearOfTheRoad(
+                    vertices, indices, !o.indexed, core::Mat4::fromArray(placement.data()), layer.routesOwn, inTheWay);
+                if (kept.empty()) continue;
+                indexCount = uint32_t(kept.size());
+                mesh = makeMesh(vertices, std::move(kept));
+            }
             int32_t shadow = -1;
             gfx::DrawCall call;
             call.mesh = mesh;
@@ -650,6 +688,106 @@ void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadow
         }
     }
     if (skipped) core::logDiagnostic(layer.name + ": " + std::to_string(skipped) + " objects with unused materials");
+}
+
+void TrackModel::addOtherRoutes(size_t first, uint32_t state, const std::string& shadowSet) {
+    const std::string lower = core::toLower(track_);
+    std::set<std::string> have;
+    for (const assets::TrackFileEntry& e : definition_.routes[first].files) have.insert(core::toLower(e.name));
+    LayerFiles cache;
+    for (const assets::TrackRoute& r : definition_.routes) {
+        if (assets::isReverseRoute(r.world)) continue;
+        const std::string base = lower + "_" + core::toLower(r.world.substr(0, r.world.rfind('.')));
+        auto d8w = files_.read(base + ".d8w");
+        auto d8m = files_.read(base + ".d8m");
+        if (!d8w || !d8m) continue;
+        size_t instanceCount = 0;
+        std::vector<Layer> layers = readLayers(r, state, instanceCount, &cache);
+        std::vector<int32_t> shadows;
+        try {
+            addMaterials(assets::parseTrackMaterials(*d8m, base + ".d8m"),
+                         assets::parseTrackTextures(*d8w, base + ".d8w"));
+            for (assets::ShadowSet& set : assets::parseShadowSets(*d8w, instanceCount, base + ".d8w")) {
+                if (core::toLower(set.name) == shadowSet) shadows = std::move(set.shadowMaps);
+            }
+        } catch (const std::exception& ex) {
+            core::logWarning(ex.what());
+        }
+        for (Layer& layer : layers) {
+            const std::string name = core::toLower(layer.name);
+            if (!have.insert(name + ".lyr").second || !layer.drawn) continue;
+            // The races' own: their crowds and the marks of their tyres.
+            if (name.find("crowd") != std::string::npos || name.find("skid") != std::string::npos) continue;
+            layer.routesOwn = true;
+            addLayer(layer, shadows);
+        }
+    }
+    placed_.clear();
+}
+
+void TrackModel::addMaterials(const assets::TrackMaterials& materials,
+                              const std::vector<assets::TrackTexture>& textures) {
+    // A track numbers its materials the same in every route; a route's table
+    // only lacks those it does not use.
+    std::map<uint32_t, int32_t> known;  // by the place in the pool
+    for (size_t i = 0; i < textureDirectory_.size(); ++i) known.emplace(textureDirectory_[i].offset, int32_t(i));
+    if (trackMaterials_.remap.size() < materials.remap.size()) trackMaterials_.remap.resize(materials.remap.size(), -1);
+    for (size_t i = 0; i < materials.remap.size(); ++i) {
+        const int32_t from = materials.remap[i];
+        int32_t& to = trackMaterials_.remap[i];
+        if (to >= 0 || from < 0 || size_t(from) >= materials.materials.size()) continue;
+        assets::TrackMaterial m = materials.materials[size_t(from)];
+        for (int32_t& t : m.textures) {
+            if (t < 0 || size_t(t) >= textures.size()) continue;
+            const auto [it, isNew] = known.emplace(textures[size_t(t)].offset, int32_t(textureDirectory_.size()));
+            if (isNew) textureDirectory_.push_back(textures[size_t(t)]);
+            t = it->second;
+        }
+        to = int32_t(trackMaterials_.materials.size());
+        trackMaterials_.materials.push_back(std::move(m));
+        materials_.erase(int32_t(i));  // (asked for before, it was hidden)
+    }
+}
+
+std::vector<RoadsidePiece> TrackModel::piecesInTheWay(const Layer& layer) const {
+    std::vector<RoadsidePiece> found;
+    for (const assets::LayerObject& o : layer.objects) {
+        if (!o.indexed || o.instances.empty()) continue;
+        const std::vector<uint16_t> indices =
+            assets::triangleList(o.indices.data(), uint32_t(o.indices.size()), o.primitive);
+        const std::vector<gfx::Vertex> vertices =
+            convertVertices(o.elements, o.stride, o.vertexCount, o.vertices.data());
+        for (const auto& placement : o.instances) {
+            for (RoadsidePiece& piece :
+                 roadsidePieces(vertices, indices, 3, core::Mat4::fromArray(placement.data()), *district_)) {
+                if (piece.inTheWay && !piece.isLong()) found.push_back(std::move(piece));
+            }
+        }
+    }
+    return found;
+}
+
+std::vector<uint16_t> TrackModel::clearOfTheRoad(const std::vector<gfx::Vertex>& vertices,
+                                                 const std::vector<uint16_t>& indices, bool lines,
+                                                 const core::Mat4& model, bool routesOwn,
+                                                 const std::vector<RoadsidePiece>& inTheWay) {
+    std::vector<uint16_t> kept;
+    const size_t corners = lines ? 2 : 3;
+    for (const RoadsidePiece& piece : roadsidePieces(vertices, indices, corners, model, *district_)) {
+        if (routesOwn && !piece.isLong() &&
+            (piece.inTheWay || std::any_of(inTheWay.begin(), inTheWay.end(),
+                                           [&](const RoadsidePiece& other) { return other.holds(piece); })))
+            continue;
+        for (const RoadsidePiece::Face& face : piece.faces) {
+            // A long one (a guard rail) loses only the part in the way.
+            if (routesOwn && face.inTheWay) continue;
+            const bool isNew = placed_.insert(face.corners).second;
+            if (routesOwn && !isNew) continue;
+            const auto first = indices.begin() + std::ptrdiff_t(face.first);
+            kept.insert(kept.end(), first, first + std::ptrdiff_t(corners));
+        }
+    }
+    return kept;
 }
 
 void TrackModel::setMerging(bool on) {

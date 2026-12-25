@@ -21,6 +21,7 @@ add_library(engstrom_scene STATIC
     track/sun.cpp
     track/shadow_atlas.cpp
     track/track_batches.cpp
+    track/roadside_pieces.cpp
     track/track_model.cpp
     track/tree_wind.cpp
     prop_model.cpp

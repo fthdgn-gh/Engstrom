@@ -56,6 +56,29 @@ std::string routeFileName(const RouteLocation& location, const std::string& exte
     return core::toLower(location.track + "_" + world) + extension;
 }
 
+assets::District loadDistrict(const std::string& installDir, const std::string& track, size_t route,
+                              assets::District::Reach* reach) {
+    const std::vector<std::string> worlds = trackRoutes(installDir, track);
+    if (route >= worlds.size()) throw std::runtime_error(track + ": no route " + std::to_string(route));
+    core::GameFiles files(installDir);
+    files.mount("tracks/" + track + ".dat");
+    std::vector<assets::DistrictRoute> routes;
+    const auto add = [&](size_t i) {
+        const RouteLocation location{track, int(i), worlds[i]};
+        auto spl = files.read(routeFileName(location, ".spl")), cld = files.read(routeFileName(location, ".cld"));
+        if (!spl || !cld) throw std::runtime_error(track + ": files missing for " + worlds[i]);
+        routes.push_back({assets::parseTrackCollision(*cld, worlds[i]),
+                          assets::parseRouteSpline(std::string(spl->begin(), spl->end()))});
+    };
+    add(route);
+    for (size_t i = 0; i < worlds.size(); ++i) {
+        if (i != route && !assets::isReverseRoute(worlds[i])) add(i);
+    }
+    assets::District district(routes);
+    if (reach) *reach = district.reach(routes[0]);
+    return district;
+}
+
 RaceTrack loadRaceTrack(const std::string& installDir, const std::string& location) {
     RaceTrack t;
     const auto found = findRoute(installDir, location);

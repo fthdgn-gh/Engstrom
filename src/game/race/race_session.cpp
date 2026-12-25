@@ -479,7 +479,8 @@ void RaceSession::step() {
         // over the start, the finish; its clock runs from the start.
         const ProgressLine& driven = progressLines_[car.ai.line()];
         const float clock = phase_ != Phase::Countdown ? kStep : 0.0f;
-        if (car.race.update(progressLines_[0], driven.empty() ? progressLines_[0] : driven, positionOf(*car.vehicle),
+        if (roads_.empty() &&
+            car.race.update(progressLines_[0], driven.empty() ? progressLines_[0] : driven, positionOf(*car.vehicle),
                             laps_, clock) &&
             !car.finished && !car.remote && showOffMinutes_ <= 0.0f) {
             const float mph = car.vehicle->forwardSpeed() * kSpeedToMph;
@@ -489,7 +490,7 @@ void RaceSession::step() {
         }
         // Facing away from the line ahead (the AI's look: docs/formats/game-modes.md,
         // "Race progress"): the HUD's WRONG WAY, only once the race is on.
-        if (phase_ != Phase::Countdown) {
+        if (phase_ != Phase::Countdown && roads_.empty()) {
             const LinePlace place = LinePlace::of(driven.empty() ? progressLines_[0] : driven, car.race);
             const core::Mat4 m = car.vehicle->placement();
             const core::Vec3 heading = horizontal({m.m[2], m.m[6], m.m[10]});
@@ -913,6 +914,7 @@ void RaceSession::recover(int index) {
     // racing line can leave the track's collision at tight corners).
     Car& car = cars_[size_t(index)];
     ++car.recovers;
+    if (!roads_.empty() && recoverOnRoad(car)) return;
     for (int step = 0; step <= 40; ++step) {
         const float d = car.progress.lineDistance() + float(step) * 500.0f;
         const core::Vec3 p = line_.pointAt(d);
@@ -923,6 +925,28 @@ void RaceSession::recover(int index) {
         car.progress.update(line_, positionOf(*car.vehicle));
         return;  // the race count catches up over the points it passed, one a step
     }
+}
+
+bool RaceSession::recoverOnRoad(Car& car) {
+    const core::Vec3 at = positionOf(*car.vehicle);
+    const assets::District::RoadPoint* nearest = nullptr;
+    float best = 0, height = 0;
+    for (const auto& road : roads_) {
+        const float x = road.position[0] - at.x, z = road.position[2] - at.z, away = x * x + z * z;
+        if (nearest && away >= best) continue;
+        float y = road.position[1];
+        if (ground_ && !ground_->groundHeight(road.position[0], road.position[2], y + 300.0f, y)) continue;
+        nearest = &road;
+        best = away;
+        height = y;
+    }
+    if (!nearest) return false;
+    const core::Mat4 m = car.vehicle->placement();
+    const bool back = m.m[2] * nearest->along[0] + m.m[10] * nearest->along[2] < 0;
+    car.vehicle->place({nearest->position[0], height + 5.0f, nearest->position[2]},
+                       std::atan2(nearest->along[0], nearest->along[2]) + (back ? 3.14159265f : 0.0f));
+    car.progress.update(line_, positionOf(*car.vehicle));
+    return true;
 }
 
 } // namespace game

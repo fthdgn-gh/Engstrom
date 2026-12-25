@@ -1,5 +1,8 @@
 #include "game/custom/custom_race.h"
 
+#include "core/config_file.h"
+#include "core/game_files.h"
+#include "core/log.h"
 #include "core/text.h"
 
 #include <cstdint>
@@ -60,6 +63,15 @@ CustomPage nextCustomPage(CustomType type, CustomPage page, bool pointToPoint, i
                 default:
                     return P::Go;
             }
+        case CustomType::FreeRoam:
+            switch (page) {
+                case P::District:
+                    return P::TimeOfDay;
+                case P::TimeOfDay:
+                    return P::Weather;
+                default:
+                    return P::Go;
+            }
         case CustomType::Solo:
             switch (page) {
                 case P::District:
@@ -106,6 +118,15 @@ std::optional<CustomPage> previousCustomPage(CustomType type, CustomPage page) {
                 default:
                     return std::nullopt;
             }
+        case CustomType::FreeRoam:
+            switch (page) {
+                case P::TimeOfDay:
+                    return P::District;
+                case P::Weather:
+                    return P::TimeOfDay;
+                default:
+                    return std::nullopt;
+            }
         case CustomType::Solo:
             switch (page) {
                 case P::Route:
@@ -133,7 +154,22 @@ void resetCustomSetup(CustomChoices& c) {
     c.opponents = c.type == CustomType::Race ? 5 : c.type == CustomType::Sprint ? 3 : 0;
 }
 
+bool freeRoamOffered() {
+    bool offered = false;
+    for (const core::GameFiles::ConfigText& layer : core::GameFiles::readConfigLayers("free-roam.toml")) {
+        try {
+            const toml::table config = core::parseConfig(layer.text, layer.source);
+            offered = config["offered"].value_or(offered);
+        } catch (const std::exception& e) {
+            core::logWarning(std::string("free roam: ") + e.what());
+        }
+    }
+    return offered;
+}
+
 bool districtOffers(const std::vector<std::string>& worlds, CustomType type, const ArcadeUnlocks& unlocks) {
+    // Free roam starts on the Show Off route; every district is open.
+    if (type == CustomType::FreeRoam) return firstRouteOf(worlds, RouteKind::Cruise).has_value();
     for (const std::string& w : worlds) {
         if (!unlocks.routeUnlocked(w)) continue;
         const RouteKind k = routeKind(w);
@@ -173,11 +209,12 @@ RaceSpec buildCustomRace(const CustomChoices& c, const std::vector<std::string>&
     race.type = c.players > 1                   ? "Circuit"  // split screen: always a race
                 : c.type == CustomType::Sprint  ? "Sprint"
                 : c.type == CustomType::ShowOff ? "ShowOff"
-                : c.type == CustomType::Solo    ? "Solo"
-                                                : "Circuit";
+                : c.type == CustomType::Solo || c.type == CustomType::FreeRoam ? "Solo"
+                                                                               : "Circuit";
     race.location = c.route;
     // SOLO: 99999 laps, a run that never ends.
-    race.laps = c.type == CustomType::Race ? c.laps : c.type == CustomType::Solo ? kSoloLaps : 1;
+    race.laps = c.type == CustomType::Race ? c.laps : race.type == "Solo" ? kSoloLaps : 1;
+    race.freeRoam = c.players == 1 && c.type == CustomType::FreeRoam;
     static const char* const kTimes[] = {"Morning", "Afternoon", "Evening", "Night"};
     const bool showOff = c.type == CustomType::ShowOff;  // always morning and dry
     race.time = kTimes[(!showOff && c.timeOfDay >= 1 && c.timeOfDay <= 4 ? c.timeOfDay : 1) - 1];
