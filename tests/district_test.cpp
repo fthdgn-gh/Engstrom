@@ -62,6 +62,9 @@ int main() {
     check(d.inTheWay(5000, 4000) && !d.inTheWay(2000, 4000), "a barrier across a road is in the way, one beside not");
     check(d.openArea() > 1.6f * d.firstRouteArea(), "there is more to drive than one route");
     check(d.roads().size() == 4, "the roads' points, with a way along each");
+    size_t runs = 0;
+    for (const auto& line : d.roadLines()) runs += line.size() == 3;
+    check(runs == 2, "a line to map for each road, unbroken");
 
     // No wall crosses either road; the blocks keep theirs.
     bool across = false;

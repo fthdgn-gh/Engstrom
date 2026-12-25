@@ -495,6 +495,8 @@ void RaceHud::update(const RaceSession& session, int player, float seconds) {
             nitroEmpty_ = true;
             message(text(kTextNitroEmpty));
         }
+        // Filled again (free roam): the warnings count anew.
+        if (car.nitroLeft() >= RaceHud::kNitroTank * 0.5f) nitroLow_ = nitroEmpty_ = false;
     }
 
     // A sprint judges every gear change: the revs at the change
@@ -520,7 +522,7 @@ void RaceHud::update(const RaceSession& session, int player, float seconds) {
 
     // The countdown: 3, 2, 1 as the start timer drops below each, GO at 0.
     // Each image grows from a point and fades.
-    if (!countDone_) {
+    if (options_.countdown && !countDone_) {
         const float t = session.countdown();
         const char* image = nullptr;
         if (t < float(count_)) {

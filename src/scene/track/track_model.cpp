@@ -3,6 +3,7 @@
 #include "assets/graphics/dds_texture.h"
 #include "assets/graphics/ddt_texture.h"
 #include "assets/track/atmosphere.h"
+#include "assets/track/intro_camera.h"
 #include "core/log.h"
 #include "core/storage.h"
 #include "core/text.h"
@@ -327,6 +328,11 @@ TrackModel::TrackModel(gfx::Device& device, const std::string& installDir, const
     if (district_) {
         const size_t routes = definition_.routes.size();
         for (Layer& layer : layers) layer.routesOwn = routesWith(definition_, layer.name) < routes;
+        const auto arrows = assets::readByTrack("arrow-boards.toml");
+        if (const auto it = arrows.find(lower); it != arrows.end()) {
+            std::istringstream numbers(it->second);
+            for (uint32_t n; numbers >> n;) arrowMaterials_.insert(n);
+        }
     }
     for (const Layer& layer : layers) {
         if (layer.drawn) addLayer(layer, shadows);
@@ -571,8 +577,8 @@ void TrackModel::renderStaticEnvironment(const std::function<void(gfx::Device&, 
 void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadowMaps) {
     size_t skipped = 0;
     size_t instance = layer.firstInstance;
-    std::vector<RoadsidePiece> inTheWay;
-    if (district_ && layer.routesOwn) inTheWay = piecesInTheWay(layer);
+    std::optional<LeftOut> without;
+    if (district_ && layer.routesOwn) without = leftOut(layer);
     // The puddles' far plane (squared until the route is loaded): the
     // layer's farthest third pair, but no farther than sqrt(5000) x its
     // largest radius.
@@ -616,8 +622,9 @@ void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadow
         for (size_t i = 0; i < o.instances.size(); ++i) {
             const auto& placement = o.instances[i];
             if (district_) {  // a mesh for each instance: each loses other parts
-                std::vector<uint16_t> kept = clearOfTheRoad(
-                    vertices, indices, !o.indexed, core::Mat4::fromArray(placement.data()), layer.routesOwn, inTheWay);
+                std::vector<uint16_t> kept =
+                    clearOfTheRoad(vertices, indices, !o.indexed, core::Mat4::fromArray(placement.data()), o.material,
+                                   without ? &*without : nullptr);
                 if (kept.empty()) continue;
                 indexCount = uint32_t(kept.size());
                 mesh = makeMesh(vertices, std::move(kept));
@@ -749,8 +756,9 @@ void TrackModel::addMaterials(const assets::TrackMaterials& materials,
     }
 }
 
-std::vector<RoadsidePiece> TrackModel::piecesInTheWay(const Layer& layer) const {
-    std::vector<RoadsidePiece> found;
+TrackModel::LeftOut TrackModel::leftOut(const Layer& layer) const {
+    LeftOut found;
+    std::vector<ArrowBoards::Thing> things;
     for (const assets::LayerObject& o : layer.objects) {
         if (!o.indexed || o.instances.empty()) continue;
         const std::vector<uint16_t> indices =
@@ -760,29 +768,34 @@ std::vector<RoadsidePiece> TrackModel::piecesInTheWay(const Layer& layer) const 
         for (const auto& placement : o.instances) {
             for (RoadsidePiece& piece :
                  roadsidePieces(vertices, indices, 3, core::Mat4::fromArray(placement.data()), *district_)) {
-                if (piece.inTheWay && !piece.isLong()) found.push_back(std::move(piece));
+                if (piece.isLong()) continue;
+                things.push_back({o.material, piece.min, piece.max});
+                if (piece.inTheWay) found.inTheWay.push_back(std::move(piece));
             }
         }
     }
+    found.arrows = ArrowBoards(things, arrowMaterials_);
+    if (found.arrows.count())
+        core::logDiagnostic(layer.name + ": " + std::to_string(found.arrows.count()) + " arrow boards left out");
     return found;
 }
 
 std::vector<uint16_t> TrackModel::clearOfTheRoad(const std::vector<gfx::Vertex>& vertices,
                                                  const std::vector<uint16_t>& indices, bool lines,
-                                                 const core::Mat4& model, bool routesOwn,
-                                                 const std::vector<RoadsidePiece>& inTheWay) {
+                                                 const core::Mat4& model, uint32_t material, const LeftOut* leftOut) {
     std::vector<uint16_t> kept;
     const size_t corners = lines ? 2 : 3;
     for (const RoadsidePiece& piece : roadsidePieces(vertices, indices, corners, model, *district_)) {
-        if (routesOwn && !piece.isLong() &&
-            (piece.inTheWay || std::any_of(inTheWay.begin(), inTheWay.end(),
-                                           [&](const RoadsidePiece& other) { return other.holds(piece); })))
+        if (leftOut && !piece.isLong() &&
+            (piece.inTheWay || leftOut->arrows.holds(material, piece.min, piece.max) ||
+             std::any_of(leftOut->inTheWay.begin(), leftOut->inTheWay.end(),
+                         [&](const RoadsidePiece& other) { return other.holds(piece); })))
             continue;
         for (const RoadsidePiece::Face& face : piece.faces) {
             // A long one (a guard rail) loses only the part in the way.
-            if (routesOwn && face.inTheWay) continue;
+            if (leftOut && face.inTheWay) continue;
             const bool isNew = placed_.insert(face.corners).second;
-            if (routesOwn && !isNew) continue;
+            if (leftOut && !isNew) continue;
             const auto first = indices.begin() + std::ptrdiff_t(face.first);
             kept.insert(kept.end(), first, first + std::ptrdiff_t(corners));
         }

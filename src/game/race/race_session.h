@@ -396,6 +396,9 @@ public:
     // Free roam (docs/port/free-roam.md): no laps and no wrong way; a car is
     // put back on the nearest of these roads, facing the way it was.
     void setRoads(const std::vector<assets::District::RoadPoint>& roads) { roads_ = roads; }
+    // Free roam's nitrous: `wait` s after it was last fired the tank fills
+    // again, from empty in `fill` s (0: never).
+    void setNitrousRefill(float wait, float fill) { nitrousWait_ = wait, nitrousFill_ = fill; }
     void requestRecover(int seat = 0) { recoverRequested_[size_t(seat)] = true; }
 
     // Records the player's input of every step into `replay` (kept by the
@@ -453,6 +456,9 @@ private:
     bool extremeNitro_ = false;
     bool testDrive_ = false;
     std::vector<assets::District::RoadPoint> roads_;  // free roam's; none: a race
+    float nitrousWait_ = 0, nitrousFill_ = 0;         // setNitrousRefill
+    float nitrousRest_ = 0;                           // s since the player last fired it
+    void refillNitrous(physics::Vehicle& vehicle, bool firing);
     bool recoverOnRoad(Car& car);
     Challenge challenge_ = Challenge::None;
     float showOffMinutes_ = 0, showOffMultiplier_ = 1;

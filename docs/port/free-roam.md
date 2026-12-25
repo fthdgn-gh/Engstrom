@@ -6,12 +6,14 @@ where a mod's `config/free-roam.toml` says so; EX's Free Roam mod does:
 
 ```toml
 offered = true
+nitrous_wait = 5   # seconds after it was last fired, the nitrous fills again
+nitrous_fill = 15  # from empty in this many (0: never)
 ```
 
 CUSTOM RACE then has FREE ROAM under SOLO: the district (all nine, the Super
 Speedway too: `free_roam_districts` in `config/custom-race.toml`), the time
 of day, the weather. It is a SOLO run (`RaceSpec::freeRoam`) from the
-district's Show Off route. `viewer drive <car> <track> --route <n>
+district's Show Off route, under way at once: no countdown. `viewer drive <car> <track> --route <n>
 --free-roam` opens one directly.
 
 ## One district from twelve routes
@@ -44,9 +46,16 @@ open road goes, with what stands within its box. A piece over 25 m long (a
 guard rail) loses only the part in the way. Faces that several routes repeat
 are drawn once.
 
+The boards of glowing arrows that show a race its way, and Show Off's striped
+ones, are left out too (`scene::ArrowBoards`). `config/arrow-boards.toml` has
+the arrows' material in each track; the rest of a board (frame, trailer,
+speakers, sponsors) is found by standing with them in the same layer.
+
+The race map is drawn from the routes' centre lines (`District::roadLines`),
+ribbons like the map models', seen from higher up than a race's.
+
 ## Open
 
-- No race map: the Show Off routes have no map model, and the others' show
-  one route.
+- A few trailer wheels of the removed boards stay on East Angel Island.
 - West Anderson and Angel Westside joined as one.
 - Other cars.

@@ -154,17 +154,19 @@ void resetCustomSetup(CustomChoices& c) {
     c.opponents = c.type == CustomType::Race ? 5 : c.type == CustomType::Sprint ? 3 : 0;
 }
 
-bool freeRoamOffered() {
-    bool offered = false;
+FreeRoamSettings readFreeRoamSettings() {
+    FreeRoamSettings s;
     for (const core::GameFiles::ConfigText& layer : core::GameFiles::readConfigLayers("free-roam.toml")) {
         try {
             const toml::table config = core::parseConfig(layer.text, layer.source);
-            offered = config["offered"].value_or(offered);
+            s.offered = config["offered"].value_or(s.offered);
+            s.nitrousWait = config["nitrous_wait"].value_or(s.nitrousWait);
+            s.nitrousFill = config["nitrous_fill"].value_or(s.nitrousFill);
         } catch (const std::exception& e) {
             core::logWarning(std::string("free roam: ") + e.what());
         }
     }
-    return offered;
+    return s;
 }
 
 bool districtOffers(const std::vector<std::string>& worlds, CustomType type, const ArcadeUnlocks& unlocks) {

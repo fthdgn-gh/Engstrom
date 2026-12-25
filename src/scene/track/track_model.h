@@ -18,6 +18,7 @@
 #include "scene/environment.h"
 #include "scene/frustum.h"
 #include "scene/model.h"
+#include "scene/track/arrow_boards.h"
 #include "scene/track/roadside_pieces.h"
 #include "scene/track/shadow_atlas.h"
 #include "scene/track/spline_movers.h"
@@ -300,13 +301,19 @@ private:
     std::set<std::array<int, 9>> placed_;
     void addOtherRoutes(size_t first, uint32_t state, const std::string& shadowSet);
     void addMaterials(const assets::TrackMaterials& materials, const std::vector<assets::TrackTexture>& textures);
-    // The boxes of what stands in the way in a layer of some routes' own (a
-    // billboard, a truck): all of a thing goes, whatever objects draw it.
-    std::vector<RoadsidePiece> piecesInTheWay(const Layer& layer) const;
+    // What a layer of some routes' own is drawn without: the boxes of what
+    // stands in the way (a billboard, a truck: all of a thing goes, whatever
+    // objects draw it), and the boards of arrows.
+    struct LeftOut {
+        std::vector<RoadsidePiece> inTheWay;
+        ArrowBoards arrows;
+    };
+    LeftOut leftOut(const Layer& layer) const;
+    std::set<uint32_t> arrowMaterials_;  // config/arrow-boards.toml's, of this track
     // An instance's indices without what stands in the way or is drawn already.
     std::vector<uint16_t> clearOfTheRoad(const std::vector<gfx::Vertex>& vertices, const std::vector<uint16_t>& indices,
-                                         bool lines, const core::Mat4& model, bool routesOwn,
-                                         const std::vector<RoadsidePiece>& inTheWay);
+                                         bool lines, const core::Mat4& model, uint32_t material,
+                                         const LeftOut* leftOut);
     // Draws the mesh nodes of a .dlh file (the sky) for the time of day.
     void addNodes(const std::string& fileName, const std::string& timeOfDay);
     // `spinner`: the innermost spinning node above it (spinners_), or -1.

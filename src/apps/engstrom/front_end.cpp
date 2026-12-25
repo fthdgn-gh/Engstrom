@@ -249,7 +249,7 @@ void FrontEnd::opened(const std::string& name) {
             // FREE ROAM under SOLO, where a mod offers it (made once).
             const frontend::Menu* menu = w.menus().find("MENU");
             const int solo = menu ? menu->find("solo") : -1;
-            if (solo >= 0 && menu->find("freeroam") < 0 && !careerSession() && game::freeRoamOffered())
+            if (solo >= 0 && menu->find("freeroam") < 0 && !careerSession() && game::readFreeRoamSettings().offered)
                 addMenuRow(w, size_t(solo) + 1, "freeroam", assets::portText("freeroam.menu"));
             custom_.openType(w);
         }

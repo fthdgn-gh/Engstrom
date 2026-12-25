@@ -41,6 +41,9 @@ public:
         std::array<float, 3> position{}, along{};  // cm; unit
     };
     const std::vector<RoadPoint>& roads() const { return roads_; }
+    // The same as lines to draw (the map's): unbroken runs of places.
+    using RoadLine = std::vector<std::array<float, 3>>;
+    const std::vector<RoadLine>& roadLines() const { return roadLines_; }
     // How much is open, square metres; of the first route alone.
     float openArea() const { return openArea_; }
     float firstRouteArea() const { return firstRouteArea_; }
@@ -75,6 +78,7 @@ private:
     int columns_ = 0, rows_ = 0;
     Cells ground_, open_, inner_;  // a byte per square metre
     std::vector<RoadPoint> roads_;
+    std::vector<RoadLine> roadLines_;
     void addRoads(const RouteSpline& spline);
     float openArea_ = 0, firstRouteArea_ = 0;
 };

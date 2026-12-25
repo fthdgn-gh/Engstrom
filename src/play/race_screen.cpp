@@ -59,7 +59,9 @@ RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene
     // The race map in the window's MAP3D element (hud_race and the like).
     if (screen_ && driver && track && screen_->window().find("MAP3D")) {
         try {
-            raceMap_ = std::make_unique<scene::RaceMap>(device, o.gameDir, track->world());
+            raceMap_ = driver->roadLines().empty()
+                           ? std::make_unique<scene::RaceMap>(device, o.gameDir, track->world())
+                           : std::make_unique<scene::RaceMap>(device, o.gameDir, driver->roadLines());
             if (const gfx::Atmosphere* atm = track->atmosphere()) raceMap_->setLights(*atm);
             screen_->setView("MAP3D", [this](gfx::Device& d, const scene::UiScreen::ViewRect& r) {
                 raceMap_->draw(d, r.rect, r.screenWidth, r.screenHeight, r.aspect, driver_->position(),
@@ -80,12 +82,13 @@ RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene
     // TRACK MAP off: the game hides every element whose name has "MAP".
     if (!o.trackMap) hideMap();
     if (screen_ && race && race->freeRoam) {
-        // No laps, no records, and no one route to map.
-        hideMap();
-        mapHidden_.clear();  // (TRACK MAP does not bring it back)
-        for (const char* id : {"DIGITAL_BG_TIME1", "DIGITAL_BG_RECORD1", "DIGITAL_BG_WORLD1", "TIME1", "LR_TIME1",
-                               "WR_TIME1", "CURRENT", "LR_LAPTIME1", "WR_LAPTIME1", "SPLIT1", "WRONGWAY1"})
-            screen_->setVisible(id, false);
+        // No laps, no records (a mod's HUD may add its own panels to them).
+        for (const assets::UiElement& e : screen_->window().elements) {
+            const std::string id = core::toUpper(e.id);
+            for (const char* part : {"TIME", "RECORD", "WORLD", "BEST", "CURRENT", "SPLIT", "WRONGWAY"}) {
+                if (id.find(part) != std::string::npos) screen_->setVisible(e.id, false);
+            }
+        }
     }
     if (driver && (o.debugHud || (!raceHud_ && !watcher_))) debugHud_ = std::make_unique<Hud>(device);
     hudTime_ = driver ? driver->time() : 0.0f;
@@ -143,6 +146,7 @@ void RaceScreen::openRaceHud(const ScreenSettings& o, const scene::TrackModel& t
                                 race->type != "TestDrive");
     hud.aidArrow = aidArrow(o.driverAids);
     hud.splits = !race || race->type != "Sprint";
+    hud.countdown = !freeRoam_;
     hud.feed = !race || race->type == "Circuit" || race->type == "P2P";
     hud.aidText = aidText(o.driverAids);
     hud.sprint = race && race->type == "Sprint";

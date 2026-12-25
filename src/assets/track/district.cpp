@@ -61,6 +61,15 @@ void District::addRoads(const RouteSpline& spline) {
     if (line == spline.splines.end()) return;
     const std::vector<SplinePoint>& points = line->second;
     const size_t count = pointsRaced(spline, points);
+    roadLines_.emplace_back();
+    for (size_t i = 0; i < count; ++i) {
+        const float* p = points[i].position;
+        if (open(p[0], p[2])) {
+            roadLines_.back().push_back({p[0], p[1], p[2]});
+        } else if (!roadLines_.back().empty()) {
+            roadLines_.emplace_back();
+        }
+    }
     for (size_t i = 0; i + 1 < count; ++i) {
         const float *a = points[i].position, *b = points[i + 1].position;
         const float x = b[0] - a[0], z = b[2] - a[2], length = std::sqrt(x * x + z * z);

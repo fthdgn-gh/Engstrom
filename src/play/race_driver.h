@@ -123,6 +123,7 @@ public:
         session_.setExtremeNitro(extremeNitro_);
         session_.setTestDrive(testDrive_);
         session_.setRoads(roads_);
+        session_.setNitrousRefill(nitrousWait_, nitrousFill_);
         session_.setChallenge(challenge_, challengeTarget_);
         if (showOffMinutes_ > 0.0f) {
             session_.setShowOff(showOffMinutes_, showOffMultiplier_);
@@ -285,10 +286,16 @@ public:
         extremeNitro_ = on;
         session_.setExtremeNitro(on);
     }
-    void setRoads(const std::vector<assets::District::RoadPoint>& roads) {  // free roam's
-        roads_ = roads;
-        session_.setRoads(roads);
+    // `nitrousWait`, `nitrousFill`: RaceSession::setNitrousRefill.
+    void setFreeRoam(const assets::District& district, float nitrousWait, float nitrousFill) {
+        roads_ = district.roads();
+        roadLines_ = district.roadLines();
+        nitrousWait_ = nitrousWait;
+        nitrousFill_ = nitrousFill;
+        session_.setRoads(roads_);
+        session_.setNitrousRefill(nitrousWait_, nitrousFill_);
     }
+    const std::vector<assets::District::RoadLine>& roadLines() const { return roadLines_; }  // none: a race
     void setTestDrive(bool on) {
         testDrive_ = on;
         session_.setTestDrive(on);
@@ -584,7 +591,9 @@ private:
     bool brakeReverses_ = false;                                 // HOLD BRAKE TO REVERSE
     bool secondAutoGears_ = true, secondBrakeReverses_ = false;  // player 2's (split screen)
     bool autopilot_ = false, sprint_ = false, wet_ = false, extremeNitro_ = false, testDrive_ = false;
-    std::vector<assets::District::RoadPoint> roads_;  // free roam's (setRoads)
+    std::vector<assets::District::RoadPoint> roads_;  // free roam's (setFreeRoam)
+    std::vector<assets::District::RoadLine> roadLines_;
+    float nitrousWait_ = 0, nitrousFill_ = 0;
     float aiLevel_ = 0.0f;
     float aiLevelThrottle_ = 0.25f;
     bool careerGrid_ = false;

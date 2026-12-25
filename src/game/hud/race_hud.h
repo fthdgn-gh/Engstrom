@@ -129,6 +129,7 @@ public:
         bool sprint = false;
         int heat = 0, heats = 1;
         bool aidArrow = true, aidText = true;
+        bool countdown = true;  // 3, 2, 1, GO
         // Split screen's hud_split (docs/formats/split-screen.md, "HUD"):
         // the player (0 top, 1 bottom; -1 not split). Their curve arrow in
         // their half, no "behind you" triangles, WINNER over their half once

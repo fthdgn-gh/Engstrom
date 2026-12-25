@@ -19,7 +19,11 @@ namespace game {
 // FreeRoam: SOLO over a whole district (docs/port/free-roam.md), where a
 // mod's config/free-roam.toml says `offered = true`.
 enum class CustomType { Race, Sprint, ShowOff, Solo, FreeRoam };
-bool freeRoamOffered();
+struct FreeRoamSettings {
+    bool offered = false;
+    float nitrousWait = 5, nitrousFill = 15;  // seconds: RaceSession::setNitrousRefill
+};
+FreeRoamSettings readFreeRoamSettings();
 
 // The setup wizard's pages. Go: the race starts.
 enum class CustomPage { District, Route, Laps, TimeOfDay, Weather, Cars, Go };

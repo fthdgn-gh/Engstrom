@@ -14,6 +14,7 @@
 #include "core/sections.h"
 #include "core/text.h"
 #include "game/camera/camera_lens.h"
+#include "game/custom/custom_race.h"
 #include "game/race/car_looks.h"
 #include "game/race/car_value.h"
 #include "game/race/race_track.h"
@@ -184,7 +185,10 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
             }
         }
         for (const game::RaceEntry& e : entries) tagStakes_.emplace_back(e.betStake, e.sideBetStake);
-        if (district) driver_->setRoads(district->roads());
+        if (district) {
+            const game::FreeRoamSettings roam = game::readFreeRoamSettings();
+            driver_->setFreeRoam(*district, roam.nitrousWait, roam.nitrousFill);
+        }
         driver_->setAutopilot(c.autopilot);
         driver_->setViewed(c.spectated);
         driver_->setAutoGears(c.autoGears);
@@ -317,8 +321,9 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         opening_ = std::make_unique<RaceOpening>(c.gameDir, c.track, *track_, collision_.get(), *driver_, recording_);
     }
     // SOLO: no track intro, 4 s to the go (docs/formats/game-modes.md, "Custom race").
+    // Free roam: none, there is nothing to start.
     if (driver_ && c.race && !c.replay && c.race->type == "Solo")
-        driver_->startCountdown(game::RaceSession::kSkippedIntro);
+        driver_->startCountdown(c.freeRoam ? 0.0f : game::RaceSession::kSkippedIntro);
     // The attract demo: its HUD from the start, the director on the first
     // car (as every replay opens).
     if (driver_ && c.attract) {
@@ -597,7 +602,7 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
     // back, with 4 s to the go and no track intro. The pause menu's
     // RESTART ("The pause"): from the start of the opening, as the race
     // began, and a sprint from its first heat.
-    const float hold = play ? play->startHold : game::RaceSession::kSkippedIntro;
+    const float hold = play ? play->startHold : config_.freeRoam ? 0.0f : game::RaceSession::kSkippedIntro;
     // The grid: the heat's (a RESTART from the pause starts the series again).
     if (intro) sprintSeries_.heat = 0;
     driver_->setHeat(sprintSeries_.heat);

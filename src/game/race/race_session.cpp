@@ -289,6 +289,13 @@ void RaceSession::slipstreams() {
     }
 }
 
+void RaceSession::refillNitrous(physics::Vehicle& vehicle, bool firing) {
+    nitrousRest_ = firing ? 0.0f : nitrousRest_ + kStep;
+    const float tank = vehicle.upgrades().nitroAmount;
+    if (tank <= 0.0f || nitrousRest_ < nitrousWait_ || vehicle.nitroLeft() >= tank) return;
+    vehicle.setNitroLeft(std::min(vehicle.nitroLeft() + tank * kStep / nitrousFill_, tank));
+}
+
 void RaceSession::step() {
     ++ticks_;
     clock_ += kStep;
@@ -387,6 +394,7 @@ void RaceSession::step() {
             }
             c.nitro =
                 c.nitro && v.upgrades().nitroAmount > 0.0f && c.throttle > 0.9f && c.brake == 0.0f && v.gear() >= 2;
+            if (nitrousFill_ > 0.0f) refillNitrous(v, c.nitro && v.nitroLeft() > 0.0f);
         } else if (car.remote) {
             int gear = car.vehicle->gear();
             if (!car.remote->drive(c, gear, car.horn)) c.handbrake = 1.0f;

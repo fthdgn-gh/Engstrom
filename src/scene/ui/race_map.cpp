@@ -29,17 +29,63 @@ constexpr float kMapFov = 0.35f * 3.14159f;
 //; drawn as a scale on top of the node's, markers come out twice the
 // size of those in photos of the game, so it is not applied.
 constexpr float kMarkerLift = 10.0f;
+// Free roam's ribbons: as wide as the map models', half of it.
+constexpr float kRibbonHalf = 1000.0f;
+// and its camera higher, to see the turns ahead.
+constexpr float kDistrictHeight = 20000.0f;
 
 } // namespace
 
 RaceMap::RaceMap(gfx::Device& device, const std::string& installDir, const std::string& world)
-    : device_(device), files_(installDir) {
+    : device_(device), files_(installDir), height_(kMapHeight) {
+    openFiles();
+    map_ = loadModel("ui_" + core::toLower(world) + "_map");
+    marker_ = loadModel("ui_map_car");
+}
+
+RaceMap::RaceMap(gfx::Device& device, const std::string& installDir,
+                 const std::vector<std::vector<std::array<float, 3>>>& roads)
+    : device_(device), files_(installDir), height_(kDistrictHeight) {
+    openFiles();
+    marker_ = loadModel("ui_map_car");
+    map_.push_back(ribbons(roads));
+}
+
+void RaceMap::openFiles() {
     files_.mount("textures.dat");
     files_.mount("ui.dat");
     files_.mount("mesh.dat");
     files_.mount("models.dat");
-    map_ = loadModel("ui_" + core::toLower(world) + "_map");
-    marker_ = loadModel("ui_map_car");
+}
+
+RaceMap::Part RaceMap::ribbons(const std::vector<std::vector<std::array<float, 3>>>& roads) {
+    std::vector<gfx::Vertex> vertices;
+    std::vector<uint16_t> indices;
+    for (const auto& line : roads) {
+        if (line.size() < 2) continue;
+        if (vertices.size() + 2 * line.size() > 65535) break;
+        for (size_t i = 0; i < line.size(); ++i) {
+            // Across the way from the point before to the one after.
+            const auto &a = line[i ? i - 1 : 0], &b = line[std::min(i + 1, line.size() - 1)];
+            const float x = b[0] - a[0], z = b[2] - a[2], length = std::max(std::sqrt(x * x + z * z), 1.0f);
+            for (const float side : {-kRibbonHalf, kRibbonHalf}) {
+                gfx::Vertex v{};
+                v.position[0] = line[i][0] - z / length * side;
+                v.position[2] = line[i][2] + x / length * side;
+                v.normal[1] = 1;
+                for (uint8_t& c : v.colour) c = 255;
+                vertices.push_back(v);
+            }
+            if (i == 0) continue;
+            const size_t n = vertices.size() - 4;
+            for (const size_t k : {0, 1, 2, 2, 1, 3}) indices.push_back(uint16_t(n + k));
+        }
+    }
+    if (indices.empty()) throw std::runtime_error("no roads to map");
+    Part part;
+    part.mesh = device_.createMesh(vertices, indices);
+    part.indexCount = uint32_t(indices.size());
+    return part;
 }
 
 RaceMap::~RaceMap() {
@@ -118,8 +164,7 @@ void RaceMap::draw(gfx::Device& device, const float rect[4], float screenWidth, 
     // it (the game turns it by the angle a whose forward is (sin a, cos a)).
     const float a = std::atan2(facing.x, facing.z);
     const core::Vec3 forward{std::sin(a), 0.0f, std::cos(a)};
-    const core::Vec3 eye{player.x - forward.x * kMapBack * kMapHeight, kMapHeight,
-                         player.z - forward.z * kMapBack * kMapHeight};
+    const core::Vec3 eye{player.x - forward.x * kMapBack * height_, height_, player.z - forward.z * kMapBack * height_};
     const core::Vec3 look{forward.x * std::cos(kMapPitch), -std::sin(kMapPitch), forward.z * std::cos(kMapPitch)};
     const core::Mat4 view = core::Mat4::lookAt(eye, eye + look, {0, 1, 0});
     const core::Mat4 projection = core::Mat4::perspective(kMapFov, aspect, 10.0f, 1.0e6f);

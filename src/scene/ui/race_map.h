@@ -10,6 +10,7 @@
 #include "core/math.h"
 #include "gfx/device.h"
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <string>
@@ -22,6 +23,9 @@ public:
     // `world`: the route's world without ".wld", e.g. "campbell_R1".
     // Throws std::runtime_error when the route has no map model.
     RaceMap(gfx::Device& device, const std::string& installDir, const std::string& world);
+    // Free roam's: ribbons along these lines (assets::District::roadLines).
+    RaceMap(gfx::Device& device, const std::string& installDir,
+            const std::vector<std::vector<std::array<float, 3>>>& roads);
     ~RaceMap();
     RaceMap(const RaceMap&) = delete;
     RaceMap& operator=(const RaceMap&) = delete;
@@ -60,11 +64,14 @@ private:
     // A model's meshes (models.dat <name>.boh, mesh.dat <mesh>.d8m) with
     // their materials (mats\<group>.pmd). Throws when the model is missing.
     std::vector<Part> loadModel(const std::string& name);
+    void openFiles();
+    Part ribbons(const std::vector<std::vector<std::array<float, 3>>>& roads);
     void addNode(const assets::BohNode& node, const core::Mat4& parent, std::vector<Part>& parts);
     gfx::TextureId texture(const std::string& path);
 
     gfx::Device& device_;
     core::GameFiles files_;
+    float height_ = 0;  // the camera's, over the ground
     std::vector<Part> map_;
     std::vector<Part> marker_;
     std::map<std::string, gfx::TextureId> textures_;

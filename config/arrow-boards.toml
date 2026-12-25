@@ -1,0 +1,14 @@
+# The boards of glowing arrows that show a race its way, and Show Off's
+# striped ones, by track: the numbers of the arrows' and the stripes'
+# materials, the same in all the track's routes. Free roam leaves the boards
+# out (docs/port/free-roam.md).
+
+"Angel North Central" = "20"
+"Campbell Hills"      = "316 328"
+"Downtown Angel City" = "38 351"
+"East Angel Island"   = "53 302"
+"Engstrom District"   = "33 288"
+"Southside beach"     = "169 331"
+"West Anderson"       = "19 293"
+"Angel Westside"      = "17 45"
+"Angel SuperSpeedway" = "17"

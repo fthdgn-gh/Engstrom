@@ -675,6 +675,32 @@ int main() {
               game::SeatWindow::seatId("RIVAL1") == "RIVAL2" && game::SeatWindow::seatId("DIVIDER") == "DIVIDER",
           "split HUD: player 2's element ids");
     {
+        // Free roam's nitrous (docs/port/free-roam.md): five seconds' rest,
+        // then a tank in fifteen; no countdown.
+        game::RaceSession session(route, &ground, 1);
+        physics::VehicleUpgrades fitted;
+        fitted.nitroAmount = 15.0f;
+        session.addCar("p1", makeCar(), true, {}, game::AiDriver::kDefaultSkill, false, fitted);
+        session.setNitrousRefill(5.0f, 15.0f);
+        session.startCountdown(0.0f);
+        check(session.phase() == game::RaceSession::Phase::Racing, "free roam: under way at once");
+        physics::Vehicle& car = *session.car(0).vehicle;
+        car.setNitroLeft(0.0f);
+        const auto run = [&](int steps) {
+            for (int i = 0; i < steps; ++i) session.update(1.0f / 60.0f, physics::VehicleControls{});
+        };
+        run(290);
+        check(car.nitroLeft() == 0.0f, "nitrous: still empty before 5 s");
+        run(460);
+        check(std::fabs(car.nitroLeft() - 7.5f) < 0.2f, "half a tank 7.5 s later");
+        run(600);
+        check(car.nitroLeft() == 15.0f, "full, and no more");
+        session.setNitrousRefill(5.0f, 0.0f);
+        car.setNitroLeft(3.0f);
+        run(600);
+        check(car.nitroLeft() == 3.0f, "a race's nitrous does not fill again");
+    }
+    {
         // Split screen's HUD (docs/formats/split-screen.md, "HUD"): player
         // 2's half writes its own ids; WINNER over the half at the finish;
         // no "behind you" triangles.
