@@ -51,6 +51,7 @@ add_library(engstrom_play STATIC
     touch_icons.cpp
     touch_keys.cpp
     touch_looks.cpp
+    free_roam_city.cpp
     track_session.cpp
     screen_fade.cpp
     showroom_view.cpp

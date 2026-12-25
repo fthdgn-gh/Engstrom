@@ -21,6 +21,8 @@ core::Vec3 positionOf(const physics::Vehicle& v) {
 }
 
 // The ground's height under (x, z) near `y`, or `y` if there is none.
+constexpr float kNothingBelow = 20000.0f;  // cm: no ground this far under a car is none
+
 float groundAt(const physics::CollisionMesh* ground, float x, float z, float y) {
     float h = y;
     if (ground) ground->groundHeight(x, z, y + 300.0f, h);
@@ -522,6 +524,17 @@ void RaceSession::step() {
         }
         // Fell off the world: back onto the line.
         if (positionOf(*car.vehicle).y < -100000.0f && !keys_ && !car.remote) recover(int(&car - cars_.data()));
+        // Free roam: so too a second after it left the ground there is.
+        if (!roads_.empty() && ground_ && !keys_ && !car.remote) {
+            const core::Vec3 p = positionOf(*car.vehicle);
+            float y = 0;
+            car.overNothing =
+                ground_->groundHeight(p.x, p.z, p.y + 300.0f, y, kNothingBelow) ? 0 : car.overNothing + kStep;
+            if (car.overNothing > 1.0f) {
+                car.overNothing = 0;
+                recover(int(&car - cars_.data()));
+            }
+        }
         // The game's timers and recovery (docs/formats/opponents.md, "Recovery"): an AI car stuck, or
         // fallen under its line, goes back onto it (the player's on autopilot too).
         s.knocked = car.effects.knockImpulse() > 0.0f;  // (this tick's, after the physics)

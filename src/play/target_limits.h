@@ -1,8 +1,8 @@
 #pragma once
 
 // What a small target draws less of, every run, whatever the options say:
-// config/limits/<target>.toml (docs/port/vita.md, "Speed"). Effects only;
-// the cars, the rules and the physics stay the game's.
+// config/limits/<target>.toml (docs/port/vita.md, "Speed"). Effects and
+// how much of the city free roam has; the cars, the rules and the physics stay the game's.
 
 namespace play {
 
@@ -15,6 +15,8 @@ struct TargetLimits {
     float effectDetail = 8.0f;
     // The exposure's reading (play::Exposure's `late`): measurements behind.
     int exposureLate = 0;
+    // Free roam over the whole city at once, or the district alone.
+    bool wholeCity = true;
 };
 
 // This target's limits (read once; none: no limits).

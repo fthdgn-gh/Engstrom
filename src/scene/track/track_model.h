@@ -9,6 +9,7 @@
 #include "assets/effects/light_flare.h"
 #include "assets/track/atmosphere.h"
 #include "assets/track/byte_map.h"
+#include "assets/track/city_layout.h"
 #include "assets/track/district.h"
 #include "assets/track/route_spline.h"
 #include "assets/track/track_files.h"
@@ -48,16 +49,21 @@ public:
     // With a `district` (of this track, from this route: free roam), the
     // other routes' barriers and roadside stand too, all but what would
     // stand in the way (docs/port/free-roam.md); it is read while loading only.
+    // With a `city` as well, it stands among the other districts: without
+    // what is painted round it (CityLayout::isBackdrop).
     // Throws on a missing track or route.
     TrackModel(gfx::Device& device, const std::string& installDir, const std::string& track, size_t route,
                const std::string& timeOfDay = "noon", bool wet = false, const std::string& atmosphere = {},
-               const assets::District* district = nullptr);
+               const assets::District* district = nullptr, const assets::CityLayout* city = nullptr);
     ~TrackModel() override;
 
     TrackModel(const TrackModel&) = delete;
     TrackModel& operator=(const TrackModel&) = delete;
 
     void draw(gfx::Device& device) const override;
+    // The two halves of it.
+    void drawSky(gfx::Device& device) const { drawSkyDome(device, camera_); }
+    void drawObjects(gfx::Device& device) const;
     // Bounds of the drivable area: scenery objects larger than 100 m
     // (mountains, sky) are drawn but left out, so framing shows the streets.
     core::Vec3 boundsMin() const override { return boundsMin_; }
@@ -65,6 +71,15 @@ public:
     // The sky colour, lights and fog of the route's atmosphere (.atm).
     // Also notes the camera, for the distance culling.
     void setupFrame(gfx::FrameParams& frame) const override;
+
+    // Drawn at `place` of another track's world (the city's districts round
+    // the start's), without a sky or sun of its own; setView then takes the
+    // frame that the other one set up.
+    void setPlace(const core::Mat4& place);
+    void setView(const gfx::FrameParams& frame) const;
+    // Takes on another track's lamps, flares, effects and zones, from where
+    // it is placed (what stands still).
+    void addPlacedFrom(const TrackModel& other, const core::Mat4& place);
 
     // The puddles' mirror, drawn into
     // its own frame with the main view's camera: the sky dome flipped, and
@@ -299,6 +314,8 @@ private:
     // Free roam (while loading): the district, and the triangles drawn so
     // far, as the routes repeat each other's barriers.
     const assets::District* district_ = nullptr;
+    const assets::CityLayout* city_ = nullptr;
+    bool leaveOut(const std::string& layer) const { return city_ && city_->isBackdrop(layer); }
     std::set<std::array<int, 9>> placed_;
     // A track whose routes are added: this one, or the one joined to it, whose
     // materials, textures and shadow maps follow this one's.
@@ -412,6 +429,9 @@ public:
     bool night() const { return night_; }
 
 private:
+    void submit(gfx::Device& device, const gfx::DrawCall& call) const;
+    bool elsewhere_ = false;  // setPlace
+    core::Mat4 place_ = core::Mat4::identity(), fromWorld_ = core::Mat4::identity();
     bool culling_ = false;
     float detailScale_ = 1.0f;
     float lodFactor_ = 1.0f;

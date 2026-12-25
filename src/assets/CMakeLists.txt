@@ -36,6 +36,7 @@ add_library(engstrom_assets STATIC
     graphics/pmd_material.cpp
     track/atmosphere.cpp
     track/byte_map.cpp
+    track/city_layout.cpp
     track/district.cpp
     track/intro_camera.cpp
     track/route_spline.cpp

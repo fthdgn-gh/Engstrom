@@ -10,6 +10,8 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -40,6 +42,14 @@ public:
     // Whether something there would stand in the way: open, and so is all
     // within about 1.5 m, so a barrier at the edge of the road does not count.
     bool inTheWay(float x, float z) const { return cellIs(inner_, x, z); }
+    // The city's streets that lead through the district's scenery (free roam
+    // over the whole city): the street's height at a place, none where no
+    // street is. What stands in one is in the way too.
+    using Streets = std::function<std::optional<float>(float x, float z)>;
+    void setStreets(Streets streets) { streets_ = std::move(streets); }
+    bool hasStreets() const { return bool(streets_); }
+    // Whether something from `low` to `high` there would block the street.
+    bool blocksStreet(float x, float z, float low, float high) const;
     // The routes' centre lines: a place on a road and the way along it.
     struct RoadPoint {
         std::array<float, 3> position{}, along{};  // cm; unit
@@ -77,6 +87,7 @@ private:
     void addWall(const std::array<float, 3>& from, const std::array<float, 3>& to, const float normal[3],
                  uint8_t surface);
 
+    Streets streets_;
     TrackCollision collision_;
     float minX_ = 0, minZ_ = 0;
     int columns_ = 0, rows_ = 0;

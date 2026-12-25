@@ -214,14 +214,24 @@ bool isLate(gfx::BlendMode m) {
 
 } // namespace
 
+namespace {
+constexpr float kSmallest = 0.006f;              // an object's radius by its distance: ~4 pixels of 720
+constexpr float kElsewhereReflected = 20000.0f;  // cm: how far another district shows in a reflection
+} // namespace
+
 std::vector<std::string> listTracks(const std::string& installDir) {
     return core::GameFiles(installDir).listArchives("tracks", ".tdf");
 }
 
 TrackModel::TrackModel(gfx::Device& device, const std::string& installDir, const std::string& track, size_t route,
                        const std::string& timeOfDay, bool wet, const std::string& atmosphere,
-                       const assets::District* district)
-    : district_(district), device_(device), files_(installDir), track_(track), folder_("tracks/" + track + "/") {
+                       const assets::District* district, const assets::CityLayout* city)
+    : district_(district),
+      city_(city),
+      device_(device),
+      files_(installDir),
+      track_(track),
+      folder_("tracks/" + track + "/") {
     files_.mount("tracks/" + track + ".dat");
     const std::string lower = core::toLower(track);
     auto tdf = files_.read(lower + ".tdf");
@@ -334,7 +344,7 @@ TrackModel::TrackModel(gfx::Device& device, const std::string& installDir, const
         addArrowMaterials(home);
     }
     for (const Layer& layer : layers) {
-        if (layer.drawn) addLayer(layer, shadows);
+        if (layer.drawn && !leaveOut(layer.name)) addLayer(layer, shadows);
     }
     if (district_) {
         std::set<std::string> have;
@@ -490,9 +500,18 @@ void TrackModel::draw(gfx::Device& device) const {
     // The sky dome first, round the camera: vertex colours, no fog, no
     // depth writes (Material_Sky). Its size in the game (the shader's scale)
     // is not decoded; any size inside the far plane looks the same.
-    drawSkyDome(device, camera_);
+    if (!elsewhere_) drawSky(device);
+    drawObjects(device);
+}
+
+void TrackModel::drawObjects(gfx::Device& device) const {
     const auto shown = [&](const TrackDraw& d) {
         if (!d.mainView || !frustum_.mayShow(d.centre, d.viewRadius)) return false;
+        // Among the city's other districts, not what is a few pixels at most.
+        if (city_ && culling_) {
+            const core::Vec3 v = d.centre - camera_;
+            if (d.viewRadius * d.viewRadius < core::dot(v, v) * kSmallest * kSmallest) return false;
+        }
         if (culling_ && d.farSq >= 0.0f) {
             // To the bounding sphere's centre, as the game measures (times
             // the LOD factor: setRendererDetail), the pair scaled by TRACK
@@ -510,10 +529,10 @@ void TrackModel::draw(gfx::Device& device) const {
             // else, as the game with no live one, the static environment.
             gfx::DrawCall chrome = call;
             chrome.environment = staticEnvironment_;
-            device.draw(chrome);
+            submit(device, chrome);
             return;
         }
-        device.draw(call);
+        submit(device, call);
     };
     batches_.beginPass();
     for (size_t i = 0; i < drawCalls_.size(); ++i) {
@@ -525,20 +544,72 @@ void TrackModel::draw(gfx::Device& device) const {
     }
 }
 
-void TrackModel::drawEnvironment(gfx::Device& device, const core::Vec3& centre, const CubeFace& face) const {
-    drawSkyDome(device, centre);  // reflected too (GUESS: the game's environment pass draws its sky object)
+void TrackModel::submit(gfx::Device& device, const gfx::DrawCall& call) const {
+    if (!elsewhere_) {
+        device.draw(call);
+        return;
+    }
+    gfx::DrawCall placed = call;
+    placed.model = place_ * call.model;
+    device.draw(placed);
+}
+
+void TrackModel::setPlace(const core::Mat4& place) {
+    place_ = place;
+    fromWorld_ = core::affineInverse(place);
+    elsewhere_ = true;
+}
+
+void TrackModel::addPlacedFrom(const TrackModel& other, const core::Mat4& place) {
+    for (const core::Vec3& lamp : other.lamps_) lamps_.push_back(place.transformPoint(lamp));
+    for (PlacedFlare flare : other.lightFlares_) {
+        if (flare.moving) continue;
+        flare.transform = place * flare.transform;
+        lightFlares_.push_back(std::move(flare));
+    }
+    for (PlacedEffect effect : other.placedEffects_) {
+        if (effect.moving) continue;
+        effect.transform = place * effect.transform;
+        placedEffects_.push_back(std::move(effect));
+    }
+    const int before = int(markers_.size());
+    for (PlacedMarker marker : other.markers_) {
+        marker.transform = place * marker.transform;
+        if (marker.parent >= 0) marker.parent += before;
+        markers_.push_back(std::move(marker));
+    }
+}
+
+void TrackModel::setView(const gfx::FrameParams& frame) const {
+    camera_ = fromWorld_.transformPoint(frame.cameraPosition);
+    frameEnvironment_ = frame.environmentMap;
+    const float aspect = frame.fovX > 0.0f ? std::tan(frame.fovX * 0.5f) / std::tan(frame.fovY * 0.5f)
+                                           : std::max(2.5f, device_.frameAspect());
+    frustum_ = Frustum(core::Mat4::perspective(frame.fovY, aspect, frame.zNear, frame.zFar) * frame.view * place_);
+}
+
+void TrackModel::drawEnvironment(gfx::Device& device, const core::Vec3& at, const CubeFace& face) const {
+    const core::Vec3 centre = fromWorld_.transformPoint(at);
+    if (!elsewhere_)
+        drawSkyDome(device, centre);  // reflected too (GUESS: the game's environment pass draws its sky object)
     // Building glass in an environment reflects testenv (the game sets it
     // as the glass's environment for these renders).
     const auto drawn = [&](const gfx::DrawCall& call) {
         if (!staticEnvironment_ || call.environment != staticEnvironment_) {
-            device.draw(call);
+            submit(device, call);
             return;
         }
         gfx::DrawCall glass = call;
         glass.environment = testEnvironment_;
-        device.draw(glass);
+        submit(device, glass);
     };
     const auto shown = [&](const TrackDraw& d) {
+        if (elsewhere_) {
+            if (!d.mainView) return false;  // its sky's
+            const core::Vec3 v = d.centre - centre;
+            const float reach = kElsewhereReflected + d.viewRadius;
+            if (core::dot(v, v) > reach * reach) return false;
+        }
         if (d.environmentFarSq < 0.0f) return true;
         // No second pair (far 0): not in the environment at all. (Measured to
         // the sphere's surface, a car inside a long object's sphere, as the
@@ -547,7 +618,7 @@ void TrackModel::drawEnvironment(gfx::Device& device, const core::Vec3& centre, 
         const core::Vec3 v = d.centre - centre;
         const float distance = std::max(0.0f, std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z) - d.radius);
         return distance * distance <= d.environmentFarSq * detailScale_ && face.resolves(distance, d.viewRadius) &&
-               face.mayShow(v, d.viewRadius);
+               face.mayShow(elsewhere_ ? place_.transformPoint(d.centre) - at : v, d.viewRadius);
     };
     batches_.beginPass();
     for (size_t i = 0; i < drawCalls_.size(); ++i) {
@@ -558,7 +629,7 @@ void TrackModel::drawEnvironment(gfx::Device& device, const core::Vec3& centre, 
         }
     }
     // The sun's reflection (docs/formats/effects.md, "The sun").
-    if (sun_) sun_->drawReflection(device, centre);
+    if (sun_ && !elsewhere_) sun_->drawReflection(device, centre);
 }
 
 void TrackModel::renderStaticEnvironment(const std::function<void(gfx::Device&, const core::Vec3&)>& more) {
@@ -627,6 +698,12 @@ void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadow
 
         for (size_t i = 0; i < o.instances.size(); ++i) {
             const auto& placement = o.instances[i];
+            if (city_ && o.ranges[1] > 0.0f) {
+                const core::Vec3 middle =
+                    core::Mat4::fromArray(placement.data()).transformPoint({o.sphere[0], o.sphere[1], o.sphere[2]});
+                if (city_->isBackdrop(*district_, middle.x, middle.z, city_->isGround(layer.name) ? o.sphere[4] : 0.0f))
+                    continue;
+            }
             if (district_) {  // a mesh for each instance: each loses other parts
                 std::vector<uint16_t> kept =
                     clearOfTheRoad(vertices, indices, !o.indexed, core::Mat4::fromArray(placement.data()), o.material,
@@ -732,6 +809,7 @@ void TrackModel::addOtherRoutes(const RouteSource& from, uint32_t state, const s
             const std::string name = core::toLower(layer.name);
             if (!have.insert(name + ".lyr").second || !layer.drawn) continue;
             // The races' own: their crowds and the marks of their tyres.
+            if (leaveOut(name)) continue;
             if (name.find("crowd") != std::string::npos || name.find("skid") != std::string::npos) continue;
             layer.routesOwn = routesWith(from.definition, layer.name) < from.definition.routes.size();
             for (assets::LayerObject& o : layer.objects) o.material += from.materials;
@@ -839,7 +917,10 @@ std::vector<uint16_t> TrackModel::clearOfTheRoad(const std::vector<gfx::Vertex>&
              std::any_of(leftOut->inTheWay.begin(), leftOut->inTheWay.end(),
                          [&](const RoadsidePiece& other) { return other.holds(piece); })))
             continue;
+        // The city's streets lead through every layer.
+        if (piece.inTheStreet && !piece.isLong()) continue;
         for (const RoadsidePiece::Face& face : piece.faces) {
+            if (face.inTheStreet) continue;
             // A long one (a guard rail) loses only the part in the way.
             if (leftOut && face.inTheWay) continue;
             const bool isNew = placed_.insert(face.corners).second;

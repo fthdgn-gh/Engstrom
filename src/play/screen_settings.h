@@ -5,7 +5,10 @@
 // screen, and the player's display choices. The viewer fills it from its
 // command line, the game from its settings.
 
+#include "core/math.h"
+
 #include <cmath>
+#include <optional>
 #include <string>
 
 namespace play {
@@ -36,6 +39,9 @@ struct ScreenSettings {
     // The game's widescreen option (its lenses: the race cameras', the menus'
     // 3D views'). On, as the user's game has it, until the options are read.
     bool widescreen = true;
+    // Free roam over all of Angel City: from the race's world to the city's,
+    // whose map is the same way up wherever the drive starts.
+    std::optional<core::Mat4> city;
     bool trackMap = true;    // the GAME page's TRACK MAP: off hides the HUD's map
     bool driverAids = true;  // DRIVER AID INFO: the HUD's brake and bend hints
     // The player's crew's name (the profile's) for the results' TEAM column;

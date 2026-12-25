@@ -52,6 +52,12 @@ target_link_libraries(track_files_test PRIVATE engstrom_assets)
 target_compile_options(track_files_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME track_files COMMAND track_files_test)
 
+add_executable(city_layout_test city_layout_test.cpp)
+target_link_libraries(city_layout_test PRIVATE engstrom_assets)
+target_compile_definitions(city_layout_test PRIVATE ENGSTROM_CONFIG_DIR="${PROJECT_SOURCE_DIR}/config")
+target_compile_options(city_layout_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME city_layout COMMAND city_layout_test)
+
 add_executable(audio_test audio_test.cpp)
 target_link_libraries(audio_test PRIVATE engstrom_audio engstrom_assets)
 target_compile_options(audio_test PRIVATE ${ENGSTROM_WARNINGS})

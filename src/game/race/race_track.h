@@ -4,6 +4,7 @@
 // by its world ("Engstrom_r1" for Engstrom_R1.wld in tracks/Engstrom
 // District.dat). The racing lines and the collision, no graphics.
 
+#include "assets/track/city_layout.h"
 #include "assets/track/district.h"
 #include "assets/track/route_spline.h"
 #include "assets/track/track_collision.h"
@@ -41,6 +42,17 @@ RaceTrack loadRaceTrack(const std::string& installDir, const std::string& locati
 // `reach`: checks the joined walls as well.
 assets::District loadDistrict(const std::string& installDir, const std::string& track, size_t route,
                               assets::District::Reach* reach = nullptr);
+
+// The city's districts for free roam over all of it, `track` first (started on
+// `route`), the others from their Show Off routes. None when `track` has no
+// place in it. Throws std::runtime_error when files are missing.
+struct CityDistrict {
+    std::string track;
+    size_t route = 0;
+    assets::District district;
+};
+std::vector<CityDistrict> loadCityDistricts(const std::string& installDir, const assets::CityLayout& layout,
+                                            const std::string& track, size_t route);
 
 // A route's file name in its track archive: "<track>_<world>.<ext>", lower case.
 std::string routeFileName(const RouteLocation& location, const std::string& extension);

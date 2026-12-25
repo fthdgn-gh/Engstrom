@@ -1,0 +1,6 @@
+# An Android phone or tablet's limits (play/target_limits.h).
+
+[free-roam]
+# The district alone, not the whole city (docs/port/free-roam.md): eight
+# tracks at once take some 2 GB.
+whole-city = false

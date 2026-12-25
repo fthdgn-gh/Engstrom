@@ -17,9 +17,9 @@
 #include "core/game_files.h"
 #include "core/math.h"
 #include "gfx/device.h"
+#include "scene/prop_materials.h"
 #include "scene/track/tree_wind.h"
 
-#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -74,15 +74,13 @@ private:
         float spin = 0;  // about its own x axis
     };
     void addNode(const assets::BohNode& node, const core::Mat4& parent);
-    gfx::TextureId texture(const std::string& path, gfx::Sampler& sampler);
 
     gfx::Device& device_;
     core::GameFiles& files_;
     std::string name_;
     std::vector<Node> nodes_;
     std::vector<Part> parts_;
-    std::map<std::string, gfx::TextureId> textures_;  // by base name
-    std::map<std::string, gfx::Sampler> samplers_;
+    PropMaterials materials_;
     core::Vec3 boundsMin_{1e30f, 1e30f, 1e30f}, boundsMax_{-1e30f, -1e30f, -1e30f};
 };
 

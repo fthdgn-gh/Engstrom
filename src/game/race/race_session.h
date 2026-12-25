@@ -127,6 +127,7 @@ public:
         RemoteDriver* remote = nullptr;     // another machine's car (kept by the caller)
         physics::VehicleControls controls;  // the last step's
         int recovers = 0;                   // put back on the track so far
+        float overNothing = 0;              // free roam: how long there has been no ground under it, s
     };
     // After an AI car is put back on its line, none is for this long (the
     // race manager's shared cooldown).

@@ -7,7 +7,9 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <future>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace game {
@@ -84,6 +86,31 @@ assets::District loadDistrict(const std::string& installDir, const std::string& 
     assets::District district(routes);
     if (reach) *reach = district.reach(routes[0]);
     return district;
+}
+
+std::vector<CityDistrict> loadCityDistricts(const std::string& installDir, const assets::CityLayout& layout,
+                                            const std::string& track, size_t route) {
+    const assets::CityLayout::Place* start = layout.find(track);
+    if (!start) return {};
+    std::vector<std::pair<std::string, size_t>> tracks = {{track, route}};
+    for (const assets::CityLayout::Place& place : layout.districts) {
+        if (&place == start) continue;
+        const std::vector<std::string> worlds = trackRoutes(installDir, place.track);
+        size_t showOff = 0;
+        while (showOff < worlds.size() && core::toLower(worlds[showOff]).find("cruise") == std::string::npos) ++showOff;
+        tracks.emplace_back(place.track, showOff < worlds.size() ? showOff : 0);
+    }
+    // Each on its own thread: they share nothing but the files.
+    std::vector<std::future<assets::District>> loading;
+    for (const auto& [name, first] : tracks) {
+        loading.push_back(std::async(std::launch::async, [&installDir, name = name, first = first] {
+            return loadDistrict(installDir, name, first);
+        }));
+    }
+    std::vector<CityDistrict> districts;
+    for (size_t i = 0; i < tracks.size(); ++i)
+        districts.push_back({tracks[i].first, tracks[i].second, loading[i].get()});
+    return districts;
 }
 
 RaceTrack loadRaceTrack(const std::string& installDir, const std::string& location) {

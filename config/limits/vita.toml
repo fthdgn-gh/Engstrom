@@ -23,3 +23,8 @@ detail = 1
 # all its work (sceGxmFinish) every game frame. The gain then follows the
 # picture 2 frames later.
 frames-late = 2
+
+[free-roam]
+# The district alone, not the whole city (docs/port/free-roam.md): eight
+# tracks at once are more than its memory.
+whole-city = false

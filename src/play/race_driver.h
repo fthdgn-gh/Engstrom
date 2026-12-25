@@ -287,9 +287,10 @@ public:
         session_.setExtremeNitro(on);
     }
     // `nitrousWait`, `nitrousFill`: RaceSession::setNitrousRefill.
-    void setFreeRoam(const assets::District& district, float nitrousWait, float nitrousFill) {
-        roads_ = district.roads();
-        roadLines_ = district.roadLines();
+    void setFreeRoam(std::vector<assets::District::RoadPoint> roads, std::vector<assets::District::RoadLine> roadLines,
+                     float nitrousWait, float nitrousFill) {
+        roads_ = std::move(roads);
+        roadLines_ = std::move(roadLines);
         nitrousWait_ = nitrousWait;
         nitrousFill_ = nitrousFill;
         session_.setRoads(roads_);

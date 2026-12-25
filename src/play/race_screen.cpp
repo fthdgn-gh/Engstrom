@@ -102,8 +102,16 @@ RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene
     if (!o.trackMap) hideMap();
     if (screen_ && race && race->freeRoam) {
         if (driver && track && !driver->roadLines().empty()) {
-            districtMap_ = std::make_unique<scene::DistrictMap>(device, driver->roadLines());
-            districtName_ = districtTitle(track->track());
+            scene::RoadLines roads = driver->roadLines();
+            toMap_ = o.city.value_or(core::Mat4::identity());
+            for (auto& road : roads) {
+                for (auto& p : road) {
+                    const core::Vec3 at = toMap_.transformPoint({p[0], p[1], p[2]});
+                    p = {at.x, at.y, at.z};
+                }
+            }
+            districtMap_ = std::make_unique<scene::DistrictMap>(device, roads);
+            districtName_ = o.city ? "ANGEL CITY" : districtTitle(track->track());
         }
         // No laps, no records (a mod's HUD may add its own panels to them).
         for (const assets::UiElement& e : screen_->window().elements) {
@@ -643,7 +651,8 @@ void RaceScreen::drawDistrictMap(gfx::Device& device) {
     // (Between the touch keys while they are there.)
     const bool touch = screen_ && screen_->touchForm();
     const float room[4] = {0.1f, 0.1f, 0.9f, 0.92f}, between[4] = {0.21f, 0.18f, 0.73f, 0.94f};
-    districtMap_->draw(device, width_, height_, touch ? between : room, driver_->position(), driver_->forward(),
+    districtMap_->draw(device, width_, height_, touch ? between : room, toMap_.transformPoint(driver_->position()),
+                       toMap_.transformPoint(driver_->forward()) - toMap_.transformPoint({0, 0, 0}),
                        cars.back().colour);
     if (!screen_) return;
     const float white[4] = {1, 1, 1, 1};

@@ -48,9 +48,12 @@ std::vector<RoadsidePiece> roadsidePieces(const std::vector<gfx::Vertex>& vertic
         face.first = i;
         std::array<std::array<int, 3>, 3> at{};
         core::Vec3 middle{0, 0, 0};
+        float low = 1e30f, high = -1e30f;
         for (size_t k = 0; k < corners; ++k) {
             const core::Vec3& p = places[indices[i + k]];
             at[k] = whole(p);
+            low = std::min(low, p.y);
+            high = std::max(high, p.y);
             middle = middle + p * (1.0f / float(corners));
             piece.min = {std::min(piece.min.x, p.x), std::min(piece.min.y, p.y), std::min(piece.min.z, p.z)};
             piece.max = {std::max(piece.max.x, p.x), std::max(piece.max.y, p.y), std::max(piece.max.z, p.z)};
@@ -59,6 +62,24 @@ std::vector<RoadsidePiece> roadsidePieces(const std::vector<gfx::Vertex>& vertic
         for (size_t k = 0; k < 9; ++k) face.corners[k] = at[k / 3][k % 3];
         face.inTheWay = district.inTheWay(middle.x, middle.z);
         piece.inTheWay = piece.inTheWay || face.inTheWay;
+        // (A corner of it in a street counts: walls are long faces.)
+        // Ground counts by its height at that point: a street runs over it.
+        const core::Vec3& first = places[indices[i]];
+        core::Vec3 up{0, 0, 0};
+        if (corners == 3) up = core::cross(places[indices[i + 1]] - first, places[indices[i + 2]] - first);
+        const bool flat = std::fabs(up.y) > 0.7f * std::sqrt(core::dot(up, up)) && up.y != 0.0f;
+        const auto blocks = [&](const core::Vec3& p) {
+            return flat ? district.blocksStreet(p.x, p.z, p.y, p.y - 100.0f)
+                        : district.blocksStreet(p.x, p.z, low, high);
+        };
+        if (district.hasStreets()) {
+            face.inTheStreet = blocks(middle);
+            for (size_t k = 0; k < corners; ++k) {
+                const core::Vec3 &a = places[indices[i + k]], &b = places[indices[i + (k + 1) % corners]];
+                face.inTheStreet = face.inTheStreet || blocks((a + b) * 0.5f);
+            }
+        }
+        piece.inTheStreet = piece.inTheStreet || face.inTheStreet;
         piece.faces.push_back(face);
     }
     return pieces;

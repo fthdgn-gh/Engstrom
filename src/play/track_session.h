@@ -48,6 +48,7 @@
 #include "play/touch_keys.h"
 #include "play/track_effects.h"
 #include "scene/car/car_model.h"
+#include "scene/city/city_scene.h"
 #include "scene/track/track_model.h"
 
 #include <array>
@@ -69,6 +70,9 @@ public:
         size_t route = 0;   // in its .tdf
         std::string timeOfDay = "noon";
         bool wet = false;
+        // Free roam: the district's neighbours too, the city between them (a
+        // small target has the district alone: TargetLimits::wholeCity).
+        bool wholeCity = true;
         bool freeRoam = false;  // all the track's routes at once (docs/port/free-roam.md)
         game::WeatherPreset weather;
         std::string car;                       // a car on the pole (or driven); empty: none
@@ -331,6 +335,7 @@ private:
     gfx::Device& device_;
     platform::Window& window_;
     Config config_;
+    std::unique_ptr<scene::CityScene> city_;  // free roam over the whole city; none: a race, or a district alone
     std::unique_ptr<scene::TrackModel> track_;
     std::unique_ptr<scene::CarModel> car_;
     gfx::TextureId environment_ = 0;

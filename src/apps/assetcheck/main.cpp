@@ -8,6 +8,8 @@
 // see README); archives store only name hashes. The expected counts are in
 // docs/formats/ and match the Python readers in tools/.
 
+#include "city_check.h"
+
 #include "assets/audio/audio_bank.h"
 #include "assets/car/boh_model.h"
 #include "assets/car/car_dynamics.h"
@@ -278,6 +280,15 @@ int main(int argc, char** argv) {
             std::printf("  %s\n", e.what());
             if (t.failed++ == 0) t.firstError = e.what();
         }
+    }
+
+    // And the whole city as one.
+    try {
+        checkCity(root.string());
+        ++tallies["the whole city"].ok;
+    } catch (const std::exception& e) {
+        ++tallies["the whole city"].failed;
+        tallies["the whole city"].firstError = e.what();
     }
 
     for (const auto& [ext, t] : tallies) {

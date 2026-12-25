@@ -25,6 +25,7 @@ TargetLimits readLimits() {
                 limits.effectDetail = float(std::clamp(*detail, 0.0, 8.0));
             if (const auto late = t["exposure"]["frames-late"].value<int64_t>())
                 limits.exposureLate = int(std::clamp<int64_t>(*late, 0, 4));
+            limits.wholeCity = t["free-roam"]["whole-city"].value_or(limits.wholeCity);
             core::logInfo("limits: " + file.source + " (reflection: " + std::to_string(limits.reflectionFaces) +
                           " cube faces a frame at most; effect detail " +
                           std::to_string(limits.effectDetail).substr(0, 4) + "; exposure read " +

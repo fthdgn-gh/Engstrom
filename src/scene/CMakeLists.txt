@@ -15,6 +15,8 @@ add_library(engstrom_scene STATIC
     effects/skid_marks.cpp
     effects/smoke_effect.cpp
     effects/sparks_effect.cpp
+    city/city_ground.cpp
+    city/city_scene.cpp
     environment.cpp
     gpu_upload.cpp
     track/spline_movers.cpp
@@ -25,6 +27,7 @@ add_library(engstrom_scene STATIC
     track/roadside_pieces.cpp
     track/track_model.cpp
     track/tree_wind.cpp
+    prop_materials.cpp
     prop_model.cpp
     view_atmosphere.cpp
     ui/district_map.cpp

@@ -143,6 +143,7 @@ private:
     // (the intro and the pre-start; docs/formats/split-screen.md, "HUD").
     std::unique_ptr<scene::UiScreen> blank_;
     std::unique_ptr<scene::RaceMap> raceMap_;
+    core::Mat4 toMap_ = core::Mat4::identity();        // from the race's world to the district map's
     std::unique_ptr<scene::DistrictMap> districtMap_;  // free roam's
     std::string districtName_;                         // its title
     bool mapOpen_ = false;

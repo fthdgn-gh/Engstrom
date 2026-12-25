@@ -1,4 +1,5 @@
 #include "play/track_session.h"
+#include "play/free_roam_city.h"
 
 #include "game/hud/race_hud.h"
 
@@ -58,14 +59,21 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
     const Config& c = config_;
     logMemory("start");
     std::optional<assets::District> district;
-    if (c.freeRoam) {
+    if (c.freeRoam && c.wholeCity && targetLimits().wholeCity) city_ = loadCity(device_, c.gameDir, c.track, c.route);
+    logMemory("city ground");
+    if (c.freeRoam && !city_) {
         district = game::loadDistrict(c.gameDir, c.track, c.route);
         core::logDiagnostic("free roam: " + std::to_string(int(district->openArea())) + " m2 open, the route alone " +
                             std::to_string(int(district->firstRouteArea())) + ", " +
                             std::to_string(district->collision().edges.size() / 2) + " walls");
     }
     track_ = std::make_unique<scene::TrackModel>(device_, c.gameDir, c.track, c.route, c.timeOfDay, c.wet,
-                                                 c.weather.atmosphere, district ? &*district : nullptr);
+                                                 c.weather.atmosphere,
+                                                 city_      ? &city_->district()
+                                                 : district ? &*district
+                                                            : nullptr,
+                                                 city_ ? &city_->layout() : nullptr);
+    if (city_) city_->load(*track_, c.timeOfDay, c.wet, c.weather.atmosphere);
     logMemory("track");
     // On a track the car reflects a cube rendered around it (the game
     // re-renders it as the car moves); the puddles' mirror in wet weather.
@@ -91,6 +99,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
     const bool driving = c.driving && car_;
     if (driving) {
         track_->setDistanceCulling(true);  // as the game draws
+        if (city_) city_->setDistanceCulling(true);
         chasing_ = true;
         chase_.setWidescreen(c.widescreen);
         views_[1].chase.setWidescreen(c.widescreen);
@@ -137,8 +146,9 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         makeTouchKeys();
         auto cld = track_->readRouteFile(".cld");
         if (!cld) throw std::runtime_error("the route has no collision (.cld)");
-        collision_ = std::make_unique<physics::CollisionMesh>(district ? district->collision()
-                                                                       : assets::parseTrackCollision(*cld, "cld"));
+        collision_ = std::make_unique<physics::CollisionMesh>(city_      ? city_->ground().collision()
+                                                              : district ? district->collision()
+                                                                         : assets::parseTrackCollision(*cld, "cld"));
         core::logDiagnostic("collision: " + std::to_string(collision_->data().triangles.size()) + " triangles");
         game::RaceEntry alone;  // free driving: one car
         alone.car = c.car;
@@ -185,9 +195,14 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
             }
         }
         for (const game::RaceEntry& e : entries) tagStakes_.emplace_back(e.betStake, e.sideBetStake);
-        if (district) {
+        if (city_ || district) {
             const game::FreeRoamSettings roam = game::readFreeRoamSettings();
-            driver_->setFreeRoam(*district, roam.nitrousWait, roam.nitrousFill);
+            if (city_) {
+                const scene::CityGround& ground = city_->ground();
+                driver_->setFreeRoam(ground.roads(), ground.roadLines(), roam.nitrousWait, roam.nitrousFill);
+            } else {
+                driver_->setFreeRoam(district->roads(), district->roadLines(), roam.nitrousWait, roam.nitrousFill);
+            }
         }
         driver_->setAutopilot(c.autopilot);
         driver_->setViewed(c.spectated);
@@ -260,6 +275,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
     if (c.lan && driver_ && driver_->session().playerIndex() < 0) config_.screen.uiWindow = "hud_spectator";
     // A sprint's heats are kept from heat to heat (RaceScreen's results).
     const bool sprint = c.race && c.race->heats();
+    if (city_) config_.screen.city = core::affineInverse(city_->ground().toWorld());
     screen_ = std::make_unique<RaceScreen>(device_, config_.screen, track_.get(), driver_.get(), c.race,
                                            sprint ? &sprintSeries_ : nullptr, config_.respect.get());
     screen_->setSound(config_.uiSound);
@@ -407,6 +423,7 @@ void TrackSession::renderCarEnvironment(unsigned faces) {
     environment.zNear = 10.0f;
     environment.zFar = 2000000.0f;
     track_->setupFrame(environment);
+    if (city_) city_->setView(environment);
     // Round the followed car (a watched race's stand-in model is not drawn).
     const bool spectating = driver_ && driver_->session().playerIndex() < 0;
     const core::Vec3 centre = (spectating ? driver_->playerPlacement() : car_->placement()).transformPoint({0, 100, 0});
@@ -414,6 +431,7 @@ void TrackSession::renderCarEnvironment(unsigned faces) {
         device_, environment_, kEnvironmentSide, centre, environment,
         [&](gfx::Device& d, const scene::CubeFace& face) {
             track_->drawEnvironment(d, centre, face);
+            if (city_) city_->drawEnvironment(d, centre, face);
             if (effects_) effects_->drawReflections(centre);
         },
         faces);
@@ -685,6 +703,7 @@ void TrackSession::applySceneOptions() {
     // scale, and no leaves below 0.1; SHADOWS: the projected shadows.
     track_->setDetailScale(0.66f + 1.5f * config_.trackDetail);
     track_->setRendererDetail(splitRace() ? 0.5f : 1.0f);  // split screen's half detail
+    if (city_) city_->setDetail(0.66f + 1.5f * config_.trackDetail, 1.0f);
     if (effects_) effects_->setLeaves(config_.trackDetail >= 0.1f);
     if (effects_) effects_->setShadows(config_.shadows);
 }
@@ -1575,6 +1594,11 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     frame.environmentMap = car_ ? environment_ : 0;
     track_->animate(sceneSeconds);  // the blimp, planes, trains...
     track_->setupFrame(frame);
+    if (city_) {
+        city_->update(elapsed);
+        city_->animate(sceneSeconds);
+        city_->setView(frame);
+    }
     if (weather_) weather_->update(sceneSeconds);
     std::optional<FrameStats::Timer> passes(std::in_place, frameStats_, FrameStats::Part::Passes);
     if (puddleMirror_ && track_->reflectionDistance() > 0.0f) {
@@ -1639,7 +1663,10 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     if (!begun) return;
     {
         const FrameStats::Timer t(frameStats_, FrameStats::Part::Track);
-        track_->draw(device_);
+        if (city_)
+            city_->draw(device_, *track_);
+        else
+            track_->draw(device_);
     }
     const bool playerHidden = driver_ && hidden >= 0 && hidden == driver_->session().playerIndex();
     {

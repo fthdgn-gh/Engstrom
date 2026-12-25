@@ -1,0 +1,68 @@
+# Free roam over the whole city (docs/port/free-roam.md, "The whole city"):
+# where each track lies on the city map's model, which is at the tracks' own
+# scale. A point of a track is turned by `turn` degrees about y ((x + iz)
+# times e^(i turn)), then moved by x, up, z (cm).
+
+[[district]]
+track = "Angel North Central"
+turn = 0.0
+at = [-202351.0, 9.0, -101351.0]
+
+[[district]]
+track = "Campbell Hills"
+turn = 90.0
+at = [401874.0, -5231.0, -401169.0]
+
+[[district]]
+track = "Downtown Angel City"
+turn = 0.0
+at = [86872.0, 483.0, -115531.0]
+
+[[district]]
+track = "East Angel Island"
+turn = 0.0
+at = [107193.0, -9744.0, -450423.0]
+
+[[district]]
+track = "Engstrom District"
+turn = -90.0
+at = [228557.0, 98.0, -289760.0]
+
+[[district]]
+track = "Southside Beach"
+turn = 0.0
+at = [-46490.0, -573.0, -280129.0]
+
+# (With West Anderson: config/joined-districts.toml.)
+[[district]]
+track = "Angel Westside"
+turn = 0.0
+at = [-109669.0, -88.0, -207784.0]
+
+[[district]]
+track = "Angel SuperSpeedway"
+turn = -49.87
+at = [327727.0, 15.0, -166462.0]
+
+# Streets the model has not: from the city's last street to the district's
+# road: x, z of each point (cm), over the ground as it lies;
+# the last one is on the district's road, which it rises to.
+[[street]]
+to = "Campbell Hills"
+points = [[300800.0, -335300.0], [299500.0, -348000.0], [298500.0, -369500.0]]
+
+[[street]]
+to = "Angel SuperSpeedway"
+points = [[297000.0, -238000.0], [308000.0, -175500.0]]
+
+# What each district shows far away, as if it stood alone, is left out: the
+# layers whose names contain one of these (its hills), and any object whose
+# middle is farther than this from its roads (cm).
+[backdrops]
+layers = ["hills", "mount"]
+beyond = 50000.0
+
+# The layers that are a district's ground: where one lies, the model's land
+# makes way for it.
+[ground]
+layers = ["patch"]

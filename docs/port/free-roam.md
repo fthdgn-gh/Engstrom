@@ -75,7 +75,36 @@ ribbons like the map models', seen from higher up than a race's.
 - A few trailer wheels of the removed boards stay on East Angel Island.
 - Other cars.
 
-## The whole city (planned)
+## The whole city
+
+Free roam opens all of Angel City at once: the eight districts where they lie
+in it (`config/city.toml`), and between them the city model of the career's
+map. The district chosen is where the drive starts, with its sky, weather and
+time of day. Small targets have the district alone
+(`config/limits/<target>.toml`, `[free-roam] whole-city`): it takes some 2 GB.
+
+- `game::loadCityDistricts` loads the districts, `scene::CityGround` makes
+  what is between them, `scene::CityScene` draws it all. Everything is in the
+  starting track's own coordinates.
+- **The ground** is the model's streets and land, cut away where a district
+  has its own, and raised or lowered to meet its edges, less and less away
+  from them (`lift`). Two streets the model lacks are in `city.toml`.
+- **The ways in** follow the model's streets over a district's scenery to its
+  roads. What stands in such a street (fences, buildings) goes, and so do the
+  walls with ground to drive on behind them.
+- **The outside** has walls; the sea and rivers are not driven on. A car over
+  no ground at all for a second is put back on the nearest road.
+- **What each district shows far away** (its hills, its copies of the
+  skyline) is left out: the city itself is there.
+- The land's textures were made to be seen from high up: near the car they
+  are blurred.
+- Downtown's tunnel has no roof, in the game too: from the land above it one
+  sees into it.
+
+`assetcheck` walks the city's collision from Angel North Central in 5 m steps
+and fails when a district's roads cannot be reached.
+
+### Where the districts lie
 
 The career's and the race list's city model (`angel_city`) is at the tracks'
 own scale, 1 cm to 1 cm. Every race has a ribbon in the city's coordinates

@@ -89,6 +89,12 @@ void District::addRoads(const RouteSpline& spline) {
     }
 }
 
+bool District::blocksStreet(float x, float z, float low, float high) const {
+    if (!streets_) return false;
+    const std::optional<float> street = streets_(x, z);
+    return street && low < *street + 450.0f && high > *street + 40.0f;
+}
+
 int District::column(float x) const {
     return int(std::floor((x - minX_) / kCell));
 }
