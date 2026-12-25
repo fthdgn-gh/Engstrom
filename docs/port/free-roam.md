@@ -74,3 +74,43 @@ ribbons like the map models', seen from higher up than a race's.
 
 - A few trailer wheels of the removed boards stay on East Angel Island.
 - Other cars.
+
+## The whole city (planned)
+
+The career's and the race list's city model (`angel_city`) is at the tracks'
+own scale, 1 cm to 1 cm. Every race has a ribbon in the city's coordinates
+(`ui_<route>_gui`, [game-modes.md](../formats/game-modes.md)); fitting each
+route's `CENTRE` line to its ribbon places its track. A track's point is
+turned about y by `turn` ((x + iz) times e^(i turn)), then moved:
+
+| Track | turn | x | z | up |
+|---|---|---|---|---|
+| Angel North Central | 0 | -202351 | -101351 | 9 |
+| Campbell Hills | 90 | 401874 | -401169 | -5231 |
+| Downtown Angel City | 0 | 86872 | -115531 | 483 |
+| East Angel Island | 0 | 107193 | -450423 | -9744 |
+| Engstrom District | -90 | 228557 | -289760 | 98 |
+| Southside Beach | 0 | -46490 | -280129 | -573 |
+| Angel Westside, West Anderson | 0 | -109669 | -207784 | -88 |
+| Angel SuperSpeedway | -49.87 | 327727 | -166462 | 15 |
+
+A district's circuits agree on x and z within 11 m. `up` is a median, less
+certain where the ribbons do not follow the hills (Campbell Hills' differ by
+6 m, Downtown's by 8 m). West Anderson's own ribbons fit poorly (98 m
+apart); it is Westside's ground, so it takes Westside's place.
+
+The model's streets (`ab_road`, `1ang_road4`) run between the districts. The
+shortest set that joins them all, 9.4 km:
+
+| Link | m | Climb between its ends |
+|---|---|---|
+| Westside - Southside Beach | 560 | 4 m |
+| San Ricardo - East Angel Island | 1190 | 22 m |
+| Downtown - Westside | 1230 | 12 m |
+| San Ricardo - Campbell Hills | 1360 | 58 m |
+| San Ricardo - Super Speedway | 1590 | 1 m |
+| San Ricardo - Downtown | 1600 | 2 m |
+| Westside - Angel North Central | 1880 | 8 m |
+
+The model has no street for 160 m of the way to Campbell Hills and 580 m of
+that to the Speedway.
