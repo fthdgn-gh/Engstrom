@@ -24,6 +24,10 @@ struct DistrictRoute {
 // it goes nowhere the other does not.
 bool isReverseRoute(const std::string& world);
 
+// The track that is the same place as this one (config/joined-districts.toml);
+// none: "".
+std::string joinedTrack(const std::string& track);
+
 class District {
 public:
     // The first route is the one started on: its ground is the district's.

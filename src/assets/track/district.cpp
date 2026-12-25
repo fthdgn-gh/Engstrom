@@ -1,5 +1,6 @@
 #include "assets/track/district.h"
 
+#include "assets/track/intro_camera.h"
 #include "core/text.h"
 
 #include <algorithm>
@@ -35,6 +36,12 @@ size_t pointsRaced(const RouteSpline& spline, const std::vector<SplinePoint>& li
 
 bool isReverseRoute(const std::string& world) {
     return core::toLower(world).find("_rev") != std::string::npos;
+}
+
+std::string joinedTrack(const std::string& track) {
+    const auto joined = readByTrack("joined-districts.toml");
+    const auto it = joined.find(core::toLower(track));
+    return it == joined.end() ? std::string() : it->second;
 }
 
 District::District(const std::vector<DistrictRoute>& routes) {

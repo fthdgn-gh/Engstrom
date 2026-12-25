@@ -1,0 +1,5 @@
+# Tracks that are one place, the same ground with other routes: free roam
+# opens both whichever it starts on (docs/port/free-roam.md).
+
+"West Anderson"  = "Angel Westside"
+"Angel Westside" = "West Anderson"

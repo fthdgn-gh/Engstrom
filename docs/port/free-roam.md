@@ -32,6 +32,11 @@ Angel Westside are one ground too, each with its own routes.
 3. **The roads.** The routes' centre lines: RESET (and a car on its roof)
    goes to the nearest, facing the way it was.
 
+Two tracks can be one place (`config/joined-districts.toml`): West Anderson
+and Angel Westside have the same ground and buildings, piece for piece in the
+same places. Either opens the routes of both, 179,000 m2 of road, and starts
+on its own Show Off route in its own light.
+
 `assetcheck` floods every joined district from its start and fails if a way
 out is found.
 
@@ -46,6 +51,10 @@ open road goes, with what stands within its box. A piece over 25 m long (a
 guard rail) loses only the part in the way. Faces that several routes repeat
 are drawn once.
 
+A joined track's layers come after this one's (`TrackModel::addJoinedTrack`):
+its routes' own, and those this one has nothing of (Westside's power lines).
+Its material numbers, textures and shadow maps are counted on from this one's.
+
 The boards of glowing arrows that show a race its way, and Show Off's striped
 ones, are left out too (`scene::ArrowBoards`). `config/arrow-boards.toml` has
 the arrows' material in each track; the rest of a board (frame, trailer,
@@ -57,5 +66,4 @@ ribbons like the map models', seen from higher up than a race's.
 ## Open
 
 - A few trailer wheels of the removed boards stay on East Angel Island.
-- West Anderson and Angel Westside joined as one.
 - Other cars.

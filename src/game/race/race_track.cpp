@@ -63,16 +63,23 @@ assets::District loadDistrict(const std::string& installDir, const std::string& 
     core::GameFiles files(installDir);
     files.mount("tracks/" + track + ".dat");
     std::vector<assets::DistrictRoute> routes;
-    const auto add = [&](size_t i) {
+    const auto add = [&](const std::string& track, const std::vector<std::string>& worlds, size_t i) {
         const RouteLocation location{track, int(i), worlds[i]};
         auto spl = files.read(routeFileName(location, ".spl")), cld = files.read(routeFileName(location, ".cld"));
         if (!spl || !cld) throw std::runtime_error(track + ": files missing for " + worlds[i]);
         routes.push_back({assets::parseTrackCollision(*cld, worlds[i]),
                           assets::parseRouteSpline(std::string(spl->begin(), spl->end()))});
     };
-    add(route);
+    add(track, worlds, route);
     for (size_t i = 0; i < worlds.size(); ++i) {
-        if (i != route && !assets::isReverseRoute(worlds[i])) add(i);
+        if (i != route && !assets::isReverseRoute(worlds[i])) add(track, worlds, i);
+    }
+    if (const std::string other = assets::joinedTrack(track); !other.empty()) {
+        const std::vector<std::string> more = trackRoutes(installDir, other);
+        if (!more.empty()) files.mount("tracks/" + other + ".dat");
+        for (size_t i = 0; i < more.size(); ++i) {
+            if (!assets::isReverseRoute(more[i])) add(other, more, i);
+        }
     }
     assets::District district(routes);
     if (reach) *reach = district.reach(routes[0]);

@@ -305,7 +305,7 @@ TrackModel::TrackModel(gfx::Device& device, const std::string& installDir, const
     // Read every layer the route lists, also those this state skips: the
     // shadow tables count instances through all of them.
     size_t instanceCount = 0;
-    std::vector<Layer> layers = readLayers(r, state, instanceCount);
+    std::vector<Layer> layers = readLayers(track_, r, state, instanceCount);
 
     // Shadow maps for the time of day: the route's table, the track's .shd
     // directory and the _shadowMaps.txb pool. Without them, nothing is shadowed.
@@ -325,19 +325,25 @@ TrackModel::TrackModel(gfx::Device& device, const std::string& installDir, const
     }
     if (shadows.empty() || shadowDirectory_.empty()) core::logWarning(track + ": no shadow maps " + shadowSet);
 
+    RouteSource home;
     if (district_) {
         const size_t routes = definition_.routes.size();
         for (Layer& layer : layers) layer.routesOwn = routesWith(definition_, layer.name) < routes;
-        const auto arrows = assets::readByTrack("arrow-boards.toml");
-        if (const auto it = arrows.find(lower); it != arrows.end()) {
-            std::istringstream numbers(it->second);
-            for (uint32_t n; numbers >> n;) arrowMaterials_.insert(n);
-        }
+        home.track = track_;
+        home.definition = definition_;
+        addArrowMaterials(home);
     }
     for (const Layer& layer : layers) {
         if (layer.drawn) addLayer(layer, shadows);
     }
-    if (district_) addOtherRoutes(route, state, shadowSet);
+    if (district_) {
+        std::set<std::string> have;
+        for (const assets::TrackFileEntry& e : r.files) have.insert(core::toLower(e.name));
+        addOtherRoutes(home, state, shadowSet, have);
+        if (const std::string other = assets::joinedTrack(track_); !other.empty())
+            addJoinedTrack(other, state, shadowSet, have);
+        placed_.clear();
+    }
     reflectionDistance_ = std::sqrt(reflectionDistance_);  // added up squared
 
     // Node hierarchies (.dlh) load under the same test.
@@ -385,8 +391,8 @@ TrackModel::TrackModel(gfx::Device& device, const std::string& installDir, const
                         " spinning nodes");
 }
 
-std::vector<TrackModel::Layer> TrackModel::readLayers(const assets::TrackRoute& route, uint32_t state,
-                                                      size_t& instanceCount, LayerFiles* cache) {
+std::vector<TrackModel::Layer> TrackModel::readLayers(const std::string& track, const assets::TrackRoute& route,
+                                                      uint32_t state, size_t& instanceCount, LayerFiles* cache) {
     std::vector<Layer> layers;
     instanceCount = 0;
     for (const assets::TrackFileEntry& e : route.files) {
@@ -402,11 +408,11 @@ std::vector<TrackModel::Layer> TrackModel::readLayers(const assets::TrackRoute& 
         // states, for the puddles.
         layer.reflected = (e.mask2 & state) != 0;
         layer.firstInstance = instanceCount;
-        const std::string fileName = track_ + "_" + layer.name + ".d8g";
+        const std::string fileName = track + "_" + layer.name + ".d8g";
         const std::string key = core::toLower(fileName);
         if (cache && cache->count(key)) {
             layer.objects = (*cache)[key];
-        } else if (auto data = files_.readLoose(folder_ + fileName)) {
+        } else if (auto data = files_.readLoose("tracks/" + track + "/" + fileName)) {
             try {
                 layer.objects = assets::parseD8g(*data, fileName);
             } catch (const std::exception& ex) {
@@ -697,22 +703,21 @@ void TrackModel::addLayer(const Layer& layer, const std::vector<int32_t>& shadow
     if (skipped) core::logDiagnostic(layer.name + ": " + std::to_string(skipped) + " objects with unused materials");
 }
 
-void TrackModel::addOtherRoutes(size_t first, uint32_t state, const std::string& shadowSet) {
-    const std::string lower = core::toLower(track_);
-    std::set<std::string> have;
-    for (const assets::TrackFileEntry& e : definition_.routes[first].files) have.insert(core::toLower(e.name));
+void TrackModel::addOtherRoutes(const RouteSource& from, uint32_t state, const std::string& shadowSet,
+                                std::set<std::string>& have) {
+    const std::string lower = core::toLower(from.track);
     LayerFiles cache;
-    for (const assets::TrackRoute& r : definition_.routes) {
+    for (const assets::TrackRoute& r : from.definition.routes) {
         if (assets::isReverseRoute(r.world)) continue;
         const std::string base = lower + "_" + core::toLower(r.world.substr(0, r.world.rfind('.')));
         auto d8w = files_.read(base + ".d8w");
         auto d8m = files_.read(base + ".d8m");
         if (!d8w || !d8m) continue;
         size_t instanceCount = 0;
-        std::vector<Layer> layers = readLayers(r, state, instanceCount, &cache);
+        std::vector<Layer> layers = readLayers(from.track, r, state, instanceCount, &cache);
         std::vector<int32_t> shadows;
         try {
-            addMaterials(assets::parseTrackMaterials(*d8m, base + ".d8m"),
+            addMaterials(from, assets::parseTrackMaterials(*d8m, base + ".d8m"),
                          assets::parseTrackTextures(*d8w, base + ".d8w"));
             for (assets::ShadowSet& set : assets::parseShadowSets(*d8w, instanceCount, base + ".d8w")) {
                 if (core::toLower(set.name) == shadowSet) shadows = std::move(set.shadowMaps);
@@ -720,30 +725,73 @@ void TrackModel::addOtherRoutes(size_t first, uint32_t state, const std::string&
         } catch (const std::exception& ex) {
             core::logWarning(ex.what());
         }
+        for (int32_t& map : shadows) {
+            if (map >= 0) map += from.shadows;
+        }
         for (Layer& layer : layers) {
             const std::string name = core::toLower(layer.name);
             if (!have.insert(name + ".lyr").second || !layer.drawn) continue;
             // The races' own: their crowds and the marks of their tyres.
             if (name.find("crowd") != std::string::npos || name.find("skid") != std::string::npos) continue;
-            layer.routesOwn = true;
+            layer.routesOwn = routesWith(from.definition, layer.name) < from.definition.routes.size();
+            for (assets::LayerObject& o : layer.objects) o.material += from.materials;
             addLayer(layer, shadows);
         }
     }
-    placed_.clear();
 }
 
-void TrackModel::addMaterials(const assets::TrackMaterials& materials,
-                              const std::vector<assets::TrackTexture>& textures) {
+void TrackModel::addJoinedTrack(const std::string& track, uint32_t state, const std::string& shadowSet,
+                                std::set<std::string>& have) {
+    const std::string lower = core::toLower(track), folder = "tracks/" + track + "/";
+    files_.mount("tracks/" + track + ".dat");
+    auto tdf = files_.read(lower + ".tdf");
+    auto pool = files_.readLoose(folder + lower + ".d8t");
+    if (!tdf || !pool) {
+        core::logWarning(track_ + ": not joined, files missing for " + track);
+        return;
+    }
+    RouteSource from;
+    from.track = track;
+    from.definition = assets::parseTdf(*tdf, lower + ".tdf");
+    from.materials = uint32_t(trackMaterials_.remap.size());
+    from.textures = uint32_t(texturePool_.size());
+    from.shadows = int32_t(shadowDirectory_.size());
+    texturePool_.insert(texturePool_.end(), pool->begin(), pool->end());
+    auto shd = files_.read(lower + "_" + shadowSet + ".shd");
+    auto shadowPool = files_.readLoose(folder + lower + "_shadowMaps.txb");
+    if (shd && shadowPool) {
+        for (assets::TrackTexture t : assets::parseTrackTextures(*shd, lower + "_" + shadowSet + ".shd")) {
+            t.offset += uint32_t(shadowPool_.size());
+            shadowDirectory_.push_back(t);
+        }
+        shadowPool_.insert(shadowPool_.end(), shadowPool->begin(), shadowPool->end());
+    }
+    addArrowMaterials(from);
+    addOtherRoutes(from, state, shadowSet, have);
+}
+
+void TrackModel::addArrowMaterials(const RouteSource& from) {
+    const auto arrows = assets::readByTrack("arrow-boards.toml");
+    const auto it = arrows.find(core::toLower(from.track));
+    if (it == arrows.end()) return;
+    std::istringstream numbers(it->second);
+    for (uint32_t n; numbers >> n;) arrowMaterials_.insert(from.materials + n);
+}
+
+void TrackModel::addMaterials(const RouteSource& from, const assets::TrackMaterials& materials,
+                              std::vector<assets::TrackTexture> textures) {
     // A track numbers its materials the same in every route; a route's table
     // only lacks those it does not use.
+    for (assets::TrackTexture& t : textures) t.offset += from.textures;
     std::map<uint32_t, int32_t> known;  // by the place in the pool
     for (size_t i = 0; i < textureDirectory_.size(); ++i) known.emplace(textureDirectory_[i].offset, int32_t(i));
-    if (trackMaterials_.remap.size() < materials.remap.size()) trackMaterials_.remap.resize(materials.remap.size(), -1);
+    const size_t count = from.materials + materials.remap.size();
+    if (trackMaterials_.remap.size() < count) trackMaterials_.remap.resize(count, -1);
     for (size_t i = 0; i < materials.remap.size(); ++i) {
-        const int32_t from = materials.remap[i];
-        int32_t& to = trackMaterials_.remap[i];
-        if (to >= 0 || from < 0 || size_t(from) >= materials.materials.size()) continue;
-        assets::TrackMaterial m = materials.materials[size_t(from)];
+        const int32_t index = materials.remap[i];
+        int32_t& to = trackMaterials_.remap[from.materials + i];
+        if (to >= 0 || index < 0 || size_t(index) >= materials.materials.size()) continue;
+        assets::TrackMaterial m = materials.materials[size_t(index)];
         for (int32_t& t : m.textures) {
             if (t < 0 || size_t(t) >= textures.size()) continue;
             const auto [it, isNew] = known.emplace(textures[size_t(t)].offset, int32_t(textureDirectory_.size()));
@@ -752,7 +800,7 @@ void TrackModel::addMaterials(const assets::TrackMaterials& materials,
         }
         to = int32_t(trackMaterials_.materials.size());
         trackMaterials_.materials.push_back(std::move(m));
-        materials_.erase(int32_t(i));  // (asked for before, it was hidden)
+        materials_.erase(int32_t(from.materials + i));  // (asked for before, it was hidden)
     }
 }
 

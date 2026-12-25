@@ -293,14 +293,29 @@ private:
     void addLayer(const Layer& layer, const std::vector<int32_t>& shadowMaps);
     // A route's layers: its .tdf's, read (`cache`: those read before, by file name).
     using LayerFiles = std::map<std::string, std::vector<assets::LayerObject>>;
-    std::vector<Layer> readLayers(const assets::TrackRoute& route, uint32_t state, size_t& instanceCount,
-                                  LayerFiles* cache = nullptr);
+    std::vector<Layer> readLayers(const std::string& track, const assets::TrackRoute& route, uint32_t state,
+                                  size_t& instanceCount, LayerFiles* cache = nullptr);
     // Free roam (while loading): the district, and the triangles drawn so
     // far, as the routes repeat each other's barriers.
     const assets::District* district_ = nullptr;
     std::set<std::array<int, 9>> placed_;
-    void addOtherRoutes(size_t first, uint32_t state, const std::string& shadowSet);
-    void addMaterials(const assets::TrackMaterials& materials, const std::vector<assets::TrackTexture>& textures);
+    // A track whose routes are added: this one, or the one joined to it, whose
+    // materials, textures and shadow maps follow this one's.
+    struct RouteSource {
+        std::string track;
+        assets::TrackDefinition definition;
+        uint32_t materials = 0;  // added to its numbers of them
+        uint32_t textures = 0;   // to their places in the pool
+        int32_t shadows = 0;
+    };
+    // `have`: the layers there already, by file name.
+    void addOtherRoutes(const RouteSource& from, uint32_t state, const std::string& shadowSet,
+                        std::set<std::string>& have);
+    void addJoinedTrack(const std::string& track, uint32_t state, const std::string& shadowSet,
+                        std::set<std::string>& have);
+    void addMaterials(const RouteSource& from, const assets::TrackMaterials& materials,
+                      std::vector<assets::TrackTexture> textures);
+    void addArrowMaterials(const RouteSource& from);
     // What a layer of some routes' own is drawn without: the boxes of what
     // stands in the way (a billboard, a truck: all of a thing goes, whatever
     // objects draw it), and the boards of arrows.
