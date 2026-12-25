@@ -250,6 +250,31 @@ void CarModel::draw(gfx::Device& device) const {
     }
 }
 
+void CarModel::drawGhost(gfx::Device& device, gfx::TextureId tint, const float colour[3], float opacity) const {
+    for (size_t i = 0; i < drawCalls_.size(); ++i) {
+        // (The decals lie on parts drawn already; the lamps' lit meshes on theirs.)
+        const gfx::DrawCall& part = drawCalls_[i];
+        if ((i < hidden_.size() && hidden_[i]) || lamp_[i] || part.blend != gfx::BlendMode::Opaque) continue;
+        gfx::DrawCall call;
+        call.mesh = part.mesh;
+        call.firstIndex = part.firstIndex;
+        call.indexCount = part.indexCount;
+        call.mirrored = part.mirrored;
+        call.model = placement_ * part.model;
+        if (!shownAt(i, call.model)) continue;
+        call.blend = gfx::BlendMode::AlphaBlend;
+        call.shading = gfx::Shading::Unlit;
+        for (int c = 0; c < 3; ++c) call.tint[c] = colour[c];
+        call.tint[3] = opacity * 0.4f;
+        device.draw(call);
+        call.shading = gfx::Shading::Glass;
+        call.texture = tint;
+        call.glass.frontFresnel = 0.0f;
+        call.glass.sideFresnel = opacity;
+        device.draw(call);
+    }
+}
+
 void CarModel::drawSilhouette(gfx::Device& device) const {
     for (gfx::DrawCall call : casterCalls_) {
         call.model = placement_ * call.model;

@@ -98,6 +98,12 @@ public:
     // needed. False when it cannot be written.
     bool writeOwn(const std::string& name, const std::string& section, const std::vector<uint8_t>& data);
 
+    // The best run of race `race` (its number), a ghost to race against
+    // (docs/port/ghosts.md): ghosts\<race>.ghost in Engstrom's copy. None
+    // when there is none; false when it cannot be written.
+    std::optional<std::vector<uint8_t>> readGhost(const std::string& name, int race) const;
+    bool writeGhost(const std::string& name, int race, const std::vector<uint8_t>& run);
+
     // The lap records (SAVE\HS\USERDATA): Engstrom's copy if there is one,
     // else the game's; empty when there is neither.
     std::string recordsPath() const;

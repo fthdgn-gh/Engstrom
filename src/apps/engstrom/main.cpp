@@ -870,6 +870,13 @@ SessionEnd runSession(Session& session) {
                 c.submitRecord = [&](const std::string& world, const std::string& car, float score) {
                     profiles.submitRecord(world, car, score, current);
                 };
+                if (!current.empty() && !c.career) {
+                    const int number = wanted.number;
+                    c.ghost.read = [&, number] { return profiles.readGhost(current, number); };
+                    c.ghost.write = [&, number](const std::vector<uint8_t>& run) {
+                        return profiles.writeGhost(current, number, run);
+                    };
+                }
                 if (frontEnd.online().loggedIn()) {
                     c.reportOnline = [&](const play::TrackSession::Config::OnlineResult& r) {
                         if (r.score > 0)

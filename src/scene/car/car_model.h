@@ -53,6 +53,10 @@ public:
     // Draws it again as `mirror` (applied after its placement) reflects it,
     // e.g. a flip in a floor: the reflection under the turntable's car.
     void drawReflection(gfx::Device& device, const core::Mat4& mirror) const;
+    // Draws it see-through (play::GhostCar), after the opaque scene: its solid
+    // parts in `colour` with glassy edges. `tint`: a texture of the colour with
+    // alpha 0; `opacity` 0..1.
+    void drawGhost(gfx::Device& device, gfx::TextureId tint, const float colour[3], float opacity) const;
     // Its shadow casters (the meshes' groups flagged for it: a low-detail
     // hull and the spoilers), constant white, as placed: the projected
     // shadow's silhouette (scene::ProjectedShadow).

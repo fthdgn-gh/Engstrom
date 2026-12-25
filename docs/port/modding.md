@@ -250,6 +250,11 @@ sprint, showoff) to the main menu's CHALLENGE SERIES with a
 `config/challenge-series.toml`: [challenge-series.md](challenge-series.md).
 The row is there only when a mod brings some; EX's Challenge Series does.
 
+## Ghosts
+
+A mod switches on the ghost of the player's best run, and picks its colour,
+with a `config/ghosts.toml`: [ghosts.md](ghosts.md). EX's Ghosts does.
+
 ## Game modes
 
 A mode mod appears where the game offers its own: Time Trial, for one,

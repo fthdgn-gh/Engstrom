@@ -166,6 +166,15 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         driver_ = std::make_unique<RaceDriver>(device_, c.gameDir, track_->route(), collision_.get(), entries, laps,
                                                c.race != nullptr, car_.get(), &looks);
         logMemory("the race's cars");
+        // The ghost of a race driven alone, where a mod has them (ghosts.md).
+        if (c.ghost.read && c.race && !c.replay && !c.attract && !c.lan && entries.size() == 1) {
+            const game::GhostSettings ghosts = game::readGhostSettings();
+            if (ghosts.on(c.race->finishSpeed > 0.0f ? "SpeedSprint" : c.race->type)) {
+                ghost_ = std::make_unique<GhostCar>(device_, c.gameDir, c.car, looks.empty() ? nullptr : &looks[0],
+                                                    ghosts, c.ghost);
+                logMemory("the ghost");
+            }
+        }
         for (const game::RaceEntry& e : entries) tagStakes_.emplace_back(e.betStake, e.sideBetStake);
         driver_->setAutopilot(c.autopilot);
         driver_->setViewed(c.spectated);
@@ -597,6 +606,7 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
     }
     if (!play) liveResult_.reset();
     driver_->restart(hold, play);
+    if (ghost_ && !play) ghost_->restart();
     const bool solo = config_.race && (config_.race->type == "Solo" || config_.race->type == "TestDrive");
     if (!play && !solo) {
         recording_ = game::Replay{};
@@ -1135,6 +1145,7 @@ TrackSession::Event TrackSession::update(float seconds) {
         const FrameStats::Timer physics(frameStats_, FrameStats::Part::Physics);
         steps.wait();
         driver_->placeModels(seconds);
+        if (ghost_ && live) ghost_->update(driver_->session(), seconds);
         if (lan_) lan_->afterSteps(driver_->session(), false);
     } else {
         renderReflection();
@@ -1624,6 +1635,7 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
         if (car_) car_->setDetailView(frame.cameraPosition, carDetail());
         if (car_ && !playerHidden && !spectating) car_->draw(device_);
         if (driver_) driver_->drawOpponents(device_, hidden);
+        if (ghost_ && !replayScreen_) ghost_->draw(device_, frame.cameraPosition, carDetail());
     }
     if (effects_) {
         const FrameStats::Timer t(frameStats_, FrameStats::Part::Effects);

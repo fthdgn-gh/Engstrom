@@ -31,6 +31,7 @@
 #include "play/depth_of_field.h"
 #include "play/exposure.h"
 #include "play/frame_stats.h"
+#include "play/ghost_car.h"
 #include "play/lan_race.h"
 #include "play/motion_blur.h"
 #include "play/music_player.h"
@@ -122,6 +123,9 @@ public:
         // (docs/formats/race-hud.md, "Lap records"): the route's world, the
         // player's car, the score. None: records are not kept.
         std::function<void(const std::string& world, const std::string& car, float score)> submitRecord;
+        // Where this race's ghost is kept, if a mod has ghosts for its type
+        // (docs/port/ghosts.md). None: no ghost.
+        GhostCar::Store ghost;
         // The online stats (docs/formats/online.md, "What is reported"): a
         // best lap (seconds; top speed mph) or a Show Off score, with the
         // route's world, the car and its bhp. None: not logged in.
@@ -340,6 +344,7 @@ private:
     std::unique_ptr<ControlsScreen> secondControls_;
     void secondControlsSaved();
     std::unique_ptr<RaceDriver> driver_;
+    std::unique_ptr<GhostCar> ghost_;
     game::Replay recording_, lastRace_;  // the race as driven; what REPLAY plays
     SprintSeries sprintSeries_;
     std::unique_ptr<RaceScreen> screen_;

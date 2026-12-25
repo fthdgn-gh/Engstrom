@@ -16,6 +16,7 @@ add_library(engstrom_play STATIC
     front_end_window.cpp
     game_folder.cpp
     game_install.cpp
+    ghost_car.cpp
     hud.cpp
     lan_car.cpp
     lan_race.cpp

@@ -135,6 +135,11 @@ target_link_libraries(damage_test PRIVATE engstrom_game)
 target_compile_options(damage_test PRIVATE ${ENGSTROM_WARNINGS})
 add_test(NAME damage COMMAND damage_test)
 
+add_executable(ghost_test ghost_test.cpp)
+target_link_libraries(ghost_test PRIVATE engstrom_game)
+target_compile_options(ghost_test PRIVATE ${ENGSTROM_WARNINGS})
+add_test(NAME ghost COMMAND ghost_test)
+
 add_executable(replay_file_test replay_file_test.cpp)
 target_link_libraries(replay_file_test PRIVATE engstrom_game)
 target_compile_options(replay_file_test PRIVATE ${ENGSTROM_WARNINGS})

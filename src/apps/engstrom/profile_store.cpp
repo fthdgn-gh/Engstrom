@@ -508,4 +508,24 @@ bool ProfileStore::writeOwn(const std::string& name, const std::string& section,
     return true;
 }
 
+std::optional<std::vector<uint8_t>> ProfileStore::readGhost(const std::string& name, int race) const {
+    const auto profile = find(name);
+    if (!profile || !profile->own) return std::nullopt;
+    const fs::path file = profile->folder / "ghosts" / (std::to_string(race) + ".ghost");
+    std::error_code ec;
+    if (!fs::exists(file, ec)) return std::nullopt;
+    return core::GameFiles::readFile(file.string());
+}
+
+bool ProfileStore::writeGhost(const std::string& name, int race, const std::vector<uint8_t>& run) {
+    const auto copy = ownCopy(name);
+    if (!copy) return false;
+    const fs::path folder = *copy / "ghosts";
+    std::error_code ec;
+    fs::create_directories(folder, ec);
+    if (!ec && writeFile(folder / (std::to_string(race) + ".ghost"), run)) return true;
+    core::logWarning("profile " + name + ": cannot write a ghost in " + folder.string());
+    return false;
+}
+
 } // namespace engstrom
