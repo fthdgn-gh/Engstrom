@@ -1,6 +1,7 @@
 #include "career_host_screens.h"
 
 #include "assets/frontend/high_scores.h"
+#include "assets/frontend/languages.h"
 #include "career_text.h"
 #include "core/text.h"
 #include "game/hud/accessibility.h"
@@ -58,8 +59,16 @@ void CareerHostScreens::begin(game::career::Career& career, game::career::Date d
 }
 
 CareerHostScreens::Choice CareerHostScreens::refuse(int error) {
-    refusal_ = error == 5 ? 1996 : 476 + error;
+    refusal_ = error == 6   ? assets::portText("hosting.no-more-pinks")
+               : error == 7 ? assets::portText("hosting.garage-full")
+               : error == 9 ? assets::portText("hosting.no-pinks-yet")
+               : error == 8 ? assets::portText("hosting.no-car")
+                            : line(error == 5 ? 1996 : 476 + error);
     return Choice::Refused;
+}
+
+std::string CareerHostScreens::typeText(int type) const {
+    return (hosting_->pinkSlip ? line(141) + ": " : std::string()) + line(140 + type);
 }
 
 std::string CareerHostScreens::cost() const {
@@ -117,7 +126,7 @@ void CareerHostScreens::showSetup(play::FrontEndWindow& w) {
     const std::string crew =
         h.location == 0 && !career_->playerCrew().name.empty() ? career_->playerCrew().name : line(108 + h.location);
     const int district = l.file.circuits.empty() ? 0 : d.districtOf(l.file.circuits[0].track);
-    s.setText("TYPETEXT", line(140 + h.meetType));
+    s.setText("TYPETEXT", typeText(h.meetType));
     s.setText("LOCATIONTEXT", crew + " (" + line(575 + district) + ")");
     colour(w, "LOCATIONTEXT", error == 1 ? kRed : kWhite);
     s.setText("BHPTEXT", line(604 + h.carClass) + " (" + std::to_string(careerClassLow(h.carClass)) + " - " +
@@ -135,7 +144,7 @@ void CareerHostScreens::showSetup(play::FrontEndWindow& w) {
     colour(w, "CASHVALUE", error == 2 ? kRed : kWhite);
     const int coming = h.attendance();
     s.setText("ATTENDANCE", std::to_string(coming));
-    colour(w, "ATTENDANCE", coming < 2 ? kRed : kWhite);
+    colour(w, "ATTENDANCE", coming < h.crewsNeeded() ? kRed : kWhite);
     for (const std::string& id : setupFocus_->buttons()) s.setHighlighted(id, setupFocus_->focused(id));
 }
 
@@ -195,7 +204,7 @@ void CareerHostScreens::showRace(play::FrontEndWindow& w) {
     scene::UiScreen& s = w.screen();
     const game::career::Hosting& h = *hosting_;
     const bool sprint = h.raceType == 5, circuit = h.raceType == 4;
-    s.setText("TYPETEXT", line(140 + h.raceType));
+    s.setText("TYPETEXT", typeText(h.raceType));
     s.setText("ROUTETEXT", routeText(false));
     colour(w, "ROUTETEXT", sprint ? kGrey : kWhite);
     // The laps and length (miles x 0.625 when the units say so).
@@ -211,22 +220,32 @@ void CareerHostScreens::showRace(play::FrontEndWindow& w) {
     s.setText("LAPSTEXT", circuit ? length(h.laps(), float(h.laps()) * km) : length(1, km));
     colour(w, "LAPSTEXT", circuit ? kWhite : kGrey);
     // A sprint takes one driver a crew.
-    if (sprint) hosting_->drivers = 1;
-    s.setText("NUMCREWTEXT", line(491 + h.drivers));
-    colour(w, "NUMCREWTEXT", sprint ? kGrey : kWhite);
+    if (sprint || h.pinkSlip) hosting_->drivers = 1;
+    if (h.pinkSlip) {
+        // CREW NUMBER is the crew to race.
+        const int error = h.raceError();
+        s.setText("CREWNUM", assets::portText("hosting.rival"));
+        s.setText("NUMCREWTEXT", line(108 + h.rival));
+        colour(w, "NUMCREWTEXT", error == 6 || error == 9 ? kRed : kWhite);
+    } else {
+        s.setText("CREWNUM", s.caption(5));  // its own
+        s.setText("NUMCREWTEXT", line(491 + h.drivers));
+        colour(w, "NUMCREWTEXT", sprint ? kGrey : kWhite);
+    }
     // "1st $3,000", "2nd ...", "3rd ...".
     const auto prizes = h.prizes();
     for (int i = 0; i < 3; ++i) {
         s.setText("PRIZEMONEYTEXT" + std::to_string(i + 1),
-                  std::to_string(i + 1) + line(37 + i) + " $" +
-                      core::withThousands(career_->data().options.prize(prizes[size_t(i)])));
+                  h.pinkSlip ? (i == 0 ? line(141) : std::string())
+                             : std::to_string(i + 1) + line(37 + i) + " $" +
+                                   core::withThousands(career_->data().options.prize(prizes[size_t(i)])));
     }
     s.setText("COSTVALUE", careerMoney(h.trackCost()));
     s.setText("CASHVALUE", careerMoney(career_->state().player.money));
     colour(w, "CASHVALUE", h.raceError() == 2 ? kRed : kWhite);
     const int coming = h.attendance();
     s.setText("ATTENDANCE", std::to_string(coming));
-    colour(w, "ATTENDANCE", coming < 2 ? kRed : kWhite);
+    colour(w, "ATTENDANCE", coming < h.crewsNeeded() ? kRed : kWhite);
     for (const std::string& id : raceFocus_->buttons()) s.setHighlighted(id, raceFocus_->focused(id));
 }
 
@@ -278,14 +297,15 @@ void CareerHostScreens::showSummary(play::FrontEndWindow& w) {
     const game::career::CrewData& l = d.crews[size_t(h.location)];
     const int district = l.file.circuits.empty() ? 0 : d.districtOf(l.file.circuits[0].track);
     s.setText("LOCATION", line(575 + district));
-    s.setText("EVENT", line(140 + h.meetType));
+    s.setText("EVENT", line(h.pinkSlip ? 141 : 140 + h.meetType));
     s.setText("RACE1TYPE", line(140 + h.raceType));
     s.setText("RACE1ROUTE", routeText(true));
     s.setText("RACE1LAPS", h.raceType == 4 ? std::to_string(h.laps()) : "-");
-    s.setText("RACE1NUMCREW", std::to_string(h.drivers));
+    s.setText("RACE1NUMCREW", h.pinkSlip ? line(108 + h.rival) : std::to_string(h.drivers));
     const auto prizes = h.prizes();
     const char* ids[3] = {"RACE11ST", "RACE12ND", "RACE13RD"};
-    for (int i = 0; i < 3; ++i) s.setText(ids[i], thousands(career_->data().options.prize(prizes[size_t(i)])));
+    for (int i = 0; i < 3; ++i)
+        s.setText(ids[i], h.pinkSlip ? "" : thousands(career_->data().options.prize(prizes[size_t(i)])));
     s.setText("COSTVALUE", careerMoney(h.trackCost()));
     const int error = h.finalError();
     s.setText("CASHVALUE", careerMoney(career_->state().player.money));

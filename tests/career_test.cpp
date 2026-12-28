@@ -517,6 +517,9 @@ int main() {
             h.change(HS::Prize, 1);
             h.change(HS::Prize, 1);
             check(h.prizeTier == 6, "hosting: the prize tier stops at 6 from below");
+            Hosting plain(career, s.clock.today);
+            plain.change(HS::MeetType, 1), plain.change(HS::MeetType, 1), plain.change(HS::MeetType, 1);
+            check(plain.meetType == 5 && !plain.pinkSlip, "hosting: no pink slips without a mod");
         }
 
         const std::vector<uint8_t> bytes = writeCareerSave(s);
@@ -694,6 +697,87 @@ int main() {
             for (size_t i = 0; inOrder && i < cars; ++i)
                 inOrder = result.places()[i].crew == meeting.grid()[i].crew && result.places()[i].out == (i > 0);
             check(inOrder, "eliminations: the first car out comes last");
+        }
+    }
+    {
+        // Pink slips hosted, where a mod offers them.
+        auto data = madeUpData();
+        addCareerOptions(data->options, "host-pink-slips = true", "a");
+        core::CrtRandom random(5);
+        Career career(data, random);
+        career.startNew("Player");
+        CareerState& s = career.state();
+        s.player.introPending = 0;
+        for (Event& e : s.events) e = Event{};
+        s.player.money = 100000;
+        using HS = Hosting::Setting;
+        Hosting h(career, career.nextFreeDay());
+        for (int i = 0; i < 4; ++i) h.change(HS::MeetType, 1);
+        const int best = h.carClass;
+        check(h.pinkSlip && h.meetType == 4 && h.location == 0 && h.attendance() == 1,
+              "hosted pink slip: a circuit on the player's own turf");
+        for (int c = 1; c < kCrews; ++c) s.crews[size_t(c)].rights = {1, 1, 0, 0};
+        h.rival = 1;
+        h.change(HS::Drivers, 1);
+        check(h.rival == 2 && h.drivers == 1 && h.meetError() == 0 && h.raceError() == 9,
+              "hosted pink slip: the crew chosen, by its right");
+        s.crews[2].rights.fill(0);
+        data->options.pinkSlipsAnyCrew = true;
+        Event pink;
+        pink.pinkSlip = 1;
+        pink.host = 2;
+        pink.type = int(EventType::Circuit);
+        pink.carClass = best;
+        pink.race.driversPerCrew = 1;
+        const bool any = h.raceError() == 0 && career.entry(pink).reason == 6;
+        data->options.pinkSlipsAnyCrew = false;
+        check(any && h.raceError() == 9 && !career.entry(pink).allowed,
+              "hosted pink slip: any crew, only by the option");
+        s.crews[2].rights = {1, 1, 1, 0};
+        s.crews[2].pinkSlips = 3;
+        const bool raced = h.raceError() == 6;
+        s.crews[2].pinkSlips = 0;
+        h.location = 2;
+        const bool noHost = h.meetError() == 1;
+        h.location = 0;
+        h.carClass = 0;
+        const bool noCar = h.meetError() == 8;
+        h.carClass = best;
+        check(raced && noHost && noCar && h.meetError() == 0 && h.raceError() == 0, "hosted pink slip: what stops it");
+        // For a make the player's own car is not of.
+        h.criteriaType = 2;
+        int wanted = 0;
+        for (const CrewCar& c : career.crewCars(1)) {
+            const int make = data->cars[size_t(c.car)].make;
+            bool mine = false;
+            for (const CrewCar& g : career.crewCars(0)) mine |= data->cars[size_t(g.car)].make == make;
+            if (c.carClass == best && make > 0 && !mine) wanted = make;
+        }
+        check(wanted > 0, "hosted pink slip: a make to race for");
+        h.make = wanted;
+        h.startRace();
+        h.lapsIndex = 1;
+        const int laps = h.laps();
+        const int cost = h.trackCost(), money = s.player.money;
+        const int slot = h.meetError() == 0 && h.finalError() == 0 ? h.create() : -1;
+        check(slot >= 0, "hosted pink slip: made");
+        if (slot >= 0) {
+            const Event& e = s.events[size_t(slot)];
+            check(e.pinkSlip && e.host == 2 && e.location == 0 && e.fee == 0 && e.race.cars == 2 && e.race.crews[0] &&
+                      e.race.crews[2] && e.race.prizes[0] == 0 && e.race.laps == laps && e.date == s.clock.today &&
+                      s.player.money == money - cost,
+                  "hosted pink slip: the crew's event, today, for the track's cost");
+            Meeting meeting(career, slot);
+            const bool enters = meeting.canEnter() && !meeting.enter() && !meeting.eligibleCars().empty();
+            check(enters, "hosted pink slip: entered in a car of another make");
+            if (enters) {
+                meeting.chooseCars({meeting.eligibleCars().front()});
+                meeting.buildGrid();
+                bool right = meeting.grid().size() == 2;
+                for (const auto& g : meeting.grid())
+                    right = right && (g.crew == 0 || (g.crew == 2 && data->cars[size_t(g.carTable)].make == wanted));
+                check(right, "hosted pink slip: the leader brings the make asked for");
+            }
         }
     }
     {

@@ -46,8 +46,9 @@ public:
     Choice stepSummary(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds);
     void animate(float seconds);
 
-    // Choice::Refused: the box's line (476 + the error, 1996 for no cars).
-    int refusal() const { return refusal_; }
+    // Choice::Refused: the box's text (line 476 + the error, 1996 for no
+    // cars; a pink slip's own).
+    const std::string& refusal() const { return refusal_; }
     // "Create event. Cost: " + this.
     std::string cost() const;
     // YES: the event made and the clock walked to it; its slot (-1 none).
@@ -61,6 +62,7 @@ private:
     void showMap(play::FrontEndWindow& w, bool route);
     void colour(play::FrontEndWindow& w, const char* id, uint32_t argb) const;
     std::string routeText(bool shortForm) const;
+    std::string typeText(int type) const;  // "Circuit", "Pink slip: Circuit"
     Choice refuse(int error);
 
     gfx::Device& device_;
@@ -72,7 +74,7 @@ private:
     std::unique_ptr<game::career::Hosting> hosting_;
     std::unique_ptr<frontend::ButtonFocus> setupFocus_, raceFocus_;  // kept between visits, as the windows
     std::unique_ptr<play::RoutePreview> map_;
-    int refusal_ = 0;
+    std::string refusal_;
 };
 
 } // namespace engstrom

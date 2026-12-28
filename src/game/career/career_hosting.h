@@ -17,7 +17,11 @@ public:
     Date date() const { return date_; }
 
     // The meet's settings (CMSHostMeetingSetup); new each time it opens.
-    int meetType = 3;      // 3 point-to-point, 4 circuit, 5 sprint
+    int meetType = 3;  // 3 point-to-point, 4 circuit, 5 sprint
+    // A pink slip of that type, one-on-one with a rival crew's leader; the
+    // class is both cars', the criterion the rival's alone. Engstrom's own,
+    // after SPRINT where a mod offers it (docs/port/career-options.md).
+    bool pinkSlip = false;
     int location = 0;      // the crew whose district it is in (0..8)
     int criteriaType = 0;  // 0 none, 1 a country, 2 a make
     int country = 1, make = 1;
@@ -27,6 +31,7 @@ public:
     int route = 0;
     int lapsIndex = 0;  // into the laps choices
     int drivers = 1;    // per crew
+    int rival = 1;      // a pink slip's crew (1..8), changed as the drivers are
     int prizeTier = 0;
 
     // The race's settings start from the meet's (the prize tier is the
@@ -40,9 +45,11 @@ public:
 
     // What stops it, in the game's codes: 0 none, 1 no HOST right or under
     // 1000 respect with the location's crew, 2 not enough money, 4 fewer
-    // than 2 crews coming, 5 no rival car meets the criterion.
+    // than 2 crews coming, 5 no rival car meets the criterion. A pink slip's
+    // own: 6 the crew has raced for its three, 7 the garage is full, 8 no car
+    // of the class in it, 9 no PINK SLIP right with the crew.
     int meetError() const;
-    int raceError() const;
+    int raceError() const;  // (a pink slip's crew too)
     int finalError() const;
     int trackCost() const;
     std::array<int, 3> prizes() const;
@@ -51,6 +58,7 @@ public:
     float routeKm() const;
     // The crews that would come (1..8 flags) and how many.
     int attendance(std::array<bool, kCrews>* coming = nullptr) const;
+    int crewsNeeded() const { return pinkSlip ? 1 : 2; }
 
     // "Create event": the cost paid, the event made and the clock walked
     // to it. Its slot, -1 when the list is full.
@@ -58,6 +66,8 @@ public:
 
 private:
     Event meetRecord() const;
+    int rivalWould(int crew) const;  // 0: race for pinks; else why not
+    int place(const Event& e);       // into the list, the clock walked to it
     bool comes(int crew, const Event& e) const;
 
     Career& career_;

@@ -542,13 +542,15 @@ Entry Career::entry(const Event& e) const {
     const bool showOff = e.type == int32_t(EventType::ShowOff);
     if (e.closed) return {false, 5};
     if (state_.garage.empty() && showOff) return {false, 2};
-    if (!host.rights[0] && !e.crewChallenge && !(showOff && e.host <= 4)) return {false, 3};
+    const bool anyCrew = e.pinkSlip && data_->options.pinkSlipsAnyCrew;
+    if (!host.rights[0] && !anyCrew && !e.crewChallenge && !(showOff && e.host <= 4)) return {false, 3};
     if (e.race.driversPerCrew > mates) return {true, 7};
     if (state_.player.money < feeOf(e)) return {true, 4};
-    if (!host.rights[1] && !e.crewChallenge) return {true, host.rights[0] && !showOff ? 0 : 6};
+    if (!host.rights[1] && !anyCrew && !e.crewChallenge) return {true, host.rights[0] && !showOff ? 0 : 6};
     const int drivers = e.race.driversPerCrew;
-    if (countCars(0, e, e.country, 0, 0) < drivers || countCars(0, e, 0, e.make, 0) < drivers ||
-        countCars(0, e, 0, 0, e.model) < drivers)
+    // (A hosted pink slip's criterion is the rival's car's: career-options.md.)
+    if (!e.pinkSlip && (countCars(0, e, e.country, 0, 0) < drivers || countCars(0, e, 0, e.make, 0) < drivers ||
+                        countCars(0, e, 0, 0, e.model) < drivers))
         return {true, 1};
     // Open: the game's tests on prototype cars and on cars of the class run
     // hidden code; the port takes a failure as reason 1.

@@ -13,6 +13,7 @@ prices       = 1.0  # 0.1 to 10 times what things cost and cars sell for
 respect-gain = 1.0  # 0.1 to 10 times the respect earned
 respect-loss = 1.0  # 0 to 10 times the respect lost
 starting-money = 40000  # 5000 to 10000000, a new career's
+host-pink-slips = false  # true: HOST offers pink slips; "any": with every crew, whatever its rights
 ```
 
 - **Prices:** cars, parts, tuning packs, styling, paint, repairs, phones,
@@ -21,6 +22,19 @@ starting-money = 40000  # 5000 to 10000000, a new career's
 - **Starting money:** only as a new career begins. The game's bail-out (no car
   and less than $30,000 as the hub opens: made $30,000) gives no more than it,
   else a poorer start would be topped up at once.
+- **Hosted pink slips:** three more MEET TYPES after SPRINT, a pink slip of each
+  type (`game::career::Hosting::pinkSlip`), on the player's own turf unless
+  another LOCATION is picked (that crew's HOST right, as for any meet). CAR
+  CLASS is both cars'; the criterion (country, make) the rival's car's alone,
+  so that the player picks what to race for. On the race's page CREW NUMBER
+  becomes RIVAL CREW, its leader one-on-one, beside the route and laps. It
+  takes what RACE FOR PINKS on the phone does (the crew's PINK SLIP right, fewer
+  than three of its cars taken, room in the garage), a car of the class, and
+  the track's cost. The event is the crew's, as one booked on the phone, dark,
+  without a fee or prizes, and the save's own format holds it; the leader's
+  scene, where the player can still back out, and the handover are the game's.
+  With `"any"` no right of the crew's is asked for a pink slip, hosted or
+  booked.
 - **Not changed:** side bets and stakes (the player's own gamble), the
   respect at which a crew gives its rights.
 - **Respect:** races, side bets, damage, calls refused and events left, the

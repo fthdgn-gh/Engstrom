@@ -662,10 +662,7 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
             out += strings_[size_t(careerBoxLine_)];
         if (what == "shop_none") out += shop_.noPacksText();
         if (what == "shop_buy") out += shop_.buyText();
-        if (what == "host_refusal") {
-            const int l = host_.refusal();
-            if (l > 0 && size_t(l) < strings_.size()) out += strings_[size_t(l)];
-        }
+        if (what == "host_refusal") out += host_.refusal();
         // The LAN game's CHANGE CAR: "Back out" "?" then ARE YOU SURE? under it.
         if (what == "back_out") {
             out += "?";

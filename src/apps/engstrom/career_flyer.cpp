@@ -85,7 +85,7 @@ void fillCareerFlyer(play::FrontEndWindow& w, game::career::Career& career, cons
         text("FLYERPROT", line(1814));
         show("FLYERPROT", true);
     }
-    if (e.country && e.host != 0) {
+    if (e.country && e.host != 0 && !e.pinkSlip) {
         main = "ui_flyer_CarSponsor";
         show("FLYERCARTERRITORY", true);
         s.setTexture("FLYERCARTERRITORY", e.country == 2   ? "ui_flag_usa"
@@ -97,7 +97,7 @@ void fillCareerFlyer(play::FrontEndWindow& w, game::career::Career& career, cons
                                            "ui_Nissan",  "ui_Subaru",  "ui_Ford",   "ui_Fiat",       "ui_VW",
                                            "ui_Peugeot", "ui_Renault", "ui_opel",   "ui_Chevy",      "ui_Pontiac",
                                            "ui_Dodge",   "ui_Holden",  "ui_Acura"};
-    if (e.make && e.host != 0) {
+    if (e.make && e.host != 0 && !e.pinkSlip) {
         main = "ui_flyer_CarSponsor";
         show("FLYERCARMAKE", true);
         s.setTexture("FLYERCARMAKE", e.make >= 0 && e.make < 18        ? std::string(kMakes[e.make])

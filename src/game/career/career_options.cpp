@@ -49,6 +49,15 @@ void addCareerOptions(CareerOptions& to, const std::string& text, const std::str
             to.startingMoney = int(*v);
             continue;
         }
+        if (key == "host-pink-slips") {
+            const auto on = value.value_exact<bool>();
+            const auto crews = value.value_exact<std::string>();
+            if (!on && (!crews || *crews != "any"))
+                core::configError(value, source, "host-pink-slips: expected true, false or \"any\"");
+            to.hostPinkSlips = on.value_or(true);
+            to.pinkSlipsAnyCrew = crews.has_value();
+            continue;
+        }
         float* field = key == "prizes"         ? &to.prizes
                        : key == "prices"       ? &to.prices
                        : key == "respect-gain" ? &to.respectGain

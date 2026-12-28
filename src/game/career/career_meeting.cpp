@@ -44,9 +44,9 @@ void Meeting::findEligible() {
     for (size_t i = 0; i < s.garage.size(); ++i) {
         const CrewCar& c = career_.crewCars(0)[i];
         const CareerCar& info = d.cars[size_t(c.car)];
-        const bool fits = (!e.country || info.country == e.country) && (!e.make || info.make == e.make) &&
-                          (!e.model || c.car == e.model) && (!e.prototype || c.prototypeParts > 3) &&
-                          classFits(c.carClass, e.carClass);
+        const bool fits = (!e.country || e.pinkSlip || info.country == e.country) &&
+                          (!e.make || e.pinkSlip || info.make == e.make) && (!e.model || c.car == e.model) &&
+                          (!e.prototype || c.prototypeParts > 3) && classFits(c.carClass, e.carClass);
         if (all || fits) eligible_.push_back(int(i));
     }
     std::stable_sort(eligible_.begin(), eligible_.end(),
@@ -60,7 +60,8 @@ bool Meeting::canEnter() const {
     const int drivers = e.race.driversPerCrew;
     if (int(eligible_.size()) < drivers || s.player.mateCount < drivers) return false;
     const CrewState& host = s.crews[e.host];
-    if (!host.rights[1] && e.type != int(EventType::ShowOff) && !e.crewChallenge) return false;
+    const bool anyCrew = e.pinkSlip && career_.data().options.pinkSlipsAnyCrew;
+    if (!host.rights[1] && !anyCrew && e.type != int(EventType::ShowOff) && !e.crewChallenge) return false;
     const Entry x = career_.entry(e);
     if (!x.allowed || x.reason == 0 || x.reason == 1 || x.reason == 7) return false;
     return s.player.money >= career_.feeOf(e) || e.host == 0;
@@ -202,6 +203,19 @@ int Meeting::pickRivalCar(int crew) {
             }
             return index;
         }
+    }
+    // A hosted pink slip is for the car asked for, whatever its power and
+    // drive (docs/port/career-options.md).
+    if (e.pinkSlip && (e.country || e.make)) {
+        std::vector<int> fits;
+        for (int i = 0; i < n; ++i) {
+            const CrewCar& c = pool[size_t(i)];
+            const CareerCar& info = d.cars[size_t(c.car)];
+            if ((!e.country || e.country == info.country) && (!e.make || e.make == info.make) &&
+                classFits(c.carClass, e.carClass) && !(e.type == int(EventType::Sprint) && c.car == kCharger))
+                fits.push_back(i);
+        }
+        if (!fits.empty()) return fits[size_t(career_.random().below(int(fits.size())))];
     }
     return 0;
 }
