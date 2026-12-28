@@ -472,7 +472,13 @@ void ArcadeScreens::openResults(play::FrontEndWindow& w) {
     if (news_.seriesComplete) title = kComplete;
     if (news_.newSeries) title = kNewSeries;
     if (news_.finalRaceUnlocked) title = kFinal;
-    if (news_.arcadeComplete) title = kArcade;
+    if (news_.arcadeComplete) {
+        // A mod's hidden series open then: say so, it is not over yet.
+        bool hidden = false;
+        for (int s = 0; challenges_ && s < progress_->seriesCount(); ++s)
+            hidden = hidden || progress_->kind(s) == game::ArcadeProgress::Kind::Developer;
+        title = hidden ? kNewSeries : kArcade;
+    }
     if (challenges_) w.screen().setText("TITLE", menuName());  // the game's: ARCADE RESULTS
     const bool allChallenges = challenges_ && challenges_->menu.empty() && news_.arcadeComplete;
     w.screen().setText("TITLE2", allChallenges ? assets::portText("challenges.complete") : title ? line(title) : "");

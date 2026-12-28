@@ -334,6 +334,17 @@ void testArcadeSeries() {
     p = game::challengeProgress(steps, {});
     check(p.open(1) && p.locked(1, 1), "all_open: every series, still a race at a time");
 
+    // A ladder's hidden series: every normal race won opens its first race.
+    assets::ChallengeList secret;
+    assets::addArcadeSeries(secret, menu + "ladder = true\n" + arcadeSeries("a", stunt) + opens("b", "bonus"), "test");
+    p = game::challengeProgress(secret, {"a/1", "a/2", "a/3", "a/4"});
+    check(!p.shown(1) && !p.open(1), "a ladder's bonus series is hidden");
+    last = p.won(0, 4);
+    check(last.arcadeComplete && p.shown(1) && p.open(1) && !p.locked(1, 0) && p.locked(1, 1),
+          "the last normal race won: the bonus series' first race opens");
+    p.won(1, 0);
+    check(!p.locked(1, 1) && p.locked(1, 2), "and it is a ladder too");
+
     bool unnamed = false;
     try {
         assets::addArcadeList(lists, {arcadeSeries("d", stunt), "three: config/arcade-series.toml"});
