@@ -56,10 +56,9 @@ CustomPage nextCustomPage(CustomType type, CustomPage page, bool pointToPoint, i
                 default:
                     return P::Go;
             }
-        case CustomType::Championship:  // (its routes are drawn)
-            if (page == P::District) return P::Races;
-            if (page == P::Races) return P::Laps;
-            return nextCustomPage(CustomType::Race, page, false);
+        case CustomType::Championship:  // (the district and the route once for each race)
+            if (page == P::Races) return P::District;
+            return nextCustomPage(CustomType::Race, page, pointToPoint);
         case CustomType::Sprint:
             switch (page) {
                 case P::District:
@@ -101,8 +100,8 @@ std::optional<CustomPage> previousCustomPage(CustomType type, CustomPage page) {
     using P = CustomPage;
     switch (type) {
         case CustomType::Championship:
-            if (page == P::Laps) return P::Races;
-            if (page == P::Races) return P::District;
+            if (page == P::Races) return std::nullopt;
+            if (page == P::District) return P::Races;
             return previousCustomPage(CustomType::Race, page);
         case CustomType::Elimination:
             if (page == P::TimeOfDay) return P::Route;

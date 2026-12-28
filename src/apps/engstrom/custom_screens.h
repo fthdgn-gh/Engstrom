@@ -214,6 +214,13 @@ private:
     core::GameFiles uiFiles_;  // ui.dat (the logos)
     std::unique_ptr<game::RaceSpec> race_;
     std::unique_ptr<game::Championship> championship_;
+    // Its setup: each race's route as chosen, and the one being chosen.
+    std::vector<std::string> cupRoutes_;
+    size_t cupRace_ = 0;
+    uint32_t cupSeed_ = 1;   // draws the suggestions
+    bool cupTitle_ = false;  // the title says which race
+    void openCupRace(size_t race);
+    int districtOf(const std::string& route);
     // Split screen's car screen, each player's (their own colours and mods
     // by car, as each has their own car list in the game).
     struct SplitPlayer {

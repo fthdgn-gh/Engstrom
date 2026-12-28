@@ -20,8 +20,8 @@ namespace game {
 // mod's config/free-roam.toml says `offered = true`.
 // Elimination: likewise, a race (docs/port/elimination.md) where a mod's
 // config/elimination.toml says so; its cars set its laps.
-// Championship: likewise, races over the district's routes for points
-// (docs/port/championship.md, config/championship.toml): no route page.
+// Championship: likewise, several races for points (docs/port/championship.md,
+// config/championship.toml), each on its own route.
 enum class CustomType { Race, Sprint, ShowOff, Solo, FreeRoam, Elimination, Championship };
 struct FreeRoamSettings {
     bool offered = false;
@@ -30,7 +30,7 @@ struct FreeRoamSettings {
 FreeRoamSettings readFreeRoamSettings();
 
 // The setup wizard's pages. Go: the race starts.
-// Races: a championship's (last: the LAN game sends the pages by number).
+// Races: a championship's, its first page (last: the LAN game sends the pages by number).
 enum class CustomPage { District, Route, Laps, TimeOfDay, Weather, Cars, Go, Races };
 
 // A route's kind by its world's name: "cruise" a Show Off route, "sprint"

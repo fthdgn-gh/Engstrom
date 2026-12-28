@@ -120,7 +120,7 @@ bool isElimination(const Career& career, const Event& e) {
 bool isChampionship(const Career& career, const Event& e) {
     const ChampionshipSettings& c = career.data().championships;
     if (e.host == 0) {
-        const int races = e.prizePart - kHostedChampionship;
+        const int races = (e.prizePart & 0xff) - kHostedChampionship;
         return c.hosting && circuitOrPointToPoint(e) && races >= 2 && races <= 6 && hostedAs(e, e.prizePart);
     }
     // (Other bits than an elimination's: the two are drawn apart.)
@@ -130,7 +130,7 @@ bool isChampionship(const Career& career, const Event& e) {
 
 int championshipRaces(const Career& career, const Event& e) {
     if (!isChampionship(career, e)) return 1;
-    if (e.host == 0) return e.prizePart - kHostedChampionship;
+    if (e.host == 0) return (e.prizePart & 0xff) - kHostedChampionship;
     const std::vector<int>& races = career.data().championships.races;
     return races[size_t(eventHash(e) >> 24) % races.size()];
 }
@@ -142,9 +142,23 @@ int prizeOf(const Career& career, const Event& e, int place) {
     return d.options.prize(int(std::lround(float(e.race.prizes[size_t(place)]) * share)));
 }
 
-Championship careerChampionship(const Career& career, const Event& e, const std::vector<std::string>& routes) {
-    const CareerData& data = career.data();
-    const CrewData& district = data.crews[size_t(e.host != 0 ? e.host : e.location)];
+void setHostedRoutes(Event& e, const std::vector<int>& ids) {
+    // Seven bits each, from bit 8: three in the prize's category, two in its part.
+    for (size_t i = 0; i < ids.size() && i < 5; ++i) {
+        int32_t& field = i < 3 ? e.prizeCategory : e.prizePart;
+        const int shift = 8 + 7 * int(i % 3);
+        const int id = ids[i] > 0 && ids[i] < 128 ? ids[i] : 0;
+        field = (field & ~(127 << shift)) | (id << shift);
+    }
+}
+
+int hostedRoute(const Event& e, int race) {
+    if (race < 1 || race > 5) return 0;
+    return ((race <= 3 ? e.prizeCategory : e.prizePart) >> (8 + 7 * ((race - 1) % 3))) & 127;
+}
+
+std::vector<int> championshipRouteIds(const Career& career, const Event& e, const std::vector<std::string>& routes) {
+    const CrewData& district = career.data().crews[size_t(e.host != 0 ? e.host : e.location)];
     const auto name = [&](int id) { return id > 0 && size_t(id) < routes.size() ? routes[size_t(id)] : std::string(); };
     std::vector<std::string> pool;
     for (const auto* list : {&district.circuits, &district.p2p}) {
@@ -153,12 +167,26 @@ Championship careerChampionship(const Career& career, const Event& e, const std:
             if (!world.empty() && std::find(pool.begin(), pool.end(), world) == pool.end()) pool.push_back(world);
         }
     }
+    std::vector<int> ids;
+    for (const std::string& world :
+         championshipRoutes(name(e.race.routeId), pool, championshipRaces(career, e), eventHash(e))) {
+        const int chosen = e.host == 0 ? hostedRoute(e, int(ids.size())) : 0;
+        ids.push_back(!name(chosen).empty() ? chosen
+                                            : int(std::find(routes.begin(), routes.end(), world) - routes.begin()));
+    }
+    return ids;
+}
+
+Championship careerChampionship(const Career& career, const Event& e, const std::vector<std::string>& routes) {
+    std::vector<std::string> worlds;
+    for (const int id : championshipRouteIds(career, e, routes)) worlds.push_back(routes[size_t(id)]);
     // The player's own meet has the laps they chose; a crew's about half of
     // the event's in each race, so that all of them are not too long.
     const bool circuit = e.type == int(EventType::Circuit);
-    const int laps = !circuit ? 2 : e.host == 0 ? std::max<int>(1, e.race.laps) : std::max(2, (e.race.laps + 1) / 2);
-    return Championship(championshipRoutes(name(e.race.routeId), pool, championshipRaces(career, e), eventHash(e)),
-                        laps, data.championships.points);
+    const int laps = e.host == 0 && circuit ? std::max<int>(1, e.race.laps)
+                     : !circuit             ? 2
+                                            : std::max(2, (e.race.laps + 1) / 2);
+    return Championship(worlds, laps, career.data().championships.points);
 }
 
 CareerRace careerRace(const Career& career, const Meeting& meeting, const Meeting::RaceSettings& settings,

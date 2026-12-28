@@ -58,6 +58,10 @@ private:
     std::string line(int n) const;
     void showSetup(play::FrontEndWindow& w);
     void showRace(play::FrontEndWindow& w);
+    // A championship's later races on the same window: LOCATION and ROUTE.
+    void openStop(play::FrontEndWindow& w, size_t stop);  // 0: the meet's own race again
+    void showStop(play::FrontEndWindow& w);
+    std::string locationText(int location) const;
     void showSummary(play::FrontEndWindow& w);
     void showMap(play::FrontEndWindow& w, bool route);
     void colour(play::FrontEndWindow& w, const char* id, uint32_t argb) const;
@@ -75,6 +79,8 @@ private:
     std::unique_ptr<frontend::ButtonFocus> setupFocus_, raceFocus_;  // kept between visits, as the windows
     std::unique_ptr<play::RoutePreview> map_;
     std::string refusal_;
+    std::vector<std::string> routes_;  // config/record-routes.toml
+    size_t stop_ = 0;                  // the race on the page (0 the meet's own)
 };
 
 } // namespace engstrom

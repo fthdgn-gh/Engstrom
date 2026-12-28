@@ -41,6 +41,19 @@ public:
     int drivers = 1;    // per crew
     int rival = 1;      // a pink slip's crew (1..8), changed as the drivers are
     int races = 3;      // a championship's, likewise
+    // A championship's races after the first, which is the meet's own: each in
+    // any crew's district, on a circuit or (counted on after them) a
+    // point-to-point of it.
+    struct Stop {
+        int location = 0, route = 0;
+    };
+    std::vector<Stop> stops;
+    // Those the player has not changed (from `chosenStops` on) drawn in the
+    // meet's district, as a rival crew's are. `routes`: config/record-routes.toml.
+    void proposeStops(const std::vector<std::string>& routes);
+    void changeStop(size_t stop, bool location, int delta);
+    const RouteRef* stopRoute(size_t stop) const;  // null: none
+    size_t chosenStops = 0;
     int prizeTier = 0;
 
     std::vector<Rule> rules() const;  // those offered; Standard first
@@ -78,7 +91,7 @@ public:
     int meetError() const;
     int raceError() const;  // (and a pink slip's own)
     int finalError() const;
-    int trackCost() const;  // (a championship's for each race)
+    int trackCost() const;  // (a championship's for each race, where it is)
     std::array<int, 3> prizes() const;
     std::array<int, 3> shownPrizes() const;  // as this career pays them (a championship's by its races)
     int routeCount() const;

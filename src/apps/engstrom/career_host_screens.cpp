@@ -94,10 +94,10 @@ void CareerHostScreens::showMap(play::FrontEndWindow& w, bool route) {
     if (!map_) map_ = std::make_unique<play::RoutePreview>(device_, gameDir_, widescreen_);
     std::string location;
     if (route) {
-        const auto routes = assets::readNumberedList("record-routes.toml");
-        const game::career::RouteRef* r = chosenRoute(career_->data(), *hosting_);
+        const game::career::RouteRef* r =
+            stop_ > 0 ? hosting_->stopRoute(stop_ - 1) : chosenRoute(career_->data(), *hosting_);
         const int id = r ? r->id : 0;
-        location = id > 0 && size_t(id) < routes.size() ? routes[size_t(id)] : std::string();
+        location = id > 0 && size_t(id) < routes_.size() ? routes_[size_t(id)] : std::string();
     }
     map_->select(location);
     w.screen().setView("MAP3D", [this](gfx::Device& dev, const scene::UiScreen::ViewRect& r) {
@@ -124,19 +124,23 @@ void CareerHostScreens::openSetup(play::FrontEndWindow& w) {
     showSetup(w);
 }
 
+std::string CareerHostScreens::locationText(int location) const {
+    const game::career::CareerData& d = career_->data();
+    const game::career::CrewData& l = d.crews[size_t(location)];
+    const std::string crew =
+        location == 0 && !career_->playerCrew().name.empty() ? career_->playerCrew().name : line(108 + location);
+    const int district = l.file.circuits.empty() ? 0 : d.districtOf(l.file.circuits[0].track);
+    return crew + " (" + line(575 + district) + ")";
+}
+
 void CareerHostScreens::showSetup(play::FrontEndWindow& w) {
     scene::UiScreen& s = w.screen();
     const game::career::Hosting& h = *hosting_;
-    const game::career::CareerData& d = career_->data();
     const int error = h.meetError();
     // The location: its crew (the player's own name for theirs) and the
     // district of its first circuit.
-    const game::career::CrewData& l = d.crews[size_t(h.location)];
-    const std::string crew =
-        h.location == 0 && !career_->playerCrew().name.empty() ? career_->playerCrew().name : line(108 + h.location);
-    const int district = l.file.circuits.empty() ? 0 : d.districtOf(l.file.circuits[0].track);
     s.setText("TYPETEXT", line(140 + h.meetType));
-    s.setText("LOCATIONTEXT", crew + " (" + line(575 + district) + ")");
+    s.setText("LOCATIONTEXT", locationText(h.location));
     colour(w, "LOCATIONTEXT", error == 1 ? kRed : kWhite);
     s.setText("BHPTEXT", line(604 + h.carClass) + " (" + std::to_string(careerClassLow(h.carClass)) + " - " +
                              std::to_string(careerClassHigh(h.carClass)) + line(484) + ")");
@@ -202,8 +206,44 @@ void CareerHostScreens::openRace(play::FrontEndWindow& w) {
     raceFocus_->setNeighbour("Type", frontend::UiCode::Down, "Route");
     raceFocus_->focus(rules ? "Type" : "Route");
     w.screen().setText("CASH", careerMoney(career_->state().player.money));
+    routes_ = assets::readNumberedList("record-routes.toml");
+    openStop(w, 0);
+}
+
+void CareerHostScreens::openStop(play::FrontEndWindow& w, size_t stop) {
+    scene::UiScreen& s = w.screen();
+    stop_ = stop;
+    s.setText("TITLE",
+              s.caption(12) +
+                  (stop > 0 ? "  " + std::to_string(stop + 1) + "/" + std::to_string(hosting_->races) : std::string()));
+    // The rows' own names (CREWNUM's follows the race type).
+    s.setText("Type", stop > 0 ? "" : s.caption(13));
+    s.setText("Route", stop > 0 ? assets::portText("hosting.location") : s.caption(3));
+    s.setText("Laps", s.caption(stop > 0 ? 3 : 4));
+    if (stop > 0) raceFocus_->focus("Route");
     showMap(w, true);
-    showRace(w);
+    stop > 0 ? showStop(w) : showRace(w);
+}
+
+void CareerHostScreens::showStop(play::FrontEndWindow& w) {
+    // A later race: its district on ROUTE's row, its route on LAPS'.
+    scene::UiScreen& s = w.screen();
+    const game::career::Hosting& h = *hosting_;
+    const game::career::Hosting::Stop& stop = h.stops[stop_ - 1];
+    const int circuits = int(career_->data().crews[size_t(stop.location)].circuits.size());
+    s.setText("TYPETEXT", "");
+    s.setText("ROUTETEXT", locationText(stop.location));
+    const int p2p = stop.route - circuits;
+    const bool reversed = p2p >= 0 ? p2p > 0 : stop.route > 3;
+    s.setText("LAPSTEXT", (p2p >= 0 ? line(143) : std::to_string(reversed ? stop.route - 3 : stop.route + 1)) +
+                              (reversed ? " (" + line(127) + ")" : ""));
+    s.setText("CREWNUM", "");
+    s.setText("NUMCREWTEXT", "");
+    for (const char* id : {"ROUTETEXT", "LAPSTEXT"}) colour(w, id, kWhite);
+    s.setText("COSTVALUE", careerMoney(h.trackCost()));
+    s.setText("CASHVALUE", careerMoney(career_->state().player.money));
+    colour(w, "CASHVALUE", h.raceError() == 2 ? kRed : kWhite);
+    for (const std::string& id : raceFocus_->buttons()) s.setHighlighted(id, raceFocus_->focused(id));
 }
 
 std::string CareerHostScreens::routeText(bool shortForm) const {
@@ -219,6 +259,7 @@ void CareerHostScreens::showRace(play::FrontEndWindow& w) {
     scene::UiScreen& s = w.screen();
     const game::career::Hosting& h = *hosting_;
     const bool sprint = h.raceType == 5, circuit = h.raceType == 4;
+    if (h.championship()) hosting_->proposeStops(routes_);
     s.setText("TYPETEXT", h.rules().size() > 1 ? ruleText() : line(140 + h.raceType));
     s.setText("ROUTETEXT", routeText(false));
     colour(w, "ROUTETEXT", sprint ? kGrey : kWhite);
@@ -272,6 +313,26 @@ CareerHostScreens::Choice CareerHostScreens::stepRace(play::FrontEndWindow& w, f
                                                       frontend::UiSounds& sounds) {
     using C = frontend::UiCode;
     if (!hosting_ || !raceFocus_) return Choice::None;
+    if (stop_ > 0) {
+        if (code == C::Up || code == C::Down) {
+            raceFocus_->focus(code == C::Up ? "Route" : "Laps");
+            showStop(w);
+        } else if (code == C::Left || code == C::Right) {
+            sounds.play("CLICK");
+            hosting_->changeStop(stop_ - 1, raceFocus_->focused("Route"), code == C::Left ? -1 : 1);
+            showStop(w);
+            showMap(w, true);
+        } else if (code == C::Back) {
+            sounds.play("CLICK");
+            openStop(w, stop_ - 1);
+        } else if (code == C::Select) {
+            sounds.play("CLICK");
+            if (const int error = hosting_->raceError()) return refuse(error);
+            if (stop_ >= hosting_->stops.size()) return Choice::Next;
+            openStop(w, stop_ + 1);
+        }
+        return Choice::None;
+    }
     if (code == C::Up || code == C::Down) {
         if (raceFocus_->step(code)) showRace(w);
         return Choice::None;
@@ -298,6 +359,10 @@ CareerHostScreens::Choice CareerHostScreens::stepRace(play::FrontEndWindow& w, f
     if (code != C::Select) return Choice::None;
     sounds.play("CLICK");
     if (const int error = hosting_->raceError()) return refuse(error);
+    if (hosting_->championship() && !hosting_->stops.empty()) {
+        openStop(w, 1);
+        return Choice::None;
+    }
     return Choice::Next;
 }
 
@@ -305,6 +370,7 @@ CareerHostScreens::Choice CareerHostScreens::stepRace(play::FrontEndWindow& w, f
 
 void CareerHostScreens::openSummary(play::FrontEndWindow& w) {
     if (!hosting_) return;
+    stop_ = 0;  // (its map the meet's own race)
     w.screen().setText("CASH", careerMoney(career_->state().player.money));
     showMap(w, true);
     showSummary(w);

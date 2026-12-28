@@ -776,6 +776,8 @@ int main() {
         s.player.money = 100000;
         for (int c = 1; c < kCrews; ++c) s.crews[size_t(c)].rights.fill(1);
         data->championships.hosting = true;
+        data->crews[0].circuits = {{1, 2.5f}, {2, 1.8f}};  // the player's own turf
+        data->crews[0].p2p = {{3, 2.9f}};
         using HS = Hosting::Setting;
         Hosting h(career, career.nextFreeDay());
         h.meetType = 5;
@@ -793,6 +795,21 @@ int main() {
                   h.shownPrizes()[0] == 6 * h.prizes()[0],
               "hosted championship: its races set the track's cost and the prizes");
         check(!sprint && h.championship() && h.drivers == 1, "hosted championship: a circuit, one driver a crew");
+        // Its later races: drawn in the meet's district until changed, then anywhere.
+        std::vector<std::string> names;
+        for (int i = 0; i < 100; ++i) names.push_back("made_up_R" + std::to_string(i));
+        h.proposeStops(names);
+        check(h.stops.size() == 3 && h.stops[2].location == h.location && h.trackCost() * 3 == cost * 4,
+              "hosted championship: its later routes drawn");
+        h.changeStop(2, true, 1);
+        h.changeStop(2, false, 1);
+        const Hosting::Stop third = h.stops[2];
+        h.change(HS::Route, 1);
+        h.proposeStops(names);
+        check(third.location != h.location && h.stops[2].location == third.location && h.stops[2].route == third.route,
+              "hosted championship: a route of the player's choice, in another district");
+        std::vector<int> chosen;
+        for (size_t i = 0; i < h.stops.size(); ++i) chosen.push_back(h.stopRoute(i) ? h.stopRoute(i)->id : 0);
         const int slot = h.meetError() == 0 && h.finalError() == 0 ? h.create() : -1;
         check(slot >= 0 && isChampionship(career, s.events[size_t(slot)]) &&
                   !isElimination(career, s.events[size_t(slot)]) && s.events[size_t(slot)].race.laps == laps,
@@ -801,6 +818,9 @@ int main() {
             const CareerState back = readCareerSave(writeCareerSave(s));
             check(championshipRaces(career, back.events[size_t(slot)]) == 4,
                   "hosted championship: still one from the save");
+            const std::vector<int> ids = championshipRouteIds(career, back.events[size_t(slot)], names);
+            check(ids.size() == 4 && std::vector<int>(ids.begin() + 1, ids.end()) == chosen,
+                  "hosted championship: its routes from the save");
             // Its bets: each race its own, whatever the places at the end.
             Meeting meeting(career, slot);
             meeting.enter();
@@ -833,6 +853,16 @@ int main() {
             data->championships.hosting = false;
             check(!isChampionship(career, s.events[size_t(slot)]), "hosted championship: only with the mod");
         }
+    }
+    {
+        // A hosted championship's routes in an event's unused bits.
+        Event e;
+        e.prizePart = kHostedChampionship + 6;
+        setHostedRoutes(e, {1, 108, 0, 127, 64});
+        check(hostedRoute(e, 1) == 1 && hostedRoute(e, 2) == 108 && hostedRoute(e, 3) == 0 &&
+                  hostedRoute(e, 4) == 127 && hostedRoute(e, 5) == 64 &&
+                  (e.prizePart & 0xff) == kHostedChampionship + 6,
+              "hosted championship: five routes kept beside its number of races");
     }
     {
         // Pink slips hosted, where a mod offers them.

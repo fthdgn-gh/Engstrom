@@ -482,19 +482,19 @@ void testCustomRace() {
     check(out.elimination && out.laps == 3 && out.cars.size() == 4 && out.type == "Circuit" && !race.elimination,
           "a custom elimination: as many laps as opponents");
 
-    // Championship (docs/port/championship.md): no route page; the laps each race's.
+    // Championship (docs/port/championship.md): the races first; the laps each race's.
     game::CustomChoices cup = c;
     cup.type = CustomType::Championship;
     game::resetCustomSetup(cup);
-    check(cup.opponents == 5 && cup.laps == 2 &&
-              game::nextCustomPage(CustomType::Championship, CustomPage::District, true) == CustomPage::Races &&
-              game::nextCustomPage(CustomType::Championship, CustomPage::Races, true) == CustomPage::Laps &&
-              game::nextCustomPage(CustomType::Championship, CustomPage::Laps, true) == CustomPage::TimeOfDay &&
+    check(game::nextCustomPage(CustomType::Championship, CustomPage::Races, true) == CustomPage::District &&
+              game::nextCustomPage(CustomType::Championship, CustomPage::District, true) == CustomPage::Route &&
+              game::nextCustomPage(CustomType::Championship, CustomPage::Route, false) == CustomPage::Laps &&
+              game::nextCustomPage(CustomType::Championship, CustomPage::Route, true) == CustomPage::TimeOfDay &&
               game::nextCustomPage(CustomType::Championship, CustomPage::Cars, true) == CustomPage::Go &&
-              game::previousCustomPage(CustomType::Championship, CustomPage::Laps) == CustomPage::Races &&
-              game::previousCustomPage(CustomType::Championship, CustomPage::Races) == CustomPage::District &&
-              game::previousCustomPage(CustomType::Championship, CustomPage::TimeOfDay) == CustomPage::Laps,
-          "championship pages: a race's without the route");
+              !game::previousCustomPage(CustomType::Championship, CustomPage::Races) &&
+              game::previousCustomPage(CustomType::Championship, CustomPage::District) == CustomPage::Races &&
+              game::previousCustomPage(CustomType::Championship, CustomPage::Laps) == CustomPage::Route,
+          "championship pages: how many races, then a race's");
     check(game::buildCustomRace(cup, {"slow"}, 30, bhp, random).cars.size() == 6, "a custom championship: its cars");
 
     // Split screen (docs/formats/split-screen.md, "Setup"): two players, no

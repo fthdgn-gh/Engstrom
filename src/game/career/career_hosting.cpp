@@ -26,13 +26,62 @@ void Hosting::startRace() {
     lapsIndex = 0;
     drivers = 1;
     prizeTier = location;
+    stops.clear();
+    chosenStops = 0;
 }
 
 int Hosting::trackCost() const {
     const auto& costs = career_.data().hostTrackCosts;
-    return location >= 0 && location < int(costs.size())
-               ? career_.price(costs[size_t(location)]) * (championship() ? races : 1)
-               : 0;
+    const auto cost = [&](int at) { return at >= 0 && at < int(costs.size()) ? career_.price(costs[size_t(at)]) : 0; };
+    int total = cost(location);
+    for (int i = 0; championship() && i < races - 1; ++i)
+        total += cost(size_t(i) < stops.size() ? stops[size_t(i)].location : location);
+    return total;
+}
+
+const RouteRef* Hosting::stopRoute(size_t stop) const {
+    if (stop >= stops.size()) return nullptr;
+    const CrewData& l = career_.data().crews[size_t(stops[stop].location)];
+    const size_t route = size_t(stops[stop].route);
+    if (route < l.circuits.size()) return &l.circuits[route];
+    return route - l.circuits.size() < l.p2p.size() ? &l.p2p[route - l.circuits.size()] : nullptr;
+}
+
+void Hosting::proposeStops(const std::vector<std::string>& routes) {
+    stops.resize(size_t(std::max(races - 1, 0)));
+    chosenStops = std::min(chosenStops, stops.size());
+    Event e = meetRecord();
+    const CrewData& l = career_.data().crews[size_t(location)];
+    const auto& own = raceType == 4 ? l.circuits : l.p2p;
+    e.race.driversPerCrew = 1;
+    e.race.routeId = route < int(own.size()) ? own[size_t(route)].id : 0;
+    const std::vector<int> ids = championshipRouteIds(career_, e, routes);
+    for (size_t i = chosenStops; i < stops.size(); ++i) {
+        stops[i] = {location, 0};
+        const int count = int(l.circuits.size() + l.p2p.size());
+        for (int r = 0; r < count && i + 1 < ids.size(); ++r) {
+            stops[i].route = r;
+            if (stopRoute(i)->id == ids[i + 1]) break;
+        }
+    }
+}
+
+void Hosting::changeStop(size_t stop, bool where, int delta) {
+    if (stop >= stops.size()) return;
+    Stop& s = stops[stop];
+    const auto count = [&](int at) {
+        const CrewData& l = career_.data().crews[size_t(at)];
+        return int(l.circuits.size() + l.p2p.size());
+    };
+    if (where) {
+        int to = s.location + delta;
+        while (to >= 0 && to < kCrews && count(to) == 0) to += delta;
+        if (to < 0 || to >= kCrews) return;
+        s = {to, 0};
+    } else {
+        s.route = std::clamp(s.route + delta, 0, std::max(count(s.location) - 1, 0));
+    }
+    chosenStops = std::max(chosenStops, stop + 1);
 }
 
 std::array<int, 3> Hosting::prizes() const {
@@ -294,6 +343,11 @@ int Hosting::create() {
         q.laps = 1;
     }
     q.teamRace = q.driversPerCrew > 1 ? 1 : 0;
+    if (championship()) {
+        std::vector<int> ids;
+        for (size_t i = 0; i < stops.size(); ++i) ids.push_back(stopRoute(i) ? stopRoute(i)->id : 0);
+        setHostedRoutes(e, ids);
+    }
     if (pinkSlip()) {
         q.driversPerCrew = 1;
         q.crews[0] = q.crews[size_t(rival)] = 1;

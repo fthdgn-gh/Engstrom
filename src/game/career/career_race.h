@@ -39,7 +39,11 @@ constexpr int32_t kHostedElimination = 1;
 // Whether the event is run as a championship (docs/port/championship.md):
 // as an elimination is chosen, and never one of those.
 bool isChampionship(const Career& career, const Event& event);
-constexpr int32_t kHostedChampionship = 10;  // + its number of races (2..6)
+constexpr int32_t kHostedChampionship = 10;  // + its number of races (2..6), in the low byte
+// The routes the player chose for a hosted one's second race on (slots of
+// config/record-routes.toml; 0: drawn), in the bits a parts prize would use.
+void setHostedRoutes(Event& event, const std::vector<int>& ids);
+int hostedRoute(const Event& event, int race);  // `race` 1..5
 // How many races it has (1: not a championship).
 int championshipRaces(const Career& career, const Event& event);
 // The prize for a place (0 first): the event's as this career has it, a
@@ -47,6 +51,8 @@ int championshipRaces(const Career& career, const Event& event);
 int prizeOf(const Career& career, const Event& event, int place);
 // Its races: the event's route, then others of the host's district. `routes`
 // as for careerRace.
+// Each race's route (slots of config/record-routes.toml, whose names `routes` has).
+std::vector<int> championshipRouteIds(const Career& career, const Event& event, const std::vector<std::string>& routes);
 Championship careerChampionship(const Career& career, const Event& event, const std::vector<std::string>& routes);
 
 // `routes`: config/record-routes.toml by slot (the route ids' table).

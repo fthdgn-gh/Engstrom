@@ -13,17 +13,19 @@ prize       = 1.5   # a career one's prizes: the event's x this x its races
 points      = [10, 8, 6, 4, 2, 1]  # by place, the winner's first
 ```
 
-- **Races**: circuits and point-to-points of one district, a road the other way
-  round only after the other roads, and each once before any
-  comes again. The cars, the time of day and the weather stay.
+- **Races**: circuits and point-to-points, chosen by the player or drawn in one
+  district: a road the other way round only after the other roads, and each once
+  before any comes again. The cars, the time of day and the weather stay.
 - **Between them**: a race's results, then the standings, with REPLAY and
   CONTINUE; CONTINUE goes on to the next race. There is no RETRY. The places count as
   they are when the standings open. Level on points, the better place in the
   last race is ahead.
 - **Leaving** a race with ABANDON RACE ends the championship.
 
-**Custom race**: the district, the number of races, the laps of each circuit, the time, the weather
-and the number of cars are chosen; the routes are drawn from the unlocked ones.
+**Custom race**: the number of races, then a district and a route for each (the
+title says which race), the laps of each circuit (no page when all are
+point-to-points), the time, the weather and the number of cars. The pages of
+races 2 on start on a route drawn in the first one's district.
 
 **Career**: a rival crew's circuit or point-to-point with one driver a crew,
 never an elimination, a pink slip, a host or crew challenge or the first race.
@@ -52,7 +54,11 @@ Abandoned, the player's crew comes last.
 
 **HOST**: RACE TYPE offers Championship for a circuit or a point-to-point, one
 driver a crew. CREW NUMBER becomes RACES. ROUTE is the first race's, the laps
-are each circuit's, and the track is paid for each race. The
+are each circuit's. OK then goes through the later races on the same window,
+each with its LOCATION (any crew's district, no HOST right needed: only the
+meet's own) and ROUTE, which start on drawn ones; BACK goes a race back. Each
+race costs its location's track (`Hosting::stops`). Their routes are kept in
+the bits a parts prize would use (`career::setHostedRoutes`; none: drawn). The
 event is marked in the number of its parts prize
 (`career::kHostedChampionship` + its races), as a hosted elimination is.
 
