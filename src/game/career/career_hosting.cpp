@@ -57,7 +57,7 @@ void Hosting::proposeStops(const std::vector<std::string>& routes) {
     e.race.routeId = route < int(own.size()) ? own[size_t(route)].id : 0;
     const std::vector<int> ids = championshipRouteIds(career_, e, routes);
     for (size_t i = chosenStops; i < stops.size(); ++i) {
-        stops[i] = {location, 0};
+        stops[i] = {location, 0, -1};
         const int count = int(l.circuits.size() + l.p2p.size());
         for (int r = 0; r < count && i + 1 < ids.size(); ++r) {
             stops[i].route = r;
@@ -66,20 +66,43 @@ void Hosting::proposeStops(const std::vector<std::string>& routes) {
     }
 }
 
-void Hosting::changeStop(size_t stop, bool where, int delta) {
+bool Hosting::stopCircuit(size_t stop) const {
+    return stop < stops.size() &&
+           stops[stop].route < int(career_.data().crews[size_t(stops[stop].location)].circuits.size());
+}
+
+int Hosting::stopLapsIndex(size_t stop) const {
+    for (size_t i = std::min(stop + 1, stops.size()); i-- > 0;) {
+        if (stops[i].lapsIndex >= 0) return stops[i].lapsIndex;
+    }
+    return raceType == 4 ? lapsIndex : 0;
+}
+
+int Hosting::stopLaps(size_t stop) const {
+    const auto& laps = career_.data().hostLaps;
+    const int at = stopLapsIndex(stop);
+    return stopCircuit(stop) && at < int(laps.size()) ? laps[size_t(at)] : 1;
+}
+
+void Hosting::changeStop(size_t stop, StopSetting setting, int delta) {
     if (stop >= stops.size()) return;
     Stop& s = stops[stop];
     const auto count = [&](int at) {
         const CrewData& l = career_.data().crews[size_t(at)];
         return int(l.circuits.size() + l.p2p.size());
     };
-    if (where) {
+    if (setting == StopSetting::Location) {
         int to = s.location + delta;
         while (to >= 0 && to < kCrews && count(to) == 0) to += delta;
         if (to < 0 || to >= kCrews) return;
-        s = {to, 0};
-    } else {
+        s.location = to;
+        s.route = 0;
+    } else if (setting == StopSetting::Route) {
         s.route = std::clamp(s.route + delta, 0, std::max(count(s.location) - 1, 0));
+    } else {
+        if (!stopCircuit(stop)) return;
+        const int last = std::clamp(int(career_.data().hostLaps.size()) - 1, 0, 10);
+        s.lapsIndex = std::clamp(stopLapsIndex(stop) + delta, 0, last);
     }
     chosenStops = std::max(chosenStops, stop + 1);
 }
@@ -344,9 +367,13 @@ int Hosting::create() {
     }
     q.teamRace = q.driversPerCrew > 1 ? 1 : 0;
     if (championship()) {
-        std::vector<int> ids;
-        for (size_t i = 0; i < stops.size(); ++i) ids.push_back(stopRoute(i) ? stopRoute(i)->id : 0);
+        std::vector<int> ids, lapsKept;
+        for (size_t i = 0; i < stops.size(); ++i) {
+            ids.push_back(stopRoute(i) ? stopRoute(i)->id : 0);
+            lapsKept.push_back(stopLapsIndex(i));
+        }
         setHostedRoutes(e, ids);
+        setHostedLaps(e, lapsKept);
     }
     if (pinkSlip()) {
         q.driversPerCrew = 1;

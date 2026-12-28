@@ -52,12 +52,14 @@ from race to race as it is: damage, wear and nitrous are not put right.
 Abandoned, the player's crew comes last.
 
 **HOST**: RACE TYPE offers Championship for a circuit or a point-to-point, one
-driver a crew. CREW NUMBER becomes RACES. ROUTE is the first race's, the laps
-are each circuit's. OK then goes through the later races on the same window,
+driver a crew. CREW NUMBER becomes RACES. ROUTE is the first race's, LAPS
+likewise. OK then goes through the later races on the same window,
 each with its LOCATION (any crew's district, no HOST right needed: only the
-meet's own) and ROUTE, which start on drawn ones; BACK goes a race back. Each
-race costs its location's track (`Hosting::stops`). Their routes are kept in
-the bits a parts prize would use (`career::setHostedRoutes`; none: drawn). The
+meet's own) and ROUTE, which start on drawn ones, and a circuit's LAPS, which
+start as the race before's; BACK goes a race back. Each
+race costs its location's track (`Hosting::stops`). Their routes and laps are
+kept in the bits a parts prize would use (`career::setHostedRoutes`, none:
+drawn; `career::setHostedLaps`, none: the first race's). The
 event is marked in the number of its parts prize
 (`career::kHostedChampionship` + its races), as a hosted elimination is.
 

@@ -17,7 +17,7 @@ struct ChampionshipSettings {
     bool customRace = false;                        // a race type of the custom race
     int career = 0;                                 // one in this many of the career's races that can be; 0 none
     bool hosting = false;                           // a RACE TYPE of the career's HOST
-    std::vector<int> races = {2, 3, 4, 5};          // the lengths there are, each 2..6
+    std::vector<int> races = {2, 3, 4, 5};          // the lengths there are, each 2..5
     float prize = 1.5f;                             // a career one's prizes: the event's x this x its races
     std::vector<int> points = {10, 8, 6, 4, 2, 1};  // by place, the winner's first
 };

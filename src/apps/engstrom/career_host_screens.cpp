@@ -225,8 +225,20 @@ void CareerHostScreens::openStop(play::FrontEndWindow& w, size_t stop) {
     stop > 0 ? showStop(w) : showRace(w);
 }
 
+std::string CareerHostScreens::lapsText(int laps, float km) const {
+    // Miles: x 0.625, as the game's.
+    const float distance = float(laps) * km;
+    char text[64];
+    if (miles_)
+        std::snprintf(text, sizeof text, "%d (%.1fm)", laps, double(distance * 0.625f));
+    else
+        std::snprintf(text, sizeof text, "%d (%.1fkm)", laps, double(distance));
+    return text;
+}
+
 void CareerHostScreens::showStop(play::FrontEndWindow& w) {
-    // A later race: its district on ROUTE's row, its route on LAPS'.
+    // A later race: its district on ROUTE's row, its route on LAPS', its laps
+    // on CREW NUMBER's.
     scene::UiScreen& s = w.screen();
     const game::career::Hosting& h = *hosting_;
     const game::career::Hosting::Stop& stop = h.stops[stop_ - 1];
@@ -237,9 +249,11 @@ void CareerHostScreens::showStop(play::FrontEndWindow& w) {
     const bool reversed = p2p >= 0 ? p2p > 0 : stop.route > 3;
     s.setText("LAPSTEXT", (p2p >= 0 ? line(143) : std::to_string(reversed ? stop.route - 3 : stop.route + 1)) +
                               (reversed ? " (" + line(127) + ")" : ""));
-    s.setText("CREWNUM", "");
-    s.setText("NUMCREWTEXT", "");
+    const game::career::RouteRef* r = h.stopRoute(stop_ - 1);
+    s.setText("CREWNUM", s.caption(4));
+    s.setText("NUMCREWTEXT", lapsText(h.stopLaps(stop_ - 1), r ? r->km : 0.0f));
     for (const char* id : {"ROUTETEXT", "LAPSTEXT"}) colour(w, id, kWhite);
+    colour(w, "NUMCREWTEXT", h.stopCircuit(stop_ - 1) ? kWhite : kGrey);
     s.setText("COSTVALUE", careerMoney(h.trackCost()));
     s.setText("CASHVALUE", careerMoney(career_->state().player.money));
     colour(w, "CASHVALUE", h.raceError() == 2 ? kRed : kWhite);
@@ -263,17 +277,7 @@ void CareerHostScreens::showRace(play::FrontEndWindow& w) {
     s.setText("TYPETEXT", h.rules().size() > 1 ? ruleText() : line(140 + h.raceType));
     s.setText("ROUTETEXT", routeText(false));
     colour(w, "ROUTETEXT", sprint ? kGrey : kWhite);
-    // The laps and length (miles x 0.625 when the units say so).
-    const float km = h.routeKm();
-    char text[64];
-    const auto length = [&](int laps, float distance) {
-        if (miles_)
-            std::snprintf(text, sizeof text, "%d (%.1fm)", laps, double(distance * 0.625f));
-        else
-            std::snprintf(text, sizeof text, "%d (%.1fkm)", laps, double(distance));
-        return std::string(text);
-    };
-    s.setText("LAPSTEXT", circuit ? length(h.laps(), float(h.laps()) * km) : length(1, km));
+    s.setText("LAPSTEXT", lapsText(circuit ? h.laps() : 1, h.routeKm()));
     colour(w, "LAPSTEXT", circuit && !h.elimination() ? kWhite : kGrey);
     // A sprint takes one driver a crew.
     if (sprint || h.oneDriver()) hosting_->drivers = 1;
@@ -315,13 +319,18 @@ CareerHostScreens::Choice CareerHostScreens::stepRace(play::FrontEndWindow& w, f
     if (!hosting_ || !raceFocus_) return Choice::None;
     if (stop_ > 0) {
         if (code == C::Up || code == C::Down) {
-            raceFocus_->focus(code == C::Up ? "Route" : "Laps");
+            const char* const rows[] = {"Route", "Laps", "Crewnum"};
+            int row = raceFocus_->focused("Crewnum") ? 2 : raceFocus_->focused("Laps") ? 1 : 0;
+            row = std::clamp(row + (code == C::Up ? -1 : 1), 0, 2);
+            raceFocus_->focus(rows[row]);
             showStop(w);
         } else if (code == C::Left || code == C::Right) {
             sounds.play("CLICK");
-            hosting_->changeStop(stop_ - 1, raceFocus_->focused("Route"), code == C::Left ? -1 : 1);
+            using S = game::career::Hosting::StopSetting;
+            const S row = raceFocus_->focused("Route") ? S::Location : raceFocus_->focused("Laps") ? S::Route : S::Laps;
+            hosting_->changeStop(stop_ - 1, row, code == C::Left ? -1 : 1);
             showStop(w);
-            showMap(w, true);
+            if (row != S::Laps) showMap(w, true);
         } else if (code == C::Back) {
             sounds.play("CLICK");
             openStop(w, stop_ - 1);

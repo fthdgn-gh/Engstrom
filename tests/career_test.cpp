@@ -801,8 +801,12 @@ int main() {
         h.proposeStops(names);
         check(h.stops.size() == 3 && h.stops[2].location == h.location && h.trackCost() * 3 == cost * 4,
               "hosted championship: its later routes drawn");
-        h.changeStop(2, true, 1);
-        h.changeStop(2, false, 1);
+        using SS = Hosting::StopSetting;
+        for (size_t i = 0; i < 2; ++i) h.changeStop(i, SS::Route, -9);  // (a drawn one may be a point-to-point)
+        check(h.stopLaps(0) == h.laps() && h.stopLaps(0) == laps, "hosted championship: laps as the race before");
+        h.changeStop(1, SS::Laps, 1);
+        h.changeStop(2, SS::Location, 1);
+        h.changeStop(2, SS::Route, 1);
         const Hosting::Stop third = h.stops[2];
         h.change(HS::Route, 1);
         h.proposeStops(names);
@@ -821,6 +825,17 @@ int main() {
             const std::vector<int> ids = championshipRouteIds(career, back.events[size_t(slot)], names);
             check(ids.size() == 4 && std::vector<int>(ids.begin() + 1, ids.end()) == chosen,
                   "hosted championship: its routes from the save");
+            // Its laps: the first race's, then as changed from the third on.
+            game::Championship cup = careerChampionship(career, back.events[size_t(slot)], names);
+            std::vector<int> run, wanted = {laps};
+            for (size_t i = 0; i < h.stops.size(); ++i) wanted.push_back(h.stopLaps(i));
+            for (; !cup.over(); cup.add({0})) {
+                game::RaceSpec spec;
+                cup.set(spec);
+                run.push_back(spec.laps);
+            }
+            check(run == wanted && wanted[2] == data->hostLaps[size_t(h.lapsIndex + 1)] && wanted[2] != laps,
+                  "hosted championship: each race's laps from the save");
             // Its bets: each race its own, whatever the places at the end.
             Meeting meeting(career, slot);
             meeting.enter();
@@ -858,7 +873,12 @@ int main() {
         // A hosted championship's routes in an event's unused bits.
         Event e;
         e.prizePart = kHostedChampionship + 6;
+        const bool none = hostedLaps(e, 1) == -1 && hostedLaps(e, 4) == -1;
         setHostedRoutes(e, {1, 108, 0, 127, 64});
+        setHostedLaps(e, {0, 10, -1, 9});
+        check(
+            none && hostedLaps(e, 1) == 0 && hostedLaps(e, 2) == 10 && hostedLaps(e, 3) == -1 && hostedLaps(e, 4) == 9,
+            "hosted championship: four races' laps kept beside the routes");
         check(hostedRoute(e, 1) == 1 && hostedRoute(e, 2) == 108 && hostedRoute(e, 3) == 0 &&
                   hostedRoute(e, 4) == 127 && hostedRoute(e, 5) == 64 &&
                   (e.prizePart & 0xff) == kHostedChampionship + 6,

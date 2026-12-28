@@ -39,7 +39,7 @@ void addChampionshipSettings(ChampionshipSettings& to, const std::string& text, 
             const toml::array* list = value.as_array();
             if (!list || list->empty()) core::configError(value, source, "races: expected a list of numbers");
             std::vector<int> races;
-            for (const toml::node& n : *list) races.push_back(number(n, key, 2, 6));
+            for (const toml::node& n : *list) races.push_back(number(n, key, 2, 5));
             to.races = races;
         } else if (key == "prize") {
             const auto prize = value.value<double>();

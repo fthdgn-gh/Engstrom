@@ -58,10 +58,11 @@ private:
     std::string line(int n) const;
     void showSetup(play::FrontEndWindow& w);
     void showRace(play::FrontEndWindow& w);
-    // A championship's later races on the same window: LOCATION and ROUTE.
+    // A championship's later races on the same window: LOCATION, ROUTE and LAPS.
     void openStop(play::FrontEndWindow& w, size_t stop);  // 0: the meet's own race again
     void showStop(play::FrontEndWindow& w);
     std::string locationText(int location) const;
+    std::string lapsText(int laps, float km) const;  // "3 (5.4km)", the race's whole length
     void showSummary(play::FrontEndWindow& w);
     void showMap(play::FrontEndWindow& w, bool route);
     void colour(play::FrontEndWindow& w, const char* id, uint32_t argb) const;

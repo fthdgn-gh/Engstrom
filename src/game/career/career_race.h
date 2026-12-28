@@ -44,6 +44,10 @@ constexpr int32_t kHostedChampionship = 10;  // + its number of races (2..6), in
 // config/record-routes.toml; 0: drawn), in the bits a parts prize would use.
 void setHostedRoutes(Event& event, const std::vector<int>& ids);
 int hostedRoute(const Event& event, int race);  // `race` 1..5
+// Their laps, likewise: places in CareerData::hostLaps (-1: none kept, the
+// first race's), for the second race to the fifth.
+void setHostedLaps(Event& event, const std::vector<int>& lapsIndices);
+int hostedLaps(const Event& event, int race);  // `race` 1..4
 // How many races it has (1: not a championship).
 int championshipRaces(const Career& career, const Event& event);
 // The prize for a place (0 first): the event's as this career has it, a

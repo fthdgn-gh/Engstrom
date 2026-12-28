@@ -46,13 +46,18 @@ public:
     // point-to-point of it.
     struct Stop {
         int location = 0, route = 0;
+        int lapsIndex = -1;  // into the laps choices; -1: as the race before
     };
     std::vector<Stop> stops;
     // Those the player has not changed (from `chosenStops` on) drawn in the
     // meet's district, as a rival crew's are. `routes`: config/record-routes.toml.
     void proposeStops(const std::vector<std::string>& routes);
-    void changeStop(size_t stop, bool location, int delta);
+    enum class StopSetting { Location, Route, Laps };
+    void changeStop(size_t stop, StopSetting setting, int delta);
     const RouteRef* stopRoute(size_t stop) const;  // null: none
+    bool stopCircuit(size_t stop) const;           // else a point-to-point, of one lap
+    int stopLapsIndex(size_t stop) const;
+    int stopLaps(size_t stop) const;
     size_t chosenStops = 0;
     int prizeTier = 0;
 
