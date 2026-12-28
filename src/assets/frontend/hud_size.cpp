@@ -3,6 +3,7 @@
 #include "core/text.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace assets {
 
@@ -33,6 +34,10 @@ int sideOf(const UiElement& e) {
 }
 
 } // namespace
+
+bool hudMessage(const UiElement& e) {
+    return core::toLower(e.type) == "text" && e.width >= 0.3f && std::fabs(e.x + e.width / 2 - 0.5f) < 0.03f;
+}
 
 std::vector<HudPlace> hudPlaces(const UiWindow& window, float size) {
     const bool split = window.find("SPEED2") != nullptr;

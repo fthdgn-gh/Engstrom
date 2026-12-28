@@ -3,6 +3,7 @@
 #include "career_text.h"
 #include "core/text.h"
 #include "game/career/career_cars.h"
+#include "game/hud/accessibility.h"
 
 #include <algorithm>
 #include <cmath>
@@ -15,6 +16,27 @@ namespace engstrom {
 namespace {
 
 using game::career::kCrews;
+
+// A district by its crew's respect, 0..255: the game's red to green, or a
+// mod's colours by way of its caution's (two far apart meet in a grey).
+uint32_t respectTint(int respect) {
+    constexpr uint32_t kGlow = 0x33000000u;
+    const game::Accessibility& a = game::accessibility();
+    if (!a.colours[0] && !a.colours[1] && !a.colours[2]) {
+        return kGlow | uint32_t(255 - respect) << 16 | uint32_t(respect) << 8;
+    }
+    const uint32_t bad = a.argb(game::Signal::Bad, 0xff0000), caution = a.argb(game::Signal::Caution, 0x808000),
+                   good = a.argb(game::Signal::Good, 0x00ff00);
+    const float t = float(respect) / 127.5f;
+    const uint32_t from = t < 1.0f ? bad : caution, to = t < 1.0f ? caution : good;
+    const float share = t < 1.0f ? t : t - 1.0f;
+    uint32_t c = kGlow;
+    for (int shift : {16, 8, 0}) {
+        const float x = float(from >> shift & 0xff), y = float(to >> shift & 0xff);
+        c |= uint32_t(std::lround(x + (y - x) * share)) << shift;
+    }
+    return c;
+}
 
 void showAll(scene::UiScreen& s, std::initializer_list<const char*> ids, bool on) {
     for (const char* id : ids) s.setVisible(id, on);
@@ -301,6 +323,67 @@ void CareerInfoScreens::drawGraph(play::FrontEndWindow& w) {
         }
     }
     w.screen().setLines(std::move(lines));
+    if (game::accessibility().markLines) markLines(w.screen());
+}
+
+void CareerInfoScreens::markLines(scene::UiScreen& s) {
+    // Each shown line's picture right of the plot, at the line's newest
+    // value (its button's: the crew's leader, "$" for the cash), in a frame of
+    // the line's colour; pictures that would overlap are moved apart.
+    constexpr float kLeft = 0.921f, kWidth = 0.045f, kHeight = 0.06f, kFrame = 0.004f;
+    constexpr float kTop = 90.0f / 480.0f, kBottom = 350.0f / 480.0f;
+    const game::career::History& h = career_->state().history;
+    struct Mark {
+        int series;
+        float y;
+    };
+    std::vector<Mark> marks;
+    for (int n = 0; n < kCrews; ++n) {
+        for (const char* part : {"MARKFRAME", "MARK"}) s.setVisible(part + number(n + 1), false);
+        if (!series_[size_t(n)]) continue;
+        const float v =
+            h.series[size_t(n)][size_t((h.next + game::career::kHistorySamples - 1) % game::career::kHistorySamples)];
+        const float share = std::clamp(n == 0 ? v / float(cashScale()) : v / 1500.0f, 0.0f, 1.0f);
+        marks.push_back({n, kBottom - share * (kBottom - kTop) - kHeight / 2});
+    }
+    std::stable_sort(marks.begin(), marks.end(), [](const Mark& a, const Mark& b) { return a.y < b.y; });
+    float next = kTop - kHeight / 2;
+    for (Mark& m : marks) m.y = std::max(m.y, next), next = m.y + kHeight;
+    float last = kBottom + kHeight / 2;
+    for (auto m = marks.rbegin(); m != marks.rend(); ++m) m->y = std::min(m->y, last - kHeight), last = m->y;
+    for (const Mark& m : marks) {
+        const std::string id = number(m.series + 1);
+        if (!s.has("MARK" + id)) addMark(s, id);
+        s.setRect("MARKFRAME" + id, kLeft, m.y, kWidth, kHeight);
+        s.setRect("MARK" + id, kLeft + kFrame, m.y + kFrame * 4 / 3, kWidth - 2 * kFrame, kHeight - kFrame * 8 / 3);
+        for (const char* part : {"MARKFRAME", "MARK"}) s.setVisible(part + id, true);
+    }
+}
+
+void CareerInfoScreens::addMark(scene::UiScreen& s, const std::string& button) {
+    float c[4];
+    argb(kSeriesColours[std::atoi(button.c_str()) - 1], c);
+    assets::UiElement e;
+    e.type = "Box";
+    e.id = "MARKFRAME" + button;
+    s.addElement(e);
+    s.setColour(e.id, c);
+    // The picture on the series' button; the cash's button is a text.
+    const assets::UiElement* of = s.window().find(button);
+    const assets::UiProperty* texture = of ? of->find("Texture") : nullptr;
+    const assets::UiProperty* font = of ? of->find("Font") : nullptr;
+    e.id = "MARK" + button;
+    if (texture) {
+        e.properties.push_back({"Colour", {"255", "255", "255", "255"}});
+        e.properties.push_back(*texture);
+        s.addElement(e);
+    } else {
+        e.type = "Text";
+        e.properties.push_back({"Colour", {"255", "0", "0", "0"}});
+        e.properties.push_back({"Font", {font ? font->values[0] : "concielian12", "255", "255", "255", "255"}});
+        s.addElement(e);
+        s.setText(e.id, "$");
+    }
 }
 
 bool CareerInfoScreens::stepGraph(play::FrontEndWindow& w, frontend::UiCode code, frontend::UiSounds& sounds) {
@@ -563,7 +646,7 @@ void CareerInfoScreens::openMap(play::FrontEndWindow& w) {
     // Each district tinted by its crew's respect: red at 0, green from 1000.
     for (int k = 0; k < kCrews; ++k) {
         const int a = int(float(std::min(career_->state().crews[size_t(k)].respect, 1000)) * 255.0f * 0.001f);
-        map_->setTint(k, 0x33000000u | (uint32_t(255 - a) << 16) | (uint32_t(a) << 8));
+        map_->setTint(k, respectTint(a));
     }
     mapView_ = -1;
     s.setView("MAP3D", [this](gfx::Device& dev, const scene::UiScreen::ViewRect& r) {

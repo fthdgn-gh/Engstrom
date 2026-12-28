@@ -70,6 +70,9 @@ public:
     // The window `size` times as big, a race HUD's (assets::hudPlaces): what
     // code places and the touch form's places stay. docs/port/accessibility.md.
     void setHudSize(float size) { hudSize_ = size; }
+    // A menu's text up to `most` times as big, each line, row and paragraph
+    // as far as its own box has room (docs/port/accessibility.md).
+    void setTextGrowth(float most) { mostGrowth_ = most; }
     // drawText's slant: each glyph leans right this many pixels a pixel up
     // from the baseline (0: upright; the touch keys' labels on slanted
     // panels).
@@ -373,6 +376,8 @@ private:
     };
 
     State& state(const std::string& id);
+    // How much bigger text `width` pixels wide at `scale` is drawn in a room (setTextGrowth).
+    float growthIn(const Font& f, float scale, float width, float roomWidth, float roomHeight) const;
     void readPlaces();  // the elements' Place and TouchPlace (after the mods' changes)
     // A Meter with the port's gauge properties (MeterArc, MeterSegments,
     // MeterBackColour, MeterRedFrom) in its box: whether it had any.
@@ -462,6 +467,7 @@ private:
     bool wideEdges_ = false;
     float hudSize_ = 1.0f;
     std::vector<assets::HudPlace> hudPlaces_;  // by element index, for hudSize_
+    float mostGrowth_ = 1.0f;                  // setTextGrowth
     float textGrowth_ = 1.0f;                  // the element's being drawn
     bool wholeFrame_ = false;
     float slant_ = 0.0f;

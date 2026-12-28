@@ -24,4 +24,8 @@ struct HudPlace {
 // halves each grow on their own.
 std::vector<HudPlace> hudPlaces(const UiWindow& window, float size);
 
+// A race message's line: a text across the middle (MSG1, CARAHEAD, SPLIT1,
+// WRONGWAY1, DRIVERAID1...), with nothing beside it.
+bool hudMessage(const UiElement& e);
+
 } // namespace assets

@@ -1715,9 +1715,10 @@ int main() {
         check(a.argb(game::Signal::Bad, 0x80b90505) == 0x80b90505 && a.hudSize == 1.0f,
               "accessibility: the game's own");
         game::addAccessibility(a, "good = \"#40a0ff\"\n", "a");
-        game::addAccessibility(a, "hud-size = 1.25\n", "b");
+        game::addAccessibility(a, "hud-size = 1.25\nmenu-text = 1.3\nmark-lines = true\n", "b");
         check(a.argb(game::Signal::Good, 0x8032ff32) == 0x8040a0ff &&
-                  a.argb(game::Signal::Bad, 0xffff3232) == 0xffff3232 && a.hudSize == 1.25f,
+                  a.argb(game::Signal::Bad, 0xffff3232) == 0xffff3232 && a.hudSize == 1.25f && a.menuText == 1.3f &&
+                  a.markLines,
               "accessibility: a colour changed, its alpha kept, the others the game's");
         const auto refused = [](const char* text) {
             game::Accessibility copy;
@@ -1729,7 +1730,7 @@ int main() {
             return false;
         };
         check(refused("good = \"green\"\n") && refused("bad = \"#12345g\"\n") && refused("hud-size = 3\n") &&
-                  refused("size = 1\n"),
+                  refused("size = 1\n") && refused("mark-lines = 1\n"),
               "accessibility: wrong values are refused");
     }
 

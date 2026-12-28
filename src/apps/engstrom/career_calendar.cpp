@@ -2,6 +2,7 @@
 
 #include "career_flyer.h"
 #include "career_text.h"
+#include "game/hud/accessibility.h"
 
 #include <algorithm>
 #include <cmath>
@@ -40,12 +41,36 @@ std::string cellId(int column, int row) {
 constexpr uint32_t kOddMonth = 0xfaffffff, kEvenMonth = 0xfa9bd0e2, kCellBox = 0x329bd0e2;
 constexpr uint32_t kPastText = 0xfa373737, kPastBox = 0xfa000000, kToday = 0x9b00b4ff;
 constexpr uint32_t kAttending = 0x9bffffff, kCanRace = 0x9b32ff32, kBetOnly = 0x9bd2d200, kNoEntry = 0x9b7d0000;
+// Today's where a mod's "good" may be its blue.
+constexpr uint32_t kTodayDarker = 0xfa003c78;
+
+// A day the player cannot enter: a mod's "bad" at half its brightness, as
+// the game's red is there, so the days differ in more than their hue.
+uint32_t noEntry(uint32_t own) {
+    const game::Accessibility& a = game::accessibility();
+    if (!a.colours[size_t(game::Signal::Bad)]) return own;
+    const uint32_t c = a.argb(game::Signal::Bad, own);
+    return (c & 0xff000000u) | (c >> 1 & 0x007f7f7fu);
+}
+
 constexpr float kEase = 0.21f;           // the highlight box's share of the way each 1/60 s
 constexpr float kBlinkPerSecond = 4.0f;  // its alpha: a triangle wave, 0.5 s
 
 float blink = 1.0f;  // the game keeps it between visits
 
 } // namespace
+
+void openCalendarKey(play::FrontEndWindow& w) {
+    const game::Accessibility& a = game::accessibility();
+    // (The window's YELLOW is its green sample, its GREEN the yellow one.)
+    const std::pair<const char*, game::Signal> keys[] = {
+        {"YELLOW", game::Signal::Good}, {"GREEN", game::Signal::Caution}, {"RED", game::Signal::Bad}};
+    for (const auto& [id, signal] : keys) {
+        if (a.colours[size_t(signal)]) {
+            boxColour(w, id, signal == game::Signal::Bad ? noEntry(0xff000000) : a.argb(signal, 0xff000000));
+        }
+    }
+}
 
 CareerCalendar::CareerCalendar(game::career::Career& career, const std::vector<std::string>& strings)
     : career_(career), strings_(strings) {}
@@ -153,6 +178,7 @@ void CareerCalendar::draw(play::FrontEndWindow& w) {
 
     Date date = game::career::addDays({0, 0}, start_);
     int focusedMonth = 0;
+    const game::Accessibility& a = game::accessibility();
     for (int row = 0; row < 5; ++row) {
         for (int column = 0; column < 7; ++column, date = game::career::addDays(date, 1)) {
             const std::string id = cellId(column, row);
@@ -178,7 +204,11 @@ void CareerCalendar::draw(play::FrontEndWindow& w) {
                 const Event& e = st.events[size_t(slot)];
                 const game::career::Entry x = career_.entry(e);
                 const bool betOnly = x.reason == 0 || x.reason == 1 || x.reason == 4 || x.reason == 7;
-                boxColour(w, id, e.attending[0] ? kAttending : !x.allowed ? kNoEntry : betOnly ? kBetOnly : kCanRace);
+                boxColour(w, id,
+                          e.attending[0] ? kAttending
+                          : !x.allowed   ? noEntry(kNoEntry)
+                          : betOnly      ? a.argb(game::Signal::Caution, kBetOnly)
+                                         : a.argb(game::Signal::Good, kCanRace));
                 if (focused) {
                     selectedEvent_ = slot;
                     fillCareerFlyer(w, career_, strings_, e);
@@ -206,7 +236,7 @@ void CareerCalendar::draw(play::FrontEndWindow& w) {
                     s.setMultiline("FLYERNOENTRYTEXT2", true);
                 }
             }
-            if (date == st.clock.today) boxColour(w, id, kToday);
+            if (date == st.clock.today) boxColour(w, id, a.colours[size_t(game::Signal::Good)] ? kTodayDarker : kToday);
         }
     }
     s.setText("MONTH_YEAR",

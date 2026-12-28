@@ -2,6 +2,7 @@
 
 #include "career_text.h"
 #include "core/text.h"
+#include "game/hud/accessibility.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -118,12 +119,12 @@ void fillCareerFlyer(play::FrontEndWindow& w, game::career::Career& career, cons
         show("FLYERNOENTRYTEXT", true);
         s.setText("FLYERNOENTRYTEXT", x.reason == 4 ? line(1884) + "  " + line(1880) : line(1880 + x.reason));
         s.setMultiline("FLYERNOENTRYTEXT", true);
-        textColour(w, "FLYERNOENTRYTEXT", kAttendOnlyText);
+        textColour(w, "FLYERNOENTRYTEXT", game::accessibility().argb(game::Signal::Caution, kAttendOnlyText));
         if (x.reason == 1) {
             s.setText("FLYERNOENTRYTEXT2", e.country ? line(1966)
                                            : e.make  ? line(1965)
                                                      : line(1935) + std::to_string(e.carClass + 1));
-            textColour(w, "FLYERNOENTRYTEXT2", kAttendOnlyText);
+            textColour(w, "FLYERNOENTRYTEXT2", game::accessibility().argb(game::Signal::Caution, kAttendOnlyText));
             s.setMultiline("FLYERNOENTRYTEXT2", true);
             show("FLYERNOENTRYTEXT2", true);
         }
@@ -132,11 +133,11 @@ void fillCareerFlyer(play::FrontEndWindow& w, game::career::Career& career, cons
         show("FLYERNOENTRYTEXT", true);
         s.setMultiline("FLYERNOENTRYTEXT", true);
         s.setText("FLYERNOENTRYTEXT", line(1880 + x.reason));
-        textColour(w, "FLYERNOENTRYTEXT", kNoEntryText);
+        textColour(w, "FLYERNOENTRYTEXT", game::accessibility().argb(game::Signal::Bad, kNoEntryText));
         if (x.reason == 3) {
             s.setMultiline("FLYERNOENTRYTEXT2", true);
             s.setText("FLYERNOENTRYTEXT2", line(1519 + e.host));
-            textColour(w, "FLYERNOENTRYTEXT2", kNoEntryText);
+            textColour(w, "FLYERNOENTRYTEXT2", game::accessibility().argb(game::Signal::Bad, kNoEntryText));
             show("FLYERNOENTRYTEXT2", true);
         }
     }

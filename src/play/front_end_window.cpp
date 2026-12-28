@@ -3,6 +3,7 @@
 #include "core/text.h"
 #include "frontend/button_focus.h"
 #include "frontend/pointer_target.h"
+#include "game/hud/accessibility.h"
 
 #include <algorithm>
 #include <cmath>
@@ -17,6 +18,7 @@ FrontEndWindow::FrontEndWindow(gfx::Device& device, const ScreenSettings& settin
                                                 mods);
     if (settings.uiAnchored) screen_->setLayout(scene::UiScreen::Layout::Anchored);
     if (settings.uiScaledText) screen_->setTextSize(scene::UiScreen::TextSize::Scaled);
+    screen_->setTextGrowth(game::accessibility().menuText);
     menus_ = std::make_unique<frontend::WindowMenus>(screen_->window());
     transitions_ = std::make_unique<frontend::WindowTransitions>(screen_->window());
 }

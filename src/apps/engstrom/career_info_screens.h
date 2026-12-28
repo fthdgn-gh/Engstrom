@@ -69,6 +69,8 @@ private:
     void showMate(play::FrontEndWindow& w);
     void refreshTicks(play::FrontEndWindow& w);
     void drawGraph(play::FrontEndWindow& w);
+    void markLines(scene::UiScreen& s);  // (game::Accessibility::markLines)
+    void addMark(scene::UiScreen& s, const std::string& button);
     int cashScale() const;
     void sortCars();
     void fillCars(play::FrontEndWindow& w);

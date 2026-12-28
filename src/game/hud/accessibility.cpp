@@ -54,10 +54,14 @@ void addAccessibility(Accessibility& to, const std::string& text, const std::str
     for (const auto& [name, node] : core::parseConfig(text, source)) {
         const toml::node& value = node;
         const std::string key = core::toLower(std::string(name.str()));
-        if (key == "hud-size") {
+        if (key == "hud-size" || key == "menu-text") {
             const auto v = value.value<double>();
-            if (!v || !(*v >= 1.0 && *v <= 1.5)) core::configError(value, source, "hud-size: expected 1 to 1.5");
-            to.hudSize = float(*v);
+            if (!v || !(*v >= 1.0 && *v <= 1.5)) core::configError(value, source, key + ": expected 1 to 1.5");
+            (key == "hud-size" ? to.hudSize : to.menuText) = float(*v);
+        } else if (key == "mark-lines") {
+            const auto v = value.value_exact<bool>();
+            if (!v) core::configError(value, source, "mark-lines: expected true or false");
+            to.markLines = *v;
         } else if (key == "good") {
             to.colours[size_t(Signal::Good)] = webColour(value, source);
         } else if (key == "caution") {
@@ -88,9 +92,10 @@ void readAccessibility() {
     }
     if (!layers.empty()) {
         const auto shown = [&](Signal s) { return read.colours[size_t(s)] ? "changed" : "the game's"; };
-        char text[128];
-        std::snprintf(text, sizeof text, "accessibility: HUD x%.2f, good %s, caution %s, bad %s", double(read.hudSize),
-                      shown(Signal::Good), shown(Signal::Caution), shown(Signal::Bad));
+        char text[160];
+        std::snprintf(text, sizeof text, "accessibility: HUD x%.2f, menu text x%.2f, good %s, caution %s, bad %s",
+                      double(read.hudSize), double(read.menuText), shown(Signal::Good), shown(Signal::Caution),
+                      shown(Signal::Bad));
         core::logInfo(text);
     }
     current() = read;

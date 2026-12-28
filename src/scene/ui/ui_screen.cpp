@@ -912,6 +912,19 @@ UiScreen::Span UiScreen::span(float x, float width, int edges, float homeX, floa
     return {offset + x * base, width * base, base};
 }
 
+float UiScreen::growthIn(const Font& f, float scale, float width, float roomWidth, float roomHeight) const {
+    if (mostGrowth_ <= 1.0f || width <= 0.0f) return 1.0f;
+    // By the capitals, as the fonts' lines are much higher: they may fill
+    // this much of the room, which leaves a gap to the next row. (A letter's
+    // picture has a 2-pixel ring around it.)
+    constexpr float kFilled = 0.7f;
+    constexpr int kRing = 2;
+    const assets::D8fGlyph* capital = f.data.find('H');
+    const float height = capital ? float(capital->height - 2 * kRing) * scale : 0.0f;
+    const float high = height > 0.0f ? kFilled * roomHeight / height : 1.0f;
+    return std::clamp(std::min(roomWidth / width, high), 1.0f, mostGrowth_);
+}
+
 void UiScreen::ticker(gfx::Device& device, State::Ticker& t, const std::string& fontName, const float colour[4],
                       const Span& sp, float top, float height, const std::string& s, int key, float speed,
                       float alpha) {
@@ -919,6 +932,8 @@ void UiScreen::ticker(gfx::Device& device, State::Ticker& t, const std::string& 
     const Font* f = textFont(fontName, sp.scale, scale);
     if (!f) return;
     const std::vector<uint32_t> cps = codePoints(s);
+    // (It scrolls: only its height is bound.)
+    scale *= growthIn(*f, scale, 1.0f, mostGrowth_, height);
     const float textWidth = measure(*f, scale, cps);
     const float k = overGameText(float(f->screenWidth) * scale);  // the game's pixels at this text's size
     // A new text (or what it is for): back to the start, still and unseen.
@@ -1010,6 +1025,37 @@ void UiScreen::text(gfx::Device& device, const assets::UiElement& e, const State
         }
         return width * scale;
     };
+    if (mostGrowth_ > 1.0f) {
+        const float line = float(f->data.lineHeight()) * scale;
+        if (!state.multiline) {
+            scale *= growthIn(*f, scale, widthOf(cps), w - 2.0f * kTextInset, height);
+        } else if (e.find("Autoscroll")) {
+            scale *= mostGrowth_;
+        } else {
+            // The biggest that still wraps within the box, by twentieths.
+            const float own = scale;
+            const auto wrapped = [&] {
+                int lines = 1;
+                float pen = 0.0f, word = 0.0f;
+                for (uint32_t cp : cps) {
+                    if (cp == '\r') continue;
+                    if (cp == '\n') {
+                        ++lines, pen = word = 0.0f;
+                        continue;
+                    }
+                    const float a = widthOf({cp});
+                    pen += a, word = cp == ' ' ? 0.0f : word + a;
+                    if (pen > w) ++lines, pen = word;
+                }
+                return lines;
+            };
+            for (float k = mostGrowth_; k > 1.0f; k -= 0.05f) {
+                scale = own * k;
+                if (float(wrapped()) * line * k <= height) break;
+                scale = own;
+            }
+        }
+    }
     // A highlighted Text with a HighFont: two ghost copies drift out from it
     // and fade, every 1.5 s (docs/formats/ui-windows.md, "The highlight's
     // ghosts"); the game's lengths are pixels at its render size, scaled
@@ -1195,6 +1241,22 @@ void UiScreen::drawMenu(gfx::Device& device, const assets::UiElement& e, State& 
     float fontColour[4] = {1, 1, 1, 0.4f}, highColour[4] = {1, 1, 1, 1};  // without a colour: 0x66ffffff / white
     if (fontProp) colourOf(fontProp, 1, fontColour);
     if (highProp) colourOf(highProp, 1, highColour);
+
+    if (mostGrowth_ > 1.0f) {
+        // Every row alike: as big as the widest has room for in the box (a
+        // horizontal menu's in its item) and the tallest in its row.
+        const Font* mf = high ? high : font;
+        const float ms = high ? highScale : fontScale;
+        float wide = 0.0f;
+        for (const Item& it : items) {
+            if (mf) wide = std::max(wide, measure(*mf, ms, codePoints(it.caption)));
+        }
+        const float roomWidth = vertical || centred ? bw - 20.0f : W * ih, roomHeight = vertical ? ih * H : bh;
+        float grown = mostGrowth_;
+        if (font) grown = std::min(grown, growthIn(*font, fontScale, wide, roomWidth, roomHeight));
+        if (high) grown = std::min(grown, growthIn(*high, highScale, wide, roomWidth, roomHeight));
+        fontScale *= grown, highScale *= grown;
+    }
 
     // The widest caption: AddItem takes its width + 20 (in HighFont, else
     // Font); a textured item its width, or IH x H when it has no caption.
@@ -1512,6 +1574,9 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
         const assets::HudPlace* grown =
             hudSize_ > 1.0f && !touchForm_ && !s.hasRect && index < hudPlaces_.size() ? &hudPlaces_[index] : nullptr;
         textGrowth_ = grown ? grown->size : 1.0f;
+        // The touch form: only the messages, which have the middle to
+        // themselves; the corners stay between the keys.
+        if (hudSize_ > 1.0f && touchForm_ && type == "text" && assets::hudMessage(e)) textGrowth_ = hudSize_;
         const float* home = touch ? (*touch)->data() : grown ? grown->rect.data() : nullptr;
         const float ex = s.hasRect ? s.rect[0]
                          : home    ? home[0]

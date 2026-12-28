@@ -1,6 +1,7 @@
 #include "play/replay_screen.h"
 
 #include "assets/frontend/languages.h"
+#include "game/hud/accessibility.h"
 
 #include <algorithm>
 
@@ -26,6 +27,7 @@ ReplayScreen::ReplayScreen(gfx::Device& device, const ScreenSettings& o, std::ve
     window_ = std::make_unique<scene::UiScreen>(device, o.gameDir, "hud_replay");
     if (o.uiAnchored) window_->setLayout(scene::UiScreen::Layout::Anchored);
     if (o.uiScaledText) window_->setTextSize(scene::UiScreen::TextSize::Scaled);
+    window_->setTextGrowth(game::accessibility().menuText);
     // When it opens: not the attract demo's, no Cruise moves; NEXT CAR
     // only with another car to follow.
     for (const char* id : {"ATTRACT", "ATTRACT_LOGO", "CRUISEMOVE"}) window_->setVisible(id, false);

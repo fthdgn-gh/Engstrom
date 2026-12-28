@@ -269,7 +269,7 @@ does.
 ## Accessibility
 
 A mod changes the colours that carry a meaning (good, caution, bad) and makes
-the race HUD bigger with a `config/accessibility.toml`:
+the race HUD and the menus' text bigger with a `config/accessibility.toml`:
 [accessibility.md](accessibility.md). EX's Easy Reading does.
 
 ## Game modes

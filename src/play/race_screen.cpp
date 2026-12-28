@@ -286,6 +286,7 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
             resultsJustOpened_ = Results::Sprint;
             if (options_.uiAnchored) results_->setLayout(scene::UiScreen::Layout::Anchored);
             if (options_.uiScaledText) results_->setTextSize(scene::UiScreen::TextSize::Scaled);
+            results_->setTextGrowth(game::accessibility().menuText);
             resultsOpened_ = opened;
             for (const char* id : {"LARGE", "NEXTHEAT"}) results_->setVisible(id, false);
             // A sprint's respect so far (its best car and collection come
@@ -306,6 +307,7 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
         complete_ = std::make_unique<scene::UiScreen>(device, gameDir_, "hud_race_complete");
         if (options_.uiAnchored) complete_->setLayout(scene::UiScreen::Layout::Anchored);
         if (options_.uiScaledText) complete_->setTextSize(scene::UiScreen::TextSize::Scaled);
+        complete_->setTextGrowth(game::accessibility().menuText);
         // When it opens: "WINNER" (81) for first place, else "RACE
         // OVER" (82); the place as a digit, its suffix (37..40) and " place" (41).
         const int place = player >= 0 ? session.car(player).place : 0;
@@ -368,6 +370,7 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
             results_ = std::make_unique<scene::UiScreen>(device, gameDir_, "hud_cruise_results");
             if (options_.uiAnchored) results_->setLayout(scene::UiScreen::Layout::Anchored);
             if (options_.uiScaledText) results_->setTextSize(scene::UiScreen::TextSize::Scaled);
+            results_->setTextGrowth(game::accessibility().menuText);
             resultsOpened_ = opened;
             complete_.reset();
             for (const char* id : {"MPLAY1", "MPLAY2", "MPLAY3"}) results_->setVisible(id, false);
@@ -385,6 +388,7 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
         results_ = std::make_unique<scene::UiScreen>(device, gameDir_, "hud_challenge_results");
         if (options_.uiAnchored) results_->setLayout(scene::UiScreen::Layout::Anchored);
         if (options_.uiScaledText) results_->setTextSize(scene::UiScreen::TextSize::Scaled);
+        results_->setTextGrowth(game::accessibility().menuText);
         resultsOpened_ = opened;
         complete_.reset();
         const bool failed = session.challengeFailed();
@@ -428,6 +432,7 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
         resultsJustOpened_ = Results::Race;
         if (options_.uiAnchored) results_->setLayout(scene::UiScreen::Layout::Anchored);
         if (options_.uiScaledText) results_->setTextSize(scene::UiScreen::TextSize::Scaled);
+        results_->setTextGrowth(game::accessibility().menuText);
         resultsOpened_ = opened;
         complete_.reset();
         // The respect earned is the career's (not shown in a quick or arcade race).

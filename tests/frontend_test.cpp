@@ -351,6 +351,7 @@ void testHudSize() {
     check(near(big[2].rect[1], 0.1f) && near(big[3].rect[0] + big[3].rect[2] / 2, 0.5f),
           "hud size: the top and the middle");
     check(big[4].size == 1.0f && near(big[4].rect[0], 0.2f), "hud size: a menu stays");
+    check(assets::hudMessage(*w.find("MSG1")) && !assets::hudMessage(*w.find("PANEL")), "hud size: which are messages");
     // Two tall groups on a side: no bigger than both fit.
     const assets::UiWindow tall = assets::parseUiWindow(
         "[BeginUI]\nBeginBox A 0.1 0.1 0.2 0.35\nEndBox\nBeginBox B 0.1 0.55 0.2 0.35\nEndBox\n", "hud");

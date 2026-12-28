@@ -74,4 +74,7 @@ private:
     float stepClock_ = 0;
 };
 
+// The KEY page (cmscalendarhelp) opens: its samples as the days are coloured.
+void openCalendarKey(play::FrontEndWindow& w);
+
 } // namespace engstrom

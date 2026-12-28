@@ -296,6 +296,7 @@ void FrontEnd::opened(const std::string& name) {
             saveArcadeProgress();
         }
         if (kind == "careercalendar") calendarOpened_ = true;
+        if (kind == "careerkey") openCalendarKey(w);
         // An advice just chosen: the calendar shows its event.
         if (kind == "careercalendar" && career_.career() && career_.calendar() && career_.career()->advice.shown) {
             career_.career()->advice.shown = false;
