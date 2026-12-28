@@ -12,14 +12,17 @@ prizes       = 1.0  # 0.1 to 10 times the prize money and challenge rewards
 prices       = 1.0  # 0.1 to 10 times what things cost and cars sell for
 respect-gain = 1.0  # 0.1 to 10 times the respect earned
 respect-loss = 1.0  # 0 to 10 times the respect lost
+starting-money = 40000  # 5000 to 10000000, a new career's
 ```
 
 - **Prices:** cars, parts, tuning packs, styling, paint, repairs, phones,
   entry fees, hosting a track and a look at a rival's car. Selling follows, so
-  buying and selling again earns nothing. The money given to a player with no
-  car and none to buy one grows with dearer prices.
-- **Not changed:** side bets and stakes (the player's own gamble), the money a
-  career starts with, the respect at which a crew gives its rights.
+  buying and selling again earns nothing.
+- **Starting money:** only as a new career begins. The game's bail-out (no car
+  and less than $30,000 as the hub opens: made $30,000) gives no more than it,
+  else a poorer start would be topped up at once.
+- **Not changed:** side bets and stakes (the player's own gamble), the
+  respect at which a crew gives its rights.
 - **Respect:** races, side bets, damage, calls refused and events left, the
   race's own RESPECT readout too. A host challenge lost or refused still sets
   the respect to the game's value. Public Chaos's respect for the garage's
@@ -28,7 +31,8 @@ respect-loss = 1.0  # 0 to 10 times the respect lost
 - **Any time:** the factors apply where an amount is quoted, paid or given
   (`game::career::CareerOptions`, in `CareerData`). Events, the dealer's stock
   and the save keep the game's amounts, so the options work in a career
-  already begun, change at once, and leave nothing behind when switched off.
+  already begun (but the starting money), change at once, and leave nothing
+  behind when switched off.
 
 `careercheck <folder> --new [seed] [days] --soak N --options <file>` plays a
 career by such a file, to compare settings.

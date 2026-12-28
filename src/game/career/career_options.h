@@ -13,10 +13,11 @@
 namespace game::career {
 
 struct CareerOptions {
-    float prizes = 1;       // times the prize money and the crew challenges' rewards
-    float prices = 1;       // times what things cost, and what a car sells for
-    float respectGain = 1;  // times the respect earned
-    float respectLoss = 1;  // times the respect lost
+    float prizes = 1;           // times the prize money and the crew challenges' rewards
+    float prices = 1;           // times what things cost, and what a car sells for
+    float respectGain = 1;      // times the respect earned
+    float respectLoss = 1;      // times the respect lost
+    int startingMoney = 40000;  // a new career's; also the most the bail-out gives
 
     // The game's amounts as this career has them, to the dollar.
     int prize(int amount) const;

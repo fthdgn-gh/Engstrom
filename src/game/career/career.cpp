@@ -54,6 +54,7 @@ void Career::startNew(const std::string& playerName) {
     resetCrews();
     resetMates();
     resetPlayer();
+    state_.player.money = data_->options.startingMoney;
     restock();
     addMate(0, playerName);
     // The player's crew: ATTEND, RACE and HOST, respect 5000; Urban Maulerz 400.
@@ -971,8 +972,8 @@ int Career::hubOpened() {
     PlayerState& p = state_.player;
     // The bail-out.
     if (state_.garage.empty()) {
-        // (Dearer cars: enough for the same one.)
-        const int enough = std::max(30000, price(30000));
+        // (A mod's lower start: no more than a new career has.)
+        const int enough = std::min(30000, data_->options.startingMoney);
         if (p.money >= enough) return 0;
         p.money = enough;
         return 1955 + (random_.next() & 3);

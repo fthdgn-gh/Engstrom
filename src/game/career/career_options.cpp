@@ -14,6 +14,7 @@ namespace game::career {
 namespace {
 
 constexpr double kLeast = 0.1, kMost = 10.0;
+constexpr int64_t kLeastMoney = 5000, kMostMoney = 10000000;
 
 int times(int amount, float factor) {
     return int(std::lround(double(amount) * double(factor)));
@@ -41,6 +42,13 @@ void addCareerOptions(CareerOptions& to, const std::string& text, const std::str
     for (const auto& [name, node] : core::parseConfig(text, source)) {
         const toml::node& value = node;
         const std::string key = core::toLower(std::string(name.str()));
+        if (key == "starting-money") {
+            const auto v = value.value_exact<int64_t>();
+            if (!v || *v < kLeastMoney || *v > kMostMoney)
+                core::configError(value, source, "starting-money: expected 5000 to 10000000");
+            to.startingMoney = int(*v);
+            continue;
+        }
         float* field = key == "prizes"         ? &to.prizes
                        : key == "prices"       ? &to.prices
                        : key == "respect-gain" ? &to.respectGain
@@ -69,9 +77,11 @@ CareerOptions readCareerOptions() {
         }
     }
     if (!layers.empty()) {
-        char text[128];
-        std::snprintf(text, sizeof text, "career options: prizes x%.2f, prices x%.2f, respect x%.2f won, x%.2f lost",
-                      double(read.prizes), double(read.prices), double(read.respectGain), double(read.respectLoss));
+        char text[160];
+        std::snprintf(text, sizeof text,
+                      "career options: prizes x%.2f, prices x%.2f, respect x%.2f won, x%.2f lost, $%d to start",
+                      double(read.prizes), double(read.prices), double(read.respectGain), double(read.respectLoss),
+                      read.startingMoney);
         core::logInfo(text);
     }
     return read;

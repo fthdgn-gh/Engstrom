@@ -647,14 +647,33 @@ int main() {
                   o.respect(Cat::CarCollection, -20.0f) == -30.0f,
               "career options: respect, the car collection's alike both ways");
         int refused = 0;
-        for (const char* wrong : {"prices = 0", "prizes = \"high\"", "respect-loss = -1", "money = 2"}) {
+        for (const char* wrong :
+             {"prices = 0", "prizes = \"high\"", "respect-loss = -1", "money = 2", "starting-money = 100"}) {
             try {
                 addCareerOptions(o, wrong, "wrong");
             } catch (const std::exception&) {
                 ++refused;
             }
         }
-        check(refused == 4, "career options: wrong keys and values refused");
+        check(refused == 5, "career options: wrong keys and values refused");
+
+        // The starting money, and the bail-out no higher than it.
+        const auto starts = [&](int money) {
+            auto d = madeUpData();
+            d->options.startingMoney = money;
+            d->options.prices = 1.5f;
+            core::CrtRandom draws(1);
+            Career c(d, draws);
+            c.startNew("Player");
+            const int first = c.state().player.money;
+            c.openGarage();
+            c.state().player.money = 100;
+            c.hubOpened();
+            return std::pair<int, int>(first, c.state().player.money);
+        };
+        check(own.startingMoney == 40000 && starts(40000) == std::pair(40000, 30000) &&
+                  starts(75000) == std::pair(75000, 30000) && starts(15000) == std::pair(15000, 15000),
+              "career options: the starting money and the bail-out");
 
         // A car bought, repaired and sold in a career of dearer prices.
         auto data = madeUpData();
