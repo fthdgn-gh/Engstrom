@@ -65,7 +65,9 @@ Modes 5 and 6, each frame:
 Modes 3 and 4: the lens at scale 1, a shake of 0.005 × speed and pace 1,
 no glance or lean, nothing hidden.
 
-The port: `game::ChaseCamera` view `InCar` (mode 6). The acceleration is
+The port: `game::RaceViews::standard`'s `in-car` (mode 6), driven by
+`game::ChaseCamera`; a mod can add mode 5 and others to the button
+([camera-views.md](../port/camera-views.md)). The acceleration is
 taken from the forward speed's change over the frame (the game's own
 value's frame is open); not ported: modes 3 and 4.
 

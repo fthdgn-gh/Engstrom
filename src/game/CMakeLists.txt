@@ -17,6 +17,7 @@ add_library(engstrom_game STATIC
     audio/race_audio.cpp
     camera/camera_shake.cpp
     camera/chase_camera.cpp
+    camera/race_views.cpp
     camera/track_intro.cpp
     camera/tv_camera.cpp
     career/career.cpp

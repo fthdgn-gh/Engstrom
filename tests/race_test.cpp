@@ -1596,6 +1596,62 @@ int main() {
     }
 
     {
+        // The camera button's views, a mod's added (docs/port/camera-views.md).
+        const auto cycle = [](const game::RaceViews& views) {
+            game::ChaseCamera cam;
+            cam.setViews(views);
+            std::string ids;
+            for (size_t i = 0; i <= views.cycle.size(); ++i, cam.nextView()) ids += cam.view().id + " ";
+            return ids;
+        };
+        game::RaceViews views = game::RaceViews::standard();
+        check(cycle(views) == "near far in-car near " && views.withFieldOfView(1.3f) == 1.3f,
+              "cameras: the game's three views and lens");
+        game::addRaceViews(views, "[view.bumper]\non-car = true\nplace = [0, 40, 130]\nshows-car = false\n", "a");
+        game::addRaceViews(views, "field-of-view = 1.2\n[view.farthest]\nafter = \"far\"\nplace = [0, 270, -830]\n",
+                           "b");
+        check(cycle(views) == "near far farthest in-car bumper near ", "cameras: a mod's views where it puts them");
+        check(std::fabs(views.withFieldOfView(1.3f) - 1.5f) < 1e-5f && views.withFieldOfView(1.7f) == 1.8f,
+              "cameras: a wider field of view, within the game's widest");
+        const auto refused = [&](const char* text) {
+            game::RaceViews copy = views;
+            try {
+                game::addRaceViews(copy, text, "c");
+            } catch (const std::exception&) {
+                return true;
+            }
+            return false;
+        };
+        check(refused("[view.near]\nplace = [0, 1, -500]\n") && refused("[view.x]\nplace = [0, 100, 0]\n") &&
+                  refused("[view.x]\non-car = true\n") && refused("field-of-view = 3\n"),
+              "cameras: wrong views are refused");
+
+        // On the car: the eye at the view's place, the car turned a quarter.
+        game::ChaseCamera cam;
+        cam.setViews(views);
+        while (cam.view().id != "bumper") cam.nextView();
+        const core::Mat4 car{{0, 0, 1, 1000, 0, 1, 0, 200, -1, 0, 0, 3000, 0, 0, 0, 1}};
+        cam.update(car, 0.0f, 1.0f / 60.0f, {}, nullptr);
+        const core::Vec3 eye = cam.position();
+        const bool hidden = cam.hidesCar();
+        game::RaceViews own = game::RaceViews::standard();
+        game::addRaceViews(own, "[view.x]\non-car = true\nplace = [0, 1, 2]\ncars = { Golf = [0, 3, 4] }\n", "d");
+        const game::RaceView& x = own.cycle.back();
+        cam.setViews(own);
+        while (cam.view().id != "x") cam.nextView();
+        game::ChaseCamera::Inputs back;
+        back.rearView = true;
+        cam.update(car, 0.0f, 1.0f / 60.0f, {}, nullptr);
+        const bool shown = !cam.hidesCar();
+        cam.update(car, 0.0f, 1.0f / 60.0f, back, nullptr);
+        check(shown && cam.hidesCar(), "cameras: looking back through the car hides it");
+        check(x.placeOn("golf").y == 3 && x.placeOn("viper").y == 1, "cameras: a view's own place on a car");
+        check(hidden && std::fabs(eye.x - 1130) < 0.01f && std::fabs(eye.y - 240) < 0.01f &&
+                  std::fabs(eye.z - 3000) < 0.01f,
+              "cameras: a view on the car sits where the mod puts it");
+    }
+
+    {
         // A mod's rivals (docs/port/rivals.md).
         game::RivalTuning tuning;
         game::addRivalTuning(tuning, "skill = -0.2\ncatch-up = 0\n", "a");

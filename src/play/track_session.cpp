@@ -208,6 +208,9 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         driver_->setViewed(c.spectated);
         driver_->setAutoGears(c.autoGears);
         driver_->setHardAi(c.hardAi);
+        // The views a mod adds to the camera button (docs/port/camera-views.md).
+        const game::RaceViews views = game::readRaceViews();
+        for (ViewCameras& v : views_) v.chase.setViews(views);
         // A mod's rivals (docs/port/rivals.md): a recording, the attract demo and
         // a race over the network keep the game's.
         if (c.race && !c.replay && !c.attract && !c.lan) driver_->setRivals(game::readRivalTuning());
@@ -1129,7 +1132,7 @@ TrackSession::Event TrackSession::update(float seconds) {
                     if (v.tv.active()) {
                         v.tv.stop();
                         v.chase.setView(game::ChaseCamera::View::Near);
-                    } else if (v.chase.view() == game::ChaseCamera::View::Near) {
+                    } else if (v.chase.isNear()) {
                         v.chase.setView(game::ChaseCamera::View::Far);
                     } else {
                         v.tv.cut();
@@ -1313,6 +1316,8 @@ void TrackSession::followCar(ViewCameras& view, int target, const input::Actions
     }
     in.rollRate = car.localAngularVelocity().z;
     in.crash = driver_->session().car(target).crash;  // the crash jolt
+    const std::string carId = core::toLower(driver_->session().car(target).name);
+    in.car = carId;  // (some views' place on it)
     const core::Vec3 v = car.velocity();
     view.chase.update(driver_->placement(target), std::sqrt(core::dot(v, v)), seconds, in, collision_.get());
     if (view.tv.active()) {  // (a watched race: the followed car)
@@ -1477,8 +1482,8 @@ void TrackSession::drawSplit(float seconds, float elapsed, bool showHud) {
         const bool shot = cams.tv.active() && cams.tv.mode() != 0;
         halves[i] = {shot ? cams.tv.viewMatrix() : cams.chase.viewMatrix(),
                      shot ? cams.tv.position() : cams.chase.position(),
-                     shot ? cams.tv.lensScale() : cams.chase.lensScale(),
-                     !shot && cams.chase.inCar() ? targets[i] : -1,
+                     shot ? cams.tv.lensScale() : cams.chase.drawnLensScale(),
+                     !shot && cams.chase.hidesCar() ? targets[i] : -1,
                      {0.0f, i * 0.5f, 1.0f, 0.5f},
                      shot && cams.tv.black()};
     }
@@ -1577,7 +1582,7 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
     const bool tvShot = chasing_ && tv_.active() && tv_.mode() != 0 && !(replayScreen_ && replayScreen_->fastForward());
     core::Mat4 view = tvShot ? tv_.viewMatrix() : chasing_ ? chase_.viewMatrix() : orbit.matrix;
     core::Vec3 eye = tvShot ? tv_.position() : chasing_ ? chase_.position() : orbit.eye;
-    float lensScale = tvShot ? tv_.lensScale() : chasing_ ? chase_.lensScale() : 1.0f;  // the camera's zoom
+    float lensScale = tvShot ? tv_.lensScale() : chasing_ ? chase_.drawnLensScale() : 1.0f;  // the camera's zoom
     const bool openingCamera = opening_ && opening_->camera(view, eye, lensScale);
     gfx::FrameParams frame;
     frame.debugView = config_.debugView;
@@ -1616,8 +1621,8 @@ void TrackSession::draw(const View& orbit, float seconds, float elapsed, bool sh
         // A wet track without a race (no ground to mirror about): no puddles.
         frame.water.wetness = !mirrored ? 0.0f : weather_ ? weather_->wetness() : 1.0f;
     }
-    // The in-car view hides the car it is in (cameras.md, "In-car view").
-    const int hidden = chasing_ && !tvShot && !openingCamera && chase_.inCar() && driver_
+    // The in-car view (and a mod's like it) hides the car it is in (cameras.md, "In-car view").
+    const int hidden = chasing_ && !tvShot && !openingCamera && chase_.hidesCar() && driver_
                            ? (followed_ >= 0 ? followed_ : driver_->viewedIndex())
                            : -1;
     if (effects_) effects_->hideCar(hidden);

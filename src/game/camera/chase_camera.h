@@ -1,17 +1,20 @@
 #pragma once
 
-// The game's chase camera (camera modes 0-2): it trails the car
+// The race's driving camera. The game's chase camera (camera modes 0-2) trails the car
 // at an offset in the car's frame, follows it with a lag, and pulls in front
 // of any wall between the car and itself, so it never shows
 // the track from outside. CHANGE_CAMERA steps through the views and
-// REAR_VIEW looks back. Docs: docs/formats/cameras.md, "Chase camera".
+// REAR_VIEW looks back. Docs: docs/formats/cameras.md, "Chase camera"; a
+// mod's added views: docs/port/camera-views.md.
 //
 // Units: centimetres, track space; angles in radians.
 
 #include "core/math.h"
 #include "game/camera/camera_shake.h"
+#include "game/camera/race_views.h"
 
 #include <algorithm>
+#include <string_view>
 
 namespace physics {
 class CollisionMesh;
@@ -21,10 +24,8 @@ namespace game {
 
 class ChaseCamera {
 public:
-    // The trailing distances (modes 0, 1, 2) and the in-car view (mode 6,
-    // docs/formats/cameras.md "In-car view"). CHANGE_CAMERA cycles Near, Far,
-    // InCar; Farthest is not on the cycle.
-    enum class View { Near = 0, Far = 1, Farthest = 2, InCar = 6 };
+    // The game's trailing views (modes 0, 1), which the race itself goes to.
+    enum class View { Near, Far };
 
     struct Inputs {
         float pan = 0.0f;       // DRIVER_CAMERA_PAN, -1..1
@@ -41,6 +42,7 @@ public:
         // The car's crash value (50 after a crash that dented it, running
         // down; 0 with no body contact): the camera jolts while it lasts.
         float crash = 0.0f;
+        std::string_view car;  // its id, lower case: a view may have a place of its own on it
     };
 
     // `car`: the car's placement (model frame to track, cm); `speed` m/s.
@@ -49,10 +51,14 @@ public:
                 const physics::CollisionMesh* walls);
 
     void setView(View v);
-    View view() const { return view_; }
-    void nextView();                                     // CHANGE_CAMERA: Near, Far, InCar
-    bool inCar() const { return view_ == View::InCar; }  // its own car is not drawn then
-    void snap() { snap_ = true; }                        // jump to the target offset on the next update
+    void nextView();  // CHANGE_CAMERA: the next of the views
+    const RaceView& view() const { return views_.cycle[current_]; }
+    bool isNear() const { return view().id == "near"; }
+    // Its own car is not drawn: nor when a view on the car looks back, through it.
+    bool hidesCar() const { return !view().showsCar || (view().onCar && rearView_); }
+    // The views to step through and the field of view: a mod's too.
+    void setViews(RaceViews views);
+    void snap() { snap_ = true; }  // jump to the target offset on the next update
 
     core::Vec3 position() const { return position_; }
     float heading() const { return heading_; }  // 0 looks along +z, positive towards -x
@@ -67,6 +73,8 @@ public:
     // The lens scale for game::CameraLens: 1 at rest, wider
     // with speed (to 1.5) and with nitro (towards 1.8).
     float lensScale() const { return rearView_ ? std::min(zoom_, 1.3f) : zoom_; }
+    // ... with a mod's field of view: what the picture is drawn with.
+    float drawnLensScale() const { return views_.withFieldOfView(lensScale()); }
     // The motion blur's amounts for the frame: at the screen's
     // edges (with speed; 1 with nitro) and at its centre (nitro only).
     float blurEdge() const { return blur_; }
@@ -83,17 +91,18 @@ private:
     float zoom_ = 1.0f;  // the field of view's scale
     float blur_ = 0.0f;  // the eased blur amount
     CameraShake shake_;
-    View view_ = View::Near;
+    RaceViews views_ = RaceViews::standard();
+    size_t current_ = 0;  // in views_.cycle
     bool snap_ = true;
     bool rearView_ = false;
     float pan_ = 0.0f;   // the smoothed pan angle
     core::Vec3 offset_;  // the camera's current offset from the car
     core::Vec3 position_;
     float heading_ = 0.0f, pitch_ = 0.0f;
-    // The in-car view: rigid on the car, its view built whole.
-    void updateInCar(const core::Mat4& car, const Inputs& in, float dt);
+    // The views on the car (the in-car view): rigid, the view built whole.
+    void updateOnCar(const core::Mat4& car, const Inputs& in, float dt);
     core::Vec3 lean_;  // pitch, yaw, roll, eased
-    core::Mat4 inCarView_ = core::Mat4::identity();
+    core::Mat4 onCarView_ = core::Mat4::identity();
 };
 
 } // namespace game

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace game {
 
@@ -11,9 +12,6 @@ namespace {
 
 constexpr float kPi = 3.14159265f;
 
-// The offset behind the car per view, car frame, cm: one player's, split screen's.
-constexpr core::Vec3 kOffsets[3] = {{0, 180, -530}, {0, 210, -630}, {0, 270, -830}};
-constexpr core::Vec3 kSplitOffsets[3] = {{0, 170, -700}, {0, 200, -830}, {0, 220, -980}};
 constexpr float kMinHeight = 0.7f;                             // the offset never drops below 70% of its height
 constexpr float kFollow = 2.4f;                                // turn and distance follow rate
 constexpr float kSlowSpeed = 10.0f;                            // m/s: below it the camera follows more slowly
@@ -31,21 +29,29 @@ float length(core::Vec3 v) {
 } // namespace
 
 void ChaseCamera::setView(View v) {
-    view_ = v;
+    const char* id = v == View::Near ? "near" : "far";
+    for (size_t i = 0; i < views_.cycle.size(); ++i) {
+        if (views_.cycle[i].id == id) current_ = i;
+    }
     snap_ = true;
 }
 
-void ChaseCamera::nextView() {
-    setView(view_ == View::Near ? View::Far : view_ == View::Far ? View::InCar : View::Near);
+void ChaseCamera::setViews(RaceViews views) {
+    views_ = std::move(views);
+    setView(View::Near);
 }
 
-void ChaseCamera::updateInCar(const core::Mat4& car, const Inputs& in, float dt) {
-    // docs/formats/cameras.md, "In-car view": the eye rigid on the car at
-    // (0, 90, 90), or looking back from (0, 90, -85); the glance snaps a
+void ChaseCamera::nextView() {
+    current_ = (current_ + 1) % views_.cycle.size();
+    snap_ = true;
+}
+
+void ChaseCamera::updateOnCar(const core::Mat4& car, const Inputs& in, float dt) {
+    // docs/formats/cameras.md, "In-car view": the eye rigid on the car at the
+    // view's place, or looking back from its other; the glance snaps a
     // quarter turn each way; a lean eases (3 a second) towards 0.005 rad per
     // m/s^2 of acceleration in pitch and 0.1 per rad/s of roll rate in roll,
     // each within -0.08..0.12; the shake as the chase camera's at 0.35, 1.2.
-    constexpr core::Vec3 kEye{0, 90, 90}, kEyeBack{0, 90, -85};
     float heading = 0.0f;
     if (in.rearView) {
         heading = kPi;
@@ -55,7 +61,7 @@ void ChaseCamera::updateInCar(const core::Mat4& car, const Inputs& in, float dt)
     const core::Vec3 target{std::clamp(0.005f * in.acceleration, -0.08f, 0.12f), 0.0f,
                             std::clamp(0.1f * in.rollRate, -0.08f, 0.12f)};
     lean_ = lean_ + (target - lean_) * std::min(1.0f, 3.0f * dt);
-    const float yaw = heading + shake_.yaw(), pitch = lean_.x + shake_.pitch(), roll = lean_.z;
+    const float yaw = heading + shake_.yaw(), pitch = view().tilt + lean_.x + shake_.pitch(), roll = lean_.z;
     // The camera in the car's frame: turned (heading positive towards -x),
     // then tilted up by the pitch and rolled; then the car's placement.
     const float ch = std::cos(yaw), sh = std::sin(yaw), cp = std::cos(pitch), sp = std::sin(pitch);
@@ -64,7 +70,7 @@ void ChaseCamera::updateInCar(const core::Mat4& car, const Inputs& in, float dt)
     const core::Vec3 right0{ch, 0.0f, sh};  // level, at right angles to the heading
     const core::Vec3 up0 = core::cross(forward, right0);
     const core::Vec3 right = right0 * cr + up0 * sr, up = up0 * cr - right0 * sr;
-    const core::Vec3 eye = car.transformPoint(in.rearView ? kEyeBack : kEye);
+    const core::Vec3 eye = car.transformPoint(in.rearView ? view().back : view().placeOn(in.car));
     const auto toWorld = [&](core::Vec3 v) {
         return core::Vec3{car.m[0] * v.x + car.m[1] * v.y + car.m[2] * v.z,
                           car.m[4] * v.x + car.m[5] * v.y + car.m[6] * v.z,
@@ -72,7 +78,7 @@ void ChaseCamera::updateInCar(const core::Mat4& car, const Inputs& in, float dt)
     };
     const core::Vec3 f = core::normalize(toWorld(forward)), r = core::normalize(toWorld(right)),
                      u = core::normalize(toWorld(up));
-    inCarView_ = {{r.x, r.y, r.z, -core::dot(r, eye), u.x, u.y, u.z, -core::dot(u, eye), f.x, f.y, f.z,
+    onCarView_ = {{r.x, r.y, r.z, -core::dot(r, eye), u.x, u.y, u.z, -core::dot(u, eye), f.x, f.y, f.z,
                    -core::dot(f, eye), 0, 0, 0, 1}};
     position_ = eye;
     heading_ = -std::atan2(f.x, f.z);
@@ -82,7 +88,7 @@ void ChaseCamera::updateInCar(const core::Mat4& car, const Inputs& in, float dt)
 void ChaseCamera::update(const core::Mat4& car, float speed, float seconds, const Inputs& in,
                          const physics::CollisionMesh* walls) {
     const float dt = std::max(seconds, 0.0f);
-    if (view_ == View::InCar) {
+    if (view().onCar) {
         nitro_ = in.nitro;
         rearView_ = in.rearView;
         updateLens(in, speed, dt);
@@ -90,7 +96,7 @@ void ChaseCamera::update(const core::Mat4& car, float speed, float seconds, cons
         shake.p = 0.35f;
         shake.q = 1.2f;
         shake_.update(shake, dt);
-        updateInCar(car, in, dt);
+        updateOnCar(car, in, dt);
         crashJolt(in.crash, 1.6f, dt);
         return;
     }
@@ -112,7 +118,7 @@ void ChaseCamera::update(const core::Mat4& car, float speed, float seconds, cons
         rearView_ = in.rearView;
         snap_ = true;
     }
-    core::Vec3 local = (split_ ? kSplitOffsets : kOffsets)[int(view_)];
+    core::Vec3 local = split_ ? view().splitPlace : view().place;
     const float z = lensScale();
     local.z = local.z * (2.0f + z) / (3.0f * z);
     if (widescreen_) local.z += rearView_ ? kWideNearerBack : kWideNearer;
@@ -213,7 +219,7 @@ void ChaseCamera::updateLens(const Inputs& in, float speed, float dt) {
 }
 
 core::Mat4 ChaseCamera::viewMatrix() const {
-    if (view_ == View::InCar) return inCarView_;
+    if (view().onCar) return onCarView_;
     // The game's heading turns the other way from x: 0 looks along +z, a
     // positive one towards -x (heading = atan2(x, -z) of the offset faces the car).
     // The shake tilts it (added to the heading and pitch).

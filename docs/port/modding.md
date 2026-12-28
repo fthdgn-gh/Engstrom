@@ -255,6 +255,11 @@ The row is there only when a mod brings some; EX's Challenge Series does.
 A mod switches on the ghost of the player's best run, and picks its colour,
 with a `config/ghosts.toml`: [ghosts.md](ghosts.md). EX's Ghosts does.
 
+## Camera views
+
+A mod adds views to the camera button and sets the field of view with a
+`config/cameras.toml`: [camera-views.md](camera-views.md). EX's Cameras does.
+
 ## Rivals
 
 A mod makes the opponents slower or quicker, with more or less catch-up and
@@ -450,8 +455,9 @@ times are never compared with stock ones.
 
 - **Opponents:** skill, the rubber band and mistakes: done
   ([rivals.md](rivals.md)). Later perhaps aggression and nitro.
-- **Cameras:** chase distances and field of view, new views (a bumper
-  camera, TV-style replay cameras) as data, their movement in Lua.
+- **Cameras:** new driving views and the field of view: done
+  ([camera-views.md](camera-views.md)). Later TV-style replay cameras, and
+  movement in Lua.
 - **Weather and time of day:** the tracks' atmosphere files
   (`<track>_<time>_<dry|wet>.atm`) drive the lights, fog and sky, and in
   the wet the rain: bursts on and off between `Min/MaxRainOnTime` and
