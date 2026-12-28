@@ -174,8 +174,11 @@ int main(int argc, char** argv) {
                 for (int i : session.order()) {
                     const auto& c = session.car(i);
                     char buf[64];
-                    std::snprintf(buf, sizeof buf, " %s %s", c.name.c_str(),
-                                  c.finished ? (std::to_string(int(c.finishTime)) + "s").c_str() : "dnf");
+                    if (c.finished) {
+                        std::snprintf(buf, sizeof buf, " %s %.1fs", c.name.c_str(), c.finishTime);
+                    } else {
+                        std::snprintf(buf, sizeof buf, " %s dnf", c.name.c_str());
+                    }
                     results += buf;
                 }
                 if (samples > 0) {
