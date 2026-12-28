@@ -250,6 +250,12 @@ sprint, showoff) to the main menu's CHALLENGE SERIES with a
 `config/challenge-series.toml`: [challenge-series.md](challenge-series.md).
 The row is there only when a mod brings some; EX's Challenge Series does.
 
+## Arcade series
+
+A mod adds arcade races of any type, with their own opponents, on a row of
+their own in the main menu with a `config/arcade-series.toml`:
+[arcade-series.md](arcade-series.md). EX's Arcade Remix does.
+
 ## Ghosts
 
 A mod switches on the ghost of the player's best run, and picks its colour,

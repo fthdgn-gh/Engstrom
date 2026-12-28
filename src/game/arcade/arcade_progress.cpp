@@ -19,7 +19,12 @@ ArcadeProgress::ArcadeProgress(const assets::ArcadeRaces& races, const std::vect
     for (const assets::ArcadeRace& r : races.races) {
         if (series_.empty() || int(series_.back().races.size()) == kRacesPerSeries) {
             Series s;
-            s.kind = r.extremeNitro ? Kind::ExtremeNitro : r.developer ? Kind::Developer : Kind::Normal;
+            // (A mod's list, with chains, has only normal series: the game's
+            // special ones open by the career and the arcade's end.)
+            s.kind = !chains.empty()  ? Kind::Normal
+                     : r.extremeNitro ? Kind::ExtremeNitro
+                     : r.developer    ? Kind::Developer
+                                      : Kind::Normal;
             if (series_.size() < chains.size()) s.chain = chains[series_.size()];
             series_.push_back(s);
         }

@@ -66,6 +66,12 @@ bool ArcadeScreens::choose(const std::string& challenge) {
     return false;
 }
 
+std::string ArcadeScreens::menuName() const {
+    if (!challenges_ || challenges_->menu.empty()) return assets::portText("challenges.menu");
+    const std::string text = assets::portText(challenges_->menu);
+    return text.empty() ? challenges_->menu : text;
+}
+
 void ArcadeScreens::showPicture(play::FrontEndWindow& w, int series) {
     if (challenges_) {
         showPicture(w, challenges_->series[size_t(series)].picture, series);
@@ -129,6 +135,7 @@ std::string ArcadeScreens::seriesName(int series) const {
 // --- The Challenge Series' kinds ---------------------------------------------------
 
 std::string ArcadeScreens::kindName(const std::string& type) const {
+    if (type == assets::ChallengeList::kArcade) return menuName();
     if (type == "ShowOff") return line(kChallengeNames + 3);  // the game's own word, in every language
     return assets::portText(type == "TimedLap"     ? "challenges.time_trial"
                             : type == "PerfectLap" ? "challenges.perfect_lap"
@@ -452,18 +459,19 @@ game::ArcadeProgress::News ArcadeScreens::finishRace(const std::vector<game::Arc
 void ArcadeScreens::openResults(play::FrontEndWindow& w) {
     // The title and comment of each piece of news, a later one replacing an
     // earlier (english.txt 1899-1906); no comment after a developer or
-    // Extreme Nitrous race.
+    // Extreme Nitrous race, nor over a mod's series: it tells of cars and
+    // tracks for CUSTOM RACE, which those do not unlock.
     constexpr size_t kFinal = 1899, kComplete = 1901, kNewSeries = 1903, kArcade = 1905;
     size_t title = 0;
     if (news_.seriesComplete) title = kComplete;
     if (news_.newSeries) title = kNewSeries;
     if (news_.finalRaceUnlocked) title = kFinal;
     if (news_.arcadeComplete) title = kArcade;
-    if (challenges_) w.screen().setText("TITLE", assets::portText("challenges.menu"));  // the game's: ARCADE RESULTS
-    const bool allChallenges = challenges_ && news_.arcadeComplete;
+    if (challenges_) w.screen().setText("TITLE", menuName());  // the game's: ARCADE RESULTS
+    const bool allChallenges = challenges_ && challenges_->menu.empty() && news_.arcadeComplete;
     w.screen().setText("TITLE2", allChallenges ? assets::portText("challenges.complete") : title ? line(title) : "");
     const bool special = progress_->kind(series_) != game::ArcadeProgress::Kind::Normal;
-    w.screen().setText("COMMENT", title && !special && !allChallenges ? line(title + 1) : "");
+    w.screen().setText("COMMENT", title && !special && !challenges_ ? line(title + 1) : "");
     w.screen().setMultiline("COMMENT", true);
     showPicture(w, series_);
     w.screen().setTexture("IMAGEBOX2", challenges_ ? challenges_->series[size_t(series_)].picture.art

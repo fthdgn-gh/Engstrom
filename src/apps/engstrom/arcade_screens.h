@@ -40,8 +40,8 @@ public:
     // `widescreen`: the game's option (the 3D views' lens).
     ArcadeScreens(gfx::Device& device, const std::string& installDir, const std::vector<std::string>& strings,
                   bool widescreen);
-    // The same lists over the mods' Challenge Series
-    // (docs/port/challenge-series.md) instead of the arcade's races.
+    // The same lists over the mods' Challenge Series or their arcade series
+    // (docs/port/challenge-series.md, arcade-series.md) instead of the arcade's races.
     ArcadeScreens(gfx::Device& device, const std::string& installDir, const std::vector<std::string>& strings,
                   bool widescreen, assets::ChallengeList challenges);
     ~ArcadeScreens();
@@ -90,6 +90,7 @@ public:
     // The Challenge Series' progress: the ids won, as the profile keeps them.
     void setChallengesWon(const std::vector<std::string>& won);
     std::vector<std::string> challengesWon() const;
+    std::string menuName() const;               // the main menu's row for the mods' series
     bool choose(const std::string& challenge);  // (testing) by its id, locked or not
 
 private:

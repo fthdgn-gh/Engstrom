@@ -227,6 +227,57 @@ void testChallenges() {
     check(cut, "a section cut short is refused");
 }
 
+// A mod's arcade series: races of any type, each with its own opponents.
+std::string arcadeSeries(const std::string& id, const std::string& fifth) {
+    std::string text = "[[series]]\nid = \"" + id + "\"\nname = \"N\"\n";
+    for (int i = 0; i < 4; ++i)
+        text +=
+            "[[series.race]]\ntype = \"Circuit\"\nroute = \"R\"\nlaps = 6\ncar = \"c\"\nskill = -10\n"
+            "rivals = [{ crew = 3, car = \"d\", mods = 2 }, { crew = 8, car = \"e\" }]\n";
+    return text + "[[series.race]]\nroute = \"R\"\ncar = \"c\"\n" + fifth;
+}
+
+void testArcadeSeries() {
+    const std::string menu = "menu = \"MORE\"\n", stunt = "type = \"ShowOff\"\ntarget = 5000\n";
+    assets::ChallengeList list;
+    assets::addArcadeSeries(
+        list, menu + arcadeSeries("a", stunt) + arcadeSeries("b", stunt + "extreme_nitrous = true\n"), "test");
+    const assets::ArcadeRace& r = list.races.races[0];
+    check(list.menu == "MORE" && list.series.size() == 2 && r.type == "Circuit" && r.laps == 6 && r.aiLevel == -10,
+          "an arcade series' race: its type, laps and skill");
+    check(r.cars.size() == 3 && r.player() && r.player()->car == "c" && r.cars[1].driver == 3 && r.cars[1].car == "d" &&
+              r.cars[1].modLevel == 2 && r.cars[2].driver == 8 && r.cars[2].modLevel == 0,
+          "its opponents, by crew");
+    check(list.races.races[4].type == "ShowOff" && list.races.races[4].challenge == 5000,
+          "a challenge among the races");
+    ArcadeProgress p = game::challengeProgress(list, {"a/1", "a/2"});
+    check(p.open(0) && !p.open(1) && p.shown(1), "one series after another");
+    p = game::challengeProgress(list, {"a/1", "a/2", "a/3"});
+    check(p.open(1) && p.kind(1) == ArcadeProgress::Kind::Normal, "three won open the next, Extreme Nitrous or not");
+
+    // The mod's option: a second file over it with only that.
+    assets::addArcadeSeries(list, "all_open = true\n", "option");
+    p = game::challengeProgress(list, {});
+    check(list.series.size() == 2 && p.open(0) && p.open(1) && p.locked(1, 4), "all_open: every series, not its fifth");
+
+    const auto refusedSeries = [](const std::string& text) {
+        assets::ChallengeList l;
+        try {
+            assets::addArcadeSeries(l, text, "test");
+        } catch (const std::exception&) {
+            return true;
+        }
+        return false;
+    };
+    check(refusedSeries(arcadeSeries("a", stunt)), "no name for the menu's row: refused");
+    check(refusedSeries(menu + arcadeSeries("a", "")) &&
+              refusedSeries(menu + arcadeSeries("a", "type = \"Sprint\"\n")) &&
+              refusedSeries(menu + arcadeSeries("a", "type = \"Speed\"\n")) &&
+              refusedSeries(menu + arcadeSeries("a", stunt + "rivals = [{ crew = 1, car = \"d\" }]\n")) &&
+              refusedSeries(menu + arcadeSeries("a", stunt + "laps = 0\n")),
+          "no type, a race without rivals, a challenge without target or with rivals, no laps: refused");
+}
+
 void testUnlocks() {
     const assets::ArcadeRaces list = races();
     ArcadeProgress p(list);
@@ -441,6 +492,7 @@ int main() {
     testWins();
     testPassed();
     testChallenges();
+    testArcadeSeries();
     testUnlocks();
     testCustomRace();
     std::printf("%d failure(s)\n", failures);

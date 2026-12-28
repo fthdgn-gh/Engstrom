@@ -158,6 +158,7 @@ on.career_new      = "goto demoflyby"
 on.career_failed   = "message career_failed"
 on.instant = "goto arcade_championship"
 on.challenges = "goto challenge_kinds"  # Engstrom's own row
+on.modarcade = "goto modarcade_series"  # Engstrom's too
 on.custom  = "goto instant_manu"
 on.multi   = "goto multi"
 on.online = "goto online_logon_gs"  # the code reads the login first: one of the two below
@@ -649,6 +650,38 @@ set         = "challenges"
 ui          = "arcade_results"
 on.ok       = "goto challenge_race"
 on.complete = "goto challenge_series"
+
+# --- The mods' arcade series -------------------------------------------------------
+# The same windows over the arcade series mods bring
+# (config/arcade-series.toml; docs/port/arcade-series.md).
+[window.modarcade_series]
+kind      = "ArcadeSeries"
+set       = "modarcade"
+ui        = "arcade_championship"
+on.select = "goto modarcade_race"
+on.back   = "goto menu"
+
+[window.modarcade_race]
+kind      = "ArcadeRaces"
+set       = "modarcade"
+ui        = "arcade_race"
+on.select = "goto modarcade_loading"
+on.back   = "goto modarcade_series"
+
+[window.modarcade_loading]
+kind    = "ArcadeLoading"
+set     = "modarcade"
+ui      = "arcade_loading"
+overlay = "arcade_loader_anim"
+on.done = "goto modarcade_race"
+on.news = "goto modarcade_results"
+
+[window.modarcade_results]
+kind        = "ArcadeResults"
+set         = "modarcade"
+ui          = "arcade_results"
+on.ok       = "goto modarcade_race"
+on.complete = "goto modarcade_series"
 
 # --- Multiplayer ------------------------------------------------------------------
 # The console versions' menu (docs/formats/split-screen.md; the PC game's

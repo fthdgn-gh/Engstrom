@@ -189,7 +189,7 @@ public:
     // highlight on the next event to race; `start`, the grid walk's focus
     // on START RACE; `arcade:<n>`, on the race list, arcade race n run (not
     // judged: the profile's progress stays as it was); `challenge:<id>`, on
-    // a Challenge Series list, that challenge (judged and saved).
+    // a list of the mods' series, that challenge or race (judged and saved).
     void scriptCommand(const std::string& command);
     // A career race left: every car's finish and the knocks against each
     // crew (before raceEnded).
@@ -269,11 +269,15 @@ public:
     void setCareerProfile(CareerScreens::Profile profile) { career_.setProfile(std::move(profile)); }
     // The player's arcade progress from the original game's profile.
     void loadArcadeSave(const assets::ArcadeSave& save);
-    // The Challenge Series' progress: the ids won, the driver's; `save`
-    // keeps them after each challenge.
-    void setChallengeProgress(const std::vector<std::string>& won) { challenges_.setChallengesWon(won); }
-    void setSaveChallenges(std::function<bool(const std::vector<std::string>&)> save) {
-        saveChallenges_ = std::move(save);
+    // The mods' series' progress, by their section of the driver's
+    // engstrom.dat: the ids won; `save` keeps them after each win.
+    static constexpr const char* kChallengeSection = "ChallengeSeries";
+    static constexpr const char* kArcadeSeriesSection = "ArcadeSeries";
+    void setSeriesWon(const std::string& section, const std::vector<std::string>& won) {
+        (section == kArcadeSeriesSection ? modArcade_ : challenges_).setChallengesWon(won);
+    }
+    void setSaveSeries(std::function<bool(const std::string& section, const std::vector<std::string>& won)> save) {
+        saveSeries_ = std::move(save);
     }
     // OPTIONS' DISPLAY: how the app changes the window (size, full screen,
     // the widescreen lenses), and the desktop's size the page offers.
@@ -336,7 +340,7 @@ private:
     void addModsRow(play::FrontEndWindow& w);
     // A row of the port's own in the main menu, before row `at`.
     void addMenuRow(play::FrontEndWindow& w, size_t at, const std::string& action, const std::string& caption);
-    // The arcade's lists or the Challenge Series': a flow window's `set`.
+    // The arcade's lists or one of the mods': a flow window's `set`.
     void useSeriesOf(const frontend::Flow::Entry& e);
     void stepMessage(frontend::UiCode code, float seconds);
     std::string text(const frontend::Flow::Entry& message) const;
@@ -384,6 +388,7 @@ private:
     play::MoviePlayer movies_;
     ArcadeScreens arcade_;
     ArcadeScreens challenges_;          // the Challenge Series (docs/port/challenge-series.md)
+    ArcadeScreens modArcade_;           // the arcade series mods bring (docs/port/arcade-series.md)
     ArcadeScreens* series_ = &arcade_;  // the one its windows show
     CustomScreens custom_;
     LanScreens lan_;
@@ -489,7 +494,7 @@ private:
     ProfileActions profileActions_;
     std::string deleteName_;  // the profile DELETE asks about
     std::function<bool(const assets::ArcadeSave&)> saveProgress_;
-    std::function<bool(const std::vector<std::string>&)> saveChallenges_;
+    std::function<bool(const std::string&, const std::vector<std::string>&)> saveSeries_;
     bool promptPad_ = false;    // the prompts show a pad's buttons
     bool promptTouch_ = false;  // ... or the screen's (setPromptTouch)
     bool savePending_ = false;  // EXTRAS' SAVE: the write the SAVING... window does

@@ -3,6 +3,8 @@
 // The Challenge Series: the challenges mods bring, in series of five
 // (config/challenge-series.toml; docs/port/challenge-series.md). Each is a
 // race of the arcade's kind, so what lists and runs those takes them too.
+// And the arcade series mods bring, in the same shape (config/arcade-series.toml;
+// docs/port/arcade-series.md): five races of any type, with opponents.
 
 #include "assets/frontend/arcade_races.h"
 
@@ -38,20 +40,23 @@ struct ChallengeKind {
 struct ChallengeSeries {
     std::string id;            // kept with the progress: never changed once out
     std::string name;          // a strings.toml text's name, else the name itself
-    std::string type;          // TimedLap, PerfectLap, Speed or SpeedSprint: its five are all of it
+    std::string type;          // TimedLap, PerfectLap, Speed...: its five are all of it (kArcade: each has its own)
     ChallengePicture picture;  // with its last challenge's car
 };
 
 struct ChallengeList {
     static constexpr size_t kPerSeries = 5;
-    std::vector<ChallengeKind> kinds;  // their pictures, by type
+    static constexpr const char* kArcade = "Arcade";  // the type of every series of an arcade-series.toml
+    std::string menu;                                 // an arcade-series.toml's: its row in the main menu
+    bool allOpen = false;                             // likewise: every series open from the start
+    std::vector<ChallengeKind> kinds;                 // their pictures, by type
     std::vector<ChallengeSeries> series;
     ArcadeRaces races;  // five for each series, in its order
 
     // The kinds there are, in the order their first series have.
     std::vector<std::string> types() const;
     // Each series' kind (an index into types()): those of one kind open one
-    // after another.
+    // after another (`allOpen`: each alone).
     std::vector<int> chains() const;
     // What a challenge is saved by: "<series>/<n>", n from 1.
     std::string id(size_t race) const;
@@ -60,10 +65,12 @@ struct ChallengeList {
 // Adds one file's series to `list`; one whose id is there already takes its
 // place (a mod's change). Throws core::ParseError naming the line.
 void addChallenges(ChallengeList& list, const std::string& text, const std::string& source);
+void addArcadeSeries(ChallengeList& list, const std::string& text, const std::string& source);
 
-// config/challenge-series.toml, a mod's over it. A file that cannot be read
-// is logged and left out.
+// config/challenge-series.toml or arcade-series.toml, a mod's over it. A file
+// that cannot be read is logged and left out.
 ChallengeList loadChallenges();
+ChallengeList loadArcadeSeries();
 
 // The race number of the challenge saved as `id`: above the arcade's and
 // always the same, as a race's number draws its car's parts.

@@ -1,0 +1,60 @@
+# Arcade series from mods
+
+More arcade races a mod brings (the original has none of this): five to a
+series, on a row of their own under ARCADE. Engstrom has the rules and the
+menus but no series of its own: without a mod's the row is not there. EX's
+Arcade Remix has 20 races. The data is a mod's `config/arcade-series.toml`,
+parsed by `assets::loadArcadeSeries` (`src/assets/frontend/challenge_series.h`),
+in the same shape as the [Challenge Series](challenge-series.md), whose windows
+and pictures it shares.
+
+A mod need not replace `arcaderaces.txt` for new races: that would put its
+wins in the places of the game's own in the player's arcade save.
+
+## Rules
+
+The arcade's ([game-modes.md](../formats/game-modes.md), "Series and
+progress"): three of a series' five open the next, its first four open its
+fifth. A race is won by first place, a sprint by its points, a challenge by
+its target. Wins are kept by name (`remix-night-shift/3`) in the driver's
+`engstrom.dat` ([saves.md](../formats/saves.md#engstromdat)); the game's
+arcade save is not touched, and nothing is unlocked for CUSTOM RACE.
+
+## In a mod
+
+```toml
+menu     = "ARCADE REMIX"  # the row's name: a text of strings.toml, or itself
+all_open = false           # true: every series open from the start
+
+[[series]]
+id    = "remix-night-shift"  # kept with the wins: never changed once out
+name  = "NIGHT SHIFT"
+art   = "..."                # art, title, pose: the Challenge Series' pictures
+
+[[series.race]]              # exactly five
+name    = "LIGHTS OUT"       # none: its type's name
+type    = "Circuit"          # P2P, Sprint; TimedLap, PerfectLap, Speed,
+                             # SpeedSprint, ShowOff (these with a target)
+route   = "Downtown_R2"      # config/record-routes.toml
+laps    = 4                  # a circuit's, 1 to 20
+time    = "Night"            # Morning, Afternoon, Evening, Night
+weather = "Dry"              # Wet
+car     = "golf"
+mods    = 2                  # 0 stock to 4, the best prototype
+colour  = [20, 60, 170]
+neon    = [0, 120, 255]
+skill   = -20                # the opponents', -100 to 100 (the arcade's: -30 to 100)
+extreme_nitrous = false      # the Extreme Nitrous series' cars
+rivals  = [{ crew = 1, car = "civicR", mods = 2 }]  # one to five
+```
+
+A race needs rivals and has no target; a challenge needs a target and has no
+rivals. Several mods' series follow one another; one with a known `id`
+replaces that series, and the last `menu` names the row.
+
+## Testing
+
+`racecheck <game folder> --file <arcade-series.toml> [numbers from 1]` runs
+the races with every car driven by the AI. On a series' race list the key
+script's `challenge:<id>` starts any race, locked or not; a win is saved, so
+use a test driver.

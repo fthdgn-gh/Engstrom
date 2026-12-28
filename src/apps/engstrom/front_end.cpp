@@ -74,6 +74,7 @@ FrontEnd::FrontEnd(gfx::Device& device, const play::ScreenSettings& settings, fr
       movies_(device, settings.gameDir),
       arcade_(device, settings.gameDir, strings_, settings.widescreen),
       challenges_(device, settings.gameDir, strings_, settings.widescreen, assets::loadChallenges()),
+      modArcade_(device, settings.gameDir, strings_, settings.widescreen, assets::loadArcadeSeries()),
       custom_(device, settings.gameDir, strings_, settings.widescreen, *arcade_.progress(), arcade_.races()),
       lan_(device, strings_, settings.gameDir, settings.widescreen, custom_),
       online_(strings_, jetText_, lan_),
@@ -490,11 +491,13 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "optionsmenu") optionsScreens_.openMenu(w);
         if (kind == "menu" && core::toLower(name) == "menu") {
             addModsRow(w);
-            // CHALLENGE SERIES under the arcade's row (made once too).
+            // CHALLENGE SERIES and the mods' arcade series under the arcade's row (made once too).
             const frontend::Menu* menu = w.menus().find("MENU");
             const int arcade = menu ? menu->find("instant") : -1;
             if (arcade >= 0 && menu->find("challenges") < 0 && challenges_.progress()->seriesCount() > 0)
-                addMenuRow(w, size_t(arcade) + 1, "challenges", assets::portText("challenges.menu"));
+                addMenuRow(w, size_t(arcade) + 1, "challenges", challenges_.menuName());
+            if (arcade >= 0 && menu->find("modarcade") < 0 && modArcade_.progress()->seriesCount() > 0)
+                addMenuRow(w, size_t(arcade) + 1, "modarcade", modArcade_.menuName());
         }
         if (kind == "mods" && mods_) mods_->open(w);
         if (kind == "optionssongs") {
@@ -721,7 +724,8 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
 
 void FrontEnd::useSeriesOf(const frontend::Flow::Entry& e) {
     if (core::toLower(e.get("kind")).rfind("arcade", 0) != 0) return;
-    series_ = e.get("set") == "challenges" ? &challenges_ : &arcade_;
+    const std::string set = e.get("set");
+    series_ = set == "challenges" ? &challenges_ : set == "modarcade" ? &modArcade_ : &arcade_;
 }
 
 void FrontEnd::addModsRow(play::FrontEndWindow& w) {
@@ -786,6 +790,7 @@ void FrontEnd::applyDisplay(const game::Options& o) {
     settings_.widescreen = o.widescreen;
     arcade_.setWidescreen(o.widescreen);
     challenges_.setWidescreen(o.widescreen);
+    modArcade_.setWidescreen(o.widescreen);
     custom_.setWidescreen(o.widescreen);
     lan_.setWidescreen(o.widescreen);
     careerSetUp_.setWidescreen(o.widescreen);
@@ -1137,6 +1142,7 @@ void FrontEnd::releaseForRace() {
     betScene_.releaseViews();
     arcade_.releaseViews();
     challenges_.releaseViews();
+    modArcade_.releaseViews();
     custom_.releaseViews();
     events_.releaseViews();
     careerSetUp_.releaseViews();
@@ -1797,6 +1803,7 @@ void FrontEnd::applyCheat(const std::string& effect) {
     if (effect == "win-all") {
         arcade_.setWinAll();
         challenges_.setWinAll();
+        modArcade_.setWinAll();
         events_.setWinAll();
     }
     if (effect == "all") career_.cheat([](gc::Career& c, const std::string& n) { gc::cheatAll(c, n); });
@@ -3284,8 +3291,8 @@ void FrontEnd::scriptCommand(const std::string& command) {
         scriptedRace_ = number;
         if (auto route = flow_.route(top, "select")) follow(*route);
     }
-    if (command.rfind("challenge:", 0) == 0 && e && series_ == &challenges_ &&
-        core::toLower(e->get("kind")) == "arcaderaces" && challenges_.choose(command.substr(10))) {
+    if (command.rfind("challenge:", 0) == 0 && e && series_ != &arcade_ &&
+        core::toLower(e->get("kind")) == "arcaderaces" && series_->choose(command.substr(10))) {
         if (auto route = flow_.route(top, "select")) follow(*route);
     }
 }
@@ -3379,8 +3386,9 @@ void FrontEnd::raceEnded(const std::vector<game::ArcadeProgress::Result>& result
     const bool judged = !customRace_ && !scriptedRace_;
     scriptedRace_ = 0;
     afterRaceNews_ = judged && series_->finishRace(results).any();
-    if (judged && series_ == &challenges_) {
-        if (saveChallenges_ && challenges_.won()) saveChallenges_(challenges_.challengesWon());
+    if (judged && series_ != &arcade_) {
+        const char* section = series_ == &challenges_ ? kChallengeSection : kArcadeSeriesSection;
+        if (saveSeries_ && series_->won()) saveSeries_(section, series_->challengesWon());
     } else if (judged) {
         saveArcadeProgress();
     }

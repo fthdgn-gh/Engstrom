@@ -4,8 +4,10 @@
 // the player's car (its clock runs for that car), so there the player's car
 // is added as the player's and driven on autopilot.
 //
-//   racecheck <juiced-folder> [--trace <car>] [--rivals <file>] [race numbers...]   (default: all)
+//   racecheck <juiced-folder> [--trace <car>] [--rivals <file>] [--file <file>] [race numbers...]   (default: all)
 //
+// --file runs a mod's arcade-series.toml (docs/port/arcade-series.md) in
+// place of the game's races, numbered from 1 in the file's order.
 // --trace prints one car's state (grid order, 0 = pole) every half second.
 // --rivals adds the player's car as the player's, on autopilot, in every race
 // and drives the others by that rivals.toml (docs/port/rivals.md; an empty
@@ -13,6 +15,7 @@
 
 #include "assets/car/car_dynamics.h"
 #include "assets/frontend/arcade_races.h"
+#include "assets/frontend/challenge_series.h"
 #include "core/game_files.h"
 #include "core/log.h"
 #include "core/text.h"
@@ -48,34 +51,46 @@ int main(int argc, char** argv) {
         scripts.mount("scripts.dat");
         auto text = scripts.read("arcaderaces.txt");
         if (!text) throw std::runtime_error("no arcaderaces.txt in scripts.dat");
-        const assets::ArcadeRaces races =
+        assets::ArcadeRaces races =
             assets::parseArcadeRaces(std::string(text->begin(), text->end()), "arcaderaces.txt");
         const std::vector<assets::Crew> crews = game::loadCrews(installDir);
 
         std::vector<int> numbers;
         int trace = -1;
         std::optional<game::RivalTuning> rivals;
+        std::optional<assets::ChallengeList> series;  // --file's
+        const auto readText = [](const std::string& path) {
+            std::ifstream file(path, std::ios::binary);
+            if (!file) throw std::runtime_error("cannot read " + path);
+            return std::string((std::istreambuf_iterator<char>(file)), {});
+        };
         for (int i = 2; i < argc; ++i) {
             if (std::string(argv[i]) == "--trace" && i + 1 < argc) {
                 trace = std::atoi(argv[++i]);
             } else if (std::string(argv[i]) == "--rivals" && i + 1 < argc) {
                 const std::string path = argv[++i];
-                std::ifstream file(path);
-                if (!file) throw std::runtime_error("cannot read " + path);
-                const std::string settings((std::istreambuf_iterator<char>(file)), {});
                 rivals.emplace();
-                game::addRivalTuning(*rivals, settings, path);
+                game::addRivalTuning(*rivals, readText(path), path);
+            } else if (std::string(argv[i]) == "--file" && i + 1 < argc) {
+                const std::string path = argv[++i];
+                series.emplace();
+                assets::addArcadeSeries(*series, readText(path), path);
+                races = series->races;
             } else {
                 numbers.push_back(std::atoi(argv[i]));
             }
         }
         if (numbers.empty()) {
-            for (const auto& r : races.races) numbers.push_back(r.number);
+            for (size_t i = 0; i < races.races.size(); ++i)
+                numbers.push_back(series ? int(i) + 1 : races.races[i].number);
         }
 
         int complete = 0, failed = 0;
         for (int number : numbers) {
-            const assets::ArcadeRace* race = races.find(number);
+            const bool listed = number >= 1 && size_t(number) <= races.races.size();
+            const assets::ArcadeRace* race = !series  ? races.find(number)
+                                             : listed ? &races.races[size_t(number) - 1]
+                                                      : nullptr;
             if (!race) {
                 std::printf("race %d: not in the file\n", number);
                 ++failed;

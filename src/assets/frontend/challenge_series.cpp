@@ -71,7 +71,69 @@ bool parsePicture(ChallengePicture& picture, const std::string& key, const toml:
     return true;
 }
 
-ArcadeRace parseChallenge(const toml::table& table, const std::string& source, const std::string& type) {
+// [red, green, blue], 0-255 each, as 0-1.
+void parseColour(const toml::node& node, const std::string& source, const std::string& key, float (&out)[3]) {
+    const toml::array* rgb = node.as_array();
+    if (!rgb || rgb->size() != 3) core::configError(node, source, key + ": expected [red, green, blue]");
+    for (size_t i = 0; i < 3; ++i) out[i] = std::clamp((*rgb)[i].value_or(0.0f), 0.0f, 255.0f) / 255.0f;
+}
+
+int wholeNumber(const toml::node& node, const std::string& source, const std::string& key, int from, int to) {
+    const int value = node.value_or(from - 1);
+    if (value < from || value > to) {
+        core::configError(node, source, key + ": expected " + std::to_string(from) + " to " + std::to_string(to));
+    }
+    return value;
+}
+
+// An arcade race's opponents: { crew = 1, car = "fto", mods = 2 } each.
+void parseRivals(ArcadeRace& race, const toml::node& node, const std::string& source) {
+    constexpr size_t kMost = 5;  // six on the grid
+    const toml::array* all = node.as_array();
+    if (!all || all->size() > kMost) core::configError(node, source, "rivals: expected up to five of them");
+    for (const toml::node& one : *all) {
+        const toml::table* table = one.as_table();
+        if (!table) core::configError(one, source, "rivals: expected { crew = 1, car = \"...\", mods = 1 }");
+        ArcadeRaceCar rival;
+        for (const auto& [key, value] : *table) {
+            const std::string k(key.str());
+            if (k == "crew") {
+                rival.driver = wholeNumber(value, source, k, 1, 8);
+            } else if (k == "car") {
+                rival.car = core::configText(value);
+            } else if (k == "mods") {
+                rival.modLevel = wholeNumber(value, source, k, 0, 4);
+            } else {
+                core::configError(value, source, "rivals: unknown key " + k);
+            }
+        }
+        if (rival.driver == 0 || rival.car.empty()) core::configError(one, source, "a rival needs a crew and a car");
+        race.cars.push_back(rival);
+    }
+}
+
+// One of the keys only an arcade race has, read into `race`; false: not one.
+bool parseArcadeKey(ArcadeRace& race, const std::string& key, const toml::node& value, const std::string& source) {
+    if (key == "laps") {
+        race.laps = wholeNumber(value, source, key, 1, 20);
+    } else if (key == "rivals") {
+        parseRivals(race, value, source);
+    } else if (key == "skill") {
+        race.aiLevel = float(wholeNumber(value, source, key, -100, 100));
+    } else if (key == "extreme_nitrous") {
+        race.extremeNitro = value.value_or(false);
+    } else if (key == "neon") {
+        parseColour(value, source, key, race.neonColour);
+    } else {
+        return false;
+    }
+    return true;
+}
+
+// `seriesType`: every challenge's of its series; kArcade: the race's own `type`.
+ArcadeRace parseChallenge(const toml::table& table, const std::string& source, const std::string& seriesType) {
+    const bool arcade = seriesType == ChallengeList::kArcade;
+    std::string type = arcade ? std::string() : seriesType;
     ArcadeRace race;
     race.time = "Afternoon";
     race.weather = "Dry";
@@ -79,7 +141,7 @@ ArcadeRace parseChallenge(const toml::table& table, const std::string& source, c
     // (vinyl 0 is the prototypes' PROTO), no neon (a colour of 1 1 x: none).
     race.decal = race.wheel = -1;
     for (float* none : {race.wheelColour, race.neonColour}) std::fill(none, none + 3, 1.0f / 255.0f);
-    ArcadeRaceCar player;
+    race.cars.emplace_back();  // the player's
     float target = 0;
     for (const auto& [key, value] : table) {
         const std::string k(key.str());
@@ -88,10 +150,9 @@ ArcadeRace parseChallenge(const toml::table& table, const std::string& source, c
         } else if (k == "route") {
             race.location = core::configText(value);
         } else if (k == "car") {
-            player.car = core::configText(value);
+            race.cars.front().car = core::configText(value);
         } else if (k == "mods") {
-            player.modLevel = value.value_or(-1);
-            if (player.modLevel < 0 || player.modLevel > 4) core::configError(value, source, "mods: expected 0 to 4");
+            race.cars.front().modLevel = wholeNumber(value, source, k, 0, 4);
         } else if (k == "time") {
             race.time = oneOf(value, source, k, {"Morning", "Afternoon", "Evening", "Night"});
         } else if (k == "weather") {
@@ -99,22 +160,28 @@ ArcadeRace parseChallenge(const toml::table& table, const std::string& source, c
         } else if (k == "target") {
             target = positive(value, source, k);
         } else if (k == "colour") {
-            const toml::array* rgb = value.as_array();
-            if (!rgb || rgb->size() != 3) core::configError(value, source, "colour: expected [red, green, blue]");
+            parseColour(value, source, k, race.paint.base);
             race.hasPaint = true;
-            for (size_t i = 0; i < 3; ++i) {
-                race.paint.base[i] = std::clamp((*rgb)[i].value_or(0.0f), 0.0f, 255.0f) / 255.0f;
-                race.paint.metallic[i] = race.paint.pearlescent[i] = race.paint.base[i];
-            }
+            for (size_t i = 0; i < 3; ++i) race.paint.metallic[i] = race.paint.pearlescent[i] = race.paint.base[i];
             race.paint.metallicShine = race.paint.pearlescentShine = 0.5f;
-        } else {
+        } else if (arcade && k == "type") {
+            type = oneOf(value, source, k,
+                         {"Circuit", "P2P", "Sprint", "TimedLap", "PerfectLap", "Speed", "SpeedSprint", "ShowOff"});
+        } else if (!arcade || !parseArcadeKey(race, k, value, source)) {
             core::configError(value, source, "unknown key " + k);
         }
     }
-    if (race.location.empty() || player.car.empty() || target <= 0.0f) {
-        core::configError(table, source, "a challenge needs a route, a car and a target");
+    if (race.location.empty() || race.cars.front().car.empty()) {
+        core::configError(table, source, "a race needs a route and a car");
     }
-    race.cars.push_back(player);
+    if (type.empty()) core::configError(table, source, "a race of an arcade series needs a type");
+    // A race is won against opponents, a challenge alone against its target.
+    const bool raced = type == "Circuit" || type == "P2P" || type == "Sprint";
+    if (raced != (target <= 0.0f))
+        core::configError(table, source, type + (raced ? ": no target" : ": needs a target"));
+    if (raced != (race.cars.size() > 1)) {
+        core::configError(table, source, type + (raced ? ": needs rivals" : ": is driven alone, no rivals"));
+    }
     // A speed sprint is a Sprint with a speed to cross the line at.
     race.type = type == "SpeedSprint" ? "Sprint" : type;
     (type == "SpeedSprint" ? race.finishSpeed : race.challenge) = target;
@@ -139,6 +206,10 @@ std::vector<std::string> ChallengeList::types() const {
 std::vector<int> ChallengeList::chains() const {
     const std::vector<std::string> kinds = types();
     std::vector<int> out;
+    if (allOpen) {
+        for (size_t s = 0; s < series.size(); ++s) out.push_back(int(s));
+        return out;
+    }
     for (const ChallengeSeries& s : series) {
         out.push_back(int(std::find(kinds.begin(), kinds.end(), s.type) - kinds.begin()));
     }
@@ -150,6 +221,79 @@ int challengeNumber(const std::string& id) {
     for (const char c : id) hash = (hash ^ uint8_t(c)) * 16777619u;
     return 1000 + int(hash % 1000000u);
 }
+
+namespace {
+
+// The file's series into `list`: challenge-series.toml's, or (`arcade`)
+// arcade-series.toml's, whose fives are [[series.race]] and of any type.
+void addSeries(ChallengeList& list, const toml::table& config, const std::string& source, bool arcade) {
+    const std::string item = arcade ? "race" : "challenge";
+    const toml::array* all = config["series"].as_array();
+    if (!all) return;
+    for (const toml::node& node : *all) {
+        const toml::table* table = node.as_table();
+        if (!table) core::configError(node, source, "series: expected [[series]] tables");
+        ChallengeSeries series;
+        if (arcade) series.type = ChallengeList::kArcade;
+        const toml::array* challenges = nullptr;
+        for (const auto& [key, value] : *table) {
+            const std::string k(key.str());
+            if (k == "id") {
+                series.id = core::configText(value);
+            } else if (k == "name") {
+                series.name = core::configText(value);
+            } else if (parsePicture(series.picture, k, value, source)) {
+            } else if (k == "type" && !arcade) {
+                series.type = oneOf(value, source, k, kTypes);
+            } else if (k == item) {
+                challenges = value.as_array();
+            } else {
+                core::configError(value, source, "unknown key " + k);
+            }
+        }
+        if (series.id.empty() || series.name.empty() || series.type.empty()) {
+            core::configError(*table, source,
+                              "a series needs an id, a name" + std::string(arcade ? "" : " and a type"));
+        }
+        if (!challenges || challenges->size() != ChallengeList::kPerSeries) {
+            core::configError(*table, source, "series " + series.id + ": expected five [[series." + item + "]]");
+        }
+        std::vector<ArcadeRace> races;
+        for (const toml::node& c : *challenges) {
+            const toml::table* challenge = c.as_table();
+            if (!challenge) core::configError(c, source, "expected [[series." + item + "]] tables");
+            races.push_back(parseChallenge(*challenge, source, series.type));
+            races.back().number = challengeNumber(series.id + "/" + std::to_string(races.size()));
+        }
+        const auto known = std::find_if(list.series.begin(), list.series.end(),
+                                        [&](const ChallengeSeries& s) { return s.id == series.id; });
+        if (known == list.series.end()) {
+            list.series.push_back(series);
+            list.races.races.insert(list.races.races.end(), races.begin(), races.end());
+        } else {
+            *known = series;
+            std::copy(races.begin(), races.end(),
+                      list.races.races.begin() +
+                          std::ptrdiff_t(size_t(known - list.series.begin()) * ChallengeList::kPerSeries));
+        }
+    }
+}
+
+ChallengeList load(const char* file, void (*add)(ChallengeList&, const std::string&, const std::string&)) {
+    ChallengeList list;
+    for (const core::GameFiles::ConfigText& layer : core::GameFiles::readConfigLayers(file)) {
+        ChallengeList with = list;
+        try {
+            add(with, layer.text, layer.source);
+            list = std::move(with);
+        } catch (const std::exception& e) {
+            core::logWarning(e.what());
+        }
+    }
+    return list;
+}
+
+} // namespace
 
 void addChallenges(ChallengeList& list, const std::string& text, const std::string& source) {
     const toml::table config = core::parseConfig(text, source);
@@ -178,67 +322,31 @@ void addChallenges(ChallengeList& list, const std::string& text, const std::stri
             }
         }
     }
-    const toml::array* all = config["series"].as_array();
-    if (!all) return;
-    for (const toml::node& node : *all) {
-        const toml::table* table = node.as_table();
-        if (!table) core::configError(node, source, "series: expected [[series]] tables");
-        ChallengeSeries series;
-        const toml::array* challenges = nullptr;
-        for (const auto& [key, value] : *table) {
-            const std::string k(key.str());
-            if (k == "id") {
-                series.id = core::configText(value);
-            } else if (k == "name") {
-                series.name = core::configText(value);
-            } else if (parsePicture(series.picture, k, value, source)) {
-            } else if (k == "type") {
-                series.type = oneOf(value, source, k, kTypes);
-            } else if (k == "challenge") {
-                challenges = value.as_array();
-            } else {
-                core::configError(value, source, "unknown key " + k);
-            }
-        }
-        if (series.id.empty() || series.name.empty() || series.type.empty()) {
-            core::configError(*table, source, "a series needs an id, a name and a type");
-        }
-        if (!challenges || challenges->size() != ChallengeList::kPerSeries) {
-            core::configError(*table, source, "series " + series.id + ": expected five [[series.challenge]]");
-        }
-        std::vector<ArcadeRace> races;
-        for (const toml::node& c : *challenges) {
-            const toml::table* challenge = c.as_table();
-            if (!challenge) core::configError(c, source, "expected [[series.challenge]] tables");
-            races.push_back(parseChallenge(*challenge, source, series.type));
-            races.back().number = challengeNumber(series.id + "/" + std::to_string(races.size()));
-        }
-        const auto known = std::find_if(list.series.begin(), list.series.end(),
-                                        [&](const ChallengeSeries& s) { return s.id == series.id; });
-        if (known == list.series.end()) {
-            list.series.push_back(series);
-            list.races.races.insert(list.races.races.end(), races.begin(), races.end());
-        } else {
-            *known = series;
-            std::copy(races.begin(), races.end(),
-                      list.races.races.begin() +
-                          std::ptrdiff_t(size_t(known - list.series.begin()) * ChallengeList::kPerSeries));
+    addSeries(list, config, source, false);
+}
+
+void addArcadeSeries(ChallengeList& list, const std::string& text, const std::string& source) {
+    const toml::table config = core::parseConfig(text, source);
+    for (const auto& [key, value] : config) {
+        const std::string k(key.str());
+        if (k == "menu") {
+            list.menu = core::configText(value);
+        } else if (k == "all_open") {
+            list.allOpen = value.value_or(false);
+        } else if (k != "series") {
+            core::configError(value, source, "unknown key " + k);
         }
     }
+    addSeries(list, config, source, true);
+    if (list.menu.empty() && !list.series.empty()) core::configError(config, source, "menu: the row's name is missing");
 }
 
 ChallengeList loadChallenges() {
-    ChallengeList list;
-    for (const core::GameFiles::ConfigText& layer : core::GameFiles::readConfigLayers("challenge-series.toml")) {
-        ChallengeList with = list;
-        try {
-            addChallenges(with, layer.text, layer.source);
-            list = std::move(with);
-        } catch (const std::exception& e) {
-            core::logWarning(e.what());
-        }
-    }
-    return list;
+    return load("challenge-series.toml", addChallenges);
+}
+
+ChallengeList loadArcadeSeries() {
+    return load("arcade-series.toml", addArcadeSeries);
 }
 
 } // namespace assets
