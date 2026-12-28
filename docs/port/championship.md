@@ -54,8 +54,8 @@ Abandoned, the player's crew comes last.
 **HOST**: RACE TYPE offers Championship for a circuit or a point-to-point, one
 driver a crew. CREW NUMBER becomes RACES. ROUTE is the first race's, LAPS
 likewise. OK then goes through the later races on the same window,
-each with its LOCATION (any crew's district, no HOST right needed: only the
-meet's own) and ROUTE, which start on drawn ones, and a circuit's LAPS, which
+each with its LOCATION (red and refused without that crew's HOST right and
+1000 respect, as the meet's own) and ROUTE, which start on drawn ones, and a circuit's LAPS, which
 start as the race before's; BACK goes a race back. Each
 race costs its location's track (`Hosting::stops`). Their routes and laps are
 kept in the bits a parts prize would use (`career::setHostedRoutes`, none:

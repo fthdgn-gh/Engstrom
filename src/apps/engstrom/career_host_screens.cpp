@@ -252,7 +252,8 @@ void CareerHostScreens::showStop(play::FrontEndWindow& w) {
     const game::career::RouteRef* r = h.stopRoute(stop_ - 1);
     s.setText("CREWNUM", s.caption(4));
     s.setText("NUMCREWTEXT", lapsText(h.stopLaps(stop_ - 1), r ? r->km : 0.0f));
-    for (const char* id : {"ROUTETEXT", "LAPSTEXT"}) colour(w, id, kWhite);
+    colour(w, "ROUTETEXT", h.mayHost(stop.location) ? kWhite : kRed);  // (as on the meet's own page)
+    colour(w, "LAPSTEXT", kWhite);
     colour(w, "NUMCREWTEXT", h.stopCircuit(stop_ - 1) ? kWhite : kGrey);
     s.setText("COSTVALUE", careerMoney(h.trackCost()));
     s.setText("CASHVALUE", careerMoney(career_->state().player.money));
@@ -336,7 +337,7 @@ CareerHostScreens::Choice CareerHostScreens::stepRace(play::FrontEndWindow& w, f
             openStop(w, stop_ - 1);
         } else if (code == C::Select) {
             sounds.play("CLICK");
-            if (const int error = hosting_->raceError()) return refuse(error);
+            if (const int error = hosting_->stopError(stop_ - 1)) return refuse(error);
             if (stop_ >= hosting_->stops.size()) return Choice::Next;
             openStop(w, stop_ + 1);
         }

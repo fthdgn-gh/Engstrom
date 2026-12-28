@@ -94,7 +94,10 @@ public:
     // own: 6 the crew has raced for its three, 7 the garage is full, 8 no car
     // of the class in it, 9 no PINK SLIP right with the crew.
     int meetError() const;
-    int raceError() const;  // (and a pink slip's own)
+    // The crew's HOST right and 1000 respect: needed where any of the races is.
+    bool mayHost(int crew) const;
+    int stopError(size_t stop) const;  // a championship's later race, likewise
+    int raceError() const;             // (and a pink slip's own)
     int finalError() const;
     int trackCost() const;  // (a championship's for each race, where it is)
     std::array<int, 3> prizes() const;

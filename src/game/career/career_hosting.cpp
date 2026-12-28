@@ -222,13 +222,22 @@ void Hosting::change(Setting setting, int delta) {
     }
 }
 
+bool Hosting::mayHost(int crew) const {
+    const CrewState& l = career_.state().crews[size_t(crew)];
+    return l.rights[3] && l.respect >= 1000;
+}
+
+int Hosting::stopError(size_t stop) const {
+    if (career_.state().player.money < trackCost()) return 2;
+    return stop < stops.size() && !mayHost(stops[stop].location) ? 1 : 0;
+}
+
 int Hosting::meetError() const {
     // docs/formats/career.md, "Hosting": the location crew's HOST right and
     // 1000 respect; a rival car meeting the criterion; the money.
     const CareerState& s = career_.state();
     int error = 0;
-    const CrewState& l = s.crews[size_t(location)];
-    if (!l.rights[3] || l.respect < 1000) error = 1;
+    if (!mayHost(location)) error = 1;
     if (criteriaType != 0 && !rivalCarFits()) error = 5;
     if (s.player.money < trackCost()) error = 2;
     return error;
@@ -266,6 +275,7 @@ int Hosting::raceError() const {
 
 int Hosting::finalError() const {
     int error = raceError();
+    for (size_t i = 0; championship() && error == 0 && i < stops.size(); ++i) error = stopError(i);
     if (attendance() < crewsNeeded()) error = 4;
     return error;
 }

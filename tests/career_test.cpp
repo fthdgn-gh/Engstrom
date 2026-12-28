@@ -812,6 +812,15 @@ int main() {
         h.proposeStops(names);
         check(third.location != h.location && h.stops[2].location == third.location && h.stops[2].route == third.route,
               "hosted championship: a route of the player's choice, in another district");
+        CrewState& turf = s.crews[size_t(third.location)];
+        turf.respect = 1000;
+        turf.rights[3] = 0;
+        const bool noRight = h.stopError(2) == 1 && h.finalError() != 0 && h.meetError() == 0 && h.stopError(0) == 0;
+        turf.rights[3] = 1;
+        turf.respect = 999;
+        const bool noRespect = h.stopError(2) == 1;
+        turf.respect = 1000;
+        check(noRight && noRespect && h.stopError(2) == 0, "hosted championship: the HOST right for each race's turf");
         std::vector<int> chosen;
         for (size_t i = 0; i < h.stops.size(); ++i) chosen.push_back(h.stopRoute(i) ? h.stopRoute(i)->id : 0);
         const int slot = h.meetError() == 0 && h.finalError() == 0 ? h.create() : -1;
