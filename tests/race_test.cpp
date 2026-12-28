@@ -14,6 +14,7 @@
 #include "game/camera/track_intro.h"
 #include "game/camera/tv_camera.h"
 #include "game/career/test_drive_scene.h"
+#include "game/hud/accessibility.h"
 #include "game/hud/race_hud.h"
 #include "game/race/car_value.h"
 #include "game/race/car_wear.h"
@@ -1707,6 +1708,29 @@ int main() {
         };
         const int none = mistakesMade(0), usualCount = mistakesMade(1), many = mistakesMade(4);
         check(none == 0 && usualCount > 0 && many > usualCount, "rivals: mistakes none, as the game's and more often");
+    }
+
+    {
+        game::Accessibility a;
+        check(a.argb(game::Signal::Bad, 0x80b90505) == 0x80b90505 && a.hudSize == 1.0f,
+              "accessibility: the game's own");
+        game::addAccessibility(a, "good = \"#40a0ff\"\n", "a");
+        game::addAccessibility(a, "hud-size = 1.25\n", "b");
+        check(a.argb(game::Signal::Good, 0x8032ff32) == 0x8040a0ff &&
+                  a.argb(game::Signal::Bad, 0xffff3232) == 0xffff3232 && a.hudSize == 1.25f,
+              "accessibility: a colour changed, its alpha kept, the others the game's");
+        const auto refused = [](const char* text) {
+            game::Accessibility copy;
+            try {
+                game::addAccessibility(copy, text, "c");
+            } catch (const std::exception&) {
+                return true;
+            }
+            return false;
+        };
+        check(refused("good = \"green\"\n") && refused("bad = \"#12345g\"\n") && refused("hud-size = 3\n") &&
+                  refused("size = 1\n"),
+              "accessibility: wrong values are refused");
     }
 
     std::printf("%s (%d failure(s))\n", failures ? "FAILED" : "passed", failures);

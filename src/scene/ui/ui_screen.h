@@ -10,6 +10,7 @@
 // other than FADEIN (UiScreen::setLooks). Not drawn yet: the vertical part
 // of per-corner vertex colours on boxes (meters blend theirs along the bar).
 
+#include "assets/frontend/hud_size.h"
 #include "assets/frontend/languages.h"
 #include "assets/frontend/ui_window.h"
 #include "assets/graphics/d8f_font.h"
@@ -66,6 +67,9 @@ public:
     // their colour), its alpha times alpha / 255 if given.
     void setHudColours(const float panel[4], const float text[4], const float bright[4], int seat = 1);
     bool touchForm() const { return touchForm_; }
+    // The window `size` times as big, a race HUD's (assets::hudPlaces): what
+    // code places and the touch form's places stay. docs/port/accessibility.md.
+    void setHudSize(float size) { hudSize_ = size; }
     // drawText's slant: each glyph leans right this many pixels a pixel up
     // from the baseline (0: upright; the touch keys' labels on slanted
     // panels).
@@ -456,6 +460,9 @@ private:
     std::vector<std::optional<std::array<float, 4>>> touchPlaces_;
     Layout layout_ = Layout::Stretched;
     bool wideEdges_ = false;
+    float hudSize_ = 1.0f;
+    std::vector<assets::HudPlace> hudPlaces_;  // by element index, for hudSize_
+    float textGrowth_ = 1.0f;                  // the element's being drawn
     bool wholeFrame_ = false;
     float slant_ = 0.0f;
     TextSize textSize_ = TextSize::Native;

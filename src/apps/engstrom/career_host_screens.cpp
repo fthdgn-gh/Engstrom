@@ -3,6 +3,7 @@
 #include "assets/frontend/high_scores.h"
 #include "career_text.h"
 #include "core/text.h"
+#include "game/hud/accessibility.h"
 
 #include <cstdio>
 
@@ -34,6 +35,7 @@ std::string CareerHostScreens::line(int n) const {
 }
 
 void CareerHostScreens::colour(play::FrontEndWindow& w, const char* id, uint32_t argb) const {
+    if (argb == kRed || argb == kDarkRed) argb = game::accessibility().argb(game::Signal::Bad, argb);
     const float rgba[4] = {float((argb >> 16) & 0xff) / 255.0f, float((argb >> 8) & 0xff) / 255.0f,
                            float(argb & 0xff) / 255.0f, float(argb >> 24) / 255.0f};
     w.screen().setTextColour(id, rgba);

@@ -3,6 +3,7 @@
 #include "core/game_files.h"
 #include "core/log.h"
 #include "core/text.h"
+#include "game/hud/accessibility.h"
 
 #include <cctype>
 #include <cstdint>
@@ -128,6 +129,7 @@ void ProfileScreens::show(play::FrontEndWindow& w) const {
     static constexpr float kRed[4] = {128.0f / 255.0f, 0.0f, 0.0f, 200.0f / 255.0f};
     static constexpr float kBox[4] = {0.0f, 0.0f, 0.0f, 175.0f / 255.0f};
     static constexpr float kFocusedBox[4] = {64.0f / 255.0f, 64.0f / 255.0f, 64.0f / 255.0f, 175.0f / 255.0f};
+    const auto bad = game::accessibility().colour(game::Signal::Bad, kRed);
     const bool upper = upperShown();
     for (const std::string& id : focus_->buttons()) {
         const std::string key = core::toUpper(id);
@@ -145,8 +147,8 @@ void ProfileScreens::show(play::FrontEndWindow& w) const {
             refused = text_.size() < kLeastLetters;
         }
         const bool focused = focus_->focused(id);
-        w.screen().setTextColour(id, refused ? kRed : kBlue);
-        w.screen().setHighTextColour(id, refused ? kRed : kYellow);
+        w.screen().setTextColour(id, refused ? bad.data() : kBlue);
+        w.screen().setHighTextColour(id, refused ? bad.data() : kYellow);
         w.screen().setColour(id, focused ? kFocusedBox : kBox);
         w.screen().setHighlighted(id, focused);
     }

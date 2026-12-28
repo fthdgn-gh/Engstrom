@@ -2,6 +2,7 @@
 
 #include "career_text.h"
 #include "core/text.h"
+#include "game/hud/accessibility.h"
 
 #include <algorithm>
 #include <cmath>
@@ -16,9 +17,14 @@ using game::career::kCrews;
 using game::career::RespectNote;
 
 constexpr float kStep = 1.0f / 60.0f;  // the game's per-update steps run on this tick
-const float kGreen[4] = {50 / 255.0f, 1.0f, 50 / 255.0f, 1.0f};
-const float kRed[4] = {1.0f, 50 / 255.0f, 50 / 255.0f, 1.0f};
 constexpr int kDamage = 3;  // the respect category whose decrease has its own chip
+
+// Respect gained green, lost red.
+void respectColour(scene::UiScreen& s, const std::string& id, bool gained) {
+    const game::Accessibility& a = game::accessibility();
+    s.setTextColour(
+        id, (gained ? a.colour(game::Signal::Good, 0xff32ff32) : a.colour(game::Signal::Bad, 0xffff3232)).data());
+}
 
 // The game's note types: 0..9 up by category, 10..19 down, 20..23 a right
 // gained, 24..27 lost.
@@ -181,13 +187,13 @@ void CareerAfterRace::openRespect(play::FrontEndWindow& w, game::career::Career&
             const std::string id = "COMP" + std::to_string(c) + std::to_string(j + 1);
             // Only a noted chip gets a text; the others keep the window's (none).
             s.setText(id, chip.noted ? signedNumber(chip.value, 0) : std::string());
-            s.setTextColour(id, chip.value >= 0 ? kGreen : kRed);
+            respectColour(s, id, chip.value >= 0);
             pool_ += float(chip.value);
         }
     }
     // Open: the game's pool is a total of its own; the port counts the chips.
     s.setText("COUNTER", signedNumber(int(pool_)));
-    s.setTextColour("COUNTER", pool_ > 0 ? kGreen : kRed);
+    respectColour(s, "COUNTER", pool_ > 0);
     for (const char* id : {"COMMENT", "TYPE"}) s.setVisible(id, false);
     s.setVisible("COUNTER", true);
     s.setVisible("SEL2_BUT", true);
@@ -212,22 +218,22 @@ void CareerAfterRace::showNote(play::FrontEndWindow& w) {
         n.crew == 0 && !career_->playerCrew().name.empty() ? career_->playerCrew().name : line(108 + n.crew);
     if (t <= 9) {
         s.setText("TYPE", line(533));
-        s.setTextColour("TYPE", kGreen);
+        respectColour(s, "TYPE", true);
         s.setText("COMMENT", crew + line(277 + t));
     } else if (t <= 19) {
         s.setText("TYPE", line(534));
-        s.setTextColour("TYPE", kRed);
+        respectColour(s, "TYPE", false);
         s.setText("COMMENT", crew + line(287 + t - 10));
     } else if (t <= 23) {
         s.setText("TYPE", line(535));
-        s.setTextColour("TYPE", kGreen);
+        respectColour(s, "TYPE", true);
         s.setText("COMMENT", crew + line(269 + t - 20));
     } else {
         s.setText("TYPE", line(536));
-        s.setTextColour("TYPE", kRed);
+        respectColour(s, "TYPE", false);
         s.setText("COMMENT", crew + line(273 + t - 24));
     }
-    s.setTextColour("COUNTER", t <= 9 || (t >= 20 && t <= 23) ? kGreen : kRed);
+    respectColour(s, "COUNTER", t <= 9 || (t >= 20 && t <= 23));
     // The crew's leader says it: gained or lost respect (damage its own
     // line), a right gained or lost; a circuit's respect only for crew 1.
     // Open: the player's crew (the game would read before the bank).
@@ -370,7 +376,7 @@ bool CareerAfterRace::stepRespect(play::FrontEndWindow& w, frontend::UiCode code
                 if (c == kCrews - 1 && j == 1) pool_ = 0;
                 sounds.play("SWOOSH");
                 s.setText("COUNTER", signedNumber(int(pool_)));
-                s.setTextColour("COUNTER", pool_ > 0 ? kGreen : kRed);
+                respectColour(s, "COUNTER", pool_ > 0);
             }
             const float k = std::max(chip.timer, 0.0f);
             s.setRect(id, startX_ + (chip.homeX - startX_) * k, startY_ + (chip.homeY - startY_) * k, chip.w, chip.h);

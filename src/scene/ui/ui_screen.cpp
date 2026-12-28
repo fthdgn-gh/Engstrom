@@ -589,7 +589,7 @@ const UiScreen::Font* UiScreen::textFont(const std::string& name, float scaleWid
     // the layout's width, stretched to it.
     const bool native = textSize_ == TextSize::Native;
     const Font* f = font(name, native ? nativeFontWidth(width_, height_) : fontWidth(scaleWidth, scaleWidth * 0.75f));
-    if (f) scale = native ? nativeDrawScale(width_, height_) : scaleWidth / float(f->screenWidth);
+    if (f) scale = native ? nativeDrawScale(width_, height_) * textGrowth_ : scaleWidth / float(f->screenWidth);
     return f;
 }
 
@@ -989,7 +989,7 @@ void UiScreen::text(gfx::Device& device, const assets::UiElement& e, const State
     const float fixedAdvance =
         fixed == fixedWidths_.end()
             ? 0.0f
-            : fixed->second * (textSize_ == TextSize::Native ? areaWidth() : sp.scale) / 640.0f / scale;
+            : fixed->second * (textSize_ == TextSize::Native ? areaWidth() * textGrowth_ : sp.scale) / 640.0f / scale;
     const auto advanceOf = [&](uint32_t cp) {
         if (fixedAdvance > 0.0f && cp != ' ' && cp != '_') return fixedAdvance;
         return float(f->data.advance(cp));
@@ -1487,6 +1487,9 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
     drawn_.clear();
     texts_.clear();
     const float full[4] = {0, 0, 1, 1};
+    if (hudSize_ > 1.0f && hudPlaces_.size() != window_.elements.size()) {
+        hudPlaces_ = assets::hudPlaces(window_, hudSize_);  // (code adds elements as the HUD opens)
+    }
     // Text set by code goes to the first element of an id only, as the
     // game's lookup by name finds (hud_cruise has two SCORE elements: the
     // readout and the MOVE POINTS label).
@@ -1506,7 +1509,10 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
         const std::optional<std::array<float, 4>>* touch =
             touchForm_ && !s.hasRect && index < touchPlaces_.size() && touchPlaces_[index] ? &touchPlaces_[index]
                                                                                            : nullptr;
-        const float* home = touch ? (*touch)->data() : nullptr;
+        const assets::HudPlace* grown =
+            hudSize_ > 1.0f && !touchForm_ && !s.hasRect && index < hudPlaces_.size() ? &hudPlaces_[index] : nullptr;
+        textGrowth_ = grown ? grown->size : 1.0f;
+        const float* home = touch ? (*touch)->data() : grown ? grown->rect.data() : nullptr;
         const float ex = s.hasRect ? s.rect[0]
                          : home    ? home[0]
                                    : e.x,
@@ -1522,9 +1528,11 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
         // Boxes and movies may reach the screen's sides, a menu only when it
         // spans it (a bar list), text never.
         const int edges = type == "text" || type == "button" ? 0 : type == "menu" ? 2 : 1;
-        Span sp = span(ex, ew, edges, home ? home[0] : e.x, home ? home[2] : e.width);
+        // (Grown, it keeps to its own side.)
+        Span sp = span(ex, ew, edges, touch ? home[0] : e.x, touch ? home[2] : e.width);
         // Text at a touch place of another height: its letters by as much.
         if (touch && type == "text" && e.height > 0.0f) sp.scale *= home[3] / e.height;
+        if (type == "text") sp.scale *= textGrowth_;
         float x = sp.x, y = ey * height_, w = sp.width, h = eh * height_;
         if (look) {
             // Its transition: moved by a share of the screen, and (GROW)
@@ -1854,6 +1862,7 @@ void UiScreen::draw(gfx::Device& device, float width, float height, float second
         if (l.shadow) quad(device, shadow, 0, full, black, false);
         quad(device, stroke, 0, full, l.colour, false);
     }
+    textGrowth_ = 1.0f;
 }
 
 } // namespace scene

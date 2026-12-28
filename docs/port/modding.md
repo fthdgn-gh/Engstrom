@@ -266,6 +266,12 @@ A mod makes the opponents slower or quicker, with more or less catch-up and
 mistakes, with a `config/rivals.toml`: [rivals.md](rivals.md). EX's Rivals
 does.
 
+## Accessibility
+
+A mod changes the colours that carry a meaning (good, caution, bad) and makes
+the race HUD bigger with a `config/accessibility.toml`:
+[accessibility.md](accessibility.md). EX's Easy Reading does.
+
 ## Game modes
 
 A mode mod appears where the game offers its own: Time Trial, for one,

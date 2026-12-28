@@ -5,6 +5,7 @@
 #include "career_text.h"
 #include "core/text.h"
 #include "game/career/career.h"
+#include "game/hud/accessibility.h"
 
 #include <algorithm>
 
@@ -25,7 +26,7 @@ constexpr int kNoCareer = 660, kNoCars = 665, kPublic = 691, kPrivate = 692, kBh
 constexpr uint32_t kYellow = 0xffecc003, kRed = 0xffbc381d;
 
 void textColour(play::FrontEndWindow& w, const char* id, bool bad) {
-    const uint32_t c = bad ? kRed : kYellow;
+    const uint32_t c = bad ? game::accessibility().argb(game::Signal::Bad, kRed) : kYellow;
     const float f[4] = {float((c >> 16) & 0xff) / 255.0f, float((c >> 8) & 0xff) / 255.0f, float(c & 0xff) / 255.0f,
                         float(c >> 24) / 255.0f};
     w.screen().setTextColour(id, f);

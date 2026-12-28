@@ -2,6 +2,7 @@
 
 #include "assets/frontend/languages.h"
 #include "core/text.h"
+#include "game/hud/accessibility.h"
 
 #include <algorithm>
 #include <cctype>
@@ -33,6 +34,7 @@ constexpr float kSplitLowerY = 0.502f, kSplitHalf = 0.496f;      // the WINNER b
 constexpr float kSplitArrowX = 0.445f, kSplitArrowY1 = 0.148f, kSplitArrowY2 = 0.604f, kSplitArrowHeight = 0.077f;
 constexpr float kArrowAlpha = 0.5f;
 constexpr uint32_t kArrowColours[3] = {0xff159b02, 0xffe8e003, 0xffb90505};
+constexpr Signal kArrowSignals[3] = {Signal::Good, Signal::Caution, Signal::Bad};
 constexpr float kAidMinSpeed = 10.0f, kAidRange = 30.0f, kBrakeNow = 28.5f;
 constexpr float kAidFadeIn = 0.7f, kAidFadeOut = 2.5f;  // per second
 // "BRAKE NOW!" swaps red and white once a game frame (1/60 s): 30 flashes a
@@ -638,11 +640,13 @@ void RaceHud::respect(RespectFeed& feed, float seconds) {
     static constexpr float kRed[4] = {1, 0x28 / 255.0f, 0x28 / 255.0f, 1};
     static constexpr float kMessageGreen[4] = {0x32 / 255.0f, 1, 0x32 / 255.0f, 1};
     static constexpr float kMessageRed[4] = {1, 0x32 / 255.0f, 0x32 / 255.0f, 1};
+    const Accessibility& a = accessibility();
     constexpr float kFlash = 2.0f, kBlink = 0.2f, kRespectMessage = 1.0f;
     if (feed.numberShown()) {
         const int v = feed.estimate();
         window_.setText("RESPECT", v > 0 ? "+" + std::to_string(v) : std::to_string(v));
-        window_.setTextColour("RESPECT", v >= 0 ? kGreen : kRed);
+        window_.setTextColour("RESPECT",
+                              (v >= 0 ? a.colour(Signal::Good, kGreen) : a.colour(Signal::Bad, kRed)).data());
         bool visible = true;
         if (v != respectShown_) {
             respectShown_ = v;
@@ -661,7 +665,8 @@ void RaceHud::respect(RespectFeed& feed, float seconds) {
     }
     for (const RespectFeed::Message& m : feed.takeMessages()) {
         if (m.clear) clearMessages();
-        queue(m.text, kRespectMessage, m.good ? kMessageGreen : kMessageRed);
+        queue(m.text, kRespectMessage,
+              (m.good ? a.colour(Signal::Good, kMessageGreen) : a.colour(Signal::Bad, kMessageRed)).data());
     }
 }
 
@@ -680,11 +685,11 @@ void RaceHud::splitTexts(const RaceSession& session, int player, float seconds) 
     if (me.splits != splitsSeen_) {
         splitsSeen_ = me.splits;
         if (options_.splits && me.splitDelta != 0.0f) {
-            const float slower[4] = {1, 0x50 / 255.0f, 0x50 / 255.0f, 1};
-            const float faster[4] = {0x50 / 255.0f, 1, 0x50 / 255.0f, 1};
+            const auto slower = accessibility().colour(Signal::Bad, 0xffff5050);
+            const auto faster = accessibility().colour(Signal::Good, 0xff50ff50);
             show("SPLIT1",
                  text(kTextSplit) + " " + (me.splitDelta < 0.0f ? "-" : "+") + formatRaceTime(std::fabs(me.splitDelta)),
-                 me.splitDelta > 0.0f ? slower : faster, splitLeft_, kSplitTime);
+                 (me.splitDelta > 0.0f ? slower : faster).data(), splitLeft_, kSplitTime);
         }
     }
     if (me.gapsAhead != aheadSeen_) {
@@ -759,15 +764,16 @@ void RaceHud::drivingAids(const RaceSession& session, int player, float seconds)
             } else if (!brakeNow_) {
                 window_.setText("DRIVERAID1", text(kTextSlowDown));
             }
-            const float g = 1.0f - std::round(over / kAidRange * 255.0f) / 255.0f;
-            colour[1] = colour[2] = g;
+            const float shade = std::round(over / kAidRange * 255.0f) / 255.0f;
+            const auto bad = accessibility().colour(Signal::Bad, 0xffff0000);
+            for (size_t i = 0; i < 3; ++i) colour[i] = 1.0f - shade * (1.0f - bad[i]);
             if (brakeNow_) {
                 aidFlashClock_ += seconds;
                 while (aidFlashClock_ >= kAidFlashStep) {
                     aidFlashClock_ -= kAidFlashStep;
                     aidFlash_ = !aidFlash_;
                 }
-                if (aidFlash_) colour[1] = colour[2] = 1.0f;
+                if (aidFlash_) colour[0] = colour[1] = colour[2] = 1.0f;
             }
         } else {
             aidFade_ -= kAidFadeOut * seconds;
@@ -785,10 +791,7 @@ void RaceHud::drivingAids(const RaceSession& session, int player, float seconds)
         const int size = (type - 1) % 3;
         const bool left = type > 3;
         window_.setTexture("CURVEWARNING", size == 0 ? "ui_arrow01" : "ui_arrow02");
-        const uint32_t c = kArrowColours[size];
-        const float rgba[4] = {float((c >> 16) & 0xff) / 255.0f, float((c >> 8) & 0xff) / 255.0f,
-                               float(c & 0xff) / 255.0f, 1.0f};
-        window_.setColour("CURVEWARNING", rgba);
+        window_.setColour("CURVEWARNING", accessibility().colour(kArrowSignals[size], kArrowColours[size]).data());
         window_.setUVs("CURVEWARNING", left ? 1.0f : 0.0f, left ? 0.0f : 1.0f, 0.0f, 1.0f);
         arrowTimer_ = arrowAlpha_ = kArrowAlpha;
         window_.setAlpha("CURVEWARNING", arrowAlpha_);

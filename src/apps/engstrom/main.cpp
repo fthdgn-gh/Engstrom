@@ -21,6 +21,7 @@
 #include "front_end.h"
 #include "frontend/flow.h"
 #include "game/arcade/challenge_progress.h"
+#include "game/hud/accessibility.h"
 #include "gfx/device.h"
 #include "input/actions.h"
 #include "input/prompt_device.h"
@@ -306,6 +307,7 @@ SessionEnd runSession(Session& session) {
     flow.lock("window", "menu", {}, "kind");
     flow.lock("window", "menu", {}, "menu");
     for (size_t i = 1; i < flowFiles.size(); ++i) flow.add(flowFiles[i].text, flowFiles[i].source, true);
+    game::readAccessibility();
     core::GameFiles files(settings.gameDir);
     files.mount("scripts.dat");
     // The language everything is read in: the options', else the original

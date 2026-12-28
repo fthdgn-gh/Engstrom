@@ -33,6 +33,7 @@
 #include "core/log.h"
 #include "core/png.h"
 #include "frame_recorder.h"
+#include "game/hud/accessibility.h"
 #include "gfx/device.h"
 #include "options.h"
 
@@ -100,6 +101,7 @@ int run(Options& opt, const char* argv0) {
     auto device = gfx::createDevice(*window);
     device->setBrightness(opt.brightness);
     device->setAreaAspect(16.0f / 9.0f);  // as the game's (play::ScreenSettings::layoutAspect)
+    game::readAccessibility();
     if (!opt.language.empty()) assets::setLanguage(assets::findLanguage(assets::loadLanguages(), opt.language));
     // A car alone reflects the garage; on a track everything is the
     // session's (play::TrackSession).

@@ -10,6 +10,7 @@
 #include "core/game_files.h"
 #include "core/log.h"
 #include "core/text.h"
+#include "game/hud/accessibility.h"
 
 #include <algorithm>
 #include <cmath>
@@ -74,6 +75,7 @@ RaceScreen::RaceScreen(gfx::Device& device, const ScreenSettings& o, const scene
         if (o.uiScaledText) screen_->setTextSize(scene::UiScreen::TextSize::Scaled);
         // Past 16:9 the HUD's corners keep to the screen's (docs/port/frontend.md).
         screen_->setWideEdges(true);
+        if (driver) screen_->setHudSize(game::accessibility().hudSize);
     }
     // The race map in the window's MAP3D element (hud_race and the like).
     if (screen_ && driver && track && screen_->window().find("MAP3D")) {
@@ -260,7 +262,9 @@ void showRespect(scene::UiScreen& s, const std::string& id, float value) {
     static constexpr float kRed[4] = {1, 0x32 / 255.0f, 0x32 / 255.0f, 1};
     const std::string number = std::to_string(int(value));
     s.setText(id, value > 0.0f ? "+" + number : number);
-    s.setTextColour(id, value > 0.0f ? kGreen : kRed);
+    const game::Accessibility& a = game::accessibility();
+    s.setTextColour(id,
+                    (value > 0.0f ? a.colour(game::Signal::Good, kGreen) : a.colour(game::Signal::Bad, kRed)).data());
 }
 
 constexpr size_t kTextCarCollection = 297, kTextBestCar = 298;

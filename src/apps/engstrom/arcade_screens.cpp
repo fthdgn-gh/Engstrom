@@ -7,11 +7,13 @@
 #include "core/log.h"
 #include "core/text.h"
 #include "game/arcade/challenge_progress.h"
+#include "game/hud/accessibility.h"
 #include "game/hud/race_hud.h"
 #include "game/race/car_looks.h"
 #include "game/race/car_value.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 
@@ -27,7 +29,9 @@ constexpr size_t kDistricts = 576, kReversed = 127, kShowoffRoute = 599, kSprint
                  kP2pReversedRoute = 1972, kMph = 1494, kBhp = 484;
 constexpr int kRoutesPerDistrict = 12;
 const float kWhite[4] = {1, 1, 1, 1};
-const float kGreen[4] = {0x32 / 255.0f, 1, 0x32 / 255.0f, 1};
+std::array<float, 4> completedColour() {
+    return game::accessibility().colour(game::Signal::Good, 0xff32ff32);
+}
 
 } // namespace
 
@@ -174,7 +178,7 @@ void ArcadeScreens::showKind(play::FrontEndWindow& w) {
     showPicture(w, kind != challenges_->kinds.end() ? kind->picture : assets::ChallengePicture{}, of);
     w.screen().setText("COMPLETED", std::to_string(done) + " / " + std::to_string(all) + " " +
                                         assets::portText("challenges.series_done"));
-    w.screen().setTextColour("COMPLETED", done == all ? kGreen : kWhite);
+    w.screen().setTextColour("COMPLETED", done == all ? completedColour().data() : kWhite);
 }
 
 ArcadeScreens::Choice ArcadeScreens::stepKinds(play::FrontEndWindow& w, frontend::UiCode code) {
@@ -228,7 +232,7 @@ void ArcadeScreens::showSeries(play::FrontEndWindow& w) {
     w.screen().setVisible("COMPLETED", !locked);
     if (progress_->completed(s, 4)) {
         w.screen().setText("COMPLETED", line(kCompleted));
-        w.screen().setTextColour("COMPLETED", kGreen);
+        w.screen().setTextColour("COMPLETED", completedColour().data());
     } else {
         w.screen().setText("COMPLETED", std::to_string(progress_->completedCount(s)) + " / 5 " + line(kCompleted));
         w.screen().setTextColour("COMPLETED", kWhite);

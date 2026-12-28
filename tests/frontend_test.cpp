@@ -1,6 +1,7 @@
 // Tests for the front end's logic: input repeat, transitions, menus, moving
 // between windows, the flow file, sound throttling (no GPU or game files).
 
+#include "assets/frontend/hud_size.h"
 #include "assets/frontend/ui_patch.h"
 #include "core/byte_reader.h"
 #include "frontend/button_focus.h"
@@ -330,6 +331,41 @@ void testUiPatch() {
           "ui patch: [recolour] swaps fonts' and vertex colours, then an element's own line wins");
 }
 
+void testHudSize() {
+    const auto near = [](float a, float b) { return std::fabs(a - b) < 1e-4f; };
+    // A dial in the bottom right with its needle, a panel top right, a
+    // message in the middle, a menu.
+    const assets::UiWindow w = assets::parseUiWindow(
+        "[BeginUI]\nBeginBox DIAL 0.7 0.7 0.2 0.2\nEndBox\nBeginDial NEEDLE 0.75 0.75 0.1 0.1\nEndDial\n"
+        "BeginBox PANEL 0.7 0.1 0.2 0.1\nEndBox\nBeginText MSG1 0.1 0.3 0.8 0.05\nEndText\n"
+        "BeginMenu MENU 0.2 0.2 0.5 0.3\nEndMenu\n",
+        "hud");
+    const auto same = assets::hudPlaces(w, 1.0f), big = assets::hudPlaces(w, 1.25f);
+    check(same[0].size == 1.0f && near(same[0].rect[0], 0.7f) && near(same[3].rect[1], 0.3f),
+          "hud size: 1 is the HUD's own");
+    check(near(big[0].rect[0], 0.65f) && near(big[0].rect[0] + big[0].rect[2], 0.9f) &&
+              near(big[0].rect[1] + big[0].rect[3], 0.9f),
+          "hud size: a corner grows from its outer edges");
+    check(near(big[1].rect[0] - big[0].rect[0], 0.0625f) && near(big[1].rect[2], 0.125f),
+          "hud size: a needle stays in its dial");
+    check(near(big[2].rect[1], 0.1f) && near(big[3].rect[0] + big[3].rect[2] / 2, 0.5f),
+          "hud size: the top and the middle");
+    check(big[4].size == 1.0f && near(big[4].rect[0], 0.2f), "hud size: a menu stays");
+    // Two tall groups on a side: no bigger than both fit.
+    const assets::UiWindow tall = assets::parseUiWindow(
+        "[BeginUI]\nBeginBox A 0.1 0.1 0.2 0.35\nEndBox\nBeginBox B 0.1 0.55 0.2 0.35\nEndBox\n", "hud");
+    const auto t = assets::hudPlaces(tall, 1.5f);
+    check(t[0].size > 1.1f && t[0].rect[1] + t[0].rect[3] <= t[1].rect[1] + 1e-4f,
+          "hud size: a side's groups keep clear");
+    // A bar across the screen keeps its place, with what stands on it.
+    const assets::UiWindow bar = assets::parseUiWindow(
+        "[BeginUI]\nBeginBox BAR 0.025 0.03 0.95 0.1\nEndBox\nBeginText T 0.05 0.05 0.1 0.05\nEndText\n"
+        "BeginBox MAP 0.05 0.7 0.1 0.2\nEndBox\n",
+        "hud");
+    const auto b = assets::hudPlaces(bar, 1.25f);
+    check(b[0].size == 1.0f && b[1].size == 1.0f && b[2].size == 1.25f, "hud size: a bar across the screen stays");
+}
+
 void testFlow() {
     Flow f;
     f.add(
@@ -552,7 +588,8 @@ void testButtonFocus() {
     check(f.step(UiCode::Down) && f.focused("A_BUT") && !f.requested(),
           "buttons: the step takes the request (and says it moved), not its direction");
     f.request("A_BUT");
-    check(!f.step(UiCode::Right) && f.focused("A_BUT"), "buttons: a request for the focused one: no move, no direction");
+    check(!f.step(UiCode::Right) && f.focused("A_BUT"),
+          "buttons: a request for the focused one: no move, no direction");
 }
 
 void testPointerTarget() {
@@ -657,7 +694,8 @@ void testPointerTarget() {
     near.element = "CELL_B", near.y = 120;
     items.push_back(near);
     t = pointerTarget(items, 720, 110, 30, none);
-    check(t.button == "CELL_A", "pointer: close buttons: the one touched on its own box (B drawn later, padded over it)");
+    check(t.button == "CELL_A",
+          "pointer: close buttons: the one touched on its own box (B drawn later, padded over it)");
     t = pointerTarget(items, 720, 117, 30, none);
     check(t.button == "CELL_A", "pointer: ... between them, the nearer");
     t = pointerTarget(items, 720, 140, 30, none);
@@ -714,6 +752,7 @@ int main() {
     testNavigator();
     testFlow();
     testUiPatch();
+    testHudSize();
     testSounds();
     testWindowTransitions();
     testWindowMenus();
