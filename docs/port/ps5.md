@@ -165,15 +165,19 @@ its files first and never pushes.
   that would come from direct memory, not done yet.
 - **The program's folder** comes from SDL (`/app0/`): a title is started
   without an `argv[0]`.
+- **Names on the internet** (GET MODS, online play): the SDK's `getaddrinfo`
+  found none, as it never starts the network. Engstrom starts it
+  (`sceNetInit`) and asks the console's resolver itself (`net::lookUpIpv4`);
+  works on the console (2026-12-28).
+- **LAN races**: the console refuses a title the ports it asks for by number
+  (`bind`: EACCES, errno 13; `sceNetBind` the same). Measured in the package
+  on 2026-12-28 (firmware 12.60): UDP 8666, 8667, 9308 and 50666 and TCP 8666
+  refused; UDP 3658 and a port the console picks (0) allowed. So a PS5 uses
+  those two ([formats/network.md](../formats/network.md), "Search").
+  Raced against a PC the same day, the PS5 hosting and joining.
 
 ## Open
 
-- Names on the internet (GET MODS, online play): the SDK's `getaddrinfo`
-  found none (2026-12-20). It asks the console's resolver without starting
-  the network and drops the resolver's error, so Engstrom now starts the
-  network and asks `sceNetResolver*` itself (`net::lookUpIpv4`). Not tried
-  on a console yet; if it still fails, the message under GET MODS names the
-  call and its code.
 - **A crash** (2026-11-28, reported at the end of the session; not looked
   into yet). The first CI run of the `ps5` job also failed in its build
   step.

@@ -39,15 +39,18 @@ struct Machine {
     std::unique_ptr<LanTransport> lan;
     std::vector<LanEvent> events;
 
-    Machine(Network& n, uint32_t ip, uint32_t seed) {
+    // (Other ports: a PS5's.)
+    Machine(Network& n, uint32_t ip, uint32_t seed, uint16_t searchPort = net::lan::kSearchPort,
+            uint16_t gamePort = net::lan::kGamePort) {
         for (auto* e : {&search, &game}) e->network = &n;
-        search.self = {ip, net::lan::kSearchPort};
-        game.self = {ip, net::lan::kGamePort};
-        n.endpoints[{ip, net::lan::kSearchPort}] = &search;
-        n.endpoints[{ip, net::lan::kGamePort}] = &game;
+        search.self = {ip, searchPort};
+        game.self = {ip, gamePort};
+        n.endpoints[{ip, searchPort}] = &search;
+        n.endpoints[{ip, gamePort}] = &game;
         LanTransport::Hooks hooks;
         hooks.localAddressToward = [ip](uint32_t) { return ip; };
         hooks.random = [seed]() mutable { return seed = seed * 1103515245u + 12345u; };
+        hooks.gamePort = gamePort;
         lan = std::make_unique<LanTransport>(search, game, hooks);
     }
     void tick(float seconds) {
@@ -360,6 +363,42 @@ int main() {
         s.search.inbox.emplace_back(Address{kA, 8666}, bytes);
         s.tick(0.1f);
         check(found(s).joinAt == Address{kA, 8667}, "search: joins the reply's source address");
+    }
+
+    // A PS5, which may not have the game's ports: it hosts and it joins.
+    {
+        constexpr uint16_t kFree = 51234;
+        Network net;
+        Machine ps5(net, kA, 21, net::lan::kPs5SearchPort, kFree), pc(net, kB, 22), pc2(net, kC, 23);
+        ps5.lan->host(u"PS5", 1);
+        pc.lan->startSearch();
+        pc2.lan->startSearch();
+        run({&ps5, &pc, &pc2}, 1.5f);
+        check(pc.lan->games().size() == 1 && found(pc).joinAt == Address{kA, kFree},
+              "ps5: its game found, on the port it got");
+        pc.lan->join(found(pc), 1);
+        run({&ps5, &pc, &pc2}, 1.0f);
+        pc2.lan->join(found(pc2), 1);
+        run({&ps5, &pc, &pc2}, 1.0f);
+        check(ps5.lan->players() == 3 && pc.lan->machines().size() == 2 && pc2.lan->machines().size() == 2,
+              "ps5: hosting two others");
+        ps5.lan->leave();
+        pc.lan->leave();
+        pc2.lan->leave();
+        run({&ps5, &pc, &pc2}, 1.0f);
+        pc.lan->host(u"PC", 1);
+        ps5.lan->startSearch();
+        pc2.lan->startSearch();
+        run({&ps5, &pc, &pc2}, 1.5f);
+        check(ps5.lan->games().size() == 1 && found(ps5).name == u"PC", "ps5: another's game found");
+        pc2.lan->join(found(pc2), 1);
+        run({&ps5, &pc, &pc2}, 1.0f);
+        ps5.lan->join(found(ps5), 1);
+        run({&ps5, &pc, &pc2}, 1.0f);
+        pc2.lan->send(LanTransport::kEveryone, {0x05, 0, 0, 0, 3, 0, 0, 0}, true);
+        run({&ps5, &pc, &pc2}, 1.0f);
+        check(ps5.lan->machines().size() == 2 && ps5.count(LanEvent::Kind::Message) == 1,
+              "ps5: joined, and reached by another client");
     }
 
     // Real sockets on the loopback (free ports, so no search: the joiner is

@@ -17,6 +17,10 @@ namespace net::lan {
 
 constexpr uint16_t kSearchPort = 8666;
 constexpr uint16_t kGamePort = 8667;
+// Engstrom's own: where a PS5 listens for searches. The console refuses a
+// title every other port tried, the game's two among them (EACCES), but not
+// this one, nor one it picks itself (docs/port/ps5.md, "LAN races").
+constexpr uint16_t kPs5SearchPort = 3658;
 constexpr int kMostPlayers = 6;  // a LAN game
 
 namespace type {
@@ -36,7 +40,9 @@ constexpr uint8_t kMachine = 0xdf;
 } // namespace type
 
 // Types 0xd2..0xdf are the transport's; every other type is a session message.
-inline bool isTransportType(uint8_t t) { return t >= 0xd2 && t <= 0xdf; }
+inline bool isTransportType(uint8_t t) {
+    return t >= 0xd2 && t <= 0xdf;
+}
 
 using Nonce = std::array<uint8_t, 8>;
 

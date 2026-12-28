@@ -165,6 +165,13 @@ and then joining fails. Engstrom stays compatible but avoids this:
 - as a searcher, it joins the source address of the reply, with the
   port written inside it.
 
+**The PS5** refuses a title the game's two ports, so there Engstrom listens
+for searches on 3658 and plays on any free port (the reply names it, and
+every machine answers the port it was reached from). Every Engstrom sends its
+searches to 3658 as well as 8666. The original game does neither: it and a
+PS5 do not see each other's games. An Engstrom from before 0.2.5 does not see
+a PS5's either, but a PS5 can join its.
+
 **Open:** whether the game's host stops answering searches once its race
 has started (nothing found that stops it).
 

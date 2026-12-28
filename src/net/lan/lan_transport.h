@@ -63,10 +63,12 @@ public:
         // values only for two copies on one machine (testing).
         uint16_t gamePort = kGamePort;
         uint16_t searchTo = kSearchPort;
+        // Searches go here too, for a PS5 hosting (0: nowhere else).
+        uint16_t alsoSearchTo = kPs5SearchPort;
     };
 
-    // `searchPort` is bound to 8666 with broadcast; `gamePort` to 8667. The
-    // transport does not own them.
+    // `searchPort` is bound to 8666 with broadcast; `gamePort` to 8667 (a PS5's
+    // to the ports it may have). The transport does not own them.
     LanTransport(Datagrams& searchPort, Datagrams& gamePort, Hooks hooks);
 
     // Hosting a game named `name` (31 characters kept) with our `players`.

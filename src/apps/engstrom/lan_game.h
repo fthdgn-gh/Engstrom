@@ -19,11 +19,18 @@ namespace engstrom {
 
 class LanGame {
 public:
-    // The game's ports; others only to run two copies on one machine
-    // (--lan-ports, dev builds): each searches towards the other's.
+    // The game's ports, but on a PS5, which refuses them: the one it allows
+    // for the searches and any free one for the game (the host's reply names
+    // it). Others only to run two copies on one machine (--lan-ports, dev
+    // builds): each searches towards the other's.
     struct Ports {
+#ifdef __PROSPERO__
+        uint16_t search = net::lan::kPs5SearchPort;
+        uint16_t game = 0;
+#else
         uint16_t search = net::lan::kSearchPort;
         uint16_t game = net::lan::kGamePort;
+#endif
         uint16_t searchTo = net::lan::kSearchPort;
         // (Testing, --lan-fail-sends) the game port's sends fail from this
         // many seconds after the network starts; < 0 never.

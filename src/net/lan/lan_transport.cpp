@@ -162,6 +162,7 @@ void LanTransport::update(float seconds) {
             searchTimer_ = 0;
             const std::vector<uint8_t> s = search(nonce_);
             searchPort_.send({kBroadcastIp, hooks_.searchTo}, s.data(), s.size());
+            if (hooks_.alsoSearchTo != 0) searchPort_.send({kBroadcastIp, hooks_.alsoSearchTo}, s.data(), s.size());
         }
         for (FoundGame& g : games_) resetOrAdd(g.age);
         games_.erase(

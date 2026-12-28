@@ -35,7 +35,7 @@ std::unique_ptr<LanGame> LanGame::open(const Ports& ports, std::string* error) {
     net::lan::LanTransport::Hooks hooks;
     hooks.localAddressToward = [](uint32_t ip) { return net::localAddressToward(ip); };
     hooks.random = [self] { return uint32_t(self->random_()); };
-    hooks.gamePort = ports.game;
+    hooks.gamePort = g->game_->port();  // (the one it got, when any would do)
     hooks.searchTo = ports.searchTo;
     net::Datagrams* game = g->game_.get();
     if (ports.failSendsAfter >= 0) {
@@ -45,8 +45,8 @@ std::unique_ptr<LanGame> LanGame::open(const Ports& ports, std::string* error) {
     g->transport_ = std::make_unique<net::lan::LanTransport>(*g->search_, *game, hooks);
     g->session_ = std::make_unique<net::lan::LanSession>(
         *g->transport_, net::lan::LanSession::Hooks{[self] { return uint32_t(self->random_()); }});
-    core::logInfo("lan: network up (search " + std::to_string(ports.search) + ", game " + std::to_string(ports.game) +
-                  ")");
+    core::logInfo("lan: network up (search " + std::to_string(g->search_->port()) + ", game " +
+                  std::to_string(g->game_->port()) + ")");
     return g;
 }
 
