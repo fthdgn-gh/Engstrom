@@ -1358,7 +1358,7 @@ TrackSession::LiveResult TrackSession::currentResult() const {
         const game::CarDamage& d = car.damage;
         r.cars.push_back({car.finished, car.finishTime, d.cellDents(), d.steeringDamaged(), d.turboBlown(),
                           d.nitroLeaking(), d.neonDamaged(), d.neonGone(), car.wear.tyres(), car.wear.brakes(),
-                          car.vehicle->nitroLeft()});
+                          car.vehicle->nitroLeft(), car.out});
     }
     r.contacts = session.crewContacts();
     r.beforeFinish = session.standingsBeforeFinish();

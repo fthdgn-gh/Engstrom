@@ -114,10 +114,11 @@ int RaceRespect::sum(const RaceSession& session, const std::vector<RaceSession::
     const int crews = q.crewCount, last = crews - 1;
     const int p = place < 0 ? last : place;
     if (e.crewChallenge) return 0;
-    // The gap's bonus follows the race until a car finishes, then holds.
+    // The gap's bonus follows the race until a car finishes (or is out of an
+    // elimination), then holds.
     const int crewPlace = respect::crewPlace(cars, 0, meeting_.driversPerCrew());
     const bool showOff = e.type == int(EventType::ShowOff);
-    if (session.finishers() == 0 && !e.pinkSlip && !showOff) {
+    if (session.finishers() == 0 && session.outs() == 0 && !e.pinkSlip && !showOff) {
         const int g = respect::gap(cars, crewPlace < 0 ? last : crewPlace, last);
         if (sprint_)
             sprintBonus_ = respect::sprintGapBonus(g);

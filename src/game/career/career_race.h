@@ -25,6 +25,13 @@ struct CareerRace {
     bool teamRace = false;               // more than one driver per crew
 };
 
+// Whether the event is run as an elimination (docs/port/elimination.md),
+// where a mod asks for some: a rival crew's own circuit or point-to-point
+// with one driver a crew, no pink slip, host or crew challenge, nor the
+// intro. By the event's date, place and route, so that it is the same each
+// time it is looked at and the save (the game's format) holds nothing of it.
+bool isElimination(const Career& career, const Event& event);
+
 // `routes`: config/record-routes.toml by slot (the route ids' table).
 CareerRace careerRace(const Career& career, const Meeting& meeting, const Meeting::RaceSettings& settings,
                       const std::vector<std::string>& routes);

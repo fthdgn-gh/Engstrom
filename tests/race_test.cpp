@@ -19,6 +19,7 @@
 #include "game/race/car_value.h"
 #include "game/race/car_wear.h"
 #include "game/race/crew_speech.h"
+#include "game/race/elimination.h"
 #include "game/race/fitted_parts.h"
 #include "game/race/force_feedback.h"
 #include "game/race/loading_tips.h"
@@ -768,6 +769,24 @@ int main() {
         for (int step = 0; step < 240; ++step) session.update(1.0f / 60.0f, physics::VehicleControls{});
         check(session.car(session.lastOut()).vehicle->placement().m[7] < -40000.0f,
               "elimination: then gone from the track");
+    }
+
+    // Where it is offered: nowhere, but for a mod's file.
+    {
+        game::EliminationSettings where;
+        check(!where.customRace && where.career == 0, "elimination: offered nowhere without a mod");
+        game::addEliminationSettings(where, "custom_race = true\ncareer = 3\n", "a");
+        game::addEliminationSettings(where, "career = 0\n", "b");
+        check(where.customRace && where.career == 0, "elimination: a later file changes its own keys only");
+        int refused = 0;
+        for (const char* wrong : {"career = 101\n", "career = true\n", "custom_race = 1\n", "often = 1\n"}) {
+            try {
+                game::addEliminationSettings(where, wrong, "wrong");
+            } catch (const std::exception&) {
+                ++refused;
+            }
+        }
+        check(refused == 4, "elimination: wrong settings refused");
     }
 
     // The race HUD (game::RaceHud): its time format, and what it shows

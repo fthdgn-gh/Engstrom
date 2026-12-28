@@ -1,7 +1,9 @@
 #include "career_flyer.h"
 
+#include "assets/frontend/languages.h"
 #include "career_text.h"
 #include "core/text.h"
+#include "game/career/career_race.h"
 #include "game/hud/accessibility.h"
 
 #include <algorithm>
@@ -185,6 +187,12 @@ void fillCareerFlyer(play::FrontEndWindow& w, game::career::Career& career, cons
     s.setMultiline("FLYERLAPS", false);
     if (e.type == int(EventType::ShowOff)) {
         text("FLYERLAPS", line(1819));
+        s.setMultiline("FLYERLAPS", true);
+    }
+    if (game::career::isElimination(career, e)) {
+        text("FLYERRACETYPE", assets::portText("elimination.menu"));
+        text("FLYERLAPS",
+             assets::portText(e.type == int(EventType::Circuit) ? "elimination.laps" : "elimination.timed"));
         s.setMultiline("FLYERLAPS", true);
     }
     const std::string fee = e.fee == 0 ? line(165) : careerMoney(career.feeOf(e));

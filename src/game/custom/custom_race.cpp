@@ -5,6 +5,7 @@
 #include "core/log.h"
 #include "core/text.h"
 
+#include <algorithm>
 #include <cstdint>
 
 namespace game {
@@ -37,6 +38,9 @@ CustomPage nextCustomPage(CustomType type, CustomPage page, bool pointToPoint, i
         return next == P::Cars ? P::Go : next;
     }
     switch (type) {
+        case CustomType::Elimination:  // (no laps to choose)
+            pointToPoint = true;
+            [[fallthrough]];
         case CustomType::Race:
             switch (page) {
                 case P::District:
@@ -92,6 +96,9 @@ CustomPage nextCustomPage(CustomType type, CustomPage page, bool pointToPoint, i
 std::optional<CustomPage> previousCustomPage(CustomType type, CustomPage page) {
     using P = CustomPage;
     switch (type) {
+        case CustomType::Elimination:
+            if (page == P::TimeOfDay) return P::Route;
+            [[fallthrough]];
         case CustomType::Race:
             switch (page) {
                 case P::Route:
@@ -151,7 +158,9 @@ int maxCustomOpponents(CustomType type, int timeOfDay, bool wet) {
 
 void resetCustomSetup(CustomChoices& c) {
     if (c.type == CustomType::Race) c.laps = 3;
-    c.opponents = c.type == CustomType::Race ? 5 : c.type == CustomType::Sprint ? 3 : 0;
+    c.opponents = c.type == CustomType::Race || c.type == CustomType::Elimination ? 5
+                  : c.type == CustomType::Sprint                                  ? 3
+                                                                                  : 0;
 }
 
 FreeRoamSettings readFreeRoamSettings() {
@@ -216,6 +225,10 @@ RaceSpec buildCustomRace(const CustomChoices& c, const std::vector<std::string>&
     race.location = c.route;
     // SOLO: 99999 laps, a run that never ends.
     race.laps = c.type == CustomType::Race ? c.laps : race.type == "Solo" ? kSoloLaps : 1;
+    if (c.players == 1 && c.type == CustomType::Elimination) {
+        race.elimination = true;
+        race.laps = std::max(1, c.opponents);  // a car a lap until one is left
+    }
     race.freeRoam = c.players == 1 && c.type == CustomType::FreeRoam;
     static const char* const kTimes[] = {"Morning", "Afternoon", "Evening", "Night"};
     const bool showOff = c.type == CustomType::ShowOff;  // always morning and dry
@@ -249,7 +262,9 @@ RaceSpec buildCustomRace(const CustomChoices& c, const std::vector<std::string>&
 
     const int playerBhp = bhp(c.car, c.modLevel, -1);
     int redraws = 20;
-    const int opponents = c.type == CustomType::Race || c.type == CustomType::Sprint ? c.opponents : 0;
+    const int opponents =
+        c.type == CustomType::Race || c.type == CustomType::Sprint || c.type == CustomType::Elimination ? c.opponents
+                                                                                                        : 0;
     for (int i = 0; i < opponents; ++i) {
         RaceSpecCar o;
         o.driver = i + 1;

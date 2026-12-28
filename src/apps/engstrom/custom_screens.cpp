@@ -412,11 +412,12 @@ void CustomScreens::openType(play::FrontEndWindow& w) {
     // It opens on the type of the last race.
     frontend::Menu* menu = w.menus().find("MENU");
     if (!menu) return;
-    const char* action = choices_.type == CustomType::Sprint     ? "sprint"
-                         : choices_.type == CustomType::ShowOff  ? "cruise"
-                         : choices_.type == CustomType::Solo     ? "solo"
-                         : choices_.type == CustomType::FreeRoam ? "freeroam"
-                                                                 : "race";
+    const char* action = choices_.type == CustomType::Sprint        ? "sprint"
+                         : choices_.type == CustomType::ShowOff     ? "cruise"
+                         : choices_.type == CustomType::Solo        ? "solo"
+                         : choices_.type == CustomType::FreeRoam    ? "freeroam"
+                         : choices_.type == CustomType::Elimination ? "elimination"
+                                                                    : "race";
     if (const int i = menu->find(action); i >= 0) menu->select(i);
 }
 
@@ -427,11 +428,12 @@ CustomScreens::Choice CustomScreens::stepType(play::FrontEndWindow& w, frontend:
     const frontend::MenuItem* item = menu ? menu->selectedItem() : nullptr;
     if (!item) return Choice::None;
     const std::string a = core::toLower(item->action);
-    choices_.type = a == "sprint"     ? CustomType::Sprint
-                    : a == "cruise"   ? CustomType::ShowOff
-                    : a == "solo"     ? CustomType::Solo
-                    : a == "freeroam" ? CustomType::FreeRoam
-                                      : CustomType::Race;
+    choices_.type = a == "sprint"        ? CustomType::Sprint
+                    : a == "cruise"      ? CustomType::ShowOff
+                    : a == "solo"        ? CustomType::Solo
+                    : a == "freeroam"    ? CustomType::FreeRoam
+                    : a == "elimination" ? CustomType::Elimination
+                                         : CustomType::Race;
     if (choices_.type == CustomType::ShowOff) tutorialAsked_ = false;  // asked again for each pick
     return Choice::Enter;
 }

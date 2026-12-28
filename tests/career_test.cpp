@@ -11,7 +11,9 @@
 #include "game/career/career_cheats.h"
 #include "game/career/career_data.h"
 #include "game/career/career_hosting.h"
+#include "game/career/career_race.h"
 #include "game/career/career_respect.h"
+#include "game/career/career_results.h"
 #include "game/career/career_save.h"
 #include "game/career/career_styling.h"
 #include "game/career/online_career.h"
@@ -631,6 +633,68 @@ int main() {
         check(stakeResult(left) == R::Lost && stakeResult(first) == R::Won && stakeResult(hostGone) == R::Won &&
                   stakeResult(quitOnHost) == R::Won && stakeResult(quitOnClient) == R::Lost,
               "online pink slip: the race left: first home, the host gone or quit on, else lost");
+    }
+    {
+        // Eliminations (docs/port/elimination.md): none without a mod; with
+        // one, some of the rival crews' races of one driver a crew.
+        auto data = madeUpData();
+        core::CrtRandom random(11);
+        Career career(data, random);
+        career.startNew("Player");
+        int events = 0, none = 0, some = 0, every = 0, wrong = 0;
+        for (int day = 0; day < 200; ++day) {
+            career.advanceDay();
+            career.openCalendar();
+            career.state().player.introPending = 0;
+            const Event* e = career.eventOn(career.state().clock.today);
+            if (!e) continue;
+            ++events;
+            data->eliminations = 0;
+            none += isElimination(career, *e);
+            data->eliminations = 3;
+            some += isElimination(career, *e);
+            data->eliminations = 1;
+            if (!isElimination(career, *e)) continue;
+            ++every;
+            const bool raced = e->type == int(EventType::Circuit) || e->type == int(EventType::PointToPoint);
+            wrong += !raced || e->host == 0 || e->pinkSlip || e->hostChallenge || e->race.driversPerCrew > 1;
+        }
+        std::printf("  %d events: %d can be eliminations, %d at one in three\n", events, every, some);
+        check(none == 0 && some > 0 && some < every && every < events && wrong == 0,
+              "eliminations: some of the career's races, by the mod's share");
+
+        // The places: the winner, then the cars that went out, last first.
+        for (int day = 0; day < 200; ++day) {
+            const Event* e = career.eventOn(career.state().clock.today);
+            if (e && isElimination(career, *e)) break;
+            career.advanceDay();
+            career.openCalendar();
+        }
+        int slot = -1;
+        for (size_t i = 0; i < career.state().events.size(); ++i) {
+            const Event& e = career.state().events[i];
+            if (e.open() && e.date == career.state().clock.today && isElimination(career, e)) slot = int(i);
+        }
+        check(slot >= 0, "eliminations: one on the calendar");
+        if (slot >= 0) {
+            Meeting meeting(career, slot);
+            meeting.watch();
+            meeting.buildGrid();
+            const size_t cars = meeting.grid().size();
+            RaceOutcome outcome;
+            for (size_t i = 0; i < cars; ++i) {
+                DriverFinish f;
+                f.finished = true;
+                f.time = i == 0 ? 100.0f : 100.0f - 15.0f * float(i - 1);
+                f.out = i > 0;
+                outcome.drivers.push_back(f);
+            }
+            const RaceResult result(career, meeting, outcome);
+            bool inOrder = cars > 1 && result.places().size() == cars;
+            for (size_t i = 0; inOrder && i < cars; ++i)
+                inOrder = result.places()[i].crew == meeting.grid()[i].crew && result.places()[i].out == (i > 0);
+            check(inOrder, "eliminations: the first car out comes last");
+        }
     }
     {
         // A mod's career options: the game's amounts without one, the

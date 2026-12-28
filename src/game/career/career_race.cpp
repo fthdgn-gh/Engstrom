@@ -83,6 +83,18 @@ assets::CarLook recordLook(const CarRecord& car, const assets::PartCatalogue& ca
     return look;
 }
 
+bool isElimination(const Career& career, const Event& e) {
+    const int oneIn = career.data().eliminations;
+    const bool raced = e.type == int(EventType::Circuit) || e.type == int(EventType::PointToPoint);
+    if (oneIn <= 0 || !raced || e.host == 0 || e.hostChallenge || e.pinkSlip || e.crewChallenge ||
+        e.race.driversPerCrew > 1 || career.state().player.introPending)
+        return false;
+    uint32_t hash = 2166136261u;  // FNV-1a
+    for (const int v : {e.date.day, e.date.month, int(e.location), int(e.race.routeId)})
+        hash = (hash ^ uint32_t(v)) * 16777619u;
+    return (hash >> 8) % uint32_t(oneIn) == 0;
+}
+
 CareerRace careerRace(const Career& career, const Meeting& meeting, const Meeting::RaceSettings& settings,
                       const std::vector<std::string>& routes) {
     const CareerData& data = career.data();
@@ -96,6 +108,10 @@ CareerRace careerRace(const Career& career, const Meeting& meeting, const Meetin
     spec.location =
         settings.routeId > 0 && size_t(settings.routeId) < routes.size() ? routes[size_t(settings.routeId)] : "";
     spec.laps = spec.type == "ShowOff" ? 9999 : settings.laps;
+    if (isElimination(career, e) && meeting.grid().size() > 1) {
+        spec.elimination = true;
+        if (spec.type == "Circuit") spec.laps = int(meeting.grid().size()) - 1;  // a car a lap until one is left
+    }
     // 1 morning, 3 evening, 4 night; anything else (2, and a 0 the race
     // start's redraw can leave) the afternoon.
     const int t = settings.timeOfDay;

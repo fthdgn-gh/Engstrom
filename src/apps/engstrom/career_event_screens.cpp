@@ -1,6 +1,7 @@
 #include "career_event_screens.h"
 
 #include "assets/frontend/high_scores.h"
+#include "assets/frontend/languages.h"
 #include "career_flyer.h"
 #include "career_text.h"
 #include "core/log.h"
@@ -424,8 +425,8 @@ void CareerEventScreens::buildRace() {
     const game::career::Meeting::RaceSettings settings = meeting_->startRace();
     race_ = std::make_unique<game::career::CareerRace>(
         game::career::careerRace(*career_, *meeting_, settings, assets::readNumberedList("record-routes.toml")));
-    core::logInfo("career race: " + race_->spec.type + " " + race_->spec.location + ", " +
-                  std::to_string(race_->entries.size()) + " cars");
+    core::logInfo("career race: " + std::string(race_->spec.elimination ? "elimination, " : "") + race_->spec.type +
+                  " " + race_->spec.location + ", " + std::to_string(race_->entries.size()) + " cars");
     respect_.reset();
     if (game::career::RaceRespect::runs(*meeting_))
         respect_ =
@@ -505,8 +506,9 @@ void CareerEventScreens::openResults(play::FrontEndWindow& w) {
         const auto& place = places[size_t(i)];
         s.setText("POS" + n, std::to_string(i + 1) + line(i == 0 ? 37 : i == 1 ? 38 : 39));
         s.setTexture("CREW" + n, career_->crewLogo(place.crew));
-        s.setText("TIME" + n, i == 0 ? game::formatRaceTime(place.time)
-                                     : "+" + game::formatRaceTime(place.time - places.front().time));
+        s.setText("TIME" + n, i == 0      ? game::formatRaceTime(place.time)
+                              : place.out ? assets::portText("elimination.out")
+                                          : "+" + game::formatRaceTime(place.time - places.front().time));
         int m = 1;
         for (const auto& g : meeting_->grid()) {
             if (g.crew != place.crew || m > 3) continue;

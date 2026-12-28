@@ -18,7 +18,9 @@ namespace game {
 
 // FreeRoam: SOLO over a whole district (docs/port/free-roam.md), where a
 // mod's config/free-roam.toml says `offered = true`.
-enum class CustomType { Race, Sprint, ShowOff, Solo, FreeRoam };
+// Elimination: likewise, a race (docs/port/elimination.md) where a mod's
+// config/elimination.toml says so; its cars set its laps.
+enum class CustomType { Race, Sprint, ShowOff, Solo, FreeRoam, Elimination };
 struct FreeRoamSettings {
     bool offered = false;
     float nitrousWait = 5, nitrousFill = 15;  // seconds: RaceSession::setNitrousRefill

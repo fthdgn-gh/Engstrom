@@ -284,7 +284,8 @@ public:
 
     // Engstrom's own (docs/port/elimination.md): the last car still racing is
     // out once every other has done the lap, or, with `seconds`, each time
-    // they have passed; the last one left wins.
+    // they have passed; the last one left wins. A point-to-point has no laps:
+    // without `seconds` its length and the cars set them.
     void setElimination(bool on, float seconds = 0) {
         elimination_ = on;
         eliminationSeconds_ = seconds;
@@ -294,6 +295,7 @@ public:
     int lastOut() const { return lastOut_; }
     // Seconds until the next car is out (a timed elimination still going; else -1).
     float eliminationLeft() const;
+    float eliminationEvery() const;  // the seconds between two cars out (0: by the lap)
 
     // Show Off (game::ShowOff, the game's race type 4): `minutes` of play
     // for the player's car alone; laps end nothing, time up ends the run.

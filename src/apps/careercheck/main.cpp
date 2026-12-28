@@ -301,6 +301,7 @@ RaceOutcome runRace(const std::string& installDir, const CareerRace& race, const
     session.setChallenge(game::RaceSession::challengeOf(race.spec.type), race.spec.challenge);
     session.setAiLevel(race.spec.aiLevel, race.spec.aiLevelThrottle);
     session.setCareerGrid(true);
+    session.setElimination(race.spec.elimination, race.spec.eliminationSeconds);
     const game::PartsData parts = game::loadPartsData(installDir);
     for (const game::RaceEntry& e : race.entries) {
         game::addRaceEntry(session, e, game::loadRaceCar(installDir, e.car, e.parts, &parts), false,
@@ -334,7 +335,8 @@ RaceOutcome runRace(const std::string& installDir, const CareerRace& race, const
              {d.cellDents(), d.steeringDamaged(), d.turboBlown(), d.nitroLeaking(), d.neonDamaged(), d.neonGone()},
              c.wear.tyres(),
              c.wear.brakes(),
-             c.vehicle->nitroLeft()});
+             c.vehicle->nitroLeft(),
+             c.out});
     }
     for (size_t k = 0; k < outcome.contactDamage.size(); ++k)
         outcome.contactDamage[k] = float(session.crewContacts()[k]);
@@ -411,16 +413,19 @@ int meetings(Career& career, const std::string& installDir, bool raceIt) {
         outcome.recordTime = 60.0f;
         if (raceIt && enter) {
             const CareerRace cr = careerRace(career, m, r, assets::readNumberedList("record-routes.toml"));
-            std::printf("  racing %s %s, %d laps, %s %s, AI level %.0f:", cr.spec.type.c_str(),
-                        cr.spec.location.c_str(), cr.spec.laps, cr.spec.time.c_str(), cr.spec.weather.c_str(),
-                        double(cr.spec.aiLevel));
+            std::printf("  racing%s %s %s, %d laps, %s %s, AI level %.0f:",
+                        cr.spec.elimination ? " an elimination," : "", cr.spec.type.c_str(), cr.spec.location.c_str(),
+                        cr.spec.laps, cr.spec.time.c_str(), cr.spec.weather.c_str(), double(cr.spec.aiLevel));
             for (const auto& e : cr.entries)
                 std::printf(" %s%s (%.2f)", e.car.c_str(), e.player ? "*" : "", double(e.skill));
             std::printf("\n");
             outcome = runRace(installDir, cr, career, m);
             outcome.recordTime = 60.0f;
             for (size_t i = 0; i < outcome.drivers.size(); ++i)
-                std::printf("  driver %zu: %s %.1f s\n", i, outcome.drivers[i].finished ? "finished" : "dnf",
+                std::printf("  driver %zu: %s %.1f s\n", i,
+                            outcome.drivers[i].out        ? "out"
+                            : outcome.drivers[i].finished ? "finished"
+                                                          : "dnf",
                             double(outcome.drivers[i].time));
         } else {
             for (size_t i = 0; i < m.grid().size(); ++i)

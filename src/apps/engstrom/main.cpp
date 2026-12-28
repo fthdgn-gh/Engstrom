@@ -953,7 +953,8 @@ SessionEnd runSession(Session& session) {
                                             {f.dents, f.steering, f.turbo, f.leak, f.neonDamaged, f.neonGone},
                                             f.tyreWear,
                                             f.brakeWear,
-                                            f.nitroTank});
+                                            f.nitroTank,
+                                            f.out});
                     const play::TrackSession::Outcome o = race->outcome();
                     frontEnd.careerRaceEnded(finishes, race->crewContacts(), o.showOffScore, !o.challengeFailed,
                                              race->standingsBeforeFinish(), race->standingsBeforeFinishTime());

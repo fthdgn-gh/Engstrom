@@ -254,6 +254,7 @@ public:
         bool steering = false, turbo = false, leak = false, neonDamaged = false, neonGone = false;
         float tyreWear = 0, brakeWear = 0;  // game::CarWear
         float nitroTank = 0;                // what is left in it
+        bool out = false;                   // out of an elimination
     };
     // Both of the live race (a replay played since does not change them).
     std::vector<CarFinish> carFinishes() const;

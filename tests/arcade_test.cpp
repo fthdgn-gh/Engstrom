@@ -465,6 +465,23 @@ void testCustomRace() {
     check(slowOnly && race.cars[0].driver == 0 && race.type == "Circuit" && race.laps == 3,
           "the grid: crews 1..n, faster cars drawn again, parts of a level 0..2 behind a modded car");
 
+    // Elimination (docs/port/elimination.md): a race without its laps page;
+    // a car a lap until one is left.
+    game::CustomChoices last = c;
+    last.type = CustomType::Elimination;
+    game::resetCustomSetup(last);
+    check(last.opponents == 5 &&
+              game::nextCustomPage(CustomType::Elimination, CustomPage::District, false) == CustomPage::Route &&
+              game::nextCustomPage(CustomType::Elimination, CustomPage::Route, false) == CustomPage::TimeOfDay &&
+              game::previousCustomPage(CustomType::Elimination, CustomPage::TimeOfDay) == CustomPage::Route &&
+              game::nextCustomPage(CustomType::Elimination, CustomPage::Weather, false) == CustomPage::Cars &&
+              game::nextCustomPage(CustomType::Elimination, CustomPage::Cars, false) == CustomPage::Go,
+          "elimination pages: a race's without the laps");
+    last.opponents = 3;
+    const game::RaceSpec out = game::buildCustomRace(last, {"slow"}, 30, bhp, random);
+    check(out.elimination && out.laps == 3 && out.cars.size() == 4 && out.type == "Circuit" && !race.elimination,
+          "a custom elimination: as many laps as opponents");
+
     // Split screen (docs/formats/split-screen.md, "Setup"): two players, no
     // opponents page, their two cars alone, a race whatever the type.
     check(game::nextCustomPage(CustomType::Race, CustomPage::Weather, false, 2) == CustomPage::Go &&

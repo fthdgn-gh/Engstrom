@@ -22,6 +22,7 @@ struct DriverFinish {
     // Its tyres' and brakes' wear and its nitro tank as the race left them
     // (a tank below 0: none of them known, the car keeps its own).
     float tyreWear = 0, brakeWear = 0, nitroTank = -1;
+    bool out = false;  // out of an elimination at `time`: behind every car still in it
 };
 struct RaceOutcome {
     std::vector<DriverFinish> drivers;  // in the order they crossed the line does not matter: by time
@@ -44,6 +45,7 @@ public:
     struct Place {
         int crew = 0;
         float time = 0;
+        bool out = false;  // out of an elimination at `time`
     };
     const std::vector<Place>& places() const { return places_; }
     int winnerDriver() const { return winner_; }  // a grid index, -1 none

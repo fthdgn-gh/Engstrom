@@ -575,7 +575,7 @@ void RaceSession::step() {
     }
     places();
     if (elimination_ && phase_ != Phase::Countdown) eliminate();
-    if (finishers_ == 0 && phase_ == Phase::Racing) {
+    if (finishers_ == 0 && outs_ == 0 && phase_ == Phase::Racing) {
         beforeFinish_ = standings();
         beforeFinishTime_ = raceTime();
     }
@@ -696,9 +696,10 @@ void RaceSession::eliminate() {
     }
     if (!last || cars_.size() < 2) return;
     bool due = false;
-    if (eliminationSeconds_ > 0.0f) {
+    const float every = eliminationEvery();
+    if (every > 0.0f) {
         // Over the line first, it is a race to it for the rest.
-        due = racing > 1 && finishers_ == 0 && clock_ >= eliminationSeconds_ * float(outs_ + 1);
+        due = racing > 1 && finishers_ == 0 && clock_ >= every * float(outs_ + 1);
     } else {
         due = true;
         for (const Car& car : cars_) due = due && (&car == last || car.out || car.race.lapsDone() > outs_);
@@ -713,7 +714,7 @@ void RaceSession::eliminate() {
         lastOut_ = int(last - cars_.data());
         --racing;
     }
-    if (eliminationSeconds_ > 0.0f && racing == 1 && finishers_ == 0) {
+    if (every > 0.0f && racing == 1 && finishers_ == 0) {
         for (Car& car : cars_) {
             if (car.finished) continue;
             car.race.finishAt(clock_);
@@ -723,8 +724,16 @@ void RaceSession::eliminate() {
 }
 
 float RaceSession::eliminationLeft() const {
-    if (!elimination_ || eliminationSeconds_ <= 0.0f || finishers_ > 0 || phase_ == Phase::Countdown) return -1.0f;
-    return std::max(0.0f, eliminationSeconds_ * float(outs_ + 1) - clock_);
+    const float every = eliminationEvery();
+    if (!elimination_ || every <= 0.0f || finishers_ > 0 || phase_ == Phase::Countdown) return -1.0f;
+    return std::max(0.0f, every * float(outs_ + 1) - clock_);
+}
+
+float RaceSession::eliminationEvery() const {
+    if (eliminationSeconds_ > 0.0f || !progressLines_[0].pointToPoint() || cars_.empty()) return eliminationSeconds_;
+    // The last cut a little before a quick car's finish.
+    constexpr float kPace = 34.0f, kShortest = 12.0f;  // m/s, s
+    return std::max(kShortest, std::round(finish_ / 100.0f / kPace / float(cars_.size())));
 }
 
 void RaceSession::challengeStep(Car& car) {

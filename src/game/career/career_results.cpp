@@ -35,14 +35,18 @@ RaceResult::RaceResult(Career& career, Meeting& meeting, const RaceOutcome& outc
     }
     career.garageChanged();
     // The finishers in the order they crossed the line.
-    std::vector<int> order;
+    std::vector<int> order, outs;
     for (size_t j = 0; j < drivers_.size(); ++j) {
-        if (drivers_[j].finished) order.push_back(int(j));
+        if (drivers_[j].finished) (drivers_[j].out ? outs : order).push_back(int(j));
     }
     std::stable_sort(order.begin(), order.end(),
                      [&](int a, int b) { return drivers_[size_t(a)].time < drivers_[size_t(b)].time; });
     for (int j : order) addFinisher(j, drivers_[size_t(j)].time);
     finishOthers();
+    // An elimination's cars that went out: the last to go first.
+    std::stable_sort(outs.begin(), outs.end(),
+                     [&](int a, int b) { return drivers_[size_t(a)].time > drivers_[size_t(b)].time; });
+    for (int j : outs) addFinisher(j, drivers_[size_t(j)].time);
     judge();
 }
 
@@ -53,7 +57,8 @@ void RaceResult::addFinisher(int driver, float time) {
     const EventRace& q = meeting_.event().race;
     if (winner_ < 0) winner_ = driver;
     const int needed = q.driversPerCrew > 1 ? q.driversPerCrew : 1;
-    if (++finishers_[size_t(crew)] == needed && places_.size() < 6) places_.push_back({crew, time});
+    if (++finishers_[size_t(crew)] == needed && places_.size() < 6)
+        places_.push_back({crew, time, drivers_[size_t(driver)].out});
 }
 
 void RaceResult::finishOthers() {

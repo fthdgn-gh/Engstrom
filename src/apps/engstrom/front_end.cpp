@@ -11,6 +11,7 @@
 #include "core/sections.h"
 #include "core/text.h"
 #include "game/career/career_cheats.h"
+#include "game/race/elimination.h"
 #include "platform/platform.h"
 #include "play/showroom_view.h"
 #include "video/decoder.h"
@@ -259,6 +260,11 @@ void FrontEnd::opened(const std::string& name) {
             const int solo = menu ? menu->find("solo") : -1;
             if (solo >= 0 && menu->find("freeroam") < 0 && !careerSession() && game::readFreeRoamSettings().offered)
                 addMenuRow(w, size_t(solo) + 1, "freeroam", assets::portText("freeroam.menu"));
+            // ELIMINATION under RACE, likewise.
+            const int race = menu ? menu->find("race") : -1;
+            if (race >= 0 && menu->find("elimination") < 0 && !careerSession() &&
+                game::readEliminationSettings().customRace)
+                addMenuRow(w, size_t(race) + 1, "elimination", assets::portText("elimination.menu"));
             custom_.openType(w);
         }
         if (kind == "customtype" && careerSession()) {

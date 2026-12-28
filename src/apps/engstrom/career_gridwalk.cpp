@@ -1,5 +1,6 @@
 #include "career_gridwalk.h"
 
+#include "assets/frontend/languages.h"
 #include "career_text.h"
 #include "core/text.h"
 #include "game/career/career_race.h"
@@ -60,7 +61,10 @@ void CareerGridWalk::open(play::FrontEndWindow& w, game::career::Career& career,
 
     // The ticker: type, laps (a circuit), format, three spaces apart.
     std::string info = line(140 + e.race.type) + "   ";
-    if (e.race.type == int(EventType::Circuit)) info += line(174) + " " + std::to_string(e.race.laps) + "   ";
+    if (game::career::isElimination(career, e))
+        info = assets::portText("elimination.menu") + "   ";
+    else if (e.race.type == int(EventType::Circuit))
+        info += line(174) + " " + std::to_string(e.race.laps) + "   ";
     info += line(491 + std::clamp<int>(e.race.driversPerCrew, 1, 3));
     s.setText("RACEINFO", info);
     s.setText("BACK_TEXT", line(1724));

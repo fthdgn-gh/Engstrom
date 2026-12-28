@@ -8,6 +8,7 @@
 #include "core/text.h"
 #include "game/race/car_looks.h"
 #include "game/race/car_value.h"
+#include "game/race/elimination.h"
 #include "game/race/fitted_parts.h"
 
 #include <cmath>
@@ -281,6 +282,7 @@ std::shared_ptr<const CareerData> loadCareerData(const std::string& installDir) 
     if (!configText) throw std::runtime_error("no config/career.toml");
     readCareerConfig(*data, {configText->begin(), configText->end()}, "career.toml");
     data->options = readCareerOptions();
+    data->eliminations = readEliminationSettings().career;
 
     // The cars.
     auto parts = std::make_shared<PartsData>(loadPartsData(installDir));
