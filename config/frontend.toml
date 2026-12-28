@@ -371,6 +371,17 @@ choices     = "yesno"
 career_text = "grid_leave"
 on.yes      = "goto cmscalendar"
 
+# A championship given up between its races: judged, the player's crew last.
+[message.career_championship_leave]
+choices     = "yesno"
+career_text = "grid_leave"
+on.yes      = "goto cmsraceresults"
+
+# What a spectator's stake on one of its races came to.
+[message.career_stake_note]
+choices     = "ok"
+career_text = "stake_note"
+
 # The leader's scene ("Side bets").
 [window.character]
 kind      = "CareerBet"
@@ -416,6 +427,9 @@ overlay = "loader_anim"
 on.done = "goto cmsraceresults"
 on.left = "goto cmscalendar"
 on.garage = "goto carsel"
+# Between a championship's races (docs/port/championship.md).
+on.bet  = "goto characterpostrace"
+on.grid = "goto cmsgridwalk"
 
 # The race's results: the places, the winnings counted in; CONTINUE closes the
 # event (the respect screens to come) and saves (SAVING...), then the hub.
@@ -451,6 +465,7 @@ kind = "CareerRespectMsg"
 # The leader after a side bet or pink slip race ("Side bets").
 [window.characterpostrace]
 kind        = "CareerBetAfter"
+on.grid     = "goto cmsgridwalk"
 on.dealer   = "goto cmscardealership"
 on.continue = "goto cmsmainmenu"
 on.garage   = "goto carsel"

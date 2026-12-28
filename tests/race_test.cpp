@@ -18,6 +18,7 @@
 #include "game/hud/race_hud.h"
 #include "game/race/car_value.h"
 #include "game/race/car_wear.h"
+#include "game/race/championship.h"
 #include "game/race/crew_speech.h"
 #include "game/race/elimination.h"
 #include "game/race/fitted_parts.h"
@@ -787,6 +788,59 @@ int main() {
             }
         }
         check(refused == 4, "elimination: wrong settings refused");
+    }
+
+    // A championship (docs/port/championship.md): its routes, points and settings.
+    {
+        const std::vector<std::string> pool = {"x_r1", "x_r2", "x_p2p", "x_r3"};
+        const auto routes = game::championshipRoutes("x_r2", pool, 4, 77);
+        std::vector<std::string> sorted = routes, all = pool;
+        std::sort(sorted.begin(), sorted.end());
+        std::sort(all.begin(), all.end());
+        check(routes.size() == 4 && routes[0] == "x_r2" && sorted == all &&
+                  routes == game::championshipRoutes("x_r2", pool, 4, 77),
+              "championship: its own route first, each once, the same each time");
+        check(game::championshipRoutes("", {"x_r1", "x_r2"}, 3, 5).size() == 3 &&
+                  game::championshipRoutes("", {}, 3, 5).empty(),
+              "championship: routes come again when there are too few");
+
+        const auto ways = game::championshipRoutes("", {"x_r1", "x_r1_rev", "x_r2_rev", "x_r2"}, 4, 9);
+        check(ways[0].substr(0, 4) != ways[1].substr(0, 4), "championship: another road before the same one reversed");
+
+        game::Championship c({"x_r1", "x_p2p"}, 4, {10, 8, 6});
+        game::RaceSpec spec;
+        c.set(spec);
+        const bool first = spec.location == "x_r1" && spec.type == "Circuit" && spec.laps == 4 && c.standings().empty();
+        c.add({1, 2, 3, 4});
+        c.set(spec);
+        check(first && spec.location == "x_p2p" && spec.type == "P2P" && spec.laps == 1 && !c.over(),
+              "championship: each race its route and laps");
+        c.add({3, 1, 2, 4});
+        check(c.over() && c.points(0) == 16 && c.points(1) == 18 && c.points(2) == 14 && c.points(3) == 0 &&
+                  c.standings() == std::vector<int>({1, 0, 2, 3}),
+              "championship: the points added up");
+        game::Championship level({"a", "b"}, 1, {10, 8});
+        level.add({1, 2});
+        level.add({2, 1});
+        check(level.standings() == std::vector<int>({1, 0}), "championship: level, the last race decides");
+
+        game::ChampionshipSettings where;
+        check(!where.customRace && where.career == 0 && !where.hosting, "championship: offered nowhere without a mod");
+        game::addChampionshipSettings(where, "custom_race = true\ncareer = 4\nraces = [5]\n", "a");
+        game::addChampionshipSettings(where, "points = [3, 1]\n", "b");
+        check(where.customRace && where.career == 4 && where.races == std::vector<int>({5}) &&
+                  where.points == std::vector<int>({3, 1}),
+              "championship: a later file changes its own keys only");
+        int refused = 0;
+        for (const char* wrong : {"races = [1]\n", "races = 3\n", "prize = -1\n", "points = []\n", "points = [1, 2]\n",
+                                  "hosting = 1\n", "x = 1\n"}) {
+            try {
+                game::addChampionshipSettings(where, wrong, "wrong");
+            } catch (const std::exception&) {
+                ++refused;
+            }
+        }
+        check(refused == 7, "championship: wrong settings refused");
     }
 
     // The race HUD (game::RaceHud): its time format, and what it shows

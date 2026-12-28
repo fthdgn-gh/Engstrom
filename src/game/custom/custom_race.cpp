@@ -56,6 +56,10 @@ CustomPage nextCustomPage(CustomType type, CustomPage page, bool pointToPoint, i
                 default:
                     return P::Go;
             }
+        case CustomType::Championship:  // (its routes are drawn)
+            if (page == P::District) return P::Races;
+            if (page == P::Races) return P::Laps;
+            return nextCustomPage(CustomType::Race, page, false);
         case CustomType::Sprint:
             switch (page) {
                 case P::District:
@@ -96,6 +100,10 @@ CustomPage nextCustomPage(CustomType type, CustomPage page, bool pointToPoint, i
 std::optional<CustomPage> previousCustomPage(CustomType type, CustomPage page) {
     using P = CustomPage;
     switch (type) {
+        case CustomType::Championship:
+            if (page == P::Laps) return P::Races;
+            if (page == P::Races) return P::District;
+            return previousCustomPage(CustomType::Race, page);
         case CustomType::Elimination:
             if (page == P::TimeOfDay) return P::Route;
             [[fallthrough]];
@@ -158,9 +166,11 @@ int maxCustomOpponents(CustomType type, int timeOfDay, bool wet) {
 
 void resetCustomSetup(CustomChoices& c) {
     if (c.type == CustomType::Race) c.laps = 3;
-    c.opponents = c.type == CustomType::Race || c.type == CustomType::Elimination ? 5
-                  : c.type == CustomType::Sprint                                  ? 3
-                                                                                  : 0;
+    if (c.type == CustomType::Championship) c.laps = 2;
+    c.opponents = c.type == CustomType::Race || c.type == CustomType::Elimination || c.type == CustomType::Championship
+                      ? 5
+                  : c.type == CustomType::Sprint ? 3
+                                                 : 0;
 }
 
 FreeRoamSettings readFreeRoamSettings() {
@@ -224,7 +234,9 @@ RaceSpec buildCustomRace(const CustomChoices& c, const std::vector<std::string>&
                                                                                : "Circuit";
     race.location = c.route;
     // SOLO: 99999 laps, a run that never ends.
-    race.laps = c.type == CustomType::Race ? c.laps : race.type == "Solo" ? kSoloLaps : 1;
+    race.laps = c.type == CustomType::Race || c.type == CustomType::Championship ? c.laps
+                : race.type == "Solo"                                            ? kSoloLaps
+                                                                                 : 1;
     if (c.players == 1 && c.type == CustomType::Elimination) {
         race.elimination = true;
         race.laps = std::max(1, c.opponents);  // a car a lap until one is left
@@ -262,9 +274,10 @@ RaceSpec buildCustomRace(const CustomChoices& c, const std::vector<std::string>&
 
     const int playerBhp = bhp(c.car, c.modLevel, -1);
     int redraws = 20;
-    const int opponents =
-        c.type == CustomType::Race || c.type == CustomType::Sprint || c.type == CustomType::Elimination ? c.opponents
-                                                                                                        : 0;
+    const int opponents = c.type == CustomType::Race || c.type == CustomType::Sprint ||
+                                  c.type == CustomType::Elimination || c.type == CustomType::Championship
+                              ? c.opponents
+                              : 0;
     for (int i = 0; i < opponents; ++i) {
         RaceSpecCar o;
         o.driver = i + 1;

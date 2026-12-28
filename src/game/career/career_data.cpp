@@ -285,6 +285,7 @@ std::shared_ptr<const CareerData> loadCareerData(const std::string& installDir) 
     const EliminationSettings eliminations = readEliminationSettings();
     data->eliminations = eliminations.career;
     data->hostEliminations = eliminations.hosting;
+    data->championships = readChampionshipSettings();
 
     // The cars.
     auto parts = std::make_shared<PartsData>(loadPartsData(installDir));

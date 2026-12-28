@@ -1,6 +1,7 @@
 #include "game/career/career_results.h"
 
 #include "game/career/career_cars.h"
+#include "game/career/career_race.h"
 #include "game/career/career_respect.h"
 
 #include <algorithm>
@@ -14,6 +15,31 @@ namespace {
 using Cat = assets::RespectCategory;
 constexpr size_t cat(Cat c) {
     return size_t(c);
+}
+
+// The first of the player's crew and the rival crew over the line decides the
+// side bet (docs/formats/career.md, "After the race"); neither: lost.
+void decideSideBet(Career& career, Meeting& meeting, const std::vector<int>& crews) {
+    SideBet& bet = meeting.sideBet();
+    if (!bet.agreed) return;
+    CareerState& s = career.state();
+    const auto first = std::find_if(crews.begin(), crews.end(), [&](int c) { return c == 0 || c == bet.rival; });
+    const bool won = first != crews.end() && *first == 0;
+    bet.won = won;
+    CrewState& rival = s.crews[size_t(bet.rival)];
+    rival.wonLastSideBet = won ? 0 : 1;
+    rival.sideBetStake = std::max(rival.sideBetStake * (won ? 0.8f : 1.2f), 2500.0f);
+    if (bet.pinkSlip) return;
+    for (int k = 0; k < kCrews; ++k)
+        s.crews[size_t(k)].pending[cat(Cat::Bets)] += respect::sideBet(career, k, won, meeting.stakePercent());
+}
+
+// What a spectator's stake on the winning crew pays.
+float stakePayout(const Meeting& meeting, const std::vector<int>& crews) {
+    if (crews.empty()) return 0.0f;
+    const Meeting::Odds& o = meeting.odds()[size_t(crews.front())];
+    const int stake = meeting.stakes()[size_t(crews.front())];
+    return stake != 0 && o.den != 0 ? float(stake) * (float(o.num) / float(o.den) + 1.0f) : 0.0f;
 }
 
 } // namespace
@@ -177,17 +203,12 @@ void RaceResult::judge() {
     }
 
     // The stake on the winning crew pays.
-    if (!places_.empty()) {
-        const int winner = places_.front().crew;
-        const Meeting::Odds& o = meeting_.odds()[size_t(winner)];
-        const int stake = meeting_.stakes()[size_t(winner)];
-        if (stake != 0 && o.den != 0) payout_ = float(stake) * (float(o.num) / float(o.den) + 1.0f);
-        if (winner == 0) {
-            ++career_.stats().wins;
-            ++s.crews[e.host].winsAtHost;
-        }
+    if (!outcome_.abandoned) payout_ = stakePayout(meeting_, betOrder());
+    if (!places_.empty() && places_.front().crew == 0) {
+        ++career_.stats().wins;
+        ++s.crews[e.host].winsAtHost;
     }
-    sideBet();
+    decideSideBet(career_, meeting_, outcome_.abandoned ? std::vector<int>{} : betOrder());
     crewMates();
     // Knocks cost respect with every rival.
     for (int c = 1; c < kCrews; ++c) {
@@ -226,27 +247,19 @@ void RaceResult::judge() {
     unlocks();
 }
 
-void RaceResult::sideBet() {
-    // docs/formats/career.md, "After the race": the first of the player's
-    // crew and the rival crew decides the side bet.
-    SideBet& bet = meeting_.sideBet();
-    if (!bet.agreed) return;
-    CareerState& s = career_.state();
-    bool won = false;
-    for (const Place& p : places_) {
-        if (p.crew == 0 || p.crew == bet.rival) {
-            won = p.crew == 0;
-            break;
-        }
-    }
-    sideBetWon_ = won;
-    bet.won = won;
-    CrewState& rival = s.crews[size_t(bet.rival)];
-    rival.wonLastSideBet = won ? 0 : 1;
-    rival.sideBetStake = std::max(rival.sideBetStake * (won ? 0.8f : 1.2f), 2500.0f);
-    if (bet.pinkSlip) return;
-    for (int k = 0; k < kCrews; ++k)
-        s.crews[size_t(k)].pending[cat(Cat::Bets)] += respect::sideBet(career_, k, won, meeting_.stakePercent());
+std::vector<int> RaceResult::betOrder() const {
+    if (!outcome_.raceOrder.empty()) return outcome_.raceOrder;
+    std::vector<int> crews;
+    for (const Place& p : places_) crews.push_back(p.crew);
+    return crews;
+}
+
+int settleRaceBets(Career& career, Meeting& meeting, const std::vector<int>& raceOrder) {
+    decideSideBet(career, meeting, raceOrder);
+    const int paid = int(stakePayout(meeting, raceOrder));
+    career.stats().betPayouts += paid;
+    career.addMoney(paid);
+    return paid;
 }
 
 void RaceResult::crewMates() {
@@ -306,15 +319,15 @@ int RaceResult::payOut() {
     for (size_t i = 0; i < places_.size() && i < 3 && int(i) < q.crewCount; ++i) {
         const int c = places_[i].crew;
         if (c == 0) {
-            const int prize = career_.data().options.prize(q.prizes[i]);
+            const int prize = prizeOf(career_, meeting_.event(), int(i));
             winnings += float(prize);
             s.player.winnings += prize;
         }
-        if (meeting_.stakes()[size_t(c)] != 0 && i == 0) {
-            winnings += payout_;
-            career_.stats().betPayouts += int(std::lround(payout_));
-            s.player.betPrizes += career_.data().options.prize(q.prizes[i]);
-        }
+    }
+    if (payout_ > 0.0f) {
+        winnings += payout_;
+        career_.stats().betPayouts += int(std::lround(payout_));
+        s.player.betPrizes += prizeOf(career_, meeting_.event(), 0);
     }
     const int amount = int(winnings);
     career_.addMoney(amount);

@@ -29,20 +29,25 @@ public:
     int raceType = 3;
     // How it is run, Engstrom's own where mods offer more than the game's:
     // the last car dropping out until one is left (docs/port/elimination.md;
-    // not a sprint, one driver a crew, the laps by the cars), or a pink slip
+    // not a sprint, one driver a crew, the laps by the cars), several races
+    // for points (docs/port/championship.md; likewise, the laps each race's),
+    // or a pink slip
     // one-on-one with a rival crew's leader (docs/port/career-options.md; the
     // class is both cars', the criterion the rival's alone).
-    enum class Rule { Standard, Elimination, PinkSlip };
+    enum class Rule { Standard, Elimination, Championship, PinkSlip };
     Rule rule = Rule::Standard;
     int route = 0;
     int lapsIndex = 0;  // into the laps choices
     int drivers = 1;    // per crew
     int rival = 1;      // a pink slip's crew (1..8), changed as the drivers are
+    int races = 3;      // a championship's, likewise
     int prizeTier = 0;
 
     std::vector<Rule> rules() const;  // those offered; Standard first
     bool pinkSlip() const { return rule == Rule::PinkSlip; }
     bool elimination() const { return rule == Rule::Elimination; }
+    bool championship() const { return rule == Rule::Championship; }
+    bool oneDriver() const { return pinkSlip() || elimination() || championship(); }  // a crew
 
     // The race's settings start from the meet's (the prize tier is the
     // location).
@@ -73,8 +78,9 @@ public:
     int meetError() const;
     int raceError() const;  // (and a pink slip's own)
     int finalError() const;
-    int trackCost() const;
+    int trackCost() const;  // (a championship's for each race)
     std::array<int, 3> prizes() const;
+    std::array<int, 3> shownPrizes() const;  // as this career pays them (a championship's by its races)
     int routeCount() const;
     int laps() const;  // (an elimination's: one fewer than the cars)
     float routeKm() const;

@@ -15,8 +15,11 @@
 #include "play/route_preview.h"
 #include "play/turntable_view.h"
 
+#include <array>
+#include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace engstrom {
@@ -92,6 +95,21 @@ public:
                    float showOffScore, bool challengePassed,
                    const std::vector<game::RaceSession::Standing>& beforeFinish, float beforeFinishTime);
     bool judged() const { return result_ != nullptr; }
+    // A championship's race (docs/port/championship.md; null: none). Before
+    // raceEnded, each car's place in it (none: abandoned, and the
+    // championship with it).
+    const game::Championship* championship() const { return championship_.get(); }
+    void championshipPlaces(std::vector<int> places) { championshipPlaces_ = std::move(places); }
+    // Back from one of its races with more to come: the leader of a side bet
+    // first (sideBetDecided), then the grid again, whose START RACE is the next.
+    bool betweenRaces() const { return championship_ && championship_->race() > 0; }
+    bool sideBetDecided() const { return betweenRaces() && meeting_ && meeting_->sideBet().agreed; }
+    std::string nextRaceText() const;  // "2/3"; empty before the first is over
+    // What a spectator's stake on the last race came to, once (empty: none).
+    std::string takeStakeNote() { return std::exchange(stakeNote_, {}); }
+    // Given up on the grid between races: judged as one abandoned in a race.
+    // False when there is none to give up.
+    bool giveUpChampionship();
 
     // --- The results (`CMSRaceResults`): the places, times, drivers and
     // winnings; the money counted up after 3 s.
@@ -128,6 +146,15 @@ private:
     std::unique_ptr<game::career::CareerRace> race_;
     std::shared_ptr<game::career::RaceRespect> respect_;
     std::unique_ptr<game::career::RaceResult> result_;
+    bool championshipEnded(game::career::RaceOutcome& outcome);
+    std::unique_ptr<game::Championship> championship_;
+    game::career::Meeting::RaceSettings settings_;
+    std::vector<std::string> routes_;
+    std::vector<int> championshipPlaces_;
+    std::vector<int> gridIndex_;             // the race's cars on the grid (CareerRace::gridIndex)
+    std::array<float, 9> contacts_{};        // over a championship's races
+    std::map<int, int> championshipPoints_;  // by crew, for the results; empty: none
+    std::string stakeNote_;
     float winnings_ = 0, cashShown_ = 0, countStep_ = 0, countDelay_ = 0;
     int specCar_ = -1;
 };

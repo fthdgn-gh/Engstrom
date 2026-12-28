@@ -855,6 +855,7 @@ SessionEnd runSession(Session& session) {
                 c.spectated = frontEnd.raceSpectated();
                 c.respect = frontEnd.raceRespect();
                 c.career = frontEnd.careerRaceRunning();
+                c.championship = frontEnd.championship();
                 c.bodyDamage = frontEnd.raceBodyDamage();
                 c.screen = settings;
                 c.widescreen = settings.widescreen;
@@ -944,6 +945,7 @@ SessionEnd runSession(Session& session) {
                 for (const play::TrackSession::Outcome& o : race->finishes()) {
                     results.push_back({o.finished, o.place, o.sprintStanding, o.showOffScore, o.challengeFailed});
                 }
+                if (frontEnd.championship()) frontEnd.championshipRaceEnded(race->championshipPlaces());
                 if (frontEnd.careerRaceRunning()) {
                     std::vector<game::career::DriverFinish> finishes;
                     for (const play::TrackSession::CarFinish& f : race->carFinishes())

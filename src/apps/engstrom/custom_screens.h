@@ -16,6 +16,7 @@
 #include "frontend/ui_sounds.h"
 #include "game/arcade/arcade_progress.h"
 #include "game/custom/custom_race.h"
+#include "game/race/championship.h"
 #include "game/race/loading_tips.h"
 #include "game/race/race_car.h"
 #include "play/front_end_window.h"
@@ -144,6 +145,11 @@ public:
 
     // The race the setup built (after Go).
     const game::RaceSpec* race() const { return race_ ? race_.get() : nullptr; }
+    // The championship it is a race of (null: none). Its race left with each
+    // car's place (none: abandoned, and the championship with it); true when
+    // race() is now the next one.
+    const game::Championship* championship() const { return championship_.get(); }
+    bool championshipRaceEnded(const std::vector<int>& places);
 
 private:
     std::string line(size_t n) const;
@@ -207,6 +213,7 @@ private:
     std::minstd_rand random_;
     core::GameFiles uiFiles_;  // ui.dat (the logos)
     std::unique_ptr<game::RaceSpec> race_;
+    std::unique_ptr<game::Championship> championship_;
     // Split screen's car screen, each player's (their own colours and mods
     // by car, as each has their own car list in the game).
     struct SplitPlayer {

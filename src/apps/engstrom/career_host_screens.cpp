@@ -71,6 +71,8 @@ std::string CareerHostScreens::ruleText() const {
     switch (hosting_->rule) {
         case game::career::Hosting::Rule::Elimination:
             return assets::portText("hosting.elimination");
+        case game::career::Hosting::Rule::Championship:
+            return assets::portText("hosting.championship");
         case game::career::Hosting::Rule::PinkSlip:
             return line(141);
         default:
@@ -233,25 +235,29 @@ void CareerHostScreens::showRace(play::FrontEndWindow& w) {
     s.setText("LAPSTEXT", circuit ? length(h.laps(), float(h.laps()) * km) : length(1, km));
     colour(w, "LAPSTEXT", circuit && !h.elimination() ? kWhite : kGrey);
     // A sprint takes one driver a crew.
-    if (sprint || h.pinkSlip() || h.elimination()) hosting_->drivers = 1;
+    if (sprint || h.oneDriver()) hosting_->drivers = 1;
     if (h.pinkSlip()) {
         // CREW NUMBER is the crew to race.
         const int error = h.raceError();
         s.setText("CREWNUM", assets::portText("hosting.rival"));
         s.setText("NUMCREWTEXT", line(108 + h.rival));
         colour(w, "NUMCREWTEXT", error == 6 || error == 9 ? kRed : kWhite);
+    } else if (h.championship()) {
+        // ... or a championship's races.
+        s.setText("CREWNUM", assets::portText("championship.races"));
+        s.setText("NUMCREWTEXT", std::to_string(h.races));
+        colour(w, "NUMCREWTEXT", kWhite);
     } else {
         s.setText("CREWNUM", s.caption(5));  // its own
         s.setText("NUMCREWTEXT", line(491 + h.drivers));
         colour(w, "NUMCREWTEXT", sprint || h.elimination() ? kGrey : kWhite);
     }
     // "1st $3,000", "2nd ...", "3rd ...".
-    const auto prizes = h.prizes();
+    const auto prizes = h.shownPrizes();
     for (int i = 0; i < 3; ++i) {
         s.setText("PRIZEMONEYTEXT" + std::to_string(i + 1),
                   h.pinkSlip() ? (i == 0 ? line(141) : std::string())
-                               : std::to_string(i + 1) + line(37 + i) + " $" +
-                                     core::withThousands(career_->data().options.prize(prizes[size_t(i)])));
+                               : std::to_string(i + 1) + line(37 + i) + " $" + core::withThousands(prizes[size_t(i)]));
     }
     s.setText("COSTVALUE", careerMoney(h.trackCost()));
     s.setText("CASHVALUE", careerMoney(career_->state().player.money));
@@ -311,15 +317,16 @@ void CareerHostScreens::showSummary(play::FrontEndWindow& w) {
     const game::career::CrewData& l = d.crews[size_t(h.location)];
     const int district = l.file.circuits.empty() ? 0 : d.districtOf(l.file.circuits[0].track);
     s.setText("LOCATION", line(575 + district));
-    s.setText("EVENT", h.elimination() || h.pinkSlip() ? ruleText() : line(140 + h.meetType));
+    s.setText("EVENT", h.championship() ? ruleText() + " (" + std::to_string(h.races) + ")"
+                       : h.rule != game::career::Hosting::Rule::Standard ? ruleText()
+                                                                         : line(140 + h.meetType));
     s.setText("RACE1TYPE", line(140 + h.raceType));
     s.setText("RACE1ROUTE", routeText(true));
     s.setText("RACE1LAPS", h.raceType == 4 ? std::to_string(h.laps()) : "-");
     s.setText("RACE1NUMCREW", h.pinkSlip() ? line(108 + h.rival) : std::to_string(h.drivers));
-    const auto prizes = h.prizes();
+    const auto prizes = h.shownPrizes();
     const char* ids[3] = {"RACE11ST", "RACE12ND", "RACE13RD"};
-    for (int i = 0; i < 3; ++i)
-        s.setText(ids[i], h.pinkSlip() ? "" : thousands(career_->data().options.prize(prizes[size_t(i)])));
+    for (int i = 0; i < 3; ++i) s.setText(ids[i], h.pinkSlip() ? "" : thousands(prizes[size_t(i)]));
     s.setText("COSTVALUE", careerMoney(h.trackCost()));
     const int error = h.finalError();
     s.setText("CASHVALUE", careerMoney(career_->state().player.money));

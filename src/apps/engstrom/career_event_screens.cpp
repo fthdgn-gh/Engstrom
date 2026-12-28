@@ -10,6 +10,7 @@
 #include "game/hud/race_hud.h"
 
 #include <algorithm>
+#include <numeric>
 
 namespace engstrom {
 
@@ -38,6 +39,8 @@ void CareerEventScreens::begin(game::career::Career& career, int event) {
     career_ = &career;
     meeting_ = std::make_unique<game::career::Meeting>(career, event);
     eventSlot_ = event;
+    championship_.reset();
+    stakeNote_.clear();
     chosen_.clear();
     race_.reset();
 }
@@ -121,7 +124,7 @@ void CareerEventScreens::meetingPanel(play::FrontEndWindow& w) {
     // The location crew's district (its first circuit's).
     const auto& place = d.crews[size_t(std::min<int>(e.location, game::career::kCrews - 1))].file;
     s.setText("LOCATION", line(575 + (place.circuits.empty() ? 0 : d.districtOf(place.circuits[0].track))));
-    const int prize = d.options.prize(e.race.prizes[0]);
+    const int prize = game::career::prizeOf(*career_, e, 0);
     s.setText("PRIZE", " " + (prize != 0 ? careerMoney(prize) : line(432)));
     // The route: its number (a reversed one " 1 Reversed" .. " 4 Reversed",
     // 1.0's format; 1.1's is Open), or the type. ROUTE is the layout's "ROUTE:".
@@ -422,15 +425,81 @@ void CareerEventScreens::stepViews(play::FrontEndWindow& w, float seconds) {
 
 void CareerEventScreens::buildRace() {
     if (!meeting_) return;
-    const game::career::Meeting::RaceSettings settings = meeting_->startRace();
-    race_ = std::make_unique<game::career::CareerRace>(
-        game::career::careerRace(*career_, *meeting_, settings, assets::readNumberedList("record-routes.toml")));
+    settings_ = meeting_->startRace();  // (between a championship's races too: the bets on the next)
+    if (!championship_) {
+        routes_ = assets::readNumberedList("record-routes.toml");
+        championshipPoints_.clear();
+        championshipPlaces_.clear();
+        contacts_.fill(0);
+        if (game::career::isChampionship(*career_, meeting_->event()) && meeting_->grid().size() > 1) {
+            championship_ = std::make_unique<game::Championship>(
+                game::career::careerChampionship(*career_, meeting_->event(), routes_));
+            if (championship_->over()) championship_.reset();  // (no route known)
+        }
+    }
+    race_ =
+        std::make_unique<game::career::CareerRace>(game::career::careerRace(*career_, *meeting_, settings_, routes_));
+    gridIndex_ = race_->gridIndex;
+    if (championship_) championship_->set(race_->spec);
     core::logInfo("career race: " + std::string(race_->spec.elimination ? "elimination, " : "") + race_->spec.type +
-                  " " + race_->spec.location + ", " + std::to_string(race_->entries.size()) + " cars");
+                  " " + race_->spec.location + ", " + std::to_string(race_->entries.size()) + " cars" +
+                  (championship_ ? ", a championship's race " + std::to_string(championship_->race() + 1) + " of " +
+                                       std::to_string(championship_->races())
+                                 : std::string()));
+    // (A championship is judged by its points at the end: no race of it alone
+    // shows respect.)
     respect_.reset();
-    if (game::career::RaceRespect::runs(*meeting_))
+    if (!championship_ && game::career::RaceRespect::runs(*meeting_))
         respect_ =
             std::make_shared<game::career::RaceRespect>(*career_, *meeting_, strings_, career_->playerCrew().name);
+}
+
+bool CareerEventScreens::championshipEnded(game::career::RaceOutcome& outcome) {
+    // A championship's race left: false when the next one is to come; else
+    // `outcome` is the event's, by the points.
+    const std::vector<int> places = std::exchange(championshipPlaces_, {});
+    if (!places.empty()) championship_->add(places);
+    for (size_t c = 0; c < contacts_.size(); ++c) outcome.contactDamage[c] = contacts_[c] += outcome.contactDamage[c];
+    const auto& grid = meeting_->grid();
+    // The crews as they came in this race.
+    std::vector<size_t> came(std::min(places.size(), race_ ? race_->gridIndex.size() : size_t(0)));
+    std::iota(came.begin(), came.end(), size_t(0));
+    std::stable_sort(came.begin(), came.end(), [&](size_t a, size_t b) { return places[a] < places[b]; });
+    for (const size_t i : came) outcome.raceOrder.push_back(grid[size_t(race_->gridIndex[i])].crew);
+    outcome.abandoned = places.empty();
+    if (!places.empty() && !championship_->over()) {
+        // The player's car goes on as the race left it: its knocks, its wear
+        // and what is left of its nitrous.
+        auto& garage = career_->state().garage;
+        for (size_t j = 0; j < outcome.drivers.size(); ++j) {
+            if (grid[j].crew != 0 || grid[j].car < 0 || size_t(grid[j].car) >= garage.size()) continue;
+            game::career::CarRecord& car = garage[size_t(grid[j].car)];
+            const game::career::DriverFinish& f = outcome.drivers[j];
+            game::career::addRaceDamage(car, f.damage);
+            game::career::keepRaceWear(car, f.tyreWear, f.brakeWear, f.nitroTank);
+        }
+        career_->garageChanged();
+        // The bets on it, by this race alone.
+        const auto& stakes = meeting_->stakes();
+        const bool staked = std::any_of(stakes.begin(), stakes.end(), [](int v) { return v > 0; });
+        const int paid = game::career::settleRaceBets(*career_, *meeting_, outcome.raceOrder);
+        if (staked) stakeNote_ = line(paid > 0 ? 425 : 426) + (paid > 0 ? ": " + careerMoney(paid) : std::string());
+        meeting_->clearBets();
+        return false;
+    }
+    // The order over the line is the standings'; abandoned, the player's crew
+    // comes last (before any race is over the race stands as it was left).
+    outcome.gap = 0;
+    const std::vector<int> order = championship_->standings();
+    for (size_t i = 0; i < order.size() && size_t(order[i]) < gridIndex_.size(); ++i) {
+        const size_t j = size_t(gridIndex_[size_t(order[i])]);
+        outcome.drivers[j].finished = !places.empty() || grid[j].crew != 0 || !meeting_->playerDrives();
+        outcome.drivers[j].time = float(i + 1);
+        outcome.drivers[j].out = false;
+        championshipPoints_[grid[j].crew] = championship_->points(size_t(order[i]));
+    }
+    championship_.reset();
+    return true;
 }
 
 int CareerEventScreens::spectated() const {
@@ -447,6 +516,21 @@ int CareerEventScreens::spectated() const {
     return 0;
 }
 
+std::string CareerEventScreens::nextRaceText() const {
+    return betweenRaces() ? std::to_string(championship_->race() + 1) + "/" + std::to_string(championship_->races())
+                          : std::string();
+}
+
+bool CareerEventScreens::giveUpChampionship() {
+    if (!betweenRaces() || !meeting_ || meeting_->watching()) return false;
+    game::career::RaceOutcome outcome;
+    outcome.drivers.resize(meeting_->grid().size());
+    championshipPlaces_.clear();
+    championshipEnded(outcome);
+    result_ = std::make_unique<game::career::RaceResult>(*career_, *meeting_, outcome);
+    return true;
+}
+
 void CareerEventScreens::raceEnded(const std::vector<game::career::DriverFinish>& finishes,
                                    const std::array<int, 9>& contacts, float showOffScore, bool challengePassed,
                                    const std::vector<game::RaceSession::Standing>& beforeFinish,
@@ -461,6 +545,10 @@ void CareerEventScreens::raceEnded(const std::vector<game::career::DriverFinish>
     outcome.showOffScore = showOffScore;
     outcome.challengePassed = challengePassed;
     outcome.gap = game::career::RaceRespect::gapBeforeFinish(*career_, *meeting_, beforeFinish, beforeFinishTime);
+    if (championship_ && !championshipEnded(outcome)) {
+        race_.reset();  // (the grid's START RACE makes the next)
+        return;
+    }
     // Open: the route's record time the drivers who did not finish are timed
     // from; the port uses none (180 s).
     result_ = std::make_unique<game::career::RaceResult>(*career_, *meeting_, outcome);
@@ -506,7 +594,11 @@ void CareerEventScreens::openResults(play::FrontEndWindow& w) {
         const auto& place = places[size_t(i)];
         s.setText("POS" + n, std::to_string(i + 1) + line(i == 0 ? 37 : i == 1 ? 38 : 39));
         s.setTexture("CREW" + n, career_->crewLogo(place.crew));
-        s.setText("TIME" + n, i == 0      ? game::formatRaceTime(place.time)
+        const auto points = championshipPoints_.find(place.crew);
+        if (points != championshipPoints_.end()) s.setVisible("TIMETITLE" + n, false);  // (points, no time)
+        s.setText("TIME" + n, points != championshipPoints_.end()
+                                  ? std::to_string(points->second) + " " + assets::portText("championship.points")
+                              : i == 0    ? game::formatRaceTime(place.time)
                               : place.out ? assets::portText("elimination.out")
                                           : "+" + game::formatRaceTime(place.time - places.front().time));
         int m = 1;
@@ -514,7 +606,7 @@ void CareerEventScreens::openResults(play::FrontEndWindow& w) {
             if (g.crew != place.crew || m > 3) continue;
             s.setText("DRIVER" + n + std::to_string(m++), g.name);
         }
-        const int prize = career_->data().options.prize(meeting_->event().race.prizes[size_t(i)]);
+        const int prize = game::career::prizeOf(*career_, meeting_->event(), i);
         s.setText("BET" + n, careerMoney(prize));  // the place's prize, whoever came there
     }
     s.setText("DATE", careerDate(st.clock.today, strings_));

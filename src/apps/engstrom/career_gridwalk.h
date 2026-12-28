@@ -23,7 +23,9 @@ public:
     CareerGridWalk(gfx::Device& device, std::string gameDir, const std::vector<std::string>& strings, bool widescreen);
     ~CareerGridWalk();
 
-    void open(play::FrontEndWindow& w, game::career::Career& career, game::career::Meeting& meeting);
+    // `race`: a championship's race to come, "2/3" (empty: its first, or none).
+    void open(play::FrontEndWindow& w, game::career::Career& career, game::career::Meeting& meeting,
+              const std::string& race = {});
     void close();
     // Lets the cars on their turntables go (a race is loading: the Vita's heap needs the room);
     // the next opening makes them again.

@@ -1,5 +1,7 @@
 # Elimination
 
+See also [championship.md](championship.md), offered in the same places.
+
 A race type of Engstrom's own; the game has none, so only mods bring it: a race
 of their arcade series ([arcade-series.md](arcade-series.md): `elimination`),
 or `config/elimination.toml`:

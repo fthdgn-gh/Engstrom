@@ -8,6 +8,7 @@
 
 #include "assets/car/car_defs.h"
 #include "game/hud/race_hud.h"
+#include "game/race/championship.h"
 #include "game/race/race_spec.h"
 #include "input/actions.h"
 #include "play/hud.h"
@@ -91,7 +92,14 @@ public:
     // (docs/formats/race-hud.md, "The finish"): RETRY restarts the race, REPLAY plays
     // it back, CONTINUE quits. None until the window is open and an item
     // is picked.
-    enum class Choice { None, Retry, Replay, Continue, NextHeat };
+    // Standings: a championship race's CONTINUE; its standings are next
+    // (showStandings), whose own CONTINUE leaves.
+    enum class Choice { None, Retry, Replay, Continue, NextHeat, Standings };
+    // A championship's race (docs/port/championship.md; null: none): its
+    // number at the go; every car's place now; the table with them counted.
+    void setChampionship(const game::Championship* championship) { championship_ = championship; }
+    std::vector<int> places() const;
+    void showStandings(const std::vector<int>& places);
     // This heat's points (6 / 4 / 2 by place) and finish times, per car.
     std::vector<int> heatPoints() const;
     std::vector<float> heatTimes() const;
@@ -115,6 +123,7 @@ private:
     // hud_race_complete for 5 s, then hud_race_results.
     void finish(gfx::Device& device, float opened);
     void fillResults();
+    std::unique_ptr<scene::UiScreen> openRaceResults();
     void fillSprintResults();
     const SprintSeries* series_ = nullptr;
     // A career race's respect, and hud_race_complete's lines of it
@@ -123,6 +132,8 @@ private:
     // hold, the delay before the first, the blink clock, the final total.
     game::RespectFeed* respect_ = nullptr;
     bool career_ = false;
+    const game::Championship* championship_ = nullptr;
+    bool championshipTold_ = false, standingsUp_ = false;
     int lan_ = 0;           // 1 host, 2 client
     bool watcher_ = false;  // a LAN watcher's hud_spectator
     std::function<void(const std::string&)> sound_;
@@ -170,6 +181,7 @@ private:
     std::unique_ptr<assets::CarDefs> carDefs_;
     std::unique_ptr<scene::UiScreen> complete_, results_;
     float finishedAt_ = -1.0f, completeOpened_ = 0.0f, resultsOpened_ = 0.0f;
+    float hudOpened_ = 0.0f;  // draw()'s clock
     bool leftHeld_ = true, rightHeld_ = true, upHeld_ = true, downHeld_ = true,
          selectHeld_ = true;         // a press, not a hold
     bool tapSelect_ = false;         // tap()'s SELECT

@@ -8,6 +8,7 @@
 
 #include "assets/car/car_look.h"
 #include "game/career/career_meeting.h"
+#include "game/race/championship.h"
 #include "game/race/race_car.h"
 #include "game/race/race_spec.h"
 
@@ -34,6 +35,19 @@ bool isElimination(const Career& career, const Event& event);
 // One the player hosts is marked in the parts prize's number, which the game
 // reads only with a parts prize: the save keeps its own format.
 constexpr int32_t kHostedElimination = 1;
+
+// Whether the event is run as a championship (docs/port/championship.md):
+// as an elimination is chosen, and never one of those.
+bool isChampionship(const Career& career, const Event& event);
+constexpr int32_t kHostedChampionship = 10;  // + its number of races (2..6)
+// How many races it has (1: not a championship).
+int championshipRaces(const Career& career, const Event& event);
+// The prize for a place (0 first): the event's as this career has it, a
+// championship's by its races.
+int prizeOf(const Career& career, const Event& event, int place);
+// Its races: the event's route, then others of the host's district. `routes`
+// as for careerRace.
+Championship careerChampionship(const Career& career, const Event& event, const std::vector<std::string>& routes);
 
 // `routes`: config/record-routes.toml by slot (the route ids' table).
 CareerRace careerRace(const Career& career, const Meeting& meeting, const Meeting::RaceSettings& settings,

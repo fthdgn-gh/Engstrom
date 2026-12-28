@@ -10,6 +10,7 @@
 #include "assets/career/career_files.h"
 #include "game/career/career_options.h"
 #include "game/career/career_state.h"
+#include "game/race/championship.h"
 #include "game/race/race_car.h"
 
 #include <algorithm>
@@ -90,9 +91,10 @@ struct CareerData {
     std::vector<int> hostTrackCosts, hostLaps;
     std::vector<int> phonePrices;  // by phone model 0..5
     std::vector<std::array<int, 3>> hostPrizeTiers;
-    int eliminations = 0;           // one race in this many (config/elimination.toml); 0 none
-    bool hostEliminations = false;  // HOST offers them
-    CareerOptions options;          // config/career-options.toml (a mod's)
+    int eliminations = 0;                // one race in this many (config/elimination.toml); 0 none
+    bool hostEliminations = false;       // HOST offers them
+    ChampionshipSettings championships;  // likewise (config/championship.toml)
+    CareerOptions options;               // config/career-options.toml (a mod's)
     // cmsflyers.txt: each crew's flyer text colour (0xAARRGGBB) and the
     // player's colours by crew logo.
     std::array<uint32_t, kCrews> flyerColours{};

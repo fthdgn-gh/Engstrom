@@ -745,6 +745,96 @@ int main() {
         }
     }
     {
+        // Championships (docs/port/championship.md): none without a mod; with
+        // one, some of the crews' races, never also an elimination.
+        auto data = madeUpData();
+        core::CrtRandom random(11);
+        Career career(data, random);
+        career.startNew("Player");
+        int none = 0, some = 0, every = 0, both = 0;
+        for (int day = 0; day < 200; ++day) {
+            career.advanceDay();
+            career.openCalendar();
+            career.state().player.introPending = 0;
+            const Event* e = career.eventOn(career.state().clock.today);
+            if (!e) continue;
+            data->eliminations = data->championships.career = 0;
+            none += isChampionship(career, *e);
+            data->championships.career = 1;
+            every += isChampionship(career, *e);
+            data->championships.career = 3;
+            some += isChampionship(career, *e);
+            data->eliminations = data->championships.career = 2;
+            both += isChampionship(career, *e) && isElimination(career, *e);
+        }
+        std::printf("  %d can be championships, %d at one in three\n", every, some);
+        check(none == 0 && some > 0 && some < every && both == 0, "championships: some of the career's races");
+
+        // Hosted, where a mod offers them.
+        CareerState& s = career.state();
+        for (Event& e : s.events) e = Event{};
+        s.player.money = 100000;
+        for (int c = 1; c < kCrews; ++c) s.crews[size_t(c)].rights.fill(1);
+        data->championships.hosting = true;
+        using HS = Hosting::Setting;
+        Hosting h(career, career.nextFreeDay());
+        h.meetType = 5;
+        h.startRace();
+        h.change(HS::Rule, 1);
+        const bool sprint = h.championship();
+        h.meetType = 4;
+        h.startRace();
+        h.change(HS::Rule, 1);
+        h.change(HS::Laps, 1);
+        const int cost = h.trackCost(), first = h.shownPrizes()[0];
+        h.change(HS::Drivers, 1);
+        const int laps = h.laps();
+        check(h.races == 4 && h.trackCost() * 3 == cost * 4 && h.shownPrizes()[0] * 3 == first * 4 &&
+                  h.shownPrizes()[0] == 6 * h.prizes()[0],
+              "hosted championship: its races set the track's cost and the prizes");
+        check(!sprint && h.championship() && h.drivers == 1, "hosted championship: a circuit, one driver a crew");
+        const int slot = h.meetError() == 0 && h.finalError() == 0 ? h.create() : -1;
+        check(slot >= 0 && isChampionship(career, s.events[size_t(slot)]) &&
+                  !isElimination(career, s.events[size_t(slot)]) && s.events[size_t(slot)].race.laps == laps,
+              "hosted championship: made");
+        if (slot >= 0) {
+            const CareerState back = readCareerSave(writeCareerSave(s));
+            check(championshipRaces(career, back.events[size_t(slot)]) == 4,
+                  "hosted championship: still one from the save");
+            // Its bets: each race its own, whatever the places at the end.
+            Meeting meeting(career, slot);
+            meeting.enter();
+            meeting.chooseCars({0});
+            meeting.buildGrid();
+            meeting.sideBet().begin(career, 1, SideBet::By::Player);
+            meeting.sideBet().agreed = true;
+            meeting.sideBet().stake = 1000;
+            const int money = s.player.money;
+            settleRaceBets(career, meeting, {0, 1});
+            const bool won = meeting.sideBet().won;
+            meeting.clearBets();
+            const bool kept = meeting.sideBet().agreed;
+            BetAftermath(career, meeting).close();
+            check(won && kept && s.player.money == money + 2000 && !meeting.sideBet().agreed,
+                  "championship: a side bet decided and paid after its race");
+            meeting.sideBet().begin(career, 1, SideBet::By::Player);
+            meeting.sideBet().agreed = true;
+            RaceOutcome outcome;
+            for (size_t i = 0; i < meeting.grid().size(); ++i) {
+                DriverFinish f;
+                f.finished = true;
+                f.time = meeting.grid()[i].crew == 0 ? 1.0f : 2.0f + float(i);
+                outcome.drivers.push_back(f);
+            }
+            outcome.raceOrder = {1, 0};
+            const RaceResult result(career, meeting, outcome);
+            check(result.playerPlace() == 0 && !result.sideBetWon(),
+                  "championship: the last race decides its bet, the points the places");
+            data->championships.hosting = false;
+            check(!isChampionship(career, s.events[size_t(slot)]), "hosted championship: only with the mod");
+        }
+    }
+    {
         // Pink slips hosted, where a mod offers them.
         auto data = madeUpData();
         addCareerOptions(data->options, "host-pink-slips = true", "a");

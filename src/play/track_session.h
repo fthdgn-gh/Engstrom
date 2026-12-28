@@ -192,6 +192,9 @@ public:
         // A career race's respect (its HUD readout, messages and finish
         // lines; null: none).
         std::shared_ptr<game::RespectFeed> respect;
+        // A championship this race is one of (docs/port/championship.md; null:
+        // none): its standings follow the results, no RETRY.
+        const game::Championship* championship = nullptr;
         bool career = false;      // a career race: its results offer no RETRY
         float bodyDamage = 0.0f;  // the player's car's saved body damage (career): lowers Show Off's multiplier
     };
@@ -259,6 +262,9 @@ public:
     // Both of the live race (a replay played since does not change them).
     std::vector<CarFinish> carFinishes() const;
     std::array<int, 9> crewContacts() const;
+    // A championship's race: each car's place as its standings counted them
+    // (empty: left before, the race abandoned).
+    const std::vector<int>& championshipPlaces() const { return championshipPlaces_; }
     // The live race's standings just before the first car finished, and
     // the race time then (a career race's respect gap).
     const std::vector<game::RaceSession::Standing>& standingsBeforeFinish() const;
@@ -354,6 +360,7 @@ private:
     std::unique_ptr<GhostCar> ghost_;
     game::Replay recording_, lastRace_;  // the race as driven; what REPLAY plays
     SprintSeries sprintSeries_;
+    std::vector<int> championshipPlaces_;
     std::unique_ptr<RaceScreen> screen_;
     std::unique_ptr<ReplayScreen> replayScreen_;
     // The replay's PLEASE WAIT (start_replay as REPLAY opens it,

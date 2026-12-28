@@ -287,6 +287,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
                                            sprint ? &sprintSeries_ : nullptr, config_.respect.get());
     screen_->setSound(config_.uiSound);
     screen_->setCareer(config_.career);
+    screen_->setChampionship(config_.championship);
     // (NEXT CAR shows with two racers or more.)
     if (config_.screen.uiWindow == "hud_spectator" && screen_->window()) {
         for (const char* id : {"RP_NEXTCAR", "RP_NEXTCARTEXT"})
@@ -669,6 +670,7 @@ void TrackSession::restart(const game::Replay* play, bool intro) {
                                            sprint ? &sprintSeries_ : nullptr, config_.respect.get());
     screen_->setSound(config_.uiSound);
     screen_->setCareer(config_.career);
+    screen_->setChampionship(config_.championship);
     for (ViewCameras& v : views_) v.finishCut = false;
     views_[1].tv.stop();
     views_[1].chase.setView(game::ChaseCamera::View::Near);
@@ -1217,6 +1219,11 @@ TrackSession::Event TrackSession::update(float seconds) {
     if (lan_ && choice == RaceScreen::Choice::Continue && pause_) {
         pause_->askLeaveLan(*uiActions_);
         choice = RaceScreen::Choice::None;
+    }
+    if (choice == RaceScreen::Choice::Standings) {
+        // (Counted once: a replay from there repeats the race.)
+        if (championshipPlaces_.empty()) championshipPlaces_ = screen_->places();
+        screen_->showStandings(championshipPlaces_);
     }
     if (choice == RaceScreen::Choice::Continue) {
         if (live && sprint) finishes_.push_back(outcome());  // the final standings

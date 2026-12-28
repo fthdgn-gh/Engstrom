@@ -131,6 +131,19 @@ public:
         if (testDrive_) return &testDrive_->looks;
         return careerRace_ && events_.race() ? &events_.race()->looks : nullptr;
     }
+    // The championship the race is one of (null: none), and as such a race is
+    // left, before careerRaceEnded and raceEnded, each car's place in it
+    // (none: abandoned).
+    const game::Championship* championship() const {
+        if (!raceWanted_ || lanRace_ || testDrive_) return nullptr;
+        return careerRace_ ? events_.championship() : customRace_ ? custom_.championship() : nullptr;
+    }
+    void championshipRaceEnded(const std::vector<int>& places) {
+        if (careerRace_)
+            events_.championshipPlaces(places);
+        else
+            nextCustomRace_ = custom_.championshipRaceEnded(places);
+    }
     bool careerRaceRunning() const { return raceWanted_ && careerRace_; }
     // The LAN game (docs/formats/front-end.md, "LAN"): its network while the
     // LAN menus or a LAN race are up, for the app to drive every frame, and
@@ -542,6 +555,8 @@ private:
     bool quit_ = false;
     bool modsChanged_ = false;
     bool raceWanted_ = false;
+    std::string stakeNote_;                           // its box's text
+    bool nextCustomRace_ = false;                     // a championship's next race follows
     bool afterRace_ = false, afterRaceNews_ = false;  // back from a race: the loading screen, then on
     double clock_ = 0;                                // seconds of front end so far (the log)
     // What was up last step (the top window, or a message box) and since

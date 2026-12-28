@@ -20,7 +20,9 @@ namespace game {
 // mod's config/free-roam.toml says `offered = true`.
 // Elimination: likewise, a race (docs/port/elimination.md) where a mod's
 // config/elimination.toml says so; its cars set its laps.
-enum class CustomType { Race, Sprint, ShowOff, Solo, FreeRoam, Elimination };
+// Championship: likewise, races over the district's routes for points
+// (docs/port/championship.md, config/championship.toml): no route page.
+enum class CustomType { Race, Sprint, ShowOff, Solo, FreeRoam, Elimination, Championship };
 struct FreeRoamSettings {
     bool offered = false;
     float nitrousWait = 5, nitrousFill = 15;  // seconds: RaceSession::setNitrousRefill
@@ -28,7 +30,8 @@ struct FreeRoamSettings {
 FreeRoamSettings readFreeRoamSettings();
 
 // The setup wizard's pages. Go: the race starts.
-enum class CustomPage { District, Route, Laps, TimeOfDay, Weather, Cars, Go };
+// Races: a championship's (last: the LAN game sends the pages by number).
+enum class CustomPage { District, Route, Laps, TimeOfDay, Weather, Cars, Go, Races };
 
 // A route's kind by its world's name: "cruise" a Show Off route, "sprint"
 // a sprint, "_p2p" a point-to-point, else a circuit (any case).
@@ -49,7 +52,8 @@ struct CustomChoices {
     CustomType type = CustomType::Race;
     std::string district;  // a track archive's name, e.g. "Engstrom District"
     std::string route;     // its world without .wld
-    int laps = 3;          // 1..6 (race)
+    int laps = 3;          // 1..6 (race; each of a championship's)
+    int races = 3;         // a championship's
     int timeOfDay = 1;     // 1 morning, 2 afternoon, 3 evening, 4 night
     bool wet = false;
     int opponents = 5;  // race 1..5, sprint 1..3
@@ -77,7 +81,7 @@ std::optional<CustomPage> previousCustomPage(CustomType type, CustomPage page);
 // The cars page offers 1..this many opponents: 5 (3 for a sprint), 3 at
 // night or in the wet.
 int maxCustomOpponents(CustomType type, int timeOfDay, bool wet);
-// As the setup opens: 3 laps for a race; 5 opponents for a race, 3 for a
+// As the setup opens: 3 laps for a race, 2 for a championship's; 5 opponents for a race, 3 for a
 // sprint, none for the others.
 void resetCustomSetup(CustomChoices& choices);
 

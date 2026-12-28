@@ -11,6 +11,7 @@
 #include "core/sections.h"
 #include "core/text.h"
 #include "game/career/career_cheats.h"
+#include "game/race/championship.h"
 #include "game/race/elimination.h"
 #include "platform/platform.h"
 #include "play/showroom_view.h"
@@ -265,6 +266,10 @@ void FrontEnd::opened(const std::string& name) {
             if (race >= 0 && menu->find("elimination") < 0 && !careerSession() &&
                 game::readEliminationSettings().customRace)
                 addMenuRow(w, size_t(race) + 1, "elimination", assets::portText("elimination.menu"));
+            // CHAMPIONSHIP before it.
+            if (race >= 0 && menu->find("championship") < 0 && !careerSession() &&
+                game::readChampionshipSettings().customRace)
+                addMenuRow(w, size_t(race) + 1, "championship", assets::portText("championship.menu"));
             custom_.openType(w);
         }
         if (kind == "customtype" && careerSession()) {
@@ -330,7 +335,7 @@ void FrontEnd::opened(const std::string& name) {
         if (kind == "careerslip") gridWalk_.openSlip(w);
         if (kind == "careerresults") events_.openResults(w);
         if (kind == "careergridwalk" && career_.career() && events_.meeting())
-            gridWalk_.open(w, *career_.career(), *events_.meeting());
+            gridWalk_.open(w, *career_.career(), *events_.meeting(), events_.nextRaceText());
         if (kind == "careersummary" && career_.career()) careerAfter_.openSummary(w, *career_.career());
         if (kind == "careerdealer" && career_.career())
             dealer_.openList(w, *career_.career(), CareerDealer::Mode::Dealer);
@@ -676,6 +681,7 @@ std::string FrontEnd::text(const frontend::Flow::Entry& message) const {
             out += " " + dealer_.repairText();
             if (strings_.size() > 86) out += "\n" + strings_[86];
         }
+        if (what == "stake_note") out += stakeNote_;
         if (what == "grid_leave") {
             const int l = gridWalk_.leaveLine();
             if (l > 0 && size_t(l) < strings_.size()) out += strings_[size_t(l)];
@@ -1077,6 +1083,10 @@ void FrontEnd::stepMessage(frontend::UiCode code, float seconds) {
     }
     // Leaving the grid: the race goes on without the player (Open: the
     // game judges it; the port closes the event as leaving the meeting).
+    if (name == "career_championship_leave" && answer == play::MsgBox::Answer::Yes) {
+        events_.giveUpChampionship();
+        gridWalk_.close();
+    }
     if (name == "career_grid_leave" && answer == play::MsgBox::Answer::Yes) {
         events_.leave();
         gridWalk_.close();
@@ -2708,9 +2718,10 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         using C = CareerGridWalk::Choice;
         switch (gridWalk_.step(window(name), code, sounds_)) {
             case C::Leave:
-                showMessage(gridWalk_.leaveLine() > 0     ? "career_grid_leave"
-                            : events_.leaveCostsRespect() ? "career_leave_special"
-                                                          : "career_leave_event");
+                showMessage(events_.betweenRaces() && !events_.meeting()->watching() ? "career_championship_leave"
+                            : gridWalk_.leaveLine() > 0                              ? "career_grid_leave"
+                            : events_.leaveCostsRespect()                            ? "career_leave_special"
+                                                                                     : "career_leave_event");
                 break;
             case C::Bet:
             case C::Challenge:
@@ -2793,7 +2804,14 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
                 if (auto route = flow_.route(name, "garage")) follow(*route);
                 return;
             }
-            if (auto route = flow_.route(name, events_.judged() ? "done" : "left")) follow(*route);
+            // A championship with races to come: a side bet's leader, then the grid.
+            const char* word = events_.judged()           ? "done"
+                               : events_.sideBetDecided() ? "bet"
+                               : events_.betweenRaces()   ? "grid"
+                                                          : "left";
+            if (auto route = flow_.route(name, word)) follow(*route);
+            stakeNote_ = events_.takeStakeNote();
+            if (!stakeNote_.empty()) showMessage("career_stake_note");
             return;
         }
         if (s.time > 0.1f && testDrive_) {
@@ -2839,6 +2857,10 @@ void FrontEnd::stepScreen(const std::string& name, frontend::UiCode code, bool a
         }
         audio_.setMusicShare(1.0f);
         audio_.setMovieVolume(options_.sfx);
+        if (events_.betweenRaces()) {  // a championship goes on
+            if (auto route = flow_.route(name, "grid")) follow(*route);
+            return;
+        }
         careerNext(name);
     } else if (kind == "careerdealer" || kind == "careerworkshop") {
         switch (dealer_.stepList(window(name), code, sounds_)) {
@@ -3393,6 +3415,13 @@ void FrontEnd::raceEnded(const std::vector<game::ArcadeProgress::Result>& result
     // art and a new tip, as the game's way back to the front end
     // (docs/formats/game-modes.md, "Series and progress").
     raceWanted_ = false;
+    // A custom championship's next race: the loading screen again, which runs it
+    // (a career one's is started from the grid).
+    const bool nextCustom = std::exchange(nextCustomRace_, false);
+    if (!lanRace_ && !testDrive_ && !careerRace_ && nextCustom) {
+        opened(navigator_.top());
+        return;
+    }
     // The LAN game's race: nothing judged; the lobby (or the list) next.
     if (lanRace_) {
         lanRace_ = false;

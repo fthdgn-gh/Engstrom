@@ -429,11 +429,8 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
     }
     if (challenge) return;
     if (!results_) {
-        results_ = std::make_unique<scene::UiScreen>(device, gameDir_, "hud_race_results");
+        results_ = openRaceResults();
         resultsJustOpened_ = Results::Race;
-        if (options_.uiAnchored) results_->setLayout(scene::UiScreen::Layout::Anchored);
-        if (options_.uiScaledText) results_->setTextSize(scene::UiScreen::TextSize::Scaled);
-        results_->setTextGrowth(game::accessibility().menuText);
         resultsOpened_ = opened;
         complete_.reset();
         // The respect earned is the career's (not shown in a quick or arcade race).
@@ -441,7 +438,9 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
         // RETRY, REPLAY, CONTINUE with CONTINUE highlighted (a gameplay
         // video; the game's default selection is not decoded); a career
         // race's has no RETRY.
-        if (career_ || lan_) results_->eraseMenuItem("MENU", "restart");
+        // (A championship's: REPLAY is on its standings.)
+        if (career_ || lan_ || championship_) results_->eraseMenuItem("MENU", "restart");
+        if (championship_) results_->eraseMenuItem("MENU", "replay");
         if (lan_) {
             results_->eraseMenuItem("MENU", "replay");
             const size_t line = lan_ == 1 ? 2007 : 2008;
@@ -449,7 +448,57 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
         }
         results_->setSelected("MENU", int(results_->menuActions("MENU").size()) - 1);
     }
-    fillResults();
+    if (!standingsUp_) fillResults();
+}
+
+std::unique_ptr<scene::UiScreen> RaceScreen::openRaceResults() {
+    auto s = std::make_unique<scene::UiScreen>(*device_, gameDir_, "hud_race_results");
+    if (options_.uiAnchored) s->setLayout(scene::UiScreen::Layout::Anchored);
+    if (options_.uiScaledText) s->setTextSize(scene::UiScreen::TextSize::Scaled);
+    s->setTextGrowth(game::accessibility().menuText);
+    return s;
+}
+
+std::vector<int> RaceScreen::places() const {
+    std::vector<int> out;
+    const game::RaceSession& session = driver_->session();
+    for (int i = 0; i < session.carCount(); ++i) out.push_back(session.car(i).place);
+    return out;
+}
+
+void RaceScreen::showStandings(const std::vector<int>& places) {
+    // hud_race_results again, its rows the championship's: the points in the
+    // time's place.
+    if (!championship_ || !results_) return;
+    game::Championship after = *championship_;
+    after.add(places);
+    results_ = openRaceResults();
+    resultsOpened_ = hudOpened_;
+    standingsUp_ = true;
+    showFinishRespect(*results_, 0);
+    results_->eraseMenuItem("MENU", "restart");
+    results_->setSelected("MENU", int(results_->menuActions("MENU").size()) - 1);
+    results_->setText("TITLE", after.over() ? assets::portText("championship.final")
+                                            : assets::portText("championship.standings") + " " +
+                                                  std::to_string(after.race()) + "/" + std::to_string(after.races()));
+    const game::RaceSession& session = driver_->session();
+    const std::vector<int> order = after.standings();
+    for (int row = 0; row < 6; ++row) {
+        const std::string n = std::to_string(row);
+        const bool on = row < int(order.size()) && order[size_t(row)] < session.carCount();
+        for (const char* id : {"POSBAR", "POS", "NAME", "TEAM", "CAR", "TIME"}) results_->setVisible(id + n, on);
+        if (!on) continue;
+        const int who = order[size_t(row)];
+        const game::RaceSession::Car& c = session.car(who);
+        const assets::CarDef* def = carDefs_ ? carDefs_->find(c.name) : nullptr;
+        results_->setText("NAME" + n, c.driverName);
+        results_->setText("TEAM" + n, c.crew <= 0 && !options_.crewName.empty()
+                                          ? options_.crewName
+                                          : line(strings_, 108 + size_t(std::max(0, c.crew))));
+        results_->setText("CAR" + n, def ? def->displayName : c.name);
+        results_->setText("TIME" + n,
+                          std::to_string(after.points(size_t(who))) + " " + assets::portText("championship.points"));
+    }
 }
 
 void RaceScreen::showFinishRespect(scene::UiScreen& s, int value) {
@@ -624,6 +673,14 @@ void RaceScreen::fillResults() {
 }
 
 void RaceScreen::draw(gfx::Device& device, bool showHud, bool hideWindow, float opened) {
+    hudOpened_ = opened;
+    if (championship_ && !championshipTold_ && driver_ && !driver_->replaying() &&
+        driver_->session().raceTime() > 0.0f) {
+        championshipTold_ = true;
+        notice(assets::portText("championship.menu") + " " + std::to_string(championship_->race() + 1) + "/" +
+                   std::to_string(championship_->races()),
+               4.0f);
+    }
     if (debugHud_ && showHud) {
         debugHud_->draw(device, driver_->session(), driver_->recording(), driver_->replaying());
     }
@@ -741,7 +798,7 @@ RaceScreen::Choice RaceScreen::menu(const input::Actions& ui) {
     const std::string& action = actions[size_t(item)];
     if (action == "restart") return Choice::Retry;
     if (action == "replay") return Choice::Replay;
-    if (action == "quit") return Choice::Continue;
+    if (action == "quit") return championship_ && !standingsUp_ ? Choice::Standings : Choice::Continue;
     core::logWarning("results menu: no action for \"" + action + "\"");
     return Choice::None;
 }

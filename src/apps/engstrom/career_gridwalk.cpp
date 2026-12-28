@@ -50,7 +50,8 @@ game::career::CarRecord CareerGridWalk::carOf(const game::career::Meeting::GridE
     return career_->crewCarDressed(g.crew, g.car);
 }
 
-void CareerGridWalk::open(play::FrontEndWindow& w, game::career::Career& career, game::career::Meeting& meeting) {
+void CareerGridWalk::open(play::FrontEndWindow& w, game::career::Career& career, game::career::Meeting& meeting,
+                          const std::string& race) {
     career_ = &career;
     meeting_ = &meeting;
     scene::UiScreen& s = w.screen();
@@ -63,6 +64,9 @@ void CareerGridWalk::open(play::FrontEndWindow& w, game::career::Career& career,
     std::string info = line(140 + e.race.type) + "   ";
     if (game::career::isElimination(career, e))
         info = assets::portText("elimination.menu") + "   ";
+    else if (game::career::isChampionship(career, e))
+        info = assets::portText("championship.menu") + " " +
+               (race.empty() ? "1/" + std::to_string(game::career::championshipRaces(career, e)) : race) + "   ";
     else if (e.race.type == int(EventType::Circuit))
         info += line(174) + " " + std::to_string(e.race.laps) + "   ";
     info += line(491 + std::clamp<int>(e.race.driversPerCrew, 1, 3));

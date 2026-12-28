@@ -4,6 +4,7 @@
 #include "game/race/car_looks.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace game::career {
 
@@ -83,20 +84,81 @@ assets::CarLook recordLook(const CarRecord& car, const assets::PartCatalogue& ca
     return look;
 }
 
-bool isElimination(const Career& career, const Event& e) {
-    const int oneIn = career.data().eliminations;
-    const bool raced = e.type == int(EventType::Circuit) || e.type == int(EventType::PointToPoint);
-    if (e.host == 0) {
-        return career.data().hostEliminations && raced && !e.partsPrizeOn && e.prizePart == kHostedElimination &&
-               e.race.driversPerCrew == 1;
-    }
-    if (oneIn <= 0 || !raced || e.hostChallenge || e.pinkSlip || e.crewChallenge || e.race.driversPerCrew > 1 ||
-        career.state().player.introPending)
-        return false;
+namespace {
+
+// One the player hosts, marked `kind` in its parts prize's number.
+bool hostedAs(const Event& e, int32_t kind) {
+    return e.host == 0 && !e.partsPrizeOn && e.prizePart == kind && e.race.driversPerCrew == 1;
+}
+
+bool circuitOrPointToPoint(const Event& e) {
+    return e.type == int(EventType::Circuit) || e.type == int(EventType::PointToPoint);
+}
+
+// A rival crew's own race that a mod may run its way.
+bool canBeOther(const Career& career, const Event& e) {
+    return e.host != 0 && circuitOrPointToPoint(e) && !e.hostChallenge && !e.pinkSlip && !e.crewChallenge &&
+           e.race.driversPerCrew <= 1 && !career.state().player.introPending;
+}
+
+uint32_t eventHash(const Event& e) {
     uint32_t hash = 2166136261u;  // FNV-1a
     for (const int v : {e.date.day, e.date.month, int(e.location), int(e.race.routeId)})
         hash = (hash ^ uint32_t(v)) * 16777619u;
-    return (hash >> 8) % uint32_t(oneIn) == 0;
+    return hash;
+}
+
+} // namespace
+
+bool isElimination(const Career& career, const Event& e) {
+    if (e.host == 0)
+        return career.data().hostEliminations && circuitOrPointToPoint(e) && hostedAs(e, kHostedElimination);
+    const int oneIn = career.data().eliminations;
+    return oneIn > 0 && canBeOther(career, e) && (eventHash(e) >> 8) % uint32_t(oneIn) == 0;
+}
+
+bool isChampionship(const Career& career, const Event& e) {
+    const ChampionshipSettings& c = career.data().championships;
+    if (e.host == 0) {
+        const int races = e.prizePart - kHostedChampionship;
+        return c.hosting && circuitOrPointToPoint(e) && races >= 2 && races <= 6 && hostedAs(e, e.prizePart);
+    }
+    // (Other bits than an elimination's: the two are drawn apart.)
+    return c.career > 0 && canBeOther(career, e) && !isElimination(career, e) &&
+           (eventHash(e) >> 16) % uint32_t(c.career) == 0;
+}
+
+int championshipRaces(const Career& career, const Event& e) {
+    if (!isChampionship(career, e)) return 1;
+    if (e.host == 0) return e.prizePart - kHostedChampionship;
+    const std::vector<int>& races = career.data().championships.races;
+    return races[size_t(eventHash(e) >> 24) % races.size()];
+}
+
+int prizeOf(const Career& career, const Event& e, int place) {
+    const CareerData& d = career.data();
+    const int races = championshipRaces(career, e);
+    const float share = races > 1 ? d.championships.prize * float(races) : 1.0f;
+    return d.options.prize(int(std::lround(float(e.race.prizes[size_t(place)]) * share)));
+}
+
+Championship careerChampionship(const Career& career, const Event& e, const std::vector<std::string>& routes) {
+    const CareerData& data = career.data();
+    const CrewData& district = data.crews[size_t(e.host != 0 ? e.host : e.location)];
+    const auto name = [&](int id) { return id > 0 && size_t(id) < routes.size() ? routes[size_t(id)] : std::string(); };
+    std::vector<std::string> pool;
+    for (const auto* list : {&district.circuits, &district.p2p}) {
+        for (const RouteRef& r : *list) {
+            const std::string world = name(r.id);
+            if (!world.empty() && std::find(pool.begin(), pool.end(), world) == pool.end()) pool.push_back(world);
+        }
+    }
+    // The player's own meet has the laps they chose; a crew's about half of
+    // the event's in each race, so that all of them are not too long.
+    const bool circuit = e.type == int(EventType::Circuit);
+    const int laps = !circuit ? 2 : e.host == 0 ? std::max<int>(1, e.race.laps) : std::max(2, (e.race.laps + 1) / 2);
+    return Championship(championshipRoutes(name(e.race.routeId), pool, championshipRaces(career, e), eventHash(e)),
+                        laps, data.championships.points);
 }
 
 CareerRace careerRace(const Career& career, const Meeting& meeting, const Meeting::RaceSettings& settings,

@@ -195,6 +195,12 @@ void fillCareerFlyer(play::FrontEndWindow& w, game::career::Career& career, cons
              assets::portText(e.type == int(EventType::Circuit) ? "elimination.laps" : "elimination.timed"));
         s.setMultiline("FLYERLAPS", true);
     }
+    if (const int races = game::career::championshipRaces(career, e); races > 1) {
+        text("FLYERRACETYPE", assets::portText("championship.menu"));
+        text("FLYERLAPS", assets::portText("championship.flyer") + " - " + assets::portText("championship.races") +
+                              " " + std::to_string(races));
+        s.setMultiline("FLYERLAPS", true);
+    }
     const std::string fee = e.fee == 0 ? line(165) : careerMoney(career.feeOf(e));
     text("EVENTFEE", fee);
     text("EVENTPLAYERFEE", fee);

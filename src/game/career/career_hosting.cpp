@@ -30,7 +30,9 @@ void Hosting::startRace() {
 
 int Hosting::trackCost() const {
     const auto& costs = career_.data().hostTrackCosts;
-    return location >= 0 && location < int(costs.size()) ? career_.price(costs[size_t(location)]) : 0;
+    return location >= 0 && location < int(costs.size())
+               ? career_.price(costs[size_t(location)]) * (championship() ? races : 1)
+               : 0;
 }
 
 std::array<int, 3> Hosting::prizes() const {
@@ -43,6 +45,14 @@ std::array<int, 3> Hosting::prizes() const {
     if (prizeTier >= int(tiers.size()) && at + 2 < int(d.hostLaps.size()))
         return {d.hostLaps[size_t(at)], d.hostLaps[size_t(at + 1)], d.hostLaps[size_t(at + 2)]};
     return {};
+}
+
+std::array<int, 3> Hosting::shownPrizes() const {
+    Event e = meetRecord();
+    e.race.driversPerCrew = uint8_t(drivers);
+    const std::array<int, 3> p = prizes();
+    e.race.prizes = {p[0], p[1], p[2]};
+    return {prizeOf(career_, e, 0), prizeOf(career_, e, 1), prizeOf(career_, e, 2)};
 }
 
 int Hosting::routeCount() const {
@@ -65,6 +75,7 @@ int Hosting::laps() const {
 std::vector<Hosting::Rule> Hosting::rules() const {
     std::vector<Rule> out{Rule::Standard};
     if (career_.data().hostEliminations && raceType != 5) out.push_back(Rule::Elimination);
+    if (career_.data().championships.hosting && raceType != 5) out.push_back(Rule::Championship);
     if (career_.data().options.hostPinkSlips) out.push_back(Rule::PinkSlip);
     return out;
 }
@@ -103,6 +114,10 @@ void Hosting::change(Setting setting, int delta) {
             rule = offered[size_t(std::clamp(at + delta, 0, int(offered.size()) - 1))];
             if (rule == was) break;
             drivers = 1;
+            if (championship()) {
+                const std::vector<int>& lengths = career_.data().championships.races;
+                if (std::find(lengths.begin(), lengths.end(), races) == lengths.end()) races = lengths.front();
+            }
             if (pinkSlip()) {
                 // At first against a crew that would race.
                 rival = 1;
@@ -121,8 +136,12 @@ void Hosting::change(Setting setting, int delta) {
         case Setting::Drivers:
             if (pinkSlip())
                 rival = std::clamp(rival + delta, 1, kCrews - 1);
-            else
-                drivers = elimination() ? 1 : std::clamp(drivers + delta, 1, 3);
+            else if (championship()) {
+                const std::vector<int>& lengths = career_.data().championships.races;
+                const int at = int(std::find(lengths.begin(), lengths.end(), races) - lengths.begin());
+                races = lengths[size_t(std::clamp(at + delta, 0, int(lengths.size()) - 1))];
+            } else
+                drivers = oneDriver() ? 1 : std::clamp(drivers + delta, 1, 3);
             break;
         case Setting::Prize:
             prizeTier = std::max(prizeTier + delta, 0);
@@ -190,6 +209,7 @@ Event Hosting::meetRecord() const {
     e.fee = pinkSlip() ? 0 : kHostFee;
     e.carClass = carClass;
     if (elimination()) e.prizePart = kHostedElimination;
+    if (championship()) e.prizePart = kHostedChampionship + races;
     if (criteriaType == 1) e.country = country;
     if (criteriaType == 2) e.make = make;
     return e;

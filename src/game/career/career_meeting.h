@@ -82,6 +82,12 @@ public:
     // The race's side bet (docs/formats/career.md, "Side bets").
     SideBet& sideBet() { return sideBet_; }
     const SideBet& sideBet() const { return sideBet_; }
+    // A championship's next race: no bets on it yet (a side bet just decided
+    // stays until the leader's scene has paid it).
+    void clearBets() {
+        stakes_.fill(0);
+        if (!sideBet_.agreed) sideBet_.clear();
+    }
     // The player's car has a new garage index (a pink slip's car put back).
     void playerCarMoved(int garageIndex);
 

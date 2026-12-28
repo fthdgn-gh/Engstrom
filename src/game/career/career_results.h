@@ -34,7 +34,16 @@ struct RaceOutcome {
     // finished: a circuit's and a sprint's respect take its bonus
     // (RaceRespect::gapBeforeFinish).
     int gap = 0;
+    // A championship: the crews as they came in its last race, which decides
+    // the bets (empty: the places do); left before its end, they are lost.
+    std::vector<int> raceOrder;
+    bool abandoned = false;
 };
+
+// The bets of one race of a championship that has more to come, the crews in
+// the order they came: the side bet decided (BetAftermath pays it), a stake on
+// the winner paid. Returns what it paid, 0 none.
+int settleRaceBets(Career& career, Meeting& meeting, const std::vector<int>& raceOrder);
 
 class RaceResult {
 public:
@@ -60,7 +69,7 @@ public:
     // (and it counts as won). Returns the prize (0 none).
     int payChallenge();
     // The side bet's outcome (false with none).
-    bool sideBetWon() const { return sideBetWon_; }
+    bool sideBetWon() const { return meeting_.sideBet().won; }
     // Leaving the results: the event is closed and the respect applied.
     void close();
 
@@ -68,7 +77,7 @@ private:
     void finishOthers();
     void addFinisher(int driver, float time);
     void judge();
-    void sideBet();
+    std::vector<int> betOrder() const;
     void crewMates();
     void unlocks();
 
@@ -81,7 +90,6 @@ private:
     int winner_ = -1;
     bool notPlaced_ = false;
     float payout_ = 0;  // the winning crew's stake paid out
-    bool sideBetWon_ = false;
 };
 
 } // namespace game::career

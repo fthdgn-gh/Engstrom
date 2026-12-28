@@ -3,6 +3,7 @@
 #include "assets/car/car_tool_settings.h"
 #include "assets/frontend/car_groups.h"
 #include "assets/frontend/high_scores.h"
+#include "assets/frontend/languages.h"
 #include "assets/frontend/profile_save.h"
 #include "core/config_file.h"
 #include "core/game_files.h"
@@ -412,12 +413,13 @@ void CustomScreens::openType(play::FrontEndWindow& w) {
     // It opens on the type of the last race.
     frontend::Menu* menu = w.menus().find("MENU");
     if (!menu) return;
-    const char* action = choices_.type == CustomType::Sprint        ? "sprint"
-                         : choices_.type == CustomType::ShowOff     ? "cruise"
-                         : choices_.type == CustomType::Solo        ? "solo"
-                         : choices_.type == CustomType::FreeRoam    ? "freeroam"
-                         : choices_.type == CustomType::Elimination ? "elimination"
-                                                                    : "race";
+    const char* action = choices_.type == CustomType::Sprint         ? "sprint"
+                         : choices_.type == CustomType::ShowOff      ? "cruise"
+                         : choices_.type == CustomType::Solo         ? "solo"
+                         : choices_.type == CustomType::FreeRoam     ? "freeroam"
+                         : choices_.type == CustomType::Elimination  ? "elimination"
+                         : choices_.type == CustomType::Championship ? "championship"
+                                                                     : "race";
     if (const int i = menu->find(action); i >= 0) menu->select(i);
 }
 
@@ -428,12 +430,13 @@ CustomScreens::Choice CustomScreens::stepType(play::FrontEndWindow& w, frontend:
     const frontend::MenuItem* item = menu ? menu->selectedItem() : nullptr;
     if (!item) return Choice::None;
     const std::string a = core::toLower(item->action);
-    choices_.type = a == "sprint"        ? CustomType::Sprint
-                    : a == "cruise"      ? CustomType::ShowOff
-                    : a == "solo"        ? CustomType::Solo
-                    : a == "freeroam"    ? CustomType::FreeRoam
-                    : a == "elimination" ? CustomType::Elimination
-                                         : CustomType::Race;
+    choices_.type = a == "sprint"         ? CustomType::Sprint
+                    : a == "cruise"       ? CustomType::ShowOff
+                    : a == "solo"         ? CustomType::Solo
+                    : a == "freeroam"     ? CustomType::FreeRoam
+                    : a == "elimination"  ? CustomType::Elimination
+                    : a == "championship" ? CustomType::Championship
+                                          : CustomType::Race;
     if (choices_.type == CustomType::ShowOff) tutorialAsked_ = false;  // asked again for each pick
     return Choice::Enter;
 }
@@ -535,6 +538,12 @@ void CustomScreens::showPage(play::FrontEndWindow& w) {
             select = choices_.opponents > most ? most - 1 : choices_.opponents - 1;
             break;
         }
+        case CustomPage::Races:
+            for (const int n : game::readChampionshipSettings().races) {
+                if (n == choices_.races) select = int(items.size());
+                add(assets::portText("championship.races") + " " + std::to_string(n), float(n));
+            }
+            break;
         case CustomPage::Go:
             break;
     }
@@ -593,6 +602,9 @@ void CustomScreens::pageChanged(play::FrontEndWindow& w) {
         case CustomPage::Cars:
             choices_.opponents = value;
             break;
+        case CustomPage::Races:
+            choices_.races = value;
+            break;
         case CustomPage::Go:
             break;
     }
@@ -644,14 +656,35 @@ void CustomScreens::build() {
     const auto bhp = [this](const std::string& car, int modLevel, int partsLevel) {
         return carBhp(car, modLevel, partsLevel);
     };
+    championship_.reset();
+    if (choices_.type == CustomType::Championship && choices_.players == 1) {
+        const game::ChampionshipSettings settings = game::readChampionshipSettings();
+        championship_ = std::make_unique<game::Championship>(
+            game::championshipRoutes("", game::customRoutes(districtRoutes(lastDistrict_), choices_.type, *unlocks_),
+                                     choices_.races, uint32_t(random_())),
+            choices_.laps, settings.points);
+    }
     race_ = std::make_unique<game::RaceSpec>(
         game::buildCustomRace(choices_, groupCars(), int(cars_.paints.size()), bhp, random_));
     race_->seed = seed_;  // the player's car as the car screen showed it
+    if (championship_) championship_->set(*race_);
     std::string grid;
     for (const game::RaceSpecCar& c : race_->cars) grid += " " + c.car;
     core::logInfo("custom race: " + race_->type + " " + race_->location + ", " + std::to_string(race_->laps) +
                   " laps," + grid + "; HUD colours " +
                   (choices_.dialColour >= 0 ? std::to_string(choices_.dialColour) : std::string("the car's own")));
+}
+
+bool CustomScreens::championshipRaceEnded(const std::vector<int>& places) {
+    if (!championship_ || !race_) return false;
+    if (!places.empty()) championship_->add(places);
+    if (places.empty() || championship_->over()) {
+        championship_.reset();
+        return false;
+    }
+    championship_->set(*race_);
+    core::logInfo("championship: race " + std::to_string(championship_->race() + 1) + ", " + race_->location);
+    return true;
 }
 
 void CustomScreens::stepViews(play::FrontEndWindow& w, float seconds) {
