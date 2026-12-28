@@ -11,6 +11,7 @@ namespace game {
 struct EliminationSettings {
     bool customRace = false;  // a race type of the custom race
     int career = 0;           // one in this many of the career's races that can be; 0 none
+    bool hosting = false;     // a meet type of the career's HOST
 };
 
 // One file's keys over `to`. Throws core::ParseError on a wrong one.

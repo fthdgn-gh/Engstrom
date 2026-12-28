@@ -282,7 +282,9 @@ std::shared_ptr<const CareerData> loadCareerData(const std::string& installDir) 
     if (!configText) throw std::runtime_error("no config/career.toml");
     readCareerConfig(*data, {configText->begin(), configText->end()}, "career.toml");
     data->options = readCareerOptions();
-    data->eliminations = readEliminationSettings().career;
+    const EliminationSettings eliminations = readEliminationSettings();
+    data->eliminations = eliminations.career;
+    data->hostEliminations = eliminations.hosting;
 
     // The cars.
     auto parts = std::make_shared<PartsData>(loadPartsData(installDir));

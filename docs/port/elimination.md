@@ -7,6 +7,7 @@ or `config/elimination.toml`:
 ```toml
 custom_race = true  # ELIMINATION in CUSTOM RACE's race types, under RACE
 career      = 4     # one in this many of the career races that can be one; 0: none
+hosting     = true  # HOST offers them too
 ```
 
 - **Every lap** (`elimination = "lap"`, a circuit): as soon as every other car
@@ -28,6 +29,13 @@ Which ones follows from the event's date, district and route
 nothing of it, and the same event is the same race each time. The flyer and the
 grid say ELIMINATION. Prizes, bets and respect go by place, as in any race; the
 respect for the gap is taken as the first car goes out.
+
+With `hosting` the player can hold one: HOST's race page, whose RACE TYPE the
+game shows but never lets change, offers Elimination after Standard, for a
+circuit or a point-to-point. One driver a crew, and the laps set by the crews
+coming; everything else is as for any hosted meet. Such an event is marked in
+the number of its parts prize, which the game reads only when there is one
+(`career::kHostedElimination`); without the mod it is an ordinary race.
 
 A car that is out takes the last place still free. It pulls up, nothing can hit
 it, and after three seconds an opponent's is gone; the player's race ends with

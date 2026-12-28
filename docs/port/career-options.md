@@ -22,11 +22,12 @@ host-pink-slips = false  # true: HOST offers pink slips; "any": with every crew,
 - **Starting money:** only as a new career begins. The game's bail-out (no car
   and less than $30,000 as the hub opens: made $30,000) gives no more than it,
   else a poorer start would be topped up at once.
-- **Hosted pink slips:** three more MEET TYPES after SPRINT, a pink slip of each
-  type (`game::career::Hosting::pinkSlip`), on the player's own turf unless
-  another LOCATION is picked (that crew's HOST right, as for any meet). CAR
-  CLASS is both cars'; the criterion (country, make) the rival's car's alone,
-  so that the player picks what to race for. On the race's page CREW NUMBER
+- **Hosted pink slips:** RACE TYPE on HOST's race page, which the game shows but
+  never lets change, offers Pink slip after Standard
+  (`game::career::Hosting::Rule`), for any meet type, on the player's own turf
+  unless another LOCATION is picked (that crew's HOST right, as for any meet).
+  CAR CLASS is both cars'; the criterion (country, make) the rival's car's
+  alone, so that the player picks what to race for. CREW NUMBER then
   becomes RIVAL CREW, its leader one-on-one, beside the route and laps. It
   takes what RACE FOR PINKS on the phone does (the crew's PINK SLIP right, fewer
   than three of its cars taken, room in the garage), a car of the class, and

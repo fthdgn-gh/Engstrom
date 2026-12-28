@@ -519,7 +519,10 @@ int main() {
             check(h.prizeTier == 6, "hosting: the prize tier stops at 6 from below");
             Hosting plain(career, s.clock.today);
             plain.change(HS::MeetType, 1), plain.change(HS::MeetType, 1), plain.change(HS::MeetType, 1);
-            check(plain.meetType == 5 && !plain.pinkSlip, "hosting: no pink slips without a mod");
+            plain.startRace();
+            plain.change(HS::Rule, 1);
+            check(plain.meetType == 5 && plain.rules().size() == 1 && plain.rule == Hosting::Rule::Standard,
+                  "hosting: no pink slips without a mod");
         }
 
         const std::vector<uint8_t> bytes = writeCareerSave(s);
@@ -700,6 +703,48 @@ int main() {
         }
     }
     {
+        // Eliminations hosted, where a mod offers them.
+        auto data = madeUpData();
+        data->hostEliminations = true;
+        core::CrtRandom random(5);
+        Career career(data, random);
+        career.startNew("Player");
+        CareerState& s = career.state();
+        s.player.introPending = 0;
+        for (Event& e : s.events) e = Event{};
+        s.player.money = 100000;
+        for (int c = 1; c < kCrews; ++c) s.crews[size_t(c)].rights.fill(1);
+        using HS = Hosting::Setting;
+        Hosting h(career, career.nextFreeDay());
+        h.meetType = 5;
+        h.startRace();
+        h.change(HS::Rule, 1);
+        check(h.rule == Hosting::Rule::Standard, "hosted elimination: not for a sprint");
+        h.meetType = 4;
+        h.startRace();
+        data->options.hostPinkSlips = true;
+        h.change(HS::Rule, 5);
+        const bool pink = h.pinkSlip();
+        h.change(HS::Rule, -1);
+        check(pink && h.elimination(), "hosted elimination: between standard and a pink slip");
+        h.change(HS::Drivers, 1);
+        h.change(HS::Laps, 1);
+        const int coming = h.attendance();
+        check(h.drivers == 1 && h.laps() == std::clamp(coming, 1, 5), "hosted elimination: the laps by the cars");
+        const int slot = h.meetError() == 0 && h.finalError() == 0 ? h.create() : -1;
+        check(slot >= 0 && isElimination(career, s.events[size_t(slot)]), "hosted elimination: made");
+        const CareerState back = readCareerSave(writeCareerSave(s));
+        if (slot >= 0) {
+            Event e = back.events[size_t(slot)];
+            check(isElimination(career, e), "hosted elimination: still one from the save");
+            e.prizePart = 0;
+            const bool plain = !isElimination(career, e);
+            data->hostEliminations = false;
+            check(plain && !isElimination(career, s.events[size_t(slot)]),
+                  "hosted elimination: only so marked, with the mod");
+        }
+    }
+    {
         // Pink slips hosted, where a mod offers them.
         auto data = madeUpData();
         addCareerOptions(data->options, "host-pink-slips = true", "a");
@@ -712,9 +757,12 @@ int main() {
         s.player.money = 100000;
         using HS = Hosting::Setting;
         Hosting h(career, career.nextFreeDay());
-        for (int i = 0; i < 4; ++i) h.change(HS::MeetType, 1);
-        const int best = h.carClass;
-        check(h.pinkSlip && h.meetType == 4 && h.location == 0 && h.attendance() == 1,
+        const int best = career.crewCars(0)[0].carClass;
+        h.carClass = best;
+        h.change(HS::MeetType, 1);
+        h.startRace();
+        h.change(HS::Rule, 1);
+        check(h.pinkSlip() && h.raceType == 4 && h.location == 0 && h.attendance() == 1,
               "hosted pink slip: a circuit on the player's own turf");
         for (int c = 1; c < kCrews; ++c) s.crews[size_t(c)].rights = {1, 1, 0, 0};
         h.rival = 1;
@@ -741,7 +789,7 @@ int main() {
         const bool noHost = h.meetError() == 1;
         h.location = 0;
         h.carClass = 0;
-        const bool noCar = h.meetError() == 8;
+        const bool noCar = h.raceError() == 8;
         h.carClass = best;
         check(raced && noHost && noCar && h.meetError() == 0 && h.raceError() == 0, "hosted pink slip: what stops it");
         // For a make the player's own car is not of.
@@ -755,7 +803,6 @@ int main() {
         }
         check(wanted > 0, "hosted pink slip: a make to race for");
         h.make = wanted;
-        h.startRace();
         h.lapsIndex = 1;
         const int laps = h.laps();
         const int cost = h.trackCost(), money = s.player.money;

@@ -62,7 +62,7 @@ private:
     void showMap(play::FrontEndWindow& w, bool route);
     void colour(play::FrontEndWindow& w, const char* id, uint32_t argb) const;
     std::string routeText(bool shortForm) const;
-    std::string typeText(int type) const;  // "Circuit", "Pink slip: Circuit"
+    std::string ruleText() const;  // RACE TYPE: "Standard", "Elimination", "Pink slip"
     Choice refuse(int error);
 
     gfx::Device& device_;

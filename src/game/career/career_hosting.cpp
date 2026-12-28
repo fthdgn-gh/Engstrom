@@ -1,5 +1,7 @@
 #include "game/career/career_hosting.h"
 
+#include "game/career/career_race.h"
+
 #include <algorithm>
 
 namespace game::career {
@@ -19,6 +21,7 @@ Hosting::Hosting(Career& career, Date date) : career_(career), date_(date) {}
 
 void Hosting::startRace() {
     raceType = meetType;
+    rule = Rule::Standard;
     route = 0;
     lapsIndex = 0;
     drivers = 1;
@@ -54,8 +57,16 @@ float Hosting::routeKm() const {
 }
 
 int Hosting::laps() const {
+    if (elimination()) return raceType == 4 ? std::clamp(attendance(), 1, 5) : 1;
     const auto& laps = career_.data().hostLaps;
     return raceType == 4 && lapsIndex >= 0 && lapsIndex < int(laps.size()) ? laps[size_t(lapsIndex)] : 1;
+}
+
+std::vector<Hosting::Rule> Hosting::rules() const {
+    std::vector<Rule> out{Rule::Standard};
+    if (career_.data().hostEliminations && raceType != 5) out.push_back(Rule::Elimination);
+    if (career_.data().options.hostPinkSlips) out.push_back(Rule::PinkSlip);
+    return out;
 }
 
 void Hosting::change(Setting setting, int delta) {
@@ -63,26 +74,9 @@ void Hosting::change(Setting setting, int delta) {
     // The prize tier stops only at 6 from below: from a location's tier of 7
     // or 8 it rises without end (the game then reads past its table).
     switch (setting) {
-        case Setting::MeetType: {
-            // The three types, then (a mod's) a pink slip of each.
-            const int last = career_.data().options.hostPinkSlips ? 5 : 2;
-            const int at = std::clamp(meetType - 3 + (pinkSlip ? 3 : 0) + delta, 0, last);
-            const bool was = pinkSlip;
-            meetType = 3 + at % 3;
-            pinkSlip = at > 2;
-            if (pinkSlip && !was) {
-                // At first against a crew that would race, for the class of
-                // the player's best car.
-                rival = 1;
-                for (int c = kCrews - 1; c > 0; --c) {
-                    if (rivalWould(c) == 0) rival = c;
-                }
-                float best = 0;
-                for (const CarRecord& r : career_.state().garage) best = std::max(best, r.bhp);
-                carClass = std::clamp(career_.data().classOf(best), 0, 7);
-            }
+        case Setting::MeetType:
+            meetType = std::clamp(meetType + delta, 3, 5);
             break;
-        }
         case Setting::Location:
             location = std::clamp(location + delta, 0, kCrews - 1);
             break;
@@ -98,21 +92,37 @@ void Hosting::change(Setting setting, int delta) {
             carClass = std::clamp(carClass - delta, 0, 7);
             break;
         case Setting::RaceType:
-            if (meetType != 5 || pinkSlip) break;  // only a sprint meet's race changes type
+            if (meetType != 5) break;  // only a sprint meet's race changes type
             raceType = std::clamp(raceType + delta, 3, 5);
             route = 0;
             break;
+        case Setting::Rule: {
+            const std::vector<Rule> offered = rules();
+            const int at = int(std::find(offered.begin(), offered.end(), rule) - offered.begin());
+            const Rule was = rule;
+            rule = offered[size_t(std::clamp(at + delta, 0, int(offered.size()) - 1))];
+            if (rule == was) break;
+            drivers = 1;
+            if (pinkSlip()) {
+                // At first against a crew that would race.
+                rival = 1;
+                for (int c = kCrews - 1; c > 0; --c) {
+                    if (rivalWould(c) == 0) rival = c;
+                }
+            }
+            break;
+        }
         case Setting::Route:
             route = std::max(std::min(route + delta, routeCount() - 1), 0);
             break;
         case Setting::Laps:
-            lapsIndex = std::clamp(lapsIndex + delta, 0, 10);
+            if (!elimination()) lapsIndex = std::clamp(lapsIndex + delta, 0, 10);
             break;
         case Setting::Drivers:
-            if (pinkSlip)
+            if (pinkSlip())
                 rival = std::clamp(rival + delta, 1, kCrews - 1);
             else
-                drivers = std::clamp(drivers + delta, 1, 3);
+                drivers = elimination() ? 1 : std::clamp(drivers + delta, 1, 3);
             break;
         case Setting::Prize:
             prizeTier = std::max(prizeTier + delta, 0);
@@ -125,29 +135,24 @@ int Hosting::meetError() const {
     // docs/formats/career.md, "Hosting": the location crew's HOST right and
     // 1000 respect; a rival car meeting the criterion; the money.
     const CareerState& s = career_.state();
-    const CareerData& d = career_.data();
     int error = 0;
     const CrewState& l = s.crews[size_t(location)];
     if (!l.rights[3] || l.respect < 1000) error = 1;
-    if (pinkSlip && error == 0) {
-        bool car = false;
-        for (const CrewCar& c : career_.crewCars(0)) car |= classFits(c.carClass, carClass);
-        error = s.garage.size() >= size_t(kGarageSize) ? 7 : car ? 0 : 8;
-    }
-    if (pinkSlip ? error == 0 : criteriaType != 0) {
-        int n = 0;
-        for (const CrewCar& c : career_.crewCars(1)) {
-            const CareerCar& info = d.cars[size_t(c.car)];
-            if (criteriaType == 1 && info.country != country) continue;
-            if (criteriaType == 2 && info.make != make) continue;
-            if (!classFits(c.carClass, carClass)) continue;
-            if (meetType == 5 && c.car == kCharger) continue;
-            ++n;
-        }
-        if (n < 1) error = 5;
-    }
+    if (criteriaType != 0 && !rivalCarFits()) error = 5;
     if (s.player.money < trackCost()) error = 2;
     return error;
+}
+
+bool Hosting::rivalCarFits() const {
+    for (const CrewCar& c : career_.crewCars(1)) {
+        const CareerCar& info = career_.data().cars[size_t(c.car)];
+        if (criteriaType == 1 && info.country != country) continue;
+        if (criteriaType == 2 && info.make != make) continue;
+        if (!classFits(c.carClass, carClass)) continue;
+        if (meetType == 5 && c.car == kCharger) continue;
+        return true;
+    }
+    return false;
 }
 
 int Hosting::rivalWould(int crew) const {
@@ -159,7 +164,13 @@ int Hosting::rivalWould(int crew) const {
 
 int Hosting::raceError() const {
     if (career_.state().player.money < trackCost()) return 2;
-    return pinkSlip ? rivalWould(rival) : 0;
+    if (!pinkSlip()) return 0;
+    if (const int error = rivalWould(rival)) return error;
+    if (career_.state().garage.size() >= size_t(kGarageSize)) return 7;
+    bool car = false;
+    for (const CrewCar& c : career_.crewCars(0)) car |= classFits(c.carClass, carClass);
+    if (!car) return 8;
+    return rivalCarFits() ? 0 : 5;
 }
 
 int Hosting::finalError() const {
@@ -172,12 +183,13 @@ Event Hosting::meetRecord() const {
     Event e;
     e.date = date_;
     // A pink slip is the crew's, as one booked on the phone: no fee.
-    e.host = uint8_t(pinkSlip ? rival : 0);
-    e.pinkSlip = pinkSlip ? 1 : 0;
+    e.host = uint8_t(pinkSlip() ? rival : 0);
+    e.pinkSlip = pinkSlip() ? 1 : 0;
     e.location = uint8_t(location);
     e.type = meetType;
-    e.fee = pinkSlip ? 0 : kHostFee;
+    e.fee = pinkSlip() ? 0 : kHostFee;
     e.carClass = carClass;
+    if (elimination()) e.prizePart = kHostedElimination;
     if (criteriaType == 1) e.country = country;
     if (criteriaType == 2) e.make = make;
     return e;
@@ -208,7 +220,7 @@ bool Hosting::comes(int crew, const Event& e) const {
 }
 
 int Hosting::attendance(std::array<bool, kCrews>* coming) const {
-    if (pinkSlip) {
+    if (pinkSlip()) {
         if (coming) {
             coming->fill(false);
             (*coming)[size_t(rival)] = true;
@@ -236,7 +248,7 @@ int Hosting::create() {
     q.used = 1;
     q.type = raceType;
     const std::array<int, 3> p = prizes();
-    if (!pinkSlip) {
+    if (!pinkSlip()) {
         q.prizes = {p[0], p[1], p[2]};
         e.purse = p[0] + p[1] + p[2];
     }
@@ -262,7 +274,7 @@ int Hosting::create() {
         q.laps = 1;
     }
     q.teamRace = q.driversPerCrew > 1 ? 1 : 0;
-    if (pinkSlip) {
+    if (pinkSlip()) {
         q.driversPerCrew = 1;
         q.crews[0] = q.crews[size_t(rival)] = 1;
         q.crewCount = q.cars = 2;

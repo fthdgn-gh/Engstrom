@@ -31,6 +31,9 @@ struct CareerRace {
 // intro. By the event's date, place and route, so that it is the same each
 // time it is looked at and the save (the game's format) holds nothing of it.
 bool isElimination(const Career& career, const Event& event);
+// One the player hosts is marked in the parts prize's number, which the game
+// reads only with a parts prize: the save keeps its own format.
+constexpr int32_t kHostedElimination = 1;
 
 // `routes`: config/record-routes.toml by slot (the route ids' table).
 CareerRace careerRace(const Career& career, const Meeting& meeting, const Meeting::RaceSettings& settings,

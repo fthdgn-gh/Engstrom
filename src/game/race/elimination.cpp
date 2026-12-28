@@ -15,6 +15,10 @@ void addEliminationSettings(EliminationSettings& to, const std::string& text, co
             const auto on = value.value_exact<bool>();
             if (!on) core::configError(value, source, "custom_race: expected true or false");
             to.customRace = *on;
+        } else if (key == "hosting") {
+            const auto on = value.value_exact<bool>();
+            if (!on) core::configError(value, source, "hosting: expected true or false");
+            to.hosting = *on;
         } else if (key == "career") {
             const auto oneIn = value.value_exact<int64_t>();
             if (!oneIn || *oneIn < 0 || *oneIn > kRarest)

@@ -86,8 +86,12 @@ assets::CarLook recordLook(const CarRecord& car, const assets::PartCatalogue& ca
 bool isElimination(const Career& career, const Event& e) {
     const int oneIn = career.data().eliminations;
     const bool raced = e.type == int(EventType::Circuit) || e.type == int(EventType::PointToPoint);
-    if (oneIn <= 0 || !raced || e.host == 0 || e.hostChallenge || e.pinkSlip || e.crewChallenge ||
-        e.race.driversPerCrew > 1 || career.state().player.introPending)
+    if (e.host == 0) {
+        return career.data().hostEliminations && raced && !e.partsPrizeOn && e.prizePart == kHostedElimination &&
+               e.race.driversPerCrew == 1;
+    }
+    if (oneIn <= 0 || !raced || e.hostChallenge || e.pinkSlip || e.crewChallenge || e.race.driversPerCrew > 1 ||
+        career.state().player.introPending)
         return false;
     uint32_t hash = 2166136261u;  // FNV-1a
     for (const int v : {e.date.day, e.date.month, int(e.location), int(e.race.routeId)})
