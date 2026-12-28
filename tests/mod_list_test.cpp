@@ -120,6 +120,34 @@ int main() {
     frontend::ModList saved(tree, same, {"ex", "ex/mods/Rally/Gravel", "ex/mods/Rally/Forest"});
     check(!saved.unsaved() && !saved.changed(), "as saved and loaded: nothing to do");
 
+    // An experimental mod: off when new, with a file or without one; on
+    // only by itself, off along with its pack.
+    write(dir / "lab" / "mod.toml", "id = \"lab\"");
+    write(dir / "lab" / "mods" / "Trial" / "mod.toml", "id = \"trial\"\nexperimental = true");
+    write(dir / "lab" / "mods" / "Steady" / "mod.toml", "id = \"steady\"");
+    const auto labTree = core::scanMods(dir.string());
+    const auto isOn = [](const frontend::ModList& l, const std::string& path) {
+        for (const core::LoadOrderEntry& e : l.order()) {
+            if (e.path == path) return e.enabled;
+        }
+        return false;
+    };
+    const std::string trial = "lab/mods/Trial", steady = "lab/mods/Steady";
+    frontend::ModList fresh(labTree, std::nullopt, {});
+    check(!isOn(fresh, trial) && isOn(fresh, steady), "experimental: off without a file, the others on");
+    frontend::ModList lab(labTree, file, {});
+    check(!isOn(lab, trial) && isOn(lab, steady), "experimental: off when new");
+    lab.toggle("lab");
+    lab.toggle("lab");
+    check(!isOn(lab, trial) && isOn(lab, steady), "experimental: not switched on with its pack");
+    lab.toggle(trial);
+    check(isOn(lab, trial), "experimental: switched on by itself");
+    lab.toggle("lab");
+    check(!isOn(lab, trial) && !isOn(lab, steady), "experimental: off with its pack");
+    std::vector<core::LoadOrderEntry> known = file;
+    known.push_back({trial, true});
+    check(isOn(frontend::ModList(labTree, known, {}), trial), "experimental: a load order that has it on keeps it on");
+
     // A file with a mod before the one it is inside: put right.
     const std::vector<core::LoadOrderEntry> wrong{{"ex/mods/Rally/Gravel", true}, {"loose", true}, {"ex", true}};
     const auto fixedOrder = core::loadOrder(tree, wrong);

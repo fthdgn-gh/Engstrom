@@ -140,7 +140,8 @@ void ModList::toggle(const std::string& path) {
     const core::ModNode* node = core::findModNode(tree_, path);
     if (!node) return;
     if (node->isMod) {
-        // It, and every mod inside it the same.
+        // It, and every mod inside it the same (but an experimental one is
+        // only switched on by itself).
         core::LoadOrderEntry* e = entry(node->path);
         if (!e) return;
         const bool on = !e->enabled;
@@ -148,18 +149,20 @@ void ModList::toggle(const std::string& path) {
         std::vector<const core::ModNode*> mods;
         modsInside(*node, mods);
         for (const core::ModNode* m : mods) {
-            if (core::LoadOrderEntry* inner = entry(m->path)) inner->enabled = on;
+            if (core::LoadOrderEntry* inner = entry(m->path))
+                inner->enabled = on && (inner->enabled || !m->mod.experimental);
         }
     } else {
-        // Every mod inside: on, or off when all are.
+        // Every mod inside: on, or off when all are (the experimental ones
+        // aside: only switched on by themselves).
         std::vector<const core::ModNode*> mods;
         modsInside(*node, mods);
         const bool allOn = std::all_of(mods.begin(), mods.end(), [&](const core::ModNode* m) {
             const core::LoadOrderEntry* e = entry(m->path);
-            return e && e->enabled;
+            return m->mod.experimental || (e && e->enabled);
         });
         for (const core::ModNode* m : mods) {
-            if (core::LoadOrderEntry* e = entry(m->path)) e->enabled = !allOn;
+            if (core::LoadOrderEntry* e = entry(m->path)) e->enabled = !allOn && (e->enabled || !m->mod.experimental);
         }
     }
     resolve();

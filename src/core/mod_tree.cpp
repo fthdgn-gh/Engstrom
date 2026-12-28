@@ -216,7 +216,8 @@ std::vector<LoadOrderEntry> loadOrder(const std::vector<ModNode>& tree,
     }
     for (const std::string& path : modPaths(tree)) {
         if (std::find(named.begin(), named.end(), normalised(path)) != named.end()) continue;
-        out.push_back({path, true, file.has_value(), {}});
+        const ModNode* node = find(tree, normalised(path));
+        out.push_back({path, !node->mod.experimental, file.has_value(), {}});
     }
     return packsFirst(out);
 }
@@ -274,7 +275,7 @@ bool writeLoadOrder(const std::string& modsDir, const std::vector<LoadOrderEntry
         std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
         if (!out) return false;
         out << "# Engstrom's mods, first loaded first: a later mod wins. Written by the MODS screen.\n"
-               "# A mod not listed here is new: it is switched on and loads after these.\n";
+               "# A mod not listed here is new: it is switched on (unless experimental) and loads after these.\n";
         for (const LoadOrderEntry& e : order) {
             out << "\n[[mod]]\npath = " << quoted(e.path) << "\nenabled = " << (e.enabled ? "true" : "false") << "\n";
             if (!e.choices.empty()) {

@@ -35,6 +35,7 @@ struct Mod {
     std::string author;                  // `author`
     std::string description;             // `description`
     std::string engstrom;                // `engstrom`: the oldest Engstrom it runs on ("0.2.1"; none: any)
+    bool experimental = false;           // `experimental = true`: off until the player switches it on
     std::vector<std::string> needs;      // `requires = ["id", ...]`: mods it needs, loaded before it
     std::vector<std::string> conflicts;  // `conflicts = ["id", ...]`: mods it cannot run with
     std::string folder;                  // its folder, absolute
@@ -66,7 +67,8 @@ unsigned layersGeneration();
 // The mods in `modsDir` that load (core/mod_tree.h): load-order.toml's
 // enabled ones in its order (`pack/mod` inside a pack, packs to any
 // depth), then any it does not name (new); without that file every mod,
-// packs' too, a pack's own before its insides, by name. A mod whose
+// packs' too, a pack's own before its insides, by name. A new mod marked
+// experimental waits to be switched on. A mod whose
 // manifest cannot be read, whose requirement is missing, or that conflicts
 // with one loaded before it, is left out (in turn, until none is). What is
 // left out and why, and a requirement loaded after the mod needing it,

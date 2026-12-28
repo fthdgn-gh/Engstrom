@@ -11,7 +11,7 @@
 //
 // load-order.toml keeps every mod it knows, in load order, by its path in
 // the tree, each switched on or off (one off keeps its place). A mod it
-// does not name is new: on, loaded after the others. The MODS screen reads
+// does not name is new: on (off when experimental), loaded after the others. The MODS screen reads
 // the tree and writes the order.
 
 #include "core/layers.h"
@@ -76,8 +76,9 @@ bool writeLoadOrder(const std::string& modsDir, const std::vector<LoadOrderEntry
 
 // The order as it stands: load-order.toml's mods still in the tree, in its
 // order (each named once, by the tree's spelling), then the tree's mods it
-// does not name, enabled and new, in the tree's order. Without the file
-// every mod is enabled, none new. Put through packsFirst.
+// does not name, new, in the tree's order. Without the file none is new.
+// A mod the file does not name is enabled unless it is experimental. Put
+// through packsFirst.
 std::vector<LoadOrderEntry> loadOrder(const std::vector<ModNode>& tree,
                                       const std::optional<std::vector<LoadOrderEntry>>& file);
 // The order with every mod that holds mods (a pack that is a mod too)

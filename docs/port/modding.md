@@ -561,9 +561,10 @@ enabled = false      # switched off: it keeps its place
 ```
 
 A mod the file does not name is new: it is switched on and loads after the
-others (the MODS screen marks it, and its next save lists it). An entry
-whose folder is gone is dropped. Without the file every mod loads, a pack's
-own before its insides, by name; a file that is not TOML is reported and
+others (the MODS screen marks it, and its next save lists it); one marked
+`experimental` is new but off. An entry
+whose folder is gone is dropped. Without the file every mod but the
+experimental ones loads, a pack's own before its insides, by name; a file that is not TOML is reported and
 taken as no file.
 
 `mod.toml`: `id`, `name`, `version`, `author`, `description`,
@@ -578,6 +579,13 @@ it, is left out with that problem
 (`core::resolveMods`), and the MODS screen shows it under the mod. A
 requirement loaded after the mod needing it is reported. To come: reports of
 two mods replacing the same file, and `.zip` mods.
+
+**Experimental** (0.2.5): `experimental = true` in `mod.toml` is for a mod
+still rough: it is installed switched off, and the player switches it on by
+itself on the MODS screen (switching its pack on leaves it off; switching
+the pack off takes it along). A load order that already has it on keeps it
+on. An older Engstrom ignores the key. The name should say so too, as the
+screen shows no other mark (EX's Free Roam is the example).
 
 **Options** (0.2.1): a mod offers choices the player makes on the MODS
 screen. Each choice is a folder, `options/<option>/<choice>/`, mirroring
@@ -621,7 +629,7 @@ says NEW. The folder is read as the screen opens, never while it is up
 - **The tree** (MODS): each level indented, guide lines to its pack.
   SELECT switches a mod and every mod inside it along with it; a pack
   that is no mod switches every mod inside (all on, or all off when they
-  all are). LEFT and RIGHT close and open a
+  all are); an experimental mod is only switched on by itself. LEFT and RIGHT close and open a
   pack. Every change resolves the mods again, so a mod left out by it
   shows its problem at once. Under a mod switched on, a row per option
   (`PALETTE   < NEON >`): SELECT and RIGHT take its next choice, LEFT the

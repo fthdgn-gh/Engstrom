@@ -8,7 +8,8 @@
 //
 // SELECT on a mod switches it, and every mod inside it along with it; on
 // a pack that is no mod, every mod inside: all on, or all off when they
-// all are. LEFT and RIGHT close and open a pack. Under a mod switched on,
+// all are; an experimental mod is only switched on by itself, never along
+// with others. LEFT and RIGHT close and open a pack. Under a mod switched on,
 // a row for each of its options (mod.toml [[option]]): SELECT and RIGHT
 // take its next choice, LEFT the one before. The load order lists the mods
 // that hold none; a mod holding mods loads just before the first of them
