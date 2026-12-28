@@ -4,9 +4,12 @@
 // the player's car (its clock runs for that car), so there the player's car
 // is added as the player's and driven on autopilot.
 //
-//   racecheck <juiced-folder> [--trace <car>] [race numbers...]   (default: all)
+//   racecheck <juiced-folder> [--trace <car>] [--rivals <file>] [race numbers...]   (default: all)
 //
 // --trace prints one car's state (grid order, 0 = pole) every half second.
+// --rivals adds the player's car as the player's, on autopilot, in every race
+// and drives the others by that rivals.toml (docs/port/rivals.md; an empty
+// file: as the game's, against a player).
 
 #include "assets/car/car_dynamics.h"
 #include "assets/frontend/arcade_races.h"
@@ -19,12 +22,16 @@
 #include "game/race/race_session.h"
 #include "game/race/race_spec.h"
 #include "game/race/race_track.h"
+#include "game/race/rivals.h"
 #include "game/race/show_off_zones.h"
 
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
+#include <fstream>
+#include <iterator>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -47,9 +54,17 @@ int main(int argc, char** argv) {
 
         std::vector<int> numbers;
         int trace = -1;
+        std::optional<game::RivalTuning> rivals;
         for (int i = 2; i < argc; ++i) {
             if (std::string(argv[i]) == "--trace" && i + 1 < argc) {
                 trace = std::atoi(argv[++i]);
+            } else if (std::string(argv[i]) == "--rivals" && i + 1 < argc) {
+                const std::string path = argv[++i];
+                std::ifstream file(path);
+                if (!file) throw std::runtime_error("cannot read " + path);
+                const std::string settings((std::istreambuf_iterator<char>(file)), {});
+                rivals.emplace();
+                game::addRivalTuning(*rivals, settings, path);
             } else {
                 numbers.push_back(std::atoi(argv[i]));
             }
@@ -88,16 +103,18 @@ int main(int argc, char** argv) {
                 session.setAiLevel(race->aiLevel);
                 const game::PartsData parts = game::loadPartsData(installDir);
                 const bool showOff = race->type == "ShowOff";
+                const bool withPlayer = showOff || rivals;
+                if (rivals) session.setRivals(*rivals);
                 // The cars as the game makes them: parts, and the looks' body kits (downforce).
                 std::vector<game::RaceEntry> entries = game::arcadeEntries(spec, crews, &parts.catalogue);
                 game::markBodyKit(entries, game::arcadeLooks(spec, entries, parts.carDefs, parts.catalogue,
                                                              game::loadLookTables(installDir)));
                 for (const game::RaceEntry& e : entries) {
                     game::addRaceEntry(session, e, game::loadRaceCar(installDir, e.car, e.parts, &parts),
-                                       showOff && e.player, e.car + (e.player ? "*" : ""));
+                                       withPlayer && e.player, e.car + (e.player ? "*" : ""));
                 }
                 session.placeOnGrid();
-                if (showOff) session.setAutopilot(true);
+                if (withPlayer) session.setAutopilot(true);
                 // Generous time: every lap at 8 m/s plus a minute.
                 const float limit = session.raceDistance() / 100.0f / 8.0f + 60.0f;
                 int finishers = 0;

@@ -347,6 +347,7 @@ void RaceSession::step() {
         s.aiLevel = aiLevel_;
         s.aiLevelThrottle = aiLevelThrottle_;
         s.hard = hardAi_;
+        if (player >= 0 && car.mate == 0) s.rivals = rivals_;
         s.done = car.finished && progressLines_[0].pointToPoint();
         s.averageSlide = car.effects.averageSlide();
         for (size_t w = 0; w < 4; ++w) s.wheelLateral[w] = car.effects.wheels()[w].lateral;

@@ -208,6 +208,9 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
         driver_->setViewed(c.spectated);
         driver_->setAutoGears(c.autoGears);
         driver_->setHardAi(c.hardAi);
+        // A mod's rivals (docs/port/rivals.md): a recording, the attract demo and
+        // a race over the network keep the game's.
+        if (c.race && !c.replay && !c.attract && !c.lan) driver_->setRivals(game::readRivalTuning());
         if (c.secondPlayer) {
             driver_->setSecondPlayer(c.secondPlayer->autoGears, c.secondPlayer->brakeReverses);
             core::logInfo(std::string("split screen: player 2 on pad ") + std::to_string(c.secondPlayer->seat.gamepad) +

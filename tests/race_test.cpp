@@ -1595,6 +1595,64 @@ int main() {
               "AI: HARD raises the base skill to 0.75 x + 0.25");
     }
 
+    {
+        // A mod's rivals (docs/port/rivals.md).
+        game::RivalTuning tuning;
+        game::addRivalTuning(tuning, "skill = -0.2\ncatch-up = 0\n", "a");
+        game::addRivalTuning(tuning, "catch-up = 0.5\nmistakes = 0\n", "b");
+        check(tuning.skill == -0.2f && tuning.catchUp == 0.5f && tuning.easeOff == 1.0f && tuning.mistakes == 0.0f,
+              "rivals.toml: a later file's keys over an earlier one's");
+        bool refused = false;
+        try {
+            game::addRivalTuning(tuning, "skill = 2\n", "c");
+        } catch (const std::exception&) {
+            refused = true;
+        }
+        check(refused, "rivals.toml: wrong values are refused");
+
+        // Far behind the player, looking at once (a step of 20 s).
+        const auto skillBehind = [](const game::RivalTuning& rivals, float& throttle) {
+            game::CarNearby player;
+            player.player = true;
+            player.gap = 20000.0f;  // cm
+            const std::vector<game::CarNearby> cars{player};
+            game::Pace pace;
+            game::Dice dice(1);
+            game::Pace::Input in;
+            in.baseSkill = 0.5f;
+            in.named = true;
+            in.place = 2;
+            in.playerPlace = 1;
+            in.cars = &cars;
+            in.rivals = rivals;
+            pace.update(in, dice, 21.0f, throttle);
+            return pace.skill();
+        };
+        float usual = 1, slower = 1;
+        const float original = skillBehind({}, usual), eased = skillBehind(tuning, slower);
+        check(std::fabs(original - 0.85f) < 1e-5f && usual == 1.0f, "rivals: untouched, the game's catch-up");
+        check(std::fabs(eased - 0.475f) < 1e-5f && std::fabs(slower - 0.95f) < 1e-5f,
+              "rivals: less skill, throttle and catch-up as the mod says");
+
+        const auto mistakesMade = [](float often) {
+            game::Mistakes mistakes;
+            game::Dice dice(7);
+            int made = 0;
+            for (int i = 0; i < 60 * 600; ++i) {
+                game::DriverDecision d;
+                d.steering = 0.3f;
+                game::Mistakes::Input in;
+                in.speed = in.forward = 30.0f;
+                in.named = true;
+                in.often = often;
+                made += mistakes.update(d, in, dice, 1.0f / 60.0f) != game::Mistakes::Began::None;
+            }
+            return made;
+        };
+        const int none = mistakesMade(0), usualCount = mistakesMade(1), many = mistakesMade(4);
+        check(none == 0 && usualCount > 0 && many > usualCount, "rivals: mistakes none, as the game's and more often");
+    }
+
     std::printf("%s (%d failure(s))\n", failures ? "FAILED" : "passed", failures);
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }

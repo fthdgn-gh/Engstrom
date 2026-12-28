@@ -67,6 +67,7 @@ add_library(engstrom_game STATIC
     race/race_track.cpp
     race/ghost_run.cpp
     race/replay.cpp
+    race/rivals.cpp
     race/route_line.cpp
     race/car_light.cpp
     race/lamp_grid.cpp

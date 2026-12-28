@@ -137,6 +137,7 @@ physics::VehicleControls AiDriver::drive(physics::Vehicle& car, const Situation&
     p.aiLevel = s.aiLevel;
     p.aiLevelThrottle = s.aiLevelThrottle;
     p.hard = s.hard;
+    p.rivals = s.rivals;
     p.mode = mode_.mode();
     p.cars = s.neighbours;
     pace_.update(p, dice_, seconds, next_.throttle);
@@ -149,6 +150,7 @@ physics::VehicleControls AiDriver::drive(physics::Vehicle& car, const Situation&
     m.place = s.place;
     m.playerPlace = s.playerPlace;
     m.hard = s.hard;
+    m.often = s.rivals.mistakes;
     m.every = mode_.mistakeInterval();
     m.forced = mode_.exhausted(named);
     const Mistakes::Began began = mistakes_.update(next_, m, dice_, seconds);

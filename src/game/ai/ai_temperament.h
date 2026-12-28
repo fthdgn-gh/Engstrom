@@ -7,6 +7,7 @@
 
 #include "game/ai/ai_controls.h"
 #include "game/ai/ai_traffic.h"
+#include "game/race/rivals.h"
 #include "physics/vehicle.h"
 
 #include <cstdint>
@@ -107,6 +108,7 @@ public:
         float skillBonus = 0;           // added with the level (a career side bet's rival)
         bool hard = false;              // the HARD difficulty
         int mode = 2;                   // DriverMode's
+        RivalTuning rivals;             // a mod's, for the player's rivals
         const std::vector<CarNearby>* cars = nullptr;
     };
     // Sets this frame's skill (which the next frame's speed uses) and scales
@@ -134,6 +136,7 @@ public:
         bool hard = false;    // the HARD difficulty
         float every = 40.5f;  // DriverMode's interval
         bool forced = false;  // DriverMode::exhausted: a spin as soon as it steers at speed
+        float often = 1;      // RivalTuning::mistakes: times as often, 0 none
     };
     // Overrides the decision while a mistake lasts. Returns which mistake
     // began this step, if one did.

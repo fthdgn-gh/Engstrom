@@ -12,6 +12,7 @@
 #include "game/ai/ai_temperament.h"
 #include "game/ai/ai_traffic.h"
 #include "game/race/race_progress.h"
+#include "game/race/rivals.h"
 #include "physics/vehicle.h"
 
 #include <array>
@@ -51,6 +52,7 @@ public:
         float aiLevel = 0;              // the race's AILevel (arcade file, hundredths of skill)
         float aiLevelThrottle = 0.25f;  // a negative level's share on the throttle (the career intro: 0.1)
         bool hard = false;              // the A.I. DIFFICULTY option is HARD
+        RivalTuning rivals;             // a mod's, for the player's rivals (docs/port/rivals.md)
         float averageSlide = 0;         // the car's wheels' average slide (the wheel effects')
         // The wheel effects' lateral slip fraction of wheels 0-3 (0 off the
         // ground), and whether the car lies on its side.

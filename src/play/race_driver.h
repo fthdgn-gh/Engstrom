@@ -133,6 +133,7 @@ public:
         session_.setCareerGrid(careerGrid_);
         session_.setAutoGears(autoGears_);
         session_.setHardAi(hardAi_);
+        session_.setRivals(rivals_);
         session_.startCountdown(startHold);
         replaying_ = replay != nullptr;
         recording_ = false;
@@ -331,6 +332,10 @@ public:
     void setHardAi(bool on) {
         hardAi_ = on;
         session_.setHardAi(on);
+    }
+    void setRivals(const game::RivalTuning& tuning) {
+        rivals_ = tuning;
+        session_.setRivals(tuning);
     }
     // The STEERING WHEEL page's USE STEERING WHEEL and USE SPEED DEPENDENT STEERING.
     void setWheel(bool wheel, bool speedDependent, bool multiTurn = false) {
@@ -597,6 +602,7 @@ private:
     float nitrousWait_ = 0, nitrousFill_ = 0;
     float aiLevel_ = 0.0f;
     float aiLevelThrottle_ = 0.25f;
+    game::RivalTuning rivals_;
     bool careerGrid_ = false;
     bool autoGears_ = true, hardAi_ = false;
     int heat_ = 0;

@@ -255,6 +255,12 @@ The row is there only when a mod brings some; EX's Challenge Series does.
 A mod switches on the ghost of the player's best run, and picks its colour,
 with a `config/ghosts.toml`: [ghosts.md](ghosts.md). EX's Ghosts does.
 
+## Rivals
+
+A mod makes the opponents slower or quicker, with more or less catch-up and
+mistakes, with a `config/rivals.toml`: [rivals.md](rivals.md). EX's Rivals
+does.
+
 ## Game modes
 
 A mode mod appears where the game offers its own: Time Trial, for one,
@@ -442,8 +448,8 @@ times are never compared with stock ones.
 
 ## More places to mod
 
-- **Opponents:** skills, the rubber band, aggression and mistakes (all
-  data in the port: `docs/formats/opponents.md`).
+- **Opponents:** skill, the rubber band and mistakes: done
+  ([rivals.md](rivals.md)). Later perhaps aggression and nitro.
 - **Cameras:** chase distances and field of view, new views (a bumper
   camera, TV-style replay cameras) as data, their movement in Lua.
 - **Weather and time of day:** the tracks' atmosphere files

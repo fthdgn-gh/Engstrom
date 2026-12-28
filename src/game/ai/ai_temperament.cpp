@@ -38,6 +38,7 @@ constexpr float kHardEaseOff = 0.1f;      // ... on HARD
 constexpr float kEaseOffFrom = 10.0f;     // m ahead of the player where easing off starts ...
 constexpr float kEaseOffFull = 150.0f;    // ... and is full
 constexpr float kEaseOffThrottle = 0.2f;  // of it off the throttle too
+constexpr float kRivalThrottle = 0.25f;   // a mod's lower skill's share on the throttle (AILevel's)
 
 // Mistakes.
 constexpr float kCalm = 5.0f;           // s after a mistake before the next
@@ -231,12 +232,12 @@ void Pace::update(const Input& in, Dice& dice, float seconds, float& throttle) {
     const int playerPlace = in.playerPlace > 0 ? in.playerPlace : kNoPlayerPlace;
     if (playerPlace < sampledPlace_) {
         // Behind the player: catch up.
-        const float catchUp = in.hard ? kHardCatchUp : kCatchUp;
+        const float catchUp = (in.hard ? kHardCatchUp : kCatchUp) * in.rivals.catchUp;
         skill_ += sampledGap_ <= kCatchUpRange ? sampledGap_ / kCatchUpRange * catchUp : catchUp;
     } else {
         // Ahead: ease off the further the player is behind.
         const float behind = -sampledGap_;
-        const float most = in.hard ? kHardEaseOff : kEaseOff;
+        const float most = (in.hard ? kHardEaseOff : kEaseOff) * in.rivals.easeOff;
         float ease = most;
         if (behind <= kEaseOffFull)
             ease = behind > kEaseOffFrom ? (behind - kEaseOffFrom) / (kEaseOffFull - kEaseOffFrom) * most : 0.0f;
@@ -247,6 +248,9 @@ void Pace::update(const Input& in, Dice& dice, float seconds, float& throttle) {
     const float level = in.aiLevel * 0.01f;
     skill_ += level + in.skillBonus;
     if (level < 0.0f) throttle *= 1.0f + level * in.aiLevelThrottle;
+    // A mod's: as an AILevel of its own.
+    skill_ += in.rivals.skill;
+    if (in.rivals.skill < 0.0f) throttle *= 1.0f + in.rivals.skill * kRivalThrottle;
     skill_ = std::clamp(skill_, 0.0f, 1.0f);
     throttle = std::clamp(throttle, 0.0f, 1.0f);
 }
@@ -254,6 +258,7 @@ void Pace::update(const Input& in, Dice& dice, float seconds, float& throttle) {
 Mistakes::Began Mistakes::update(DriverDecision& d, const Input& in, Dice& dice, float seconds) {
     spunOut_ = false;
     if (left_ == 0.0f) {
+        if (in.often <= 0.0f) return Began::None;  // a mod's rivals make none
         // Ready for one: a chance each frame while steering at speed.
         float every = in.every;
         if (in.forced)
@@ -262,6 +267,7 @@ Mistakes::Began Mistakes::update(DriverDecision& d, const Input& in, Dice& dice,
             every *= kGenericRarer;
         if (in.named && in.playerPlace > 0 && in.playerPlace < in.place) every *= kNamedRarer;
         if (in.named && in.hard) every *= kHardRarer;
+        every /= in.often;
         if (std::fabs(d.steering) > kMistakeSteering && in.speed > kMistakeSpeed && dice.roll() * every < seconds) {
             spin_ = dice.roll() < kSpinChance || in.forced;
             left_ = (spin_ ? kSpinTime : kWobbleTime) + kCalm;

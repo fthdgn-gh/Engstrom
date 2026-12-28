@@ -275,6 +275,9 @@ public:
     // plays it back as recorded.
     void setHardAi(bool on) { hardAi_ = on; }
     bool hardAi() const { return hardAi_; }
+    // How hard the player's rivals drive (docs/port/rivals.md): not their crew
+    // mates, nor anyone in a race without the player.
+    void setRivals(const RivalTuning& tuning) { rivals_ = tuning; }
 
     // Show Off (game::ShowOff, the game's race type 4): `minutes` of play
     // for the player's car alone; laps end nothing, time up ends the run.
@@ -475,6 +478,7 @@ private:
     float resetCooldown_ = 0;
     float aiLevel_ = 0;
     float aiLevelThrottle_ = 0.25f;
+    RivalTuning rivals_;
     bool careerGrid_ = false;
     std::array<int, 9> contacts_{};
     std::vector<Standing> beforeFinish_;
