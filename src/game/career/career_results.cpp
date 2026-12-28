@@ -301,13 +301,14 @@ int RaceResult::payOut() {
     for (size_t i = 0; i < places_.size() && i < 3 && int(i) < q.crewCount; ++i) {
         const int c = places_[i].crew;
         if (c == 0) {
-            winnings += float(q.prizes[i]);
-            s.player.winnings += q.prizes[i];
+            const int prize = career_.data().options.prize(q.prizes[i]);
+            winnings += float(prize);
+            s.player.winnings += prize;
         }
         if (meeting_.stakes()[size_t(c)] != 0 && i == 0) {
             winnings += payout_;
             career_.stats().betPayouts += int(std::lround(payout_));
-            s.player.betPrizes += q.prizes[i];
+            s.player.betPrizes += career_.data().options.prize(q.prizes[i]);
         }
     }
     const int amount = int(winnings);
@@ -328,7 +329,8 @@ int RaceResult::payChallenge() {
     int32_t& won = s.crews[e.host].challengeWon[e.challenge];
     if (won) return 0;
     won = 1;
-    const int prize = career_.data().crews[e.host].challenges[e.challenge].reward;
+    const CareerData& d = career_.data();
+    const int prize = d.options.prize(d.crews[e.host].challenges[e.challenge].reward);
     career_.addMoney(prize);
     for (const Meeting::GridEntry& g : meeting_.grid()) {
         if (g.crew == 0 && g.car < int(s.garage.size())) s.garage[size_t(g.car)].won += float(prize);

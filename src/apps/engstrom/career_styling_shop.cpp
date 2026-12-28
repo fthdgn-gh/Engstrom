@@ -114,7 +114,7 @@ bool CareerStylingShop::isPrototype() const {
 
 void CareerStylingShop::showPrice(play::FrontEndWindow& carMenu) {
     for (const char* id : {"PRICE", "PRICEBOX"}) carMenu.screen().setVisible(id, priced_);
-    carMenu.screen().setText("PRICE", priced_ ? careerMoney(price_) : std::string());
+    carMenu.screen().setText("PRICE", priced_ ? careerMoney(career_->price(price_)) : std::string());
 }
 
 CareerStylingShop::Choice CareerStylingShop::open(const std::string& kind, play::FrontEndWindow& w,
@@ -171,11 +171,11 @@ void CareerStylingShop::close(const std::string& kind, play::FrontEndWindow& car
 // --- buymod ----------------------------------------------------------------------------------
 
 bool CareerStylingShop::canBuy() const {
-    return career_ && career_->state().player.money >= price_;
+    return career_ && career_->state().player.money >= career_->price(price_);
 }
 
 std::string CareerStylingShop::buyText() const {
-    return "\n" + line(1829) + " " + careerMoney(price_) + "\n\n\n" + line(86);
+    return "\n" + line(1829) + " " + careerMoney(career_->price(price_)) + "\n\n\n" + line(86);
 }
 
 CareerStylingShop::Choice CareerStylingShop::answer(bool yes) {
@@ -191,7 +191,7 @@ CareerStylingShop::Choice CareerStylingShop::answer(bool yes) {
         }
         return Choice::None;
     }
-    game::career::payStyling(*career_, r, price_);
+    game::career::payStyling(*career_, r, career_->price(price_));
     if (kind_ == "careerwheels") r.rimColoured = 0;  // a new rim shows its own colour
     if (kind_ == "careerneon" && neonRemove_) {
         r.visual[9] = -1;

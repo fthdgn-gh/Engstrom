@@ -266,6 +266,12 @@ A mod makes the opponents slower or quicker, with more or less catch-up and
 mistakes, with a `config/rivals.toml`: [rivals.md](rivals.md). EX's Rivals
 does.
 
+## Career options
+
+A mod changes the career's prize money, prices and respect with a
+`config/career-options.toml`: [career-options.md](career-options.md). EX's
+Career Options does.
+
 ## Accessibility
 
 A mod changes the colours that carry a meaning (good, caution, bad) and makes

@@ -187,7 +187,7 @@ void fillCareerFlyer(play::FrontEndWindow& w, game::career::Career& career, cons
         text("FLYERLAPS", line(1819));
         s.setMultiline("FLYERLAPS", true);
     }
-    const std::string fee = e.fee == 0 ? line(165) : careerMoney(e.fee);
+    const std::string fee = e.fee == 0 ? line(165) : careerMoney(career.feeOf(e));
     text("EVENTFEE", fee);
     text("EVENTPLAYERFEE", fee);
 }

@@ -49,7 +49,7 @@ int cappedCarValue(const CarRecord& car, const CareerData& data) {
 }
 
 int sellValue(const CarRecord& car, const CareerData& data, float repair) {
-    const float value = float(carValue(car, data));
+    const float value = float(carValue(car, data)) * data.options.prices;
     const float a = value * 0.7f - repair * 3.0f;
     return int(std::max(a, value * 0.2f));
 }
@@ -67,7 +67,7 @@ float repairCost(const CarRecord& car, const CareerData& data, float bodyDamage)
     if (car.nitroTank != 15.0f && car.parts[size_t(C::Nitro)] != -1)
         c += float(int(std::min(partCost(data, int(C::Nitro), car.parts[size_t(C::Nitro)]), 15000.0f) * 0.1f));
     if (c > 0.0f) c = std::clamp(c, 500.0f, 25000.0f);
-    return c;
+    return c * data.options.prices;
 }
 
 float bodyDamage(const CarRecord& car) {

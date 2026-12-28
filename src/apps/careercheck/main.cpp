@@ -17,6 +17,8 @@
 //       (made up; with --race driven by the AI), its results and respect,
 //       repairs, tuning packs, styling, the dealer; checks every car, the
 //       events and a save that reads back the same after each.
+//   ... --options <file>: with a mod's config/career-options.toml
+//       (docs/port/career-options.md).
 //
 // Reads only; never writes a profile.
 
@@ -736,7 +738,14 @@ int main(int argc, char** argv) {
             }
             return 0;
         }
-        const auto data = loadCareerData(argv[1]);
+        auto loaded = std::make_shared<CareerData>(*loadCareerData(argv[1]));
+        for (int i = 3; i + 1 < argc; ++i) {
+            if (std::string(argv[i]) != "--options") continue;
+            const auto text = core::GameFiles::readFile(argv[i + 1]);
+            if (!text) throw std::runtime_error(std::string("no ") + argv[i + 1]);
+            game::career::addCareerOptions(loaded->options, {text->begin(), text->end()}, argv[i + 1]);
+        }
+        const std::shared_ptr<const CareerData> data = loaded;
         if (std::string(argv[2]) == "--new") {
             const uint32_t seed = argc > 3 && argv[3][0] != '-' ? uint32_t(std::strtoul(argv[3], nullptr, 10)) : 1;
             const int days = argc > 4 && argv[4][0] != '-' ? std::atoi(argv[4]) : 365;

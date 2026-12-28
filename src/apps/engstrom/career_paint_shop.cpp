@@ -51,7 +51,7 @@ void CareerPaintShop::beginVisit() {
 
 void CareerPaintShop::showPrice(play::FrontEndWindow& carMenu) {
     for (const char* id : {"PRICE", "PRICEBOX"}) carMenu.screen().setVisible(id, priced_);
-    carMenu.screen().setText("PRICE", priced_ ? careerMoney(price_) : std::string());
+    carMenu.screen().setText("PRICE", priced_ && career_ ? careerMoney(career_->price(price_)) : std::string());
     if (career_) carMenu.screen().setText("FRAME_CASH", careerMoney(career_->state().player.money));
 }
 
@@ -167,7 +167,7 @@ CareerPaintShop::Choice CareerPaintShop::stepLayers(play::FrontEndWindow& w, fro
         return Choice::Go;
     }
     if (code != C::Select || !item) return Choice::None;
-    if (career_->state().player.money < price_) {
+    if (career_->state().player.money < career_->price(price_)) {
         sounds.play("NO");
         boxLine_ = 1884;
         return Choice::Refused;
@@ -263,7 +263,7 @@ CareerPaintShop::Choice CareerPaintShop::stepChart(play::FrontEndWindow& w, fron
     }
     // The base (or a shiny layer chosen with no more money than its price:
     // billed as a base change); else the shine next.
-    if (layer_ == 0 || career_->state().player.money <= price_) {
+    if (layer_ == 0 || career_->state().player.money <= career_->price(price_)) {
         if (!billed_[0]) bill_ += 1000;
         billed_[0] = true;
         go_ = "back";
@@ -377,17 +377,17 @@ CareerPaintShop::Choice CareerPaintShop::stepRimColours(play::FrontEndWindow& w,
 // --- the boxes -------------------------------------------------------------------------------
 
 bool CareerPaintShop::canBuyRimColour() const {
-    return career_ && career_->state().player.money >= 500;
+    return career_ && career_->state().player.money >= career_->price(500);
 }
 
 std::string CareerPaintShop::askText() const {
     switch (question_) {
         case Question::BuyPaint:
-            return line(1786) + "\n " + careerMoney(bill_) + " \n" + line(86);
+            return line(1786) + "\n " + careerMoney(career_->price(bill_)) + " \n" + line(86);
         case Question::LoseChanges:
             return line(1931) + "\n" + line(86);
         default:
-            return "\n" + line(1829) + " " + careerMoney(500) + "\n\n\n" + line(86);
+            return "\n" + line(1829) + " " + careerMoney(career_->price(500)) + "\n\n\n" + line(86);
     }
 }
 
@@ -397,9 +397,10 @@ CareerPaintShop::Choice CareerPaintShop::answer(bool yes) {
     switch (question_) {
         case Question::BuyPaint: {
             // Paid whatever the money (it stops at 0).
-            career_->addMoney(-bill_);
-            r.invested += float(bill_);
-            career_->state().player.carSpending = int(float(career_->state().player.carSpending) + float(bill_));
+            const int bill = career_->price(bill_);
+            career_->addMoney(-bill);
+            r.invested += float(bill);
+            career_->state().player.carSpending = int(float(career_->state().player.carSpending) + float(bill));
             if (layer_ == 1) r.unknown50 = 1;
             if (layer_ == 2) r.unknown54 = 1;
             bill_ = 0;
@@ -414,14 +415,16 @@ CareerPaintShop::Choice CareerPaintShop::answer(bool yes) {
             changed();
             go_ = "custmenu";
             return Choice::Go;
-        default:
-            career_->addMoney(-500);
-            r.invested += 500.0f;
-            career_->state().player.carSpending += 500;
+        default: {
+            const int bill = career_->price(500);
+            career_->addMoney(-bill);
+            r.invested += float(bill);
+            career_->state().player.carSpending += bill;
             career_->garageChanged();
             priced_ = false;
             go_ = "back";
             return Choice::Go;
+        }
     }
 }
 

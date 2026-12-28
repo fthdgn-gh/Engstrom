@@ -55,7 +55,7 @@ public:
     bool menuShown() const { return menuShown_; }
     bool inMenu() const { return step_ == Step::Idle; }
     int shownStake() const;  // BET_CASH (0: none)
-    int checkCarPrice() const { return 500 * (bet().rival + 2); }
+    int checkCarPrice() const { return career_.price(500 * (bet().rival + 2)); }
 
     struct Item {
         enum class Kind { Accept, Decline, Lower, Raise, CheckCar, BackOut, Offer, Yes };

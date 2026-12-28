@@ -81,6 +81,7 @@ int BetTalk::shownStake() const {
 
 void BetTalk::respect(int amount, int line) {
     // At once, never below 0, with its popup.
+    amount = career_.data().options.respect(amount);
     career_.changeRespect(bet().rival, amount);
     popups_.push_back({bet().rival, amount, line});
 }

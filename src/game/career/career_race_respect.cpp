@@ -19,6 +19,8 @@ constexpr size_t kGainedPlace = 1777, kLostPlace = 1778, kImprovingLead = 1779, 
                  kDroppingBack = 1782, kWinningBet = 1783, kLosingBet = 1784, kDamageCaused = 1785;
 constexpr size_t kSuffixSt = 37, kSuffixTh = 40;
 
+using respect::Cat;
+
 bool sprintRace(const Meeting& meeting) {
     return meeting.event().race.type == int(EventType::Sprint);
 }
@@ -75,12 +77,16 @@ bool RaceRespect::shownAtFinish() const {
     return runs(meeting_) && !career_.state().player.introPending;
 }
 
+float RaceRespect::earned(respect::Cat category, float change) const {
+    return career_.data().options.respect(category, change);
+}
+
 int RaceRespect::bestCar() const {
-    return int(respect::bestCar(career_).value);
+    return int(earned(Cat::BestCar, respect::bestCar(career_).value));
 }
 
 int RaceRespect::collection() const {
-    return int(respect::collection(career_).value);
+    return int(earned(Cat::CarCollection, respect::collection(career_).value));
 }
 
 int RaceRespect::playerPlace(const std::vector<RaceSession::Standing>& cars,
@@ -123,22 +129,23 @@ int RaceRespect::sum(const RaceSession& session, const std::vector<RaceSession::
     int total = 0;
     for (int c = 1; c < kCrews; ++c) {
         if (e.pinkSlip)
-            total += int(respect::illegal(career_, c, p, e.host));
+            total += int(earned(Cat::Illegal, respect::illegal(career_, c, p, e.host)));
         else if (showOff)
-            total += int(respect::showOff(career_, c, score, e.host));
+            total += int(earned(Cat::Cruise, respect::showOff(career_, c, score, e.host)));
         else if (sprint_)
-            total += int(respect::sprint(career_, c, p, crews, sprintBonus_));
+            total += int(earned(Cat::Sprint, respect::sprint(career_, c, p, crews, sprintBonus_)));
         else
-            total += int(respect::circuit(career_, c, p, crews, q.type == int(EventType::PointToPoint), circuitBonus_));
+            total += int(earned(Cat::Circuit, respect::circuit(career_, c, p, crews,
+                                                               q.type == int(EventType::PointToPoint), circuitBonus_)));
         // A race the player drives without having entered it (open).
-        if (!meeting_.entered()) total += int(respect::crewRace(career_, c, p, crews));
-        total += int(respect::damage(career_, c, float(knocks[size_t(c)])));
+        if (!meeting_.entered()) total += int(earned(Cat::Crew, respect::crewRace(career_, c, p, crews)));
+        total += int(earned(Cat::Damage, respect::damage(career_, c, float(knocks[size_t(c)]))));
     }
     // A side bet, as it stands, with the seventh crew's respect alone.
     const SideBet& bet = meeting_.sideBet();
     if (bet.agreed && !bet.pinkSlip) {
         const bool winning = crewPlace < respect::crewPlace(cars, bet.rival, meeting_.driversPerCrew());
-        total += int(respect::sideBet(career_, 7, winning, meeting_.stakePercent()));
+        total += int(earned(Cat::Bets, respect::sideBet(career_, 7, winning, meeting_.stakePercent())));
     }
     // Rounded to fives (toward 0) past 10.
     if (std::abs(total) > 10) total = 5 * (total / 5);

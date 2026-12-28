@@ -184,7 +184,7 @@ std::vector<TuningPack> tuningPacks(const CarRecord& original, const CareerData&
         TuningPack p;
         p.classNumber = c + 1;
         p.bhp = r.bhp;
-        p.price = r.price;
+        p.price = float(data.options.price(int(r.price)));
         p.topSpeed = r.spd, p.acceleration = r.acc, p.braking = r.brk, p.handling = r.hnd;
         p.parts = r.slots;
         packs.push_back(p);

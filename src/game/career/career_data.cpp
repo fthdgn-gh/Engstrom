@@ -280,6 +280,7 @@ std::shared_ptr<const CareerData> loadCareerData(const std::string& installDir) 
     const auto configText = core::GameFiles::readConfig("career.toml");
     if (!configText) throw std::runtime_error("no config/career.toml");
     readCareerConfig(*data, {configText->begin(), configText->end()}, "career.toml");
+    data->options = readCareerOptions();
 
     // The cars.
     auto parts = std::make_shared<PartsData>(loadPartsData(installDir));

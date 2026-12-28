@@ -112,7 +112,7 @@ void CareerDealer::showValues(play::FrontEndWindow& w) {
         const auto& stock = career_->state().dealer.stock;
         if (shown_ < 0 || shown_ >= int(stock.size())) return;
         const game::career::StockCar& c = stock[size_t(shown_)];
-        used = c.used, condition = c.condition, bhp = c.bhp, drive = c.drive, value = c.price;
+        used = c.used, condition = c.condition, bhp = c.bhp, drive = c.drive, value = career_->price(c.price);
     } else {
         // An own car: Used; Good, or Poor when damaged; its sell value.
         if (shown_ < 0 || shown_ >= int(rows_.size())) return;
@@ -254,14 +254,15 @@ void CareerDealer::openBuy(play::FrontEndWindow& w) {
     s.setVisible("MESSAGE", false);
     s.setText("CASHVAL", careerMoney(career_->state().player.money));
     s.setText("DATE", careerDate(career_->state().clock.today, strings_));
-    s.setText("PRICEVAL", careerMoney(c.price));
+    s.setText("PRICEVAL", careerMoney(career_->price(c.price)));
     s.setText("SEL_TEXT", line(459));
     bought_ = false;
 }
 
 std::string CareerDealer::price() const {
     const auto& stock = career_->state().dealer.stock;
-    return chosen_ >= 0 && chosen_ < int(stock.size()) ? careerMoney(stock[size_t(chosen_)].price) : std::string();
+    return chosen_ >= 0 && chosen_ < int(stock.size()) ? careerMoney(career_->price(stock[size_t(chosen_)].price))
+                                                       : std::string();
 }
 
 CareerDealer::BuyChoice CareerDealer::stepBuy(play::FrontEndWindow& w, frontend::UiCode code,
@@ -277,7 +278,7 @@ CareerDealer::BuyChoice CareerDealer::stepBuy(play::FrontEndWindow& w, frontend:
     const auto& st = career_->state();
     const auto& stock = st.dealer.stock;
     if (chosen_ < 0 || chosen_ >= int(stock.size())) return BuyChoice::None;
-    if (st.player.money < stock[size_t(chosen_)].price) {
+    if (st.player.money < career_->price(stock[size_t(chosen_)].price)) {
         sounds.play("NO");
         return BuyChoice::NoCash;
     }

@@ -22,6 +22,13 @@ const game::career::RouteRef* chosenRoute(const game::career::CareerData& d, con
     return h.route >= 0 && h.route < int(list.size()) ? &list[size_t(h.route)] : nullptr;
 }
 
+// "$3k", as the game writes a prize here; a mod's prices may need the rest: "$2.25k".
+std::string thousands(int dollars) {
+    char text[32];
+    std::snprintf(text, sizeof text, "$%gk", double(dollars) / 1000.0);
+    return text;
+}
+
 } // namespace
 
 CareerHostScreens::CareerHostScreens(gfx::Device& device, std::string gameDir, const std::vector<std::string>& strings,
@@ -211,7 +218,8 @@ void CareerHostScreens::showRace(play::FrontEndWindow& w) {
     const auto prizes = h.prizes();
     for (int i = 0; i < 3; ++i) {
         s.setText("PRIZEMONEYTEXT" + std::to_string(i + 1),
-                  std::to_string(i + 1) + line(37 + i) + " $" + core::withThousands(prizes[size_t(i)]));
+                  std::to_string(i + 1) + line(37 + i) + " $" +
+                      core::withThousands(career_->data().options.prize(prizes[size_t(i)])));
     }
     s.setText("COSTVALUE", careerMoney(h.trackCost()));
     s.setText("CASHVALUE", careerMoney(career_->state().player.money));
@@ -277,7 +285,7 @@ void CareerHostScreens::showSummary(play::FrontEndWindow& w) {
     s.setText("RACE1NUMCREW", std::to_string(h.drivers));
     const auto prizes = h.prizes();
     const char* ids[3] = {"RACE11ST", "RACE12ND", "RACE13RD"};
-    for (int i = 0; i < 3; ++i) s.setText(ids[i], "$" + std::to_string(prizes[size_t(i)] / 1000) + "k");
+    for (int i = 0; i < 3; ++i) s.setText(ids[i], thousands(career_->data().options.prize(prizes[size_t(i)])));
     s.setText("COSTVALUE", careerMoney(h.trackCost()));
     const int error = h.finalError();
     s.setText("CASHVALUE", careerMoney(career_->state().player.money));

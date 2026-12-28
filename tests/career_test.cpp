@@ -632,6 +632,61 @@ int main() {
                   stakeResult(quitOnHost) == R::Won && stakeResult(quitOnClient) == R::Lost,
               "online pink slip: the race left: first home, the host gone or quit on, else lost");
     }
+    {
+        // A mod's career options: the game's amounts without one, the
+        // factors where money and respect are quoted.
+        const CareerOptions own;
+        check(own.price(12345) == 12345 && own.prize(7001) == 7001 && own.respect(-35) == -35,
+              "career options: none changes nothing");
+        CareerOptions o;
+        addCareerOptions(o, "prizes = 1.5\nprices = 0.75", "a");
+        addCareerOptions(o, "respect-gain = 1.5\nrespect-loss = 0.5", "b");
+        check(o.prize(3000) == 4500 && o.price(500) == 375, "career options: money");
+        using Cat = game::career::respect::Cat;
+        check(o.respect(20) == 30 && o.respect(Cat::Circuit, -20.0f) == -10.0f &&
+                  o.respect(Cat::CarCollection, -20.0f) == -30.0f,
+              "career options: respect, the car collection's alike both ways");
+        int refused = 0;
+        for (const char* wrong : {"prices = 0", "prizes = \"high\"", "respect-loss = -1", "money = 2"}) {
+            try {
+                addCareerOptions(o, wrong, "wrong");
+            } catch (const std::exception&) {
+                ++refused;
+            }
+        }
+        check(refused == 4, "career options: wrong keys and values refused");
+
+        // A car bought, repaired and sold in a career of dearer prices.
+        auto data = madeUpData();
+        core::CrtRandom random(3);
+        const auto plain = std::make_shared<CareerData>(*data);
+        data->options.prices = 1.5f;
+        Career career(data, random);
+        career.startNew("Player");
+        CareerState& s = career.state();
+        s.player.money = 10000000;
+        StockCar stock;
+        stock.car = 5, stock.price = 20000;
+        s.dealer.stock.assign(1, stock);
+        check(career.buyCar(0) == Career::Deal::Done && s.player.money == 10000000 - 30000,
+              "career options: a car costs the price quoted");
+        CarRecord worn = s.garage.back();
+        worn.tyreWear = 1.0f;
+        const float repair = repairCost(worn, *data, 0), plainRepair = repairCost(worn, *plain, 0);
+        check(repair == plainRepair * 1.5f && repair > 0, "career options: repairs");
+        check(std::abs(sellValue(worn, *data, repair) - int(1.5f * float(sellValue(worn, *plain, plainRepair)))) <= 1,
+              "career options: a car sells by the same prices");
+
+        // Respect given as the results give it.
+        data->options.respectGain = 1.5f, data->options.respectLoss = 0.5f;
+        s.crews[2].respect = s.crews[3].respect = 500;
+        s.crews[2].pending[size_t(Cat::Circuit)] = 20;
+        s.crews[3].pending[size_t(Cat::Circuit)] = -20;
+        career.applyRespect(2);
+        career.applyRespect(3);
+        career.commitRespect();
+        check(s.crews[2].respect == 530 && s.crews[3].respect == 490, "career options: a race's respect");
+    }
     std::printf("%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;
 }

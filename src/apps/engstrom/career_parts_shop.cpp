@@ -272,7 +272,7 @@ CareerPartsShop::Choice CareerPartsShop::stepMakers(play::FrontEndWindow& w, pla
         const assets::PerformancePart* p = d.parts->catalogue.find(PC(category_), part_);
         price_ = p ? p->cost : 0;
         buying_ = Buying::Part;
-        carMenu.screen().setText("PRICE", careerMoney(price_));
+        carMenu.screen().setText("PRICE", careerMoney(career_->price(price_)));
         for (const char* id : {"PRICE", "PRICEBOX"})
             carMenu.screen().setVisible(id, true);  // set each frame: it is shown
     }
@@ -323,7 +323,7 @@ void CareerPartsShop::showMeters(play::FrontEndWindow& meters) {
 // --- The purchase ------------------------------------------------------------------------
 
 bool CareerPartsShop::canBuy() const {
-    return career_ && career_->state().player.money >= price_;
+    return career_ && career_->state().player.money >= career_->price(price_);
 }
 
 bool CareerPartsShop::classChanges() const {
@@ -333,7 +333,7 @@ bool CareerPartsShop::classChanges() const {
 
 std::string CareerPartsShop::buyText() const {
     const game::career::CareerData& d = career_->data();
-    std::string text = "\n" + line(1829) + " " + careerMoney(price_) + "\n";
+    std::string text = "\n" + line(1829) + " " + careerMoney(career_->price(price_)) + "\n";
     if (newBhp_ > 0.0f) {
         if (classChanges()) text += "\n" + line(676) + " " + line(604 + std::clamp(d.classOf(newBhp_), 0, 7)) + "\n";
         text += line(675) + " " + std::to_string(int(newBhp_)) + "\n" + line(86);
@@ -346,7 +346,7 @@ std::string CareerPartsShop::buyText() const {
 void CareerPartsShop::buy() {
     const game::career::CareerData& d = career_->data();
     game::career::CarRecord& r = car();
-    game::career::payStyling(*career_, r, price_);
+    game::career::payStyling(*career_, r, career_->price(price_));
     // A part fitted; the ride height is already on; the chip set.
     if (buying_ == Buying::Part) game::career::fitPart(r, category_, part_, d);
     if (buying_ == Buying::Chip) {
@@ -411,7 +411,7 @@ void CareerPartsShop::openDrive(const std::string& kind, play::FrontEndWindow& w
     }
     for (const char* id : {"HEIGHTSLIDER", "CHIPSLIDER", "GEARSLIDER"}) s.setValue(id, slider_);
     for (const char* id : {"PRICE", "PRICEBOX"}) carMenu.screen().setVisible(id, priced);
-    carMenu.screen().setText("PRICE", careerMoney(price_));
+    carMenu.screen().setText("PRICE", careerMoney(career_->price(price_)));
 }
 
 CareerPartsShop::Choice CareerPartsShop::stepDrive(const std::string& kind, play::FrontEndWindow& w,
@@ -435,7 +435,7 @@ CareerPartsShop::Choice CareerPartsShop::stepDrive(const std::string& kind, play
             const assets::PerformancePart& p = d.parts->catalogue.of(PC::Exhaust)[size_t(part_)];
             s.setText("NAME", p.text);
             price_ = p.cost;
-            carMenu.screen().setText("PRICE", careerMoney(price_));
+            carMenu.screen().setText("PRICE", careerMoney(career_->price(price_)));
             if (sel != shown_) {
                 // The highlighted exhaust on the car (and in its record).
                 shown_ = sel;
@@ -529,7 +529,7 @@ CareerPartsShop::Choice CareerPartsShop::stepDrive(const std::string& kind, play
         go_ = back;
         return Choice::Go;
     }
-    if (career_->state().player.money < 500) {
+    if (career_->state().player.money < career_->price(500)) {
         sounds.play("NO");
         boxLine_ = 1884;
         return Choice::Refused;
@@ -549,13 +549,13 @@ void CareerPartsShop::showGearMeters(play::FrontEndWindow& meters) {
 }
 
 std::string CareerPartsShop::gearsText() const {
-    return line(1829) + " " + careerMoney(500) + "\n" + line(86);
+    return line(1829) + " " + careerMoney(career_->price(500)) + "\n" + line(86);
 }
 
 void CareerPartsShop::buyGears() {
     // Paid whatever the money now (it stops at 0); the gearbox slot fitted.
     game::career::CarRecord& r = car();
-    game::career::payStyling(*career_, r, 500);
+    game::career::payStyling(*career_, r, career_->price(500));
     r.parts[size_t(PC::Gearbox)] = 1;
     career_->garageChanged();
 }
@@ -585,7 +585,8 @@ void CareerPartsShop::openGearboxes(play::FrontEndWindow& w) {
         } else {
             const assets::GearboxVariant& v = list[size_t(n - 1)];
             const bool owned = r.gearboxOwned & (1u << (n - 1));
-            item.caption = core::toUpper(v.name) + (owned ? std::string() : "  " + careerMoney(v.price));
+            item.caption =
+                core::toUpper(v.name) + (owned ? std::string() : "  " + careerMoney(career_->price(v.price)));
             if (!game::career::gearboxUnlocked(career_->state().player, model, n)) item.value = -1.0f;
         }
         if (item.value == 0.0f) item.value = 1.0f;
@@ -623,7 +624,7 @@ CareerPartsShop::Choice CareerPartsShop::stepGearboxes(const frontend::MenuItem*
         return Choice::Go;
     }
     gearbox_ = n;
-    if (career_->state().player.money < list[size_t(n - 1)].price) {
+    if (career_->state().player.money < career_->price(list[size_t(n - 1)].price)) {
         sounds.play("NO");
         boxLine_ = 1884;
         return Choice::Refused;
@@ -636,14 +637,14 @@ std::string CareerPartsShop::gearboxText() const {
     const std::vector<assets::GearboxVariant> list = variants();
     if (gearbox_ < 1 || gearbox_ > int(list.size())) return std::string();
     const assets::GearboxVariant& v = list[size_t(gearbox_ - 1)];
-    return core::toUpper(v.name) + " " + careerMoney(v.price) + "\n" + line(86);
+    return core::toUpper(v.name) + " " + careerMoney(career_->price(v.price)) + "\n" + line(86);
 }
 
 void CareerPartsShop::buyGearbox() {
     const std::vector<assets::GearboxVariant> list = variants();
     if (!career_ || gearbox_ < 1 || gearbox_ > int(list.size())) return;
     game::career::CarRecord& r = car();
-    game::career::payStyling(*career_, r, list[size_t(gearbox_ - 1)].price);
+    game::career::payStyling(*career_, r, career_->price(list[size_t(gearbox_ - 1)].price));
     r.gearboxOwned = uint8_t(r.gearboxOwned | (1u << (gearbox_ - 1)));
     r.gearboxFitted = uint8_t(gearbox_);
     career_->garageChanged();

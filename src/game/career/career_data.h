@@ -8,6 +8,7 @@
 
 #include "assets/car/car_defs.h"
 #include "assets/career/career_files.h"
+#include "game/career/career_options.h"
 #include "game/career/career_state.h"
 #include "game/race/race_car.h"
 
@@ -89,6 +90,7 @@ struct CareerData {
     std::vector<int> hostTrackCosts, hostLaps;
     std::vector<int> phonePrices;  // by phone model 0..5
     std::vector<std::array<int, 3>> hostPrizeTiers;
+    CareerOptions options;  // config/career-options.toml (a mod's)
     // cmsflyers.txt: each crew's flyer text colour (0xAARRGGBB) and the
     // player's colours by crew logo.
     std::array<uint32_t, kCrews> flyerColours{};

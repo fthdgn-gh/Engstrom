@@ -27,7 +27,7 @@ void Hosting::startRace() {
 
 int Hosting::trackCost() const {
     const auto& costs = career_.data().hostTrackCosts;
-    return location >= 0 && location < int(costs.size()) ? costs[size_t(location)] : 0;
+    return location >= 0 && location < int(costs.size()) ? career_.price(costs[size_t(location)]) : 0;
 }
 
 std::array<int, 3> Hosting::prizes() const {

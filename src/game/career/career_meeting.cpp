@@ -63,7 +63,7 @@ bool Meeting::canEnter() const {
     if (!host.rights[1] && e.type != int(EventType::ShowOff) && !e.crewChallenge) return false;
     const Entry x = career_.entry(e);
     if (!x.allowed || x.reason == 0 || x.reason == 1 || x.reason == 7) return false;
-    return s.player.money >= e.fee || e.host == 0;
+    return s.player.money >= career_.feeOf(e) || e.host == 0;
 }
 
 bool Meeting::canWatch() const {
@@ -83,7 +83,7 @@ bool Meeting::enter() {
     if (e.host != 0) {
         const Entry x = career_.entry(e);
         if (x.allowed && x.reason != 0 && x.reason != 1 && x.reason != 7)
-            s.player.money = std::max(0, s.player.money - e.fee);
+            s.player.money = std::max(0, s.player.money - career_.feeOf(e));
     }
     // The host's pink slips: one fewer in a quarter of entries.
     CrewState& host = s.crews[e.host];
@@ -355,7 +355,7 @@ void Meeting::leave() {
     Event& e = event();
     if ((e.hostChallenge || e.pinkSlip || e.crewChallenge) && e.host != 0) {
         const int respect = career_.state().crews[e.host].respect;
-        career_.changeRespect(e.host, e.hostChallenge ? 980 - respect : -35);
+        career_.changeRespect(e.host, e.hostChallenge ? 980 - respect : career_.data().options.respect(-35));
     }
     e.closed = 1;
     career_.sampleHistory();

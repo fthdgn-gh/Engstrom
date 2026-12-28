@@ -347,7 +347,7 @@ CareerPhoneScreens::ChooseChoice CareerPhoneScreens::stepChoose(play::FrontEndWi
 
 int CareerPhoneScreens::priceOf(int model) const {
     const auto& prices = career_->data().phonePrices;
-    return model >= 0 && model < int(prices.size()) ? prices[size_t(model)] : 0;
+    return model >= 0 && model < int(prices.size()) ? career_->price(prices[size_t(model)]) : 0;
 }
 
 std::string CareerPhoneScreens::price() const {

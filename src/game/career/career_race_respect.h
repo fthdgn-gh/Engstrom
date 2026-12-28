@@ -9,6 +9,7 @@
 
 #include "game/career/career.h"
 #include "game/career/career_meeting.h"
+#include "game/career/career_respect.h"
 #include "game/hud/respect_feed.h"
 
 #include <array>
@@ -46,6 +47,8 @@ private:
     // The player's crew's place (0 first): a sprint's by its points, else
     // its last car's; -1 until every car has crossed the start.
     int playerPlace(const std::vector<RaceSession::Standing>& cars, const std::vector<int>* seriesPoints) const;
+    // A term as this career gives it (CareerOptions).
+    float earned(respect::Cat category, float change) const;
     int sum(const RaceSession& session, const std::vector<RaceSession::Standing>& cars, int place);
     void feed(const RaceSession& session, const std::vector<RaceSession::Standing>& cars, int place, float seconds);
     void say(size_t line, bool good, bool clear = false);

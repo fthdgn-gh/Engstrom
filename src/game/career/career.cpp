@@ -206,7 +206,7 @@ void Career::applyRespect(int crew) {
     CrewState& c = state_.crews[size_t(crew)];
     int after = c.respect;
     for (int k = 0; k < assets::kRespectCategories; ++k) {
-        const float v = c.pending[size_t(k)];
+        const float v = data_->options.respect(assets::RespectCategory(k), c.pending[size_t(k)]);
         if (v == 0.0f) continue;
         if (std::fabs(v) >= 1.0f)
             notes_.push_back({v > 0 ? RespectNote::Kind::Up : RespectNote::Kind::Down, k, crew, v, c.respect});
@@ -543,7 +543,7 @@ Entry Career::entry(const Event& e) const {
     if (state_.garage.empty() && showOff) return {false, 2};
     if (!host.rights[0] && !e.crewChallenge && !(showOff && e.host <= 4)) return {false, 3};
     if (e.race.driversPerCrew > mates) return {true, 7};
-    if (state_.player.money < e.fee) return {true, 4};
+    if (state_.player.money < feeOf(e)) return {true, 4};
     if (!host.rights[1] && !e.crewChallenge) return {true, host.rights[0] && !showOff ? 0 : 6};
     const int drivers = e.race.driversPerCrew;
     if (countCars(0, e, e.country, 0, 0) < drivers || countCars(0, e, 0, e.make, 0) < drivers ||
@@ -926,15 +926,16 @@ Career::Deal Career::buyCar(int stock) {
     Dealer& d = state_.dealer;
     if (stock < 0 || stock >= int(d.stock.size())) return Deal::NoMoney;
     const StockCar s = d.stock[size_t(stock)];
-    if (state_.player.money < s.price) return Deal::NoMoney;
+    const int cost = price(s.price);
+    if (state_.player.money < cost) return Deal::NoMoney;
     if (state_.garage.size() >= size_t(kGarageSize)) return Deal::GarageFull;
     CarRecord r = newCarRecord(*data_, s.car);
     r.base = r.metallic = r.pearl = s.base;
     computePower(r, *data_);
     if (stock == viewedStock_) addRaceDamage(r, viewedDamage_);
-    r.invested += float(s.price);
-    state_.player.carSpending += s.price;
-    addMoney(-s.price);
+    r.invested += float(cost);
+    state_.player.carSpending += cost;
+    addMoney(-cost);
     state_.garage.push_back(r);
     d.stock.erase(d.stock.begin() + stock);
     viewedStock_ = -1;
@@ -970,8 +971,10 @@ int Career::hubOpened() {
     PlayerState& p = state_.player;
     // The bail-out.
     if (state_.garage.empty()) {
-        if (p.money >= 30000) return 0;
-        p.money = 30000;
+        // (Dearer cars: enough for the same one.)
+        const int enough = std::max(30000, price(30000));
+        if (p.money >= enough) return 0;
+        p.money = enough;
         return 1955 + (random_.next() & 3);
     }
     // The free repair: a car fit to race, or one the player can afford to

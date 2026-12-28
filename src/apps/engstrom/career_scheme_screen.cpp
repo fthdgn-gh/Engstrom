@@ -183,7 +183,7 @@ CareerSchemeScreen::Choice CareerSchemeScreen::step(play::FrontEndWindow& w, fro
         return Choice::Box;
     }
     saving_ = false;
-    cost_ = cost();
+    cost_ = career_->price(cost());
     if (career_->state().player.money > cost_) {
         text_ = line(1917) + "\n" + "\n " + careerMoney(cost_) + " \n" + "\n" + line(86);
         return Choice::Ask;

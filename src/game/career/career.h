@@ -216,6 +216,10 @@ public:
     SessionStats& stats() { return stats_; }
     // Money in or out (never below 0), counted in the session's totals.
     void addMoney(int amount);
+    // What the game's price comes to in this career (CareerOptions).
+    int price(int amount) const { return data_->options.price(amount); }
+    // The entry fee the player pays.
+    int feeOf(const Event& e) const { return price(e.fee); }
 
     // --- Events the phone books ("The phone")
     enum class Special { HostChallenge, PinkSlip, CrewChallenge };

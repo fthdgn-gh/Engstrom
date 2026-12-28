@@ -120,7 +120,7 @@ void CareerEventScreens::meetingPanel(play::FrontEndWindow& w) {
     // The location crew's district (its first circuit's).
     const auto& place = d.crews[size_t(std::min<int>(e.location, game::career::kCrews - 1))].file;
     s.setText("LOCATION", line(575 + (place.circuits.empty() ? 0 : d.districtOf(place.circuits[0].track))));
-    const int prize = e.race.prizes[0];
+    const int prize = d.options.prize(e.race.prizes[0]);
     s.setText("PRIZE", " " + (prize != 0 ? careerMoney(prize) : line(432)));
     // The route: its number (a reversed one " 1 Reversed" .. " 4 Reversed",
     // 1.0's format; 1.1's is Open), or the type. ROUTE is the layout's "ROUTE:".
@@ -154,7 +154,7 @@ void CareerEventScreens::stepMap(float seconds) {
 }
 
 std::string CareerEventScreens::feeText() const {
-    return meeting_ ? careerMoney(meeting_->event().fee) : std::string();  // no space: "Fee:$5,000"
+    return meeting_ ? careerMoney(career_->feeOf(meeting_->event())) : std::string();  // no space: "Fee:$5,000"
 }
 
 bool CareerEventScreens::enter() {
@@ -512,7 +512,7 @@ void CareerEventScreens::openResults(play::FrontEndWindow& w) {
             if (g.crew != place.crew || m > 3) continue;
             s.setText("DRIVER" + n + std::to_string(m++), g.name);
         }
-        const int prize = meeting_->event().race.prizes[size_t(i)];
+        const int prize = career_->data().options.prize(meeting_->event().race.prizes[size_t(i)]);
         s.setText("BET" + n, careerMoney(prize));  // the place's prize, whoever came there
     }
     s.setText("DATE", careerDate(st.clock.today, strings_));

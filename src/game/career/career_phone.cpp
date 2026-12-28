@@ -300,7 +300,8 @@ bool CareerPhone::choose(int answer) {
                 reply(6, 0);
             } else {
                 const int r = s.crews[size_t(v)].respect;
-                respect_ = {v, -25.0f, float(r) - 25.0f};
+                const float lost = float(career_.data().options.respect(-25));
+                respect_ = {v, lost, float(r) + lost};
                 respectPending_ = true;
                 reply(5, 0);
             }
