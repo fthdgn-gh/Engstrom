@@ -807,7 +807,7 @@ int main() {
         const auto ways = game::championshipRoutes("", {"x_r1", "x_r1_rev", "x_r2_rev", "x_r2"}, 4, 9);
         check(ways[0].substr(0, 4) != ways[1].substr(0, 4), "championship: another road before the same one reversed");
 
-        game::Championship c({"x_r1", "x_p2p"}, 4, {10, 8, 6});
+        game::Championship c({"x_r1", "x_p2p"}, {4}, {10, 8, 6});
         game::RaceSpec spec;
         c.set(spec);
         const bool first = spec.location == "x_r1" && spec.type == "Circuit" && spec.laps == 4 && c.standings().empty();
@@ -819,7 +819,17 @@ int main() {
         check(c.over() && c.points(0) == 16 && c.points(1) == 18 && c.points(2) == 14 && c.points(3) == 0 &&
                   c.standings() == std::vector<int>({1, 0, 2, 3}),
               "championship: the points added up");
-        game::Championship level({"a", "b"}, 1, {10, 8});
+        {
+            game::Championship each({"a_r1", "a_r2", "a_r3"}, {5, 2}, {10});
+            std::string laps;
+            for (; !each.over(); each.add({1})) {
+                game::RaceSpec spec;
+                each.set(spec);
+                laps += std::to_string(spec.laps);
+            }
+            check(laps == "522", "championship: each race its own laps");
+        }
+        game::Championship level({"a", "b"}, {1}, {10, 8});
         level.add({1, 2});
         level.add({2, 1});
         check(level.standings() == std::vector<int>({1, 0}), "championship: level, the last race decides");

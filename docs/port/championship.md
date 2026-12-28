@@ -22,9 +22,8 @@ points      = [10, 8, 6, 4, 2, 1]  # by place, the winner's first
   last race is ahead.
 - **Leaving** a race with ABANDON RACE ends the championship.
 
-**Custom race**: the number of races, then a district and a route for each (the
-title says which race), the laps of each circuit (no page when all are
-point-to-points), the time, the weather and the number of cars. The pages of
+**Custom race**: the number of races, then a district, a route and, on a
+circuit, the laps for each (the title says which race), the time, the weather and the number of cars. The pages of
 races 2 on start on a route drawn in the first one's district.
 
 **Career**: a rival crew's circuit or point-to-point with one driver a crew,

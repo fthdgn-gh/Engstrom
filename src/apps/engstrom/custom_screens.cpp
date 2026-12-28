@@ -464,6 +464,7 @@ void CustomScreens::openSetup(play::FrontEndWindow& w) {
     if (choices_.type == CustomType::Championship) {
         page_ = CustomPage::Races;
         cupRoutes_.clear();
+        cupLaps_.clear();
         cupRace_ = 0;
         cupSeed_ = uint32_t(random_());
     }
@@ -493,8 +494,9 @@ int CustomScreens::districtOf(const std::string& route) {
 
 void CustomScreens::openCupRace(size_t race) {
     // The race's district and route as chosen, else drawn in the first one's
-    // district; the pages start on them.
+    // district; the pages start on them (and the laps on the race's before).
     cupRace_ = race;
+    if (race < cupLaps_.size()) choices_.laps = cupLaps_[race];
     std::string route = race < cupRoutes_.size() ? cupRoutes_[race] : std::string();
     if (route.empty() && !cupRoutes_.empty()) {
         const std::string& first = cupRoutes_.front();
@@ -509,9 +511,9 @@ void CustomScreens::openCupRace(size_t race) {
 }
 
 void CustomScreens::showPage(play::FrontEndWindow& w) {
-    // Which of a championship's races its district and route are for.
-    const bool cup =
-        choices_.type == CustomType::Championship && (page_ == CustomPage::District || page_ == CustomPage::Route);
+    // Which of a championship's races its district, route and laps are for.
+    const bool cup = choices_.type == CustomType::Championship &&
+                     (page_ == CustomPage::District || page_ == CustomPage::Route || page_ == CustomPage::Laps);
     if (cup || cupTitle_) {
         w.screen().setText("TITLE", w.screen().caption(2) + (cup ? "  " + std::to_string(cupRace_ + 1) + "/" +
                                                                        std::to_string(choices_.races)
@@ -655,9 +657,12 @@ CustomScreens::Choice CustomScreens::stepSetup(play::FrontEndWindow& w, frontend
     pageChanged(w);
     if (code == frontend::UiCode::Back) {
         sounds.play("CLICK");
-        if (choices_.type == CustomType::Championship && page_ == CustomPage::District && cupRace_ > 0) {
-            openCupRace(cupRace_ - 1);
-            page_ = CustomPage::Route;
+        if (choices_.type == CustomType::Championship &&
+            (page_ == CustomPage::TimeOfDay || (page_ == CustomPage::District && cupRace_ > 0))) {
+            // The end of the race before: its laps, or its point-to-point route.
+            openCupRace(page_ == CustomPage::District ? cupRace_ - 1 : cupRace_);
+            page_ =
+                game::routeKind(choices_.route) == game::RouteKind::PointToPoint ? CustomPage::Route : CustomPage::Laps;
             showPage(w);
             return Choice::None;
         }
@@ -671,14 +676,17 @@ CustomScreens::Choice CustomScreens::stepSetup(play::FrontEndWindow& w, frontend
     const frontend::Menu* menu = w.menus().find("MENU");
     if (!menu || !menu->selectedItem()) return Choice::None;
     sounds.play("CLICK");
-    bool p2p = game::routeKind(choices_.route) == game::RouteKind::PointToPoint;
+    const bool p2p = game::routeKind(choices_.route) == game::RouteKind::PointToPoint;
     if (choices_.type == CustomType::Championship) {
         if (page_ == CustomPage::Races) {
             cupRoutes_.resize(std::min(cupRoutes_.size(), size_t(choices_.races)));
+            cupLaps_.resize(std::min(cupLaps_.size(), size_t(choices_.races)));
             openCupRace(0);
-        } else if (page_ == CustomPage::Route) {
+        } else if (page_ == CustomPage::Laps || (page_ == CustomPage::Route && p2p)) {
             cupRoutes_.resize(std::max(cupRoutes_.size(), cupRace_ + 1));
             cupRoutes_[cupRace_] = choices_.route;
+            cupLaps_.resize(cupRoutes_.size(), choices_.laps);
+            cupLaps_[cupRace_] = choices_.laps;
             if (cupRace_ + 1 < size_t(choices_.races)) {
                 openCupRace(cupRace_ + 1);
                 page_ = CustomPage::District;
@@ -686,9 +694,6 @@ CustomScreens::Choice CustomScreens::stepSetup(play::FrontEndWindow& w, frontend
                 return Choice::None;
             }
         }
-        // (No laps to choose when every race is a point-to-point.)
-        p2p = std::all_of(cupRoutes_.begin(), cupRoutes_.end(),
-                          [](const std::string& r) { return game::routeKind(r) == game::RouteKind::PointToPoint; });
     }
     CustomPage next = game::nextCustomPage(choices_.type, page_, p2p, choices_.players);
     if (shared_ && next == CustomPage::Cars) next = CustomPage::Go;  // the LAN game has no opponents
@@ -723,7 +728,7 @@ void CustomScreens::build() {
     championship_.reset();
     if (choices_.type == CustomType::Championship && choices_.players == 1) {
         const game::ChampionshipSettings settings = game::readChampionshipSettings();
-        championship_ = std::make_unique<game::Championship>(cupRoutes_, choices_.laps, settings.points);
+        championship_ = std::make_unique<game::Championship>(cupRoutes_, cupLaps_, settings.points);
     }
     race_ = std::make_unique<game::RaceSpec>(
         game::buildCustomRace(choices_, groupCars(), int(cars_.paints.size()), bhp, random_));

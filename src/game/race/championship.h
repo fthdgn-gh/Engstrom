@@ -35,8 +35,9 @@ std::vector<std::string> championshipRoutes(const std::string& first, std::vecto
 
 class Championship {
 public:
-    // `laps`: a circuit's (a point-to-point has one).
-    Championship(std::vector<std::string> routes, int laps, std::vector<int> pointsByPlace);
+    // `laps`: each race's on a circuit (a point-to-point has one); the last
+    // for any races after them.
+    Championship(std::vector<std::string> routes, std::vector<int> laps, std::vector<int> pointsByPlace);
 
     int races() const { return int(routes_.size()); }
     int race() const { return race_; }  // the one being run (0 first); races() once over
@@ -54,7 +55,7 @@ public:
 
 private:
     std::vector<std::string> routes_;
-    int laps_ = 1;
+    std::vector<int> laps_;
     std::vector<int> pointsByPlace_;
     int race_ = 0;
     std::vector<int> points_, lastPlaces_;

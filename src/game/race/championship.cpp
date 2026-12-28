@@ -99,15 +99,15 @@ std::vector<std::string> championshipRoutes(const std::string& first, std::vecto
     return out;
 }
 
-Championship::Championship(std::vector<std::string> routes, int laps, std::vector<int> pointsByPlace)
-    : routes_(std::move(routes)), laps_(laps), pointsByPlace_(std::move(pointsByPlace)) {}
+Championship::Championship(std::vector<std::string> routes, std::vector<int> laps, std::vector<int> pointsByPlace)
+    : routes_(std::move(routes)), laps_(std::move(laps)), pointsByPlace_(std::move(pointsByPlace)) {}
 
 void Championship::set(RaceSpec& spec) const {
     if (over()) return;
     spec.location = routes_[size_t(race_)];
     const bool pointToPoint = routeKind(spec.location) == RouteKind::PointToPoint;
     spec.type = pointToPoint ? "P2P" : "Circuit";
-    spec.laps = pointToPoint ? 1 : laps_;
+    spec.laps = pointToPoint || laps_.empty() ? 1 : laps_[std::min(size_t(race_), laps_.size() - 1)];
 }
 
 void Championship::add(const std::vector<int>& places) {

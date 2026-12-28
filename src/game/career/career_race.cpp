@@ -186,7 +186,7 @@ Championship careerChampionship(const Career& career, const Event& e, const std:
     const int laps = e.host == 0 && circuit ? std::max<int>(1, e.race.laps)
                      : !circuit             ? 2
                                             : std::max(2, (e.race.laps + 1) / 2);
-    return Championship(worlds, laps, career.data().championships.points);
+    return Championship(worlds, {laps}, career.data().championships.points);
 }
 
 CareerRace careerRace(const Career& career, const Meeting& meeting, const Meeting::RaceSettings& settings,

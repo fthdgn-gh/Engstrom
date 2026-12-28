@@ -214,8 +214,9 @@ private:
     core::GameFiles uiFiles_;  // ui.dat (the logos)
     std::unique_ptr<game::RaceSpec> race_;
     std::unique_ptr<game::Championship> championship_;
-    // Its setup: each race's route as chosen, and the one being chosen.
+    // Its setup: each race's route and laps as chosen, and the one being chosen.
     std::vector<std::string> cupRoutes_;
+    std::vector<int> cupLaps_;
     size_t cupRace_ = 0;
     uint32_t cupSeed_ = 1;   // draws the suggestions
     bool cupTitle_ = false;  // the title says which race
