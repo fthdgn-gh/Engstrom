@@ -153,7 +153,8 @@ only by receiving the searchers' broadcast, and that never arrives. So
 `EngstromActivity` holds a multicast lock while in the foreground
 (`onResume`/`onPause`), with the `CHANGE_WIFI_MULTICAST_STATE` permission.
 It also holds a Wi-Fi lock (`WIFI_MODE_FULL_LOW_LATENCY`, or
-`FULL_HIGH_PERF` before API 29), which keeps the radio awake: without it a
+`FULL_HIGH_PERF` before API 29; it needs the `WAKE_LOCK` permission, missing
+until 0.2.5, so the lock was refused), which keeps the radio awake: without it a
 host still appears, but slowly, because the radio only takes in broadcasts
 at its power-save wake-ups. Gameplay is unicast and needs neither.
 Found on the console test (2026-12-11): a PC-hosted three-way race worked,
