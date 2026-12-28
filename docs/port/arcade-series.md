@@ -3,7 +3,7 @@
 More arcade races a mod brings (the original has none of this): five to a
 series, on a row of their own under ARCADE. Engstrom has the rules and the
 menus but no series of its own: without a mod's the row is not there. EX's
-Arcade Remix has 75 races. The data is a mod's `config/arcade-series.toml`,
+Arcade Remix has 75 races, its Crew Showdown 40. The data is a mod's `config/arcade-series.toml`,
 parsed by `assets::loadArcadeSeries` (`src/assets/frontend/challenge_series.h`),
 in the same shape as the [Challenge Series](challenge-series.md), whose windows
 and pictures it shares.
@@ -51,12 +51,19 @@ colour  = [20, 60, 170]
 neon    = [0, 120, 255]
 skill   = -20                # the opponents', -100 to 100 (the arcade's: -30 to 100)
 extreme_nitrous = false      # the Extreme Nitrous series' cars
-rivals  = [{ crew = 1, car = "civicR", mods = 2 }]  # one to five
+crew_colours = false         # true: the rivals in their crews' paint, rims, neon and vinyl
+rivals  = [{ crew = 1, member = 2, car = "civicR", mods = 2 }]  # one to five
 ```
 
 A race needs rivals and has no target; a challenge needs a target and has no
-rivals. Several mods' series follow one another; one with a known `id`
-replaces that series, and the last `menu` names the row.
+rivals. A rival's `member` is the crew's driver, by name and skill: 1 the
+leader (also without it), 2 to 4 the others. With `crew_colours` the series'
+picture shows its last race's last rival instead of the player's car.
+
+Each `menu` is a row and a list of its own, whose series open one after
+another. A mod can add to another's by using its `menu`; a series with a known
+`id` there replaces that one. An option's file needs no `menu`: it is for its
+own mod's list.
 
 ## Testing
 

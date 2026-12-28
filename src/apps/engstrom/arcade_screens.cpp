@@ -84,11 +84,13 @@ void ArcadeScreens::showPicture(play::FrontEndWindow& w, const assets::Challenge
     if (!picture_) picture_ = std::make_unique<SeriesPicture>(device_, installDir_, widescreen_);
     assets::ChallengePicture shown = picture;
     if (shown.art.empty()) shown.art = "UI_ARCADE_LOADING";
-    // The car of the series' last challenge.
+    // The car of the series' last challenge: the player's, or the rival's it
+    // is all about when the rivals wear their crew's colours.
     const assets::ArcadeRace* last = progress_->race(series, int(assets::ChallengeList::kPerSeries) - 1);
-    const assets::ArcadeRaceCar* player = last && shown.hasPose ? last->player() : nullptr;
-    picture_->show(w, shown, player ? last->number : 0, player ? player->car : std::string(),
-                   player ? playerLook(*last) : assets::CarLook{});
+    const size_t at = !last ? 0 : last->crewLooks ? last->cars.size() - 1 : playerAt(*last);
+    const bool car = last && shown.hasPose && at < last->cars.size();
+    picture_->show(w, shown, car ? last->number : 0, car ? last->cars[at].car : std::string(),
+                   car ? raceLook(*last, at) : assets::CarLook{});
 }
 
 ArcadeScreens::ArcadeScreens(gfx::Device& device, const std::string& installDir,
@@ -362,7 +364,7 @@ void ArcadeScreens::showRace(play::FrontEndWindow& w) {
     // The turntable takes a new car when the selection changes.
     if (turntable_ && player && r->number != turntableRace_) {
         turntableRace_ = r->number;
-        turntable_->show(player->car, playerLook(*r));
+        turntable_->show(player->car, raceLook(*r, playerAt(*r)));
         if (map_) map_->select(r->location);
     }
     // The challenges show their target instead of the opponents.
@@ -389,20 +391,21 @@ void ArcadeScreens::showRace(play::FrontEndWindow& w) {
 
 ArcadeScreens::~ArcadeScreens() = default;
 
-const assets::CarLook& ArcadeScreens::playerLook(const assets::ArcadeRace& race) {
-    const auto known = looks_.find(race.number);
+size_t ArcadeScreens::playerAt(const assets::ArcadeRace& race) {
+    const assets::ArcadeRaceCar* player = race.player();
+    return player ? size_t(player - race.cars.data()) : race.cars.size();
+}
+
+const assets::CarLook& ArcadeScreens::raceLook(const assets::ArcadeRace& race, size_t at) {
+    const auto known = looks_.find({race.number, at});
     if (known != looks_.end()) return known->second;
     if (!parts_) parts_ = std::make_unique<game::PartsData>(game::loadPartsData(installDir_));
-    assets::CarLook look;
     const game::RaceSpec spec = game::raceSpec(race);
     const std::vector<game::RaceEntry> entries =
         game::arcadeEntries(spec, game::loadCrews(installDir_), &parts_->catalogue);
     const std::vector<assets::CarLook> looks =
         game::arcadeLooks(spec, entries, parts_->carDefs, parts_->catalogue, game::loadLookTables(installDir_));
-    for (size_t i = 0; i < entries.size() && i < looks.size(); ++i) {
-        if (entries[i].player) look = looks[i];
-    }
-    return looks_[race.number] = look;
+    return looks_[{race.number, at}] = at < looks.size() ? looks[at] : assets::CarLook{};
 }
 
 void ArcadeScreens::stepRaceViews(play::FrontEndWindow& w, float seconds) {

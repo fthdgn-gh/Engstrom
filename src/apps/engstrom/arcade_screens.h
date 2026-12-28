@@ -21,6 +21,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace engstrom {
@@ -90,6 +91,8 @@ public:
     // The Challenge Series' progress: the ids won, as the profile keeps them.
     void setChallengesWon(const std::vector<std::string>& won);
     std::vector<std::string> challengesWon() const;
+    // Wins in another mod's list, kept in the same section: saved again with this one's.
+    void setOtherWins(const std::vector<std::string>& won) { wonBefore_ = won; }
     std::string menuName() const;               // the main menu's row for the mods' series
     bool choose(const std::string& challenge);  // (testing) by its id, locked or not
 
@@ -103,8 +106,10 @@ private:
     void showPicture(play::FrontEndWindow& w, const assets::ChallengePicture& picture, int series);
     std::string kindName(const std::string& type) const;
     void showRace(play::FrontEndWindow& w);
-    int previewBhp(const assets::ArcadeRace& race);                     // game::arcadePreviewBhp, kept per race
-    const assets::CarLook& playerLook(const assets::ArcadeRace& race);  // the race's dress for it, kept per race
+    int previewBhp(const assets::ArcadeRace& race);  // game::arcadePreviewBhp, kept per race
+    // The race's dress for the car at `at` in its list, kept per car.
+    const assets::CarLook& raceLook(const assets::ArcadeRace& race, size_t at);
+    static size_t playerAt(const assets::ArcadeRace& race);
 
     const std::vector<std::string>& strings_;
     std::optional<assets::ChallengeList> challenges_;  // the Challenge Series' lists
@@ -120,9 +125,9 @@ private:
     game::ArcadeProgress::News news_;
     bool won_ = false;
     std::string installDir_;
-    std::unique_ptr<game::PartsData> parts_;  // read when first needed
-    std::map<int, int> bhp_;                  // by race number
-    std::map<int, assets::CarLook> looks_;    // by race number
+    std::unique_ptr<game::PartsData> parts_;                   // read when first needed
+    std::map<int, int> bhp_;                                   // by race number
+    std::map<std::pair<int, size_t>, assets::CarLook> looks_;  // by race number and car
     gfx::Device& device_;
     bool widescreen_ = true;
     std::unique_ptr<play::TurntableView> turntable_;  // the race list's car, made as the list first opens

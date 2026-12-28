@@ -1,5 +1,6 @@
 #include "game/race/car_looks.h"
 
+#include "core/config_file.h"
 #include "core/game_files.h"
 
 #include <algorithm>
@@ -52,6 +53,33 @@ void randomise(CarLook& look, const assets::CarDef& def, bool best, const LookTa
     look.rideHeight = best ? 1.0f : 0.8f;
 }
 
+// A rival in its crew's colours, as the career dresses them
+// (docs/formats/career.md, "A rival crew's look"; game::career::applyCrewLook
+// is the same on a career car's record). `prototype`: it keeps its PROTO vinyl.
+void dressInCrew(CarLook& look, size_t crew, const assets::CarDef& def, bool prototype,
+                 const assets::PartCatalogue& catalogue, const LookTables& tables) {
+    const assets::CrewFile& f = tables.crews[crew];
+    const auto paint = [](const assets::CrewFile::Rgb& c, float out[3]) {
+        rgb({float(c.r), float(c.g), float(c.b)}, out);
+    };
+    paint(f.base, look.paint.base);
+    paint(f.metallic, look.paint.metallic);
+    paint(f.pearl, look.paint.pearlescent);
+    look.paint.metallicShine = f.metallicShine;
+    look.paint.pearlescentShine = f.pearlShine;
+    if (const std::string rim = shape(catalogue, PartCategory::Wheel, f.wheels); !rim.empty()) look.rim = rim;
+    if (f.wheelColour >= 0 && size_t(f.wheelColour) < tables.wheel.size()) {
+        look.rimColoured = true;
+        rgb(tables.wheel[size_t(f.wheelColour)], look.rimColour);
+    }
+    look.neon = !tables.neon.empty();
+    if (look.neon)
+        rgb(tables.neon[f.neon >= 0 && size_t(f.neon) < tables.neon.size() ? size_t(f.neon) : 0], look.neonColour);
+    const int vinyl = int(assets::partList(def, 8).meshes.size()) - tables.crewVinyls[crew];
+    if (!prototype && vinyl >= 0) look.slots[8] = vinyl;
+    std::fill(look.decalColour, look.decalColour + 3, 0.0f);
+}
+
 } // namespace
 
 void fitStickers(CarLook& look, const std::array<int, assets::kPartCategories>& slots,
@@ -70,6 +98,13 @@ LookTables loadLookTables(const std::string& installDir) {
         t.neon = assets::parseNeonColours(*text);
         t.decal = assets::parseColourList(*text, "[decalColour]");
         t.wheel = assets::parseColourList(*text, "[WheelColour]");
+    }
+    if (auto text = files.read("cmscrews.txt")) t.crews = assets::parseCareerCrews({text->begin(), text->end()});
+    for (const core::GameFiles::ConfigText& layer : core::GameFiles::readConfigLayers("career.toml")) {
+        const toml::table config = core::parseConfig(layer.text, layer.source);
+        const toml::array* vinyls = config["crew-vinyls"].as_array();
+        for (size_t i = 0; vinyls && i < t.crewVinyls.size() && i < vinyls->size(); ++i)
+            t.crewVinyls[i] = (*vinyls)[i].value_or(0);
     }
     return t;
 }
@@ -95,7 +130,7 @@ std::vector<CarLook> arcadeLooks(const RaceSpec& race, const std::vector<RaceEnt
         // Mod level 1..4 dresses the car.
         const RaceSpecCar* line = nullptr;
         for (const RaceSpecCar& c : race.cars) {
-            if (c.driver == e.driver && c.car == e.car) line = &c;
+            if (c.driver == e.driver && c.member == e.member && c.car == e.car) line = &c;
         }
         const int level = line ? line->modLevel : 0;
         // (A custom race's parts level dresses the car too.)
@@ -143,6 +178,8 @@ std::vector<CarLook> arcadeLooks(const RaceSpec& race, const std::vector<RaceEnt
             if (entry < 0) entry += 30;
             look.paint = defs.paints[size_t(entry % n)];
         }
+        if (race.crewLooks && !e.player && e.driver > 0 && size_t(e.driver) < tables.crews.size())
+            dressInCrew(look, size_t(e.driver), *def, level >= 4, catalogue, tables);
         looks.push_back(look);
     }
     return looks;

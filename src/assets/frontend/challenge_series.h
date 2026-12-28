@@ -7,6 +7,7 @@
 // docs/port/arcade-series.md): five races of any type, with opponents.
 
 #include "assets/frontend/arcade_races.h"
+#include "core/game_files.h"
 
 #include <string>
 #include <vector>
@@ -51,6 +52,7 @@ struct ChallengeList {
     static constexpr size_t kPerSeries = 5;
     static constexpr const char* kArcade = "Arcade";  // the type of every series of an arcade-series.toml
     std::string menu;                                 // an arcade-series.toml's: its row in the main menu
+    std::string mod;                                  // likewise: the last mod that wrote to it
     bool allOpen = false;                             // likewise: every series open from the start
     std::vector<ChallengeKind> kinds;                 // their pictures, by type
     std::vector<ChallengeSeries> series;
@@ -70,10 +72,13 @@ struct ChallengeList {
 void addChallenges(ChallengeList& list, const std::string& text, const std::string& source);
 void addArcadeSeries(ChallengeList& list, const std::string& text, const std::string& source);
 
-// config/challenge-series.toml or arcade-series.toml, a mod's over it. A file
-// that cannot be read is logged and left out.
+// config/challenge-series.toml, a mod's over it. A file that cannot be read is
+// logged and left out.
 ChallengeList loadChallenges();
-ChallengeList loadArcadeSeries();
+// The mods' arcade-series.toml, a list for each `menu` (its own main menu row).
+// A mod's option file without a `menu` is for the mod's own list.
+std::vector<ChallengeList> loadArcadeSeries();
+void addArcadeList(std::vector<ChallengeList>& lists, const core::GameFiles::ConfigText& layer);
 
 // The race number of the challenge saved as `id`: above the arcade's and
 // always the same, as a race's number draws its car's parts.

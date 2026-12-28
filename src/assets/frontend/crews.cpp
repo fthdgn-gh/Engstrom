@@ -36,9 +36,10 @@ std::vector<Crew> parseCrews(const std::string& text) {
     return crews;
 }
 
-const CrewDriver* crewLeader(const std::vector<Crew>& crews, int index) {
+const CrewDriver* crewDriver(const std::vector<Crew>& crews, int index, int member) {
     for (const Crew& c : crews) {
-        if (c.index == index && !c.drivers.empty()) return &c.drivers.front();
+        if (c.index != index || c.drivers.empty()) continue;
+        return &c.drivers[member > 0 && size_t(member) < c.drivers.size() ? size_t(member) : 0];
     }
     return nullptr;
 }

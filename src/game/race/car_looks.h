@@ -10,6 +10,7 @@
 #include "assets/car/car_defs.h"
 #include "assets/car/car_look.h"
 #include "assets/car/performance_parts.h"
+#include "assets/career/career_files.h"
 #include "game/race/race_car.h"
 #include "game/race/race_spec.h"
 
@@ -22,6 +23,9 @@ namespace game {
 // cardefs.txt's colour lists the randomiser picks from.
 struct LookTables {
     std::vector<std::array<float, 3>> neon, decal, wheel;  // RGB 0..255
+    // The crews' own colours (cmscrews.txt) and vinyls (config/career.toml).
+    std::array<assets::CrewFile, assets::kCareerCrews> crews;
+    std::array<int, assets::kCareerCrews> crewVinyls{};
 };
 LookTables loadLookTables(const std::string& installDir);
 

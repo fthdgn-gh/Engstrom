@@ -274,7 +274,8 @@ public:
     static constexpr const char* kChallengeSection = "ChallengeSeries";
     static constexpr const char* kArcadeSeriesSection = "ArcadeSeries";
     void setSeriesWon(const std::string& section, const std::vector<std::string>& won) {
-        (section == kArcadeSeriesSection ? modArcade_ : challenges_).setChallengesWon(won);
+        if (section != kArcadeSeriesSection) return challenges_.setChallengesWon(won);
+        for (const auto& list : modArcades_) list->setChallengesWon(won);
     }
     void setSaveSeries(std::function<bool(const std::string& section, const std::vector<std::string>& won)> save) {
         saveSeries_ = std::move(save);
@@ -387,8 +388,11 @@ private:
     play::FrontEndAudio audio_;
     play::MoviePlayer movies_;
     ArcadeScreens arcade_;
-    ArcadeScreens challenges_;          // the Challenge Series (docs/port/challenge-series.md)
-    ArcadeScreens modArcade_;           // the arcade series mods bring (docs/port/arcade-series.md)
+    ArcadeScreens challenges_;  // the Challenge Series (docs/port/challenge-series.md)
+    // The arcade series mods bring, a list for each main menu row, and the one
+    // chosen (null: no mod has any; docs/port/arcade-series.md).
+    std::vector<std::unique_ptr<ArcadeScreens>> modArcades_;
+    ArcadeScreens* modArcade_ = nullptr;
     ArcadeScreens* series_ = &arcade_;  // the one its windows show
     CustomScreens custom_;
     LanScreens lan_;

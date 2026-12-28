@@ -298,6 +298,28 @@ void testArcadeSeries() {
     p = game::challengeProgress(list, {});
     check(list.series.size() == 2 && p.open(0) && p.open(1) && p.locked(1, 4), "all_open: every series, not its fifth");
 
+    // Two mods: a list for each row; an option without a `menu` is for its own mod's.
+    std::vector<assets::ChallengeList> lists;
+    const std::string dressed = "crew_colours = true\nrivals = [{ crew = 2, member = 3, car = \"d\" }]\n";
+    assets::addArcadeList(lists, {menu + arcadeSeries("a", stunt), "one: config/arcade-series.toml"});
+    assets::addArcadeList(lists, {"menu = \"CREWS\"\n" + arcadeSeries("c", "type = \"P2P\"\n" + dressed),
+                                  "two: config/arcade-series.toml"});
+    assets::addArcadeList(lists, {"all_open = true\n", "one: (option) config/arcade-series.toml"});
+    check(lists.size() == 2 && lists[0].menu == "MORE" && lists[1].menu == "CREWS" && lists[0].allOpen &&
+              !lists[1].allOpen && lists[1].series.size() == 1,
+          "each mod's series on a row of their own");
+    const assets::ArcadeRace& crewRace = lists[1].races.races[4];
+    check(crewRace.crewLooks && crewRace.cars[1].driver == 2 && crewRace.cars[1].member == 2 &&
+              !lists[1].races.races[0].crewLooks && lists[1].races.races[0].cars[1].member == 0,
+          "a crew's third driver, in its colours; by default the leader, in any");
+    bool unnamed = false;
+    try {
+        assets::addArcadeList(lists, {arcadeSeries("d", stunt), "three: config/arcade-series.toml"});
+    } catch (const std::exception&) {
+        unnamed = lists.size() == 2;
+    }
+    check(unnamed, "another mod's series without a menu: refused");
+
     const auto refusedSeries = [](const std::string& text) {
         assets::ChallengeList l;
         try {

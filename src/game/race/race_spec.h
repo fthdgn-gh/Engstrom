@@ -19,6 +19,7 @@ struct RaceSpecCar {
     int driver = 0;    // 0 the player, 1.. opponents (crew n's leader)
     std::string car;   // car id (cars/<id>.dat, dynamic_<id>.txt)
     int modLevel = 0;  // 0 stock .. 3, 4 prototype
+    int member = 0;    // the crew's driver (0 its leader)
     // Every category a part of this level (0 Street .. 2 Competition) in
     // place of the mod level's parts (a custom race's), and the car's colour
     // from the palette (cardefs.txt), -1 none.
@@ -45,6 +46,7 @@ struct RaceSpec {
     float finishSpeed = 0;          // a speed sprint's: mph to cross the line at (0: none)
     float aiLevel = 0;              // hundredths of skill
     float aiLevelThrottle = 0.25f;  // a negative AILevel's share on the throttle (a career race's intro: 0.1)
+    bool crewLooks = false;         // the opponents in their crews' colours
     bool extremeNitro = false;      // the Extreme Nitrous series' cars
     // The player's car's livery (an arcade race's CarColour, CarDecal,
     // CarWheel, CarNeon).

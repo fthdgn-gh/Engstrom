@@ -1,7 +1,6 @@
 #include "assets/frontend/challenge_series.h"
 
 #include "core/config_file.h"
-#include "core/game_files.h"
 #include "core/log.h"
 #include "core/text.h"
 
@@ -86,7 +85,7 @@ int wholeNumber(const toml::node& node, const std::string& source, const std::st
     return value;
 }
 
-// An arcade race's opponents: { crew = 1, car = "fto", mods = 2 } each.
+// An arcade race's opponents: { crew = 1, member = 1, car = "fto", mods = 2 } each.
 void parseRivals(ArcadeRace& race, const toml::node& node, const std::string& source) {
     constexpr size_t kMost = 5;  // six on the grid
     const toml::array* all = node.as_array();
@@ -103,6 +102,8 @@ void parseRivals(ArcadeRace& race, const toml::node& node, const std::string& so
                 rival.car = core::configText(value);
             } else if (k == "mods") {
                 rival.modLevel = wholeNumber(value, source, k, 0, 4);
+            } else if (k == "member") {
+                rival.member = wholeNumber(value, source, k, 1, 4) - 1;
             } else {
                 core::configError(value, source, "rivals: unknown key " + k);
             }
@@ -122,6 +123,8 @@ bool parseArcadeKey(ArcadeRace& race, const std::string& key, const toml::node& 
         race.aiLevel = float(wholeNumber(value, source, key, -100, 100));
     } else if (key == "extreme_nitrous") {
         race.extremeNitro = value.value_or(false);
+    } else if (key == "crew_colours") {
+        race.crewLooks = value.value_or(false);
     } else if (key == "neon") {
         parseColour(value, source, key, race.neonColour);
     } else {
@@ -350,8 +353,33 @@ ChallengeList loadChallenges() {
     return load("challenge-series.toml", addChallenges);
 }
 
-ChallengeList loadArcadeSeries() {
-    return load("arcade-series.toml", addArcadeSeries);
+std::vector<ChallengeList> loadArcadeSeries() {
+    std::vector<ChallengeList> lists;
+    for (const core::GameFiles::ConfigText& layer : core::GameFiles::readConfigLayers("arcade-series.toml")) {
+        try {
+            addArcadeList(lists, layer);
+        } catch (const std::exception& e) {
+            core::logWarning(e.what());
+        }
+    }
+    return lists;
+}
+
+void addArcadeList(std::vector<ChallengeList>& lists, const core::GameFiles::ConfigText& layer) {
+    const std::string mod = layer.source.substr(0, layer.source.find(':'));
+    const std::string menu = core::parseConfig(layer.text, layer.source)["menu"].value_or(std::string());
+    const auto known = std::find_if(lists.begin(), lists.end(), [&](const ChallengeList& l) {
+        return menu.empty() ? l.mod == mod : l.menu == menu;
+    });
+    ChallengeList list = known == lists.end() ? ChallengeList() : *known;
+    addArcadeSeries(list, layer.text, layer.source);
+    list.mod = mod;
+    if (list.series.empty()) return;
+    if (known == lists.end()) {
+        lists.push_back(std::move(list));
+    } else {
+        *known = std::move(list);
+    }
 }
 
 } // namespace assets

@@ -862,11 +862,11 @@ int main() {
         "; CMS Crew def file\n[BeginCrew]    1\n   DriverName  \"T.K.\"   50.0  35.0   ; leader name\n"
         "   DriverName  \"Spike\"  50.0  30.0\n[EndCrew]\n[BeginCrew] 2\n   DriverName \"Biggi\" 55.0 "
         "60.0\n[EndCrew]\n");
-    const assets::CrewDriver* leader = assets::crewLeader(crews, 1);
+    const assets::CrewDriver* leader = assets::crewDriver(crews, 1);
     check(
         crews.size() == 2 && leader && leader->name == "T.K." && leader->skill == 50.0f && leader->aggression == 35.0f,
         "crews: a crew's leader and values");
-    check(assets::crewLeader(crews, 2) && assets::crewLeader(crews, 2)->skill == 55.0f && !assets::crewLeader(crews, 3),
+    check(assets::crewDriver(crews, 2) && assets::crewDriver(crews, 2)->skill == 55.0f && !assets::crewDriver(crews, 3),
           "crews: by index");
 
     // The engine sound (game::EngineSound) on a made-up bank of two bands:

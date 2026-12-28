@@ -16,6 +16,7 @@ struct ArcadeRaceCar {
     int driver = 0;    // 0 the player, 1.. opponents (crews listed in the file's header)
     std::string car;   // car id (cars/<id>.dat, dynamic_<id>.txt)
     int modLevel = 0;  // 0 stock .. 3, 4 prototype
+    int member = 0;    // the crew's driver: 0 its leader, always so in the game's races
 };
 
 struct ArcadeRace {
@@ -33,6 +34,7 @@ struct ArcadeRace {
     float finishSpeed = 0;
     std::string name;  // a challenge's own; the game's races have none
     float aiLevel = 0;
+    bool crewLooks = false;     // the opponents in their crews' colours (a mod's races)
     bool extremeNitro = false;  // a flag on races 71-75: the Extreme Nitrous series
     bool developer = false;     // DevChallenge (races 56-70): the development team's series
     bool hasPaint = false;

@@ -132,10 +132,12 @@ std::vector<RaceEntry> arcadeEntries(const RaceSpec& race, const std::vector<ass
         e.car = c.car;
         e.player = c.driver == 0;
         e.driver = c.driver;
-        if (const assets::CrewDriver* leader = c.driver > 0 ? assets::crewLeader(crews, c.driver) : nullptr) {
-            e.skill = leader->skill / 100.0f;
-            e.aggression = leader->aggression;
-            e.driverName = leader->name;
+        e.member = c.member;
+        const assets::CrewDriver* driver = c.driver > 0 ? assets::crewDriver(crews, c.driver, c.member) : nullptr;
+        if (driver) {
+            e.skill = driver->skill / 100.0f;
+            e.aggression = driver->aggression;
+            e.driverName = driver->name;
         }
         if (catalogue) {
             e.parts = c.partsLevel >= 0 ? randomParts(*catalogue, false, c.partsLevel, random, horn)

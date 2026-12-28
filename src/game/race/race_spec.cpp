@@ -22,6 +22,7 @@ RaceSpec raceSpec(const assets::ArcadeRace& race) {
         car.driver = c.driver;
         car.car = c.car;
         car.modLevel = c.modLevel;
+        car.member = c.member;
         s.cars.push_back(car);
     }
     s.time = race.time;
@@ -29,6 +30,7 @@ RaceSpec raceSpec(const assets::ArcadeRace& race) {
     s.challenge = race.challenge;
     s.finishSpeed = race.finishSpeed;
     s.aiLevel = race.aiLevel;
+    s.crewLooks = race.crewLooks;
     s.extremeNitro = race.extremeNitro;
     s.hasPaint = race.hasPaint;
     s.paint = race.paint;

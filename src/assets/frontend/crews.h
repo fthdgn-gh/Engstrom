@@ -23,7 +23,8 @@ struct Crew {
 
 std::vector<Crew> parseCrews(const std::string& text);
 
-// Crew `index`'s leader, or null.
-const CrewDriver* crewLeader(const std::vector<Crew>& crews, int index);
+// Crew `index`'s driver, 0 its leader (the leader too for a member it has
+// not), or null.
+const CrewDriver* crewDriver(const std::vector<Crew>& crews, int index, int member = 0);
 
 } // namespace assets
