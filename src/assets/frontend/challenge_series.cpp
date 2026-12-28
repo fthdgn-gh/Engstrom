@@ -341,6 +341,8 @@ void addArcadeSeries(ChallengeList& list, const std::string& text, const std::st
             list.menu = core::configText(value);
         } else if (k == "all_open") {
             list.allOpen = value.value_or(false);
+        } else if (k == "ladder") {
+            list.ladder = value.value_or(false);
         } else if (k != "series") {
             core::configError(value, source, "unknown key " + k);
         }

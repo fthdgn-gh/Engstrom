@@ -15,10 +15,12 @@ wins in the places of the game's own in the player's arcade save.
 
 The arcade's ([game-modes.md](../formats/game-modes.md), "Series and
 progress"): three of a series' five open the next, its first four open its
-fifth. A race is won by first place, a sprint by its points, a challenge by
-its target. Wins are kept by name (`remix-night-shift/3`) in the driver's
-`engstrom.dat` ([saves.md](../formats/saves.md#engstromdat)); the game's
-arcade save is not touched, and nothing is unlocked for CUSTOM RACE.
+fifth. With `ladder = true` (Crew Showdown) the races open one at a time
+instead, and the next series only when all five are won. A race is won by first
+place, a sprint by its points, a challenge by its target. Wins are kept by name
+(`remix-night-shift/3`) in the driver's `engstrom.dat`
+([saves.md](../formats/saves.md#engstromdat)); the game's arcade save is not
+touched, and nothing is unlocked for CUSTOM RACE.
 
 A series with `opens = "bonus"` stays hidden until every normal race is won,
 as the arcade's developer series; one with `opens = "final"` until every bonus
@@ -29,6 +31,7 @@ end instead; `extreme_nitrous` here is only the cars' tanks.)
 
 ```toml
 menu     = "ARCADE REMIX"  # the row's name: a text of strings.toml, or itself
+ladder   = false           # true: each race won opens the next one, a series' fifth the next series
 all_open = false           # true: every series open from the start, the special ones too
 
 [[series]]

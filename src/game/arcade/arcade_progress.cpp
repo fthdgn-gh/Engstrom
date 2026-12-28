@@ -15,8 +15,8 @@ constexpr int kToOpenNext = 3;  // races of a series won to open the next
 } // namespace
 
 ArcadeProgress::ArcadeProgress(const assets::ArcadeRaces& races, const std::vector<int>& chains,
-                               const std::vector<Kind>& kinds)
-    : extremeLast_(!kinds.empty()) {
+                               const std::vector<Kind>& kinds, bool ladder)
+    : extremeLast_(!kinds.empty()), ladder_(ladder) {
     // The races fill series of five in file order (the number after [Race]
     // is not used).
     for (const assets::ArcadeRace& r : races.races) {
@@ -32,9 +32,13 @@ ArcadeProgress::ArcadeProgress(const assets::ArcadeRaces& races, const std::vect
     for (size_t s = 0; s < series_.size(); ++s) {
         bool first = kinds.empty() || series_[s].kind == Kind::Normal;
         for (size_t before = 0; before < s; ++before) first = first && series_[before].chain != series_[s].chain;
-        if (!first) continue;
-        for (size_t i = 0; i < 4 && i < series_[s].races.size(); ++i) series_[s].races[i].locked = false;
+        if (first) openRaces(series_[s]);
     }
+}
+
+void ArcadeProgress::openRaces(Series& s) const {
+    const int n = std::min(ladder_ ? 1 : kRacesPerSeries - 1, int(s.races.size()));
+    for (int i = 0; i < n; ++i) s.races[size_t(i)].locked = false;
 }
 
 int ArcadeProgress::nextInChain(int series) const {
@@ -68,8 +72,7 @@ void ArcadeProgress::unlockAll() {
 void ArcadeProgress::openExtreme() {
     extremeOpen_ = true;
     for (Series& s : series_) {
-        if (s.kind != Kind::ExtremeNitro) continue;
-        for (int i = 0; i < kRacesPerSeries - 1 && i < int(s.races.size()); ++i) s.races[size_t(i)].locked = false;
+        if (s.kind == Kind::ExtremeNitro) openRaces(s);
     }
 }
 
@@ -148,6 +151,8 @@ ArcadeProgress::News ArcadeProgress::won(int series, int race) {
     const int last = kRacesPerSeries - 1;
     if (race == last && !s.races[size_t(last)].completed) news.seriesComplete = true;
     s.races[size_t(race)].completed = true;
+    // A ladder: the race after it opens.
+    if (ladder_ && race + 1 < last && race + 1 < int(s.races.size())) s.races[size_t(race) + 1].locked = false;
     // Races 1-4 all done: race 5 opens.
     if (int(s.races.size()) == kRacesPerSeries && s.races[size_t(last)].locked) {
         bool firstFour = true;
@@ -157,13 +162,11 @@ ArcadeProgress::News ArcadeProgress::won(int series, int race) {
             news.finalRaceUnlocked = true;
         }
     }
-    // Three of five: the next normal series opens (its races 1-4).
+    // Three of five (a ladder: all five): the next normal series opens.
     const int next = nextInChain(series);
     if (next >= 0 && s.kind == Kind::Normal && series_[size_t(next)].races[0].locked &&
-        completedCount(series) >= kToOpenNext) {
-        for (int i = 0; i < last && i < int(series_[size_t(next)].races.size()); ++i) {
-            series_[size_t(next)].races[size_t(i)].locked = false;
-        }
+        completedCount(series) >= (ladder_ ? kRacesPerSeries : kToOpenNext)) {
+        openRaces(series_[size_t(next)]);
         news.newSeries = true;
     }
     // Every normal race done: the developer series open (races 1-4 each).
@@ -171,8 +174,7 @@ ArcadeProgress::News ArcadeProgress::won(int series, int race) {
         news.arcadeComplete = true;
         developerOpen_ = true;
         for (Series& d : series_) {
-            if (d.kind != Kind::Developer) continue;
-            for (int i = 0; i < last && i < int(d.races.size()); ++i) d.races[size_t(i)].locked = false;
+            if (d.kind == Kind::Developer) openRaces(d);
         }
     }
     const bool special = std::any_of(series_.begin(), series_.end(),

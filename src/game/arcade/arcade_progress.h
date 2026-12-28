@@ -22,9 +22,10 @@ public:
     // another, the first of each from the start (empty: all in one chain, as
     // the arcade's). `kinds` (a mod's list): each series' kind, in place of
     // the races' own marks; its Extreme Nitrous series then open once every
-    // other race is won, as there is no career to open them.
+    // other race is won, as there is no career to open them. `ladder` (likewise):
+    // each race won opens the one after it, a series' last the next series.
     explicit ArcadeProgress(const assets::ArcadeRaces& races, const std::vector<int>& chains = {},
-                            const std::vector<Kind>& kinds = {});
+                            const std::vector<Kind>& kinds = {}, bool ladder = false);
     // The player's own progress (their profile's ArcadeUnlock.sav): each
     // race locked or not and completed or not, the special series open.
     // False (and nothing changed) when its series count is not the races'.
@@ -86,6 +87,8 @@ public:
     void setLastSeries(int series) { lastSeries_ = series; }
 
 private:
+    struct Series;
+    void openRaces(Series& s) const;    // a series opens: its races 1-4, a ladder's first
     int nextInChain(int series) const;  // the next normal one; -1: the last
     bool allDone(std::initializer_list<Kind> kinds) const;
     struct Race {
@@ -100,6 +103,7 @@ private:
     std::vector<Series> series_;
     bool developerOpen_ = false, extremeOpen_ = false;
     bool extremeLast_ = false;  // a mod's: the Extreme Nitrous series after all the others
+    bool ladder_ = false;
     int lastSeries_ = 0;
 };
 

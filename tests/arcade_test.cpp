@@ -312,6 +312,28 @@ void testArcadeSeries() {
     check(crewRace.crewLooks && crewRace.cars[1].driver == 2 && crewRace.cars[1].member == 2 &&
               !lists[1].races.races[0].crewLooks && lists[1].races.races[0].cars[1].member == 0,
           "a crew's third driver, in its colours; by default the leader, in any");
+    // A ladder: one race at a time, a series' last opens the next.
+    assets::ChallengeList steps;
+    assets::addArcadeSeries(steps, menu + "ladder = true\n" + arcadeSeries("a", stunt) + arcadeSeries("b", stunt),
+                            "test");
+    p = game::challengeProgress(steps, {});
+    check(!p.locked(0, 0) && p.locked(0, 1) && p.locked(0, 4) && !p.open(1),
+          "a ladder starts with its first race alone");
+    for (int i = 0; i < 4; ++i) {
+        last = p.won(0, i);
+        check(!p.locked(0, i + 1) && (i == 3 || p.locked(0, i + 2)) && last.finalRaceUnlocked == (i == 3) &&
+                  !last.newSeries && !p.open(1),
+              "a win opens the race after it, not the next series");
+    }
+    last = p.won(0, 4);
+    check(last.seriesComplete && last.newSeries && p.open(1) && p.locked(1, 1),
+          "the last race won: the next series' first");
+    p = game::challengeProgress(steps, {"a/1", "a/2"});
+    check(!p.locked(0, 2) && p.locked(0, 3) && p.firstToPlay(0) == 2, "the same read back from the profile");
+    steps.allOpen = true;
+    p = game::challengeProgress(steps, {});
+    check(p.open(1) && p.locked(1, 1), "all_open: every series, still a race at a time");
+
     bool unnamed = false;
     try {
         assets::addArcadeList(lists, {arcadeSeries("d", stunt), "three: config/arcade-series.toml"});

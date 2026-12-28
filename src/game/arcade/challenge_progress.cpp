@@ -49,7 +49,7 @@ ArcadeProgress challengeProgress(const assets::ChallengeList& list, const std::v
                         : s.opens == Opens::Bonus                ? Kind::Developer
                                                                  : Kind::ExtremeNitro);
     }
-    ArcadeProgress progress(list.races, list.chains(), kinds);
+    ArcadeProgress progress(list.races, list.chains(), kinds, list.ladder);
     constexpr size_t kPer = assets::ChallengeList::kPerSeries;
     for (size_t i = 0; i < list.races.races.size(); ++i) {
         if (std::find(won.begin(), won.end(), list.id(i)) != won.end()) progress.won(int(i / kPer), int(i % kPer));

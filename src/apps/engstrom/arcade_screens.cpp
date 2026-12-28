@@ -305,7 +305,10 @@ void ArcadeScreens::openRaces(play::FrontEndWindow& w) {
         items.push_back(item);
         char tick[16];
         std::snprintf(tick, sizeof tick, "TICK%d", i + 1);
-        w.screen().setVisible(tick, progress_->completed(series_, i));
+        // A ladder's locked race before the fifth: the cross in its tick's place.
+        const bool crossed = i < 4 && progress_->locked(series_, i);
+        w.screen().setTexture(tick, crossed ? "ui_cross" : "UI_TICK");
+        w.screen().setVisible(tick, crossed || progress_->completed(series_, i));
     }
     // The cross on race 5's box while it is locked.
     w.screen().setVisible("CROSS", progress_->locked(series_, 4));

@@ -54,6 +54,7 @@ struct ChallengeList {
     std::string menu;                                 // an arcade-series.toml's: its row in the main menu
     std::string mod;                                  // likewise: the last mod that wrote to it
     bool allOpen = false;                             // likewise: every series open from the start
+    bool ladder = false;                              // likewise: each race won opens the next one
     std::vector<ChallengeKind> kinds;                 // their pictures, by type
     std::vector<ChallengeSeries> series;
     ArcadeRaces races;  // five for each series, in its order
