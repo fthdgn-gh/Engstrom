@@ -81,6 +81,10 @@ struct RaceEntry {
 std::vector<RaceEntry> arcadeEntries(const RaceSpec& race, const std::vector<assets::Crew>& crews,
                                      const assets::PartCatalogue* catalogue = nullptr);
 
+// The draws of a car that is the same in every race of a crewLooks race's
+// kind (its parts, horn and body kit): by its driver, not the race's number.
+uint32_t driverSeed(const RaceSpecCar& car);
+
 class RaceSession;
 // `entry` into `session`, driving `car`: the car (named `label`, else its
 // own name), its damage shape, its driver (crew, name, place in the crew),

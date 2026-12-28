@@ -133,6 +133,7 @@ std::vector<CarLook> arcadeLooks(const RaceSpec& race, const std::vector<RaceEnt
             if (c.driver == e.driver && c.member == e.member && c.car == e.car) line = &c;
         }
         const int level = line ? line->modLevel : 0;
+        if (race.crewLooks && line) random.seed(driverSeed(*line) + 7u);
         // (A custom race's parts level dresses the car too.)
         if (level > 0 || (line && line->partsLevel >= 0)) randomise(look, *def, level >= 4, tables, random);
         // Rims and exhaust: the fitted parts' (wheels.txt, exhausts.txt SHAPE).
@@ -167,7 +168,7 @@ std::vector<CarLook> arcadeLooks(const RaceSpec& race, const std::vector<RaceEnt
             look.neon = !unset(race.neonColour);
             if (look.neon) std::copy(race.neonColour, race.neonColour + 3, look.neonColour);
             const int bonnets = int(assets::partList(*def, 2).meshes.size());
-            if (bonnets > 0) look.slots[2] = ((raceA + 1) * (raceB + 1)) % bonnets;
+            if (bonnets > 0 && !race.crewLooks) look.slots[2] = ((raceA + 1) * (raceB + 1)) % bonnets;
         } else if (!ownPaint && !(line && line->hasColour) && !defs.paints.empty()) {
             // A palette colour by the race and the car (GUESS:
             // the counter is the opponent's place in the race's list). Kept

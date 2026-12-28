@@ -1214,6 +1214,34 @@ int main() {
                   level2.nitroTank == 15.0f && stock.nitroTank == 0.0f,
               "parts: arcade mod levels (2: Competition, 4: the best, 0: stock), horns in turn");
 
+        {
+            // A crew's races: a driver's car the same whatever the race and grid.
+            assets::PartCatalogue many = catalogue;
+            for (int i = 0; i < 8; ++i)
+                assets::addParts(many, "[BeginMod] TURBO\n LEVEL COMPETITION\n DATAVAL 1.5\n[EndMod]\n", "x.txt");
+            const auto spike = [&](int number, bool crewed, int others) {
+                game::RaceSpec race;
+                race.number = number;
+                race.crewLooks = crewed;
+                for (int i = 0; i <= others; ++i) {
+                    game::RaceSpecCar c;
+                    c.car = "clio";
+                    c.modLevel = 2;
+                    c.driver = 1;
+                    c.member = others - i;
+                    race.cars.push_back(c);
+                }
+                const game::FittedParts parts = game::arcadeEntries(race, {}, &many).back().parts;
+                return std::make_pair(parts[assets::PartCategory::Turbo], parts.horn);
+            };
+            bool same = true, varies = false;
+            for (int n = 1; n < 20; ++n) {
+                same = same && spike(n, true, n % 3) == spike(1, true, 0);
+                varies = varies || spike(n, false, 0) != spike(1, false, 0);
+            }
+            check(same && varies, "a crew's car keeps its parts from race to race, an arcade race's does not");
+        }
+
         assets::CarDynamics car = makeCar();
         const assets::CarDynamics before = car;
         physics::VehicleUpgrades up;

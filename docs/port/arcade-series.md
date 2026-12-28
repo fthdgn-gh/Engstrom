@@ -59,8 +59,9 @@ rivals  = [{ crew = 1, member = 2, car = "civicR", mods = 2 }]  # one to five
 ```
 
 A race needs rivals and has no target; a challenge needs a target and has no
-rivals. A rival's `member` is the crew's driver, by name and skill: 1 the
-leader (also without it), 2 to 4 the others. With `crew_colours` the series'
+rivals. A rival's `member` is the crew's driver, by name and skill: 1 the leader (also
+without it), 2 to 4 the others. With `crew_colours` a driver's car, and the
+player's, has the same parts and body kit in every race, and the series'
 picture shows its last race's last rival instead of the player's car.
 
 Each `menu` is a row and a list of its own, whose series open one after

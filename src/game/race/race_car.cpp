@@ -121,6 +121,12 @@ RaceCar loadRaceCar(const std::string& installDir, const std::string& car, const
     return r;
 }
 
+uint32_t driverSeed(const RaceSpecCar& car) {
+    uint32_t hash = 2166136261u;  // FNV-1a
+    for (const char c : car.car) hash = (hash ^ uint8_t(c)) * 16777619u;
+    return ((hash ^ uint32_t(car.driver)) * 16777619u ^ uint32_t(car.member)) * 16777619u;
+}
+
 std::vector<RaceEntry> arcadeEntries(const RaceSpec& race, const std::vector<assets::Crew>& crews,
                                      const assets::PartCatalogue* catalogue) {
     // Every Car line in file order, the player's included, as the game does.
@@ -138,6 +144,10 @@ std::vector<RaceEntry> arcadeEntries(const RaceSpec& race, const std::vector<ass
             e.skill = driver->skill / 100.0f;
             e.aggression = driver->aggression;
             e.driverName = driver->name;
+        }
+        if (race.crewLooks) {
+            random.seed(driverSeed(c));
+            horn = 1 + c.member;
         }
         if (catalogue) {
             e.parts = c.partsLevel >= 0 ? randomParts(*catalogue, false, c.partsLevel, random, horn)

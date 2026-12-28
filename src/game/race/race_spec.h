@@ -46,8 +46,10 @@ struct RaceSpec {
     float finishSpeed = 0;          // a speed sprint's: mph to cross the line at (0: none)
     float aiLevel = 0;              // hundredths of skill
     float aiLevelThrottle = 0.25f;  // a negative AILevel's share on the throttle (a career race's intro: 0.1)
-    bool crewLooks = false;         // the opponents in their crews' colours
-    bool extremeNitro = false;      // the Extreme Nitrous series' cars
+    // The opponents in their crews' colours, every car (the player's too) with
+    // the same parts and body kit in each such race.
+    bool crewLooks = false;
+    bool extremeNitro = false;  // the Extreme Nitrous series' cars
     // The player's car's livery (an arcade race's CarColour, CarDecal,
     // CarWheel, CarNeon).
     bool hasPaint = false;
