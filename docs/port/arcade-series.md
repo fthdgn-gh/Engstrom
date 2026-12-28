@@ -3,7 +3,7 @@
 More arcade races a mod brings (the original has none of this): five to a
 series, on a row of their own under ARCADE. Engstrom has the rules and the
 menus but no series of its own: without a mod's the row is not there. EX's
-Arcade Remix has 20 races. The data is a mod's `config/arcade-series.toml`,
+Arcade Remix has 75 races. The data is a mod's `config/arcade-series.toml`,
 parsed by `assets::loadArcadeSeries` (`src/assets/frontend/challenge_series.h`),
 in the same shape as the [Challenge Series](challenge-series.md), whose windows
 and pictures it shares.
@@ -20,15 +20,21 @@ its target. Wins are kept by name (`remix-night-shift/3`) in the driver's
 `engstrom.dat` ([saves.md](../formats/saves.md#engstromdat)); the game's
 arcade save is not touched, and nothing is unlocked for CUSTOM RACE.
 
+A series with `opens = "bonus"` stays hidden until every normal race is won,
+as the arcade's developer series; one with `opens = "final"` until every bonus
+race is won too. (The arcade's Extreme Nitrous series opens with the career's
+end instead; `extreme_nitrous` here is only the cars' tanks.)
+
 ## In a mod
 
 ```toml
 menu     = "ARCADE REMIX"  # the row's name: a text of strings.toml, or itself
-all_open = false           # true: every series open from the start
+all_open = false           # true: every series open from the start, the special ones too
 
 [[series]]
 id    = "remix-night-shift"  # kept with the wins: never changed once out
 name  = "NIGHT SHIFT"
+opens = "in-turn"            # or "bonus", "final"
 art   = "..."                # art, title, pose: the Challenge Series' pictures
 
 [[series.race]]              # exactly five

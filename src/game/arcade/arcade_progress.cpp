@@ -2,6 +2,7 @@
 
 #include "core/text.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace game {
@@ -13,25 +14,23 @@ constexpr int kToOpenNext = 3;  // races of a series won to open the next
 
 } // namespace
 
-ArcadeProgress::ArcadeProgress(const assets::ArcadeRaces& races, const std::vector<int>& chains) {
+ArcadeProgress::ArcadeProgress(const assets::ArcadeRaces& races, const std::vector<int>& chains,
+                               const std::vector<Kind>& kinds)
+    : extremeLast_(!kinds.empty()) {
     // The races fill series of five in file order (the number after [Race]
     // is not used).
     for (const assets::ArcadeRace& r : races.races) {
         if (series_.empty() || int(series_.back().races.size()) == kRacesPerSeries) {
             Series s;
-            // (A mod's list, with chains, has only normal series: the game's
-            // special ones open by the career and the arcade's end.)
-            s.kind = !chains.empty()  ? Kind::Normal
-                     : r.extremeNitro ? Kind::ExtremeNitro
-                     : r.developer    ? Kind::Developer
-                                      : Kind::Normal;
+            s.kind = r.extremeNitro ? Kind::ExtremeNitro : r.developer ? Kind::Developer : Kind::Normal;
+            if (!kinds.empty()) s.kind = series_.size() < kinds.size() ? kinds[series_.size()] : Kind::Normal;
             if (series_.size() < chains.size()) s.chain = chains[series_.size()];
             series_.push_back(s);
         }
         series_.back().races.push_back({&r, true, false});
     }
     for (size_t s = 0; s < series_.size(); ++s) {
-        bool first = true;
+        bool first = kinds.empty() || series_[s].kind == Kind::Normal;
         for (size_t before = 0; before < s; ++before) first = first && series_[before].chain != series_[s].chain;
         if (!first) continue;
         for (size_t i = 0; i < 4 && i < series_[s].races.size(); ++i) series_[s].races[i].locked = false;
@@ -40,7 +39,8 @@ ArcadeProgress::ArcadeProgress(const assets::ArcadeRaces& races, const std::vect
 
 int ArcadeProgress::nextInChain(int series) const {
     for (int s = series + 1; s < seriesCount(); ++s) {
-        if (series_[size_t(s)].chain == series_[size_t(series)].chain) return s;
+        if (series_[size_t(s)].kind == Kind::Normal && series_[size_t(s)].chain == series_[size_t(series)].chain)
+            return s;
     }
     return -1;
 }
@@ -130,9 +130,9 @@ const assets::ArcadeRace* ArcadeProgress::race(int series, int race) const {
     return race < int(races.size()) ? races[size_t(race)].data : nullptr;
 }
 
-bool ArcadeProgress::allNormalDone() const {
+bool ArcadeProgress::allDone(std::initializer_list<Kind> kinds) const {
     for (const Series& s : series_) {
-        if (s.kind != Kind::Normal) continue;
+        if (std::find(kinds.begin(), kinds.end(), s.kind) == kinds.end()) continue;
         for (const Race& r : s.races) {
             if (!r.completed) return false;
         }
@@ -159,8 +159,8 @@ ArcadeProgress::News ArcadeProgress::won(int series, int race) {
     }
     // Three of five: the next normal series opens (its races 1-4).
     const int next = nextInChain(series);
-    if (next >= 0 && series_[size_t(next)].kind == Kind::Normal && s.kind == Kind::Normal &&
-        series_[size_t(next)].races[0].locked && completedCount(series) >= kToOpenNext) {
+    if (next >= 0 && s.kind == Kind::Normal && series_[size_t(next)].races[0].locked &&
+        completedCount(series) >= kToOpenNext) {
         for (int i = 0; i < last && i < int(series_[size_t(next)].races.size()); ++i) {
             series_[size_t(next)].races[size_t(i)].locked = false;
         }
@@ -174,6 +174,12 @@ ArcadeProgress::News ArcadeProgress::won(int series, int race) {
             if (d.kind != Kind::Developer) continue;
             for (int i = 0; i < last && i < int(d.races.size()); ++i) d.races[size_t(i)].locked = false;
         }
+    }
+    const bool special = std::any_of(series_.begin(), series_.end(),
+                                     [](const Series& other) { return other.kind == Kind::ExtremeNitro; });
+    if (extremeLast_ && special && !extremeOpen_ && allDone({Kind::Normal, Kind::Developer})) {
+        openExtreme();
+        news.newSeries = true;
     }
     return news;
 }

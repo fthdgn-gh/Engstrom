@@ -41,7 +41,15 @@ std::vector<std::string> readChallengeSection(const std::vector<uint8_t>& sectio
 }
 
 ArcadeProgress challengeProgress(const assets::ChallengeList& list, const std::vector<std::string>& won) {
-    ArcadeProgress progress(list.races, list.chains());
+    using Kind = ArcadeProgress::Kind;
+    using Opens = assets::ChallengeSeries::Opens;
+    std::vector<Kind> kinds;
+    for (const assets::ChallengeSeries& s : list.series) {
+        kinds.push_back(list.allOpen || s.opens == Opens::InTurn ? Kind::Normal
+                        : s.opens == Opens::Bonus                ? Kind::Developer
+                                                                 : Kind::ExtremeNitro);
+    }
+    ArcadeProgress progress(list.races, list.chains(), kinds);
     constexpr size_t kPer = assets::ChallengeList::kPerSeries;
     for (size_t i = 0; i < list.races.races.size(); ++i) {
         if (std::find(won.begin(), won.end(), list.id(i)) != won.end()) progress.won(int(i / kPer), int(i % kPer));

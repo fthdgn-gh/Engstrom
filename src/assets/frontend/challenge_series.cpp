@@ -245,6 +245,11 @@ void addSeries(ChallengeList& list, const toml::table& config, const std::string
             } else if (parsePicture(series.picture, k, value, source)) {
             } else if (k == "type" && !arcade) {
                 series.type = oneOf(value, source, k, kTypes);
+            } else if (k == "opens" && arcade) {
+                const std::string when = oneOf(value, source, k, {"in-turn", "bonus", "final"});
+                series.opens = when == "bonus"   ? ChallengeSeries::Opens::Bonus
+                               : when == "final" ? ChallengeSeries::Opens::Final
+                                                 : ChallengeSeries::Opens::InTurn;
             } else if (k == item) {
                 challenges = value.as_array();
             } else {

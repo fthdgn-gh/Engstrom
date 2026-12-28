@@ -255,6 +255,44 @@ void testArcadeSeries() {
     p = game::challengeProgress(list, {"a/1", "a/2", "a/3"});
     check(p.open(1) && p.kind(1) == ArcadeProgress::Kind::Normal, "three won open the next, Extreme Nitrous or not");
 
+    // Bonus series appear once every normal race is won, the final one once
+    // those are too; a normal series after them still follows the others.
+    assets::ChallengeList whole;
+    const auto opens = [&](const std::string& id, const std::string& when) {
+        std::string text = arcadeSeries(id, stunt);
+        return text.insert(text.find("[[series.race]]"), "opens = \"" + when + "\"\n");
+    };
+    assets::addArcadeSeries(
+        whole,
+        menu + arcadeSeries("n1", stunt) + opens("b1", "bonus") + opens("f1", "final") + arcadeSeries("n2", stunt),
+        "test");
+    std::vector<std::string> won;
+    const auto winAll = [&](const std::string& id, int from) {
+        for (int i = from; i <= 5; ++i) won.push_back(id + "/" + std::to_string(i));
+    };
+    p = game::challengeProgress(whole, won);
+    check(p.shown(0) && !p.shown(1) && !p.shown(2) && !p.open(1) && !p.open(3), "the special series start hidden");
+    winAll("n1", 1);
+    p = game::challengeProgress(whole, won);
+    check(p.open(3) && !p.shown(1), "the next normal series, past the special ones");
+    winAll("n2", 2);
+    p = game::challengeProgress(whole, won);
+    check(!p.shown(1), "one normal race left: no bonus series");
+    ArcadeProgress::News last = p.won(3, 0);
+    check(last.arcadeComplete && !last.newSeries && p.shown(1) && p.open(1) && !p.shown(2),
+          "the last one won: the bonus series");
+    won.push_back("n2/1");
+    for (int i = 0; i < 4; ++i) p.won(1, i);
+    last = p.won(1, 4);
+    check(last.newSeries && p.shown(2) && p.open(2) && p.locked(2, 4), "every bonus race won: the final series");
+    winAll("b1", 1);
+    p = game::challengeProgress(whole, won);
+    check(p.shown(1) && p.completedCount(1) == 5 && p.shown(2) && p.open(2), "the same read back from the profile");
+    whole.allOpen = true;
+    p = game::challengeProgress(whole, {});
+    check(p.shown(1) && p.open(1) && p.shown(2) && p.open(2), "all_open: the special ones too");
+    check(ArcadeProgress(races()).open(0), "the arcade's own keep their marks");
+
     // The mod's option: a second file over it with only that.
     assets::addArcadeSeries(list, "all_open = true\n", "option");
     p = game::challengeProgress(list, {});

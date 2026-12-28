@@ -42,6 +42,9 @@ struct ChallengeSeries {
     std::string name;          // a strings.toml text's name, else the name itself
     std::string type;          // TimedLap, PerfectLap, Speed...: its five are all of it (kArcade: each has its own)
     ChallengePicture picture;  // with its last challenge's car
+    // An arcade series': Bonus ones appear once every normal race is won,
+    // Final ones once every bonus race is too.
+    enum class Opens { InTurn, Bonus, Final } opens = Opens::InTurn;
 };
 
 struct ChallengeList {

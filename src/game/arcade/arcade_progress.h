@@ -8,6 +8,7 @@
 #include "assets/frontend/arcade_races.h"
 #include "assets/frontend/profile_save.h"
 
+#include <initializer_list>
 #include <vector>
 
 namespace game {
@@ -19,8 +20,11 @@ public:
     // Fresh: every race locked but the first series' races 1 to 4.
     // `chains`: a number for each series; those of one number open one after
     // another, the first of each from the start (empty: all in one chain, as
-    // the arcade's).
-    explicit ArcadeProgress(const assets::ArcadeRaces& races, const std::vector<int>& chains = {});
+    // the arcade's). `kinds` (a mod's list): each series' kind, in place of
+    // the races' own marks; its Extreme Nitrous series then open once every
+    // other race is won, as there is no career to open them.
+    explicit ArcadeProgress(const assets::ArcadeRaces& races, const std::vector<int>& chains = {},
+                            const std::vector<Kind>& kinds = {});
     // The player's own progress (their profile's ArcadeUnlock.sav): each
     // race locked or not and completed or not, the special series open.
     // False (and nothing changed) when its series count is not the races'.
@@ -76,13 +80,14 @@ public:
     void unlockAll();
 
     // Every normal race completed (custom race then offers PROTOTYPE-MOD).
-    bool allNormalDone() const;
+    bool allNormalDone() const { return allDone({Kind::Normal}); }
 
     int lastSeries() const { return lastSeries_; }  // the series list reopens on it
     void setLastSeries(int series) { lastSeries_ = series; }
 
 private:
-    int nextInChain(int series) const;  // -1: the last
+    int nextInChain(int series) const;  // the next normal one; -1: the last
+    bool allDone(std::initializer_list<Kind> kinds) const;
     struct Race {
         const assets::ArcadeRace* data = nullptr;
         bool locked = true, completed = false;
@@ -94,6 +99,7 @@ private:
     };
     std::vector<Series> series_;
     bool developerOpen_ = false, extremeOpen_ = false;
+    bool extremeLast_ = false;  // a mod's: the Extreme Nitrous series after all the others
     int lastSeries_ = 0;
 };
 
