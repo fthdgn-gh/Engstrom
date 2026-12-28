@@ -245,6 +245,7 @@ TrackSession::TrackSession(gfx::Device& device, platform::Window& window, const 
                 core::logDiagnostic("show off: " + std::to_string(areas.size()) + " bonus-move zones");
                 driver_->setShowOffZones(std::move(areas));
             }
+            driver_->setElimination(c.race->elimination, c.race->eliminationSeconds);
             driver_->setAiLevel(c.race->aiLevel, c.race->aiLevelThrottle);
             driver_->setCareerGrid(c.race->career);
         }

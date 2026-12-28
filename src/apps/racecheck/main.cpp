@@ -115,6 +115,7 @@ int main(int argc, char** argv) {
                                                                    core::toLower(race->weather) == "wet",
                                                                    core::toLower(race->time) == "night"));
                 }
+                session.setElimination(race->elimination, race->eliminationSeconds);
                 session.setAiLevel(race->aiLevel);
                 const game::PartsData parts = game::loadPartsData(installDir);
                 const bool showOff = race->type == "ShowOff";
@@ -175,7 +176,8 @@ int main(int argc, char** argv) {
                     const auto& c = session.car(i);
                     char buf[64];
                     if (c.finished) {
-                        std::snprintf(buf, sizeof buf, " %s %.1fs", c.name.c_str(), c.finishTime);
+                        std::snprintf(buf, sizeof buf, " %s %.1fs%s", c.name.c_str(), c.finishTime,
+                                      c.out ? " out" : "");
                     } else {
                         std::snprintf(buf, sizeof buf, " %s dnf", c.name.c_str());
                     }

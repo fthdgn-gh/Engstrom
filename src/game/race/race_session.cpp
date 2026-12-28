@@ -15,6 +15,9 @@ namespace game {
 
 namespace {
 
+// An eliminated opponent stays in sight this long, then waits at this height (cm).
+constexpr float kOutShown = 3.0f, kOutDepth = -50000.0f;
+
 core::Vec3 positionOf(const physics::Vehicle& v) {
     const core::Mat4 m = v.placement();
     return {m.m[3], m.m[7], m.m[11]};
@@ -327,9 +330,24 @@ void RaceSession::step() {
     // Each car steps in turn against the others as they are (as the game
     // does): a collision impulse also pushes the car it hits.
     std::vector<physics::Vehicle*> vehicles;
-    for (Car& car : cars_) vehicles.push_back(car.vehicle.get());
+    for (Car& car : cars_) {
+        if (!car.out) vehicles.push_back(car.vehicle.get());
+    }
 
     for (Car& car : cars_) {
+        if (car.out) {
+            car.outFor += kStep;
+            if (!car.player && car.outFor > kOutShown) {
+                // Gone: far below the world, where nothing sees, hears or
+                // meets it, and not driven any more.
+                if (car.outFor <= kOutShown + kStep) {
+                    const core::Vec3 p = positionOf(*car.vehicle);
+                    car.vehicle->place({p.x, kOutDepth, p.z}, 0.0f);
+                    car.lastPlacement = car.vehicle->placement();
+                }
+                continue;
+            }
+        }
         const int index = int(&car - cars_.data());
         const std::vector<AiDriver::Neighbour> around = neighbours(index);
         AiDriver::Situation s;
@@ -413,6 +431,11 @@ void RaceSession::step() {
                           c.throttle > 0.9f && c.brake == 0.0f && car.vehicle->gear() >= 2;
             }
             car.horn = car.ai.horn(kStep);
+            if (car.out) {  // it pulls up
+                c.throttle = 0.0f;
+                c.brake = 0.5f;
+                c.nitro = car.horn = false;
+            }
             // Reverse while backing out, else first gear from reverse or
             // neutral, as the game shifts for the AI.
             physics::Vehicle& v = *car.vehicle;
@@ -449,7 +472,7 @@ void RaceSession::step() {
         car.offroad.apply(*car.vehicle, kStep, wet_);
         car.controls = c;
         static const std::vector<physics::Vehicle*> kNone;
-        car.vehicle->step(kStep, c, ground_, carsCollide_ ? vehicles : kNone);
+        car.vehicle->step(kStep, c, ground_, carsCollide_ && !car.out ? vehicles : kNone);
         if (phase_ == Phase::Countdown) {
             // Held still: the game sets each car's velocity to (0, 0.001, 0)
             // m/s in its frame after every step, its turning kept.
@@ -551,6 +574,7 @@ void RaceSession::step() {
         for (Car& car : cars_) car.looseParts.step(car.vehicle->placement(), car.damage, kStep);
     }
     places();
+    if (elimination_ && phase_ != Phase::Countdown) eliminate();
     if (finishers_ == 0 && phase_ == Phase::Racing) {
         beforeFinish_ = standings();
         beforeFinishTime_ = raceTime();
@@ -659,6 +683,48 @@ void RaceSession::finishCar(Car& car, int reason) {
     car.finishTime = clock_;
     car.place = ++finishers_;  // its place in the finishing order
     if (car.seat == 0) finishReason_ = reason;
+}
+
+void RaceSession::eliminate() {
+    // The last car still racing, and how many are.
+    Car* last = nullptr;
+    int racing = 0;
+    for (Car& car : cars_) {
+        if (car.finished) continue;
+        ++racing;
+        if (!last || car.place > last->place) last = &car;
+    }
+    if (!last || cars_.size() < 2) return;
+    bool due = false;
+    if (eliminationSeconds_ > 0.0f) {
+        // Over the line first, it is a race to it for the rest.
+        due = racing > 1 && finishers_ == 0 && clock_ >= eliminationSeconds_ * float(outs_ + 1);
+    } else {
+        due = true;
+        for (const Car& car : cars_) due = due && (&car == last || car.out || car.race.lapsDone() > outs_);
+    }
+    if (due) {
+        last->finished = last->out = true;
+        last->finishTime = clock_;
+        last->race.finishAt(clock_);
+        last->place = int(cars_.size()) - outs_;
+        if (last->seat == 0) finishReason_ = Completed;
+        ++outs_;
+        lastOut_ = int(last - cars_.data());
+        --racing;
+    }
+    if (eliminationSeconds_ > 0.0f && racing == 1 && finishers_ == 0) {
+        for (Car& car : cars_) {
+            if (car.finished) continue;
+            car.race.finishAt(clock_);
+            finishCar(car, Completed);  // the last one left
+        }
+    }
+}
+
+float RaceSession::eliminationLeft() const {
+    if (!elimination_ || eliminationSeconds_ <= 0.0f || finishers_ > 0 || phase_ == Phase::Countdown) return -1.0f;
+    return std::max(0.0f, eliminationSeconds_ * float(outs_ + 1) - clock_);
 }
 
 void RaceSession::challengeStep(Car& car) {
@@ -831,7 +897,7 @@ std::vector<AiDriver::Neighbour> RaceSession::neighbours(int index) const {
 
     std::vector<std::pair<float, AiDriver::Neighbour>> sorted;
     for (size_t j = 0; j < cars_.size(); ++j) {
-        if (int(j) == index) continue;
+        if (int(j) == index || cars_[j].out) continue;
         const Car& other = cars_[j];
         const core::Mat4 o = other.vehicle->placement();
         const core::Vec3 d{o.m[3] - here.x, o.m[7] - here.y, o.m[11] - here.z};
@@ -867,16 +933,19 @@ void RaceSession::places() {
     std::stable_sort(byDistance.begin(), byDistance.end(), [&](int a, int b) {
         return cars_[size_t(a)].race.raceDistance() > cars_[size_t(b)].race.raceDistance();
     });
-    for (size_t rank = 0; rank < byDistance.size(); ++rank) {
-        Car& car = cars_[size_t(byDistance[rank])];
-        if (!car.finished) car.place = int(rank) + 1;
+    int rank = 0;
+    for (const int i : byDistance) {
+        Car& car = cars_[size_t(i)];
+        if (car.out) continue;  // (its place is behind them all)
+        ++rank;
+        if (!car.finished) car.place = rank;
     }
     trackLeader();
 }
 
 int RaceSession::lastFinisher() const {
     for (size_t i = 0; i < cars_.size(); ++i) {
-        if (cars_[i].finished && cars_[i].place == finishers_) return int(i);
+        if (cars_[i].finished && !cars_[i].out && cars_[i].place == finishers_) return int(i);
     }
     return -1;
 }

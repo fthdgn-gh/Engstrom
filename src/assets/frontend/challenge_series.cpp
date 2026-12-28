@@ -125,6 +125,14 @@ bool parseArcadeKey(ArcadeRace& race, const std::string& key, const toml::node& 
         race.extremeNitro = value.value_or(false);
     } else if (key == "crew_colours") {
         race.crewLooks = value.value_or(false);
+    } else if (key == "elimination") {
+        // "lap", or the seconds between two cars going out.
+        race.elimination = true;
+        if (!value.is_string()) {
+            race.eliminationSeconds = float(wholeNumber(value, source, key, 5, 300));
+        } else {
+            oneOf(value, source, key, {"lap"});
+        }
     } else if (key == "neon") {
         parseColour(value, source, key, race.neonColour);
     } else {
@@ -184,6 +192,13 @@ ArcadeRace parseChallenge(const toml::table& table, const std::string& source, c
         core::configError(table, source, type + (raced ? ": no target" : ": needs a target"));
     if (raced != (race.cars.size() > 1)) {
         core::configError(table, source, type + (raced ? ": needs rivals" : ": is driven alone, no rivals"));
+    }
+    if (race.elimination) {
+        if (type != "Circuit" && type != "P2P") core::configError(table, source, type + ": no elimination");
+        if (type == "P2P" && race.eliminationSeconds <= 0.0f)
+            core::configError(table, source, "a P2P has no laps: elimination needs seconds");
+        // A car a lap until one is left.
+        if (race.eliminationSeconds <= 0.0f) race.laps = int(race.cars.size()) - 1;
     }
     // A speed sprint is a Sprint with a speed to cross the line at.
     race.type = type == "SpeedSprint" ? "Sprint" : type;

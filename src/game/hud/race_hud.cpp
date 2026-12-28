@@ -349,7 +349,7 @@ void RaceHud::update(const RaceSession& session, int player, float seconds) {
         window_.setText("POS1", number("%d", place));
         window_.setText("POSTH1", place <= 6 ? text(kTextSt + size_t(std::min(place, 4) - 1)) : "");
     }
-    window_.setText("POSNUM1", number("/%d", session.carCount()));
+    window_.setText("POSNUM1", number("/%d", session.carCount() - session.outs()));  // (the cars still in)
 
     // Lap: the one being driven (capped at the race's), out of the race's.
     const int lap = std::min(race.laps(), session.laps());
@@ -414,6 +414,27 @@ void RaceHud::update(const RaceSession& session, int player, float seconds) {
         } else if (wipeOut) {
             const int who = session.wipedOut();
             if (named(who)) message(crewName(who) + " " + session.car(who).driverName + ": " + text(kTextHasWipedOut));
+        }
+    }
+    if (session.elimination() && !me.finished) {
+        if (!eliminationTold_ && session.raceTime() > 0.0f) {
+            message(assets::portText(session.eliminationLeft() >= 0.0f ? "elimination.timed" : "elimination.laps"),
+                    3.0f);
+            eliminationTold_ = true;
+        }
+        if (session.outs() != outsSeen_) {
+            const int who = session.lastOut();
+            if (named(who)) {
+                message(assets::portText("elimination.out") + ": " + session.car(who).driverName + " - " +
+                        crewName(who));
+            }
+            outsSeen_ = session.outs();
+            outSoonTold_ = false;
+        }
+        // The timed one's last seconds, to whoever is last.
+        if (const float left = session.eliminationLeft(); left >= 0.0f && left <= 5.0f && !outSoonTold_) {
+            if (me.place == session.carCount() - session.outs()) message(assets::portText("elimination.soon"));
+            outSoonTold_ = true;
         }
     }
     if (session.raceTime() > 0.0f) recordFade_ -= seconds;

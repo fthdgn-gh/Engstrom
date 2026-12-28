@@ -326,7 +326,8 @@ void RaceScreen::finish(gfx::Device& device, float opened) {
             complete_->setText("MSG", line(strings_, failed ? 382 : 381));
             complete_->setText("POS", failed ? "" : game::formatRaceTime(session.car(player).race.bestLap()));
         } else {
-            complete_->setText("MSG", line(strings_, place == 1 ? 81 : 82));
+            const bool out = player >= 0 && session.car(player).out;
+            complete_->setText("MSG", out ? assets::portText("elimination.out") : line(strings_, place == 1 ? 81 : 82));
             const size_t suffix = place == 1 ? 37 : place == 2 ? 38 : place == 3 ? 39 : 40;
             complete_->setText("POS", std::to_string(place) + line(strings_, suffix) + line(strings_, 41));
         }
@@ -591,7 +592,8 @@ void RaceScreen::fillResults() {
         crewRace = crewRace || (c.crew == 0 && c.member != 0 && !c.player);
     }
     const bool dashes = !options_.network && !crewRace;
-    std::vector<int> order(size_t(session.finishers()), -1);
+    // (An elimination fills it from the bottom.)
+    std::vector<int> order(size_t(session.carCount()), -1);
     for (int i = 0; i < session.carCount(); ++i) {
         const game::RaceSession::Car& c = session.car(i);
         if (c.finished && c.place >= 1 && c.place <= int(order.size())) order[size_t(c.place - 1)] = i;

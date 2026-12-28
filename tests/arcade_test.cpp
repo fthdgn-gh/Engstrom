@@ -334,6 +334,29 @@ void testArcadeSeries() {
     p = game::challengeProgress(steps, {});
     check(p.open(1) && p.locked(1, 1), "all_open: every series, still a race at a time");
 
+    // An elimination: a car a lap sets the laps; on a timer they are the race's.
+    const std::string rivals =
+        "rivals = [{ crew = 1, car = \"d\" }, { crew = 2, car = \"e\" }, { crew = 3, car = \"f\" }]\n";
+    const auto oneRace = [&](const std::string& fifth) {
+        assets::ChallengeList l;
+        assets::addArcadeSeries(l, menu + arcadeSeries("e", fifth + rivals), "test");
+        return l.races.races.back();
+    };
+    const assets::ArcadeRace byLap = oneRace("type = \"Circuit\"\nlaps = 9\nelimination = \"lap\"\n");
+    const assets::ArcadeRace timed = oneRace("type = \"P2P\"\nelimination = 20\n");
+    check(byLap.elimination && byLap.laps == 3 && byLap.eliminationSeconds == 0.0f, "elimination by the lap: its laps");
+    check(timed.elimination && timed.eliminationSeconds == 20.0f, "elimination on a timer");
+    for (const char* wrong : {"type = \"P2P\"\nelimination = \"lap\"\n", "type = \"Sprint\"\nelimination = 20\n",
+                              "type = \"Circuit\"\nelimination = \"often\"\n"}) {
+        bool refused = false;
+        try {
+            oneRace(wrong);
+        } catch (const std::exception&) {
+            refused = true;
+        }
+        check(refused, "elimination: refused without laps, in a sprint, and with an unknown rule");
+    }
+
     // A ladder's hidden series: every normal race won opens its first race.
     assets::ChallengeList secret;
     assets::addArcadeSeries(secret, menu + "ladder = true\n" + arcadeSeries("a", stunt) + opens("b", "bonus"), "test");

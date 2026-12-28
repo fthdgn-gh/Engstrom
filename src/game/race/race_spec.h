@@ -56,6 +56,10 @@ struct RaceSpec {
     assets::Paint paint;
     int decal = 0, wheel = 0;
     float decalColour[3] = {}, wheelColour[3] = {}, neonColour[3] = {};  // 0-1
+    // An elimination (docs/port/elimination.md): the last car is out at the end
+    // of every lap, or (eliminationSeconds > 0) each time that long has passed.
+    bool elimination = false;
+    float eliminationSeconds = 0;
     uint32_t seed = 0;      // a custom race's: its draws (parts, dress) vary by it; arcade races 0
     bool custom = false;    // a custom race's (game::buildCustomRace): no arcade livery or bonnet
     bool freeRoam = false;  // a SOLO run over the whole district (docs/port/free-roam.md)

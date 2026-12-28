@@ -731,6 +731,45 @@ int main() {
               "split HUD: player 2's own readouts; WINNER once finished");
     }
 
+    // An elimination (docs/port/elimination.md), by the lap and on a timer.
+    for (const float seconds : {0.0f, 6.0f}) {
+        game::RaceSession session(route, &ground, 2);
+        for (const char* name : {"a", "b", "c"}) session.addCar(name, makeCar(), false);
+        session.setElimination(true, seconds);
+        session.placeOnGrid();
+        bool lastWent = true, onTime = true, kept = true;
+        std::vector<int> placeOut(3, 0);
+        for (int step = 0; step < 60 * 600 && !session.over(); ++step) {
+            const std::vector<int> before = session.order();
+            const int outs = session.outs();
+            session.update(1.0f / 60.0f, physics::VehicleControls{});
+            if (session.outs() > outs) {
+                const int who = session.lastOut();
+                const auto& car = session.car(who);
+                placeOut[size_t(who)] = car.place;
+                lastWent = lastWent && car.finished && car.out && car.place == 3 - outs && session.outs() == outs + 1;
+                if (seconds > 0.0f) {
+                    lastWent = lastWent && before[size_t(2 - outs)] == who;
+                    onTime = onTime && std::fabs(car.finishTime - seconds * float(outs + 1)) < 0.05f;
+                } else {
+                    for (int i = 0; i < 3; ++i)
+                        onTime = onTime && (i == who || session.car(i).out || session.car(i).race.lapsDone() > outs);
+                }
+            }
+            for (int i = 0; i < 3; ++i)
+                kept = kept && (!placeOut[size_t(i)] || session.car(i).place == placeOut[size_t(i)]);
+        }
+        const auto& winner = session.car(session.order()[0]);
+        check(
+            session.over() && session.outs() == 2 && session.finishers() == 1 && winner.finished && !winner.out &&
+                winner.place == 1,
+            seconds > 0.0f ? "elimination on a timer: one car left, the winner" : "elimination by the lap: one winner");
+        check(lastWent && onTime && kept, "elimination: the last car went out, when due, and kept its place");
+        for (int step = 0; step < 240; ++step) session.update(1.0f / 60.0f, physics::VehicleControls{});
+        check(session.car(session.lastOut()).vehicle->placement().m[7] < -40000.0f,
+              "elimination: then gone from the track");
+    }
+
     // The race HUD (game::RaceHud): its time format, and what it shows
     // through the countdown and the first seconds of a race.
     check(game::formatRaceTime(83.456f) == "01:23:45" && game::formatRaceTime(-2.0f) == "00:00:00" &&

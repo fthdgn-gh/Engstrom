@@ -176,11 +176,13 @@ private:
     bool countDone_ = false;
     float countSize_ = 0;
     bool countShown_ = false;
-    float wrongWay_ = 0;        // WRONGWAY1's fade, 0..1
-    float recordFade_ = 1e7f;   // seconds left of the record panels
-    int lapsSeen_ = 0;          // to spot a completed lap
-    int leadChangesSeen_ = 0;   // to spot a new race leader
-    int wipeOutsSeen_ = 0;      // ... and an AI car wiping out
+    float wrongWay_ = 0;       // WRONGWAY1's fade, 0..1
+    float recordFade_ = 1e7f;  // seconds left of the record panels
+    int lapsSeen_ = 0;         // to spot a completed lap
+    int leadChangesSeen_ = 0;  // to spot a new race leader
+    int wipeOutsSeen_ = 0;     // ... and an AI car wiping out
+    int outsSeen_ = 0;         // an elimination: a car out, and the warning before one
+    bool eliminationTold_ = false, outSoonTold_ = false;
     int finishersSeen_ = 0;     // ... and a car finishing
     bool limiterHigh_ = false;  // the rev needle's flicker at the limiter
     float limiterClock_ = 0;    // s into the limiter needle's current position

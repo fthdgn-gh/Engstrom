@@ -125,6 +125,7 @@ public:
         session_.setRoads(roads_);
         session_.setNitrousRefill(nitrousWait_, nitrousFill_);
         session_.setChallenge(challenge_, challengeTarget_);
+        session_.setElimination(elimination_, eliminationSeconds_);
         if (showOffMinutes_ > 0.0f) {
             session_.setShowOff(showOffMinutes_, showOffMultiplier_);
             session_.setShowOffZones(showOffAreas_);
@@ -301,6 +302,11 @@ public:
     void setTestDrive(bool on) {
         testDrive_ = on;
         session_.setTestDrive(on);
+    }
+    void setElimination(bool on, float seconds) {
+        elimination_ = on;
+        eliminationSeconds_ = seconds;
+        session_.setElimination(on, seconds);
     }
     void setChallenge(game::RaceSession::Challenge type, float target) {
         challenge_ = type;
@@ -611,6 +617,8 @@ private:
     std::optional<float> secondStickSensitivity_;
     game::RaceSession::Challenge challenge_ = game::RaceSession::Challenge::None;
     float challengeTarget_ = 0.0f;
+    bool elimination_ = false;
+    float eliminationSeconds_ = 0;
     float showOffMinutes_ = 0.0f, showOffMultiplier_ = 1.0f;
     std::vector<game::RaceSession::ShowOffArea> showOffAreas_;
 

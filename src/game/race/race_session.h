@@ -73,6 +73,9 @@ public:
         AiDriver ai;
         int lap = 0;  // laps completed
         bool finished = false;
+        // Out of an elimination race (finished too, but not over the line).
+        bool out = false;
+        float outFor = 0;      // seconds since
         float finishTime = 0;  // seconds after the start
         int place = 1;         // 1 = leading; kept from the finish on
         bool horn = false;     // sounding its horn (the player's: setPlayerHorn)
@@ -219,7 +222,7 @@ public:
     // screen: both players'), or with no player (a watched career race)
     // every car.
     bool over() const {
-        if (playerIndex() < 0) return finishers_ >= int(cars_.size());
+        if (playerIndex() < 0) return finishers_ + outs_ >= int(cars_.size());
         for (const Car& car : cars_) {
             if (car.player && !car.finished) return false;
         }
@@ -278,6 +281,19 @@ public:
     // How hard the player's rivals drive (docs/port/rivals.md): not their crew
     // mates, nor anyone in a race without the player.
     void setRivals(const RivalTuning& tuning) { rivals_ = tuning; }
+
+    // Engstrom's own (docs/port/elimination.md): the last car still racing is
+    // out once every other has done the lap, or, with `seconds`, each time
+    // they have passed; the last one left wins.
+    void setElimination(bool on, float seconds = 0) {
+        elimination_ = on;
+        eliminationSeconds_ = seconds;
+    }
+    bool elimination() const { return elimination_; }
+    int outs() const { return outs_; }  // how many cars are out, and the latest (-1: none)
+    int lastOut() const { return lastOut_; }
+    // Seconds until the next car is out (a timed elimination still going; else -1).
+    float eliminationLeft() const;
 
     // Show Off (game::ShowOff, the game's race type 4): `minutes` of play
     // for the player's car alone; laps end nothing, time up ends the run.
@@ -474,6 +490,7 @@ private:
     float lineSpeed_ = 0;
     bool speedReached_ = false;
     void challengeStep(Car& car);          // a challenge's end rules, the player's car
+    void eliminate();                      // the elimination's rule, after the places
     void finishCar(Car& car, int reason);  // ends the car's race
     float resetCooldown_ = 0;
     float aiLevel_ = 0;
@@ -489,6 +506,9 @@ private:
     const physics::CollisionMesh* ground_;
     int laps_;
     float finish_ = 0;  // race distance along the line, cm
+    bool elimination_ = false;
+    float eliminationSeconds_ = 0;
+    int outs_ = 0, lastOut_ = -1;
     int finishers_ = 0;
     bool autopilot_ = false;
     float autopilotNitroFrom_ = -1.0f;  // m

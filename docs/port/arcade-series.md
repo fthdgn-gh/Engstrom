@@ -54,6 +54,8 @@ colour  = [20, 60, 170]
 neon    = [0, 120, 255]
 skill   = -20                # the opponents', -100 to 100 (the arcade's: -30 to 100)
 extreme_nitrous = false      # the Extreme Nitrous series' cars
+# elimination = "lap"         # the last car out every lap, or a number: every so many
+                             # seconds (docs/port/elimination.md)
 crew_colours = false         # true: the rivals in their crews' paint, rims, neon and vinyl
 rivals  = [{ crew = 1, member = 2, car = "civicR", mods = 2 }]  # one to five
 ```

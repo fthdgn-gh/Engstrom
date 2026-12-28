@@ -32,6 +32,8 @@ RaceSpec raceSpec(const assets::ArcadeRace& race) {
     s.aiLevel = race.aiLevel;
     s.crewLooks = race.crewLooks;
     s.extremeNitro = race.extremeNitro;
+    s.elimination = race.elimination;
+    s.eliminationSeconds = race.eliminationSeconds;
     s.hasPaint = race.hasPaint;
     s.paint = race.paint;
     s.decal = race.decal;
