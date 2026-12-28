@@ -221,11 +221,26 @@ struct HostLookup::State {
 
 HostLookup::HostLookup(const std::string& host) : state_(std::make_shared<State>()) {
     // The thread keeps the state alive: a lookup let go unfinished runs out
-    // on its own, the frame never waits for it.
-    std::thread([s = state_, host] {
-        s->ip = lookUpIpv4(host);
-        s->done = true;
-    }).detach();
+    // on its own, the frame never waits for it. Not detached, which the
+    // Switch 2 cannot do (it throws): kept, and joined by a later lookup once
+    // it is done. (The list is never destroyed: a thread may still run.)
+    struct Running {
+        std::thread thread;
+        std::shared_ptr<State> state;
+    };
+    static std::mutex lock;
+    static auto* const running = new std::vector<Running>;
+    const std::lock_guard<std::mutex> guard(lock);
+    for (size_t i = running->size(); i-- > 0;) {
+        if (!(*running)[i].state->done) continue;
+        (*running)[i].thread.join();
+        running->erase(running->begin() + ptrdiff_t(i));
+    }
+    running->push_back({std::thread([s = state_, host] {
+                            s->ip = lookUpIpv4(host);
+                            s->done = true;
+                        }),
+                        state_});
 }
 
 HostLookup::~HostLookup() = default;

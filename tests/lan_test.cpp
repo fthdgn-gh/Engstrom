@@ -439,6 +439,25 @@ int main() {
         }
     }
 
+    // --- A host whose Wi-Fi would sleep ---
+    {
+        Network net;
+        Network::Endpoint host, game, router;
+        const Address at{0x0a000001u, 9};
+        for (auto* e : {&host, &game, &router}) e->network = &net;
+        host.self = {0x0a000002u, net::lan::kSearchPort};
+        router.self = at;
+        net.endpoints[{at.ip, at.port}] = &router;
+        LanTransport::Hooks hooks;
+        hooks.stayAwakeBy = at;
+        LanTransport lan(host, game, hooks);
+        for (int i = 0; i < 60; ++i) lan.update(1.0f / 60);
+        check(router.inbox.empty(), "idle, nothing is sent to stay awake");
+        lan.host(u"AWAKE", 1);
+        for (int i = 0; i < 120; ++i) lan.update(1.0f / 60);
+        check(router.inbox.size() >= 10 && router.inbox.size() <= 14, "a host sends a byte about every 0.15 s");
+    }
+
     std::printf(failures ? "%d failure(s)\n" : "passed (0 failure(s))\n", failures);
     return failures ? 1 : 0;
 }

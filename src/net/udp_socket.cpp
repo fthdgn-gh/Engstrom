@@ -132,7 +132,7 @@ UdpSocket::~UdpSocket() {
 }
 
 bool UdpSocket::send(const Address& to, const uint8_t* data, size_t size) {
-    const sockaddr_in s = toSockaddr(to);
+    const sockaddr_in s = toSockaddr(to.ip == 0xffffffffu ? Address{broadcastAddress(), to.port} : to);
     const int flags = kNoWait;
     const long long sent = sendto(Handle(handle_), reinterpret_cast<const char*>(data), int(size), flags,
                                   reinterpret_cast<const sockaddr*>(&s), sizeof s);

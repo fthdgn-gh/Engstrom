@@ -1,6 +1,7 @@
 #include "lan_game.h"
 
 #include "core/log.h"
+#include "net/network.h"
 
 namespace engstrom {
 
@@ -37,6 +38,7 @@ std::unique_ptr<LanGame> LanGame::open(const Ports& ports, std::string* error) {
     hooks.random = [self] { return uint32_t(self->random_()); };
     hooks.gamePort = g->game_->port();  // (the one it got, when any would do)
     hooks.searchTo = ports.searchTo;
+    hooks.stayAwakeBy = {net::stayAwakeAddress(), 9};  // (9: the discard port)
     net::Datagrams* game = g->game_.get();
     if (ports.failSendsAfter >= 0) {
         g->failing_ = std::make_unique<FailingSends>(*g->game_, g->clock_, ports.failSendsAfter);

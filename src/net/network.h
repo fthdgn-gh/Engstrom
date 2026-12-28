@@ -18,4 +18,15 @@ bool startNetwork(std::string* error);
 // tells the resolver's error.
 uint32_t lookUpIpv4(const std::string& host, std::string* error = nullptr);
 
+// Where a broadcast to the local network goes (host byte order):
+// 255.255.255.255, but on the Switch 2 the network's own broadcast address
+// (192.168.1.255, say): the console takes packets for the other and the
+// network never sees them.
+uint32_t broadcastAddress();
+
+// The Switch 2's Wi-Fi sleeps when nothing is sent, and misses broadcasts
+// then: the router's address (host byte order), to send to now and then while
+// one must be heard. 0 elsewhere (nothing to do), or when not known.
+uint32_t stayAwakeAddress();
+
 } // namespace net

@@ -65,6 +65,9 @@ public:
         uint16_t searchTo = kSearchPort;
         // Searches go here too, for a PS5 hosting (0: nowhere else).
         uint16_t alsoSearchTo = kPs5SearchPort;
+        // Where a host sends a byte every kStayAwakeEvery, for a machine whose
+        // Wi-Fi sleeps through the searches otherwise (ip 0: not needed).
+        Address stayAwakeBy;
     };
 
     // `searchPort` is bound to 8666 with broadcast; `gamePort` to 8667 (a PS5's
@@ -158,6 +161,8 @@ private:
     static constexpr float kSearchEvery = 1.0f, kGameDropped = 4.0f, kJoinGivesUp = 15.0f;
     static constexpr float kKeepAliveEvery = 1.5f, kMachineGone = 25.0f, kLongFrame = 2.0f;
     static constexpr float kResendEvery = 2.0f, kSeenKept = 10.0f, kNetworkLost = 3.0f;
+    // (A Switch 2 heard every search at 0.2 s, 4 in 5 at 0.5 s, 1 in 25 without.)
+    static constexpr float kStayAwakeEvery = 0.15f;
     static constexpr int kMostResends = 30;
 
     void receiveSearchPort();
@@ -182,6 +187,7 @@ private:
     int most_ = kMostPlayers;
     Nonce nonce_{};
     float searchTimer_ = 0;
+    float awakeTimer_ = 0;
     float joinTimer_ = 0;
     float keepAliveTimer_ = 0;
     float sendFailing_ = -1;  // < 0: the last send went

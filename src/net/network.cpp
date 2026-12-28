@@ -112,4 +112,37 @@ uint32_t lookUpIpv4(const std::string& host, std::string* error) {
 #endif
 }
 
+#if defined(__SWITCH__)
+namespace {
+
+// The console's connection (network byte order; zeros: none).
+struct Connection {
+    u32 address = 0, mask = 0, router = 0;
+};
+
+Connection connection() {
+    static const bool ready = R_SUCCEEDED(nifmInitialize(NifmServiceType_User));
+    Connection c;
+    if (!ready || R_FAILED(nifmGetCurrentIpConfigInfo(&c.address, &c.mask, &c.router, nullptr, nullptr))) return {};
+    return c;
+}
+
+} // namespace
+#endif
+
+uint32_t broadcastAddress() {
+#if defined(__SWITCH__)
+    if (const Connection c = connection(); c.address != 0 && c.mask != 0) return ntohl(c.address | ~c.mask);
+#endif
+    return 0xffffffffu;
+}
+
+uint32_t stayAwakeAddress() {
+#if defined(__SWITCH__)
+    return ntohl(connection().router);
+#else
+    return 0;
+#endif
+}
+
 } // namespace net

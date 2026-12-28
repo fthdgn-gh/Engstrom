@@ -72,6 +72,16 @@ same name (building.md, "Releases").
   was not followed: Juiced's pedals and nitro want the triggers and the
   thumb free, as in those games.
 - The program gets about 6.8 GiB and six CPU cores.
+- **LAN**: the console takes packets for 255.255.255.255 without an error,
+  but they never reach the network (measured 2026-12-28), so broadcasts go
+  to the network's own broadcast address, worked out from the console's
+  address and mask (`net::broadcastAddress`). Its Wi-Fi also sleeps when
+  nothing is sent, and hears almost no broadcast then (1 search in 25; all
+  with a packet every 0.2 s): a host sends the router a byte every 0.15 s
+  (`net::stayAwakeAddress`, `LanTransport::Hooks::stayAwakeBy`), or nobody
+  would find its game.
+- **Threads** cannot be detached (`std::thread::detach` throws): keep them
+  and join them.
 
 ## Controllers
 

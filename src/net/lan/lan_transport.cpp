@@ -169,6 +169,14 @@ void LanTransport::update(float seconds) {
             std::remove_if(games_.begin(), games_.end(), [](const FoundGame& g) { return g.age > kGameDropped; }),
             games_.end());
     }
+    if (mode_ == Mode::Hosting && hooks_.stayAwakeBy.ip != 0) {
+        awakeTimer_ += seconds;
+        if (awakeTimer_ > kStayAwakeEvery) {
+            awakeTimer_ = 0;
+            const uint8_t nothing = 0;
+            searchPort_.send(hooks_.stayAwakeBy, &nothing, 1);
+        }
+    }
     if (mode_ == Mode::Joining) {
         joinTimer_ += seconds;
         if (joinTimer_ > kJoinGivesUp) {
