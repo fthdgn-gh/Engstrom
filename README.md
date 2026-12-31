@@ -3,9 +3,9 @@
 # Engstrom
 
 An open, readable reimplementation of a 2005 street-racing game engine,
-compatible with the PC release of **Juiced** (Juice Games / THQ). It aims at
-a native port for Windows, Linux and macOS on x86-64 and ARM, and later
-handhelds, phones and consoles (see the [roadmap](docs/ROADMAP.md)).
+compatible with the PC release of **Juiced** (Juice Games / THQ). It runs
+natively on Windows, Linux and macOS (x86-64 and ARM), on Android, iPhone and
+iPad, and as homebrew on the PS5, the PS Vita and the Switch 2.
 
 Engstrom does not contain or distribute any part of the game. You need your
 own copy; the port reads its data files from your installation.
@@ -17,44 +17,54 @@ data seemed a fitting name for a project built on reading that data.
 
 ## Status
 
-Early development. The plan, and how far each part of the game is
-understood and ported, is in [docs/ROADMAP.md](docs/ROADMAP.md).
+The game is playable from start to finish, and still being checked against
+the original, part by part. How far each part is understood and ported is in
+the [roadmap](docs/ROADMAP.md); each
+[release](https://github.com/fthdgn-gh/Engstrom/releases/latest) lists its
+known issues.
 
-- [x] `.dat` archives understood ([docs/formats/dat-archive.md](docs/formats/dat-archive.md))
-- [x] Audio banks understood ([docs/formats/audio-banks.md](docs/formats/audio-banks.md))
-- [x] Start-up and settings documented ([docs/formats/startup.md](docs/formats/startup.md))
-- [x] File types surveyed ([docs/formats/README.md](docs/formats/README.md))
-- [x] Materials, textures, meshes, model hierarchies and UI windows documented, with readers in `tools/`
-- [x] Input layer: keyboard, gamepads (XInput, DirectInput, PlayStation, ...) and wheels via SDL3, with the game's own actions and bindings
-- [x] Port architecture and first build: a car viewer ([docs/port/](docs/port/))
-- [x] Cars: stock parts, wheels, paint, glass, metallic/pearlescent paint, reflections, lights, damage
-- [x] Tracks: geometry, baked shadow maps, sky, atmosphere, weather and time of day, wet roads
-- [x] Car physics: the game's vehicle model on the track's collision, with walls and car-to-car contact ([docs/formats/car-dynamics.md](docs/formats/car-dynamics.md))
-- [x] Races: the game's AI opponents, every race type, the HUD, pause, results and replays
-- [x] Sound and video: engines, car and world sounds, the soundtrack, the movies
-- [x] Front end: boot, profiles, main menu, options, 8 languages
-- [x] Arcade mode: the series and 75 races, unlocks and progress saved to the player's profile; custom race
-- [ ] Career: playable from a new career's intro through events, the grid walk, bets, pink slips, results, respect, the dealership, the workshop, the phone, hosting, advice and the crew, saved in the game's format; still being checked against the original ([docs/formats/career.md](docs/formats/career.md))
-- [ ] Garage: tuning, upgrades and customisation
-- [ ] The other material programs; track dynamic objects
-- [x] Windows, Linux and macOS on x64 and ARM64, built by CI
-- [ ] Switch 2 (homebrew NRO): runs on the console, built by CI; the CI build still to be tried on the console ([docs/port/switch2.md](docs/port/switch2.md))
-- [ ] PS Vita: races run on the console, career races too, still being made faster ([docs/port/vita.md](docs/port/vita.md))
+**What you can play**
+
+- **Career**, from a new career's intro to its end: events, bets, pink slips,
+  respect, the crew, the dealership, the workshop with its tuning and
+  styling, hosting. Saved in the game's own format, to Engstrom's own copy:
+  your original saves are never written.
+- **Arcade**: the 75 races and their unlocks, and custom races of every type.
+- **With others**: split screen for two, and LAN races across
+  platforms (not yet tried against the original game). The online modes are
+  there too, but need a server to play on, and there is no public one yet.
+- The original's handling, opponents, sound, music, movies and 8 languages.
+- **Mods**, from a `mods/` folder or from MODS > GET MODS in the game, such as
+  [Engstrom eXtended](https://github.com/fthdgn-gh/Engstrom-eXtended)
+  ([docs/port/modding.md](docs/port/modding.md)).
+
+**Where it runs**
+
+| Platform | State |
+|---|---|
+| Windows, Linux, macOS (x64, ARM64) | The main targets. The Windows ARM64 and macOS Intel builds are not tested by CI |
+| Android, iPhone, iPad | Touch controls or a pad; LAN not yet tried on iPhone and iPad |
+| PS5 (homebrew) | Runs, LAN included; shaders can stutter the first time they are used |
+| Switch 2 (homebrew) | Runs, LAN included; its speed in a full race is not measured yet |
+| PS Vita (homebrew) | Experimental: races run at 20-23 fps |
+
+**Still open**: some of the original's material effects, voice chat, the
+EAX reverb, and a longer list of small differences in the roadmap.
 
 ## Playing
 
 Download the game for your platform from the
 [latest release](https://github.com/fthdgn-gh/Engstrom/releases/latest):
-`engstrom-<version>-<target>`, for example `engstrom-0.0.1-macos-arm64`,
+`engstrom-<version>-<target>`, for example `engstrom-0.2.5-macos-arm64`,
 `PPSA98371.zip` for the PS5, the `.apk` for Android and the `.ipa` for
 iPhone and iPad. For the newest build, each CI run (the repository's Actions
 tab, workflow "Build") uploads the same packages. You also need your own
 Juiced folder: the one with `Juiced.exe` and `scripts.dat`, copied from a
 Windows install if need be.
 
-Start the game once with `--game` and the path to that folder. Engstrom
-remembers it, so later starts need nothing. If it cannot find the game, its
-log (`engstrom.log` in the user folder below) lists every folder it tried.
+On a computer, start the game once with `--game` and the path to that folder.
+Engstrom remembers it, so later starts need nothing. If it cannot find the
+game, its log (`engstrom.log` in the user folder below) lists every folder it tried.
 
 **macOS** (`macos-arm64` for Apple silicon, `macos-x64` for Intel)
 
@@ -65,6 +75,7 @@ log (`engstrom.log` in the user folder below) lists every folder it tried.
 3. Put the game anywhere you like, for example `~/Games/Juiced` (not in
    `/Library`, which needs an administrator to change), and start it once:
    `/Applications/Engstrom.app/Contents/MacOS/Engstrom --game ~/Games/Juiced`
+   (or just open it, and choose the folder from its error screen).
 4. From then on, open it like any other app.
 
 Settings, saves and the log: `~/Library/Application Support/Engstrom/`
@@ -102,13 +113,15 @@ Settings, saves and the log: `/data/engstrom/` too (an update leaves it
 alone). To bring your PC profiles over, copy the PC game's `SAVE` folder
 there as `/data/engstrom/game-saves/`.
 
-**PS Vita** (homebrew: a Vita with HENkaku or Ensō;
-[docs/port/vita.md](docs/port/vita.md)). Still in progress: races run at
-20-23 fps. Download
-`engstrom-<version>-vita` like the others; to build it yourself, see vita.md, "How
-it is built".
+Or, without ShadowMountPlus, install `engstrom-<version>-ps5.pkg` with etaHEN's
+package installer in place of steps 1 and 2. It needs the ELF loader
+listening on the console. Use the package or the folder, not both.
 
-1. Install `engstrom-vita.vpk` with VitaShell.
+**PS Vita** (homebrew: a Vita with HENkaku or Ensō;
+[docs/port/vita.md](docs/port/vita.md)). Experimental: races run at
+20-23 fps.
+
+1. Install `engstrom-<version>-vita.vpk` with VitaShell.
 2. The Vita compiles the game's shaders itself, with Sony's shader
    compiler: `libshacccg.suprx` in `ur0:data/`, extracted on your own
    console (most vitaGL ports need it, and their guides show how).
@@ -167,18 +180,22 @@ or pass `--settings DIR`. More in
 |---|---|
 | [`docs/`](docs/) | How we work, the roadmap, file formats, the port's design |
 | [`src/`](src/) | The port: core, asset readers, scene, game, gfx and platform backends, apps |
-| [`tools/`](tools/) | Format readers |
+| [`tools/`](tools/) | Format readers, and the scripts that build and package each target |
 | [`config/`](config/) | Game tables the port needs, as plain text |
+| [`data/`](data/) | Engstrom's own files: its font, button prompts, menu pictures, error texts and certificates |
+| [`android/`](android/), [`cmake/`](cmake/) | The Android project, and the build's settings per platform |
 | [`tests/`](tests/) | Unit tests and recorded races |
 
-Start with [docs/CONVENTIONS.md](docs/CONVENTIONS.md). To build and run the
+Start with [docs/CONVENTIONS.md](docs/CONVENTIONS.md) and
+[docs/port/architecture.md](docs/port/architecture.md); [CLAUDE.md](CLAUDE.md)
+has the working rules in short, for people and coding agents. To build and run the
 game (Windows, Linux and macOS, x64 and ARM64), see
 [docs/port/building.md](docs/port/building.md), "From a fresh clone".
 
 ## Tools
 
-All tools are Python 3 with no dependencies. `GAME` below is your game
-folder.
+The format readers are Python 3 with no dependencies. `GAME` below is your
+game folder.
 
 ```sh
 python -I tools/dat.py GAME/scripts.dat --list --names FileNames.list
@@ -202,13 +219,17 @@ the terms of the GNU General Public License, version 3 or (at your option)
 any later version. See [LICENSE](LICENSE).
 
 Third-party code it builds with: SDL3 (zlib licence), zlib (zlib licence),
-toml++ (MIT), zstd's decoder (BSD; J1CustomCars car packages) and, for
-movies, FFmpeg (LGPL 2.1 or later; built from its sources by
+toml++ (MIT), zstd's decoder (BSD; J1CustomCars car packages), Mbed TLS
+(Apache 2.0; HTTPS for GET MODS, with Mozilla's root certificates, MPL 2.0) and,
+for movies and music, FFmpeg (LGPL 2.1 or later; built from its sources by
 `tools/build_ffmpeg.sh` with none of its GPL parts, and linked statically:
 its source is at https://ffmpeg.org, version and download pinned in that
 script).
 On the Switch 2 also libounce (ISC and MIT), OunceVK (Mesa's NVK: MIT) and
-sdl3-nx (zlib licence), linked statically (docs/port/switch2.md).
+sdl3-nx (zlib licence), linked statically (docs/port/switch2.md). On the PS5
+Mesa's RADV (MIT) through PS5_Vulkan, and SDL3 with PS5_DevilutionX's patch:
+their licences are in the title's `licenses/` folder. On the PS Vita vitaGL
+and vitaShaRK (LGPL 3.0), from VitaSDK.
 
 Its own font is Noto Sans (SIL Open Font License 1.1: `data/fonts/NotoSans-OFL.txt`,
 shipped beside it in `data/fonts/` and compiled in), drawn with stb_truetype
