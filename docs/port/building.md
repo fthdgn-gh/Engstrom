@@ -84,7 +84,7 @@ Options (see [architecture.md](architecture.md)):
 | Option | Values | Default |
 |---|---|---|
 | `ENGSTROM_PLATFORM` | `sdl3` | `sdl3` |
-| `ENGSTROM_GFX` | `sdl_gpu` | `sdl_gpu` |
+| `ENGSTROM_GFX` | `sdl_gpu`, `vitagl` (the Vita only) | `sdl_gpu` |
 | `ENGSTROM_FFMPEG_DIR` | an FFmpeg built by `tools/build_ffmpeg.sh` | `build/deps/ffmpeg-<target>` |
 
 ### Movies (FFmpeg)
