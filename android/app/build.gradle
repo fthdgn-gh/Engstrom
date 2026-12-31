@@ -116,6 +116,7 @@ tasks.register('sdlJava') {
 tasks.register('engstromAssets') {
     inputs.dir "$repo/config"
     inputs.dir "$repo/data"
+    inputs.dir "$repo/licenses"
     outputs.dir engstromAssets
     doLast {
         project.delete(engstromAssets)
@@ -132,6 +133,11 @@ tasks.register('engstromAssets') {
             lines << "$md5 $path"
         }
         new File(engstromAssets, 'engstrom-files.txt').text = lines.join('\n') + '\n'
+        // The libraries' licences, in the APK only: not in the list, so not copied out.
+        project.copy {
+            from("$repo/licenses") { include '*.txt' }
+            into new File(engstromAssets, 'licenses')
+        }
     }
 }
 

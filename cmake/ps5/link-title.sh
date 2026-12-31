@@ -122,6 +122,7 @@ cp "$vulkan/runtime/libc.prx" "$app/sce_module/libc.prx"
 mv "$work/eboot.elf.new" "$work/eboot.elf"
 cp "$work/link/llvm-pie.elf" "$work/last-title.elf" # for symbolising a crash address
 cp "$root/LICENSE" "$app/licenses/Engstrom-LICENSE.txt"
+cp "$root"/licenses/*.txt "$app/licenses/"
 cp "$vulkan/LICENSE" "$app/licenses/PS5_Vulkan-LICENSE.txt"
 cp "$dx/LICENSING.md" "$app/licenses/PS5_DevilutionX-LICENSING.md"
 [[ -n ${SDL_LICENSE:-} && -f $SDL_LICENSE ]] && cp "$SDL_LICENSE" "$app/licenses/SDL-LICENSE.txt"

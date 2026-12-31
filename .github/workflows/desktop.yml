@@ -195,10 +195,10 @@ jobs:
             dist=dist/$target/engstrom
             mkdir -p "$dist"
             if [ "$RUNNER_OS" = macOS ]; then
-              # The app bundle (its config/ and data/ inside, in Contents/Resources).
+              # The app bundle (its config/, data/ and licenses/ inside, in Contents/Resources).
               cp -R "$out/Engstrom.app" "$dist/"
             else
-              cp -R "$out/config" "$out/data" "$dist/"
+              cp -R "$out/config" "$out/data" "$out/licenses" "$dist/"
               cp "$out"/engstrom "$out"/engstrom.exe "$dist/" 2> /dev/null || true
               ls "$dist"/engstrom* > /dev/null
             fi

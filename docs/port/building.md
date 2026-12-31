@@ -467,7 +467,7 @@ macOS runner, not two). Where the runner can run the tests (not Windows
 ARM64 or macOS Intel), the developer build and its tests; the Metal
 shaders checked on macOS; then the release build, uploaded as the
 artifact `engstrom-<version>-<commit>-<target>` (the game, `config/`,
-`data/`, the licence). Configures go through `tools/ci_configure.sh`:
+`data/`, its licence and the libraries', `licenses/`). Configures go through `tools/ci_configure.sh`:
 ccache as the build's launcher, no precompiled headers (ccache cannot
 cache their compiles), and the feature checks' results kept between runs
 (`tools/ci_cmake_checks.sh`) while the runner image, the toolchain and the

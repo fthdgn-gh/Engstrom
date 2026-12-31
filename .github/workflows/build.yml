@@ -336,6 +336,7 @@ jobs:
           cp /opt/devkitpro/libounce/licenses/* "$lic/libounce/"
           cp /opt/devkitpro/portlibs/switch2/share/licenses/ouncevk/* "$lic/ouncevk/"
           cp "$HOME/engstrom-switch2-deps/prefix/share/licenses/SDL3/LICENSE.txt" "$lic/sdl3/"
+          cp licenses/*.txt "$lic/"
 
       - name: Upload
         id: upload

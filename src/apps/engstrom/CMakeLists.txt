@@ -132,10 +132,14 @@ else()
     set(_port_files "$<TARGET_FILE_DIR:engstrom>")
 endif()
 # Copied on every build, not only when the program links: a change to
-# config/ or data/ alone reaches it too.
+# config/ or data/ alone reaches it too. The libraries' licences go with
+# them, for the downloads (licenses/README.md).
+file(GLOB _licences CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/licenses/*.txt")
 add_custom_target(engstrom_port_files ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/config ${_port_files}/config
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${PROJECT_SOURCE_DIR}/data ${_port_files}/data
     COMMAND ${CMAKE_COMMAND} -E copy ${PROJECT_SOURCE_DIR}/docs/branding/icon.png ${_port_files}/data/icon.png
-    COMMENT "Copying the port's config and data next to engstrom")
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${_port_files}/licenses
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${_licences} ${_port_files}/licenses
+    COMMENT "Copying the port's config, data and licences next to engstrom")
 add_dependencies(engstrom_port_files engstrom)
