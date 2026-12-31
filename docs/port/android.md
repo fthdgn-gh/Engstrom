@@ -2,10 +2,10 @@
 
 Engstrom on Android is the same game in SDL's Android shell: SDL's Java
 activity, and the game built by the NDK as the native library it loads.
-In progress: on the emulator (Android 15, x86_64) and a Galaxy Z Flip7 it
-reaches the front end with movies and sound, sideways and full screen. The
-menus answer taps (docs/port/touch.md); races need a pad until the touch
-keys come.
+In releases since 0.2.3. It plays on a Galaxy Z Flip7 and runs on the
+emulator (Android 15, x86_64), sideways and full screen: the menus answer
+taps, races have touch keys with tilt steering ([touch.md](touch.md)), and a
+pad works throughout.
 
 ## How it is built
 

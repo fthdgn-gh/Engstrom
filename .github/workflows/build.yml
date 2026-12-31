@@ -235,6 +235,7 @@ jobs:
           mkdir -p dist/engstrom
           cp build/vita-release/src/apps/engstrom/engstrom.vpk dist/engstrom/engstrom-vita.vpk
           cp LICENSE README.md dist/engstrom/
+          cp -R licenses dist/engstrom/
 
       - name: Upload
         id: upload

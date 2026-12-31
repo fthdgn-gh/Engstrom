@@ -229,7 +229,8 @@ On the Switch 2 also libounce (ISC and MIT), OunceVK (Mesa's NVK: MIT) and
 sdl3-nx (zlib licence), linked statically (docs/port/switch2.md). On the PS5
 Mesa's RADV (MIT) through PS5_Vulkan, and SDL3 with PS5_DevilutionX's patch:
 their licences are in the title's `licenses/` folder. On the PS Vita vitaGL
-and vitaShaRK (LGPL 3.0), from VitaSDK.
+and vitaShaRK (LGPL 3.0), from VitaSDK. The licence texts, the Vita's too, are
+in [licenses/](licenses/).
 
 Its own font is Noto Sans (SIL Open Font License 1.1: `data/fonts/NotoSans-OFL.txt`,
 shipped beside it in `data/fonts/` and compiled in), drawn with stb_truetype
